@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 52, PLANTS = 64; /* - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 54, PLANTS = 71; /* + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -206,14 +206,14 @@ const DZ = {
     line: "Sign in with a work or personal account to use its licence or start a 14-day trial.",
     rule: "One person, on up to three computers.",
     more: "What signing in does",
-    /* Moved: fifth point ("The licence works on up to three computers signed in to this account. Signing out on one frees its place.") cut so the limit is said once in the rule line above. */
+    /* Moved: fifth point ("The licence works on up to three computers signed in to this account. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
     points: ["The sign-in is checked at etiuda.dev.",
       "The team leaders and administrator of the licence see the account's name and email address.",
       "If the account has no licence, signing in starts a 14-day trial.",
       "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically."],
     mLine: "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.",
     mRule: "One person, up to three computers. Shared computers count as one.",
-    /* Moved: fourth point ("The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one frees its place.") cut so the limit is said once in the rule line above. */
+    /* Moved: fourth point ("The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
     mPoints: ["The sign-in is checked at etiuda.dev.",
       "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.",
       "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role."],
@@ -337,7 +337,13 @@ CASES.seamShape = (pg = P) => {
   const expectedTypes = {
     day: "number", deskEnd: "number", ended: "number", ends: "number", lead: "string", now: "number",
     online: "boolean", orgLicence: "boolean", seatOn: "string", state: "string", stoppedAt: "number",
-    studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string"
+    studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string",
+    /* Whether a freed seat ended with Sign out everywhere (deskDoorLines says the administrator's line); false in every other state. */
+    out: "boolean",
+    /* Whether a freed seat ended with the person's removal from the licence (deskDoorLines says the designer's removal words); false in every other state. */
+    removed: "boolean",
+    /* The refusal "trial-full": the licence bought after the person's trial has no seat for them (deskDoorLines says the designer's lines). */
+    trialFull: "boolean"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
@@ -545,6 +551,48 @@ CASES.askedDoor = (pg = P) => {
     if (!(tNone.includes(w.h2) && tNone.includes(bare) && tNoneList.includes(bare))) return false;
   }
   return true;
+};
+
+/* 5c. A trial's ended seat that the licence bought after it had no room for: the refusal "trial-full" is the wait's own state, and the door and
+   the panel say the designer's sentence instead of the request to join; the Account tile says it too; an unknown future refusal is read as before. */
+const TF_LINES = {
+  en: ["The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.",
+    "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer."],
+  pl: ["Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+    "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze."]
+};
+const TF_VIEW = Object.assign({}, VIEWS.waiting, { askLead: false, refused: "trial-full" });
+CASES.trialFullDoor = (pg = P) => {
+  const noTeam = { noTeam: true };
+  const state = pg.deskDoorState(pg.signinRead(TF_VIEW));
+  if (state.state !== "waiting" || state.trialFull !== true) return false;
+  const plain = pg.deskDoorState(pg.signinRead(VIEWS.waiting));
+  if (plain.trialFull !== false || pg.deskDoorState(pg.signinRead(Object.assign({}, TF_VIEW, { refused: "waiting" }))).trialFull !== false) return false;
+  for (const lang of ["en", "pl"]) {
+    const want = TF_LINES[lang].join(" ");
+    const lines = (storage.lsSet("eUiLang", lang), pg.deskDoorLines(state));
+    if (lines.join(" ") !== want) return false;
+    const door = textOf(doorHtml(pg, TF_VIEW, lang, noTeam));
+    if (!door.includes(want) || door.includes(W[lang].h2)) { return false; }
+    const working = Object.assign({}, TF_VIEW, { works: true, holding: undefined });
+    const panel = textOf(panelHtml(pg, working, lang, noTeam));
+    if (!panel.includes(TF_LINES[lang][0]) || !panel.includes(TF_LINES[lang][1])) return false;
+  }
+  storage.lsSet("eUiLang", "en");
+  /* A refusal this build does not know is told as any refusal of a renewal is: the same door as with none, the panel's generic line. */
+  const odd = Object.assign({}, VIEWS.waiting, { refused: "trial-future" });
+  return doorHtml(pg, odd, "en", noTeam) === doorHtml(pg, VIEWS.waiting, "en", noTeam)
+    && textOf(panelHtml(pg, odd, "en", noTeam)).includes("The sign-in service did not accept this account's sign-in.")
+    && !textOf(doorHtml(pg, odd, "en", noTeam)).includes(TF_LINES.en[0]) && !textOf(panelHtml(pg, odd, "en", noTeam)).includes(TF_LINES.en[0]);
+};
+CASES.trialFullAccount = (set = SET) => {
+  const tile = (v, lang) => textOf(acctHtml(set, v, lang));
+  for (const lang of ["en", "pl"]) {
+    const got = tile(TF_VIEW, lang);
+    if (!got.includes(TF_LINES[lang].join(" "))) return false;
+  }
+  const odd = tile(Object.assign({}, VIEWS.waiting, { refused: "trial-future" }), "en");
+  return !odd.includes(TF_LINES.en[0]) && tile(Object.assign({}, VIEWS.waiting, { refused: "waiting" }), "en").includes("Signed in. Access begins automatically when a seat on the licence is free.");
 };
 
 /* 6. State 3 ("trial-over-org") and State 3b ("trial-over"): row 3/3b's heading and line as the one line, Buy a licence filled and Check now
@@ -755,15 +803,15 @@ CASES.noName = (pg = P) => {
   const pl4 = panelHtml(pg, ended, "pl", opt);
   const ask = "Ask a team's lead\u2026";
   const askPl = "Popro\u015b lidera zespo\u0142u\u2026";
-  return en2.includes("once the team leader accepts the request") && en2.indexOf("once ,") < 0
-    && pl2.includes("po przyj\u0119ciu pro\u015bby przez lidera zespo\u0142u") && pl2.indexOf("przez ,") < 0
+  return en2.includes("once the team leader accepts the request.") && en2.indexOf("accepts the request:") < 0
+    && pl2.includes("po przyj\u0119ciu pro\u015bby przez lidera zespo\u0142u") && pl2.indexOf("lidera zespo\u0142u:") < 0
     && !textOf(en3).includes(ask) && en3.indexOf(">Ask <") < 0
     && !textOf(pl3).includes(askPl) && pl3.indexOf(">Popro\u015b: <") < 0
     && !textOf(en4).includes(ask) && !textOf(pl4).includes(askPl)
     && en5.includes("the seat on the team ended") && en5.indexOf("leads ended") < 0
     && pl5.includes("wygas\u0142o miejsce w zespole") && pl5.indexOf("kt\u00f3ry prowadzi") < 0
-    && en6.includes("waits for the team leader") && en6.indexOf("waits for ,") < 0
-    && pl6.includes("czeka na odpowied\u017a lidera zespo\u0142u") && pl6.indexOf("udzieli ,") < 0
+    && en6.includes("waits for the team leader.") && en6.indexOf("team leader:") < 0
+    && pl6.includes("czeka na odpowied\u017a lidera zespo\u0142u") && pl6.indexOf("lidera zespo\u0142u:") < 0
     && enTeam.includes("A seat on a team; it renews by itself") && enTeam.indexOf("on the team") < 0
     && plTeam.includes("Miejsce w zespole; odnawia si\u0119 samo") && plTeam.indexOf("zespole:") < 0;
 };
@@ -1009,6 +1057,8 @@ const RUN_LIST = [
   ["dd62", "noBuyDoor", "door (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence in its place where there is no seat, Buy as before where one is set"],
   ["dd63", "noBuyPanel", "panel (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence on the ended panel, Buy as before where one is set"],
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
+  ["dd78", "trialFullDoor", "door and panel (EN & PL): the refusal trial-full is the waiting state with the designer's sentence in place of the request to join, deskDoorState marks it, and a refusal this build does not know is told as before"],
+  ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
@@ -1145,20 +1195,21 @@ if (!PLANTS_OFF) {
   await plant("ddp15", SIGNIN_PATH,
     ["if(d.getFullYear()!==new Date(now>0?now:Date.now()).getFullYear()) opt.year=\"numeric\"; /* plant:door-day-year */", "if(false) opt.year=\"numeric\"; /* plant:door-day-year */"],
     "doorDates");
-  await plant("ddp24", SIGNIN_PATH,
+  await plant("ddp24n", SIGNIN_PATH,
     ["const opt={day:\"numeric\", month:\"long\"};", "const opt={day:\"numeric\", month:\"short\"};"],
     "doorDates");
-  /* The no-name forms: each ternary on the lead's name, put back to the named sentence alone. */
-  await plant("ddp20", SIGNIN_PATH,
+  /* The no-name forms: each ternary on the lead's name, put back to the named sentence alone. The named sentences end in
+     ": {LEAD}.", so a named sentence drawn with no name shows as "...: ." and the checks look for the colon. */
+  await plant("ddp20n", SIGNIN_PATH,
     ["if(on===\"team\") return lead ? named(", "if(on===\"team\") return true ? named("],
     "noName");
-  await plant("ddp21", SIGNIN_PATH,
-    ["    lead ? fill(t(\"Catalogs open here again once {LEAD}", "    true ? fill(t(\"Catalogs open here again once {LEAD}"],
+  await plant("ddp21n", SIGNIN_PATH,
+    ["    lead ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
     "noName");
-  await plant("ddp22", SIGNIN_PATH,
+  await plant("ddp22n", SIGNIN_PATH,
     ["return [\"\", teamName ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")", "return [\"\", true ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")"],
     "noName");
-  await plant("ddp23", SIGNIN_PATH,
+  await plant("ddp23n", SIGNIN_PATH,
     ["    lead ? fill(t(\"Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}", "    true ? fill(t(\"Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}"],
     "noName");
   await plant("ddp26", SIGNIN_PATH,
@@ -1246,6 +1297,27 @@ if (!PLANTS_OFF) {
   await plant("ddp43", SIGNIN_PATH,
     ["asked: signedIn && Array.isArray(o.asked) ? o.asked.filter(n=>typeof n===\"string\" && n && n.length<=120).slice(0,8) : [], /* plant:read-asked */", "asked: [],"],
     "askedDoor");
+  await plant("ddp70", SIGNIN_PATH,
+    ["trialFull:v.refused===\"trial-full\", /* plant:door-state-trial-full */", "trialFull:false,"],
+    "trialFullDoor");
+  await plant("ddp71", SIGNIN_PATH,
+    ["  if(ds.state===\"waiting\" && ds.trialFull) return signinTrialFullWords(); /* plant:door-lines-trial-full */\n", ""],
+    "trialFullDoor");
+  await plant("ddp72", SIGNIN_PATH,
+    ["    case \"trial-full\": /* plant:trial-full-say */\n      return signinTrialFullWords();\n", ""],
+    "trialFullDoor");
+  await plant("ddp73", SIGNIN_PATH,
+    ["return v.refused===\"waiting\" || v.refused===\"full\" || v.refused===\"trial-full\"; } /* plant:no-seat */", "return v.refused===\"waiting\" || v.refused===\"full\"; } /* plant:no-seat */"],
+    "trialFullDoor");
+  await plant("ddp74", SETTINGS_PATH,
+    ["  if(v.refused===\"trial-full\") return row(\"seat\",\"app\",label,join(signinSay(\"trial-full\", v)),\"\"); /* plant:gives-trial-full */\n", ""],
+    "trialFullAccount");
+  await plant("ddp75", SIGNIN_PATH,
+    ["  return [t(\"The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.\"),", "  return [t(\"The trial this account had a seat on has ended.\"),"],
+    "trialFullDoor");
+  await plant("ddp76", SIGNIN_PATH,
+    ["    t(\"The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.\")];", "    \"\"];"],
+    "trialFullDoor");
   plantText("ddp19", TEMPLATE_PATH,
     [".door-out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */", ".door-out{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */"],
     "css");

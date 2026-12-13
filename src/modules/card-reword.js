@@ -10,14 +10,14 @@ import { hooks } from "./hooks.js";
 import { eHost } from "./host.js";
 import { hangBubble } from "./bubble.js";
 import { esc } from "./esc.js";
-import { t } from "./ui-lang.js";
+import { t, langName } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 
 /* On the 24 grid with the Edit pencil beside it, so the pair matches: the lines stroked at the set's weight, the sparkle filled in the
    accent tone as the pencil's tip is, with no stroke. */
 const ICON_REWORD='<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-/* The three acts the menu offers, by the instruction the shell holds for each (shell/desk-ai.cjs REWORD_ACTS). */
-const RW_ACTS=[["shorter","Shorter"],["friendlier","Friendlier"],["formal","More formal"]];
+/* The acts the menu offers, by the instruction the shell holds for each (shell/desk-ai.cjs REWORD_ACTS). */
+const RW_ACTS=[["shorter","Shorter"],["friendlier","Friendlier"],["natural","More natural"],["compassionate","More compassionate"],["formal","More formal"]];
 /* The host the shell names, asked at most once a second, since every card drawn asks: "" where there is no host, no reword
    in it, or no service in force, and then the button is absent. */
 let rwHostAt=0, rwHostWas="";
@@ -48,12 +48,15 @@ function rewordSwitchSet(on){
 }
 function rewordButtonHtml(){
   if(!rewordHostNow()) return "";
-  const w=t("Reword");
+  const w=t("Paraphrase");
   return '<button type="button" data-act="reword" title="'+esc(w)+'" aria-label="'+esc(w)+'" aria-haspopup="dialog" aria-expanded="false">'+ICON_REWORD+'</button>';
 }
 function rewordChipHtml(r){
   const act=RW_ACTS.filter(a=>a[0]===r.act)[0];
-  const chip=act ? t("Reworded: {ACT}").split("{ACT}").join(t(act[1])) : t("Reworded as described");
+  const chip=act ? t("Paraphrased: {ACT}").split("{ACT}").join(t(act[1]))
+    : r.act==="spelling" ? t("Spelling fixed")
+    : r.act==="translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to))
+    : t("Paraphrased as described");
   return '<div class="rw-chip"><span class="rw-badge">'+esc(chip)+'</span><span class="rw-unsaved" title="'
     +esc(t("Shown until Etiuda is next opened, unless you approve it."))+'">'+esc(t("Not saved."))+'</span></div>';
 }
@@ -98,8 +101,8 @@ function closeRewordMenu(){
   const b=rwButtonOf(was.id);
   if(b) b.setAttribute("aria-expanded","false");
 }
-/* The menu: the family's blue bubble from the card's button, above it so the card stays readable. It says what goes out and
-   where before anything is sent; a press of an act, or Enter in the field, is the one thing that sends. */
+/* The menu: the family's blue bubble from the card's button, above it so the card stays readable. It says that the reply
+   changes only on approval; a press of an act, or Enter in the field, is the one thing that sends. */
 function openRewordMenu(btn,id){
   if(rwMenu && rwMenu.id===id){ closeRewordMenu(); return; }
   closeRewordMenu();
@@ -108,8 +111,8 @@ function openRewordMenu(btn,id){
   const el=document.createElement("div");
   el.className="bub bub-ask rw-bub"; el.id="eReword";
   el.setAttribute("role","dialog"); el.setAttribute("aria-labelledby","eRewordTitle");
-  const how=t("Or say how, then press Enter");
-  el.innerHTML='<h3 id="eRewordTitle">'+esc(t("Reword this card"))+'</h3><div class="tour-actions rw-bacts">'
+  const how=t("Or say how, then Enter");
+  el.innerHTML='<h3 id="eRewordTitle">'+esc(t("Paraphrase"))+'</h3><div class="tour-actions rw-bacts">'
     +RW_ACTS.map(a=>'<button type="button" class="btn" data-rw-act="'+a[0]+'">'+esc(t(a[1]))+'</button>').join("")+'</div>'
     +'<input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="'+esc(how)+'" aria-label="'+esc(how)+'">'
     +'<p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">'+esc(t("Cancel"))+'</button></div>';
@@ -117,7 +120,7 @@ function openRewordMenu(btn,id){
   document.body.appendChild(el);
   const line=el.querySelector(".rw-bline"), field=el.querySelector("#eRewordHow");
   const say=s=>{ line.textContent=String(s||"").split("{ADDRESS}").join(host); };
-  say(t("Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result."));
+  say(t("The reply itself changes only if you approve the result."));
   const drop=hangBubble(el, ()=>rwButtonOf(id), {prefer:"above", width:340, leave:closeRewordMenu});
   const outside=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu(); };
   addEventListener("mousedown", outside, true);
@@ -151,9 +154,9 @@ function rewordPress(id,act,how,say){
     : why(r)==="busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.")
     : why(r)==="paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.")
     : why(r)==="toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.")
-    : why(r)==="switch" ? t("Rewording is turned off on this computer, so nothing was sent. The card is as it was.")
+    : why(r)==="switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.")
     : why(r)==="model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.")
-    : why(r)==="unavailable" || why(r)==="refused" || why(r)==="off" ? t("Rewording is not available just now, so nothing was sent. The card is as it was.")
+    : why(r)==="unavailable" || why(r)==="refused" || why(r)==="off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.")
     : t("No result came back from {ADDRESS}. The card is as it was."));
   Promise.resolve(h.reword({act:act, words:from, how:act==="own" ? String(how||"") : "", to:""})).then(r=>{
     if(mine!==rwAsk || rwMenu!==menu) return;
@@ -162,7 +165,7 @@ function rewordPress(id,act,how,say){
     if(!rewordKeepsShape(from, r.text, !!m.alt)){
       const empty=!String(r.text||"").trim();
       say(empty ? t("The result came back empty, so it is not shown. The card is as it was; another try may do better.")
-        : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.")
+        : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.")
         : t("The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them."));
       return;
     }

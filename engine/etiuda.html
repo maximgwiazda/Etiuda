@@ -4118,6 +4118,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px;
   -webkit-box-decoration-break:clone;box-decoration-break:clone}
 .e-dot-t{position:relative} /* plant:dots-words-above */
+/* a block whose words hold a link: its own stacking context, so its patch still lies under its words but the block no longer covers the link */
+.e-dot-lift{isolation:isolate}
 .e-dot-ic{position:relative;z-index:-1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:4px}
 .e-dot-flex{min-width:0}
 .sx-page :is(h2,.sx-group>h3,.sx-block>h3,.sx-lookside>h3){width:fit-content}
@@ -4917,7 +4919,8 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
 /* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
    stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{justify-content:flex-start;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
 .rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
@@ -7271,6 +7274,7 @@ What is typed here stays in this browser.`;
     lyDel: () => lyDel,
     lyGet: () => lyGet,
     lySet: () => lySet,
+    noteDeskLayers: () => noteDeskLayers,
     nsDel: () => nsDel,
     nsGet: () => nsGet,
     nsKey: () => nsKey,
@@ -7555,7 +7559,12 @@ What is typed here stays in this browser.`;
       taken.push(k);
     });
     if (told) eDeskSeen = n;
+    taken.forEach(noteLayerOf);
     return taken;
+  }
+  function noteDeskLayers() {
+    if (!E_DESK || E_DESK.unread) return;
+    Object.keys(E_DESK.map).forEach(noteLayerOf);
   }
   var eUnsaved = null;
   var eSavedAt = 0;
@@ -7817,6 +7826,10 @@ What is typed here stays in this browser.`;
       lsSet(E_LAYERS, JSON.stringify(l));
     }
   }
+  function noteLayerOf(k) {
+    const m = /^(e[0-9a-z]+~)(.+)$/.exec(k);
+    if (m && LAYER_KEYS.indexOf(m[2]) > -1) noteLayer(m[1]);
+  }
 
   // src/modules/card-model.js
   var card_model_exports = {};
@@ -7854,6 +7867,7 @@ What is typed here stays in this browser.`;
     dismissStandingUndo: () => dismissStandingUndo,
     fileStamp: () => fileStamp,
     hugDottedGround: () => hugDottedGround,
+    langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
     offerUndo: () => offerUndo,
     systemUiLang: () => systemUiLang,
@@ -8526,21 +8540,22 @@ What is typed here stays in this browser.`;
     "Fix spelling": "Popraw pisownię",
     "Shorter": "Krócej",
     "Friendlier": "Przyjaźniej",
+    "More compassionate": "Bardziej empatycznie",
     "More formal": "Bardziej oficjalnie",
-    "Into Polish": "Na polski",
-    "Into English": "Na angielski",
-    "A press sends only the words above to {ADDRESS}, your organisation's AI service.": "Kliknięcie wysyła tylko powyższe słowa do {ADDRESS}, usługi AI organizacji.",
+    "More natural": "Bardziej naturalnie",
+    "Translate": "Przetłumacz",
     "You selected": "Zaznaczony tekst",
     "Sent to {ADDRESS}: only the words you selected. Read the result before you send it.": "Do {ADDRESS} trafiły tylko zaznaczone słowa. Wynik należy przeczytać przed wysłaniem.",
     "Enter puts it in place of your selection": "Enter wstawia go w miejsce zaznaczenia",
     "Back to the replies": "Wróć do odpowiedzi",
     "Waiting for the service at {ADDRESS}…": "Oczekiwanie na usługę pod adresem {ADDRESS}…",
-    "Reword": "Przeredaguj",
-    "Reword this card": "Przeredaguj tę kartę",
-    "Or say how, then press Enter": "Albo opis zmiany, potem Enter",
-    "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.": "Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
-    "Reworded: {ACT}": "Przeredagowano: {ACT}",
-    "Reworded as described": "Przeredagowano według opisu",
+    "Paraphrase": "Sparafrazuj",
+    "Or say how, then Enter": "Albo opis zmiany, potem Enter",
+    "The reply itself changes only if you approve the result.": "Odpowiedź zmieni się tylko po zatwierdzeniu wyniku.",
+    "Paraphrased: {ACT}": "Sparafrazowano: {ACT}",
+    "Paraphrased as described": "Sparafrazowano według opisu",
+    "Spelling fixed": "Poprawiono pisownię",
+    "Translated: {LANGUAGE}": "Przetłumaczono: {LANGUAGE}",
     "Not saved.": "Niezapisane.",
     "Shown until Etiuda is next opened, unless you approve it.": "Widoczne do ponownego uruchomienia Etiudy, chyba że zostanie zatwierdzone.",
     "Approve": "Zatwierdź",
@@ -8558,16 +8573,16 @@ What is typed here stays in this browser.`;
     "The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.": "Usługa pod adresem {ADDRESS} zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. Karta pozostała bez zmian.",
     "These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them.": "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
     "These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.": "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-    "Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them.": "Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-    "Rewording is turned off on this computer, so nothing was sent. The card is as it was.": "Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+    "Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them.": "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+    "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.": "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
     "The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them.": "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
     "The organisation's model is no longer set, so nothing was sent. The card is as it was.": "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-    "Rewording is not available just now, so nothing was sent. Your words are as you wrote them.": "Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-    "Rewording is not available just now, so nothing was sent. The card is as it was.": "Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+    "Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.": "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+    "Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.": "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
     "The result came back empty, so it is not shown. The card is as it was; another try may do better.": "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-    "One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.": "Jeden z wariantów karty wrócił bez treści, więc wynik nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-    "Rewording": "Przeredagowanie",
-    "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.": "Przyciski Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba przyciski są ukryte i nic nie jest wysyłane.",
+    "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.": "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Odpowiedź pozostała bez zmian; kolejna próba może się udać.",
+    "Paraphrasing and translation": "Parafrazowanie i tłumaczenie",
+    "Paraphrase on a reply and Your own words? in Quick replies send the reply's text or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.": "Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają treść odpowiedzi albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
     "Press": "Naciśnij",
     "{KEY} clears the search and the intents and shows every card.": "{KEY} czyści wyszukiwanie i intencje i pokazuje wszystkie karty.",
     "Etiuda is ready for its first replies.": "Etiuda czeka na pierwsze odpowiedzi.",
@@ -9133,6 +9148,20 @@ What is typed here stays in this browser.`;
     "Delete this intent": "Usuń tę intencję",
     "Export…": "Eksportuj…",
     "Clear local changes": "Wyczyść zmiany lokalne",
+    "Clear content changes": "Wyczyść zmiany treści",
+    "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia na koncie zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    "Removes your changes to the content here now, and from your other computers when sync is turned on again.": "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
+    "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+    "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono.",
+    "Clear content changes?": "Wyczyścić zmiany treści?",
+    "Content changes cleared": "Wyczyszczono zmiany treści",
+    "Bring back content changes": "Przywróć zmiany treści",
+    "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.": "Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
+    "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+    "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono.",
+    "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami pozostają na koncie i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Bring back local changes": "Przywróć zmiany lokalne",
     "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered.": "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony.",
     "Removes every change made to the content on this computer, so the catalog reads as delivered.": "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
@@ -9178,7 +9207,7 @@ What is typed here stays in this browser.`;
     "Reset Etiuda": "Zresetuj Etiudę",
     "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.": "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
     "Reset Etiuda?": "Zresetować Etiudę?",
-    "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
+    "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
     "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
     "This cannot be undone. Joining the team again needs a new invitation from its team leader.": "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Type RESET to confirm.": "Do potwierdzenia trzeba wpisać RESET.",
@@ -9469,7 +9498,7 @@ What is typed here stays in this browser.`;
     "The note can be up to 500 characters long.": "Notatka może mieć najwyżej 500 znaków.",
     "The note holds a character it cannot keep, such as a line break or a tab.": "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
     "This desk has already sent as many flags on this catalog as it can, so this one was not sent.": "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",
-    "The limit frees as the team leader answers.": "Limit zwalnia się w miarę odpowiedzi lidera zespołu.",
+    "The limit eases as the team leader answers.": "Limit odnawia się w miarę odpowiedzi lidera zespołu.",
     "Save": "Zapisz",
     "Cancel": "Anuluj",
     "Delete": "Usuń",
@@ -9529,7 +9558,7 @@ What is typed here stays in this browser.`;
     "The organisation's": "Model organizacji",
     "The built-in model works on this computer only.": "Wbudowany model działa wyłącznie na tym komputerze.",
     "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej.",
-    "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
+    "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
     "Set by the organisation": "Ustawione przez organizację",
     "Whoever manages Etiuda for the organisation can change this.": "Zmienić to może osoba, która zarządza Etiudą w organizacji.",
     "Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}": "Zasady grupy ustawiają dla usługi AI wartość, której Etiuda nie może użyć, więc zostaje pominięta: {NAME}",
@@ -9566,9 +9595,9 @@ What is typed here stays in this browser.`;
     "The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.": "Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
     "The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.": "Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
     "The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.": "Model organizacji pod adresem {HOST} ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
-    "At your press, the words or the card you ask it to reword go there too.": "Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
-    "The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.": "Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach i Przeredagowaniu nic do niego nie trafia.",
-    "The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.": "Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do przeredagowania.",
+    "At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.": "Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+    "The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.": "Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
+    "The organisation's model at {HOST} is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.": "Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
     "organisation's model not answering, built-in model ranking": "model organizacji nie odpowiada, kolejność ustala model wbudowany",
     "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
     "organisation's model not answering, word matches only": "model organizacji nie odpowiada, tylko dopasowanie słów",
@@ -9844,12 +9873,12 @@ What is typed here stays in this browser.`;
     "The team leaders and administrator of the licence see the account's name and email address.": "Liderzy zespołów i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
     "If the account has no licence, signing in starts a 14-day trial.": "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
     "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.": "Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, katalog zespołu otworzy się automatycznie.",
-    "The licence works on up to three computers signed in to this account. Signing out on one frees its place.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.",
+    "The licence works on up to three computers signed in to this account. Signing out on one makes its place available.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.",
     "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.": "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     "One person, up to three computers. Shared computers count as one.": "Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
     "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.": "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy w organizacji. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
     "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.": "Licencja należy do organizacji. Dostęp nadaje jej dział IT, przypisując kontu rolę Etiudy.",
-    "The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one frees its place.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.",
+    "The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.",
     "A work, school or personal account.": "Konto służbowe, szkolne lub osobiste.",
     "Etiuda completes the sign-in once the account is chosen.": "Po wybraniu konta Etiuda zakończy logowanie.",
     "The browser opens the sign-in page.": "W przeglądarce otwiera się strona logowania.",
@@ -9913,6 +9942,7 @@ What is typed here stays in this browser.`;
     "The team leader refused the join. Ask the team leader for an invitation.": "Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
     "Sign in again, then select Join.": "Należy zalogować się ponownie, a potem wybrać Dołącz.",
+    "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.": "To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
     "Check now": "Sprawdź teraz",
     "Licence": "Licencja",
@@ -9938,7 +9968,7 @@ What is typed here stays in this browser.`;
     "{TEAM} has no free seat just now.": "{TEAM} nie ma teraz wolnego miejsca.",
     "Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}.": "Zalogowano. Ten komputer automatycznie zajmie miejsce, gdy któreś się zwolni. Lider zespołu: {LEAD}.",
     "This account is signed in on three computers already.": "To konto jest już zalogowane na trzech komputerach.",
-    "A seat holds three computers. Signing out on one of the others frees its place, and this computer checks again by itself.": "Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie.",
+    "A seat holds three computers. Signing out on one of the others makes its place available, and this computer checks again by itself.": "Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie.",
     "The sign-in service did not accept this account's sign-in.": "Usługa logowania nie przyjęła logowania tego konta.",
     "Sign in again to resolve this.": "Aby to rozwiązać, należy zalogować się ponownie.",
     "The new sign-in did not finish.": "Nowe logowanie nie dobiegło końca.",
@@ -9951,7 +9981,7 @@ What is typed here stays in this browser.`;
     "The organisation holds the Etiuda licence for this account.": "Licencja Etiudy dla tego konta należy do organizacji.",
     "Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.": "Licencja organizacji wynika z ról przydzielanych przez jej dział IT, a to konto nie ma żadnej, więc zachowuje miejsce w licencji kupionej wcześniej.",
     "The organisation has given this account a role, so it takes a seat on the organisation's licence as soon as one is free. The licence bought before is not used meanwhile.": "Organizacja przydzieliła temu kontu rolę, więc zajmie ono miejsce na licencji organizacji, gdy tylko jakieś się zwolni. Licencja kupiona wcześniej nie jest w tym czasie używana.",
-    "Sign out on one of them, then select Try again. A computer unused for 30 days also frees its place.": "Należy wylogować się na jednym z nich, a potem wybrać Spróbuj ponownie. Komputer nieużywany przez 30 dni również zwalnia miejsce.",
+    "Sign out on one of them, then select Try again. A computer unused for 30 days also gives up its place.": "Należy wylogować się na jednym z nich, a potem wybrać Spróbuj ponownie. Komputer nieużywany przez 30 dni również zwalnia miejsce.",
     "This account's organisation has not allowed Etiuda at its sign-in provider.": "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania.",
     "Your organisation no longer gives this account access to Etiuda.": "Organizacja nie przyznaje już temu kontu dostępu do Etiudy.",
     "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
@@ -10077,7 +10107,7 @@ What is typed here stays in this browser.`;
     "Sign out": "Wyloguj się",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko i adres e-mail z tego konta i pokazuje je tylko liderom zespołów i administratorowi licencji, do której konto prosi o dołączenie.",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza.",
-    "Signing out frees this computer's place on the account.": "Wylogowanie zwalnia miejsce tego komputera na koncie.",
+    "Signing out makes this computer's place available on the account.": "Wylogowanie zwalnia miejsce tego komputera na koncie.",
     "today, {TIME}": "dziś, {TIME}",
     "No seat is free on the organisation's licence just now.": "W licencji organizacji nie ma teraz wolnego miejsca.",
     // The copywriter's, the four lines below
@@ -10239,6 +10269,12 @@ What is typed here stays in this browser.`;
     "This account's seat has ended; Etiuda stops on {DATE}.": "Miejsce tego konta wygasło; Etiuda zatrzyma się {DATE}.",
     /* A seat taken back: the copywriter's words. */
     "This account's seat on the team has been taken back.": "Miejsce tego konta w zespole zostało odebrane.",
+    /* Signed out everywhere by an administrator: the designer's words. */
+    "An administrator has signed this account out everywhere.": "To konto zostało wylogowane wszędzie przez administratora.",
+    "Sign in again to continue.": "Aby kontynuować, należy zalogować się ponownie.",
+    /* Removed from the licence by its owner or an administrator: the designer's words. */
+    "This account was removed from this licence, so Etiuda cannot be used with it.": "To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+    "The licence's owner or an administrator can add it again. Your work stays on this computer.": "Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze.",
     "Signed out by a newer sign-in": "Wylogowano po nowszym logowaniu",
     "This account signed in on another computer. Sign in again to use Etiuda here.": "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",
     "Ask the team leader for a new invitation to this email address, then sign in again.": "Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
@@ -10254,6 +10290,8 @@ What is typed here stays in this browser.`;
     "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
     "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
+    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+    "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.": "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
     "This account's one trial covers both Etiuda and Etiuda Studio.": "Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.",
     "Own licence · paid until {ENDS}": "Własna licencja · opłacona do {ENDS}",
     "Own licence": "Własna licencja",
@@ -10329,6 +10367,16 @@ What is typed here stays in this browser.`;
   function t(en) {
     const tab = UI_STRINGS[uiLang()];
     return tab && tab[en] != null ? tab[en] : en;
+  }
+  function langName(code, ui) {
+    const c = String(code == null ? "" : code), u = ui || uiLang();
+    let n = "";
+    try {
+      n = new Intl.DisplayNames([u], { type: "language", fallback: "none" }).of(c) || "";
+    } catch (e) {
+      n = "";
+    }
+    return n ? n.charAt(0).toLocaleUpperCase(u) + n.slice(1) : c.toUpperCase();
   }
   var UNDO_MS = 1e4;
   var UNDO_KEY = "Ctrl+Z";
@@ -10558,6 +10606,7 @@ What is typed here stays in this browser.`;
     return visited;
   }
   var DG_CTRL_SEL = "button,a,input,select,textarea,.chip,kbd,.btn,.seg,[role=button],.cell-chip,.count";
+  var DG_PRESS_SEL = "a[href],button,input,select,textarea,summary,[role=button],[tabindex]";
   function dgAlpha(c) {
     if (!c || c === "transparent") return 0;
     let m = c.match(/\/\s*([\d.]+%?)\s*\)/);
@@ -10741,6 +10790,10 @@ What is typed here stays in this browser.`;
       words.className = "e-dot-t";
       hug.appendChild(words);
       for (let j = 0; j < run.length; j++) words.appendChild(run[j]);
+      if (words.querySelector(DG_PRESS_SEL)) {
+        const lift = insideFlex ? outer : parent;
+        if (!lift.classList.contains("e-dot-lift")) lift.classList.add("e-dot-lift");
+      }
       wrapped++;
     }
     const grounds = [];
@@ -10749,8 +10802,20 @@ What is typed here stays in this browser.`;
     });
     grounds.forEach((ground) => {
       const ws = ground.querySelectorAll(".e-dot-hug > .e-dot-t");
+      const inLift = /* @__PURE__ */ new Map(), lifted = [];
       for (let i = 0; i < ws.length; i++) {
-        const z = String(-1 - i), hug = ws[i].parentNode;
+        const lift = ws[i].parentNode.closest(".e-dot-lift");
+        lifted.push(lift);
+        if (lift) inLift.set(lift, (inLift.get(lift) || 0) + 1);
+      }
+      for (let i = 0; i < ws.length; i++) {
+        const hug = ws[i].parentNode, lift = lifted[i];
+        let z = String(-1 - i);
+        if (lift) {
+          const left = inLift.get(lift) - 1;
+          inLift.set(lift, left);
+          z = String(left);
+        }
         if (hug.style.zIndex !== z) hug.style.zIndex = z;
       }
     });
@@ -17886,6 +17951,7 @@ What is typed here stays in this browser.`;
     document.body.classList.add("e-host");
     if (h.testService === true) testServiceBand(document);
     if (typeof h.onStatsAsk === "function") h.onStatsAsk(answerStats);
+    noteDeskLayers();
     if (typeof h.onDeskSynced === "function") h.onDeskSynced((text, n) => {
       const keys = eDeskTake(text, n);
       if (keys.length) {
@@ -18554,7 +18620,7 @@ What is typed here stays in this browser.`;
     fullOpen = id;
     const b = flagBubble(
       id,
-      '<p id="eFlagT">' + esc(t("This desk has already sent as many flags on this catalog as it can, so this one was not sent.")) + " " + esc(t("The limit frees as the team leader answers.")) + '</p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
+      '<p id="eFlagT">' + esc(t("This desk has already sent as many flags on this catalog as it can, so this one was not sent.")) + " " + esc(t("The limit eases as the team leader answers.")) + '</p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
       () => buttonOf(id),
       300,
       () => {
@@ -21876,6 +21942,7 @@ What is typed here stays in this browser.`;
   var catalog_trust_exports = {};
   __export(catalog_trust_exports, {
     catalogTrust: () => catalogTrust,
+    heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
     heldLed: () => heldLed,
@@ -21899,6 +21966,17 @@ What is typed here stays in this browser.`;
   var LED_KEY = "CatalogLed";
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+  var trustLeadsSeen = "";
+  var heldPrintOf = { pub: "", print: "" };
+  function leadsMarkOf(leads) {
+    return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "")).join(",");
+  }
+  function leadsAsked() {
+    return eCatalogLeads().then((leads) => {
+      trustLeadsSeen = leadsMarkOf(leads);
+      return leads;
+    });
+  }
   function keyPrintOf(pubHex) {
     const subtle = globalThis.crypto && globalThis.crypto.subtle;
     if (!subtle || !/^[0-9a-f]{64}$/.test(String(pubHex || ""))) return Promise.resolve("");
@@ -21928,16 +22006,17 @@ What is typed here stays in this browser.`;
     const doc = catalogDocOf(c);
     if (!doc || !TRUST_OF) return Promise.resolve("");
     const had = TRUST_OF.get(c);
-    if (had) return had.wait;
+    if (had && (!had.done || had.leads === trustLeadsSeen)) return had.wait;
     let snap = null;
     try {
       snap = JSON.parse(JSON.stringify(doc));
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "", led: false };
-    entry.wait = (snap ? eCatalogLeads().then((leads) => {
+    const entry = { done: false, state: "", pub: "", print: "", led: false, leads: trustLeadsSeen };
+    entry.wait = (snap ? leadsAsked().then((leads) => {
       entry.led = leads.length > 0;
+      entry.leads = leadsMarkOf(leads);
       return deskSigState(snap, leads);
     }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
@@ -21990,6 +22069,7 @@ What is typed here stays in this browser.`;
     else nsDel(SIGNER_PUB_KEY);
     if (pub && e.led) nsSet(LED_KEY, "1");
     else nsDel(LED_KEY);
+    if (pub && e.print) heldPrintOf = { pub, print: e.print };
   }
   function recordCatalogTrust(c) {
     holdTrust(c, trustSettled(c));
@@ -22002,6 +22082,15 @@ What is typed here stays in this browser.`;
   }
   function heldLed() {
     return heldCatalogTrust() === V2_SIG_VALID && nsGet(LED_KEY) === "1";
+  }
+  function heldCatalogPrint() {
+    const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
+    if (!pub) return "";
+    if (heldPrintOf.pub === pub) return heldPrintOf.print;
+    keyPrintOf(pub).then((print) => {
+      if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
+    });
+    return "";
   }
   function signedAsHeld(c) {
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
@@ -22024,11 +22113,12 @@ What is typed here stays in this browser.`;
   }
   function settleHeldTrust(found, held) {
     let lowered = false;
-    return eCatalogLeads().then((leads) => {
+    return leadsAsked().then((leads) => {
       const pub = nsGet(SIGNER_PUB_KEY) || "";
       const led = heldCatalogTrust() === V2_SIG_VALID && !!pub && leads.some((l) => l.public === pub);
       if (led) nsSet(LED_KEY, "1");
       else nsDel(LED_KEY);
+      if (led) heldCatalogPrint();
       if (!leads.length || heldCatalogTrust() !== V2_SIG_VALID || led) return;
       const unconfirmed = () => {
         nsSet(TRUST_KEY, V2_SIG_UNKNOWN);
@@ -27639,7 +27729,7 @@ What is typed here stays in this browser.`;
     rewordSwitchSet: () => rewordSwitchSet
   });
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["formal", "More formal"]];
+  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["natural", "More natural"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
   var rwHostAt = 0;
   var rwHostWas = "";
   function rewordHostNow() {
@@ -27677,12 +27767,12 @@ What is typed here stays in this browser.`;
   }
   function rewordButtonHtml() {
     if (!rewordHostNow()) return "";
-    const w = t("Reword");
+    const w = t("Paraphrase");
     return '<button type="button" data-act="reword" title="' + esc(w) + '" aria-label="' + esc(w) + '" aria-haspopup="dialog" aria-expanded="false">' + ICON_REWORD + "</button>";
   }
   function rewordChipHtml(r) {
     const act = RW_ACTS.filter((a) => a[0] === r.act)[0];
-    const chip = act ? t("Reworded: {ACT}").split("{ACT}").join(t(act[1])) : t("Reworded as described");
+    const chip = act ? t("Paraphrased: {ACT}").split("{ACT}").join(t(act[1])) : r.act === "spelling" ? t("Spelling fixed") : r.act === "translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to)) : t("Paraphrased as described");
     return '<div class="rw-chip"><span class="rw-badge">' + esc(chip) + '</span><span class="rw-unsaved" title="' + esc(t("Shown until Etiuda is next opened, unless you approve it.")) + '">' + esc(t("Not saved.")) + "</span></div>";
   }
   function rewordAnswersHtml() {
@@ -27747,15 +27837,15 @@ What is typed here stays in this browser.`;
     el.id = "eReword";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-labelledby", "eRewordTitle");
-    const how = t("Or say how, then press Enter");
-    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Reword this card")) + '</h3><div class="tour-actions rw-bacts">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
+    const how = t("Or say how, then Enter");
+    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Paraphrase")) + '</h3><div class="tour-actions rw-bacts">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
     const line = el.querySelector(".rw-bline"), field = el.querySelector("#eRewordHow");
     const say = (s) => {
       line.textContent = String(s || "").split("{ADDRESS}").join(host);
     };
-    say(t("Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result."));
+    say(t("The reply itself changes only if you approve the result."));
     const drop = hangBubble(el, () => rwButtonOf(id), { prefer: "above", width: 340, leave: closeRewordMenu });
     const outside = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu();
@@ -27797,7 +27887,7 @@ What is typed here stays in this browser.`;
     menu.el.querySelectorAll("button[data-rw-act]").forEach((b) => b.classList.toggle("tour-sel", b.getAttribute("data-rw-act") === act));
     say(t("Waiting for the service at {ADDRESS}…"));
     const why = (r) => r && r.why;
-    const fail = (r) => say(why(r) === "late" ? t("The service at {ADDRESS} did not answer in time. The card is as it was.") : why(r) === "busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.") : why(r) === "paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.") : why(r) === "toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.") : why(r) === "switch" ? t("Rewording is turned off on this computer, so nothing was sent. The card is as it was.") : why(r) === "model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.") : why(r) === "unavailable" || why(r) === "refused" || why(r) === "off" ? t("Rewording is not available just now, so nothing was sent. The card is as it was.") : t("No result came back from {ADDRESS}. The card is as it was."));
+    const fail = (r) => say(why(r) === "late" ? t("The service at {ADDRESS} did not answer in time. The card is as it was.") : why(r) === "busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.") : why(r) === "paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.") : why(r) === "toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.") : why(r) === "switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.") : why(r) === "model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.") : why(r) === "unavailable" || why(r) === "refused" || why(r) === "off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.") : t("No result came back from {ADDRESS}. The card is as it was."));
     Promise.resolve(h.reword({ act, words: from, how: act === "own" ? String(how || "") : "", to: "" })).then((r) => {
       if (mine !== rwAsk || rwMenu !== menu) return;
       menu.el.querySelectorAll("button.tour-sel").forEach((b) => b.classList.remove("tour-sel"));
@@ -27807,7 +27897,7 @@ What is typed here stays in this browser.`;
       }
       if (!rewordKeepsShape(from, r.text, !!m.alt)) {
         const empty = !String(r.text || "").trim();
-        say(empty ? t("The result came back empty, so it is not shown. The card is as it was; another try may do better.") : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.") : t("The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them."));
+        say(empty ? t("The result came back empty, so it is not shown. The card is as it was; another try may do better.") : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.") : t("The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them."));
         return;
       }
       const now = findCard(id);
@@ -30717,8 +30807,8 @@ What is typed here stays in this browser.`;
   function orgSaid(search, suggest) {
     const line = search && suggest ? t("The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.") : search ? t("The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.") : suggest ? t("The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.") : "";
     const rewords = rewordSent();
-    if (line) return rewords ? line + " " + t("At your press, the words or the card you ask it to reword go there too.") : line;
-    return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.") : t("The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.");
+    if (line) return rewords ? line + " " + t("At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.") : line;
+    return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.") : t("The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.");
   }
   var orgOutcome = { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false };
   var orgPauseT = 0;
@@ -30877,8 +30967,12 @@ What is typed here stays in this browser.`;
       /* When this account's seat was taken back, the shell having set its certificate aside. */
       freed: signedIn ? signinTimeRead(o.freed) : 0,
       /* plant:read-freed */
+      /* "signed-out" where the seat ended with the account's signing out everywhere, "removed" with its removal from the licence, not a
+         lead's taking back; deskDoorLines reads it. */
+      freedWhy: signedIn && (o.freedWhy === "signed-out" || o.freedWhy === "removed") ? o.freedWhy : "",
+      /* plant:read-freed-why */
       /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
-      left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => ({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at })) : [],
+      left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => Object.assign({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at }, x.why === "no-seat" ? { why: "no-seat" } : {})) : [],
       /* plant:read-left */
       holding: signedIn ? signinHoldingRead(o.holding) : null,
       /* The account's computers as the service counted them beside the seat, {held, of}; null where it named none, and Account says the rule. */
@@ -31178,6 +31272,12 @@ What is typed here stays in this browser.`;
       /* plant:signin-team-default */
     };
   }
+  function signinRemovedWords() {
+    return [
+      t("This account was removed from this licence, so Etiuda cannot be used with it."),
+      t("The licence's owner or an administrator can add it again. Your work stays on this computer.")
+    ];
+  }
   function signinSay(reason, v, p) {
     const prov = SIGNIN_NAMES[v.busy || v.signedIn] || "";
     if (signinRefusedHere(reason, v)) return signinRefusedWords(v);
@@ -31214,6 +31314,10 @@ What is typed here stays in this browser.`;
         return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.")];
       case "replaced":
         return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
+      case "removed":
+        return signinRemovedWords();
+      case "trial-full":
+        return signinTrialFullWords();
       case "waiting":
       case "full":
         return p && p.team && p.team.lead ? [named(t("{TEAM} has no free seat just now."), "{TEAM}", p.teamName), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."), "{LEAD}", p.team.lead)] : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
@@ -31253,11 +31357,18 @@ What is typed here stays in this browser.`;
     }
   }
   function signinNoSeat(v) {
-    return v.refused === "waiting" || v.refused === "full";
+    return v.refused === "waiting" || v.refused === "full" || v.refused === "trial-full";
+  }
+  function signinTrialFullWords() {
+    return [
+      t("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."),
+      t("The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.")
+    ];
   }
   var SIGNIN_REASON_SAID = ["stale", "no-role", "signin-notallowed", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notassigned", "signin-tenant", "signin-switch-unmade"];
   function signinTold(v) {
     if (!v || !v.signedIn) return null;
+    if (v.said === "removed") return { kind: "pressed", say: signinRemovedWords(), providers: true, acts: [] };
     if (v.said === "signin-other") return { kind: "pressed", say: signinSay("signin-other", v), acts: [{ act: "choose", label: t("Try again"), solid: true }] };
     if (FAIL_FIRST.indexOf(v.said) >= 0) return {
       kind: "pressed",
@@ -31279,10 +31390,10 @@ What is typed here stays in this browser.`;
       t("Sign in again to resolve this.")
     ], acts: [], providers: true };
   }
-  var FAIL_FIRST = ["stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notallowed", "no-role", "token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none", "signin-preview", "signin-keyring"];
+  var FAIL_FIRST = ["removed", "stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notallowed", "no-role", "token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none", "signin-preview", "signin-keyring"];
   FAIL_FIRST.push("signin-notassigned", "signin-tenant", "signin-other");
   FAIL_FIRST.push("signin-switch-out", "signin-switch-unmade");
-  var ANOTHER_FOR = ["signin-notallowed", "signin-notassigned"];
+  var ANOTHER_FOR = ["signin-notallowed", "signin-notassigned", "removed"];
   function deskDoorState(v) {
     if (!v || !Array.isArray(v.offered)) v = signinRead(v);
     const works = deskWorks(v);
@@ -31330,9 +31441,14 @@ What is typed here stays in this browser.`;
       day,
       waitingOnLead,
       askedMany,
+      trialFull: v.refused === "trial-full",
+      /* plant:door-state-trial-full */
       orgLicence,
       online: v.online !== false,
-      now: v.now || 0
+      now: v.now || 0,
+      out: state === "freed" && v.freedWhy === "signed-out",
+      /* plant:door-state-out */
+      removed: state === "freed" && v.freedWhy === "removed"
     };
   }
   function deskWhySentence(on, lead) {
@@ -31361,6 +31477,7 @@ What is typed here stays in this browser.`;
       t("Etiuda starts with a sign-in."),
       t("Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.")
     ];
+    if (ds.state === "waiting" && ds.trialFull) return signinTrialFullWords();
     if (ds.state === "waiting" && ds.askedMany) return [
       t("The requests to join are waiting."),
       /* plant:door-asked-head */
@@ -31382,6 +31499,8 @@ What is typed here stays in this browser.`;
       fill2(t("This account's seat ended on {ENDED}."), { "{ENDED}": ended }),
       fill2(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), { "{DATE}": until })
     ];
+    if (ds.state === "freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")];
+    if (ds.state === "freed" && ds.removed) return signinRemovedWords();
     if (ds.state === "freed") return [
       t("This account's seat on the team has been taken back."),
       /* plant:door-lines-freed */
@@ -31826,6 +31945,7 @@ What is typed here stays in this browser.`;
     const k = typeof kind === "string" ? kind : signinJoinRefused;
     if (k === "stale") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.") + " " + t("Nothing changed. Once the clock is right, try again.")) + "</p>";
     if (k === "signin") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("Sign in again, then select Join.")) + "</p>";
+    if (k === "removed") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.")) + "</p>";
     if (k === "full") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("No seat is free on this licence. Select Join again when one is free.")) + "</p>";
     if (k === "offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. Ask the team leader for an invitation.")) + "</p>";
     if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This request is no longer accepted and waits for an answer again.")) + "</p>";
@@ -32253,7 +32373,7 @@ What is typed here stays in this browser.`;
   var SYNC_LINES = ["on", "off", "ending", "marking", "ungiven", "ungiven-held", "org-off", "unavailable", "anew", "first", "checking", "unconnected", "resuming", "signin-refused", "again", "spent", "refused", "lapsed", "paused", "conflict", "full", "noseat", "ask", "removed"];
   function syncRead(v) {
     const o = v && typeof v === "object" ? v : {};
-    if (o.shown !== true || SYNC_LINES.indexOf(o.line) < 0) return { shown: false, line: "", on: false, held: false, why: "", since: 0, say: "", aside: "", at: 0 };
+    if (o.shown !== true || SYNC_LINES.indexOf(o.line) < 0) return { shown: false, line: "", on: false, held: false, why: "", since: 0, say: "", aside: "", at: 0, ledgered: false };
     return {
       shown: true,
       line: o.line,
@@ -32263,7 +32383,8 @@ What is typed here stays in this browser.`;
       since: Number.isFinite(o.since) && o.since > 0 ? o.since : 0,
       say: typeof o.say === "string" ? o.say.slice(0, 40) : "",
       aside: o.aside === "start" || o.aside === "kept" ? o.aside : "",
-      at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0
+      at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0,
+      ledgered: o.ledgered === true
     };
   }
   function syncNow() {
@@ -32319,6 +32440,12 @@ What is typed here stays in this browser.`;
     if (s.line === "org-off" || s.on !== true && (s.line === "off" || s.line === "ending" || s.line === "marking" || s.line === "ungiven")) return "off";
     return s.on === true && SYNC_RUNNING.indexOf(s.line) >= 0 ? "syncing" : "stopped";
   }
+  function syncClearKind() {
+    const s = syncNow();
+    if (s.ledgered !== true) return "";
+    if (s.on !== true) return "off";
+    return "on";
+  }
   function syncStateWords(state) {
     return state === "syncing" ? t("Syncing") : state === "stopped" ? t("Not syncing") : t("This computer only");
   }
@@ -32345,6 +32472,7 @@ What is typed here stays in this browser.`;
   }
   function signinLeftLines(v) {
     return v.left.map((x) => {
+      if (x.why === "no-seat") return signinTrialFullWords().join(" ");
       const l = x.team ? teamLeads().find((y) => y.team === x.team) : null, name = l ? teamNameOf(l) || teamDefaultName(l.lead) : "";
       return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."), "{TEAM}", name) : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
     });
@@ -36604,7 +36732,7 @@ What is typed here stays in this browser.`;
   function openResetConfirm() {
     const el = resetAsk(
       "mt-reset-confirm",
-      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda?")) + "</h3><p>" + esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.") : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.")) + '</p><p class="mt-reset-warn">' + esc(t("This cannot be undone. Joining the team again needs a new invitation from its team leader.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
+      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda?")) + "</h3><p>" + esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.") : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.")) + '</p><p class="mt-reset-warn">' + esc(t(syncClearKind() === "on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader." : syncClearKind() === "off" ? "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." : "This cannot be undone. Joining the team again needs a new invitation from its team leader.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
       "mtResetCancel"
     );
     const word = el.querySelector("#mtResetWord"), go = el.querySelector("#mtResetGo");
@@ -38494,7 +38622,7 @@ What is typed here stays in this browser.`;
     if (!clearedHold) clearedHold = was;
     edCatalogTaken(false);
     hooks.restartDesk();
-    offerUndo("Local changes cleared", () => {
+    offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", () => {
       if (clearedHold === was) clearedHold = null;
       putBack(was);
     }, null, from);
@@ -38575,7 +38703,8 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "alertdialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eClearAskT");
-    el.innerHTML = '<h3 id="eClearAskT">' + esc(t("Clear local changes?")) + "</h3><p>" + esc(t("Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t("The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
+    const kind = syncClearKind();
+    el.innerHTML = '<h3 id="eClearAskT">' + esc(t(kind ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(kind === "on" ? "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : kind === "off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t(kind === "on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored." : kind === "off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored." : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("mgWipe"), { leave: () => dismissNode(el) });
     el.querySelector("#eClearGo").onclick = () => {
@@ -39310,12 +39439,13 @@ What is typed here stays in this browser.`;
   function ecInUseHtml() {
     return '<span class="ec-inuse">' + ICON_SUCCESS.replace('class="ic"', 'class="ic ec-tick"') + esc(t("In use")) + "</span>";
   }
-  function ecLeadName() {
-    const l = teamLeads().filter((x) => x.admitted && !x.removed)[0];
+  function ecLeadName(print) {
+    const ls = teamLeads().filter((x) => x.admitted && !x.removed);
+    const l = print ? ls.find((x) => x.print === print) : ls.length === 1 ? ls[0] : null;
     return l ? String(l.lead || "").trim() : "";
   }
-  function ecSigHtml(state, team) {
-    const mark = trustMarkHtml(state || "", !!team, ecLeadName());
+  function ecSigHtml(state, team, print) {
+    const mark = trustMarkHtml(state || "", !!team, ecLeadName(print));
     return '<span class="ec-sig' + (mark ? "" : " none") + '" data-trust="' + esc(state || "") + '">' + mark + "</span>";
   }
   function ecFileNameHtml(name, isFile) {
@@ -39323,7 +39453,7 @@ What is typed here stays in this browser.`;
     return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
   }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -39340,9 +39470,10 @@ What is typed here stays in this browser.`;
   function ecFileTrust(f) {
     const at = f.name + "|" + f.mtime + "|" + String(f.bytesSha || "");
     if (!ecTrustOf.has(at)) ecTrustOf.set(at, eReadCatalogFile(f.name).then((got) => {
-      if (!got) return { state: "" };
-      return whenTrusted(parseCatalogFile(got.text)).then((s) => ({ state: s }));
-    }).catch(() => ({ state: "" })));
+      if (!got) return { state: "", print: "" };
+      const c = parseCatalogFile(got.text);
+      return whenTrusted(c).then((s) => ({ state: s, print: trustPrint(c) }));
+    }).catch(() => ({ state: "", print: "" })));
     return ecTrustOf.get(at);
   }
   var ecKeyBub = null;
@@ -39518,6 +39649,7 @@ What is typed here stays in this browser.`;
           copy: copy2 ? '<small class="ec-copyline">' + copy2 + "</small>" : "",
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
+          print: on ? heldCatalogPrint() : "",
           extra: extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
@@ -39533,6 +39665,7 @@ What is typed here stays in this browser.`;
           cnt: loadedMeta("", true)[1],
           team: !!(share && share.team),
           trust: heldCatalogTrust(),
+          print: heldCatalogPrint(),
           extra: mineLine,
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
@@ -39616,7 +39749,7 @@ What is typed here stays in this browser.`;
         const row2 = Array.from(box.querySelectorAll(".ec-row")).find((x) => x.getAttribute("data-ec-file") === f.name);
         const sig = row2 && row2.querySelector(".ec-sig");
         if (!sig) return;
-        sig.insertAdjacentHTML("beforebegin", ecSigHtml(i === onAt ? heldCatalogTrust() : r.state, f.leadSigned === true));
+        sig.insertAdjacentHTML("beforebegin", ecSigHtml(i === onAt ? heldCatalogTrust() : r.state, f.leadSigned === true, i === onAt ? heldCatalogPrint() : r.print));
         sig.remove();
         wireEcKeys(row2);
       }));
@@ -42426,20 +42559,21 @@ What is typed here stays in this browser.`;
     return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="set-ctl">' + ctl + "</div></div>";
   }
   function libraryActionsHtml() {
+    const kind = syncClearKind(), sync = kind !== "";
     let clearRow = libraryActRow(
       "clear",
       "delete",
-      t("Clear local changes"),
-      t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-      '<button type="button" class="btn danger" id="mgWipe">' + esc(t("Clear local changes")) + "</button>"
+      t(sync ? "Clear content changes" : "Clear local changes"),
+      t(kind === "on" ? "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered." : kind === "off" ? "Removes your changes to the content here now, and from your other computers when sync is turned on again." : "Removes every change made to the content on this computer, so the catalog reads as delivered."),
+      '<button type="button" class="btn danger" id="mgWipe">' + esc(t(sync ? "Clear content changes" : "Clear local changes")) + "</button>"
     );
     if (!localChangesHeld()) clearRow = "";
     if (clearedHeld()) clearRow = libraryActRow(
       "clear",
       "delete",
-      t("Bring back local changes"),
-      t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-      '<button type="button" class="btn" id="mgBring">' + esc(t("Bring back local changes")) + "</button>"
+      t(sync ? "Bring back content changes" : "Bring back local changes"),
+      t(kind === "on" ? "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." : kind === "off" ? "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered." : "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+      '<button type="button" class="btn" id="mgBring">' + esc(t(sync ? "Bring back content changes" : "Bring back local changes")) + "</button>"
     );
     return '<div class="mg-data-acts">' + libraryActRow(
       "load",
@@ -42768,6 +42902,7 @@ What is typed here stays in this browser.`;
     const val = (x) => '<span class="sgn-val">' + esc(x) + "</span>", day = (at) => at ? doorDay(at, ds.now) : "", join = (pair) => pair.filter(Boolean).join(" ");
     const label2 = t("Etiuda on this computer");
     const managed = signinManaged(v) || v.licenceManaged;
+    if (v.refused === "trial-full") return row("seat", "app", label2, join(signinSay("trial-full", v)), "");
     if (signinNoSeat(v)) return row("seat", "app", label2, managed ? t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.") : t("Signed in. Access begins automatically when a seat on the licence is free."), "");
     if (ds.state === "ended") {
       const r = row("seat", "app", label2, join(deskDoorLines(ds)), "");
@@ -43282,8 +43417,8 @@ What is typed here stays in this browser.`;
       row(
         "aireword",
         "ai",
-        t("Rewording"),
-        t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
+        t("Paraphrasing and translation"),
+        t("Paraphrase on a reply and Your own words? in Quick replies send the reply's text or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
         onoff("aireword", rw.on)
       )
     ] : []) }]);
@@ -43296,7 +43431,7 @@ What is typed here stays in this browser.`;
     );
   }
   function orgModelSentLine(st) {
-    return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
+    return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
   }
   function suggestNoteText(st) {
     return orgRanks(st) && eAiOn() ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host || "")) : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
@@ -46556,7 +46691,9 @@ What is typed here stays in this browser.`;
     }
     const layer = eLayer(), mine = (n) => keys.indexOf(layer + n) > -1;
     const packed = mine("Pack"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
+    const heldAgain = packed ? intentsHeldById() : null;
     if (packed) takePack();
+    if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();
     if (packed || ordered || intents) {
@@ -46567,6 +46704,18 @@ What is typed here stays in this browser.`;
     if (keys.some((k) => !LAYER_KEYS.some((n) => k === layer + n))) applyPrefs();
     else render();
     drawScreenSynced();
+  }
+  function intentsHeldById() {
+    const ids = (a) => a.map((i) => intentIdAt(i)), back = (a) => a.map((id) => intentIdxFromId(id)).filter((i) => i >= 0);
+    const sel = ids(intentIdxs), order = ids(intentOrder), perTab = tabs.map((tb) => tb && Array.isArray(tb.intentIdxs) ? ids(tb.intentIdxs) : null);
+    return () => {
+      setIntentIdxs(back(sel));
+      setIntentOrder(back(order));
+      tabs.forEach((tb, n) => {
+        if (perTab[n]) tb.intentIdxs = back(perTab[n]);
+      });
+      saveTabSession();
+    };
   }
   var screenSyncedOwed = false;
   function drawScreenSynced() {
@@ -47030,13 +47179,15 @@ What is typed here stays in this browser.`;
       /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
       rwHead: t("Your own words?"),
       rwSpelling: t("Fix spelling"),
+      rwParaphrase: t("Paraphrase"),
+      rwTranslate: t("Translate"),
       rwShorter: t("Shorter"),
       rwFriendlier: t("Friendlier"),
+      rwNatural: t("More natural"),
+      rwCompassionate: t("More compassionate"),
+      rwHow: t("Or say how, then Enter"),
       rwFormal: t("More formal"),
-      rwIntoPl: t("Into Polish"),
-      rwIntoEn: t("Into English"),
       rwLangs: CONTENT_LANGS.slice(),
-      rwBefore: t("A press sends only the words above to {ADDRESS}, your organisation's AI service."),
       rwYou: t("You selected"),
       rwAfter: t("Sent to {ADDRESS}: only the words you selected. Read the result before you send it."),
       rwEnter: t("Enter puts it in place of your selection"),
@@ -47049,9 +47200,9 @@ What is typed here stays in this browser.`;
          switch off at the press, the organisation's model gone, and a press the desk cannot say more of. */
       rwPaused: t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. Your words are as you wrote them."),
       rwTooLong: t("These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them."),
-      rwSwitch: t("Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them."),
+      rwSwitch: t("Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them."),
       rwModel: t("The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them."),
-      rwUnavail: t("Rewording is not available just now, so nothing was sent. Your words are as you wrote them.")
+      rwUnavail: t("Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.")
     };
   }
   function pickBlocks(m, other) {

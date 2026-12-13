@@ -68,7 +68,7 @@ const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_T
   "function moveHandUp(", "function moveCarried(", "function moveOwe(", "function moveOwedKept(", "function tryMoveOwed(", "const HISTORY_SHA_RE =", "const ANSWER_KIND =", "const ANSWER_LEAD_KIND =",
   "const ANSWER_STEM =", "function moveAnswerText(", "function moveAnswerOwed(",
   "const SEALED_KIND =", "const BRANCH_LEAD_KIND =", "const BRANCH_LEAD_INNER =", "const BRANCH_LEAD_PREFIX =", "function signedBytesOf(", "function branchLeadSignedBytes(",
-  "function branchSign(", "function branchIdOf(", "function branchLeadGenuine(", "function signinDoorInvite(", "function signinDoorKept(", "function doorLeavesOwed(", "function relayHere(", "function catalogFolder("];
+  "function branchSign(", "function branchIdOf(", "function branchLeadGenuine(", "function signinDoorInvite(", "function signinDoorKept(", "function doorLeavesOwed(", "function relayHere(", "function relayWorks(", "function catalogFolder("];
 const TEXT = SLICES.map(decl).join("\n");
 /* The stand-ins the slices reach, by name: each run hands its own. */
 const STANDS = ["fs", "path", "crypto", "Buffer", "console", "URL", "st", "teamPins", "teamChannel", "teamKeys", "teamPinFrom", "teamLeft", "teamBarred",
@@ -131,6 +131,8 @@ function load(st, swap) {
     "const pinTrusted = t => teamPins[t] || null;",
     "const leadPolicyNow = () => ({ waits: false, lead: \"\" });",
     "const relayFollowed = t => !!teamPins[t];",
+    "const relayFollowsPin = (t, pin) => !!pin;",
+    "const pinApart = () => null;",
     "const rawCatalogFolder = () => st.raw;",
   ].join("\n");
   const body = head + "\n" + text + "\nreturn { signinMoveOk, moveKept, signinMoveDue, signinMoveNow, moveShownRt, moveSettle, moveHandUp, signinDoorInvite,"

@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 392; /* 393 less dlp6 (a certificate names no code to show); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 430; /* 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 243 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 253 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -529,6 +529,21 @@ CASES.leftWords = (s, swap) => {
     && !("licence" in s.signinViewOf(h1, viewFacts({})).left[0])
     && !!mine && mine.sub === "sealed:s-1" && same(mine.leftSeen, [8]) && view(mine) === "7" && !!theirs && theirs.leftSeen === undefined && view(theirs) === "8,7";
 };
+/* A trial's person the paid licence had no seat for, beside a certified answer: its entry's why "no-seat" is read with the others', the page is told it
+   as a why and the own-licence entries stay as they were, and a why this desk does not know is no entry. */
+CASES.leftNoSeat = s => {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), team = "t-" + "b".repeat(16);
+  const rec = ANSWER_CASES.find(x => x.case === "left-no-seat");
+  if (!rec) return false;
+  const E = (at, o) => Object.assign({}, rec.body.left[0], { at }, o);
+  const read = left => s.signinAnswer(strayAnswer({ ok: true, certificate: cert(), code: CODE, doors: [], left }), DESK_KEY, true);
+  const got = read([E(5), E(4, { why: "own-licence", team }), E(3, { why: "no-seats" }), E(2, { team })]);
+  const h = s.signinSettle(heldOf({}), got, NOW), v = s.signinViewOf(h, viewFacts({})).left;
+  const seen = s.signinLeftSeen(h, [5]);
+  return same(got.left.map(x => x.why + x.at), ["no-seat5", "own-licence4", "no-seat2"])
+    && same(v, [{ team: "", at: 5, why: "no-seat" }, { team, at: 4 }, { team, at: 2, why: "no-seat" }])
+    && same(s.signinViewOf(seen, viewFacts({})).left.map(x => x.at), [4, 2]) && !("licence" in v[0]);
+};
 CASES.buyWords = s => {
   const stray = o => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [] }, o)), DESK_KEY, true);
   const PORTAL = "https://billing.stripe.com/p/login/test_aB3dE5gH7jK9mN1pQ3rS5tU7";
@@ -748,27 +763,32 @@ CASES.renewProviderLost = async s => {
 };
 
 /* ---- the renewal's wiring, evaluated with stand-ins for the shell around it --------------------------------------------- */
-const WIRE_DECLS = ["const SIGNIN_RENEW_MS =", "const SIGNIN_FIRST_MS =", "const SIGNIN_RESUME_GAP_MS =", "function signinResumeRenew(", "async function signinRenewNow(", "function armSigninRenew(", "function signinOutNow(",
-  "function signinOutSend(", "function signinOutAgain(", "function signinLeave(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOutWanted("];
+const WIRE_DECLS = ["const SIGNIN_RENEW_MS =", "const SIGNIN_HOURLY_MS =", "function signinRenewDue(", "const SIGNIN_FIRST_MS =", "const SIGNIN_RESUME_GAP_MS =", "function signinResumeRenew(", "async function signinRenewNow(", "function armSigninRenew(", "function signinOutNow(",
+  "function signinOutSend(", "function signinOutAgain(", "function signinLeave(", "function signinTick(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOutWanted("];
 const WIRE_STANDS = ["harnessLaunch", "PLACED_ASIDE", "signinState", "signinOffered", "branchIdentity", "signinIo", "net", "signinRenewHeld",
   "signinSave", "tellSignin", "setTimeout", "pinnedLead", "signinTeamHere", "fs", "path", "catalogFolder", "SEAT_NAME", "signinView", "signoutAsk", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "unlinkOwn", "stand", "signinRevokedNext",
-  "storeTurn", "storeForget", "storeEndAgain", "storeLeaveNow", "app", "require", "Date"];
+  "storeTurn", "storeForget", "storeEndAgain", "storeLeaveNow", "app", "require", "Date", "relayHere", "signinClockNow", "signinOnlineNow", "signinStopArm", "SIGNIN_CLOCK_KEEP_MS"];
 /* The store's look after a renewal, its forgetting at a sign out, an owed store/end posted again and an owed leave tried again
    (tests/desk-store-shell.mjs holds them): counted, never run here. */
 const WIRE_DEFAULTS = { storeTurn: st => () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeForget: () => () => {},
   storeEndAgain: st => () => { st.storeEnds = (st.storeEnds || 0) + 1; return Promise.resolve(false); },
   storeLeaveNow: st => () => { st.storeLeaves = (st.storeLeaves || 0) + 1; return Promise.resolve(true); },
-  app: () => ({ isReady: () => false }), require: () => () => ({}), Date: () => Date };
+  app: () => ({ isReady: () => false }), require: () => () => ({}), Date: () => Date,
+  /* No relay team unless a leg names one (st.team): the desk with no live channel. */
+  /* The tick's clock and network (signinTick): no desk time kept, the network as the leg sets st.online, the stop armed for nothing. */
+  signinClockNow: () => () => ({ desk: 0 }), signinOnlineNow: st => () => st.online !== false, signinStopArm: () => () => {}, SIGNIN_CLOCK_KEEP_MS: () => 60 * 60 * 1000,
+  relayHere: st => () => (st.team ? { team: st.team, rt: "0".repeat(32), url: "wss://relay.invalid", joining: false } : null) };
 function loadWire(st, swap) {
   let text = WIRE_DECLS.map(d => { try { return decl(MAIN, d); } catch { return ""; } }).filter(Boolean).join("\n");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
   }
-  const body = "let signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0;\n"
+  const body = "let signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0, signinDailyAt = 0, signinOnline = null, signinClockKept = 0;\n"
     + "function signinFlush() { stand.flushes++; return true; }\n" + text
-    + "\nreturn { signinRenewNow, armSigninRenew, SIGNIN_RENEW_MS, SIGNIN_FIRST_MS, SIGNIN_RESUME_GAP_MS: typeof SIGNIN_RESUME_GAP_MS === \"undefined\" ? 0 : SIGNIN_RESUME_GAP_MS,"
+    + "\nreturn { signinRenewNow, armSigninRenew, SIGNIN_RENEW_MS, SIGNIN_FIRST_MS, SIGNIN_HOURLY_MS: typeof SIGNIN_HOURLY_MS === \"undefined\" ? 0 : SIGNIN_HOURLY_MS, SIGNIN_RESUME_GAP_MS: typeof SIGNIN_RESUME_GAP_MS === \"undefined\" ? 0 : SIGNIN_RESUME_GAP_MS,"
     + " signinResumeRenew: typeof signinResumeRenew === \"undefined\" ? undefined : signinResumeRenew,"
+    + " signinTick: typeof signinTick === \"undefined\" ? undefined : signinTick,"
     + " signinOutNow: typeof signinOutNow === \"undefined\" ? undefined : signinOutNow,"
     + " wrote: () => signinWrote, said: () => signinSaid };";
   return new Function(...WIRE_STANDS, body)(...WIRE_STANDS.map(n => n === "stand" ? st : n === "signinRevokedNext" && !st[n] ? S.signinRevokedNext
@@ -812,7 +832,95 @@ CASES.renewDaily = async (s, swap) => {
   h.harnessLaunch = () => true;
   loadWire(h, swap).armSigninRenew();
   return w.SIGNIN_RENEW_MS === 24 * 60 * 60 * 1000 && first === w.SIGNIN_FIRST_MS && first > 0 && first <= 10 * 60 * 1000
-    && later.join() === [w.SIGNIN_RENEW_MS, w.SIGNIN_RENEW_MS].join() && st.asked === 2 && h.timers.length === 0;
+    && later.join() === [w.SIGNIN_HOURLY_MS, w.SIGNIN_HOURLY_MS].join() && w.SIGNIN_HOURLY_MS > 0 && st.asked === 2 && h.timers.length === 0;
+};
+/* A DESK WITH NO RELAY CHANNEL renews hourly, so Sign out everywhere made just after one check ends its seat at the next, within the
+   hour, with the administrator's line (the record's case signin-everywhere). */
+CASES.renewHourly = async (s, swap) => {
+  const out = ANSWER_CASES.find(x => x.case === "signin-everywhere");
+  if (!out) return false;
+  let act = false;
+  const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
+    () => act ? answer(out.body, out.status) : answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
+  st.store.held = heldOf();
+  const w = loadWire(st, swap);
+  w.armSigninRenew();
+  const fire = async () => { const t = st.timers[st.timers.length - 1]; if (!t) return -1; t.fn(); await tick(5); return t.ms; };
+  await fire();
+  const seatedFirst = !!st.store.held && !!st.store.held.cert;
+  act = true;
+  const gap = await fire(), h = st.store.held;
+  return seatedFirst && gap > 0 && gap <= 60 * 60 * 1000 && st.posted === 2 && !!h && h.cert === null && h.freed > 0 && h.freedWhy === "signed-out" && h.ask === true;
+};
+/* ASLEEP TEN HOURS, ONE WAKE: the system's resume and the hourly timer's one late fire, in either order, make one renewal between
+   them, not one each and not one per hour missed. */
+CASES.renewSleepWake = async (s, swap) => {
+  const wake = async (timerFirst) => {
+    let nowAt = 1e12;
+    const listeners = [];
+    const st = wireStand(s, () => answer({ error: "temporarily_unavailable" }, 503));
+    st.Date = Object.assign(() => nowAt, { now: () => nowAt });
+    st.app = { isReady: () => true };
+    st.require = m => m === "electron" ? { powerMonitor: { on: (ev, fn) => { if (ev === "resume") listeners.push(fn); } } } : {};
+    st.store.held = heldOf();
+    const w = loadWire(st, swap);
+    w.armSigninRenew();
+    const late = async () => { const t = st.timers[st.timers.length - 1]; t.fn(); await tick(5); };
+    nowAt += w.SIGNIN_FIRST_MS;
+    await late();
+    const before = st.asked;
+    nowAt += 10 * 60 * 60 * 1000;
+    if (timerFirst) { await late(); listeners.forEach(fn => fn()); await tick(5); }
+    else { listeners.forEach(fn => fn()); await tick(5); await late(); }
+    return { before, woke: st.asked - before, listeners: listeners.length };
+  };
+  const a = await wake(false), b = await wake(true);
+  return a.before === 1 && a.listeners === 1 && a.woke === 1 && b.before === 1 && b.woke === 1;
+};
+/* THE NETWORK BACK, AWAKE: a desk with no relay channel, offline when its person was signed out everywhere, renews at the reconnection
+   and stops then, not at the next hourly timer; a network that flaps within five minutes makes one renewal. */
+CASES.renewOnline = async (s, swap) => {
+  const out = ANSWER_CASES.find(x => x.case === "signin-everywhere");
+  if (!out) return false;
+  const world = act => {
+    const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
+      () => act() ? answer(out.body, out.status) : answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
+    st.store.held = heldOf();
+    return { st, w: loadWire(st, swap) };
+  };
+  let acted = false;
+  const a = world(() => acted);
+  if (typeof a.w.signinTick !== "function") return false;
+  a.w.signinTick();
+  a.st.online = false; a.w.signinTick(); await tick(5);
+  acted = true;
+  const offlineAsked = a.st.asked;
+  a.st.online = true; a.w.signinTick(); await tick(5);
+  const h = a.st.store.held;
+  const stopped = offlineAsked === 0 && a.st.asked === 1 && a.st.posted === 1 && !!h && h.cert === null && h.freed > 0 && h.freedWhy === "signed-out";
+  const b = world(() => false);
+  b.w.signinTick();
+  for (const on of [false, true, false, true, false, true]) { b.st.online = on; b.w.signinTick(); await tick(5); }
+  return stopped && b.st.asked === 1 && b.st.posted === 1 && !!b.st.store.held.cert;
+};
+/* A DESK ON A RELAY TEAM hears of it through the channel at once (relay-seats d34a), so its timer's hourly wakes ask nothing: one renewal
+   at the start, the next a day later. */
+CASES.renewTeamDaily = async (s, swap) => {
+  let nowAt = 1e12;
+  const st = wireStand(s, () => answer({ error: "temporarily_unavailable" }, 503));
+  st.Date = Object.assign(() => nowAt, { now: () => nowAt });
+  st.team = "t-0123456789abcdef";
+  st.store.held = heldOf();
+  const w = loadWire(st, swap);
+  w.armSigninRenew();
+  const fire = async () => { const t = st.timers[st.timers.length - 1]; nowAt += t.ms; t.fn(); await tick(5); };
+  await fire();
+  const first = st.asked;
+  for (let i = 0; i < 22; i++) await fire();
+  const day = st.asked;
+  await fire(); await fire();
+  const wakes = st.timers.slice(1).map(t => t.ms);
+  return first === 1 && day === 1 && st.asked === 2 && wakes.length === 25 && wakes.every(m => m === w.SIGNIN_HOURLY_MS) && w.SIGNIN_HOURLY_MS > 0;
 };
 /* The wiring end to end: a renewal keeps the new certificate, writes it and tells the page; a provider no longer offered is never asked. */
 CASES.renewWire = async (s, swap) => {
@@ -2479,6 +2587,34 @@ CASES.waitRenew = async s => {
     && seated.said === "renewed" && seated.held.said === "" && !!seated.held.cert && seated.held.cert.issued === NOW + 5
     && full.said === "full" && full.held.said === "full" && full.held.refresh === "sealed:rt-2" && full.held.ask === false;
 };
+/* A trial's person the licence bought after it had no seat for: the service's 200 answer with no certificate and the reason "trial-full" (the record's own,
+   which never carries `left`) is read as the wait it replaces and kept as its own said reason, the refresh token kept and nobody asked; waiting, a reason
+   this desk does not know and none read as before; the certificate that follows ends the wait. */
+CASES.trialFullRead = s => {
+  const rec = name => ANSWER_CASES.find(x => x.case === name);
+  if (!rec("trial-full") || !rec("waiting")) return false;
+  const tf = s.signinAnswer(b2bRecorded(rec("trial-full")), DESK_KEY), wait = s.signinAnswer(b2bRecorded(rec("waiting")), DESK_KEY);
+  const future = s.signinAnswer(strayAnswer({ ok: true, certificate: null, code: CODE, reason: "trial-elsewhere" }), DESK_KEY);
+  const base = { provider: "microsoft", refresh: "sealed:rt", sub: "sealed:s", seed: SEED, code: "", cert: null, at: 0, checked: NOW, reached: true, said: "", ask: false, doors: [] };
+  const held = s.signinSettle(base, tf, NOW), waited = s.signinSettle(base, wait, NOW), seated = s.signinSettle(held, { ok: true, code: CODE, cert: cert({ issued: NOW + 1 }), doors: [] }, NOW + 1);
+  const view = s.signinViewOf(heldOf({ cert: null, said: "trial-full" }), viewFacts({}));
+  return tf.ok === true && tf.cert === null && tf.code === rec("trial-full").body.code && tf.waiting === true && tf.trialFull === true && !("left" in tf)
+    && wait.waiting === true && wait.trialFull !== true && future.waiting !== true && future.trialFull !== true
+    && held.said === "trial-full" && held.cert === null && held.refresh === "sealed:rt" && held.ask === false && held.reached === true && !("left" in held)
+    && waited.said === "waiting" && s.signinSettle(base, future, NOW).said === "" && seated.said === "" && seated.cert.issued === NOW + 1
+    && view.refused === "trial-full";
+};
+/* The quiet renewal while the licence has no seat for the trial's person: told again with its token renewed and nobody asked, and it seats the desk once a seat frees. */
+CASES.trialFullRenew = async s => {
+  const tok = () => answer({ id_token: jwt(msClaims(undefined)), refresh_token: "rt-2" });
+  const rec = ANSWER_CASES.find(x => x.case === "trial-full");
+  if (!rec) return false;
+  const again = await s.signinRenewHeld(renewIo(tok(), b2bRecorded(rec)), MS, DESK_KEY, heldOf({ cert: null, said: "waiting" }), () => NOW);
+  const next = cert({ issued: NOW + 5, until: NOW + 5 + 30 * 86400000 });
+  const seated = await s.signinRenewHeld(renewIo(tok(), answer({ ok: true, certificate: next, code: CODE, doors: [] })), MS, DESK_KEY, again.held, () => NOW + 5);
+  return again.held.said === "trial-full" && again.held.cert === null && again.held.refresh === "sealed:rt-2" && again.held.ask === false && again.held.reached === true
+    && seated.said === "renewed" && seated.held.said === "" && !!seated.held.cert && seated.held.cert.issued === NOW + 5;
+};
 /* The page imported again with one line put in another form in memory, for a plant on the page's half. */
 async function pageWith(swap) {
   const dir = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
@@ -2512,9 +2648,34 @@ CASES.waitPage = async (s, page) => {
     && !/has no free seat\."|can free a seat or add one/.test(L + PAGE + SETTINGS);
 };
 
+/* The door's moment, Account's sentence and the left bubble for a trial's person the licence bought after it had no seat for, in the designer's words, English and Polish; a refusal this desk does not
+   know is told as before. */
+const TF_EN = ["The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.",
+  "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer."];
+const TF_PL = ["Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+  "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze."];
+CASES.trialFullPage = async (s, page) => {
+  const pg = page || P;
+  if (!pg) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const v = o => pg.signinRead(Object.assign({ offered: ["microsoft"], signedIn: "microsoft", code: CODE }, o));
+  const same = (a, b) => Array.isArray(a) && a.length === 2 && a[0] === b[0] && a[1] === b[1];
+  const door = pg.signinDoor(v({ seat: "none", refused: "trial-full" })), say = pg.signinSay("trial-full", v({ seat: "none", refused: "trial-full" }));
+  const odd = pg.signinSay("trial-future", v({ refused: "trial-future" })), none = pg.signinSay("nonsense", v({}));
+  const left = [{ at: 5, team: "", why: "no-seat" }, { at: 4, team: "" }], lines = () => pg.signinLeftLines(v({ left }));
+  const en = lines();
+  let pl = null, plSay = null;
+  storage.lsSet("eUiLang", "pl");
+  try { pl = lines(); plSay = pg.signinSay("trial-full", v({ refused: "trial-full" })); }
+  finally { storage.lsSet("eUiLang", "en"); }
+  return door.moment === "noseat" && same(door.say, TF_EN) && door.acts[0].act === "check" && same(say, TF_EN) && same(plSay, TF_PL)
+    && en.length === 2 && en[0] === TF_EN.join(" ") && en[1].indexOf("now works on its own licence and has left the team it was on") >= 0 && pl.length === 2 && pl[0] === TF_PL.join(" ")
+    && same(odd, none) && !pg.signinNoSeat(v({ refused: "trial-future" })) && pg.signinNoSeat(v({ refused: "trial-full" }));
+};
+
 /* ---- a refusal is said where the person looks (ds19): what the service refuses at a renewal or Check now, and a sign-in pressed
    while signed in that fails, in the door and in Account, in words that say what to do; Check now not held by a clock set back ---- */
-const SAY_DESKS = ["This account is signed in on three computers already.", "A seat holds three computers. Signing out on one of the others frees its place, and this computer checks again by itself."];
+const SAY_DESKS = ["This account is signed in on three computers already.", "A seat holds three computers. Signing out on one of the others makes its place available, and this computer checks again by itself."];
 const SAY_TOKEN = ["The sign-in service did not accept this account's sign-in.", "Sign in again to resolve this."];
 const SAY_NOTASSIGNED_EN = ["This account's organisation has not allowed Etiuda at its sign-in provider.", "Its IT department can allow it; another account can be used meanwhile."];
 const SAY_NOTASSIGNED_PL = ["Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania.", "Może to zmienić jej dział IT; do tego czasu można użyć innego konta."];
@@ -3978,6 +4139,8 @@ CASES.relaySeatWire = (s, swap) => {
   const io = w.signinRelaySeatIo("t-1");
   io.onSeat("refused");
   const told1 = st.told, renew = w.signinRelaySeat(heldOf({})), removed = w.signinRelaySeat(heldOf({ said: "no-role" })), none = w.signinRelaySeat(null);
+  /* A desk removed from the licence: its relay refusal is said as the seat removed, never a renewal it cannot make. */
+  const removedLicence = w.signinRelaySeat(heldOf({ said: "removed", cert: null, refresh: "" }));
   io.onSeat("refused");
   const told2 = st.told;
   w.signinRelaySeatIo("t-2").onSeat("open");
@@ -3986,7 +4149,7 @@ CASES.relaySeatWire = (s, swap) => {
   const cleared = w.team() === "" && w.signinRelaySeat(heldOf({})) === "";
   io.onSeat("refused");
   w.signinRelaySeatIo(null);
-  return told1 === 1 && renew === "renew" && removed === "removed" && none === "" && told2 === 1 && kept === "t-1" && cleared && w.team() === "" && st.told === 4;
+  return told1 === 1 && renew === "renew" && removed === "removed" && removedLicence === "removed" && none === "" && told2 === 1 && kept === "t-1" && cleared && w.team() === "" && st.told === 4;
 };
 /* The certificate a session carries is the desk's own and standing, or none; a run-out one is renewed before a session at most once an
    hour, and a renewal already out is waited on rather than doubled. */
@@ -4258,17 +4421,17 @@ function clockWire(s, st, swap) {
      desk's key is st.key where a leg sets it, null for no key yet. */
   const names = ["signinState", "branchIdentity", "Date", "performance", "path", "app", "fs", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinClockRead",
     "signinClockObserve", "signinClockText", "setInterval", "net", "tellSignin", "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console",
-    "signinClockStart", "setTimeout", "signinStopArm"];
+    "signinClockStart", "setTimeout", "signinStopArm", "signinResumeRenew"];
   const vals = [() => ({ held: st.held }), () => (st.key === null ? null : { key: st.key || DESK_KEY }), { now: () => st.wall }, { now: () => st.mono }, path, { getPath: () => "/ud" },
     { statSync: () => { if (st.file === null) throw new Error("ENOENT"); return { size: st.file.length }; }, readFileSync: () => st.file },
     "signin.json", s.SIGNIN_FILE_MAX, s.signinClockRead, s.signinClockObserve, s.signinClockText,
     (fn, ms) => { st.ticks.push({ fn, ms }); return { unref() { st.unrefs++; } }; }, { isOnline: () => st.online }, () => { st.tells++; },
     (f, t) => { st.file = t; st.writes++; }, s.signinFileMarkText, s.signinFileText, signWith(signKey), { error: () => {}, log: () => {} },
-    s.signinClockStart, (fn, ms) => { st.soons.push({ fn, ms }); return { unref() {} }; }, () => { st.arms++; }];
+    s.signinClockStart, (fn, ms) => { st.soons.push({ fn, ms }); return { unref() {} }; }, () => { st.arms++; }, () => { st.resumes++; }];
   return new Function(...names, "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\";\n" + text
     + "\nreturn { signinClockNow, signinTick, signinSave, SIGNIN_TICK_MS, SIGNIN_CLOCK_KEEP_MS };")(...vals);
 }
-const clockStand = over => Object.assign({ held: null, file: null, wall: NOW, mono: 1000, online: true, ticks: [], unrefs: 0, tells: 0, writes: 0, soons: [], arms: 0 }, over);
+const clockStand = over => Object.assign({ held: null, file: null, wall: NOW, mono: 1000, online: true, ticks: [], unrefs: 0, tells: 0, writes: 0, soons: [], arms: 0, resumes: 0 }, over);
 const clockRun = (st, ms) => { st.wall += ms; st.mono += ms; };
 /* The system clock five minutes slow, and ten, at a fresh sign-in: the desk works from the certificate's issue, and runs on. Today's
    calm lapse reads the certificate as lapsed (issued in the future) all the while. */
@@ -4380,7 +4543,8 @@ CASES.clockTick = (s, swap) => {
   st.online = true; tick();
   const bare = clockStand(), wb = clockWire(s, bare, swap);
   wb.signinClockNow(); bare.ticks[0].fn(); clockRun(bare, 2 * HOUR_MS); bare.ticks[0].fn();
-  return armed && first && quiet && hourly && off && st.tells === 2 && bare.writes === 0 && bare.file === null;
+  /* The network's return asks one quiet renewal (signinResumeRenew, ds7i), its going none. */
+  return armed && first && quiet && hourly && off && st.tells === 2 && st.resumes === 1 && bare.writes === 0 && bare.file === null;
 };
 /* The page keeps the five fields, typed and bounded. deskWorks is the one read of works outside signinRead and deskDoorState reads
    the remaining four: no other page module names works or stoppedAt, and the rest of signin.js names none of the five on a view. */
@@ -5897,7 +6061,7 @@ CASES.stopInstant = async (s, swap) => {
 /* B-3a2b check 6 (shell side): tellSignin hides a visible picker with hidePicker(false) (focus not forced) when
    signinWorksNow() is false, leaves a hidden picker untouched, and does not touch a visible picker when working. */
 CASES.stopHidePickerShell = (s, swap) => {
-  let text = decl(MAIN, "function tellSignin(") + "\n" + decl(MAIN, "function hidePicker(");
+  let text = decl(MAIN, "function tellSignin(") + "\n" + decl(MAIN, "function hidePicker(") + "\n" + decl(MAIN, "function pickBubbleShut(");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in tellSignin once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -5916,7 +6080,7 @@ CASES.stopHidePickerShell = (s, swap) => {
       webContents: { send: (ch, v) => { sent.push([ch, v]); } },
     };
     const fn = new Function("theWindow", "signinView", "signinWorksNow", "pickWin", "pickTour", "pickTourGo", "askDesk",
-      text + "\ntellSignin();");
+      "let pickBubbleBase = null;\n" + text + "\ntellSignin();");
     fn(theWindow, () => ({ works }), () => works, pickWin, false, "", () => {});
     return { sent, pickCalls, visible: isVis };
   };
@@ -6097,6 +6261,92 @@ CASES.freedDoor = async (s, page) => {
     && !!plPair && plPair[0] === FREED_PL[0] && plPair[1] === FREED_PL[1] && plScreen.indexOf(FREED_PL[0]) >= 0 && plScreen.indexOf("Zaloguj się ponownie") >= 0
     && stopped.state === "stopped";
 };
+/* SIGNED OUT EVERYWHERE: the service's "signin" with why "signed-out" (the record's case "signin-everywhere") ends the seat as a freeing
+   does, and the door says the designer's line for it in place of the lead's, EN and PL, screen and panel; the file keeps the mark, a
+   freeing without it says the lead's lines, and the next certificate clears both. */
+const OUT_EN = ["An administrator has signed this account out everywhere.", "Sign in again to continue."];
+const OUT_PL = ["To konto zostało wylogowane wszędzie przez administratora.", "Aby kontynuować, należy zalogować się ponownie."];
+CASES.signedOutDoor = async (s, page) => {
+  const pg = page || P;
+  const c = ANSWER_CASES.find(x => x.case === "signin-everywhere");
+  if (!pg || !c) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const ans = s.signinAnswer({ status: c.status, bytes: Buffer.from(JSON.stringify(c.body)) }, DESK_KEY);
+  const io = Object.assign(renewIo(answer({ id_token: jwt(msClaims(undefined)) }), answer(c.body, c.status)), { deskNow: () => NOW + 9 });
+  const renewed = await s.signinRenewHeld(io, MS, DESK_KEY, heldOf({ seated: true, holding: FREED_TEAM }), () => NOW);
+  const h = renewed.held, back = s.signinFileRead(s.signinFileText({ held: h })).held;
+  const view = s.signinViewOf(back, viewFacts({ last: NOW + 30 * DAY_MS }));
+  const v = pg.signinRead(view), ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds), screen = words(pg.firstSigninHtml(v)), panel = pg.signinDoor(v);
+  storage.lsSet("eUiLang", "pl");
+  let plPair = null, plScreen = "";
+  try { plPair = pg.deskDoorLines(pg.deskDoorState(v)); plScreen = words(pg.firstSigninHtml(v)); } finally { storage.lsSet("eUiLang", "en"); }
+  /* A lead's freeing after a sign-in again: the lead's lines, the mark gone with the certificate that came between. */
+  const again = s.signinSettle(h, { ok: true, code: CODE, cert: cert({ issued: NOW + 10 }), doors: [] }, NOW + 10);
+  const lead = s.signinSettle(again, { ok: false, reason: "signin" }, NOW + 11, NOW + 11);
+  const leadPair = pg.deskDoorLines(pg.deskDoorState(pg.signinRead(s.signinViewOf(lead, viewFacts({ last: NOW + 30 * DAY_MS })))));
+  return c.status === 403 && c.body.reason === "signin" && c.body.why === "signed-out" && ans.ok === false && ans.reason === "signin" && ans.why === "signed-out"
+    && h.cert === null && h.freed === NOW + 9 && h.freedWhy === "signed-out" && back.freedWhy === "signed-out" && view.freedWhy === "signed-out"
+    && ds.state === "freed" && pair[0] === OUT_EN[0] && pair[1] === OUT_EN[1] && screen.indexOf(OUT_EN[0]) >= 0 && screen.indexOf(OUT_EN[1]) >= 0
+    && screen.indexOf(FREED_EN[0]) < 0 && screen.indexOf(FREED_EN[1]) < 0
+    && !!panel && panel.moment === "freed" && panel.heading === OUT_EN[0] && panel.line === OUT_EN[1]
+    && !!plPair && plPair[0] === OUT_PL[0] && plPair[1] === OUT_PL[1] && plScreen.indexOf(OUT_PL[0]) >= 0 && plScreen.indexOf(OUT_PL[1]) >= 0
+    && !("freedWhy" in again) && lead.freed === NOW + 11 && lead.freedWhy !== "signed-out" && leadPair[0] === FREED_EN[0] && leadPair[1] === FREED_EN[1];
+};
+/* REMOVED FROM THE LICENCE: the service's "removed" (the record's case "removed") ends the seat as a freeing does and drops the refresh
+   token, so the next renewal asks neither the provider nor the service; the door says the designer's words for it, EN and PL, screen and
+   panel, and still offers a sign-in, so a person added again returns at once; a sign-in refused so says the same words. */
+const REMOVED_EN = ["This account was removed from this licence, so Etiuda cannot be used with it.",
+  "The licence's owner or an administrator can add it again. Your work stays on this computer."];
+const REMOVED_PL = ["To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+  "Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze."];
+CASES.removedDoor = async (s, page) => {
+  const pg = page || P;
+  const c = ANSWER_CASES.find(x => x.case === "removed");
+  if (!pg || !c) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const ans = s.signinAnswer({ status: c.status, bytes: Buffer.from(JSON.stringify(c.body)) }, DESK_KEY);
+  const io = Object.assign(renewIo(answer({ id_token: jwt(msClaims(undefined)) }), answer(c.body, c.status)), { deskNow: () => NOW + 9 });
+  const renewed = await s.signinRenewHeld(io, MS, DESK_KEY, heldOf({ seated: true, holding: FREED_TEAM }), () => NOW);
+  const h = renewed.held, back = s.signinFileRead(s.signinFileText({ held: h })).held;
+  /* The next renewal: no refresh token is held, so nothing is asked. */
+  const io2 = renewIo(answer({ id_token: jwt(msClaims(undefined)) }), answer(c.body, c.status));
+  const next = await s.signinRenewHeld(io2, MS, DESK_KEY, h, () => NOW + 60000);
+  const view = s.signinViewOf(back, viewFacts({ last: NOW + 30 * DAY_MS }));
+  const v = pg.signinRead(view), ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds), screen = words(pg.firstSigninHtml(v)), panel = pg.signinDoor(v);
+  const first = pg.signinDoor(pg.signinRead({ offered: ["microsoft", "google"], said: "removed" }));
+  /* Added again: a Sign in again the service now seats takes the seat, by the press (signinTake) and by a renewal's settle alike, and the
+     removal's marks go with it. */
+  const seated = { ok: true, code: CODE, cert: cert({ issued: NOW + 10 }), doors: [] }, state = { held: h };
+  const took = takeLeft(s, state)("microsoft", { refreshToken: "rt-back", sub: "s-1", seed: SEED, idToken: jwt(msClaims(undefined)) }, seated, NOW + 10);
+  const settledBack = s.signinSettle(h, seated, NOW + 10);
+  const backPanel = pg.signinDoor(pg.signinRead(s.signinViewOf(state.held, viewFacts({ last: NOW + 30 * DAY_MS }))));
+  const clear = x => !!x && !!x.cert && !("freed" in x) && !("freedWhy" in x) && x.said === "" && x.ask === false && s.signinWorks(x, DESK_KEY, NOW + 11) === true;
+  const againPanel = pg.signinDoor(pg.signinRead(Object.assign({}, view, { said: "removed" })));
+  storage.lsSet("eUiLang", "pl");
+  let plPair = null, plScreen = "";
+  try { plPair = pg.deskDoorLines(pg.deskDoorState(v)); plScreen = words(pg.firstSigninHtml(v)); } finally { storage.lsSet("eUiLang", "en"); }
+  const parts = {
+    read: c.status === 403 && c.body.reason === "removed" && ans.ok === false && ans.reason === "removed",
+    stops: h.cert === null && h.doors.length === 0 && h.freed === NOW + 9 && h.freedWhy === "removed" && h.refresh === "" && h.ask === true
+      && back.freedWhy === "removed" && view.freedWhy === "removed" && s.signinWorks(h, DESK_KEY, NOW + 10) === false,
+    noRenewal: io2.asked.length === 0 && io2.posted.length === 0 && !!next.held && next.held.cert === null,
+    said: ds.state === "freed" && pair[0] === REMOVED_EN[0] && pair[1] === REMOVED_EN[1] && screen.indexOf(REMOVED_EN[0]) >= 0 && screen.indexOf(REMOVED_EN[1]) >= 0
+      && screen.indexOf(FREED_EN[0]) < 0 && !!panel && panel.moment === "freed" && panel.heading === REMOVED_EN[0] && panel.line === REMOVED_EN[1],
+    signInOffered: !!panel && JSON.stringify(panel.providers) === JSON.stringify(v.offered) && v.offered.length > 0 && screen.indexOf("Sign in again") >= 0
+      && screen.indexOf("Sign out") >= 0,
+    /* The press refused again while the removed seat is held: the same words, the sign-in still offered. */
+    again: !!againPanel && JSON.stringify(againPanel.say) === JSON.stringify(REMOVED_EN) && JSON.stringify(againPanel.providers) === JSON.stringify(v.offered),
+    first: !!first && first.moment === "refused" && first.heading === REMOVED_EN[0] && first.line === REMOVED_EN[1]
+      && JSON.stringify(first.acts.map(a => a.label)) === JSON.stringify(["Use another account"]),
+    addedBack: took === true && clear(state.held) && state.held.refresh === "sealed:rt-back" && clear(settledBack) && !!backPanel && backPanel.moment !== "freed"
+      && JSON.stringify(backPanel).indexOf(REMOVED_EN[0]) < 0,
+    pl: !!plPair && plPair[0] === REMOVED_PL[0] && plPair[1] === REMOVED_PL[1] && plScreen.indexOf(REMOVED_PL[0]) >= 0 && plScreen.indexOf(REMOVED_PL[1]) >= 0,
+  };
+  CASES.removedDoor.parts = parts;
+  return Object.values(parts).every(Boolean);
+};
 /* Every other refusal, the wait, the service's none (a lapsed payment, `ended` as before) and a provider's refusal keep the certificate,
    the desk working on it, and stamp nothing. */
 CASES.freedOthers = async s => {
@@ -6248,7 +6498,11 @@ const LEGS = [
   ["ds7g", "renewProviderLost", "a refresh the provider refuses with any 4xx but 429 forgets the refresh token and asks the person; a 5xx, a 429 and an unreadable answer keep it, not reached"],
   ["ds5k", "clockStale", "the service's stale, this computer's clock out, is its own reason at signin/desk, the ask, store/grant and signout/desk, reached and said with nothing forgotten, and the page says the clock in both languages; a provider's token is taken on its own window, not this clock"],
   ["ds7d", "renewHarness", "signinRenewNow returns at once on a harness start, reading and asking nothing"],
-  ["ds7e", "renewDaily", "the renewal runs once at each start, soon after the window, then daily by a named constant, and never from a harness start"],
+  ["ds7e", "renewDaily", "the renewal runs once at each start, soon after the window, then on an hourly wake by named constants, and never from a harness start"],
+  ["ds7f", "renewHourly", "a desk with no relay channel renews hourly: Sign out everywhere made just after a check ends its seat at the next, within the hour, with the administrator's line"],
+  ["ds7h", "renewSleepWake", "a laptop asleep ten hours makes one renewal at its wake, the system's resume and the hourly timer's late fire in either order, never one each or one per hour missed"],
+  ["ds7i", "renewOnline", "a desk with no relay channel, awake and offline when signed out everywhere, renews when its network comes back and stops then; a network flapping within five minutes makes one renewal"],
+  ["ds7g", "renewTeamDaily", "a desk on a relay team does not also renew hourly: its hourly wakes ask nothing, one renewal at the start and the next a day later"],
   ["ds7f", "renewWire", "the wiring keeps and writes a renewed certificate and tells the page; a provider no longer offered is never asked"],
   ["ds8a", "pageNone", "the page draws no door where nothing is offered and nobody is signed in"],
   ["ds8b", "pageMoments", "the door's content follows the view: before, waiting, refused, no licence, no team, no seat, sign in again"],
@@ -6330,6 +6584,10 @@ const LEGS = [
   ["ds21m", "cancelUnsent", "Cancel at a door, and Sign out at a door, take the request back through the relay only where one went up or its reply was lost; where none did the join goes at once and what it changed is put back"],
   ["ds21k", "outOwedView", "the page is told a sign out is owed only while nobody is signed in and none is out"],
   ["ds21l", "outOwedPage", "the page keeps an owed sign out only while signed out, and Account says so under Not signed in in the copywriter's words, Polish too, and nothing otherwise"],
+  ["dstf1", "trialFullRead", "the service's 200 answer with no certificate and the reason \"trial-full\" is read as the wait it replaces and kept as its own said reason, the refresh token kept and nobody asked; waiting, a reason this desk does not know and none read as before; the certificate after it ends the wait"],
+  ["dstf2", "trialFullRenew", "the quiet renewal while the licence has no seat for the trial's person waits again as trial-full with its token renewed, and seats the desk once a seat frees"],
+  ["dstf3", "trialFullPage", "the door's moment, the sentence by the same key and the left bubble say the designer's words for trial-full, English and Polish, Check now first; a refusal this desk does not know is told as before and is no wait"],
+  ["dstf4", "leftNoSeat", "a left entry with why no-seat is read beside a certified answer with the own-licence ones, the page told its why; a why this desk does not know is no entry"],
   ["ds18c", "waitPage", "the door and Account tell the wait in the copywriter's words, the licence form and the team form, English and Polish, Check now first; an older service's \"full\" the same; no licence its own moment; today's words gone"],
   ["ds19a", "toldRenewal", "a renewal or Check now the service refuses is said in the door and Account in the copywriter's words: \"desks\" with Check now, \"token\" or any other kept reason settled by signing in again, the providers under it; Polish too"],
   ["ds19b", "toldPressed", "a sign-in pressed while signed in that fails says the desk stays signed in, then the reason's own heading where it has one, with Try again or Use another account; a cancel or a sign-in done says nothing; the door and Account, Polish too"],
@@ -6443,6 +6701,9 @@ const LEGS = [
   ["dsfe1", "freedEnds", "class A, the desk's half: the service's freed answer at a renewal sets the certificate and its doors aside, freed stamped with the desk's time, so the desk stops at once; the view, the file and the next certificate agree"],
   ["dsfe2", "freedKeeps", "a freed renewal keeps the account, its code, its words and the store's offer, writes and removes no file, and neither leaves nor forgets the store"],
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
+  ["dsfe7", "signedOutDoor", "signed out everywhere: the service's signin with why signed-out ends the seat as a freeing does, kept in the file and the view, and the door says the designer's line for it, EN and PL, screen and panel; a lead's freeing after a sign-in says the lead's lines"],
+  ["dsfe8", "removedDoor", "removed from the licence: the service's removed ends the seat as a freeing does and drops the refresh token, so the next renewal asks"
+    + " nothing; the door says the designer's words, EN and PL, screen and panel, with a sign-in still offered; a sign-in refused so says them too; added again, a sign-in or renewal the service seats takes the seat and clears the removal"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
   ["dsfe6", "noRoleDoor", "a seat freed by no-role has the stop's door state and the renewal moment saying the no-role refusal, never the freed state; a lead's freed seat keeps the freed state"],
@@ -6751,6 +7012,15 @@ const LEFT_READ = (r, c, s) => {
 };
 const DESK_READS = {
   "left": (r, c, s) => LEFT_READ(r, c, s),
+  /* A trial's person the licence bought after it had no seat for: the wait said as its own, and, beside a fresh sign-in on their own desk trial, the entry the page tells. */
+  "trial-full": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.trialFull === true && r.code === c.body.code
+    && !("left" in r) && h.said === "trial-full" && h.ask === false && h.refresh === "sealed:rt" && !("left" in h); },
+  "left-no-seat": (r, c, s) => {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), h = s.signinSettle(HELD_BEFORE(), r, NOW), v = s.signinViewOf(h, viewFacts({})), page = P ? P.signinRead(v) : null;
+    return r.ok === true && !!r.cert && r.cert.deskOnly === true && same(r.left, c.body.left) && same(h.left, c.body.left) && h.said === ""
+      && same(v.left, c.body.left.map(x => ({ team: x.team || "", at: x.at, why: "no-seat" }))) && !("licence" in v.left[0]) && !!page && page.left.length === c.body.left.length
+      && same(P.signinLeftLines(page), c.body.left.map(() => TF_EN.join(" ")));
+  },
   "pays": (r, c, s) => !!r.cert && !!c.body.pays.team.portal && BUY_READ(r, c, s),
   "held": (r, c, s) => r.cert === null && BUY_READ(r, c, s),
   "held-waiting": (r, c, s) => r.cert === null && BUY_READ(r, c, s, true),
@@ -6760,7 +7030,9 @@ const DESK_READS = {
   "none": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && !!h.cert && h.ended === NOW && h.said === ""
     && JSON.stringify(h.trials) === JSON.stringify(c.body.trials); },
   "waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && h.said === "waiting" && h.ask === false && h.refresh === "sealed:rt"; },
-  "signin": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW; },
+  "signin": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && !h.freedWhy; },
+  "signin-everywhere": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && r.why === "signed-out" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && h.freedWhy === "signed-out"; },
+  "removed": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW, NOW); return r.ok === false && r.reason === "removed" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && h.freedWhy === "removed"; },
   "replaced": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "replaced" && h.refresh === "" && h.ask === true && h.cert === null && h.doors.length === 0 && !("freed" in h) && h.said === "replaced"; },
   "token": r => r.ok === false && r.reason === "token",
   "access-token": r => r.ok === false && r.reason === "access-token" && r.managed === true,
@@ -6910,7 +7182,7 @@ if (!PLANTS_OFF) {
   await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now, undefined, sub); /* plant:renew-seedless */",
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now, undefined, sub);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
-  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
+  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\", \"removed\"], 409:"], "clockStale");
   await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\" || said === \"signin\") return held;"], "clockStale");
   await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
   await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
@@ -6921,6 +7193,17 @@ if (!PLANTS_OFF) {
   };
   await plantWire("dsp24", ["  if (harnessLaunch() && !signinLabHeld()) return \"\"; /* plant:renew-now-harness */\n", ""], "renewHarness");
   await plantWire("dsp25", ["const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */", "const SIGNIN_RENEW_MS = 55 * 60 * 1000;"], "renewDaily");
+  /* The hourly renewal for a desk with no relay channel (ds7f, ds7g): each deciding line planted alone. */
+  await plantWire("dsp25a", ["const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */", "const SIGNIN_HOURLY_MS = 24 * 60 * 60 * 1000;"], "renewHourly");
+  await plantWire("dsp25b", ["  if (!live) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewHourly");
+  await plantWire("dsp25c", ["    signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */", "    signinTimer = setTimeout(next, SIGNIN_RENEW_MS);"], "renewHourly");
+  /* One renewal a wake (ds7h): the catch-up made to fire once per missed hour, and each guard between the resume and the late timer. */
+  await plantWire("dsp25e", ["    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */",
+    "    for (let k = Math.max(1, Math.round((now - (signinDailyAt || now)) / SIGNIN_HOURLY_MS)); k > 0; k--) { signinDailyAt = now; signinRenewNow().catch(() => {}); }"], "renewSleepWake");
+  await plantWire("dsp25f", [" woke = signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS; /* plant:tick-after-wake */", " woke = false;"], "renewSleepWake");
+  await plantWire("dsp25g", ["  if (signinDailyAt && now >= signinDailyAt && now - signinDailyAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */\n", ""], "renewSleepWake");
+  await plantWire("dsp25h", ["  if (back) signinResumeRenew(); /* plant:online-renews */", "  void back;"], "renewOnline");
+  await plantWire("dsp25d", ["  return !signinDailyAt || !(now >= signinDailyAt) || now - signinDailyAt >= SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2; /* plant:renew-teamed-daily */", "  return true;"], "renewTeamDaily");
   await plantWire("dsp26", ["if (!p || !me) return \"\"; /* plant:renew-offered */", "if (!me) return \"\";"], "renewWire");
   await plantWire("dsp29", ["const send = () => (signinState().out === key ? signoutAsk(signinIo({ loop: null }), key, Date.now) : Promise.resolve(false)); /* plant:signout-post */", "const send = () => Promise.resolve(false);"], "signoutPost");
   await plantWire("dsp202", ["const send = () => (signinState().out === key ? signoutAsk(", "const send = () => (true ? signoutAsk("], "outStillOwed");
@@ -7000,9 +7283,9 @@ if (!PLANTS_OFF) {
   await plantWire("dtp5", ["trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null, /* plant:trace-wired */", "trace: line => console.error(line),"], "traceDefault");
   await plantWire("dtp6", ["if (!io || typeof io.trace !== \"function\") return; /* plant:trace-off */",
     "if (!io || typeof io.trace !== \"function\") { console.error(signinTraceLine(provider, step, shown, said, hide)); return; }"], "traceDefault");
-  await plant("dsp79", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
+  await plant("dsp79", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
     "if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], askLead, storeOffer }, signinManagedOf(j), words);"], "waitRead");
-  await plant("dsp80", ["said: ans.waiting === true ? \"waiting\" : \"\", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || \"\" : \"\",",
+  await plant("dsp80", ["said: ans.waiting === true ? (ans.trialFull === true ? \"trial-full\" : \"waiting\") : \"\", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || \"\" : \"\",",
     "said: \"\", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || \"\" : \"\","], "waitRead");
   await plant("dsp80b", ["askLead: h.askLead === true, /* plant:file-ask-lead */", "askLead: false,"], "askLeadFile");
   await plant("dsa2", ["signinAskedWords(signinAskedOf(j.asked)), signinInvitedWords(", "signinInvitedWords("], "askedHeld");
@@ -7013,7 +7296,7 @@ if (!PLANTS_OFF) {
   await plant("dsa7", ["!n || n.length > SIGNIN_LEAD_MAX || ", "!n || "], "askedHeld");
   await plant("dsa8", ["\\u007f-\\u009f<>\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/.test(n)", "\\u007f-\\u009f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/.test(n)"], "askedHeld");
   await plant("dsa9", ["if (out.length >= SIGNIN_ASKED_MAX) break;", ""], "askedHeld");
-  await plant("dsa1", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
+  await plant("dsa1", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
     "if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\", askLead, storeOffer, asked: j.asked }, signinManagedOf(j), words);"], "askedHeld");
   await plantWire("dsp93", ["  if (Object.keys(teamPins).some(teamPinStands)) return []; /* plant:door-pin-stands */\n", ""], "doorPins");
   await plantWire("dsp94", ["    if (inviteDoor({ lead: { public: d.lead } })) return null; /* plant:door-policy */\n", ""], "doorPolicy");
@@ -7095,7 +7378,7 @@ if (!PLANTS_OFF) {
     check(red2, "dsp5k10 plant the owed sign-out's clock line dropped turns clockStale's Account red");
   }
   await plantPage("dsp5k5", ["  if(r===\"stale\") return {kind:\"renewal\"", "  if(false) return {kind:\"renewal\""], "clockStale");
-  await plantPage("dsp81", ["function signinNoSeat(v){ return v.refused===\"waiting\" || v.refused===\"full\"; } /* plant:no-seat */",
+  await plantPage("dsp81", ["function signinNoSeat(v){ return v.refused===\"waiting\" || v.refused===\"full\" || v.refused===\"trial-full\"; } /* plant:no-seat */",
     "function signinNoSeat(v){ return v.refused===\"full\"; }"], "waitPage");
   await plantPage("dsp99i", ["outOwed: !signedIn && o.outOwed===true,", "outOwed: o.outOwed===true,"], "outOwedPage");
   await plantPage("dsp82", ["case \"waiting\": case \"full\": /* plant:wait-say */", "case \"full\":"], "waitPage");
@@ -7169,18 +7452,18 @@ if (!PLANTS_OFF) {
   await plantWire("dspl6", ["  if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */\n", ""], "leftWords");
   await plantWire("dsp152", ["  base.revoked = s.revoked || null; /* plant:revoked-survives */\n", ""], "revokedSurvives");
   await plant("dsp155", ["  return { managed: true, cause: j.cause === \"own-licence\" || j.cause === \"assigned\" ? j.cause : \"\" }; /* plant:managed-read */", "  return {};"], "managedRead");
-  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "answers");
-  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\"] }[res.status];"], "answers");
+  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "answers");
+  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\"] }[res.status];"], "answers");
   await plant("dsp151", ["return !!list && Array.isArray(list.keys) && !!cert && !!cert.via && !!cert.via.key && list.keys.indexOf(String(cert.via.key.pub)) >= 0; /* plant:revoked-has */", "return false;"], "revokedLapse");
   await plant("dsp159", ["    .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-line */\n", ""], "pooledCert");
   await plant("dsp160", ["      && (!has(\"pooled\") || c.pooled === true) /* plant:cert-pooled-field */", "      && !has(\"pooled\")"], "pooledCert");
   await plant("dsp166", ["    && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */\n", ""], "pooledCert");
-  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
-  await plant("dsrp1", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"access-token\"] }[res.status];"], "replacedSettle");
+  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
+  await plant("dsrp1", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "replacedSettle");
   await plant("dsrp2", ["  if (ans.reason === \"replaced\") return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, cert: null, doors: [], doorsSig: \"\", ask: true, refresh: \"\" }, ans.managed === true ? { managed: true, cause: ans.cause || \"\" } : {}); /* plant:replaced-settle */\n", ""], "replacedSettle");
   await plantWire("dsrp3", ["const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */", "const SIGNIN_FIRST_MS = 2 * 60 * 1000;"], "renewResume");
   await plantWire("dsrp4", ["    if (app.isReady()) require(\"electron\").powerMonitor.on(\"resume\", signinResumeRenew); /* plant:renew-resume */\n", ""], "renewResume");
@@ -7191,8 +7474,9 @@ if (!PLANTS_OFF) {
   await plantPage("dsrp9", ["  if(v.refused===\"replaced\" && deskDoorState(v).state===\"replaced\"){", "  if(false){"], "replacedDoor");
   await plantPage("dsrp10", ["  else if(replaced) acts=doorPress(t(\"Sign in again\"), true, \"another\"); /* plant:door-replaced-again */", "  else if(false) acts=\"\";"], "replacedDoor");
   await plantWire("dsp162", ["  if (was !== signinRelaySeatTeam) tellSignin(); /* plant:relay-seat-told */\n", ""], "relaySeatWire");
-  await plantWire("dsp163", ["return held.said === \"no-role\" ? \"removed\" : \"renew\"; /* plant:relay-seat-removed */", "return \"renew\";"], "relaySeatWire");
-  await plantWire("dsp164", ["if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */", ""], "seatRenewGap");
+  await plantWire("dsp163", ["return held.said === \"no-role\" || held.said === \"removed\" ? \"removed\" : \"renew\"; /* plant:relay-seat-removed */", "return \"renew\";"], "relaySeatWire");
+  await plantWire("dsp163b", ["held.said === \"no-role\" || held.said === \"removed\" ? \"removed\"", "held.said === \"no-role\" ? \"removed\""], "relaySeatWire");
+  await plantWire("dsp164", ["if (taken !== true && signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */", ""], "seatRenewGap");
   await plantWire("dsp164a", ["  if (ans.ok && typeof signinPressNow === \"function\") signinPressNow(false).catch(() => false); /* plant:relay-seat-signin */\n", ""], "relaySeatCleared");
   await plantWire("dsp164b", ["  if (r.said === \"renewed\" && s.held && s.held.cert && !(s.held.ended > 0) && typeof signinRelaySeatClear === \"function\") signinRelaySeatClear(o && o.relay ? \"relay\" : o && o.person ? \"person\" : \"\"); /* plant:relay-seat-renew */\n", ""], "relaySeatCleared");
   await plantWire("dsp164c", ["  if (typeof signinRelaySeatClear === \"function\") signinRelaySeatClear(\"out\"); /* plant:relay-seat-leave */\n", ""], "relaySeatCleared");
@@ -7368,6 +7652,38 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep13", ["    if(!checkFilled && !freed) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\"); /* plant:door-freed-nocheck */", "    if(!checkFilled) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\");"], "freedDoor");
   await plantPage("dsfep11", ["[doorTextPress(freed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
   await plantPage("dsfep12", ["  if(v.freed>0 && deskDoorState(v).state===\"freed\"){", "  if(false){"], "freedDoor");
+  /* Signed out everywhere (dsfe7): each line that carries the why from the answer to the door, planted alone. */
+  await plant("dsfep14", ["  const why = reason === \"signin\" && j.why === \"signed-out\" ? { why: \"signed-out\" } : {}; /* plant:why-read */", "  const why = {};"], "signedOutDoor");
+  await plant("dsfep15", ["  if (ends) aside.freedWhy = ans.why === \"signed-out\" ? \"signed-out\" : ans.reason === \"removed\" ? \"removed\" : \"\"; /* plant:freed-why-settle */", ""], "signedOutDoor");
+  await plant("dsfep16", ["    delete out.freedWhy; /* plant:freed-why-clear */", ""], "signedOutDoor");
+  await plant("dsfep17", ["  if (out.held && out.held.freed > 0 && (h.freedWhy === \"signed-out\" || h.freedWhy === \"removed\")) out.held.freedWhy = h.freedWhy; /* plant:freed-why-file */", ""], "signedOutDoor");
+  await plant("dsfep18", ["  if (signedIn && held && held.freed > 0 && (held.freedWhy === \"signed-out\" || held.freedWhy === \"removed\")) view.freedWhy = held.freedWhy; /* plant:view-freed-why */", ""], "signedOutDoor");
+  await plantPage("dsfep19", ["    freedWhy: signedIn && (o.freedWhy===\"signed-out\" || o.freedWhy===\"removed\") ? o.freedWhy : \"\", /* plant:read-freed-why */", "    freedWhy: \"\","], "signedOutDoor");
+  await plantPage("dsfep20", [" out:state===\"freed\" && v.freedWhy===\"signed-out\", /* plant:door-state-out */", " out:false,"], "signedOutDoor");
+  await plantPage("dsfep21", ["  if(ds.state===\"freed\" && ds.out) return [", "  if(false) return ["], "signedOutDoor");
+  /* Removed from the licence (dsfe8): each line that reads, settles, keeps, words or offers it, planted alone. */
+  await plant("dsfep22", ["\"stale\", \"replaced\", \"removed\"], 409:", "\"stale\", \"replaced\"], 409:"], "removedDoor");
+  await plant("dsfep23", [" || ans.reason === \"removed\"; /* plant:removed-freed */", ";"], "removedDoor");
+  await plant("dsfep24", [": ans.reason === \"removed\" ? \"removed\" : \"\"; /* plant:freed-why-settle */", ": \"\";"], "removedDoor");
+  await plant("dsfep25", ["(held.freedWhy === \"signed-out\" || held.freedWhy === \"removed\")) view.freedWhy", "held.freedWhy === \"signed-out\") view.freedWhy"], "removedDoor");
+  await plantPage("dsfep26", ["    removed:state===\"freed\" && v.freedWhy===\"removed\"}; /* plant:door-state-removed */", "    removed:false};"], "removedDoor");
+  await plantPage("dsfep27", ["  if(ds.state===\"freed\" && ds.removed) return signinRemovedWords();", "  if(false) return signinRemovedWords();"], "removedDoor");
+  await plantPage("dsfep28", ["    case \"removed\": /* plant:removed-say */", "    case \"removed-not\":"], "removedDoor");
+  await plantPage("dsfep29", ["\"signin-notassigned\",\"removed\"]; /* plant:removed-another */", "\"signin-notassigned\"];"], "removedDoor");
+  await plantPage("dsfep30", ["providers:v.offered, acts:[acct]}; } /* plant:freed-moment */", "providers:undefined, acts:[acct]}; } /* plant:freed-moment */"], "removedDoor");
+  await plant("dsfep32", ["    delete out.freed; /* plant:freed-clear */", ""], "removedDoor");
+  await plant("dsfep33", ["    delete out.freedWhy; /* plant:freed-why-clear */", ""], "removedDoor");
+  await plantPage("dsfep31", ["  if(v.said===\"removed\") return {kind:\"pressed\",", "  if(false) return {kind:\"pressed\","], "removedDoor");
+  /* A trial's person the licence bought after it had no seat for (dstf1 to dstf4): each line that carries the refusal or the left entry, planted alone. */
+  await plant("dstfp1", ["waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead,", "waiting: j.reason === \"waiting\", trialFull: j.reason === \"trial-full\", askLead,"], "trialFullRead");
+  await plant("dstfp2", ["trialFull: j.reason === \"trial-full\", askLead,", "trialFull: false, askLead,"], "trialFullRead");
+  await plant("dstfp3", ["said: ans.waiting === true ? (ans.trialFull === true ? \"trial-full\" : \"waiting\") : \"\", ask: false,", "said: ans.waiting === true ? \"waiting\" : \"\", ask: false,"], "trialFullRenew");
+  await plant("dstfp4", ["SIGNIN_LEFT_WHY = [\"own-licence\", \"no-seat\"];", "SIGNIN_LEFT_WHY = [\"own-licence\"];"], "leftNoSeat");
+  await plant("dstfp5", ["Object.assign({ team: x.team || \"\", at: x.at }, x.why === \"no-seat\" ? { why: \"no-seat\" } : {})); /* plant:view-left-why */", "({ team: x.team || \"\", at: x.at })); /* plant:view-left-why */"], "leftNoSeat");
+  await plantPage("dstfp6", ["    case \"trial-full\": /* plant:trial-full-say */\n      return signinTrialFullWords();\n", ""], "trialFullPage");
+  await plantPage("dstfp7", ["    if(x.why===\"no-seat\") return signinTrialFullWords().join(\" \"); /* plant:left-no-seat-say */\n", ""], "trialFullPage");
+  await plantPage("dstfp8", [", x.why===\"no-seat\" ? {why:\"no-seat\"} : {})) : [], /* plant:read-left */", ")) : [], /* plant:read-left */"], "trialFullPage");
+  await plantPage("dstfp9", ["v.refused===\"full\" || v.refused===\"trial-full\"; } /* plant:no-seat */", "v.refused===\"full\"; } /* plant:no-seat */"], "trialFullPage");
   const gated = MAIN.replace("function writeBranch(stem, text) {\n", "function writeBranch(stem, text) {\n  if (!signinView().signedIn) return { ok: false };\n");
   check(gated !== MAIN && outsideNames(gated).slice().sort().join() !== expectOutside.slice().sort().join(),
     "dsp14 plant a sign-in gate on the desk file's write turns ds5a red");

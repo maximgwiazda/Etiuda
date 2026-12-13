@@ -5880,7 +5880,8 @@ async function main() {
       const teamFile = sealAs(w, w.lead, "etiuda-team.json", 1, { epoch: 2 });
       const upLead = await put(w, lead, teamFile);
       const leadBox = boxPair(), deskBox = boxPair(), k = keyPair(true), place = deskOf(w);
-      const hello = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now), { box: deskBox.pub });
+      const knock = certFor(k.pub, w.ref, w.R.clock.now);
+      const hello = await doorHello(w, k, knock, { box: deskBox.pub });
       const s = hello.json && hello.json.session, id = hello.json && hello.json.door;
       const listed = await since(w, s), fetched = await getBlob(w, s, teamFile.id), heard = await socket(w, s);
       const f = { rt: w.rt, leadKeyId: w.lead.keyId, leadBox: leadBox.pub, deskKeyId: k.keyId, deskBox: deskBox.pub };
@@ -5911,7 +5912,8 @@ async function main() {
       const again = await helloAs(w, k);
       const read = await getBlob(w, again.json && again.json.session, id);
       const yes = await devices(w, w.devs.concat([{ id: k.keyId, pub: k.pub, desk: place }]));
-      const own = await helloAs(w, k);
+      /* The person who knocked: another person's certificate would take the request back (relay/core.cjs byKey). */
+      const own = await helloAs(w, k, { seat: certFor(k.pub, w.ref, w.R.clock.now, { person: knock.person }) });
       const ok = upLead.status === 200 && hello.status === 200 && refused(listed, "not-enrolled") && refused(fetched, "not-enrolled")
         && refused(heard, "not-enrolled") && up.status === 200 && refused(second, "token-spent") && seen.status === 200 && m.box === deskBox.pub
         && m.pub === k.pub && !!opened && opened.path === "desks/" + place + "/join.json" && JSON.parse(opened.body).marker === marker

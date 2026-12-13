@@ -120,21 +120,22 @@ UI_STRINGS.pl={
   "Fix spelling":"Popraw pisownię",
   "Shorter":"Krócej",
   "Friendlier":"Przyjaźniej",
+  "More compassionate":"Bardziej empatycznie",
   "More formal":"Bardziej oficjalnie",
-  "Into Polish":"Na polski",
-  "Into English":"Na angielski",
-  "A press sends only the words above to {ADDRESS}, your organisation's AI service.":"Kliknięcie wysyła tylko powyższe słowa do {ADDRESS}, usługi AI organizacji.",
+  "More natural":"Bardziej naturalnie",
+  "Translate":"Przetłumacz",
   "You selected":"Zaznaczony tekst",
   "Sent to {ADDRESS}: only the words you selected. Read the result before you send it.":"Do {ADDRESS} trafiły tylko zaznaczone słowa. Wynik należy przeczytać przed wysłaniem.",
   "Enter puts it in place of your selection":"Enter wstawia go w miejsce zaznaczenia",
   "Back to the replies":"Wróć do odpowiedzi",
   "Waiting for the service at {ADDRESS}…":"Oczekiwanie na usługę pod adresem {ADDRESS}…",
-  "Reword":"Przeredaguj",
-  "Reword this card":"Przeredaguj tę kartę",
-  "Or say how, then press Enter":"Albo opis zmiany, potem Enter",
-  "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.":"Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
-  "Reworded: {ACT}":"Przeredagowano: {ACT}",
-  "Reworded as described":"Przeredagowano według opisu",
+  "Paraphrase":"Sparafrazuj",
+  "Or say how, then Enter":"Albo opis zmiany, potem Enter",
+  "The reply itself changes only if you approve the result.":"Odpowiedź zmieni się tylko po zatwierdzeniu wyniku.",
+  "Paraphrased: {ACT}":"Sparafrazowano: {ACT}",
+  "Paraphrased as described":"Sparafrazowano według opisu",
+  "Spelling fixed":"Poprawiono pisownię",
+  "Translated: {LANGUAGE}":"Przetłumaczono: {LANGUAGE}",
   "Not saved.":"Niezapisane.",
   "Shown until Etiuda is next opened, unless you approve it.":"Widoczne do ponownego uruchomienia Etiudy, chyba że zostanie zatwierdzone.",
   "Approve":"Zatwierdź",
@@ -152,16 +153,16 @@ UI_STRINGS.pl={
   "The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.":"Usługa pod adresem {ADDRESS} zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. Karta pozostała bez zmian.",
   "These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them.":"Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
   "These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.":"Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-  "Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them.":"Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-  "Rewording is turned off on this computer, so nothing was sent. The card is as it was.":"Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+  "Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them.":"Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+  "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.":"Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
   "The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them.":"Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
   "The organisation's model is no longer set, so nothing was sent. The card is as it was.":"Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-  "Rewording is not available just now, so nothing was sent. Your words are as you wrote them.":"Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-  "Rewording is not available just now, so nothing was sent. The card is as it was.":"Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+  "Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.":"Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+  "Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.":"Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
   "The result came back empty, so it is not shown. The card is as it was; another try may do better.":"Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-  "One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.":"Jeden z wariantów karty wrócił bez treści, więc wynik nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-  "Rewording":"Przeredagowanie",
-  "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.":"Przyciski Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba przyciski są ukryte i nic nie jest wysyłane.",
+  "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.":"Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Odpowiedź pozostała bez zmian; kolejna próba może się udać.",
+  "Paraphrasing and translation":"Parafrazowanie i tłumaczenie",
+  "Paraphrase on a reply and Your own words? in Quick replies send the reply's text or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.":"Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają treść odpowiedzi albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
   "Press":"Naciśnij",
   "{KEY} clears the search and the intents and shows every card.":"{KEY} czyści wyszukiwanie i intencje i pokazuje wszystkie karty.",
   "Etiuda is ready for its first replies.":"Etiuda czeka na pierwsze odpowiedzi.",
@@ -720,6 +721,20 @@ UI_STRINGS.pl={
   "Delete this intent":"Usuń tę intencję",
   "Export…":"Eksportuj…",
   "Clear local changes":"Wyczyść zmiany lokalne",
+  "Clear content changes":"Wyczyść zmiany treści",
+  "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader.":"Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia na koncie zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  "Removes your changes to the content here now, and from your other computers when sync is turned on again.":"Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
+  "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.":"Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+  "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored.":"Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+  "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered.":"Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono.",
+  "Clear content changes?":"Wyczyścić zmiany treści?",
+  "Content changes cleared":"Wyczyszczono zmiany treści",
+  "Bring back content changes":"Przywróć zmiany treści",
+  "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.":"Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
+  "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.":"Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+  "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored.":"Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+  "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered.":"Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono.",
+  "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.":"Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami pozostają na koncie i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
   "Bring back local changes":"Przywróć zmiany lokalne",
   "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered.":"Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony.",
   "Removes every change made to the content on this computer, so the catalog reads as delivered.":"Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
@@ -765,7 +780,7 @@ UI_STRINGS.pl={
   "Reset Etiuda":"Zresetuj Etiudę",
   "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.":"Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda?":"Zresetować Etiudę?",
-  "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.":"Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
+  "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.":"Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
   "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.":"Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
   "This cannot be undone. Joining the team again needs a new invitation from its team leader.":"Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
   "Type RESET to confirm.":"Do potwierdzenia trzeba wpisać RESET.",
@@ -1058,7 +1073,7 @@ UI_STRINGS.pl={
   "The note can be up to 500 characters long.":"Notatka może mieć najwyżej 500 znaków.",
   "The note holds a character it cannot keep, such as a line break or a tab.":"Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
   "This desk has already sent as many flags on this catalog as it can, so this one was not sent.":"To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",
-  "The limit frees as the team leader answers.":"Limit zwalnia się w miarę odpowiedzi lidera zespołu.",
+  "The limit eases as the team leader answers.":"Limit odnawia się w miarę odpowiedzi lidera zespołu.",
   "Save":"Zapisz",
   "Cancel":"Anuluj",
   "Delete":"Usuń",
@@ -1118,7 +1133,7 @@ UI_STRINGS.pl={
   "The organisation's":"Model organizacji",
   "The built-in model works on this computer only.":"Wbudowany model działa wyłącznie na tym komputerze.",
   "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej.",
-  "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
+  "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
   "Set by the organisation":"Ustawione przez organizację",
   "Whoever manages Etiuda for the organisation can change this.":"Zmienić to może osoba, która zarządza Etiudą w organizacji.",
   "Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}":"Zasady grupy ustawiają dla usługi AI wartość, której Etiuda nie może użyć, więc zostaje pominięta: {NAME}",
@@ -1155,9 +1170,9 @@ UI_STRINGS.pl={
   "The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.":"Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
   "The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.":"Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
   "The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.":"Model organizacji pod adresem {HOST} ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
-  "At your press, the words or the card you ask it to reword go there too.":"Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
-  "The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.":"Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach i Przeredagowaniu nic do niego nie trafia.",
-  "The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.":"Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do przeredagowania.",
+  "At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.":"Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+  "The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.":"Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
+  "The organisation's model at {HOST} is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.":"Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
   "organisation's model not answering, built-in model ranking":"model organizacji nie odpowiada, kolejność ustala model wbudowany",
   "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.":"{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
   "organisation's model not answering, word matches only":"model organizacji nie odpowiada, tylko dopasowanie słów",
@@ -1433,12 +1448,12 @@ UI_STRINGS.pl={
   "The team leaders and administrator of the licence see the account's name and email address.":"Liderzy zespołów i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
   "If the account has no licence, signing in starts a 14-day trial.":"Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
   "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.":"Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, katalog zespołu otworzy się automatycznie.",
-  "The licence works on up to three computers signed in to this account. Signing out on one frees its place.":"Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.",
+  "The licence works on up to three computers signed in to this account. Signing out on one makes its place available.":"Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.",
   "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.":"Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
   "One person, up to three computers. Shared computers count as one.":"Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
   "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.":"Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy w organizacji. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
   "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.":"Licencja należy do organizacji. Dostęp nadaje jej dział IT, przypisując kontu rolę Etiudy.",
-  "The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one frees its place.":"Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.",
+  "The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.":"Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.",
   "A work, school or personal account.":"Konto służbowe, szkolne lub osobiste.",
   "Etiuda completes the sign-in once the account is chosen.":"Po wybraniu konta Etiuda zakończy logowanie.",
   "The browser opens the sign-in page.":"W przeglądarce otwiera się strona logowania.",
@@ -1502,6 +1517,7 @@ UI_STRINGS.pl={
   "The team leader refused the join. Ask the team leader for an invitation.":"Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
   "This invitation could not be accepted. Ask the team leader for a new one.":"Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
   "Sign in again, then select Join.":"Należy zalogować się ponownie, a potem wybrać Dołącz.",
+  "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.":"To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.",
   "No seat is free on this licence. Select Join again when one is free.":"W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
   "Check now":"Sprawdź teraz",
   "Licence":"Licencja",
@@ -1527,7 +1543,7 @@ UI_STRINGS.pl={
   "{TEAM} has no free seat just now.":"{TEAM} nie ma teraz wolnego miejsca.",
   "Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}.":"Zalogowano. Ten komputer automatycznie zajmie miejsce, gdy któreś się zwolni. Lider zespołu: {LEAD}.",
   "This account is signed in on three computers already.":"To konto jest już zalogowane na trzech komputerach.",
-  "A seat holds three computers. Signing out on one of the others frees its place, and this computer checks again by itself.":"Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie.",
+  "A seat holds three computers. Signing out on one of the others makes its place available, and this computer checks again by itself.":"Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie.",
   "The sign-in service did not accept this account's sign-in.":"Usługa logowania nie przyjęła logowania tego konta.",
   "Sign in again to resolve this.":"Aby to rozwiązać, należy zalogować się ponownie.",
   "The new sign-in did not finish.":"Nowe logowanie nie dobiegło końca.",
@@ -1540,7 +1556,7 @@ UI_STRINGS.pl={
   "The organisation holds the Etiuda licence for this account.":"Licencja Etiudy dla tego konta należy do organizacji.",
   "Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.":"Licencja organizacji wynika z ról przydzielanych przez jej dział IT, a to konto nie ma żadnej, więc zachowuje miejsce w licencji kupionej wcześniej.",
   "The organisation has given this account a role, so it takes a seat on the organisation's licence as soon as one is free. The licence bought before is not used meanwhile.":"Organizacja przydzieliła temu kontu rolę, więc zajmie ono miejsce na licencji organizacji, gdy tylko jakieś się zwolni. Licencja kupiona wcześniej nie jest w tym czasie używana.",
-  "Sign out on one of them, then select Try again. A computer unused for 30 days also frees its place.":"Należy wylogować się na jednym z nich, a potem wybrać Spróbuj ponownie. Komputer nieużywany przez 30 dni również zwalnia miejsce.",
+  "Sign out on one of them, then select Try again. A computer unused for 30 days also gives up its place.":"Należy wylogować się na jednym z nich, a potem wybrać Spróbuj ponownie. Komputer nieużywany przez 30 dni również zwalnia miejsce.",
   "This account's organisation has not allowed Etiuda at its sign-in provider.":"Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania.",
   "Your organisation no longer gives this account access to Etiuda.":"Organizacja nie przyznaje już temu kontu dostępu do Etiudy.",
   "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.":"To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
@@ -1665,7 +1681,7 @@ UI_STRINGS.pl={
   "Sign out":"Wyloguj się",
   "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join.":"To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko i adres e-mail z tego konta i pokazuje je tylko liderom zespołów i administratorowi licencji, do której konto prosi o dołączenie.",
   "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address.":"To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza.",
-  "Signing out frees this computer's place on the account.":"Wylogowanie zwalnia miejsce tego komputera na koncie.",
+  "Signing out makes this computer's place available on the account.":"Wylogowanie zwalnia miejsce tego komputera na koncie.",
   "today, {TIME}":"dziś, {TIME}",
   "No seat is free on the organisation's licence just now.":"W licencji organizacji nie ma teraz wolnego miejsca.",
   // The copywriter's, the four lines below
@@ -1827,6 +1843,12 @@ UI_STRINGS.pl={
   "This account's seat has ended; Etiuda stops on {DATE}.":"Miejsce tego konta wygasło; Etiuda zatrzyma się {DATE}.",
   /* A seat taken back: the copywriter's words. */
   "This account's seat on the team has been taken back.":"Miejsce tego konta w zespole zostało odebrane.",
+  /* Signed out everywhere by an administrator: the designer's words. */
+  "An administrator has signed this account out everywhere.":"To konto zostało wylogowane wszędzie przez administratora.",
+  "Sign in again to continue.":"Aby kontynuować, należy zalogować się ponownie.",
+  /* Removed from the licence by its owner or an administrator: the designer's words. */
+  "This account was removed from this licence, so Etiuda cannot be used with it.":"To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+  "The licence's owner or an administrator can add it again. Your work stays on this computer.":"Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze.",
   "Signed out by a newer sign-in":"Wylogowano po nowszym logowaniu",
   "This account signed in on another computer. Sign in again to use Etiuda here.":"To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",
   "Ask the team leader for a new invitation to this email address, then sign in again.":"Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
@@ -1842,6 +1864,8 @@ UI_STRINGS.pl={
   "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.":"To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
   "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.":"To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
   "Trial, day {N} of 14":"Okres próbny, dzień {N} z 14",
+  "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.":"Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+  "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":"Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
   "This account's one trial covers both Etiuda and Etiuda Studio.":"Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.",
   "Own licence · paid until {ENDS}":"Własna licencja · opłacona do {ENDS}",
   "Own licence":"Własna licencja",
@@ -1923,6 +1947,14 @@ function uiLang(){
 function t(en){
   const tab=UI_STRINGS[uiLang()];
   return (tab && tab[en]!=null) ? tab[en] : en;
+}
+/* A language's name in the interface language with its first letter capitalised, the code in capitals where the browser has no name
+   for it. The Quick replies window draws the same rule from its own page (shell/picker-host.cjs rwName). */
+function langName(code, ui){
+  const c=String(code==null?"":code), u=ui||uiLang();
+  let n="";
+  try{ n=new Intl.DisplayNames([u],{type:"language",fallback:"none"}).of(c)||""; }catch(e){ n=""; }
+  return n ? n.charAt(0).toLocaleUpperCase(u)+n.slice(1) : c.toUpperCase();
 }
 /* AN ACT THAT CAN BE UNDONE HAPPENS AT ONCE, and this toast offers the way back: the toast's green pill at the foot of
    the window, over any dialog, until another act replaces it or UNDO_MS passes. A caller that has not done the act yet
@@ -2186,6 +2218,7 @@ function translateTree(root){
    short line. Existing nodes are moved rather than rewritten, keeping all text-node handles.
    A card is not entered: nothing inside it stands on the dots. */
 const DG_CTRL_SEL="button,a,input,select,textarea,.chip,kbd,.btn,.seg,[role=button],.cell-chip,.count";
+const DG_PRESS_SEL="a[href],button,input,select,textarea,summary,[role=button],[tabindex]";
 function dgAlpha(c){
   if(!c || c==="transparent") return 0;
   let m=c.match(/\/\s*([\d.]+%?)\s*\)/);
@@ -2353,6 +2386,9 @@ function hugDottedGround(root){
     words.className="e-dot-t";
     hug.appendChild(words);
     for(let j=0;j<run.length;j++) words.appendChild(run[j]);
+    /* A patch lies below the page's blocks, and so would a link carried into it: the block that holds the words is hit first and takes the
+       press. Words holding a link or control therefore lift that block into a stacking context of its own (template.html, .e-dot-lift). */
+    if(words.querySelector(DG_PRESS_SEL)){ const lift=insideFlex ? outer : parent; if(!lift.classList.contains("e-dot-lift")) lift.classList.add("e-dot-lift"); }
     wrapped++;
   }
   /* each patch lies BELOW the one before it in its ground, so a patch's spread never covers the words of the block above it (a heading's
@@ -2361,8 +2397,18 @@ function hugDottedGround(root){
   targets.forEach(({ground})=>{ if(grounds.indexOf(ground)<0) grounds.push(ground); });
   grounds.forEach(ground=>{
     const ws=ground.querySelectorAll(".e-dot-hug > .e-dot-t");
+    /* Inside a lifted block the patches count down to 0, never below it: a patch under 0 lies below the block's own box, which then takes
+       the press in the desk's window. The block's isolation keeps them from rising over anything outside it. */
+    const inLift=new Map(), lifted=[];
     for(let i=0;i<ws.length;i++){
-      const z=String(-1-i), hug=ws[i].parentNode;
+      const lift=ws[i].parentNode.closest(".e-dot-lift");
+      lifted.push(lift);
+      if(lift) inLift.set(lift,(inLift.get(lift)||0)+1);
+    }
+    for(let i=0;i<ws.length;i++){
+      const hug=ws[i].parentNode, lift=lifted[i];
+      let z=String(-1-i);
+      if(lift){ const left=inLift.get(lift)-1; inLift.set(lift,left); z=String(left); }
       if(hug.style.zIndex!==z) hug.style.zIndex=z;
     }
   });
@@ -2385,6 +2431,7 @@ export {
   uiLang,
   systemUiLang,
   t,
+  langName,
   offerUndo,
   takeStandingUndo,
   dismissStandingUndo,

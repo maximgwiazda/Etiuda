@@ -4118,6 +4118,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px;
   -webkit-box-decoration-break:clone;box-decoration-break:clone}
 .e-dot-t{position:relative} /* plant:dots-words-above */
+/* a block whose words hold a link: its own stacking context, so its patch still lies under its words but the block no longer covers the link */
+.e-dot-lift{isolation:isolate}
 .e-dot-ic{position:relative;z-index:-1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:4px}
 .e-dot-flex{min-width:0}
 .sx-page :is(h2,.sx-group>h3,.sx-block>h3,.sx-lookside>h3){width:fit-content}
@@ -4917,7 +4919,8 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
 /* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
    stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{justify-content:flex-start;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
 .rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}

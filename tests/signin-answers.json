@@ -2,7 +2,7 @@
  "kind": "etiuda-signin-answers",
  "format": 1,
  "note": "Every answer the licence service's signin/desk and signout/desk give, driven from service/licence/core.mjs in node over test keys signing nothing real. Written by Studio's node tests/licence-service.mjs --write-answers (tests/fixtures/signin-answers.json there); the engine holds it byte for byte as tests/signin-answers.json and reads its desk against each case (tests/desk-signin.mjs ds23). root is the test root this run's delegation traces to, for a desk that checks a certificate's chain to be given in its root's place.",
- "root": "3d5bcc79c594e614d81035162f5599126c94d6e62f336299dad18ca7ebf0ee9d",
+ "root": "02f49c366a95d6d9b94c50cc0a48d40b64aacad0f4ec143e069c93a7c2b35f83",
  "cases": [
   {
    "case": "seated",
@@ -14,18 +14,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "5ce8e66785ccf45dcdf122421838872e",
+     "licence": "32bd4876d70b5069043839b5462a5777",
      "desk": "aa2494fd8033e9c45dce1aa5f6572c78523605e001da5b6977be71865598c497",
-     "person": "e3b34bf2ae170e690b0d9d88e473d52e142d7fe78c6aa0b454d74f675d1844dc",
-     "mark": "cee6b7dca924105f5aa74b1f9ef7e954eb07b1fc28b03c0ee8cbc6378fed749c",
+     "person": "cd60b94f2dc7289fdd2ff92384924432db8d56ce784e670ea1ddd12b06074f16",
+     "mark": "b1173d7e9ca04092e675adfbddc18201d684c703bdfc874c3ddfaf51c88750ff",
      "issued": 1793610000000,
      "until": 1796202000000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -36,18 +36,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "d16900bb5fb984cff0592910c0f251f470d2582f4c92913d7312306dd18b91c83b437973e5788c74091e9882b142d009a11f3a3e21e6389912d35e6b8adaab0f"
+      "keyId": "studio-54112756686288d0",
+      "value": "03c8672ece1a9c6c24a90d7a8cdf8c7f3a67592e3f344f72b7dcd4be08c60faf1c8b3fe26a9e6d990fb2b7c231d831d27520a4315f3aadfa38cec3779ebb7702"
      }
     },
-    "code": "AFN1WFPK1F29F2HA",
+    "code": "MVE1PFF2BDWB8GVF",
     "doors": [],
-    "doorsSig": "41f3f178f7eacf83849a80c43251481d5c6737993a7b057cbed2a4a61cda7e3f0554ab98ccd1da4fd8925c4f59591a7e75202ce32e1503281b33193d58b27202",
+    "doorsSig": "5c59cb21aed13ee40310351ba8b657b9607d0a770de4e0328a4b3239038bd6e07f2102b8989d7895b57c9ff70cbd28e4c4567431bd18e833976e6b4bc6f87005",
     "seat": {
      "on": "org",
      "ends": 1825146000000
@@ -66,7 +66,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -82,18 +82,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "5ce8e66785ccf45dcdf122421838872e",
+     "licence": "32bd4876d70b5069043839b5462a5777",
      "desk": "2999419429787b93a6b1c5155efe8c767afcfe0288ca2d0107b309823a94e616",
-     "person": "6e28cc6ddcfacb4ae20ae6aa0f0204650826e21f4ce169f7e68615274e7657e1",
-     "mark": "e5131b38cf1b0ed316306ddf6243e05abdd02e12d20d281ca659095bf2929128",
+     "person": "24f742d1a130e40dd425327dc56473bf51686dbffc94b2a040054f1391662b24",
+     "mark": "f7a3db258e245bd4eb6db3c52d7cd29b88f78a58c218a200d6c4d5803ad07734",
      "issued": 1793610000000,
      "until": 1796202000000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -104,27 +104,27 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "47288fd9d40f007930b8880e1449cd4a77922b25649c17a604797297654a9b7747ac29bff806cb84d949b576efa8652d96cdce0f978e7b4a1eee0d166c2d050c"
+      "keyId": "studio-54112756686288d0",
+      "value": "7f34d4cde25428de354e5fe48e8ea424894045855122b45bacedc25d5e789f70e651b2291e73316f187ad2a5782a4d6e3ee02401d9b17460fdcd94f129f3d106"
      }
     },
-    "code": "049J1XGJ8Z9TYENT",
+    "code": "GDZ465PPS8ZC7K4Y",
     "doors": [
      {
       "team": "t-a1fa857966d9229a",
       "rt": "a05febf5ca23defbadf5496ad231fbe6",
       "url": "https://etiuda.dev/relay/v1",
-      "keyId": "studio-c3bd342e33fe74a3",
-      "lead": "26144f311178358afe066baec018419775abb15516f30fe06f66fb2015ad7f88",
+      "keyId": "studio-7301518483243b10",
+      "lead": "7e0cc59b0fa330d4e418f640b1493ea51f85ce600beb311d3f20106ee53ff6ce",
       "box": "707e5601fa56b99523ce9e3100122574709f1a8fd6e11fa4b7eca0123b557176"
      }
     ],
-    "doorsSig": "662af7a1f5847c61ffd0e87189ee19b4d6ea410bde4274390b78533078db89f6133360d0d7a6181c1f2d19e7b400fbd844ee8cf54ac9fcbaa7e24a0e48ad440a",
+    "doorsSig": "4d842e759f2db0ecbf49f676e665f43052c7d2190aab7dbe6ef924a937bb502d4b3b60957bc7bdbe1c2316da1b0aa5714c7a2460c5a7fe9419ebaa71b5961500",
     "seat": {
      "on": "org",
      "ends": 1825146000000
@@ -143,7 +143,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -157,7 +157,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "VA0HGE2AFMVJAC2X",
+    "code": "49J9JBB4VMFXZHTC",
     "reason": "waiting",
     "trials": {
      "desk": 1793609999999
@@ -172,7 +172,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -186,7 +186,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "VA0HGE2AFMVJAC2X",
+    "code": "49J9JBB4VMFXZHTC",
     "reason": "waiting",
     "trials": {
      "desk": 1793609999999
@@ -201,7 +201,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true,
@@ -232,7 +232,54 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
+     }
+    }
+   }
+  },
+  {
+   "case": "removed",
+   "route": "signin/desk",
+   "means": "a person the owner or a co-administrator removed from the licence, with no other licence admitting them: no certificate, no trial and no wait, until they are added again",
+   "status": 403,
+   "body": {
+    "ok": false,
+    "reason": "removed",
+    "revoked": {
+     "kind": "etiuda-revocations",
+     "format": 1,
+     "serial": 1,
+     "keys": [
+      "abababababababababababababababababababababababababababababababab"
+     ],
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
+     }
+    }
+   }
+  },
+  {
+   "case": "signin-everywhere",
+   "route": "signin/desk",
+   "means": "a renewal of a desk its person was signed out of everywhere: \"signin\", why \"signed-out\", and only an interactive sign-in takes it again",
+   "status": 403,
+   "body": {
+    "ok": false,
+    "reason": "signin",
+    "why": "signed-out",
+    "revoked": {
+     "kind": "etiuda-revocations",
+     "format": 1,
+     "serial": 1,
+     "keys": [
+      "abababababababababababababababababababababababababababababababab"
+     ],
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     }
    }
@@ -245,7 +292,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "6547XZ7S4QBK8KHX",
+    "code": "BS502A3WK3ZMDRT7",
     "trials": {
      "desk": 1794819600000
     },
@@ -259,7 +306,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -273,7 +320,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "6547XZ7S4QBK8KHX",
+    "code": "BS502A3WK3ZMDRT7",
     "trials": {
      "desk": 1794819600000
     },
@@ -287,7 +334,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true,
@@ -310,18 +357,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "5ce8e66785ccf45dcdf122421838872e",
+     "licence": "32bd4876d70b5069043839b5462a5777",
      "desk": "87247642c0e2aafc0856c4095ee137e86e89c3b0a8877bb2ea67d6caa3a3a100",
-     "person": "d1624fed9140ce5285a18885f1b70a59fd05a3bd42f2deff58bd0be7e4042f88",
-     "mark": "e217577115aec59caa811f64e4f739fa2f92b9af7ac2faa82374d0c2b17ee85c",
+     "person": "a377e9fcf943eaea6fd0932416b86b46cf8af200360cd102cc2278530cd16620",
+     "mark": "2e5fe3f43b3fd411527c7d33fbd804a03ade39a3fd93a8687afbb235a4be56b5",
      "issued": 1793610000000,
      "until": 1796202000000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -332,18 +379,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "4cca42afd4675708354495904df2a1ee5289968e26540e960e08edfa7e569e6df76c2cac88d3dc0a74237c6d195d00c5997adf0c43092bdac6b529d7ff6fb804"
+      "keyId": "studio-54112756686288d0",
+      "value": "6a56986fc8f19bc7e7b3c9c26d18b9061f4540b8e2e1d8f085b8fc792c0b3bf361926b960e35acc6cae8c163b7b5f0962748e2ad566e371e872d285210ec700b"
      }
     },
-    "code": "FPBY2R1T0Q6NC6HR",
+    "code": "XQHAYQ0M6XMN5XPE",
     "doors": [],
-    "doorsSig": "8f0cb7d317197118131a3b113e855ea0fd88dade7601589b2decdd1946e8f01d4835c1f2d3f2a92ee86fde36b425c97595a215fba04ab0aecb85ab0386b9b10b",
+    "doorsSig": "d8884cd31ef170af9612fdfab570a3a50454cd9bd731a67f0133433401f93344a5f67e9fdd4cef59ec98d71a2a7e0c96293007e071fadf9d503311e646b4650d",
     "seat": {
      "on": "own",
      "ends": 1825146000000
@@ -365,7 +412,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true,
@@ -387,18 +434,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "3880498ebb1e8198828a45ce407bfd3a",
+     "licence": "7de9d9cd32d281a323ece3b461dd30ce",
      "desk": "023e4146a7c1896c0f4648da10d1a3a48781d33722950f85265ee9ff4e880d6a",
-     "person": "991129328944e55474d43a7a6f9b0236fd49c23b9e3a210104de4bd0f3545a4f",
-     "mark": "0f117177567e21c52f622fa1510a91637444d79cb2542cc0f8c8e922a6c60a2b",
+     "person": "db1d42759430711cdba997b49ae01d4cf568f4a3e9be54e684d2fc0f2c16f697",
+     "mark": "026b40a95fec023b30c394ea09237667d6c991e79495f424d5aca5e2e9378817",
      "issued": 1793613601000,
      "until": 1796205601000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -409,18 +456,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "005bdc4ec0f7e4c6cffb67fb88165ae1ab62204e31467cd5b91a351c35b65ec61410b34cdd0e1b3fa1ca62a3205007e9f32ee0c57622372d52d4631026825500"
+      "keyId": "studio-54112756686288d0",
+      "value": "92ad8d07463c85fe4e3cb9f8adcf6d9f8905568d7b5e738f0bdc407c1f68d2f8d9403ad246cef36840e7ef529e736205dfa49b0f9e2ca3117572252e4ec2ea0a"
      }
     },
-    "code": "XXQ2TGBJQ5MYD6K5",
+    "code": "0VSBHJ413JSN2JFZ",
     "doors": [],
-    "doorsSig": "15886281db8fa299b3a589732782592b9c83c45a12f25343854edcb6aa7ecde55690fc9d8c2e02bad70168524da913bae2b73d3ece53ddb361bdb7e61c73920b",
+    "doorsSig": "8dc1b9f599ee604b038fd2e4a23792cc7567baedd97bca56ca4a70d11de723585f19f21681c4cc14e5f51392051bb10cc84979b4a4dd0d7a850b335a1e37bf07",
     "seat": {
      "on": "own",
      "ends": 1825146001000
@@ -443,13 +490,13 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true,
     "left": [
      {
-      "licence": "c7509fe6dafae99aebaa01a3cd79dbec",
+      "licence": "7acf1c0ca6400164a687b3ca7edb8638",
       "team": null,
       "why": "own-licence",
       "at": 1793610001000
@@ -467,18 +514,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "30c628a7a81c6b9cc275f79247462087",
+     "licence": "8362e9ed9b6c39cc640bb800b93a3d53",
      "desk": "0cc2b93e992ae58a3ff294e7d7c15e19a11d81cdaf9859f06c22b0c63fde9e55",
-     "person": "53df415f0e2cf299dde305676d1e1711a1b3b75cec47d8d7b782d3af3169a710",
-     "mark": "a04b34de347efa68a6b7202ff8412a9b43066cf20052d33db14fdb25e7ad7fb2",
+     "person": "897770a85085332c3cfebf17bd53e150fdd3f0c65f01b8ac79fd4642c3ba8f4e",
+     "mark": "4e8c4aa15288b7e3a880fd22091e7e3899e5eafdbcad3d5df98350830bf30963",
      "issued": 1793610000000,
      "until": 1794819600000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -489,25 +536,25 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "e66ca04334ae634f6efa94b24a8768dd1fecfeea2e00f3f5f0734707c6671cdc5fa31da852852d2c213b113fa4b45eb230fe99cf8f294a0a88724da42c121503"
+      "keyId": "studio-54112756686288d0",
+      "value": "eff7dc3af927ced582cfe9c2c9ebb568f169da6c660b7995a88a0be6f131d0eaaf931b9f7ef8d315eac81038548e7ec28d6683ca98401ae279394709b3844103"
      },
      "deskOnly": true
     },
-    "code": "RA1870A9MNSSVAQ7",
+    "code": "2EJSTJ6Y2CEEKZNX",
     "doors": [],
-    "doorsSig": "6bc00a9441842a77ad0d7dc212e99340f6703b624c48c0babb161f7564165cdf862022272fced42cee5426698c82962f8c6c33de7a93c12164f0864cdf65950c",
+    "doorsSig": "d20896c64a7e03aab0750c7df9c36d8b82c590e12a52f8e535625cd4fafd536844716c694d6382910d977cdc80a4d696fd1b4c6db2f5e82f9eb4fe50d8398a08",
     "ask": "lead",
     "leads": {
-     "ref": "5ce8e66785ccf45dcdf122421838872e",
+     "ref": "32bd4876d70b5069043839b5462a5777",
      "people": [
       {
-       "person": "e44f1f7657e255046e3493fd27338068d96cd9160462c1a47bb37a7d6e823045",
+       "person": "c29f1f3fb851037309dd96324c962a38d23379e038bb34992f9dab8fe762dbc5",
        "name": "Test Person",
        "admin": true,
        "teams": []
@@ -535,7 +582,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -549,13 +596,13 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "RA1870A9MNSSVAQ7",
+    "code": "2EJSTJ6Y2CEEKZNX",
     "ask": "lead",
     "leads": {
-     "ref": "5ce8e66785ccf45dcdf122421838872e",
+     "ref": "32bd4876d70b5069043839b5462a5777",
      "people": [
       {
-       "person": "e44f1f7657e255046e3493fd27338068d96cd9160462c1a47bb37a7d6e823045",
+       "person": "c29f1f3fb851037309dd96324c962a38d23379e038bb34992f9dab8fe762dbc5",
        "name": "Test Person",
        "admin": true,
        "teams": []
@@ -575,7 +622,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -589,13 +636,13 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "RA1870A9MNSSVAQ7",
+    "code": "2EJSTJ6Y2CEEKZNX",
     "ask": "lead",
     "leads": {
-     "ref": "5ce8e66785ccf45dcdf122421838872e",
+     "ref": "32bd4876d70b5069043839b5462a5777",
      "people": [
       {
-       "person": "e44f1f7657e255046e3493fd27338068d96cd9160462c1a47bb37a7d6e823045",
+       "person": "c29f1f3fb851037309dd96324c962a38d23379e038bb34992f9dab8fe762dbc5",
        "name": "Test Person",
        "admin": true,
        "teams": []
@@ -615,15 +662,15 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true,
     "asked": [
      {
-      "licence": "5ce8e66785ccf45dcdf122421838872e",
+      "licence": "32bd4876d70b5069043839b5462a5777",
       "lead": {
-       "person": "e44f1f7657e255046e3493fd27338068d96cd9160462c1a47bb37a7d6e823045",
+       "person": "c29f1f3fb851037309dd96324c962a38d23379e038bb34992f9dab8fe762dbc5",
        "name": "Test Person",
        "admin": true,
        "teams": []
@@ -643,18 +690,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "c7509fe6dafae99aebaa01a3cd79dbec",
+     "licence": "7acf1c0ca6400164a687b3ca7edb8638",
      "desk": "19ade904c36917aece0ba79451348b894d3f4eb90eef6233ff79161bf5237902",
-     "person": "adaa9b7954ad5ad987795c4366f8501063662ad15791f62c2640b38e149e1ee1",
-     "mark": "4bc899a02f43f5eb8c4eef1f85ff249d176f4e96ead1b98df0880c69e8ea557a",
+     "person": "4810a8dd5ffcd6b3b8c272641510fed838266eee8b1e1591b855dec50f70e552",
+     "mark": "5fae78dccd14566d4011df36f1e3f536ca63b559985d120ded0b3f08572174ee",
      "issued": 1793610000000,
      "until": 1794819600000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -665,19 +712,19 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "069a37b18a0de3a036418d2e323869787acec26f93a4c35e2e0471f52a63e86d59dedc7459f7d7a669c848e621d1880f5ab8eb6d7635c398f5b5818708cb8804"
+      "keyId": "studio-54112756686288d0",
+      "value": "58a1c552a42cb16a486e247d5def96a3606ebc388b72cc4e65aa5d7768d8b16251935455bc7cba2950a5d7e99706e3c6f084df12b458de5a8b7c4e0bfe778d08"
      },
      "deskOnly": true
     },
-    "code": "BDQQD6GRZPTAKTA9",
+    "code": "P0DG9Q9T1FBPE2ZN",
     "doors": [],
-    "doorsSig": "afed7b5dd1a6c6ab77e8ee94148285d480559337758822cf75fc971e4f3de829826e35d6b27584b8a21c0abbe25a8211a8f6e97eb6ed85afd0eb581309e8fa08",
+    "doorsSig": "ad78e425e344d64eb19eb8815750f1c0062ad8825e89199f34763a10b2caaf6f2026264886c6784a35dc10dc00b1cd6100be3e85913bbad17ee6839d4210cb0c",
     "seat": {
      "on": "trial",
      "ends": 1794819600000
@@ -699,7 +746,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -715,18 +762,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "5ce8e66785ccf45dcdf122421838872e",
+     "licence": "32bd4876d70b5069043839b5462a5777",
      "desk": "fcf90303a0be35f5770996c914140f9eaa2d08866f42d47817d57ff3143412a1",
-     "person": "29717b489f8b63ff9c255617fb5a2ef461d7860dc4c1f92a1a557cada3ccf48c",
-     "mark": "0f67fb74930ee9d2a7a43dafd583dd67056735e4be38a4b1ed10affb71b59714",
+     "person": "25f0cc46032b1b40e8602207ca335f80c8bda655c70393c67756db9170b719b2",
+     "mark": "24e680c46027b15b6da8b3076586fc2d18257b6c4b1a4b0299c673d99751105d",
      "issued": 1793869200000,
      "until": 1794819600000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -737,18 +784,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "72b8e56014c3af044fe0af67beee7076f2c27a9cd492bbf62ea8cf9ac110295f9ae52d41ebcaebd6c9ed4f2601f0d90c92dd359c7398907a7d24138a4f9e3905"
+      "keyId": "studio-54112756686288d0",
+      "value": "c8cb2fac516bcf81bb8297bef5837c042e16d3df09b378124875d78614ea30bdeac077533efa49962c1a943382a18124e0529397fe5b4fae8429b26be8c2d907"
      }
     },
-    "code": "EFAR66ZS8Q4ZES5N",
+    "code": "RXWTMDJ12RMQSM02",
     "doors": [],
-    "doorsSig": "f29a5bff27913a7ceea38f8b3102ae205e81ff3dfeb1168a8bca09a0dff198cdf81c5766e1f112288b60c98db8f1dd4050ca410557e9069ba592fab2fb563b0e",
+    "doorsSig": "b24049eb1d9e619fb45b3814eff2d6c2c5ff66ce7c80cab3a2d668782e208e72788df01902657cf0ddb049bffa4bdfec423fff9da5d916de6b32013b1634130d",
     "seat": {
      "on": "studio-trial",
      "ends": 1794819600000
@@ -770,7 +817,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -784,7 +831,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "EFAR66ZS8Q4ZES5N",
+    "code": "RXWTMDJ12RMQSM02",
     "trials": {
      "studio": 1794819600000
     },
@@ -798,7 +845,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -814,18 +861,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "3880498ebb1e8198828a45ce407bfd3a",
+     "licence": "7de9d9cd32d281a323ece3b461dd30ce",
      "desk": "1c2e30689b83dee8088ee8c30948988d3f56967537560631a14773b62d71875e",
-     "person": "9579bbc7d2ac1fdc6a55307a4b84f5eb238b52061a5ab5ff5b48f44d87dd0bc3",
-     "mark": "1161c5131dd841b9a036d4d5314bd6bc724a8bb461a1b0ea8a0d054b39356156",
+     "person": "107a4b53a535de40b9f7a12c7af893e1347d411faa24bf07a5bb280cb46dea3f",
+     "mark": "f8dd3c87efe518a6d22b352b28709fbc6a54c630a7effe6c6677aaf0e8d72c47",
      "issued": 1794906000000,
      "until": 1797498000000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -836,18 +883,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "1fa60da8aa845fe67ab02cbe0cd198041494a526c064a75ec8b7dcfc2f3458ac0cd25beebfa68dbaa796c0fe4a0aef87b3b2608dc7000d5253a860abc169fb07"
+      "keyId": "studio-54112756686288d0",
+      "value": "cb14a1034adc866aeb7a92bc23d259f483e3cc0114f178decb49d4b1466c31064c848c8d898fbc5fe357e23ca227394c82524ad5a709e79f6256aacd079f0d03"
      }
     },
-    "code": "HJYY62ZQQJWXP6RT",
+    "code": "2VQD0P7KFY00QPH1",
     "doors": [],
-    "doorsSig": "124931aaf80de41727ab60b4207d57ad99d57b81687db99be362b0a0b93c8086b48d282a2612191e30207ef368eed73505d649acae6eacc80a0db7b314bb2203",
+    "doorsSig": "508ac2e8af290a0c6b78a5110ebbff6a213c38177580d8fc061c2428abe20df699742d9eb862c3137e59163abba318bc112ec397ffe5c94bb321a3dc26f26307",
     "seat": {
      "on": "own",
      "ends": 1826442000000
@@ -869,7 +916,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -885,18 +932,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "08f3f40844a82fbdf2436203bbb08c4d",
+     "licence": "e73e379a2ed175d4e2b2c97ac0d65012",
      "desk": "451304be02f1576e3c19fbd2b51e1b2543d4f9952722af6a6289530503304262",
-     "person": "fbd1b4a7afd65f27da3ba8bbdcbd71302c8ceae563b54e9836cafc9c910b780e",
-     "mark": "9c40e3dee5558829cb3dc258a5e0e59a30a0eb2a60bf41142c16537a2ed48e3d",
+     "person": "f795238b4a7038e138eef0c4ad79680062dc13caeb162051c0c1f9a97120e2e8",
+     "mark": "c105cd2b6b4fd520d230de764529318fbec1e6294730f96ef425a99ee3c4f6bf",
      "issued": 1794906000000,
      "until": 1797498000000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -907,18 +954,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "c501305709968d4d2315345b9bed9cbb9384d4a754a89273371a1f3be01e02d8f6f788bbbe4be40ecc87ce69ea04c2b1963b9492d05891f3866c131aa495ba04"
+      "keyId": "studio-54112756686288d0",
+      "value": "c6e6d49c15137d0ec6244cbeebd8e866cb2e3e4c42d89780fd848ec048bb44955accefb48c01773ba8e879678b41d668350581a073f452f1d19964b720636d05"
      }
     },
-    "code": "Y74RJPV0GY0MJ9M0",
+    "code": "615AZTS41EXP2B53",
     "doors": [],
-    "doorsSig": "5a4288b0629d2223651ad01ee92f649ae76c1c96b9b714eacb5cd2fed4231b485f72be3c6103a028ed3dfe4008dd7dece48ca71afe230f1ca700cc0fc4f4f107",
+    "doorsSig": "f3abf8115b34da8c96ddd5820a927e702b9e4e7c219d55ebcb88a9d2120592b4d60d9d1001fb59deb02cb57cfd9ca89cf6d2aaa3de11f429e9d6ab8361a3eb00",
     "seat": {
      "on": "team",
      "ends": 1826442000000,
@@ -941,7 +988,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -965,7 +1012,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     }
    }
@@ -1011,18 +1058,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "3880498ebb1e8198828a45ce407bfd3a",
+     "licence": "7de9d9cd32d281a323ece3b461dd30ce",
      "desk": "60c2e3f246b4654ee032307dc27f6cf4371359cf9d229efead75a7889a1bd673",
-     "person": "9e1c6f3920b3837b9509738bc9ddb831679a0ba378257530b526c7a79714af79",
-     "mark": "b69cfb3f0534b092248ba03af7e9d910261903b0c2d90eab549ee19c856380a3",
+     "person": "a8269e5d7d12121586b7052b1dad386c411c3c14baa1329798f93bf4637fe971",
+     "mark": "c3f0e0db25da4fc5fac1fea523201d3d543cebf765f79fea5b1dfa9b10b45424",
      "issued": 1793610000000,
      "until": 1794214800000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -1033,18 +1080,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "39ff21d7d1fadd4ee2cfa97f3ca48d23a2efd65d8058ea1c7aadabe1303a5a7a9dd16857623793bb730a5bacd3b18b097cd0f52821d523634474f0532df04a0f"
+      "keyId": "studio-54112756686288d0",
+      "value": "0bdc9793f67caf4cf6fa7ebad9f95c29912c20f9cb199d22dd7ffa7b71f7860401f36eaf72d81c6d0fd1a771f139f60e2f88c2d87e066c5e6c0c660779979e0f"
      }
     },
-    "code": "KJHNDTQNT9DG3BW9",
+    "code": "4A1XN9MBEVN7ZJ52",
     "doors": [],
-    "doorsSig": "86f7b10f17d745a037a71956ab5b27f7a0ed405d31c652ca73f8eaaffe703ae56b8ec72092390930237f358b6ccd75ff6e2a119abd1fe762bdd834474c337908",
+    "doorsSig": "1bd4455c9de96cf8d3cda3c5a9c1ad7c49594cf90c048a00fcafc7c2d274f900af2f991f105fad6c8fbfa4dc5e4cca407de21ba76dada9e6d9e3782e87ff3a00",
     "managed": true,
     "seat": {
      "on": "org",
@@ -1067,7 +1114,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -1081,7 +1128,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "WSH9JB8SVBAZ81T1",
+    "code": "C8FGV9GWWNSAVWQB",
     "reason": "waiting",
     "managed": true,
     "trials": {
@@ -1097,7 +1144,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -1111,7 +1158,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "HCGX7MVNWGYHC03W",
+    "code": "VA0PBA6DME28GHW1",
     "managed": true,
     "trials": {
      "studio": 1794819600000
@@ -1126,7 +1173,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -1142,18 +1189,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "5ce8e66785ccf45dcdf122421838872e",
+     "licence": "32bd4876d70b5069043839b5462a5777",
      "desk": "aabb19ee3e28cd1f2a52bc38dafe34ac681a00d49d397337295c0381c40e2011",
-     "person": "c2b1f91ab319044d4ed1a052ad1a6829490088d6edcfe16714bd50961c359c1c",
-     "mark": "a48610f97548e6d8779b5a5bff9a372793de0f5268e70bb238035de8e583bf42",
+     "person": "a694ef063e7715cbda5413b98d9c1c69c29783e0002257f27060c1387e0198b2",
+     "mark": "4466241cb0fe2d26ff991b19c3700437d8edf2a960855f5d2f71aeaea52bf746",
      "issued": 1793696400000,
      "until": 1796288400000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -1164,18 +1211,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "244e5995de90e2fe08055d47b6e4fc3d6acbc426b7a705070e6e45180b1550a0263f80c85eb036956628c069a49cc14b537cba28ab798e92934770231ec4b709"
+      "keyId": "studio-54112756686288d0",
+      "value": "6b292e998d8fa7fc813c79d506e0cd9f327e75a9a612400604fa5ebc112a22ce0bb44e7b92d03861e91824d262f085e58c56f7c78a0dd67c29ff841e0a34cc0f"
      }
     },
-    "code": "X7DZMWYFDKP9CZRA",
+    "code": "05AVW074GMEP1QRV",
     "doors": [],
-    "doorsSig": "4de2eb7165d13cf42a2614e79e4070145070a6c50cda640809475b7df9d7a8ddeb7e667b34bd6fe537d8b8cc4f2014d2ffdd1f3db3a4d2b28f6c0e7f073de405",
+    "doorsSig": "935d2ae6930bec84a6267603007917217a1e09b8365e0eff38da60fc22eee6d0e636d6653cdc129373565a882d5290a328d03069adada3b0d622c7405325100c",
     "managed": true,
     "cause": "own-licence",
     "seat": {
@@ -1199,7 +1246,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -1215,18 +1262,18 @@
     "certificate": {
      "kind": "etiuda-seat-certificate",
      "format": 1,
-     "licence": "3880498ebb1e8198828a45ce407bfd3a",
+     "licence": "7de9d9cd32d281a323ece3b461dd30ce",
      "desk": "7d210fec8bdc4b928a170e8078d7344f8a442035d936fc4341e388d2ca12ec8b",
-     "person": "27220d9ad690954ac54541ea2ac52e41bb8753415b123e4c199b4c11c7f8f27a",
-     "mark": "e2f45f06833d66289daff660eb5ce26e2a1d532c436bd78ec136472f55e78b1d",
+     "person": "efc490151b98f5bd1c2bbbe02daef0c8e7b21c0f435eeddb870306ce5bdbdf9d",
+     "mark": "e4831453ce66296ce0a44c0c2bc2baed329e39d912a27a8d309e69c6dd7733a7",
      "issued": 1793696400000,
      "until": 1794301200000,
      "via": {
       "kind": "etiuda-delegation",
       "format": 1,
       "key": {
-       "id": "studio-24511425baa83f80",
-       "pub": "33071905c944c547c7c30bdb20aebe352b4a10d963d93dc8a002e4978f892a5d"
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
       },
       "may": [
        "licence",
@@ -1237,18 +1284,18 @@
       "sig": {
        "alg": "ed25519",
        "keyId": "etiuda-root-test",
-       "value": "7c145472e69ceb004f64a85446aa07939f246298ab9a7e182b8c969d530381bcd15399b89b024fb39bf256a675c0b836f323c41cb9c585dfdc0a6105dac6790b"
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
       }
      },
      "sig": {
       "alg": "Ed25519",
-      "keyId": "studio-24511425baa83f80",
-      "value": "1a80123b2e1c5137bee5df81ff6187e0b40cc125a76d7b18455bf1d098912d2ba26213936652041e6f54842ccf9c8e322a055aeae57ccfb8b5447f70e50f3b0f"
+      "keyId": "studio-54112756686288d0",
+      "value": "260c9a8928220b262cce6c41321de7b46eed05461a5720ba5612f0e94531da09fdc4b5cd970e71ca5d19d949b8bc8a07f70dfe3f10516c9fdd6bce062175840d"
      }
     },
-    "code": "X7DZMWYFDKP9CZRA",
+    "code": "05AVW074GMEP1QRV",
     "doors": [],
-    "doorsSig": "ec426601aec72e472ea5eb4e244c8ce949940baaad96e19d39cb7bff0d77aeacd0e05d93f3e710507640aec3a62835c6a9bb28a5da4942112f0a1abf5ac19a09",
+    "doorsSig": "7ea832124ea0713d4f4aefcc333097461e4b39ecf12b3ec7eb8ec5f07cef881e0159634d6e9205a42da158b82e0a770a92b74b44fc5f7c37f951f70ec4dce10e",
     "managed": true,
     "cause": "assigned",
     "seat": {
@@ -1272,7 +1319,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -1286,7 +1333,7 @@
    "body": {
     "ok": true,
     "certificate": null,
-    "code": "R8974ZTDSSZAQQ78",
+    "code": "11CB28P8320V0AP6",
     "reason": "waiting",
     "managed": true,
     "cause": "assigned",
@@ -1303,7 +1350,7 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "9a9ad2fa8aa5bf34c0d2e8c1076048bf96f98019010ee27854eab5fbc7641bc14987df96fe74f500bc7595c2ad31cd955586c576f8207bdeecdaf9eb8714020c"
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
      }
     },
     "storeOffer": true
@@ -1377,6 +1424,116 @@
    "body": {
     "ok": false,
     "reason": "unavailable"
+   }
+  },
+  {
+   "case": "trial-full",
+   "route": "signin/desk",
+   "means": "a colleague seated on a trial its owner then paid for with fewer seats than it seated, their own trial had: no certificate, their code, and reason \"trial-full\", the trial ended and the licence bought after it with no free seat for them; seated by a later renewal once a seat is free",
+   "status": 200,
+   "body": {
+    "ok": true,
+    "certificate": null,
+    "code": "CZ1SE7V0PF4BCH1W",
+    "reason": "trial-full",
+    "trials": {
+     "desk": 1793609999999,
+     "studio": 1793609999999
+    },
+    "revoked": {
+     "kind": "etiuda-revocations",
+     "format": 1,
+     "serial": 1,
+     "keys": [
+      "abababababababababababababababababababababababababababababababab"
+     ],
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
+     }
+    },
+    "storeOffer": true
+   }
+  },
+  {
+   "case": "left-no-seat",
+   "route": "signin/desk",
+   "means": "the same for a colleague whose own desk trial still runs, signing in afresh: a certificate on that trial, and \"left\" beside it, the trial's reference, the team, why \"no-seat\" and when",
+   "status": 200,
+   "body": {
+    "ok": true,
+    "certificate": {
+     "kind": "etiuda-seat-certificate",
+     "format": 1,
+     "licence": "7de9d9cd32d281a323ece3b461dd30ce",
+     "desk": "f283ec5a535b45e3303988deb3e34442e9d4b7e5664bcb6bf0d6e9a5d1e43673",
+     "person": "186f36acb5f1db871fc2771f8ec581d7c5611ad1e420b151d56c9c7d1f4fc969",
+     "mark": "1b58861d73106b872f9f9d7b7c9752ea6b9ee92e2e8e3e79b759d58a6b8870f7",
+     "issued": 1793613602000,
+     "until": 1794819601000,
+     "via": {
+      "kind": "etiuda-delegation",
+      "format": 1,
+      "key": {
+       "id": "studio-54112756686288d0",
+       "pub": "521feb2b9003738d1cfad0c723115acd8f5917fb2c61950f5c707e26cf37d3b4"
+      },
+      "may": [
+       "licence",
+       "relay-grant"
+      ],
+      "from": 1792746000000,
+      "until": 1819530000000,
+      "sig": {
+       "alg": "ed25519",
+       "keyId": "etiuda-root-test",
+       "value": "4e53bd1f91d1b39cbe4e69cdc6abfd80c8c328297c23f7bfe272fe33a78b4808d75649e50ff0369ff69a3b7dee3491dd2a953eb545e24af07aea16b07d89e00e"
+      }
+     },
+     "sig": {
+      "alg": "Ed25519",
+      "keyId": "studio-54112756686288d0",
+      "value": "945c5e93f54f5ff6f841b321d17a8feeb458a4a26b52f588e0fba79e4af46f107c598df96c3b9d61800f1699639f2fe81844c60786ce8d6afcd8aa4902f5fa0a"
+     },
+     "deskOnly": true
+    },
+    "code": "H81QNXPJDGZY8ZR4",
+    "doors": [],
+    "doorsSig": "665eed494460152979f0581f101655f844bb0e3977b5780ad337d9427febb8788d21207c5bc915e694814202b92bffcbd3555db06d754be7b1885b4d2418b506",
+    "seat": {
+     "on": "trial",
+     "ends": 1794819601000
+    },
+    "trials": {
+     "desk": 1794819601000
+    },
+    "computers": {
+     "held": 2,
+     "of": 3
+    },
+    "revoked": {
+     "kind": "etiuda-revocations",
+     "format": 1,
+     "serial": 1,
+     "keys": [
+      "abababababababababababababababababababababababababababababababab"
+     ],
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "49d80bf23a7a13b60482ea79208ead27b59ecf576543bd0193b57df743045c27ad107ea484cf97972ccf3317a647be3d7ccfa4ffab106b03ff1959ae3fa7e900"
+     }
+    },
+    "storeOffer": true,
+    "left": [
+     {
+      "licence": "7acf1c0ca6400164a687b3ca7edb8638",
+      "team": null,
+      "why": "no-seat",
+      "at": 1793610002000
+     }
+    ]
    }
   }
  ]

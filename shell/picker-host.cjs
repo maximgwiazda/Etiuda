@@ -71,6 +71,28 @@ function pickerGrow(at, add, area) {
   const h = Math.min(at.height + add, area.height);
   return { x: at.x, y: Math.max(area.y, at.y + at.height - h), width: at.width, height: h };
 }
+/* WHERE A BUBBLE OF THE ROW GOES, and how far the window grows for it. `base` is the picker's bounds, `displays` the screen's
+   [{workArea, scaleFactor}] in the same units as the bounds, and `g` the page's measures from the window's top, in those units: the row's top and
+   bottom, the bubble's height, the gap between button and pointer and the margin kept at the bubble's far edge. The display is the one holding
+   most of the window. Under the row whenever the window can grow down far enough inside that display's work area, and only else above it, the window grown up by what
+   the room above the row lacks, never past the work area's top. Whole units, so the bounds restored are the bounds taken. Pure. */
+function pickerBubblePlan(base, displays, g) {
+  let best = null, most = -1;
+  (Array.isArray(displays) ? displays : []).forEach(d => {
+    const a = d && d.workArea;
+    if (!a) return;
+    const w = Math.min(base.x + base.width, a.x + a.width) - Math.max(base.x, a.x), h = Math.min(base.y + base.height, a.y + a.height) - Math.max(base.y, a.y);
+    const got = w > 0 && h > 0 ? w * h : 0;
+    if (got > most) { best = d; most = got; }
+  });
+  const area = best ? best.workArea : null;
+  const down = Math.max(0, Math.ceil(g.rowBottom + g.gap + g.h + g.edge - base.height));
+  if (!area || base.y + base.height + down <= area.y + area.height) { /* plant:bubble-plan-below plant:bubble-plan-above */
+    return { side: "below", shift: 0, extra: down, bounds: { x: base.x, y: base.y, width: base.width, height: base.height + down } };
+  }
+  const want = Math.max(0, Math.ceil(g.h + g.gap + g.edge - g.rowTop)), up = Math.max(0, Math.min(want, base.y - area.y));
+  return { side: "above", shift: up, extra: up, bounds: { x: base.x, y: base.y - up, width: base.width, height: base.height + up } };
+}
 /* On Windows the page's own copy puts CRLF on the clipboard (Chromium turns each line feed into
    the platform's pair as it writes), so the picker's copy does the same and the two paste alike. */
 function pickClipText(text, platform) {
@@ -100,7 +122,8 @@ function pickPage() {
      cannot tell, or nothing was selected, it is the foot under the replies ("foot"). A press of an act is the one thing that
      sends; a later press, or Esc, drops an answer still on its way. */
   const rwFoot = document.getElementById("rw"), rwOnly = document.getElementById("rwo"), rwRes = document.getElementById("rwr");
-  let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "";
+  let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null, rwBubN = 0, rwAsked = false;
+  const rwBubP = document.getElementById("rwp"), rwBubL = document.getElementById("rwl");
   const blank = () => !q.value.trim() || (!!chosen && q.value === chosen); /* plant:pick-selected-rest */
   /* THE KEYSTROKE FILTERS HERE, on the rows the open handed over. The order is the desk's
      search: the same terms, the same tiers, the same lift. An open without that index still
@@ -425,23 +448,50 @@ function pickPage() {
     });
   }
   const rwSay = line => String(line || "").split("{ADDRESS}").join(reword ? reword.host : "");
-  /* The acts, the translation naming the conversation's other language where the catalog holds both. */
-  const rwActs = () => {
-    const langs = Array.isArray(words.rwLangs) ? words.rwLangs : [];
-    const to = rwLang === "en" && langs.indexOf("pl") > -1 ? "pl" : rwLang === "pl" && langs.indexOf("en") > -1 ? "en" : "";
-    const acts = [["spelling", words.rwSpelling], ["shorter", words.rwShorter], ["friendlier", words.rwFriendlier], ["formal", words.rwFormal]];
-    if (to) acts.push(["translate", to === "pl" ? words.rwIntoPl : words.rwIntoEn, to]);
-    return acts.filter(a => a[1]);
+  /* THE ROW OF THREE: Fix spelling acts at once; Paraphrase and Translate each open a bubble of choices from their button. */
+  const rwMain = () => [["spelling", words.rwSpelling], ["paraphrase", words.rwParaphrase], ["translate", words.rwTranslate]].filter(a => a[1]);
+  const rwTones = () => [["shorter", words.rwShorter], ["friendlier", words.rwFriendlier],
+    ["natural", words.rwNatural], /* plant:pick-natural */
+    ["compassionate", words.rwCompassionate], ["formal", words.rwFormal]].filter(a => a[1]);
+  /* Every language the catalog declares, the conversation's own first. */
+  const rwLangList = () => {
+    const l = (Array.isArray(words.rwLangs) ? words.rwLangs : []).filter(c => typeof c === "string" && c);
+    return l.indexOf(rwLang) > 0 ? [rwLang].concat(l.filter(c => c !== rwLang)) : l; /* plant:pick-lang-first */
+  };
+  /* A language's name in the interface language, its first letter capitalised, the code in capitals where the browser has no name
+     for it (the desk page's langName in ui-lang.js does the same). */
+  const rwName = code => {
+    const ui = words.lang || "en";
+    let n = "";
+    try { n = new Intl.DisplayNames([ui], { type: "language", fallback: "none" }).of(code) || ""; } catch (e) { n = ""; }
+    return n ? n.charAt(0).toLocaleUpperCase(ui) + n.slice(1) : String(code).toUpperCase(); /* plant:pick-lang-code */
+  };
+  /* The button of the row an act belongs to: the person's own words are a paraphrase. */
+  const rwGroupOf = act => (act === "spelling" ? "spelling" : act === "translate" ? "translate" : act ? "paraphrase" : "");
+  const rwLabelOf = act => {
+    if (act === "spelling") return words.rwSpelling || "";
+    if (act === "translate") return rwTo ? rwName(rwTo) : "";
+    const tone = rwTones().filter(a => a[0] === act)[0];
+    return tone ? tone[1] : "";
   };
   /* The words an act sends: the selection where the reworder stands alone, else what the box holds at the press. */
   const rwText = () => (rwMode === "only" ? chosen : String(q.value || ""));
   function rwPress(i) {
-    const a = rwActs()[i], text = rwText();
-    if (!a || !reword || typeof P.reword !== "function" || !text.trim()) return;
+    const a = rwMain()[i];
+    if (!a || !reword || typeof P.reword !== "function" || !rwText().trim()) return;
+    rwAt = i;
+    if (a[0] === "spelling") rwSend("spelling", "", ""); else rwOpen(a[0]);
+  }
+  /* One request: an act's, or for "own" the person's words of how; the shell refuses any other act. */
+  function rwSend(act, how, to) {
+    const text = rwText();
+    if (!reword || typeof P.reword !== "function" || !text.trim()) return;
     const mine = ++rwN;
-    rwAt = i; rwOn = a[0]; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
+    rwShut("from");
+    if (act === "own") rwAt = 1;
+    rwOn = act; rwTo = to || ""; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
     paintRw();
-    Promise.resolve(P.reword({ act: a[0], words: text, to: a[2] || "" })).then(r => {
+    Promise.resolve(P.reword(act === "own" ? { act: act, words: text, how: how, to: "" } : { act: act, words: text, to: to })).then(r => {
       if (mine !== rwN) return;
       if (r && r.ok === true && typeof r.text === "string" && r.text) {
         rwOut = r.text; rwSaid = rwSay(words.rwAfter);
@@ -457,7 +507,7 @@ function pickPage() {
   }
   /* Back to the replies, nothing changed: the result and any answer on its way are let go. */
   function rwBack() {
-    rwN++; rwOn = null; rwOut = ""; rwSaid = ""; rwWords = "";
+    rwN++; rwShut(); rwOn = null; rwOut = ""; rwSaid = ""; rwWords = "";
     paintRw();
     paint(false);
   }
@@ -471,13 +521,103 @@ function pickPage() {
   function rwActsInto(host) {
     const row = host && host.querySelector ? host.querySelector(".rw-acts") : null;
     if (!row) return;
-    const acts = rwActs(), keyed = rwMode === "only";
-    row.innerHTML = acts.map((a, i) => '<button type="button" data-act="' + i + '"' + ((keyed ? i === rwAt : a[0] === rwOn) ? ' class="on"' : '')
-      + ' aria-pressed="' + (a[0] === rwOn ? "true" : "false") + '">' + (keyed ? '<kbd>Ctrl+' + (i + 1) + '</kbd>' : '') + esc(a[1]) + '</button>').join("");
+    const acts = rwMain(), keyed = rwMode === "only", group = rwGroupOf(rwOn);
+    const held = row.contains && row.contains(document.activeElement) ? document.activeElement.getAttribute("data-kind") : "";
+    row.innerHTML = acts.map((a, i) => {
+      const pop = a[0] !== "spelling";
+      return '<button type="button" data-act="' + i + '" data-kind="' + a[0] + '"' + ((keyed ? i === rwAt : a[0] === group) || rwBub === a[0] ? ' class="on"' : '')
+        + (pop ? ' aria-haspopup="true" aria-expanded="' + (rwBub === a[0] ? "true" : "false") + '"' : '')
+        + ' aria-pressed="' + (a[0] === group ? "true" : "false") + '">' + (keyed ? '<kbd>Ctrl+' + (i + 1) + '</kbd>' : '') + esc(a[1]) + '</button>';
+    }).join("");
+    if (held) { const again = row.querySelector('button[data-kind="' + held + '"]'); if (again) again.focus(); }
   }
+  const rwHow = rwBubP && rwBubP.querySelector ? rwBubP.querySelector(".rw-how") : null;
+  const rwHows = () => (rwHow ? [rwHow] : []);
+  const rwOpener = kind => {
+    const host = rwMode === "only" ? rwOnly : rwFoot;
+    return host && host.querySelector ? host.querySelector('.rw-acts button[data-kind="' + kind + '"]') : null;
+  };
+  /* THE BUBBLE of Paraphrase or Translate, the family's blue bubble from its button, its pointer on the button's centre. The shell grows
+     the window for it (P.bubble) and says on which side: under the row, or above it where the screen has no room below. Without that
+     answer it stands under the button where the window has room, above it where it has not. Opening focuses its first choice; it
+     closes on a choice, on Esc (focus back on the button) and on anything that takes the focus elsewhere. */
+  function rwPlace(el, opener, plan) {
+    const GAP = 9, EDGE = 8, r = opener.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, cx = r.left + r.width / 2;
+    const left = Math.max(EDGE, Math.min(cx - w / 2, document.documentElement.clientWidth - w - EDGE));
+    const above = plan ? plan.side === "above" : r.bottom + GAP + h + EDGE > window.innerHeight && r.top - GAP - h >= EDGE;
+    el.setAttribute("data-side", above ? "above" : "below");
+    el.style.left = left + "px";
+    el.style.top = (above ? r.top - GAP - h : r.bottom + GAP) + "px";
+    const tip = el.querySelector(".bub-tip");
+    if (tip) tip.style.left = (Math.max(18, Math.min(cx - left, w - 18)) - 6) + "px";
+  }
+  function rwOpen(kind) {
+    const el = kind === "paraphrase" ? rwBubP : rwBubL;
+    if (!el || !reword || !rwMode || !rwOpener(kind)) return;
+    if (rwBub === kind) { rwShut("opener"); return; }
+    if (!rwBub) {
+      const ae = document.activeElement, k = ae && ae.getAttribute ? ae.getAttribute("data-kind") : "";
+      rwFrom = k ? { kind: k } : { el: ae };
+    } else rwShut();
+    const list = kind === "paraphrase" ? rwTones().map(a => [a[0], a[1], ""]) : rwLangList().map(c => ["translate", rwName(c), c]);
+    const g = el.querySelector(".rw-g");
+    g.className = "rw-g" + (list.length < 2 ? " one" : "");
+    g.innerHTML = list.map(a => '<button type="button" data-act="' + esc(a[0]) + '" data-to="' + esc(a[2]) + '">' + esc(a[1]) + '</button>').join("");
+    rwBub = kind;
+    document.documentElement.classList.add("rwb"); /* plant:pick-hints-hidden */
+    el.setAttribute("aria-label", (kind === "paraphrase" ? words.rwParaphrase : words.rwTranslate) || "");
+    el.style.visibility = "hidden";
+    el.hidden = false;
+    paintRw();
+    const mine = ++rwBubN, first = g.querySelector("button"), opener = rwOpener(kind);
+    const stand = plan => {
+      if (mine !== rwBubN || rwBub !== kind) return;
+      rwPlace(el, rwOpener(kind), plan);
+      el.style.visibility = "";
+      if (first) first.focus();
+    };
+    if (typeof P.bubble !== "function") { stand(null); return; }
+    const base = window.innerHeight, row = opener.parentNode.getBoundingClientRect();
+    rwAsked = true;
+    Promise.resolve(P.bubble({ op: "open", rowTop: row.top, rowBottom: row.bottom, h: el.offsetHeight })).then(plan => {
+      if (mine !== rwBubN || rwBub !== kind) return;
+      if (!plan || !(plan.extra || plan.shift)) { stand(plan && plan.side ? plan : null); return; }
+      document.body.style.height = base + "px";
+      document.body.style.marginTop = (plan.shift || 0) + "px";
+      document.documentElement.classList.add("grown");
+      const grown = () => window.innerHeight >= base + plan.extra - 1;
+      if (grown()) { stand(plan); return; }
+      const onSize = () => { if (grown()) done(); };
+      const done = () => { window.removeEventListener("resize", onSize); clearTimeout(late); stand(plan); };
+      const late = setTimeout(done, 150);
+      window.addEventListener("resize", onSize);
+    }, () => stand(null));
+  }
+  /* The window back to the size it had: the page's own pin on the content goes, and the shell restores its bounds. */
+  function rwUngrow() {
+    rwBubN++;
+    if (document.body) { document.body.style.height = ""; document.body.style.marginTop = ""; }
+    document.documentElement.classList.remove("grown", "rwb");
+    if (rwAsked && typeof P.bubble === "function") { rwAsked = false; P.bubble({ op: "close" }); } /* plant:pick-bubble-close */
+  }
+  /* Closes the bubble; `to` says where the focus goes: "opener" its button, "from" where it stood before the bubble opened. */
+  function rwShut(to) {
+    if (!rwBub) return;
+    const kind = rwBub, el = kind === "paraphrase" ? rwBubP : rwBubL;
+    rwBub = "";
+    if (el) { el.hidden = true; el.style.visibility = ""; }
+    rwUngrow();
+    paintRw();
+    const back = to === "opener" ? { kind: kind } : to === "from" ? rwFrom : null;
+    if (!back) return;
+    const target = back.kind ? rwOpener(back.kind) : back.el;
+    if (target && target.focus && (target.isConnected !== false)) target.focus();
+  }
+  let rwHowSent = "";
   function paintRw() {
     const on = !!reword && !!rwMode, showing = on && rwShowing();
     const top = document.getElementById("top"), sg = document.getElementById("sg");
+    if (rwBub && !on) { rwBub = ""; [rwBubP, rwBubL].forEach(b => { if (b) b.hidden = true; }); rwUngrow(); }
     if (rwFoot) rwFoot.hidden = !on || rwMode !== "foot";
     if (rwOnly) rwOnly.hidden = !on || rwMode !== "only";
     if (top) top.hidden = rwMode === "only";
@@ -486,25 +626,24 @@ function pickPage() {
     if (sg) sg.hidden = showing;
     if (count) count.hidden = showing;
     if (selNote && rwMode === "only") selNote.hidden = true;
+    rwHows().forEach(f => { f.hidden = !words.rwHow; f.placeholder = words.rwHow || ""; f.setAttribute("aria-label", words.rwHow || ""); });
     const line = (host, text) => { const el = host && host.querySelector ? host.querySelector(".rw-line") : null; if (el) { el.textContent = text; el.hidden = !text; } };
     const set = (host, sel, text) => { const el = host && host.querySelector ? host.querySelector(sel) : null; if (el) { el.textContent = text; el.hidden = !text; } };
     if (on && rwMode === "foot") {
       set(rwFoot, ".rw-h", words.rwHead || "");
       rwActsInto(rwFoot);
-      line(rwFoot, showing ? "" : rwSay(words.rwBefore));
     }
     if (on && rwMode === "only") {
       set(rwOnly, ".rw-lab", words.rwYou || "");
       set(rwOnly, ".rw-words", chosen);
       rwActsInto(rwOnly);
-      line(rwOnly, rwOn === null && !rwSaid ? rwSay(words.rwBefore) : "");
     }
     if (rwRes) {
-      const act = rwActs().filter(a => a[0] === rwOn)[0];
+      const label = rwLabelOf(rwOn);
       rwRes.hidden = !showing || (rwMode === "only" && rwOn === null && !rwSaid);
       set(rwRes, ".rw-lab", rwMode === "foot" ? (words.rwYou || "") : "");
       set(rwRes, ".rw-words", rwMode === "foot" ? (rwWords || rwText()) : "");
-      set(rwRes, ".rw-act", rwMode === "foot" && act ? act[1] : "");
+      set(rwRes, ".rw-act", rwMode === "foot" ? label : "");
       set(rwRes, ".rw-out", rwOut);
       line(rwRes, rwSaid);
       const out = rwRes.querySelector ? rwRes.querySelector(".rw-out") : null;
@@ -640,7 +779,7 @@ function pickPage() {
     /* While a reword stands, Enter and Esc say what they do there; "Enter" in the line is drawn as its key. */
     const kbdEnter = line => esc(line).replace("Enter", '<kbd>Enter</kbd>');
     if (reword && rwMode && rwShowing()) {
-      const act = rwActs()[rwAt];
+      const act = rwMain()[rwAt];
       const enter = rwOut ? kbdEnter(words.rwEnter || "") : rwMode === "only" && act ? '<kbd>Enter</kbd>' + esc(act[1]) : "";
       const esc2 = rwMode === "only" ? esc(words.keyClose || "").split("{KEY}").join('<kbd>Esc</kbd>') : '<kbd>Esc</kbd>' + esc(words.rwBack || "");
       keys.innerHTML = [enter, esc2].filter(Boolean).map(h => '<span>' + h + '</span>').join("");
@@ -711,7 +850,8 @@ function pickPage() {
     paint(false);
     paintSel();
     lookRows(); /* plant:pick-rows-look */
-    rwN++; rwOn = null; rwOut = ""; rwSaid = ""; rwWords = ""; rwAt = 0;
+    rwN++; rwShut(); rwOn = null; rwTo = ""; rwOut = ""; rwSaid = ""; rwWords = ""; rwAt = 0; rwHowSent = "";
+    rwHows().forEach(f => { f.value = ""; });
     paintRw();
     if (rwMode === "only" && rwOnly) rwOnly.focus();
     else if (fresh && who && !who.hidden) who.focus();
@@ -768,6 +908,7 @@ function pickPage() {
     P.ready(paintTour(o.tour));
   });
   q.addEventListener("input", () => {
+    rwShut();
     if (rwOn !== null || rwSaid) { rwN++; rwOn = null; rwOut = ""; rwSaid = ""; paintRw(); }
     if (chosen && q.value !== chosen) { chosen = ""; paintSel(); }
     rowsOf = ""; rowsAsk++;
@@ -933,20 +1074,21 @@ function pickPage() {
       if (b) rwPress(+b.getAttribute("data-act"));
     });
   });
-  /* An act's button under the keyboard: Esc and Enter as in the box, Left and Right along the row. */
+  /* An act's button under the keyboard: Esc and Enter as in the box, Left and Right along the row. Enter puts a result the button's own
+     choices made, and otherwise does the button's act. */
   if (rwFoot && rwFoot.addEventListener) rwFoot.addEventListener("keydown", e => {
     const b = e.target.closest && e.target.closest("button[data-act]");
     if (!b) return;
     const all = [...rwFoot.querySelectorAll("button[data-act]")], i = all.indexOf(b);
     if (e.key === "Escape") { e.preventDefault(); if (rwShowing()) { rwBack(); q.focus(); } else P.close(); return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); all[(i + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length].focus(); return; }
-    if (e.key === "Enter" && rwOut) { e.preventDefault(); rwPut(); }
+    if (e.key === "Enter" && rwOut && rwGroupOf(rwOn) === b.getAttribute("data-kind")) { e.preventDefault(); rwPut(); }
   });
-  /* The reworder alone: Enter does the lit act, or puts the result it made; Left and Right move the light; Ctrl and a digit
-     chooses; Esc closes and nothing has changed. */
+  /* The reworder alone: Enter puts the result the lit button's choices made, or does the lit button's act; Left and Right move the
+     light; Ctrl and a digit chooses a button; Esc closes and nothing has changed. */
   if (rwOnly && rwOnly.addEventListener) rwOnly.addEventListener("keydown", e => {
     if (rwMode !== "only") return;
-    const acts = rwActs();
+    const acts = rwMain();
     if (e.key === "Escape") { e.preventDefault(); rwN++; P.close(); return; }
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && acts.length) {
       e.preventDefault();
@@ -956,18 +1098,64 @@ function pickPage() {
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      if (rwOut && acts[rwAt] && acts[rwAt][0] === rwOn) rwPut(); else rwPress(rwAt);
+      if (rwOut && acts[rwAt] && rwGroupOf(rwOn) === acts[rwAt][0]) rwPut(); else rwPress(rwAt);
       return;
     }
     const d = /^(Digit|Numpad)([1-9])$/.exec(e.code || "");
     if (d && e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (+d[2] <= acts.length) rwPress(+d[2] - 1); }
   });
+  /* The bubbles: a press of a choice is the one thing that sends; the arrows move between the choices by where they stand. */
+  [rwBubP, rwBubL].forEach(el => {
+    if (!el || !el.addEventListener) return;
+    el.addEventListener("mousedown", e => { if (!(e.target.closest && e.target.closest("input"))) e.preventDefault(); });
+    el.addEventListener("click", e => {
+      const b = e.target.closest && e.target.closest("button[data-act]");
+      if (b) rwSend(b.getAttribute("data-act"), "", b.getAttribute("data-to") || "");
+    });
+    el.addEventListener("focusout", e => { if (rwBub && el === (rwBub === "paraphrase" ? rwBubP : rwBubL) && !el.contains(e.relatedTarget)) rwShut(); });
+    el.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); rwShut("opener"); return; }
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      const bs = [...el.querySelectorAll(".rw-g button")], at = bs.indexOf(document.activeElement);
+      if (at < 0) return;
+      const c = bs[at].getBoundingClientRect();
+      let best = null, bestD = Infinity;
+      bs.forEach((b, i) => {
+        if (i === at) return;
+        const r = b.getBoundingClientRect(), dx = r.left + r.width / 2 - (c.left + c.width / 2), dy = r.top + r.height / 2 - (c.top + c.height / 2);
+        const ok = dir[0] ? Math.abs(dy) < 4 && dx * dir[0] > 0 : dy * dir[1] > 4;
+        const d = dir[0] ? Math.abs(dx) : Math.abs(dy) * 1000 + Math.abs(dx);
+        if (ok && d < bestD) { best = b; bestD = d; }
+      });
+      const field = el.querySelector(".rw-how");
+      if (best) best.focus();
+      else if (dir[1] > 0 && field && !field.hidden) field.focus();
+      else if (dir[0]) bs[(at + dir[0] + bs.length) % bs.length].focus();
+    });
+  });
+  /* The person's own words of how, in the Paraphrase bubble: Enter sends them as the "own" act, or puts the result they made while they
+     stand unchanged; Up goes back to the choices; Esc closes the bubble. Its keys stay in it. */
+  rwHows().forEach(f => f.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); rwShut("opener"); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); const bs = rwBubP.querySelectorAll(".rw-g button"); if (bs.length) bs[bs.length - 1].focus(); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const how = f.value.trim().slice(0, 200);
+    if (!how) return;
+    if (rwOut && rwOn === "own" && how === rwHowSent) { rwShut("from"); rwPut(); }
+    else { rwHowSent = how; rwSend("own", how, ""); }
+  }));
 }
 const PICK_SCRIPT = "(" + pickPage.toString() + ")();";
 const PICK_HASH = "'sha256-" + crypto.createHash("sha256").update(PICK_SCRIPT, "utf8").digest("base64") + "'";
 /* The picker's document. Its colours are the desk's own, sent at every opening as the values the
    desk's sheet computed, so the fallbacks here are only what a first frame could show. */
 function pickerDoc() {
+  const HOW_FIELD = '<input class="rw-how" type="text" maxlength="200" autocomplete="off" spellcheck="false" hidden>'; /* plant:pick-how-cap */
   return '<!DOCTYPE html>\n<html lang="en">\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor([PICK_HASH]) + '">\n'
     + '<title>Etiuda</title>\n<style>\n'
@@ -979,6 +1167,8 @@ function pickerDoc() {
     + 'html,body{margin:0;height:100%;overflow:hidden;background:var(--panel-raised)}\n'
     + ':root.glass,:root.glass body{background:transparent}\n'
     + ':root.glass body{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n'
+    + ':root.rwb #keys{visibility:hidden}\n'
+    + ':root.grown{background:var(--panel-raised)}\n:root.glass.grown{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n:root.glass.grown body{background:transparent}\n'
     + 'body{box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:6px;color:var(--ink);'
     + 'font:14px/1.35 var(--sans);cursor:default;user-select:none;-webkit-user-select:none}\n'
     + 'input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,.rw-text{user-select:text;-webkit-user-select:text}\n'
@@ -1021,15 +1211,30 @@ function pickerDoc() {
     + '.rw-out{padding:10px 12px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 14%,transparent);'
     + 'color:var(--ink);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}\n'
     + '#rw{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 10px 0;border-top:1px solid var(--line);'
-    + 'color:var(--dim);font-size:12px}\n#rw .rw-line{flex:1 0 100%}\n'
-    + '.rw-acts{display:flex;flex-wrap:wrap;gap:6px}\n'
+    + 'color:var(--dim);font-size:12px}\n'
+    + '.rw-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}\n'
     + '.rw-acts button{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:28px;margin:0;padding:0 10px;'
     + 'border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--field);color:var(--ink);font:600 12.5px var(--sans);'
-    + 'cursor:default;outline:none}\n'
+    + 'white-space:nowrap;cursor:default;outline:none}\n'
     + '.rw-acts button:hover{border-color:var(--accent)}\n'
     + '.rw-acts button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}\n'
     + '.rw-acts button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}\n'
     + '.rw-acts kbd{color:var(--dim)}\n'
+    + '#rw .rw-acts{flex:1 0 100%}\n'
+    + '.rw-how{box-sizing:border-box;min-width:0;height:30px;margin:0;padding:0 10px;border:1px solid var(--line);'
+    + 'border-radius:var(--radius-sm);background:var(--field);color:var(--ink);font:13px var(--sans);outline:none}\n'
+    + '.rw-how:focus{border-bottom-color:var(--accent);box-shadow:inset 0 -1px 0 var(--accent)}\n'
+    + '.rw-how[hidden],.rw-bub[hidden]{display:none}\n'
+    + '.rw-bub{width:340px;max-width:calc(100vw - 16px);padding:12px 14px 14px;z-index:2}\n'
+    + '.rw-bub[data-side=below]>.bub-tip{top:-6px}\n'
+    + '.rw-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n.rw-g.one{grid-template-columns:1fr}\n'
+    + '.rw-g button:last-child:nth-child(odd){grid-column:1/-1}\n'
+    + '.rw-g button{box-sizing:border-box;height:32px;margin:0;padding:0 8px;border:0;border-radius:var(--radius-sm);background:rgba(0,0,0,.18);'
+    + 'color:var(--bub-ink);font:600 12.5px var(--sans);white-space:nowrap;cursor:default;outline:none}\n'
+    + '.rw-g button:hover{background:rgba(0,0,0,.3)}\n.rw-g button:focus{outline:2px solid var(--bub-ink);outline-offset:-2px}\n'
+    + '.rw-bub .rw-how{display:block;width:100%;height:34px;margin:8px 0 0;padding:0 10px;border:0;border-radius:var(--radius-sm);background:#fff;color:#0f172a}\n'
+    + '.rw-bub .rw-how::placeholder{color:#64748b;opacity:1}\n'
+    + ':root[data-theme=dark] .rw-bub .rw-how{background:var(--field);color:var(--ink)}\n'
     + '#rows{flex:1 1 auto;min-width:0;min-height:0;margin:0;padding:0;list-style:none;overflow-x:hidden;overflow-y:auto;'
     + 'overscroll-behavior:contain;scrollbar-width:thin}\n'
     + '#rows li{position:relative;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px 0 18px;border-radius:var(--radius-sm);'
@@ -1082,12 +1287,13 @@ function pickerDoc() {
     + '<div id="top"><input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="rows" aria-autocomplete="list"'
     + ' autocomplete="off" spellcheck="false"><input id="who" type="text" autocomplete="off" spellcheck="false" hidden>'
     + '<button id="lang" type="button" hidden></button></div>\n<div id="sel" hidden></div>\n'
-    + '<div id="rwo" tabindex="-1" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-acts" role="group"></div>'
-    + '<div class="rw-line"></div></div>\n'
+    + '<div id="rwo" tabindex="-1" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-acts" role="group"></div></div>\n'
     + '<div id="rwr" role="status" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-act"></div>'
     + '<div class="rw-out rw-text"></div><div class="rw-line"></div></div>\n'
     + '<div id="sp"><ul id="rows" role="listbox"></ul></div>\n'
-    + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span><div class="rw-line"></div></div>\n'
+    + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span></div>\n'
+    + '<div id="rwp" class="bub rw-bub" role="dialog" hidden><div class="rw-g" role="group"></div>' + HOW_FIELD + '<i class="bub-tip" aria-hidden="true"></i></div>\n'
+    + '<div id="rwl" class="bub rw-bub" role="dialog" hidden><div class="rw-g" role="group"></div><i class="bub-tip" aria-hidden="true"></i></div>\n'
     + '<footer><span id="count" aria-live="polite"></span><span id="keys"></span></footer>\n'
     + '<script>' + PICK_SCRIPT + '</script>\n';
 }
@@ -1249,7 +1455,10 @@ async function deskRewordConfig() {
     await new Promise(done => setTimeout(done, 100));
   }
 }
-const deskReword = deskAi.createReword({ config: deskRewordConfig, fetch: deskAiFetch });
+/* The codes the catalog in use declares, handed over at each opening: a translation may name only one of them. */
+let rewordDeclared = [];
+function rewordDeclare(list) { rewordDeclared = Array.isArray(list) ? list.filter(c => typeof c === "string") : []; }
+const deskReword = deskAi.createReword({ config: deskRewordConfig, fetch: deskAiFetch, langs: () => rewordDeclared });
 /* The four strings a reword reads, and nothing else of what the page sent. */
 function rewordArg(a) {
   const o = a && typeof a === "object" ? a : {}, s = k => (typeof o[k] === "string" ? o[k] : "");
@@ -1362,8 +1571,8 @@ ipcMain.on("etiuda:hotkey-hold", (e, on) => {
 return {
   deskAiFetch, deskAiSendConfig, deskReword, EMBED_BUDGET_MS, EMBED_WARM_DELAY_MS, embedSuggest, holdHotkey, HOTKEY_DEFAULT, HOTKEY_KEY,
   hotkeyRefusal, orgSuggestRows, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
-  PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
-  readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
+  PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerBubblePlan, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
+  readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
   warmSuggestSoon
 };
 };
