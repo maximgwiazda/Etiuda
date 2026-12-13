@@ -758,6 +758,8 @@ function catalogToV2(c,opts){
     return tag;
   });
   const iv=c.intents||{};
+  /* THE PRIMARY'S COLUMNS, never English's. A catalog declaring neither en nor pl exported ZERO
+     requests from here, silently, because the count came off a column nothing had filled. */
   const primary=codes[0]||"en";
   const n=Math.max(...["clause","topic"].map(f=>(iv[v2ColKey(REQ_KEY,f,primary)]||[]).length));
   const reqIds=[];

@@ -16,7 +16,10 @@ import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePic
   VAR_DAYPARTS } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
-// The final Polish scenario in a list takes its own preposition.
+// The instrumental for a card: a chip selection is an index (the form follows the language
+// toggle), free text is verbatim in both. "A", "A and B", "A, B and C". The last scenario
+// takes its own preposition, so Polish re-runs z/ze on it; English gets a plain "and" -
+// "about A and with B" is not a sentence any English speaker writes.
 function joinIntents(list,lg){
   const L=lg||lang;
   if(list.length<2) return list[0]||"";
@@ -26,6 +29,15 @@ function joinIntents(list,lg){
     : head.join(", ")+" and "+tail;
 }
 
+/* ---- WHICH LANGUAGE A SCENARIO IS SHOWN IN: THE NAME follows the INTERFACE - the rail, the
+   dropdown and the box are places you navigate, and an identity should not re-label itself
+   because you switched the REPLY's language. THE SUBSTITUTION follows the CARD, and must: the
+   Polish instrumental is what a z or ze before it agrees with, and an English form in a Polish
+   sentence is ungrammatical as well as wrong. The box says WHICH scenario; the card shows the
+   sentence, with the agreement already made. */
+/* EACH FORM BORROWS ITS SIBLING in the reply's language: the instrumental its nominative, the
+   nominative its instrumental and then the nominative in the comment language. An instrumental
+   never arrives from another language. A comment action falls back to the comment language. */
 function scenarioForm(field,read,l,comment){
   if(field==="cmt") return read(field,l) || read(field,comment);
   const words=(f,lg)=>{ const value=read(f,lg); return String(value).trim() ? value : ""; };
@@ -41,8 +53,9 @@ function intentValueAt(i,field,l){
 function intentFieldAt(i,field,l){
   return scenarioForm(field,(f,lg)=>intentValueAt(i,f,lg),l,commentLang());
 }
-/* Navigation tries the nominative in the interface language, the comment language,
-   and then the other languages before showing the instrumental. */
+/* ANY LANGUAGE BEATS NONE, for the surfaces that need a NAME rather than content: a nominative in
+   another language reads better down a column than falling through to the instrumental. The
+   only reader that looks past the primary: the interface language, the comment language, then the rest. */
 function intentFieldAny(i,field,l){
   return intentValueAt(i,field,l) || intentValueAt(i,field,commentLang()) ||
     CONTENT_LANGS.map(lg=>intentValueAt(i,field,lg)).find(Boolean) || "";
@@ -55,7 +68,7 @@ function intentClauseUi(i){ return intentClause(i,uiLang()); }
 /** The topic array for a language, falling back to the comment language where that language
  *  is absent - spec 2.1. */
 function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
-/* THE NAVIGATION SURFACES NAME AN SCENARIO_INSTRUMENTAL BY ITS {SCENARIO_NOMINATIVE}: a noun phrase ("flight change")
+/* THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE: a noun phrase ("flight change")
    scans in a list where the clause ("changing your flight") does not - the rail and the
    dropdown are read at a glance, down a column, against a reply clock. The topic in the
    interface language wins, then the other language's, then the clause - so a catalog that
@@ -143,7 +156,10 @@ function intentFirst(lg,X){
    never nests one marker inside another. */
 const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
       FILL_STRIP=/[\u0001\u0002\u0003\u0004]/g;
-/* Only a preposition written directly before the instrumental agrees with it. */
+/* z OR ze BEFORE THE INSTRUMENTAL IS POLISH GRAMMAR AND NOTHING ELSE: it agrees by what follows,
+   which is agreement in one language, so anywhere else the written word stays as written. Only a
+   preposition written directly before the token agrees, and the engine never writes one: it
+   supplies the decision and the catalog every word, the rule written beside {DAYPART}. */
 const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL([:}]))/gu;
 function scenarioPreposition(prep,words){
   const form=zForm(words);
@@ -344,10 +360,17 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("ROLE"))+" ":"");
   }
   s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),t("ACTION")));
+  /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague
+     stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
+     a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no action
+     taken" is a true statement about the chat, not a placeholder. */
   s=s.replace(/\{SCENARIO_NOMINATIVE\}/g, ()=>M(commentPartTopic(L,X),varMark("SCENARIO_NOMINATIVE")));
   if(s.includes("{SCENARIO_INSTRUMENTAL}")){
     const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null);
     const it=def ? varWritten(def,m,L,facts(),X) : intentFor(L,X);
+    /* The preposition is NOT marked, on purpose: it is one letter of agreement, always immediately
+       before the instrumental, and marking it separately would put a short rule and a gap in front
+       of the real one. With no scenario the hole is empty for the clipboard and named on screen. */
     if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
     s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }

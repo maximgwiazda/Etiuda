@@ -2642,7 +2642,11 @@ const t0 = Date.now();
   check(round.en !== round.pl && !!round.en && !!round.pl, "a token fills in the language it is handed, not the one on screen (" + JSON.stringify([round.en, round.pl]) + ")");
   check(round.imported === 1, "a card with no Polish imports (" + JSON.stringify(round.imported) + ")");
 
-  /* The page agrees a written Polish preposition with the scenario. */
+  /* A WRITTEN z OR ze IS POLISH GRAMMAR AND NOTHING ELSE: the page agrees it with the scenario in
+     Polish and leaves it as written in any other language, the rule written beside {DAYPART}: the
+     engine supplies the decision and the catalog every word. Driven rather than sliced: this calls
+     the page's own fill() with the language handed in, so what is measured is the module the app
+     is running and not a copy of its source. */
   const zTok = await p.evaluate(() => {
     const m = cards[0];
     return { en: fill("z {SCENARIO_INSTRUMENTAL}", m, 0, "en").trim(),
