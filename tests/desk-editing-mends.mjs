@@ -174,7 +174,7 @@ const diffHeld = r => !!r && !!r.stored && JSON.stringify(Object.keys(r.stored).
   && r.shown.pl === "edition clause pl" && r.shown.cmt === "edition comment";
 
 /* delete-restores, the words: a Delete control's tooltip that says the entry returns on Reset, in either language. */
-const PROMISES_RESET = /Delete this (card|intent)[^"'\n]*\bReset\b|Usuń tę (kartę|intencję)[^"'\n]*zreset/;
+const PROMISES_RESET = /Delete this (reply|scenario)[^"'\n]*\bReset\b|Usuń tę (odpowiedź|sytuację)[^"'\n]*zreset/;
 function resetPromisers() {
   const dir = path.join(E.ROOT, "src", "modules");
   const where = fs.readdirSync(dir).filter(f => f.endsWith(".js")).map(f => ["src/modules/" + f, fs.readFileSync(path.join(dir, f), "utf8")]);

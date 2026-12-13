@@ -3179,7 +3179,7 @@ try {
     ];
     const expectPl = [
       "Zapisz w\u0142asn\u0105 prac\u0119 jako pliki\u2026",
-      "Nie ma tu nic do zapisania: \u017cadnych w\u0142asnych kart, zmian ani zg\u0142osze\u0144.",
+      "Nie ma tu nic do zapisania: \u017cadnych w\u0142asnych odpowiedzi, zmian ani zg\u0142osze\u0144.",
       "Zapis do plik\u00f3w dzia\u0142a tylko w aplikacji na komputer.",
       "Pliki zapisane w folderze {FOLDER}: {N}.",
     ];

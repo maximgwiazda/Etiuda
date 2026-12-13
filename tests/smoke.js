@@ -2394,7 +2394,7 @@ const t0 = Date.now();
   await chord("Tab", "Tab", false); await settle(p, "s95 chord('Tab', 'Tab', false)");
   await chord("Tab", "Tab", false); await settle(p, "s96 chord('Tab', 'Tab', false)");
   const sayReturned = await p.evaluate(() => (document.getElementById("eSay") || {}).textContent || "");
-  const line = /Intent:|Intencja:/.test(toastPicked);
+  const line = /Scenario:|Sytuacja:/.test(toastPicked);
   const heard = line && sayReturned.indexOf(toastPicked) >= 0;
   await p.evaluate(() => { const b = document.getElementById("intentRailClear"); if (b) b.click(); });
   await settle(p, "s97 evaluate(() => { const b = document.getElementById('intentRailClear')...");

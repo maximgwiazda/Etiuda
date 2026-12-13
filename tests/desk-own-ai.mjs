@@ -745,7 +745,7 @@ try {
     if (!(await flip("aisuggest", "off"))) problems.push("no suggestion switch");
     await sleep(100);
     const searchOnly = await lede();
-    if (!/ranks the search\. The search text is sent there, with up to 12 short pieces of the cards being ranked\./.test(searchOnly)) problems.push("suggestions off: " + JSON.stringify(searchOnly));
+    if (!/ranks the search\. The search text is sent there, with up to 12 short pieces of the replies being ranked\./.test(searchOnly)) problems.push("suggestions off: " + JSON.stringify(searchOnly));
     await flip("aisearch", "off"); await sleep(100);
     const neither = await lede();
     if (!/with both switches and Paraphrasing and translation off, nothing is sent to it/.test(neither)) problems.push("both off: " + JSON.stringify(neither));
@@ -802,24 +802,24 @@ try {
     const problems = [];
     const T = {
       en: {
-        both: "The organisation's model at api.openai.com ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.",
-        search: "The organisation's model at api.openai.com ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.",
-        suggest: "The organisation's model at api.openai.com ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.",
+        both: "The organisation's model at api.openai.com ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.",
+        search: "The organisation's model at api.openai.com ranks the search. The search text is sent there, with up to 12 short pieces of the replies being ranked.",
+        suggest: "The organisation's model at api.openai.com ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the replies being ranked.",
         R: "At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.",
         noneOff: "The organisation's model at api.openai.com is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.",
         noneOn: "The organisation's model at api.openai.com is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.",
-        rowOff: "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to api.openai.com, and nowhere else.",
-        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to api.openai.com and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.",
+        rowOff: "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to api.openai.com, and nowhere else.",
+        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to api.openai.com and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.",
       },
       pl: {
-        both: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
-        search: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
-        suggest: "Model organizacji pod adresem api.openai.com ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
+        both: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi.",
+        search: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi.",
+        suggest: "Model organizacji pod adresem api.openai.com ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi.",
         R: "Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
         noneOff: "Model organizacji pod adresem api.openai.com jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
         noneOn: "Model organizacji pod adresem api.openai.com jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
-        rowOff: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej.",
-        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+        rowOff: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do api.openai.com i nigdzie indziej.",
+        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
       },
     };
     /* The shell's state as each case has it: rewordOn true or false with an address, true with no address (no organisation's model to send to),

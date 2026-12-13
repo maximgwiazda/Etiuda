@@ -237,8 +237,8 @@ try {
       const hasName = visibleHeadings.some(h => /Name|Nazwa/i.test(h));
       const hasOpen = visibleHeadings.some(h => /Opens with|Początek/i.test(h));
       const hasLang = visibleHeadings.some(h => /Languages|Języki/i.test(h));
-      const hasRep = visibleHeadings.some(h => /Replies|Odpowiedzi/i.test(h));
-      const hasInt = visibleHeadings.some(h => /Intents|Intencje/i.test(h));
+      const hasRep = visibleHeadings.some(h => /Texts|Teksty/i.test(h));
+      const hasInt = visibleHeadings.some(h => /Scenarios|Sytuacje/i.test(h));
       const hasSent = visibleHeadings.some(h => /Sent|Wysłane/i.test(h));
       const hasSrc = visibleHeadings.some(h => /Source|Źródło/i.test(h));
 
@@ -274,7 +274,7 @@ try {
     const shown = [...head.children].filter(el => el.offsetParent && getComputedStyle(el).display !== "none")
       .map(el => el.textContent.trim()).filter(Boolean);
     const bw = cardBox.clientWidth;
-    const open = shown.some(h => /Opens with|Początek/i.test(h)), int = shown.some(h => /Intents|Intencje/i.test(h));
+    const open = shown.some(h => /Opens with|Początek/i.test(h)), int = shown.some(h => /Scenarios|Sytuacje/i.test(h));
     cardBox.style.width = ow; cardBox.style.maxWidth = om;
     await new Promise(r => setTimeout(r, 80));
     return { ok: bw > 560 && bw <= 700 && open && !int, bw, open, int, shown };
@@ -382,7 +382,7 @@ try {
       if (shown.op && factLines.some(l => /^(Opens with|Początek):/i.test(l))) {
         mismatches.push({ reason: "shown Opens with in hover", title });
       }
-      if (shown.in && factLines.some(l => /^(Intents|Intencje):/i.test(l))) {
+      if (shown.in && factLines.some(l => /^(Scenarios|Sytuacje):/i.test(l))) {
         mismatches.push({ reason: "shown Intents in hover", title });
       }
       if (shown.us && factLines.some(l => /^(Sent, 30 days|Wysłane, 30 dni):/i.test(l))) {
@@ -393,7 +393,7 @@ try {
       const foundCols = [];
       for (const l of factLines) {
         if (/^(Languages|Języki):/i.test(l)) foundCols.push("lg");
-        else if (/^(Replies|Odpowiedzi):/i.test(l)) foundCols.push("st");
+        else if (/^(Texts|Teksty):/i.test(l)) foundCols.push("st");
         else if (/^(Source|Źródło):/i.test(l)) foundCols.push("sr");
       }
 

@@ -3177,7 +3177,7 @@ try {
   ST.lsSet("eUiLang", "pl");
   openNow();
   trackFind("pl", "kettle");
-  if (pickAnswer("find", { q: "kettle" }).count !== "50 z 60 odpowiedzi") mismatches.push("pl desk " + pickAnswer("find", { q: "kettle" }).count);
+  if (pickAnswer("find", { q: "kettle" }).count !== "Teksty: 50 z 60") mismatches.push("pl desk " + pickAnswer("find", { q: "kettle" }).count);
   ST.lsDel("eUiLang");
   AS.putLang("en");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));

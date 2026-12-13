@@ -5694,9 +5694,9 @@ function activeStateTests() {
     pillsAt([], { n: 2, words: true, marks: { r: null, e: "2026-09-20" } })]; }
   catch (e) { got = "drawPillsCore did not run: " + e.message; }
   eq("the edition's pill is labelled by its rev, its title and its read-aloud label carrying the dated edition after it; with no date the rev alone, with no rev the date",
-    got, [["Changes in rev 7 2", "Only the cards rev 7 (2026-09-20) changed or added", "Only the cards rev 7 (2026-09-20) changed or added"],
-          ["Changes in rev 7 2", "Only the cards rev 7 changed or added", "Only the cards rev 7 changed or added"],
-          ["Changes in 2026-09-20 2", "Only the cards changed or added in revision 2026-09-20", "Only the cards changed or added in revision 2026-09-20"]]);
+    got, [["Changes in rev 7 2", "Only the replies rev 7 (2026-09-20) changed or added", "Only the replies rev 7 (2026-09-20) changed or added"],
+          ["Changes in rev 7 2", "Only the replies rev 7 changed or added", "Only the replies rev 7 changed or added"],
+          ["Changes in 2026-09-20 2", "Only the replies changed or added in revision 2026-09-20", "Only the replies changed or added in revision 2026-09-20"]]);
   try {
     const [nameOf, label, stamp, said] = new Function("t", "fileStamp", ["function catalogVersionLabel(", "function editionNameOf(",
       "function editionRevText(", "function editionLabel(", "function editionSaid(", "function catalogStamp("].map(m => slice("catalog.js", m)).join("\n")
