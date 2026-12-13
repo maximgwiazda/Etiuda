@@ -1558,7 +1558,7 @@ const CARD_B = {
   check("card-intent.js", "a card links the intent it names and not another",
     () => eq(C.cardLinksIntent({ intents: ["t:a-refund"] }, "t:a-refund")
       + "|" + C.cardLinksIntent({ intents: ["t:a-refund"] }, "t:a-delay"), "true|false"));
-  check("card-intent.js", "the allIntents flag links every intent, card by card",
+  check("card-intent.js", "the allIntents flag links every scenario, card by card",
     () => eq(C.cardLinksIntent({ allIntents: 1, intents: [] }, "t:anything"), true));
   check("card-intent.js", "a hidden card links nothing, so hiding gets it out of the way",
     () => eq(C.cardLinksIntent({ _hidden: 1, allIntents: 1 }, "t:anything"), false));
@@ -2236,12 +2236,12 @@ const CARD_B = {
   check("card-body.js", "THE CONTROL: the in-card intent strip reads English on an English interface",
     () => inLang("en", () => {
       const h = CB.swapStripHtml([]);
-      return h.indexOf('title="Click to pick') > -1 && h.indexOf("<b>Set {INTENT}</b>") > -1 ? true : h;
+      return h.indexOf('title="Click to pick') > -1 && h.indexOf("<b>Scenario:</b>") > -1 ? true : h;
     }));
   check("card-body.js", "on a Polish interface neither the strip's tooltip nor its label is the English",
     () => inLang("pl", () => {
       const h = CB.swapStripHtml([]);
-      return h.indexOf("Click to pick") < 0 && h.indexOf("Set {INTENT}") < 0 && h.indexOf("{INTENT}") > -1 ? true : h;
+      return h.indexOf("Click to pick") < 0 && h.indexOf("Scenario:") < 0 && h.indexOf("<b>Sytuacja:</b>") > -1 ? true : h;
     }));
 
   /* THE REFUSAL'S CAUSE. A desk stores in one file, so a catalog it could not keep is refused by
@@ -2831,7 +2831,7 @@ const CARD_B = {
       () => eq(r1, "General"));
     const r2 = await run({}, () => { A.putLang("pl"); T.scheduleTabSave(); });
     check("tabs.js", "a language changed is said in the pair's own words",
-      () => eq(r2, "Polish cards"));
+      () => eq(r2, "Polish replies"));
     const r3 = await run({}, () => { A.setCats(["gen"]); T.scheduleTabSave(); A.setCats([]); T.scheduleTabSave(); });
     check("tabs.js", "a change undone before the keys rest says nothing",
       () => eq(r3, ""));
@@ -2845,9 +2845,9 @@ const CARD_B = {
     T.tabs.push({ id: "mc-b", pax: "Anna Nowak" });
     const was = { tab: "mc-a", lang: "en", intents: "", cats: "" }, now = { tab: "mc-b", lang: "pl", intents: "", cats: "" };
     check("tabs.js", "a tab switched to is said whole: the first name, then the language",
-      () => eq(T.activeWords(was, now), "Anna. Polish cards"));
+      () => eq(T.activeWords(was, now), "Anna. Polish replies"));
     check("tabs.js", "intents gone on the same tab are said as cleared",
-      () => eq(T.activeWords({ tab: "x", lang: "pl", intents: "t:1", cats: "" }, { tab: "x", lang: "pl", intents: "", cats: "" }), "{INTENT} cleared"));
+      () => eq(T.activeWords({ tab: "x", lang: "pl", intents: "t:1", cats: "" }, { tab: "x", lang: "pl", intents: "", cats: "" }), "No scenario chosen"));
   } finally {
     T.tabs.splice(0, T.tabs.length);
     CM.setContentLangs(wasLangs); A.putLang(wasLang); A.setCats(wasCats); A.setIntentIdxs(wasIdxs);
@@ -3155,7 +3155,7 @@ const CARD_B = {
       const s = src(f);
       return f + ":" + (s.split("copy(fill(").length - 1) + "/" + (s.split("), cardCommits(m));").length - 1);
     }).join(","), "list-pointer.js:1/1,copy-entry.js:2/2,pick.js:1/1"));
-  check("card-body.js", "814P the stamp follows a card's title before its badges, and a patched card files its badges after the stamp",
+  check("card-body.js", "814P the stamp follows a reply's title before its badges, and a patched card files its badges after the stamp",
     () => {
       const body = src("card-body.js"), pool = src("card-pool.js"), at = body.indexOf('stampHtml("cstamp")');
       return eq([at > body.indexOf('<span class="ctitle"'), at < body.indexOf("const hitBadge="),
@@ -3724,7 +3724,7 @@ const CARD_B = {
         () => eq([(old.match(/<div class="ln-sent" style/g) || []).length, /ln-at|ln-since|ln-when/.test(old), /<span class="ln-title">This conversation<\/span>/.test(old),
           JSON.stringify(T.tabs[0].log)].join("|"), "2|false|true|[]"));
       LN.toggleLanes(false);
-      /* Unresolved placeholders in Now and Next cards render as fillmiss warning chips. */
+      /* Unresolved placeholders in Now and Next replys render as fillmiss warning chips. */
       AS.setCards([
         { id: "c-warn-now", c: "orders", t: "Card Now", en: "Dear {PAX}, intent {INTENT}", next: [{ to: "c-warn-next" }] },
         { id: "c-warn-next", c: "orders", t: "Card Next", en: "Followup {PAX}" },
@@ -3738,7 +3738,7 @@ const CARD_B = {
       LN.toggleLanes(false);
       const nameChip = /<span class="fillmiss">customer(?:'|&#39;)s name<\/span>/;
       check("lanes.js", "1008w1 the lanes render unresolved tokens as fillmiss chips in the reply now and in the next replies",
-        () => eq([nameChip.test(warnHtml), /<span class="fillmiss">INTENT<\/span>/.test(warnHtml),
+        () => eq([nameChip.test(warnHtml), /<span class="fillmiss">SCENARIO<\/span>/.test(warnHtml),
           nameChip.test(warnHtml.split('<div class="card ln-now"')[1]),
           nameChip.test(warnHtml.split('<div class="ln-next"')[1])].join(","),
           "true,true,true,true"));
@@ -5216,8 +5216,8 @@ const CARD_B = {
           w.alt.hover = false;
           const saidOn = row.press("deck", "on");
           const on = [w.says(w.alt), w.says(w.steps), w.watched(), w.cls() || "none", String(ST.lsGet("eDeckOff")), saidOn].join("|");
-          return eq([before, was, off, on].join(" || "), "true,true,1 || on || 2 alternatives:flat|3 steps:flat|false|0|false/false|deck-off|1|Replies laid out one below the other"
-            + " || 2 alternatives:tucked|3 steps:tucked|true/true|none|null|Replies stack behind the first");
+          return eq([before, was, off, on].join(" || "), "true,true,1 || on || 2 alternatives:flat|3 steps:flat|false|0|false/false|deck-off|1|Alternatives and steps laid out one below the other"
+            + " || 2 alternatives:tucked|3 steps:tucked|true/true|none|null|Alternatives and steps stack behind the first");
         } finally { w.restore(); }
       });
     check("settings.js", "1016dk4 the switch is the desk's own and outlives the page: the last row of Layout, on where nothing is stored and off where eDeckOff holds 1; Reset defaults forgets the key and tucks the decks again, its Undo puts both back; a page started over the same store reads it before anything is drawn, the body's class and the list's watch with it; and boot wires the deck before the first render",
@@ -5649,19 +5649,19 @@ const CARD_B = {
     const UL = await import(MOD("ui-lang.js"));
     start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
     let took = 0, lapsed = 0;
-    UL.offerUndo("Card deleted", () => { took++; }, () => { lapsed++; });
+    UL.offerUndo("Reply deleted", () => { took++; }, () => { lapsed++; });
     const stood = bubble(), markup = stood ? stood.innerHTML : "";
     stood.btns["#eUndoX"].onclick();
     const afterX = [bubble() ? "bubble" : "none", took, lapsed].join("/");
     check("ui-lang.js", "1022u3 an Undo bubble carries a close control, labelled Close, beside Undo; pressing it puts the bubble away, never takes the Undo, and lets the offer lapse as the wait does",
       () => eq([/id="eUndoX"[^>]*aria-label="Close"/.test(markup) && /id="eUndoBtn"/.test(markup), afterX].join("|"), "true|none/0/1"));
     toastEl.textContent = ""; toastEl.innerHTML = ""; toastEl.classList.remove("show");
-    UL.offerUndo("Card deleted", () => { took++; });
+    UL.offerUndo("Reply deleted", () => { took++; });
     RS.runShortcut("escape");
     const afterEscU = [bubble() ? "bubble" : "none", took, strip(), String(toastEl.textContent || toastEl.innerHTML)].join("/");
     check("tabs.js", "1022u4 Escape with nothing else to shed puts a standing Undo bubble away without taking it, and does not arm the wipe of every conversation",
       () => eq(afterEscU, "none/0/dp-a:Anna,dp-b:Bartek/"));
-    UL.offerUndo("Card deleted", () => { took++; });
+    UL.offerUndo("Reply deleted", () => { took++; });
     const shy = bubble(); shy.hidden = true;
     RS.runShortcut("escape");
     const hiddenKept = [!!bubble(), took].join("/");
@@ -5679,7 +5679,7 @@ const CARD_B = {
         try {
           /* What it is: a toast, not a bubble hung from a control (no bubble class, no side it hangs from). */
           let lapsedT = 0;
-          UL.offerUndo("Card deleted", () => {}, () => { lapsedT++; });
+          UL.offerUndo("Reply deleted", () => {}, () => { lapsedT++; });
           const b = bubble(), cls = b ? String(b.className).split(/\s+/) : [];
           const toast = [cls.indexOf("e-undo-toast") >= 0, cls.some(c => /^bub/.test(c)), !!(b && b.attrs["data-side"])].join("/");
           /* The pointer holds the wait, and leaving gives it back. */
@@ -5689,7 +5689,7 @@ const CARD_B = {
           const pointerLeft = [bubble() ? "toast" : "none", lapsedT].join("/");
           /* The focus holds it the same way. */
           let lapsedF = 0;
-          UL.offerUndo("Card deleted", () => {}, () => { lapsedF++; });
+          UL.offerUndo("Reply deleted", () => {}, () => { lapsedF++; });
           const f = bubble();
           fire(f, "focusin"); lapseNow();
           const focusHeld = [!!bubble(), lapsedF].join("/");
@@ -5697,10 +5697,10 @@ const CARD_B = {
           const focusLeft = [bubble() ? "toast" : "none", lapsedF].join("/");
           /* Replaced while held: the old toast's leave arms nothing, and the new one keeps its own wait. */
           let lapsedA = 0, lapsedB = 0;
-          UL.offerUndo("Card deleted", () => {}, () => { lapsedA++; });
+          UL.offerUndo("Reply deleted", () => {}, () => { lapsedA++; });
           const a = bubble();
           fire(a, "pointerenter");
-          UL.offerUndo("Intent deleted", () => {}, () => { lapsedB++; });
+          UL.offerUndo("Scenario deleted", () => {}, () => { lapsedB++; });
           const nb = bubble();
           fire(a, "pointerleave"); lapseNow();
           const replaced = [nb !== a, bubble() ? "toast" : "none", lapsedA, lapsedB].join("/");
@@ -5776,7 +5776,7 @@ const CARD_B = {
     const shiftRet = inBox({ key: "Enter", code: "Enter", shiftKey: true });
     const freeIntent = [shiftRet, AS.intentText, box.value, box.blurred, String(toastEl.textContent || toastEl.innerHTML)].join("|");
     check("search-box.js", "1012k5 Shift+Enter in the search box with text sets the free-text intent, clears the box and blurs it",
-      () => eq(freeIntent, "!s0|lost luggage||true|Intent: lost luggage"));
+      () => eq(freeIntent, "!s0|lost luggage||true|Scenario: lost luggage"));
 
     /* Search box caret keys and category navigation */
     const boxKeysD3 = (box.heard && box.heard.keydown) || [];
@@ -5815,7 +5815,7 @@ const CARD_B = {
       const SCU = await import(MOD("shortcuts.js"));
       KD.wireGlobalKeydown();
       const ctrlZ = o => { const e = key(Object.assign({ key: "z", code: "KeyZ", ctrlKey: true }, o || {})); pageKeys(e); return e.prevented; };
-      const closeB = () => { start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b"); globalThis.document.activeElement = body; T.closeActiveTab(); UL.offerUndo("Card deleted", () => T.reopenClosedTab()); };
+      const closeB = () => { start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b"); globalThis.document.activeElement = body; T.closeActiveTab(); UL.offerUndo("Reply deleted", () => T.reopenClosedTab()); };
       closeB();
       const btnHtml = (bubble() || {}).innerHTML || "";
       const taken = [ctrlZ(), strip(), !!bubble()].join("/");
@@ -5902,7 +5902,7 @@ const CARD_B = {
     answers.length = 0;
     start([["dp-a", "Anna"], ["dp-b", "Bartek"], ["dp-c", "Celina"]], "dp-c");
     T.closeActiveTab();
-    UL.offerUndo("Card deleted", () => T.reopenClosedTab());
+    UL.offerUndo("Reply deleted", () => T.reopenClosedTab());
     const undoBub = bubble();
     ask(); ask();
     const one = asking(), q = one[0] || el(), stayFocused = globalThis.document.activeElement === q.btns["#eCloseStay"];
@@ -5955,7 +5955,7 @@ const CARD_B = {
     const names = rows => rows.map(r => (r === "-" ? "-" : r.label)).join("|");
     const run = (rows, name) => { const r = rows.find(x => x !== "-" && x.label === name); if (r) r.act(); return !!r; };
     AS.setCards([{ id: "c-cx", c: "gen", t: "Lost parcel", en: "Your parcel is on its way back.", pl: "Paczka do nas wraca." }]);
-    const cbtn = a => node({}, { attrs: { "aria-label": { edit: "Edit this card", fav: "Remove from Favourites", note: "Internal note", fold: "x" }[a], "aria-expanded": a === "fold" ? "true" : undefined } });
+    const cbtn = a => node({}, { attrs: { "aria-label": { edit: "Edit this reply", fav: "Remove from Favourites", note: "Internal note", fold: "x" }[a], "aria-expanded": a === "fold" ? "true" : undefined } });
     const cb = { edit: cbtn("edit"), fav: cbtn("fav"), note: cbtn("note"), fold: cbtn("fold") };
     const card = node({}, { dataset: { id: "c-cx" }, classList: on(new Set()),
       querySelector: s => { const m = /data-act="(\w+)"/.exec(s); return m ? cb[m[1]] || null : null; } });
@@ -5964,11 +5964,11 @@ const CARD_B = {
     copied.length = 0;
     const replyRows = CX.ctxRowsFor(block);
     const replyNames = names(replyRows);
-    ["Edit this card", "Remove from Favourites", "Show the note", "Fold this card"].forEach(n => run(replyRows, n));
+    ["Edit this reply", "Remove from Favourites", "Show the note", "Fold this reply"].forEach(n => run(replyRows, n));
     run(replyRows, "Copy"); run(replyRows, "Copy the PL version");
     check("context-menu.js", "1012x1 a reply's menu: Copy, Copy in the other language, and the card's own Edit, Favourite, note and Fold, each pressing its control, and no row that puts the card away",
       () => eq([replyNames, ["edit", "fav", "note", "fold"].map(a => (cb[a].pressed || []).join()).join(","), copied.join(";")].join("|"),
-        "Copy|Copy the PL version|-|Edit this card|Remove from Favourites|Show the note|Fold this card|click,click,click,click|copy:Your parcel is on its way back.;copy:Paczka do nas wraca."));
+        "Copy|Copy the PL version|-|Edit this reply|Remove from Favourites|Show the note|Fold this reply|click,click,click,click|copy:Your parcel is on its way back.;copy:Paczka do nas wraca."));
     check("context-menu.js", "1206x5 a reply's menu leaves out Show the note while notes show on hover, and offers it once they are turned off",
       () => {
         const hadMM = globalThis.matchMedia;
@@ -5989,14 +5989,14 @@ const CARD_B = {
       const block2 = node({ "#list .card[data-id]": card2, ".txt[data-v]": null }, { dataset: { v: "0" } });
       block2.up[".txt[data-v]"] = block2;
       const shutRows = CX.ctxRowsFor(block2);
-      run(shutRows, "Unfold this card");
+      run(shutRows, "Unfold this reply");
       check("context-menu.js", "1123cf3 the menu of a folded card offers to show it and presses the fold control; a card with no fold control drawn (a search) offers neither",
         () => {
           const none = node({}, { dataset: { id: "c-cx" }, classList: on(new Set()), querySelector: () => null });
           const block3 = node({ "#list .card[data-id]": none, ".txt[data-v]": null }, { dataset: { v: "0" } });
           block3.up[".txt[data-v]"] = block3;
-          return eq([names(shutRows).split("|").pop(), (shutBtn.pressed || []).join(), names(CX.ctxRowsFor(block3)).split("|").filter(n => /fold|Unfold this card/i.test(n)).join()].join(" | "),
-            "Unfold this card | click | ");
+          return eq([names(shutRows).split("|").pop(), (shutBtn.pressed || []).join(), names(CX.ctxRowsFor(block3)).split("|").filter(n => /fold|Unfold this reply/i.test(n)).join()].join(" | "),
+            "Unfold this reply | click | ");
         });
     }
 
@@ -6034,11 +6034,11 @@ const CARD_B = {
       const offMenu = names(CX.ctxRowsFor(ownBlock));
       window.E_HOST = wasHost2;
       TJ2.wireTeamJoin();
-      check("context-menu.js", "1013m1 card menu offers Share with… under Edit this card only on own or changed cards and only while on a sealed team",
+      check("context-menu.js", "1013m1 card menu offers Share with… under Edit this reply only on own or changed cards and only while on a sealed team",
         () => eq([
           baseMenu.indexOf("Share with…") < 0,
-          ownMenu.indexOf("Edit this card|Share with…") >= 0,
-          ovMenu.indexOf("Edit this card|Share with…") >= 0,
+          ownMenu.indexOf("Edit this reply|Share with…") >= 0,
+          ovMenu.indexOf("Edit this reply|Share with…") >= 0,
           offMenu.indexOf("Share with…") < 0,
         ].join(","), "true,true,true,true"));
 
@@ -6085,14 +6085,14 @@ const CARD_B = {
         "Fold this group away|-|Fold every group|Unfold every group|click|true,true|false,false"));
 
     const slot = l => node({}, { attrs: { "aria-label": l } });
-    const fav = slot("Add to Favourites"), edi = slot("Edit this intent"), hid = slot("Hide this intent");
+    const fav = slot("Add to Favourites"), edi = slot("Edit this scenario"), hid = slot("Hide this scenario");
     const rowEl = node({}, { dataset: { si: "3" }, querySelector: s => ({ "[data-fav-intent]": fav, "[data-edit-intent]": edi, "[data-hide-intent]": hid })[s] || null });
     rowEl.up["#intentRail .rail-item[data-si]"] = rowEl;
     const wasPicked = AS.intentIdxs.slice();
     AS.setIntentIdxs([5]);
     const intentRows = CX.ctxRowsFor(rowEl), intentNames = names(intentRows);
-    ["Pick this intent", "Pick it with the others", "Add to Favourites", "Edit this intent", "Hide this intent"].forEach(n => run(intentRows, n));
-    const shownAgain = slot("Show this intent again");
+    ["Pick this scenario", "Pick it with the others", "Add to Favourites", "Edit this scenario", "Hide this scenario"].forEach(n => run(intentRows, n));
+    const shownAgain = slot("Show this scenario again");
     const hiddenRow = node({}, { dataset: { si: "4" }, querySelector: s => (s === "[data-show-intent]" ? shownAgain : null) });
     hiddenRow.up["#intentRail .rail-item[data-si]"] = hiddenRow;
     AS.setIntentIdxs([]);
@@ -6100,7 +6100,7 @@ const CARD_B = {
     AS.setIntentIdxs(wasPicked);
     check("context-menu.js", "1012x3 an intent's menu picks it, alone or with the others, and names the star's three jobs, each pressed with the modifier its gesture needs; a hidden one offers only to show it again",
       () => eq([intentNames, (rowEl.pressed || []).join(), [fav, edi, hid].map(x => (x.pressed || []).join()).join(), hiddenNames].join("|"),
-        "Pick this intent|Pick it with the others|-|Add to Favourites|Edit this intent|Hide this intent|click,ctrl+click|click,ctrl+click,shift+click|Pick this intent|-|Show this intent again"));
+        "Pick this scenario|Pick it with the others|-|Add to Favourites|Edit this scenario|Hide this scenario|click,ctrl+click|click,ctrl+click,shift+click|Pick this scenario|-|Show this scenario again"));
     check("context-menu.js", "1016t1 a hidden intent's menu is built as it is shown, with no row pushed only to be filtered out again",
       () => { const cm = (globalThis.__fs || (globalThis.__fs = createRequire(import.meta.url)("node:fs"))).readFileSync(join(MODDIR, "context-menu.js"), "utf8"); return eq([cm.indexOf("hidden:true"), cm.indexOf("r.hidden")].join(), "-1,-1"); });
 
@@ -6155,15 +6155,15 @@ const CARD_B = {
         run(nxRows, "Copy");
         check("context-menu.js", "983y3 a next reply in an editor gives the reply's own menu less Show the note and with no row that puts the card away; Copy copies its first variant",
           () => eq([nxNames, copied.join(";"), calls.filter(c => /hideCard/.test(c)).join()].join(" | "),
-            "Copy|Copy the PL version|-|Edit this card|Add to Favourites | copy:Your parcel is on its way back. | "));
-        /* 1123cf4: the put-away mechanic is kept and still answers: a card already put away offers Show this card again, calling what the hide control called. */
+            "Copy|Copy the PL version|-|Edit this reply|Add to Favourites | copy:Your parcel is on its way back. | "));
+        /* 1123cf4: the put-away mechanic is kept and still answers: a card already put away offers Show this reply again, calling what the hide control called. */
         AS.cards.find(c => c.id === "c-cx")._hidden = 1;
         copied.length = 0; calls.length = 0;
         const awayRows = CX.ctxRowsFor(nx), awayNames = names(awayRows);
-        run(awayRows, "Show this card again");
+        run(awayRows, "Show this reply again");
         delete AS.cards.find(c => c.id === "c-cx")._hidden;
-        check("context-menu.js", "1123cf4 a card already put away offers Show this card again, which calls the hide mechanic's own toggle, with no reply drawn",
-          () => eq([awayNames.split("|").pop(), calls.filter(c => /hideCard/.test(c)).join()].join(" | "), "Show this card again | hideCard(c-cx)"));
+        check("context-menu.js", "1123cf4 a card already put away offers Show this reply again, which calls the hide mechanic's own toggle, with no reply drawn",
+          () => eq([awayNames.split("|").pop(), calls.filter(c => /hideCard/.test(c)).join()].join(" | "), "Show this reply again | hideCard(c-cx)"));
 
         calls.length = 0;
         const viaF2 = CX.ctxEditorAct(chip);
@@ -8203,8 +8203,8 @@ const CARD_B = {
         const intentRows = CX.ctxRowsFor(intentElNode);
         const pillRows = CX.ctxRowsFor(pillElNode);
 
-        const cardEdit = cardRows && cardRows.find(r => r !== "-" && (r.key === "F2" || (r.label && r.label.includes("Edit this card"))));
-        const intentEdit = intentRows && intentRows.find(r => r !== "-" && (r.key === "F2" || (r.label && r.label.includes("Edit this intent"))));
+        const cardEdit = cardRows && cardRows.find(r => r !== "-" && (r.key === "F2" || (r.label && r.label.includes("Edit this reply"))));
+        const intentEdit = intentRows && intentRows.find(r => r !== "-" && (r.key === "F2" || (r.label && r.label.includes("Edit this scenario"))));
         const pillEdit = pillRows && pillRows.find(r => r !== "-" && (r.key === "F2" || (r.label && r.label.includes("Edit this category"))));
 
         if (!cardEdit || cardEdit.key !== "F2") return "card row missing key F2";
@@ -8933,9 +8933,9 @@ const CARD_B = {
           /function runShortcut\(id\)\{\n[^\n]*\n\s*if\(id==="edSwitch"\) return edF6\(\);/.test(rs),
           /if\(id==="edPrevEntry"\|\|id==="edNextEntry"\)\{\n\s*if\(edResting\(\)\) return false;/.test(rs),
           /function edStepLang\(dir\)\{\n\s*if\(edRest\) return false;/.test(dl),
-          sc.indexOf('{id:"edSwitch",label:"Switch between the desk and the editor",hint:"Moves the keyboard between the cards and an open editor",\n    def:{code:"F6",key:"F6",ctrl:0,alt:0,shift:0,meta:0},inField:1}') >= 0,
-          ul.indexOf('"Switch between the desk and the editor":"Przełącz między kartami a edytorem"') >= 0,
-          ul.indexOf('"Moves the keyboard between the cards and an open editor":"Przenosi klawiaturę między kartami a otwartym edytorem"') >= 0,
+          sc.indexOf('{id:"edSwitch",label:"Switch between the desk and the editor",hint:"Moves the keyboard between the replies and an open editor",\n    def:{code:"F6",key:"F6",ctrl:0,alt:0,shift:0,meta:0},inField:1}') >= 0,
+          ul.indexOf('"Switch between the desk and the editor":"Przełącz między odpowiedziami a edytorem"') >= 0,
+          ul.indexOf('"Moves the keyboard between the replies and an open editor":"Przenosi klawiaturę między odpowiedziami a otwartym edytorem"') >= 0,
           rd("manage.js").indexOf("if(modalFront()) closeModal();") >= 0,
           /\(want && \(modalFront\(\) \|\| openCover\(\)\)\)/.test(rd("lanes.js")),
           /lanesShown\(\) \|\| modalFront\(\) \|\| openCover\(\)/.test(rd("next-dock.js")),
@@ -9003,7 +9003,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         subj = "B"; desk();
         return eq([gone, ev.prevented && ev.stopped, said(), saveB.disabled, delB.disabled, modalCard.fields()[0].value].join(" || "),
-          "This card is no longer in the catalog, so nothing here can be saved. The text can still be copied.|true|true|true|false || true ||  || false || false || typed");
+          "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.|true|true|true|false || true ||  || false || false || typed");
       });
 
     check("dialog.js", "983s2 a clean editor shows its entry as it now is; one holding typing keeps it, says nothing unless a field typed in changed underneath, and says when a newer edition changed it",
@@ -9022,7 +9022,7 @@ const CARD_B = {
         reset(); stored = null; subj = "E"; openS("category", ["c"]); modalCard.fields()[0].value = "typed"; stored = ["renamed"]; subj = "F"; desk();
         stored = null;
         return eq([clean, untouched, typedChanged, edition, said()].join(" || "),
-          "1| || 2||typed || This intent changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.|typed || A newer revision changed this intent while it was open. Save keeps what is written here, and Reset takes the new revision's. || This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
+          "1| || 2||typed || This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.|typed || A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's. || This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
       });
 
     check("dialog.js", "983s8 a field the person has not typed in takes the entry's new value, the one typed in keeps the typing, and nothing is said",
@@ -9056,7 +9056,7 @@ const CARD_B = {
           DL.edCatalogTaken(false);
           const queued = DL.edCanSave();
           desk();
-          const gone = [queued, said() === ({ intent: "This intent", card: "This card" })[place] + " is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+          const gone = [queued, said() === ({ intent: "This scenario", card: "This reply" })[place] + " is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
             saveB.disabled, DL.edCanSave(), modalCard.fields()[0].value, DL.edResting()].join("|");
           subj = "B differs"; desk();
           return gone + "|" + [saveB.disabled, DL.edCanSave(), reopened].join("|");
@@ -9064,7 +9064,7 @@ const CARD_B = {
         const intent = one("intent"), card = one("card");
         fresh(); reset(); subj = "A"; openS("intent", ["x"]); modalCard.fields()[0].value = "typed";
         DL.edCatalogTaken(true); subj = "A2"; desk();
-        const edition = [/A newer revision changed this intent/.test(said()), saveB.disabled, DL.edCanSave()].join("|");
+        const edition = [/A newer revision changed this scenario/.test(said()), saveB.disabled, DL.edCanSave()].join("|");
         return eq([intent, card, edition].join(" || "),
           "false|true|true|false|typed here|true|true|false|0 || false|true|true|false|typed here|true|true|false|0 || true|false|true");
       });
@@ -9077,7 +9077,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         scrim();
         DL.edCatalogTaken(true); subj = "B"; desk();
-        const shown = [/A newer revision changed this card/.test(said()), resetB.disabled].join("|");
+        const shown = [/A newer revision changed this reply/.test(said()), resetB.disabled].join("|");
         const ev = { target: resetB, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
         (heard["capture:click"] || []).forEach(fn => fn(ev));
         const pressed = [ev.prevented && ev.stopped, reopened, modalCard.fields()[0].value, modalEl.hidden, DL.edDirty(), resetB.disabled].join("|");
@@ -9367,8 +9367,8 @@ const CARD_B = {
         const cm = rd("context-menu.js"), kd = rd("keydown.js"), tu = rd("tour.js"), tpl = fs.readFileSync(join(HERE, "..", "src", "template.html"), "utf8");
         const got = [
           /if\(target\.closest\("#modalCard"\)\) return editorRows\(target\);/.test(cm),
-          ['besideRows(pillRows(k, {desk:desk}), "Edit this category"', 'besideRows(intentRows(at, {desk:desk}), "Edit this intent"',
-            'besideRows(replyRows(id, null, {anchor:nx, note:false}), "Edit this card"'].filter(x => cm.indexOf(x) >= 0).length,
+          ['besideRows(pillRows(k, {desk:desk}), "Edit this category"', 'besideRows(intentRows(at, {desk:desk}), "Edit this scenario"',
+            'besideRows(replyRows(id, null, {anchor:nx, note:false}), "Edit this reply"'].filter(x => cm.indexOf(x) >= 0).length,
           cm.indexOf('const out=(rows||[]).map(r=>(r && r.key==="F2") ? Object.assign({}, r, {act:act}) : r);') >= 0
             && cm.indexOf("const act=()=>open();") >= 0,
           cm.indexOf('!(target.matches && target.matches("#meIntents input[type=checkbox]"))') >= 0,

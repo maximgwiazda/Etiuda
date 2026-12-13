@@ -282,7 +282,7 @@ try {
   st = await openMenuAndStartTour(page);
   st = await clickNext(page, "The customer's name");
   st = await clickNext(page, "Search");
-  st = await clickNext(page, "Intent panel");
+  st = await clickNext(page, "Scenario panel");
   st = await clickSkip(page);
   check(!st.on && st.ssAt === null && st.lsAt === "rail",
     "skipping on rail clears session step and persists rail", st);
@@ -301,7 +301,7 @@ try {
     "Menu row reads Wróć do przewodnika (krok 4 z 16) in PL", await readMenuTourLabel(page));
   await setUiLang(page, "en");
   st = await openMenuAndStartTour(page);
-  check(st.on && st.ssAt === "rail" && st.title === "Intent panel",
+  check(st.on && st.ssAt === "rail" && st.title === "Scenario panel",
     "opening from Menu after quit resumes on rail", st);
 
   // 3. Esc closes partway and keeps next step ("cards"), opens on "cards"
@@ -349,10 +349,10 @@ try {
     "one rule: tour left partway after Finish opens on kept step across relaunch", st);
 
   // 5. Requirement 3: reload while tour open still resumes automatically via sessionStorage
-  await clickNext(page, "Intent panel");
+  await clickNext(page, "Scenario panel");
   await page.reload({ waitUntil: "load" });
   st = await waitTourOn(page, 3500);
-  check(st.on && st.ssAt === "rail" && st.title === "Intent panel",
+  check(st.on && st.ssAt === "rail" && st.title === "Scenario panel",
     "reloading browser while tour active still resumes automatically on rail", st);
   await browser.close();
   browser = null;
@@ -373,7 +373,7 @@ try {
       await openMenuAndStartTour(page);
       await clickNext(page, "The customer's name");
       await clickNext(page, "Search");
-      await clickNext(page, "Intent panel");
+      await clickNext(page, "Scenario panel");
       await clickSkip(page);
       await browser.close();
       browser = await launchWithProfile(profilePlant);

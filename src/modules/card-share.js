@@ -100,10 +100,10 @@ function closeShareBubbles(back){
 }
 
 function wholeRefusalLine(reason){
-  if(reason==="too-large") return t("This card is too large to share, so nothing was sent.");
+  if(reason==="too-large") return t("This reply is too large to share, so nothing was sent.");
   if(reason==="seat-lapsed") return t("This desk has no current seat, so nothing was sent; sharing works again once it has one.");
-  if(reason==="private") return t("This catalog is private, so this card stays on this desk.");
-  return t("This card could not be sent just now.");
+  if(reason==="private") return t("This catalog is private, so this reply stays on this desk.");
+  return t("This reply could not be shared just now.");
 }
 /* The catalog in use is marked private, so a card from it is not sent. Its id is the stored catalog's: currentCatalog
    builds an export, which mints a new one. */
@@ -116,7 +116,7 @@ function sharePrivateNow(){
   return marked;
 }
 function sharePrivateLine(){
-  return t("This catalog is private, so this card stays on this desk.");
+  return t("This catalog is private, so this reply stays on this desk.");
 }
 
 function sharePressed(id, fallbackOrigin){
@@ -147,8 +147,8 @@ function sharePressed(id, fallbackOrigin){
         +'<span class="e-share-av" aria-hidden="true">'+esc(initialsOf(mate.name))+'</span>'
         +'<span class="e-share-name">'+esc(mate.name)+'</span></label>';
     }).join("");
-    el.innerHTML='<h3 id="eShareT">'+esc(t("Share this card"))+'</h3>'
-      +'<p class="e-share-sub">'+esc(t("Each person chosen gets a copy to keep or decline; this card stays as it is."))+'</p>'
+    el.innerHTML='<h3 id="eShareT">'+esc(t("Share this reply"))+'</h3>'
+      +'<p class="e-share-sub">'+esc(t("Each person chosen gets a copy to keep or decline; this reply stays as it is."))+'</p>'
       +'<input type="text" class="e-share-find" value="'+esc(query)+'" placeholder="'+esc(t("Find a team member"))+'" aria-label="'+esc(t("Find a team member"))+'" spellcheck="false" autocomplete="off">'
       +'<div class="e-share-list" role="group" aria-label="'+esc(t("Find a team member"))+'">'+rowsHtml+'</div>'
       +'<input type="text" class="e-share-note" value="'+esc(noteText)+'" placeholder="'+esc(t("Add a line for them (optional)"))+'" aria-label="'+esc(t("Add a line for them (optional)"))+'" spellcheck="false" autocomplete="off">'
@@ -161,11 +161,11 @@ function sharePressed(id, fallbackOrigin){
   };
 
   const renderRefusals=(sentNames, refusedList)=>{
-    const head=sentNames.length ? t("Sent to {NAMES}").replace("{NAMES}", joinNames(sentNames)) : t("Share this card");
+    const head=sentNames.length ? t("Sent to {NAMES}").replace("{NAMES}", joinNames(sentNames)) : t("Share this reply");
     const body=refusedList.map(r=>{
       const line=r.reason==="recipient-full"
-        ? t("{NAME} already has too many cards waiting, so this one was not sent; it can be sent again once some of them are kept or declined.").replace("{NAME}", r.name)
-        : t("{NAME} is no longer on the team, so the card was not sent there.").replace("{NAME}", r.name);
+        ? t("{NAME} already has too many shared replies waiting, so this one was not sent; it can be sent again once some of them are kept or declined.").replace("{NAME}", r.name)
+        : t("{NAME} is no longer on the team, so the reply was not shared with them.").replace("{NAME}", r.name);
       const tag=r.reason==="recipient-full" ? t("too many waiting") : t("not on the team");
       return '<p class="e-share-rline">'+esc(line)+'</p>'
         +'<div class="e-share-row dim"><span class="e-share-av" aria-hidden="true">'+esc(initialsOf(r.name))+'</span>'
@@ -302,7 +302,7 @@ function shareRowHtml(){
   if(!teamShareState() || !inboxItems.length) return "";
   const senders=[];
   inboxItems.forEach(it=>{ if(it.fromName && senders.indexOf(it.fromName)<0) senders.push(it.fromName); });
-  const sub=t("cards: {N}, from {NAMES}")
+  const sub=t("replies: {N}, from {NAMES}")
     .replace("{N}", String(inboxItems.length))
     .replace("{NAMES}", joinNames(senders));
   return '<div class="e-share-in-row" id="eShareRow">'
@@ -345,10 +345,10 @@ function openInboxBubble(){
     if(!cur){ close(); return; }
     seenInboxIds.add(cur.id);
     const noteHtml=cur.note ? '<p class="e-share-in-note" data-i18n-skip>'+esc(cur.note)+'</p>' : '';
-    el.innerHTML='<h3 id="eShareInT">'+esc(t("{NAME} shared a card with you").replace("{NAME}", cur.fromName||cur.from))+'</h3>'
+    el.innerHTML='<h3 id="eShareInT">'+esc(t("{NAME} shared a reply with you").replace("{NAME}", cur.fromName||cur.from))+'</h3>'
       +noteHtml
       +previewCardHtml(cur.card||{})
-      +'<p class="e-share-in-sub">'+esc(t("Keep adds it to this desk as a card of its own: a copy that stays as it is, whatever happens to the original."))+'</p>'
+      +'<p class="e-share-in-sub">'+esc(t("Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original."))+'</p>'
       +'<p class="e-share-in-why" role="alert" hidden></p>'
       +'<div class="tour-actions">'
       +'<button type="button" class="btn" data-share-in="later">'+esc(t("Later"))+'</button>'
@@ -400,7 +400,7 @@ function openInboxBubble(){
       const res=await shareKeepCard(opened, catalogId);
       if (!res || res.ok !== true || !res.card) { /* plant:share-verdict-first */
         busy(false);
-        if(whyEl){ whyEl.textContent=(res && res.reason) ? String(res.reason) : t("This card could not be kept just now."); whyEl.hidden=false; }
+        if(whyEl){ whyEl.textContent=(res && res.reason) ? String(res.reason) : t("This reply could not be kept just now."); whyEl.hidden=false; }
         return;
       }
       const catalogNow=hooks.currentCatalog({asIs:true});
@@ -413,7 +413,7 @@ function openInboxBubble(){
       const kept=parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
       if(!kept){
         busy(false);
-        if(whyEl){ whyEl.textContent=t("This card could not be kept just now."); whyEl.hidden=false; }
+        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
         return;
       }
       const nowIso=new Date().toISOString();

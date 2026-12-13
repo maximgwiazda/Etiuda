@@ -61,8 +61,8 @@ function rewordChipHtml(r){
     +esc(t("Shown until Etiuda is next opened, unless you approve it."))+'">'+esc(t("Not saved."))+'</span></div>';
 }
 function rewordAnswersHtml(){
-  return '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="'+esc(t("Keep these words as your own edit of the card"))+'">'
-    +esc(t("Approve"))+'</button><button type="button" class="btn" data-rw="revert" title="'+esc(t("Show the card as it was"))+'">'
+  return '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="'+esc(t("Keep these words as your own edit of the reply"))+'">'
+    +esc(t("Approve"))+'</button><button type="button" class="btn" data-rw="revert" title="'+esc(t("Show the reply as it was"))+'">'
     +esc(t("Revert"))+'</button></div>';
 }
 /* A RESULT IS SHOWN ONLY AS A CARD OF THE SAME SHAPE: the same names filled in ({NAME_VOCATIVE}, {DATE:short}), each as often; and on a
@@ -150,23 +150,23 @@ function rewordPress(id,act,how,say){
   /* Each case where nothing was sent says so (the service paused, words over 4000 characters, the person's switch off at the press, the
      organisation's model gone, a press the desk cannot say more of); "No result came back" stays for a request that went and brought nothing. */
   const why=r=>r && r.why;
-  const fail=r=>say(why(r)==="late" ? t("The service at {ADDRESS} did not answer in time. The card is as it was.")
-    : why(r)==="busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.")
-    : why(r)==="paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.")
-    : why(r)==="toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.")
+  const fail=r=>say(why(r)==="late" ? t("The service at {ADDRESS} did not answer in time. The reply is as it was.")
+    : why(r)==="busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The reply is as it was.")
+    : why(r)==="paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The reply is as it was.")
+    : why(r)==="toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The reply is as it was.")
     : why(r)==="switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.")
-    : why(r)==="model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.")
+    : why(r)==="model" ? t("The organisation's model is no longer set, so nothing was sent. The reply is as it was.")
     : why(r)==="unavailable" || why(r)==="refused" || why(r)==="off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.")
-    : t("No result came back from {ADDRESS}. The card is as it was."));
+    : t("No result came back from {ADDRESS}. The reply is as it was."));
   Promise.resolve(h.reword({act:act, words:from, how:act==="own" ? String(how||"") : "", to:""})).then(r=>{
     if(mine!==rwAsk || rwMenu!==menu) return;
     menu.el.querySelectorAll("button.tour-sel").forEach(b=>b.classList.remove("tour-sel"));
     if(!r || r.ok!==true || typeof r.text!=="string"){ fail(r); return; }
     if(!rewordKeepsShape(from, r.text, !!m.alt)){
       const empty=!String(r.text||"").trim();
-      say(empty ? t("The result came back empty, so it is not shown. The card is as it was; another try may do better.")
+      say(empty ? t("The result came back empty, so it is not shown. The reply is as it was; another try may do better.")
         : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.")
-        : t("The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them."));
+        : t("The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them."));
       return;
     }
     const now=findCard(id);

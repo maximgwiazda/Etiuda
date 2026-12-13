@@ -40,9 +40,9 @@ const ROWS = {
     cap: "the version on this computer", built: "Built on {DATE}",
     head: "New in this version",
     items: [
-      ["The team's catalog in revisions.", "When the catalog changes, the desk offers the new revision and shows, card by card, what changed, before anything is loaded."],
+      ["The team's catalog in revisions.", "When the catalog changes, the desk offers the new revision and shows, reply by reply, what changed, before anything is loaded."],
       ["Signed by the team leader.", "Etiuda checks the team leader's signature on every revision and marks a file changed after signing."],
-      ["The timeline.", "Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back."],
+      ["The timeline.", "Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back."],
       ["Next replies on {KEY1} to {KEY4}.", "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."],
     ],
     licTitle: "Etiuda End-User Licence Agreement",
@@ -64,9 +64,9 @@ const ROWS = {
     cap: "wersja na tym komputerze", built: "z {DATE}",
     head: "Co nowego w tej wersji",
     items: [
-      ["Nowe wydania katalogu.", "Gdy pojawi się nowe wydanie katalogu zespołu, stanowisko je proponuje i jeszcze przed wczytaniem pokazuje, karta po karcie, co się zmieniło."],
+      ["Nowe wydania katalogu.", "Gdy pojawi się nowe wydanie katalogu zespołu, stanowisko je proponuje i jeszcze przed wczytaniem pokazuje, odpowiedź po odpowiedzi, co się zmieniło."],
       ["Podpis lidera zespołu.", "Etiuda sprawdza podpis lidera zespołu na każdej wersji i oznacza plik zmieniony po podpisaniu."],
-      ["Oś czasu.", "Spacja przenosi od kart do osi czasu bieżącej rozmowy: widać, co już wysłano, ostatnią odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do kart."],
+      ["Oś czasu.", "Spacja przenosi od odpowiedzi do osi czasu bieżącej rozmowy: widać, co już wysłano, ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi."],
       ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
     ],
     licTitle: "Umowa licencyjna Etiudy",

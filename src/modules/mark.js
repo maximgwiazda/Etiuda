@@ -53,8 +53,8 @@ function fallback(text,cb){
   try{ ok=document.execCommand("copy")===true; }catch(e){}
   ta.remove();
   if(ok) cb();
-  else toast(eHost() ? t("Selecting the text on the card and pressing Ctrl+C copies this one; the clipboard would not take it just now.")
-    : t("Selecting the text on the card and pressing Ctrl+C copies this one; the browser kept the clipboard closed."),TOAST_HAND_MS);
+  else toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.")
+    : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."),TOAST_HAND_MS);
 }
 function setEntrySel(id, vi, opts){
   opts=opts||{};

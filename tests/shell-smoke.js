@@ -2341,7 +2341,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     const lib = () => document.querySelector('#screenHost details.manage-sec[data-mg="data"]');
     const before = !!lib();
     const add = document.getElementById("mgAddIntent");
-    if (!add) return { step: "no New intent button" };
+    if (!add) return { step: "no New scenario button" };
     add.click(); await wait(1000);
     const during = !!lib(), editor = !!document.getElementById("ieCancel");
     if (editor) document.getElementById("ieCancel").click();

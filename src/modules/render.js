@@ -109,7 +109,7 @@ function rankedCards(terms,keep){
 /* The search's empty line, one block, so a meaning-only list can keep the same sentence the empty list shows. */
 function searchMissHtml(){
   return '<div class="empty">'+esc(t("A different word may do better."))+'<br><br>'
-    +esc(t("{KEY} clears the search and the intents and shows every card.")).replace("{KEY}","<kbd>Esc</kbd>")+'</div>';
+    +esc(t("{KEY} clears the search and the scenarios and shows every reply.")).replace("{KEY}","<kbd>Esc</kbd>")+'</div>';
 }
 /* The model's cards, after the word matches. noMatchHtml and label are already escaped. Nothing is drawn
    when the model added no card. With no word match the empty line stays, or the list would read as a word hit. */
@@ -170,7 +170,7 @@ function render(){
           ? (cardCounts[oneCat] ? "" : '<div class="empty empty-cat">'+catIconSvg(oneCat,"cat-ic empty-ic")
               +esc(t("This category is empty."))+'<br><br>'
               +esc(t("Press"))+' '+chordChips("newCard")+' '
-              +esc(t("to create a card here."))+'</div>')
+              +esc(t("to create a reply here."))+'</div>')
           : '<div class="empty">'+esc(t("Nothing here yet."))+'</div>'));
     wireTeamJoinEmpty(list.querySelector(".e-join"));
     const ei=$("#emptyLoad");
@@ -193,9 +193,9 @@ function render(){
      user has to decode. */
   const sepByBand = terms.length && intentIdxs.length;
   const sepGroup = m => { const s=sc.get(m)||{}; return sepByBand ? s.band : s.tier; };
-  const sepLabel = t(sepByBand ? "not linked to your intent" : "also mentions your search");
+  const sepLabel = t(sepByBand ? "not linked to your scenario" : "also mentions your search");
   const dragTip = terms.length
-    ? t("A search ranks the cards by relevance; clear it to order them yourself")
+    ? t("A search ranks the replies by relevance; clear it to order them yourself")
     : t(intentIdxs.length
         ? "Drag header to reorder within the same highlight group"
         : "Drag header to reorder within the same highlight group; same category only");
@@ -265,7 +265,7 @@ function render(){
            was asked for. `e-bandsep` is what the column layout keys on. */
         sepH+='<div class="list-sep e-catsep e-bandsep'+(isCollapsed(COLLAPSE_BAND)?'':' e-span')
           +'"><span>'+ICON_INTENT_LINK
-          +esc(t("Matching your intent"))+'</span>'
+          +esc(t("Matching your scenario"))+'</span>'
           +collapseCtrlHtml(COLLAPSE_BAND,groupN[COLLAPSE_BAND]||0)+'</div>';
       }else if(fav && i===0){
         sepH+='<div class="list-sep e-favsep"><span><svg class="e-favstar" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+_STAR+'</svg>'+esc(t("Favourites"))+'</span>'

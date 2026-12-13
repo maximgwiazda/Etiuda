@@ -267,7 +267,7 @@ try {
     await sleep(350);
     await settleFrames();
     const after = await boxes();
-    /* sf21b: with the editor back, the Clear intents button's press minimises it; the add button's does not */
+    /* sf21b: with the editor back, the Clear scenarios button's press minimises it; the add button's does not */
     await page.evaluate(() => document.getElementById("edFab").click());
     await sleep(350);
     const shownBack = await page.evaluate(() => !edResting() && modalFront());
@@ -287,7 +287,7 @@ try {
     const r = await sf7run();
     check(sf7ok(r), "sf7a the editors' button arrives to the left of the add button, which stays where it stood", { before: r.before, after: r.after });
     check(sf21aok(r), "sf21a over an open editor's dim the action buttons are reachable: a press at the add button's centre meets it", r.reach);
-    check(sf21bok(r), "sf21b the add button, which opens an editor, leaves the editors showing; the Clear intents button minimises them first", { shownBack: r.shownBack, afterAdd: r.afterAdd, afterClear: r.afterClear });
+    check(sf21bok(r), "sf21b the add button, which opens an editor, leaves the editors showing; the Clear scenarios button minimises them first", { shownBack: r.shownBack, afterAdd: r.afterAdd, afterClear: r.afterClear });
   }
   for (const [file, tag, id, judge] of [["src/modules/dialog.js", "fab-arrival-order", "sf7b", sf7ok], ["src/modules/dialog.js", "ed-up-class", "sf21c", sf21aok],
     ["src/modules/dialog.js", "fab-unrelated-rests", "sf21d", sf21bok]])
@@ -797,7 +797,7 @@ try {
     }));
     await ctx.close();
     check(r.nav.join() === "all,data,catmac,intents,who" && r.secs.join() === "data,catmac,intents,who",
-      "fh23d with a catalog in use the Library puts All sections then Catalog & data first before Categories & cards, Intents and ROLE suggestions", r);
+      "fh23d with a catalog in use the Library puts All sections then Catalog & data first before Categories & replies, Intents and ROLE suggestions", r);
   }
   fhPlant("fh23e lifting the nav's empty-desk filter turns fh23a red", "src/modules/manage.js", "const noCat=!libHasCatalog();", "const noCat=false;",
     r => fhNavOk(r), url => fhEmptyLib(url, "en", "light"));

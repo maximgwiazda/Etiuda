@@ -39,7 +39,7 @@ function clearIntents(){
      top. The other two ways out of a selection do this too. */
   scrollPageTop();
   scheduleTabSave();
-  toast("{INTENT} cleared");
+  toast("No scenario chosen");
   activeHeard("intents");
   return true;
 }

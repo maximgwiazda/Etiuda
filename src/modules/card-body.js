@@ -45,8 +45,8 @@ function cardBodyHtml(m,i,ctx){
       +flagMarkHtml(String(m.id||""));
     /* Captured rather than appended inline: a kept card has its badges added and removed by
        patchCard(), and they must be the same bytes a rebuild would have written. */
-    const hitBadge='<span class="cbadge hit" title="'+esc(t("Linked to the selected intent"))+'">'+esc(t("Linked"))+'</span>';
-    const catBadge='<span class="cbadge cat" title="'+esc(t("In a supporting category, relevant regardless of the intent"))+'">'+esc(t("Also helps"))+'</span>';
+    const hitBadge='<span class="cbadge hit" title="'+esc(t("Linked to the selected scenario"))+'">'+esc(t("Linked"))+'</span>';
+    const catBadge='<span class="cbadge cat" title="'+esc(t("In a supporting category, relevant regardless of the scenario"))+'">'+esc(t("Also helps"))+'</span>';
     if(hit) cardH+=hitBadge;
     if(catHit) cardH+=catBadge;
     if(fav) cardH+='<span class="cbadge fav" title="'+esc(t("Favourite"))+'">'+esc(t("fav"))+'</span>';
@@ -65,10 +65,10 @@ function cardBodyHtml(m,i,ctx){
        undo it. Delete lives only in Manage, so an irreversible action is never one stray click
        away while you are working a chat. */
     const hideTip=t(m._hidden
-      ? "Show this card again"
-      : (fav ? "Put this card away: it greys out at the foot of this category and loses its star"
-             : "Put this card away: it greys out at the foot of this category"));
-    const foldTip=t(folded?"Unfold this card":"Fold this card");
+      ? "Show this reply again"
+      : (fav ? "Put this reply away: it greys out at the foot of this category and loses its star"
+             : "Put this reply away: it greys out at the foot of this category"));
+    const foldTip=t(folded?"Unfold this reply":"Fold this reply");
     const foldBtn=foldOn
       ? '<button type="button" class="card-fold'+(folded?" shut":"")+'" data-act="fold" title="'+esc(foldTip)+'" aria-label="'+esc(foldTip)+'"'
         +' aria-expanded="'+(folded?"false":"true")+'">'+ICON_CHEVRON_R+'</button>' : '';
@@ -77,7 +77,7 @@ function cardBodyHtml(m,i,ctx){
     const _note=noteFor(m);
     cardH+='<span class="cacts">'+(folded?'':rewordButtonHtml())
       +(_note ? '<button type="button" data-act="note" title="'+esc(t("Internal note"))+'" aria-label="'+esc(t("Internal note"))+'" aria-expanded="false">'+_svg("ic",_NOTE)+'</button>' : '')
-      +'<button type="button" data-act="edit" title="'+esc(t("Edit this card"))+'" aria-label="'+esc(t("Edit this card"))+'">'+ICON_EDIT+'</button>'
+      +'<button type="button" data-act="edit" title="'+esc(t("Edit this reply"))+'" aria-label="'+esc(t("Edit this reply"))+'">'+ICON_EDIT+'</button>'
       +shareButtonHtml(m)
       +flagButtonHtml(String(m.id||""))
       +hideBtn+foldBtn
@@ -108,7 +108,7 @@ function cardBodyHtml(m,i,ctx){
       }).join("");
     } else {
       // a one-language card, which the maintenance panel counts: the other language's text is all it has
-      cardH+='<div class="miss">'+esc(t("No {LANG} version for this card").replace("{LANG}",_L.toUpperCase()))
+      cardH+='<div class="miss">'+esc(t("No {LANG} version for this reply").replace("{LANG}",_L.toUpperCase()))
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
     if(rw) cardH+=rewordAnswersHtml();
@@ -135,7 +135,7 @@ function editionDiffParts(m,L,ps){
 function swapStripHtml(sws){
   // How-to on the tooltip: this strip sits inside a card the agent is reading at speed
   return '<div class="swap" title="'+esc(t("Click to pick, again to clear, and hold Ctrl for several"))+'"><b>'
-    +esc(t("Set {INTENT}"))+'</b> '+
+    +esc(t("Scenario:"))+'</b> '+
     intentOrder.filter(si=>!isIntentHiddenIdx(si)).map(si=>{
       const s=sws[si]; if(s==null) return "";
       return '<code'+(intentIdxs.indexOf(si)>-1?' class="on"':'')+' data-si="'+si+'">'+

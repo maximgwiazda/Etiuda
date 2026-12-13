@@ -19,7 +19,7 @@ function copyEntrySel(otherLang){
   const shown_l=cardLang(m);
   const l=otherLang?nextContentLang(shown_l):shown_l;
   const ps=parts(m,l);
-  if(!ps.length){ toast(t("No {LANG} version for this card").replace("{LANG}",l.toUpperCase())); return true; }
+  if(!ps.length){ toast(t("No {LANG} version for this reply").replace("{LANG}",l.toUpperCase())); return true; }
   const vi=Math.max(0, Math.min(ps.length-1, entrySel.vi|0));
   const id=entrySel.id;
   withAgentName(ps[vi],()=>{
@@ -36,7 +36,7 @@ function copyCardPart(id, vi, anchor, other){
   const m=findCard(id);
   if(!m) return false;
   const l=other ? nextContentLang(cardLang(m)) : cardLang(m), ps=parts(m,l);
-  if(!ps.length){ toast(t("No {LANG} version for this card").replace("{LANG}",l.toUpperCase())); return true; }
+  if(!ps.length){ toast(t("No {LANG} version for this reply").replace("{LANG}",l.toUpperCase())); return true; }
   const k=Math.max(0, Math.min(ps.length-1, vi|0));
   withAgentName(ps[k],()=>{
     // The copy is made before the step, which the lanes and the action button answer with motion.

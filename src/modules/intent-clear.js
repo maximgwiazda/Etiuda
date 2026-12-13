@@ -18,7 +18,7 @@ function syncIntentClearBtns(){
     fab.setAttribute("aria-hidden",n?"false":"true");
     fab.tabIndex=n?0:-1;
     fab.querySelector(".fab-n").textContent=n>1?String(n):"";
-    fab.title=n>1 ? t("Clear the chosen intents ({N})").replace("{N}",n) : t("Clear the intent");
+    fab.title=n>1 ? t("Clear the chosen scenarios ({N})").replace("{N}",n) : t("Clear the scenario");
     fab.setAttribute("aria-label",fab.title);
     fab.onclick=()=>hooks.clearIntents();
   }

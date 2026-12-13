@@ -77,7 +77,7 @@ function intentNavName(i){
    after a label, so no language has to make a clause agree with a verb it never sees. */
 function intentPickedLine(){
   const names=intentIdxs.map(intentNavName).filter(Boolean).join(", ");
-  return (intentIdxs.length>1 ? t("Intents: {NAMES}") : t("Intent: {NAME}")).replace(/\{NAMES?\}/, ()=>names);
+  return (intentIdxs.length>1 ? t("Scenarios: {NAMES}") : t("Scenario: {NAME}")).replace(/\{NAMES?\}/, ()=>names);
 }
 function intentFor(lg,X){
   X=X||deskContext();
@@ -206,7 +206,7 @@ function varMark(name){
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
     case "NAME_NOMINATIVE": return t("customer's name (nominative)");
-    case "INTENT": return t("INTENT");
+    case "INTENT": return t("SCENARIO");
     case "TOPIC": return t("TOPIC");
     case "AGENT": return t("AGENT");
     case "ROLE": return t("ROLE");
@@ -361,7 +361,7 @@ function fill(s,m,mark,inL,X){
        and a gap in front of the real one. "z" reads as an ordinary preposition; the
        clause after it carries the mark. */
     s=s.replace(Z_TOKEN, (_,sp)=>L==="pl" ? zForm(intentFirst(L,X))+sp : ""); /* plant:fc-z */
-    s=s.replace(/\{INTENT\}/g, ()=>M(it,t("INTENT")));
+    s=s.replace(/\{INTENT\}/g, ()=>M(it,t("SCENARIO")));
   } else {
     /* Plain "z", not "z(e)": with no intent the preposition cannot resolve, and the honest
        placeholder cost more than it saved - three characters to delete versus one to add,
@@ -371,7 +371,7 @@ function fill(s,m,mark,inL,X){
     /* Empty for the clipboard, exactly as before - a macro copied with no intent picked is
        unchanged by this. On screen the hole is named instead, with the label the box itself
        carries, so the agent reads "INTENCJA" rather than a gap between two commas. */
-    s=s.replace(/\{INTENT\}/g, mark?MISS(t("INTENT")):"");
+    s=s.replace(/\{INTENT\}/g, mark?MISS(t("SCENARIO")):"");
   }
   return s;
 }

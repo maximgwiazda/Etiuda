@@ -3057,10 +3057,10 @@ function keepSharedCard(opened, catalogId) {
   let card = null;
   try { card = JSON.parse(opened.card); } catch { card = null; }
   if (!/^k-[0-9a-f]{16}$/.test(sender) || !card || typeof card !== "object" || Array.isArray(card) || typeof card.id !== "string" || !card.id) {
-    return no("card: this is not a card this desk can keep");
+    return no("reply: this is not a reply this desk can keep");
   }
   const me = branchIdentity(false);
-  if (!me) return no("card: this desk has no key of its own to sign with yet");
+  if (!me) return no("reply: this desk has no key of its own to sign with yet");
   const id = me.id + "-" + crypto.createHash("sha256").update(String(catalogId || "")).digest("hex").slice(0, 8);
   const held = ownFilesWithId(path.join(catalogFolder(), "desks", me.id), id).filter(e => e.doc && branchGenuine(e.doc))
     .sort((a, b) => (+b.doc.rev || 0) - (+a.doc.rev || 0))[0] || null;
@@ -3080,21 +3080,21 @@ function keepSharedCard(opened, catalogId) {
       if (edition.private !== undefined) doc.private = edition.private;
     }
   }
-  if (!doc) return no("card: this desk holds no catalog of its own for that one, so there is nowhere to keep the card"); /* plant:keep-unheld */
-  if (!Array.isArray(doc.cards)) return no("card: that catalog's file has no list of cards");
+  if (!doc) return no("reply: this desk holds no catalog of its own for that one, so there is nowhere to keep the reply"); /* plant:keep-unheld */
+  if (!Array.isArray(doc.cards)) return no("reply: that catalog's file has no list of replies");
   const gate = branchGate(doc);
-  if (gate.none) return no("card: that catalog is private on this desk, so a shared card is not kept in it"); /* plant:keep-private */
-  if (gate.hold) return no("card: this desk cannot write that catalog's file just now");
-  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "card: this card is already kept in that catalog" }; /* plant:keep-twice */
+  if (gate.none) return no("reply: that catalog is private on this desk, so a shared reply is not kept in it"); /* plant:keep-private */
+  if (gate.hold) return no("reply: this desk cannot write that catalog's file just now");
+  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
   /* The file must still read clean, and the format has no card without a shelf, so a card whose shelf or request tags this catalog
      lacks, or with no words in the primary language, is refused rather than written (catalog-v2 v2Problems says each of these). */
   const tagKind = {};
   (Array.isArray(doc.tags) ? doc.tags : []).forEach(t => { if (t && typeof t.id === "string") tagKind[t.id] = t.kind; });
   const primary = (Array.isArray(doc.langs) && doc.langs[0] && String(doc.langs[0].code || "")) || "en";
   const words = f => !!card[f] && typeof card[f] === "object" && typeof card[f][primary] === "string" && !!card[f][primary].trim();
-  if (tagKind[card.shelf] !== "shelf") return no("card: its shelf is not one this catalog has, so it has nowhere to sit"); /* plant:keep-shelf */
-  if ((Array.isArray(card.requests) ? card.requests : []).some(r => tagKind[r] !== "request")) return no("card: it names a request this catalog does not have");
-  if (!words("title") || !words("body")) return no("card: it has no words in this catalog's first language");
+  if (tagKind[card.shelf] !== "shelf") return no("reply: its category is not one this catalog has, so it has nowhere to sit"); /* plant:keep-shelf */
+  if ((Array.isArray(card.requests) ? card.requests : []).some(r => tagKind[r] !== "request")) return no("reply: it names a scenario this catalog does not have");
+  if (!words("title") || !words("body")) return no("reply: it has no words in this catalog's first language");
   const taken = new Set(doc.cards.map(c => (c ? c.id : "")));
   let local = card.id;
   for (let n = 2; taken.has(local); n++) local = card.id + "-" + n;

@@ -464,7 +464,7 @@ check("L3 an editor opened from the Library is a pop-up over the tab, and closin
   if (STAB.screenOn !== "library") MG.openManage();
   const before = host().querySelector(".lib-list");
   const add = host().querySelector("#mgAddIntent");
-  if (!add) return "no New intent in the Library";
+  if (!add) return "no New scenario in the Library";
   add.click();
   const over = !modal().hidden && !!$("#ieCancel") && STAB.screenOn === "library" && !!host().querySelector("#mgCatList");
   $("#ieCancel").click();
@@ -779,7 +779,7 @@ await checkAsync("L16 every Library page holds its content when reached from ano
     catmac: d => d.querySelectorAll(".mg-cat").length >= 2,
     intents: d => d.querySelectorAll(".manage-row.mg-int").length === 2,
     who: d => /Concierge[\s\S]*Porter/.test(d.textContent),
-    data: d => /3\scards[\s\S]*2\sintents/.test((d.querySelector("#mgCatList .ec-row.is-loaded") || {}).textContent || ""),
+    data: d => /3\sreplies[\s\S]*2\sscenarios/.test((d.querySelector("#mgCatList .ec-row.is-loaded") || {}).textContent || ""),
   };
   const seen = [];
   let all = true;
@@ -798,8 +798,8 @@ await checkAsync("L16 every Library page holds its content when reached from ano
   return all || seen.join(" ");
 });
 
-/* Finding 5: Categories & cards */
-await checkAsync("L16b the Library list says 'Categories & cards'", async () => {
+/* Finding 5: Categories & replies */
+await checkAsync("L16b the Library list says 'Categories & replies'", async () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
   await settle();
@@ -807,7 +807,7 @@ await checkAsync("L16b the Library list says 'Categories & cards'", async () => 
   if (!b) return "no catmac section in the nav";
   const nameEl = b.querySelector(".sx-sec-name");
   const text = (nameEl ? nameEl.textContent : b.textContent).trim();
-  return text === "Categories & cards" || "read " + JSON.stringify(text);
+  return text === "Categories & replies" || "read " + JSON.stringify(text);
 });
 
 /* THE FOOTER GOES: no Close and no bar under the list; Load catalog file, Join a team,
@@ -926,19 +926,19 @@ const CLEAR_WORDS = {
   en: {
     on: { label: "Clear content changes", hint: "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.",
       title: "Clear content changes?",
-      first: "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
+      first: "Every change made to the content is removed from all your computers that sync: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
       last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored.",
       toast: "Content changes cleared", bring: "Bring back content changes",
       bringHint: "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." },
     ledger: { label: "Clear content changes", hint: "Removes your changes to the content here now, and from your other computers when sync is turned on again.",
       title: "Clear content changes?",
-      first: "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
+      first: "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
       last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored.",
       toast: "Content changes cleared", bring: "Bring back content changes",
       bringHint: "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered." },
     off: { label: "Clear local changes", hint: "Removes every change made to the content on this computer, so the catalog reads as delivered.",
       title: "Clear local changes?",
-      first: "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.",
+      first: "Every change made to the content on this computer is removed: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. The catalog returns to its delivered state.",
       last: "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.",
       toast: "Local changes cleared", bring: "Bring back local changes",
       bringHint: "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered." },
@@ -946,19 +946,19 @@ const CLEAR_WORDS = {
   pl: {
     on: { label: "Wyczyść zmiany treści", hint: "Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
       title: "Wyczyścić zmiany treści?",
-      first: "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+      first: "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
       last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
       toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
       bringHint: "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono." },
     ledger: { label: "Wyczyść zmiany treści", hint: "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
       title: "Wyczyścić zmiany treści?",
-      first: "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+      first: "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
       last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
       toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
       bringHint: "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono." },
     off: { label: "Wyczyść zmiany lokalne", hint: "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
       title: "Wyczyścić zmiany lokalne?",
-      first: "Zostaną usunięte wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Katalog wróci do stanu, w jakim go dostarczono.",
+      first: "Zostaną usunięte wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Katalog wróci do stanu, w jakim go dostarczono.",
       last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają bez zmian. Cofnij przywraca zmiany do zamknięcia Etiudy. Po ponownym uruchomieniu nie można ich już przywrócić.",
       toast: "Wyczyszczono zmiany lokalne", bring: "Przywróć zmiany lokalne",
       bringHint: "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony." },
@@ -1200,7 +1200,7 @@ await checkAsync("L20 a card titled Settings keeps that title through an interfa
       chipTip,
     };
     if (before.lab !== "Settings" || before.chip !== "Settings" || before.cat !== "Library"
-      || before.menu !== "Settings" || before.heading !== "Library" || before.chipTip !== "Opens this card's editor") {
+      || before.menu !== "Settings" || before.heading !== "Library" || before.chipTip !== "Opens this reply's editor") {
       return "before the switch: " + JSON.stringify(before);
     }
     RP.setUiLang("pl");
@@ -1220,7 +1220,7 @@ await checkAsync("L20 a card titled Settings keeps that title through an interfa
     };
     const uiSettings = UL.t("Settings");
     const uiLibrary = UL.t("Library");
-    const uiTip = UL.t("Opens this card's editor");
+    const uiTip = UL.t("Opens this reply's editor");
     const page = host().querySelector(".lib-list");
     const all = page ? [page, ...page.querySelectorAll("*")] : [];
     const skipped = all.filter(el => el.closest("[data-i18n-skip]")).length;
@@ -1235,7 +1235,7 @@ await checkAsync("L20 a card titled Settings keeps that title through an interfa
     const catKept = got.cat === "Library";
     const uiMoved = got.menu === uiSettings && uiSettings !== "Settings"
       && got.heading === uiLibrary && uiLibrary !== "Library"
-      && got.chipTip === uiTip && uiTip !== "Opens this card's editor";
+      && got.chipTip === uiTip && uiTip !== "Opens this reply's editor";
     return titlesKept && catKept && uiMoved && walkKept || JSON.stringify({ got, uiSettings, uiLibrary, uiTip, visited, all: all.length, skipped, inner });
   } finally {
     try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
@@ -1651,7 +1651,7 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
 
 /* The rail as the desk drew it: each button's section, read from its name by the string table's own word for each section,
    whether it is greyed and inaccessible, and which one is the page. */
-const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & cards", intents: "Intents", who: "ROLE suggestions" };
+const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & replies", intents: "Scenarios", who: "ROLE suggestions" };
 async function libRail() {
   const UL = await import(MOD("ui-lang.js"));
   const byName = new Map(Object.entries(LIB_SECS).map(([k, w]) => [UL.t(w), k]));
@@ -1763,7 +1763,7 @@ check("L30 an editor opened from the Library and closed in a conversation leaves
     return { rested, inConv, back, closed: modal().hidden, screenOn: STAB.screenOn, convOn: convOn(),
       libraryKept: STAB.screens.includes("library") && libraryStrip().length === 1 };
   };
-  const intent = () => { const b = host().querySelector("#mgAddIntent"); if (!b) return "no New intent"; b.click(); return !!$("#ieCancel"); };
+  const intent = () => { const b = host().querySelector("#mgAddIntent"); if (!b) return "no New scenario"; b.click(); return !!$("#ieCancel"); };
   const card = () => { CE.openCardEditor(null, "", true); return !!$("#meCancel"); };
   const legs = {
     cancel: run(intent, () => $("#ieCancel").click()),

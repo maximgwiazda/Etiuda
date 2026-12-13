@@ -164,7 +164,7 @@ function intentPickHtml(selectedIds, preferCat){
       '<span class="ip-body"><span class="ip-t">'+esc(label)+'</span>'+
       '<span class="ip-cat">'+esc(cats)+'</span></span></label>';
   }).join("");
-  return rows || '<div class="manage-empty">'+esc(t("No intents available."))+'</div>';
+  return rows || '<div class="manage-empty">'+esc(t("No scenarios available."))+'</div>';
 }
 function readMeIntentIds(root){
   const box=edScopeEl(root, "meIntents");
@@ -186,7 +186,7 @@ function syncMeIntentPick(root){
      less than counting all five. Falls back to the count if a link outlives its intent. */
   const sum=edScopeEl(root, "meIntentSum");
   if(sum){
-    const count=counted(ids.length,"{N} intent","{N} intents");
+    const count=counted(ids.length,"{N} scenario","{N} scenarios");
     let txt=t("none");
     if(ids.length){
       const named=ids.length<=2
@@ -233,7 +233,7 @@ function meLangPanel(m,l,i){
       +'<input id="'+id("t")+'" value="'+v("t")+'"'
       +' autocomplete="off" placeholder="'+esc(t("a short name you will recognise"))+'">'
       +'<p class="me-stamp-note" data-i18n-skip hidden></p></div>'
-    +'<div class="mf"><label>'+esc(t("Reply"))+'</label>'
+    +'<div class="mf"><label>'+esc(t("Text"))+'</label>'
     +'<div class="me-macro"><textarea id="'+id("body")+'" spellcheck="true"'
       +' placeholder="'+esc(t("the text the customer receives"))+'">'+v("body")+'</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>'
     +'<div class="mf"><label>Note</label>'
@@ -288,7 +288,7 @@ function meLangSummary(m){
 function meAdvSummary(m){
   const on=[];
   if(m&&m.alt) on.push(t(m.seq?"steps":"alt"));
-  if(m&&m.allIntents) on.push(t("every intent"));
+  if(m&&m.allIntents) on.push(t("every scenario"));
   if(m&&m.intentTop) on.push(t("top"));
   /* The pin is a toggle like the rest and was the only one leaving no trace. It carries a
      VALUE, so the summary names the language rather than just reporting that one is set. */
@@ -318,7 +318,7 @@ function syncAddFab(){
   if(ask && b.dataset.nudged!==one){ b.classList.remove("nudge"); void b.offsetWidth; }
   b.classList.toggle("nudge", ask);
   if(ask) b.dataset.nudged=one; else delete b.dataset.nudged;
-  b.title=one ? t("Create a card in {CAT}").replace("{CAT}",CATS[one]) : t("Create a card");
+  b.title=one ? t("Create a reply in {CAT}").replace("{CAT}",CATS[one]) : t("Create a reply");
   b.setAttribute("aria-label", b.title);
   b.onclick=()=>openCardEditor(null, one, inLib);
 }
@@ -351,7 +351,7 @@ function openCardEditor(id, presetCat, fromManage){
        its first line, so setting one beforehand is overwritten by the absence of one
        here - which is how Escape came to close outright where Cancel went back. */
     back: backToManage?doneCardEditor:null,
-    title: isNew?"New card":"Edit card",
+    title: isNew?"New reply":"Edit reply",
     place: "card",
     entry: savedId,
     /* What another editor saved shows here: the category chips and the linked intents, the picks kept. */
@@ -402,7 +402,7 @@ function openCardEditor(id, presetCat, fromManage){
       sumId:"meCatSum", sumSkip:true,
       body:
       '<div class="cat-pick pick-one" id="meCatPick">'+cardCatPickHtml(m.c)+'</div>'})+
-    mfSec({key:"intents", label:"Linked intents",
+    mfSec({key:"intents", label:"Linked scenarios",
       sum:"", sumId:"meIntentSum",
       body:'<div class="intent-pick" id="meIntents">'+intentPickHtml(linked, m.c)+'</div>'})+
 
@@ -418,7 +418,7 @@ function openCardEditor(id, presetCat, fromManage){
         const rows=[];
         /* And the green tag as a card wears it, so a flag about intents names the mark rather
            than a word for it. Its own title glosses the abbreviation. */
-        const intTag='<span class="cbadge hit" title="'+esc(t("Linked to the selected intent"))+'">'+esc(t("Linked"))+'</span>';
+        const intTag='<span class="cbadge hit" title="'+esc(t("Linked to the selected scenario"))+'">'+esc(t("Linked"))+'</span>';
         const box=(id,on,dis,tip,label)=>rows.push('<label title="'+esc(t(tip))+'">'
           +'<input type="checkbox" id="'+id+'"'+(on?" checked":"")+(dis?" disabled":"")+'> '
           +esc(t(label)).split("{INT}").join(intTag)+'</label>');
@@ -427,11 +427,11 @@ function openCardEditor(id, presetCat, fromManage){
         box("meSeq",m.seq,!m.alt,"Numbers the alternatives as ordered steps.",
             "Steps, in order (STEP badges)");
         box("meAllIntents",m.allIntents,false,
-            "Rings green under every intent - for text that always applies, like an opener.",
-            "Wears {INT} under every intent");
+            "Rings green under every scenario - for text that always applies, like an opener.",
+            "Wears {INT} under every scenario");
         box("meIntentTop",m.intentTop,false,
-            "Sorts above the other linked cards when an intent is picked.",
-            "First among the cards marked {INT}");
+            "Sorts above the other linked replies when a scenario is picked.",
+            "First among the replies marked {INT}");
         /* THE LANGUAGE PIN. Off by default, and off means "follow the EN/PL toggle", which is
            what every card did before this existed. On, the card shows that version and resolves
            every token in it whatever the toggle says - which is what an internal comment wants,
@@ -439,7 +439,7 @@ function openCardEditor(id, presetCat, fromManage){
            rather than disappearing: a control that vanishes leaves no clue the setting exists. */
         const pinned=(CONTENT_LANGS.indexOf(m.lockLang)>-1) ? m.lockLang : "";
         const pin='<div class="mf-pin'+(pinned?"":" off")+'" id="meLockRow">'
-          +'<label title="'+esc(t("The card keeps this language whatever the EN|PL toggle says, tokens included"))+'">'
+          +'<label title="'+esc(t("The reply keeps this language whatever the EN|PL toggle says, tokens included"))+'">'
           +'<input type="checkbox" id="meLockLang"'+(pinned?" checked":"")+'> '
           +esc(t("Always one language"))+'</label>'
           +'<div class="seg mf-pin-seg" id="meLockSeg" data-n="'+CONTENT_LANGS.length+'">'
@@ -457,11 +457,11 @@ function openCardEditor(id, presetCat, fromManage){
          button whose absence must not move the others - .mf-left holds the pair. */
       '<span class="mf-left">'+
         (isNew ? "" : '<button type="button" class="btn danger mf-del" id="meDelete" '+
-          'title="Delete this card">Delete</button>')+
+          'title="Delete this reply">Delete</button>')+
         '<button type="button" class="btn mf-reset" id="meReset">Reset</button>'+
       '</span>'+
       '<button type="button" class="btn" id="meCancel" title="Close without saving any change">Cancel</button>'+
-      '<button type="button" class="btn primary" id="meSave" title="Save this card on this computer">Save</button>'
+      '<button type="button" class="btn primary" id="meSave" title="Save this reply on this computer">Save</button>'
   });
   $("#meCancel").onclick=doneCardEditor;
   function syncMeSeqEnabled(){
@@ -587,7 +587,7 @@ function openCardEditor(id, presetCat, fromManage){
       mark:()=>markMissing($("#"+meFieldId(field,primary))),
       land:()=>meFocusField(field,primary)});
     if(!t) need.push(fld("t","Title is required"));
-    if(!text[cardFieldKey("body",primary)]) need.push(fld("body","Reply text is required"));
+    if(!text[cardFieldKey("body",primary)]) need.push(fld("body","Text is required"));
     if(!c||!CATS[c]) need.push({msg:"Pick a category",
       mark:()=>markMissing($("#meCatPick"),"click"), land:meFocusCat});
     if(edReportMissing(need)) return;
@@ -629,7 +629,7 @@ function openCardEditor(id, presetCat, fromManage){
     const reopen=isNew ? edReopenHere() : null;   // bound to this window now, since another may come forward before paint
     afterPaint(()=>{
       savePack([savedId]); rebuildCards();
-      toast(isNew?"Card added":"Card saved");
+      toast(isNew?"Reply added":"Reply saved");
       if(reopen) reopen(()=>openCardEditor(savedId,null,fromManage));
       else refreshDialogChrome();   // the title may have changed, and Reset may have woken
     });

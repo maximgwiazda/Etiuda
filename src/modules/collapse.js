@@ -52,7 +52,7 @@ function collapseCtrlHtml(key,count){
   const shut=isCollapsed(key);
   return '<span class="sep-n">'+count+'</span>'
     +'<button type="button" class="sep-fold'+(shut?" shut":"")+'" data-fold-key="'+esc(key)+'"'
-    +' title="'+esc(t(shut?"Show these cards":"Fold this group away"))+'"'
+    +' title="'+esc(t(shut?"Show these replies":"Fold this group away"))+'"'
     +' aria-expanded="'+(shut?"false":"true")+'">'+ICON_CHEVRON_R+'</button>';
 }
 

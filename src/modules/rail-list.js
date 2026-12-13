@@ -452,8 +452,8 @@ function drawIntentRailCore(){
   if(!intentCount()){
     // The English recorded beside it, so the language sweep translates from that, not from Polish.
     if(!box.querySelector(".rail-empty"))
-      box.innerHTML='<p class="rail-empty" data-i18n-text="Intents arrive with a catalog.">'
-        +esc(t("Intents arrive with a catalog."))+'</p>';
+      box.innerHTML='<p class="rail-empty" data-i18n-text="Scenarios arrive with a catalog.">'
+        +esc(t("Scenarios arrive with a catalog."))+'</p>';
     // No stack, so no lane or shelf: what a catalog put down in place measured goes with it.
     box.style.removeProperty("--rail-sb"); box.style.removeProperty("--rail-shelf");
     if(!box.getAttribute("style")) box.removeAttribute("style");
@@ -494,10 +494,10 @@ function drawIntentRailCore(){
        aria-hidden: inside the row button they cannot be controls to a screen reader, and their
        labels would be read into the row's name. Library holds the same acts as real buttons. */
     const btn = r.hidden
-      ? '<span class="rail-fav rail-unhide" aria-hidden="true" data-show-intent="'+esc(r.id)+'" title="'+esc(t("Show this intent again"))+'" aria-label="'+esc(t("Show this intent again"))+'">'+ICON_EYE_SHUT+'</span>'
+      ? '<span class="rail-fav rail-unhide" aria-hidden="true" data-show-intent="'+esc(r.id)+'" title="'+esc(t("Show this scenario again"))+'" aria-label="'+esc(t("Show this scenario again"))+'">'+ICON_EYE_SHUT+'</span>'
       : '<span class="rail-fav'+(r.fav?" on":"")+'" aria-hidden="true" data-fav-intent="'+esc(r.id)+'" title="'+esc(favTip)+' · '+esc(t("hold Ctrl to edit, Shift to hide"))+'" aria-label="'+esc(favTip)+'" aria-pressed="'+(r.fav?"true":"false")+'">'+(r.fav?ICON_STAR_ON:ICON_STAR_OFF)+'</span>'
-        +'<span class="rail-fav rail-edit" aria-hidden="true" data-edit-intent="'+esc(r.id)+'" title="'+esc(t("Edit this intent"))+'" aria-label="'+esc(t("Edit this intent"))+'">'+ICON_EDIT+'</span>'
-        +'<span class="rail-fav rail-hide" aria-hidden="true" data-hide-intent="'+esc(r.id)+'" title="'+esc(t("Hide this intent: it greys out and drops to the bottom"))+'" aria-label="'+esc(t("Hide this intent"))+'">'+ICON_EYE_OPEN+'</span>';
+        +'<span class="rail-fav rail-edit" aria-hidden="true" data-edit-intent="'+esc(r.id)+'" title="'+esc(t("Edit this scenario"))+'" aria-label="'+esc(t("Edit this scenario"))+'">'+ICON_EDIT+'</span>'
+        +'<span class="rail-fav rail-hide" aria-hidden="true" data-hide-intent="'+esc(r.id)+'" title="'+esc(t("Hide this scenario: it greys out and drops to the bottom"))+'" aria-label="'+esc(t("Hide this scenario"))+'">'+ICON_EYE_OPEN+'</span>';
     /* data-i18n-skip: the clause is the catalog's words. The badge inside is the engine's, so it
        is translated here rather than left for a sweep that will not enter. */
     b.innerHTML=catMarkHtml(r.cat)
@@ -541,8 +541,8 @@ function drawIntentRailCore(){
   add.type="button";
   add.className="rail-add";
   add.id="railAddIntent";
-  add.innerHTML='<span class="ra-plus">+</span><span>'+esc(t("Add an intent"))+'</span>';
-  add.title=t("Create a custom intent");
+  add.innerHTML='<span class="ra-plus">+</span><span>'+esc(t("Add a scenario"))+'</span>';
+  add.title=t("Create a custom scenario");
   add.onclick=()=>hooks.openIntentEditor(null);
   box.appendChild(add);
   box.scrollTop=keepScroll;
@@ -734,7 +734,7 @@ function wireRailPointer(){
       const si=+btn.dataset.si;
       if(e.ctrlKey||e.metaKey || intentIdxs.indexOf(si)>-1) hooks.pickIntent(si,true);
       else hooks.pickIntent(si,false);
-      toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared"));
+      toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen"));
       activeHeard("intents");
     });
     // double-click the title to restore original intent order (favs still pin on top)
@@ -747,7 +747,7 @@ function wireRailPointer(){
         hooks.syncIntentOrder();
       });
       drawIntentRail();
-      toast("Intent order reset");
+      toast("Scenario order reset");
     };
   }
   addEventListener("pointermove",e=>{
