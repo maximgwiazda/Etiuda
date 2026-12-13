@@ -2763,7 +2763,9 @@ CASES.saidCleared = async (s, swap) => {
   const w = loadWire(st, swap);
   const before = w.said();
   const r = await w.signinRenewNow();
-  return before === "signin-unreached" && r === "renewed" && w.said() === "";
+  const ok = before === "signin-unreached" && r === "renewed" && w.said() === "";
+  if (!ok) console.log("  ds19d saw " + JSON.stringify({ before, r, after: w.said(), asked: st.asked, posted: st.posted }));
+  return ok;
 };
 /* ---- no refresh token or an unopened sub asks for sign-in again (ds20): Google asks offline, and Check now / daily renewal
    set ask: true with the copywriter's words instead of doing nothing or failing as signin-unbound ---- */
