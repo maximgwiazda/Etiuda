@@ -6693,8 +6693,8 @@ async function main() {
        A seat certificate's further fields, signed after the marks as name=canonical JSON (certBytes), moved it: a certificate with none
        keeps the bytes it had, so the service, the desks and this relay meet in any deploy order.
        The person's mark in place of their seat code moved it: the store grant's, store certificate's and store-end notice's fields, and
-       the seat certificate's fields and bytes, which take the code's shape only as issued before CODE_SHAPE_ISSUED_BEFORE. */
-    const WIRE_SHA = "bf3ffa4f708d2c9fe7c78c688e52825f6f514ff32e89eb77a65c5dec3667f85b";
+       the seat certificate's fields and bytes. */
+    const WIRE_SHA = "d993d648ff3f3eb852411412af5a81fdc23b96a84d3042cc64c4154b49a671da";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

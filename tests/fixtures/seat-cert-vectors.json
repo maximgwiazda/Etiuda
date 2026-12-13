@@ -1,8 +1,8 @@
 {
  "what": "seat certificate vectors: the text each signature covers and the verdict each checker owes; written by tools/seat-cert-vectors.mjs in Studio",
- "root": "7f9a2c9758a353811d91c31514a7580c8e46d7c0c2ef9cc24839d0ffb8dd7d80",
+ "root": "add1cb3b669996284a9a703b615381c42af296b2b7cad65a0b00523b79934ebb",
  "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
- "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+ "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
  "now": 1796119200000,
  "vectors": [
   {
@@ -11,7 +11,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -20,8 +20,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -31,17 +31,17 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "5b02c28c7b369ade477d6f1ec4cdf803ab4ae08b13d449b41b02afdc90e3bbb99c042187e0b2a8e8b55a09bc83678dfcca416a8e30eaac0de5054a72f868cc0f"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "f3656813b7e4b5c603eaf62ae6b08c7d10ea6200f5991db4e212023c9fbf9cf1440191388ab453b8fd922f01846b2f09e723f5bc30d0c20e7f6fb580e72d5c02"
     }
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
    "verdict": {
     "studioDesk": "ok",
     "studioOwn": "ok",
@@ -55,7 +55,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -64,8 +64,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -75,18 +75,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "9198930aeabe13cecd503cc401333ec7e4a36a669ff5593fba2c609e5f6c69ef9f96727a247480d74a41c9398f916f4fd2be6e16a8c8477b05328895c1575f03"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "061b8a785d0cca65301097e478316fcab5f89d9097cab2a24c7ff9c6bf3609e4bf494bd2511808f60671181a92fd558220384cdefcd9cd1da7e2af532b4b840d"
     },
     "pooled": true
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1796158800000\nstudio-efbbc93f58bcb5f5\npooled",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1796158800000\nstudio-efbbc93f58bcb5f5\npooled",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1796158800000\nstudio-1a4f47b2edd66bfd\npooled",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1796158800000\nstudio-1a4f47b2edd66bfd\npooled",
    "verdict": {
     "studioDesk": "ok",
     "studioOwn": "ok",
@@ -100,7 +100,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -109,8 +109,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -120,18 +120,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "1e939eb5486cd827622ebd414509345bfd572b251c01b1ba1adf0f9cee448f415dcb2f94f46afee420dc6cfe3401f1a2244c6d29e5c5ddc99579f0a6a7807805"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "73a347d6a16c052043d44d66dffb4d5eecf80996898254eb3f3e827ae3dd2ee7e37455e3b2c92687b85958bad72c2410ed02f7b498fb432e1fd149ebe48e5e04"
     },
     "deskOnly": true
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\ndesk-only",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\ndesk-only",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\ndesk-only",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\ndesk-only",
    "verdict": {
     "studioDesk": "ok",
     "studioOwn": "ok",
@@ -145,7 +145,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -154,8 +154,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -165,18 +165,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "60dd2f5e5619d7bf8d84237112110c6f2cf8ce1cdf1f041c6e0add42243b525a35f9ad67497c452a56c06955625fb897ddad67c84348af9f6c5f49f72568c509"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "016ed9323f6626e72f7900f775275f9851e608124076cd59c5b2521237cd07ff54be96dc1953ab895b0e702c42d41cbef862a8a3d6c1ac59d35b5a23401c5702"
     },
     "member": true
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmember",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmember",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmember",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmember",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "shape",
@@ -190,7 +190,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -199,8 +199,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -210,18 +210,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "c667590ba4ad6ba2aca4e8e726472b6caa8eb23fe4c4b0b4dc252430b5680c3dc2490a7953f2f6bf42c4c921b573ca2519629a4e1ec636bf66b740504ac96a03"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "080a6ff04a17129d39183e12e3e9cd1b03fe7a2dd6642b02e04cc0d1419a8183a243edf5c1b005ccdf4ba15c40ce0c7f13e3f73e4e2c6e9d78660bd6f1bee502"
     },
     "lead": true
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlead",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlead",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlead",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlead",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "ok",
@@ -235,7 +235,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -244,8 +244,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -255,13 +255,13 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "efbfe8d00f27579ed6fa75f5e867d30347c080285acf8d2f5c3fc51b52d9563953cf8f2efe2801d82d127c43d57f074bee50773bb6f73b4aeb6dfd815c82510e"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "b7770182c109de4e9d7f8b7ee38f4ed217b66da3fa5386a3ffbd6bb8ca745bce62a9b6eb5d7ad0f225acf40397624d2eab19d951087c1bbd0c05f2c8ef2c9e05"
     },
     "region": "eu-west",
     "limits": {
@@ -272,8 +272,8 @@
      ]
     }
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
    "verdict": {
     "studioDesk": "ok",
     "studioOwn": "ok",
@@ -287,7 +287,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -296,8 +296,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -307,13 +307,13 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "d1f04a1665eb5e6353fef1c1a4092020b012c00648f0672d08c4823ff7b2546e1b1cc390b64406478f178321d95a5556fa6066889393f74a9a3dcb907725910d"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "f5109c8b4f2e2129dc1a2ebb23750e66b50fe90c2d3aac441593ee74a105ce5cfe775334d6b5caa62cf649b82220293d4bcc1bfa25033182b5f29feb8010a102"
     },
     "lead": true,
     "region": "eu-west",
@@ -325,8 +325,8 @@
      ]
     }
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlead\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlead\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlead\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlead\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "ok",
@@ -340,7 +340,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -349,8 +349,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -360,13 +360,13 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "efbfe8d00f27579ed6fa75f5e867d30347c080285acf8d2f5c3fc51b52d9563953cf8f2efe2801d82d127c43d57f074bee50773bb6f73b4aeb6dfd815c82510e"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "b7770182c109de4e9d7f8b7ee38f4ed217b66da3fa5386a3ffbd6bb8ca745bce62a9b6eb5d7ad0f225acf40397624d2eab19d951087c1bbd0c05f2c8ef2c9e05"
     },
     "region": "us-east",
     "limits": {
@@ -377,8 +377,8 @@
      ]
     }
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"us-east\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"us-east\"",
    "verdict": {
     "studioDesk": "sig",
     "studioOwn": "sig",
@@ -392,7 +392,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -401,8 +401,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -412,18 +412,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "5b02c28c7b369ade477d6f1ec4cdf803ab4ae08b13d449b41b02afdc90e3bbb99c042187e0b2a8e8b55a09bc83678dfcca416a8e30eaac0de5054a72f868cc0f"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "f3656813b7e4b5c603eaf62ae6b08c7d10ea6200f5991db4e212023c9fbf9cf1440191388ab453b8fd922f01846b2f09e723f5bc30d0c20e7f6fb580e72d5c02"
     },
     "region": "eu-west"
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nregion=\"eu-west\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nregion=\"eu-west\"",
    "verdict": {
     "studioDesk": "sig",
     "studioOwn": "sig",
@@ -437,7 +437,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -446,8 +446,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -457,21 +457,21 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "9eb85c4ccac48b62a987adfbee55b6f2bb681cb5d0e3edd5970df2824bcf93e452ce2525b7ced6a210ab09a28356d4139efea9afa9aaf4c97345002a35102801"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "6d5ad8c2e655d4adb5df8a0f18e5c1d518f99180eaaba274ae10f1618a18817af00a8d133176ec9b1e130081a4a6780b3f0fed8778ca5bba496924eead4c410c"
     },
     "region": "eu-west",
     "must": [
      "region"
     ]
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=[\"region\"]\nregion=\"eu-west\"",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=[\"region\"]\nregion=\"eu-west\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=[\"region\"]\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=[\"region\"]\nregion=\"eu-west\"",
    "verdict": {
     "studioDesk": "must",
     "studioOwn": "must",
@@ -485,7 +485,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -494,8 +494,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -505,18 +505,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "9eb85c4ccac48b62a987adfbee55b6f2bb681cb5d0e3edd5970df2824bcf93e452ce2525b7ced6a210ab09a28356d4139efea9afa9aaf4c97345002a35102801"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "6d5ad8c2e655d4adb5df8a0f18e5c1d518f99180eaaba274ae10f1618a18817af00a8d133176ec9b1e130081a4a6780b3f0fed8778ca5bba496924eead4c410c"
     },
     "region": "eu-west"
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=[\"region\"]\nregion=\"eu-west\"",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nregion=\"eu-west\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=[\"region\"]\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nregion=\"eu-west\"",
    "verdict": {
     "studioDesk": "sig",
     "studioOwn": "sig",
@@ -530,7 +530,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -539,8 +539,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -550,21 +550,21 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "72d448c31e3b1056f026c7835b64c464b59d1db6f45da5f7e10da42a16d40a4b8fad9768d0ac4efd358d3cf6f389c404ab5f1a3df8e9a6598365af2e1b185b03"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "a3c53ad795c2da71dc2e7e7d8373ff3d19128a7f162ef9b5ad24a7177015291e75651d9486739e0a99e2db6b2359e6edfb7425f7107407f5762c4a227c764e04"
     },
     "must": [
      "pooled",
      "until"
     ]
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=[\"pooled\",\"until\"]",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=[\"pooled\",\"until\"]",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=[\"pooled\",\"until\"]",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=[\"pooled\",\"until\"]",
    "verdict": {
     "studioDesk": "ok",
     "studioOwn": "ok",
@@ -578,7 +578,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -587,8 +587,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -598,18 +598,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "8fcf7a70990bc700c74258218b1457af88e6a32f9f77fea5dfbd3b8e96a2962ff8a36fc69e885d3f0659b5dde355acc13d807f4f4b4c226cbfc0977b4261e10b"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "e1240c806d42277fea979944a179efed5068b9df393893e63e385e45743e24afb6e88c6ddde74becc18b9a8405363fce53e442744c4e445b653db98ae447e803"
     },
     "must": "region"
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=\"region\"",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nmust=\"region\"",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=\"region\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nmust=\"region\"",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "shape",
@@ -623,7 +623,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -632,8 +632,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -643,18 +643,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "9586f2fd8d3b7d8ffe5757d136940427e961f7e6f108fba41bc7cc75edaa0f1442b4f83afb5a66ccc7c43fb4d719e0b360ab0f21e214887da05e4cff85098206"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "cc47223e48089146ff29a23d1d823ae80dba50388ef03f13cacf0b62f37f732a780bd3325c0552d33ddfa62b05fb68951085300d30bca6fa760749a40e376509"
     },
     "re-gion": 1
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nre-gion=1",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5\nre-gion=1",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nre-gion=1",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\nre-gion=1",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "shape",
@@ -668,7 +668,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -677,8 +677,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -688,17 +688,17 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "5b02c28c7b369ade477d6f1ec4cdf803ab4ae08b13d449b41b02afdc90e3bbb99c042187e0b2a8e8b55a09bc83678dfcca416a8e30eaac0de5054a72f868cc0f"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "f3656813b7e4b5c603eaf62ae6b08c7d10ea6200f5991db4e212023c9fbf9cf1440191388ab453b8fd922f01846b2f09e723f5bc30d0c20e7f6fb580e72d5c02"
     }
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
    "verdict": {
     "studioDesk": "sig",
     "studioOwn": "sig",
@@ -707,12 +707,12 @@
    }
   },
   {
-   "name": "the person's code in the mark's place, issued before the day",
+   "name": "the person's code in the mark's place",
    "cert": {
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "issued": 1796115600000,
     "until": 1797843600000,
@@ -720,8 +720,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -731,63 +731,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "b5fee79b97da43dd011422d9138bcf4eb595144f7b0c417bdd0ae7821015ff21bd1add8af5405548774534cd92b038193b086443b24c0be4ac56b66841b92603"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "9a21c83277915a3d6adc38f1896702ff3df9d48ad22426f516ccc29ba8193ec356f4bc8b748b21beeb95cba0ad8967102eee9b9f7a4a2cc1fbddeda40e664b0a"
     },
     "code": "ABCDEFGHJKMNPQRS"
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
-   "verdict": {
-    "studioDesk": "ok",
-    "studioOwn": "ok",
-    "desk": true,
-    "relay": null
-   }
-  },
-  {
-   "name": "the person's code beside the mark",
-   "cert": {
-    "kind": "etiuda-seat-certificate",
-    "format": 1,
-    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
-    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
-    "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
-    "issued": 1796115600000,
-    "until": 1797843600000,
-    "via": {
-     "kind": "etiuda-delegation",
-     "format": 1,
-     "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
-     },
-     "may": [
-      "licence"
-     ],
-     "from": 1790931600000,
-     "until": 1822035600000,
-     "sig": {
-      "alg": "ed25519",
-      "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
-     }
-    },
-    "sig": {
-     "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "5b02c28c7b369ade477d6f1ec4cdf803ab4ae08b13d449b41b02afdc90e3bbb99c042187e0b2a8e8b55a09bc83678dfcca416a8e30eaac0de5054a72f868cc0f"
-    },
-    "code": "ABCDEFGHJKMNPQRS"
-   },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nundefined\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\ncode=\"ABCDEFGHJKMNPQRS\"",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "shape",
@@ -796,21 +751,22 @@
    }
   },
   {
-   "name": "the person's code in the mark's place, issued on the day",
+   "name": "the person's code beside the mark",
    "cert": {
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
-    "issued": 1801440000000,
-    "until": 1803168000000,
+    "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
+    "issued": 1796115600000,
+    "until": 1797843600000,
     "via": {
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -820,18 +776,18 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "bc9257243ad59301c71b47a9a45a53a997546c05553f21546c7685d64e00fd08a850912766d7edc50856603293422a047981cc2f44745b0cc10a7ae6e260e608"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "13c0b6fb79fe768c5e73894b21109b44ee6d40991f7c61eb74681d555c2d05cda678711d7a42568af453da3ff71cac51b33537edb7fad29679f5236986471b08"
     },
     "code": "ABCDEFGHJKMNPQRS"
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1801440000000\n1803168000000\nstudio-efbbc93f58bcb5f5",
-   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1801440000000\n1803168000000\nstudio-efbbc93f58bcb5f5",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\ncode=\"ABCDEFGHJKMNPQRS\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd\ncode=\"ABCDEFGHJKMNPQRS\"",
    "verdict": {
     "studioDesk": "shape",
     "studioOwn": "shape",
@@ -845,7 +801,7 @@
     "kind": "etiuda-seat-certificate",
     "format": 1,
     "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
-    "desk": "9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797",
+    "desk": "3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e",
     "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
     "mark": "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
     "issued": 1796115600000,
@@ -854,8 +810,8 @@
      "kind": "etiuda-delegation",
      "format": 1,
      "key": {
-      "id": "studio-efbbc93f58bcb5f5",
-      "pub": "a0f9eb2209385d4dd984d9b1fb858cba72713275518ef3e7689f9908de57d63f"
+      "id": "studio-1a4f47b2edd66bfd",
+      "pub": "ceaf8235ac0970305dfea83b0be3fcbff5d424c00bc50626b4f1e95080c9766a"
      },
      "may": [
       "licence"
@@ -865,17 +821,17 @@
      "sig": {
       "alg": "ed25519",
       "keyId": "etiuda-root-test",
-      "value": "701be715531adc9bdb43055d3fc080b1e774f253b8171e77232b44d463ff3bc3332e8649e60afcdf21f9a155a2f9f9e6e08f1292a7e7c78939db20688b15d405"
+      "value": "ac43c60fc6891abced0163c80198206d0606aaa75f312f5406b7ff793d9e660ceab220ba415917863aff3ebaa805516353e5df61ed1f812c4bee11ae55600502"
      }
     },
     "sig": {
      "alg": "Ed25519",
-     "keyId": "studio-efbbc93f58bcb5f5",
-     "value": "5b02c28c7b369ade477d6f1ec4cdf803ab4ae08b13d449b41b02afdc90e3bbb99c042187e0b2a8e8b55a09bc83678dfcca416a8e30eaac0de5054a72f868cc0f"
+     "keyId": "studio-1a4f47b2edd66bfd",
+     "value": "f3656813b7e4b5c603eaf62ae6b08c7d10ea6200f5991db4e212023c9fbf9cf1440191388ab453b8fd922f01846b2f09e723f5bc30d0c20e7f6fb580e72d5c02"
     },
     "region": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
    },
-   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n9a6e14b60ed1d768c8a2f2e3e36c342eccd481f04f9b43aaab20bb1857868797\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-efbbc93f58bcb5f5",
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n3615ab2b6f8c5224f8b3a045461d5735577da33ab9eeed9e85768cf1bd19c14e\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\n6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b\n1796115600000\n1797843600000\nstudio-1a4f47b2edd66bfd",
    "bytes": null,
    "verdict": {
     "studioDesk": "shape",

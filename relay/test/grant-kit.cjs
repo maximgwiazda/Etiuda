@@ -44,9 +44,8 @@ const delegatedGrantFor = (leadPub, now, o) => grantFor(leadPub, now, Object.ass
    delegation of the test delegated key that may sign "licence". `o.pooled`, `o.deskOnly`, `o.member` (a following Studio's) and `o.lead` (a lead seat's) mark it,
    each signed as its line; `o.fields` overrides or adds fields before the signing (a mark added after it rides outside the signature);
    `o.signer` and `o.via` sign it under another service key; `o.forger` signs it with another private key; `o.person` names the person's pseudonym, random unless given.
-   It names the person by `mark` (64 hex); `o.old` makes the shape issued before the mark, naming their seat `code` in its place and
-   signed over those bytes, as a desk may still hold one. */
-const MARK = crypto.createHash("sha256").update("seat-mark\nkit").digest("hex"), OLD_CODE = "ABCDEFGHJKMNPQRS";
+   It names the person by `mark` (64 hex), the service's keyed mark of their code. */
+const MARK = crypto.createHash("sha256").update("seat-mark\nkit").digest("hex");
 function certFor(deskPub, licence, issued, span, o) {
   const opts = o || {};
   const signer = opts.signer || DELEGATE;
@@ -54,12 +53,8 @@ function certFor(deskPub, licence, issued, span, o) {
   const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence, desk: deskPub, person: opts.person || crypto.randomBytes(32).toString("hex"),
     mark: MARK, issued, until: issued + span, via }, opts.pooled ? { pooled: true } : {}, opts.deskOnly ? { deskOnly: true } : {},
     opts.member ? { member: true } : {}, opts.lead ? { lead: true } : {}, opts.fields || {});
-  if (opts.old) { delete c.mark; c.code = OLD_CODE; }
   c.sig = { alg: "Ed25519", keyId: signer.id, value: "" };
-  /* The old shape's bytes are today's layout with the code where the mark now stands. */
-  const signed = opts.old ? Object.assign({}, c, { mark: c.code, code: undefined }) : c;
-  if (opts.old) delete signed.code;
-  c.sig.value = sign(opts.forger || signer, core.certBytes(signed));
+  c.sig.value = sign(opts.forger || signer, core.certBytes(c));
   return c;
 }
 

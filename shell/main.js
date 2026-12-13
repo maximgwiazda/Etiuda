@@ -10008,10 +10008,7 @@ async function signoutAsk(io, deskKey, now) {
 /* deskOnly remains accepted in signed certificates from earlier services, but is no longer read for behaviour. */
 const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
 const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
-/* The person's `mark` (64 hex, the service's keyed hash of their code) stands where the code stood. The code's shape is still taken where
-   issued before SIGNIN_CODE_SHAPE_ISSUED_BEFORE (the relay's CODE_SHAPE_ISSUED_BEFORE), so no desk is stranded while the service moves to
-   the mark; never beside a mark. */
-const SIGNIN_CODE_SHAPE_ISSUED_BEFORE = Date.UTC(2027, 1, 1);
+/* The person is named by `mark` (64 hex, the service's keyed hash of their code), never the code; a certificate carrying `code` is refused. */
 const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);
 const SIGNIN_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const SIGNIN_CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
@@ -10051,18 +10048,17 @@ function signinCertJudged(c, deskKey) {
   const exactly = (o, names) => Object.keys(o).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(o, k));
   const day = ms => Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString().slice(0, 10) : "";
   const has = k => Object.prototype.hasOwnProperty.call(c, k);
-  const more = plainObj(c) ? Object.keys(c).filter(k => SIGNIN_CERT_FIELDS.indexOf(k) < 0 && k !== "code" && SIGNIN_CERT_MARKS.indexOf(k) < 0).sort() : [];
-  const old = plainObj(c) && !has("mark") && SIGNIN_CODE.test(String(c.code)) && Number.isSafeInteger(c.issued) && c.issued < SIGNIN_CODE_SHAPE_ISSUED_BEFORE;
+  const more = plainObj(c) ? Object.keys(c).filter(k => SIGNIN_CERT_FIELDS.indexOf(k) < 0 && SIGNIN_CERT_MARKS.indexOf(k) < 0).sort() : [];
   const must = plainObj(c) && has("must") ? c.must : [];
   if (!(plainObj(c) && signinCertWithin(c) /* plant:cert-size */
-      && SIGNIN_CERT_FIELDS.every(k => has(k) || (old && k === "mark"))
+      && SIGNIN_CERT_FIELDS.every(has)
       && (!has("pooled") || c.pooled === true) /* plant:cert-pooled-field */
       && (!has("deskOnly") || c.deskOnly === true) /* plant:cert-desk-only-field */
       && !has("member") && !has("lead")
       && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */
       && Array.isArray(must) && must.length <= 16 && must.every(k => typeof k === "string") && new Set(must).size === must.length
     && c.kind === "etiuda-seat-certificate" && c.format === 1 && /^[0-9a-f]{32}$/.test(String(c.licence))
-    && String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && (old || (/^[0-9a-f]{64}$/.test(String(c.mark)) && !has("code"))) /* plant:cert-desk */
+    && String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && /^[0-9a-f]{64}$/.test(String(c.mark)) && !has("code") /* plant:cert-desk */
     && Number.isSafeInteger(c.issued) && Number.isSafeInteger(c.until) && c.issued > 0 && c.until > c.issued
     && c.until - c.issued <= SIGNIN_CERT_SPAN_MS /* plant:cert-span */
     && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */
@@ -10082,7 +10078,7 @@ function signinCertJudged(c, deskKey) {
   if (!signinVerified(NOTE_ROOT, viaBytes, d.sig.value) /* plant:cert-root */
     && !(signinLabRoot !== "" && signinVerified(signinLabRoot, viaBytes, d.sig.value))) return false; /* plant:cert-lab-root */
   if (c.sig.keyId !== d.key.id) return false; /* plant:cert-via-key */
-  const bytes = Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, old ? c.code : c.mark, c.issued, c.until, c.sig.keyId]
+  const bytes = Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : []) /* plant:cert-pooled-line */
     .concat(c.deskOnly === true ? ["desk-only"] : []) /* plant:cert-desk-only-bytes */
     .concat(more.map(k => k + "=" + canonJson(c[k]))).map(String).join("\n"), "utf8"); /* plant:cert-more-bytes */
@@ -10405,7 +10401,7 @@ function signinAnswerBody(res, deskKey, packed) {
     const words = Object.assign(signinWordsOf(signinHoldingOf(j.seat), signinTrialsOf(j.trials)), signinAskedWords(signinAskedOf(j.asked)), signinInvitedWords(signinInvitedOf(j.invited))); /* plant:words-read */
     Object.assign(words, signinBuyOf(j)); /* plant:buy-read */
     if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === "waiting", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */
-    if (signinCertOk(j.certificate, deskKey) && (j.certificate.code === undefined || j.certificate.code === j.code)) {
+    if (signinCertOk(j.certificate, deskKey)) {
       const doors = signinDoorsOk(j.doors, packed), signed = signinDoorsSigned(doors, j.doorsSig, j.certificate); /* plant:door-signed-read */
       const computers = signinComputersOf(j.computers); /* plant:computers-answer */
       const confirmed = signinConfirmedOf(j.confirmed, j.certificate);
@@ -10545,9 +10541,8 @@ function signinViewOf(kept, o) {
   const real = o.offered, now = o.wall, preview = o.preview, busy = o.busy;
   const offered = preview ? o.shown : real;
   const signedIn = held && real.indexOf(held.provider) >= 0 ? held.provider : "";
-  /* The code handed to Buy is the held certificate's own where one is held, as the answer took it; the preload hands the page none. */
-  let code = signedIn ? held.code : "";
-  if (signedIn && held.cert && typeof held.cert.code === "string") code = held.cert.code; /* plant:view-cert-code */
+  /* The code handed to Buy is the one held (a certificate names only the mark); the preload hands the page none. */
+  const code = signedIn ? held.code : "";
   const works = signinWorksOf(kept, real, o.deskKey, o.deskNow), cert = kept && kept.cert;
   const view = { offered: offered, preview: preview, signedIn: signedIn, code: code,
     seat: !signedIn ? "" : held.cert ? (signinLapsed(held, now) ? "lapsed" : "held") : "none",

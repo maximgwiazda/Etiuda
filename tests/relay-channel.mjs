@@ -9935,7 +9935,7 @@ const xAgree = (mine, peer) => crypto.diffieHellman({ privateKey: mine.privateKe
   publicKey: crypto.createPublicKey({ key: Buffer.concat([X_SPKI, Buffer.from(String(peer), "hex")]), format: "der", type: "spki" }) });
 function certA4(deskPub, ref, now) {
   const issued = Math.max(1, now - K.HOUR);
-  const c = { kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: deskPub, person: hex(32), code: "ABCDEFGHJKMNPQRS", issued,
+  const c = { kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: deskPub, person: hex(32), mark: hex(32), issued,
     until: issued + 20 * K.DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }) };
   c.sig = { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" };
   c.sig.value = crypto.sign(null, core.certBytes(c), K.DELEGATE.privateKey).toString("hex");
