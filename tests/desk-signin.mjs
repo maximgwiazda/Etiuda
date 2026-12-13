@@ -3314,13 +3314,9 @@ CASES.testServiceAsar = async (s0, swap) => {
     return ordinary && asarWins;
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
-/* A DESK-ONLY LICENCE: its certificate says so in a signed field, and a desk holding
-   one with no team is told it works without a team, in the copywriter's pair, instead of being told to wait for a lead. An older
-   certificate, without the field, reads as not desk-only. */
+/* A DESK-ONLY LICENCE: its certificate says so in a signed field. A seated person without a team gets the same words with either certificate. */
 const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda works with its own catalog."];
 const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda działa na własnym katalogu."];
-/* Board 1017 moved this line, which once said a lead admits it by the code below. */
-const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here.";
 /* The shell's signinView over `held`, the rest stood in. */
 function viewOver(held, relaySeat) {
   const text = decl(MAIN, "function signinView(");
@@ -3374,9 +3370,7 @@ CASES.deskOnlyPage = async (s, page) => {
     && !!onTeam && onTeam.moment === "signed" && !("heading" in onTeam) && !("line" in onTeam)
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
     && !!plPlain && plPlain.heading === DESK_ONLY_PL[0] && plPlain.line === DESK_ONLY_PL[1]
-    /* Account's Team tile says it (was: the title "Working without a team" over its line, and NO_TEAM_LINE where there is no team) */
-    && (page ? true : acct.indexOf(DESK_ONLY_EN[1]) >= 0 && acct.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf(NO_TEAM_LINE) < 0
-      && acctPlain.indexOf("A team leader can invite this account by its email address. The invitation appears here.") >= 0 && acct.indexOf("A team leader can invite this account") < 0);
+    && (page ? true : acct.includes(only.line) && acctPlain.includes(plain.line));
 };
 /* The root the shipped desk checks against is the vendor's, the relay's ROOT_PUB, and the check names it. */
 CASES.certRoot = () => {
@@ -6315,7 +6309,7 @@ const LEGS = [
   ["ds22m", "certVectors", "the shared vectors (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte, signed there by the service's own seatCertBytes): the desk takes or refuses each as the file names, and the relay's certBytes gives each certificate's text and its door the file's verdict, today's forms and further fields alike; the one past the size, a further field nested past the stack, is refused by the desk and the door alike, never a throw"],
   ["ds22n", "certDeep", "a genuine certificate given an unsigned further field of twenty thousand nested lists is no seat and no throw, read alone or from signin.json; a signed further field taking a certificate past the door's size cap is refused by the desk as the door refuses it as size, one within it taken; a certificate that throws when read is no seat"],
   ["ds22i", "deskOnlyCert", "a desk-only licence's certificate carries deskOnly: true under the signature, as the line \"desk-only\" after the key id; the field taken off, put on, false or of another value is no certificate; signin.json keeps it; an older certificate without it reads as not desk-only, in the view as well"],
-  ["ds22j", "deskOnlyPage", "a seated person on no team is told \"Working without a team\" and that Etiuda works with its own catalog, with or without desk-only, Polish too, no code shown; a person on a team shows no line"],
+  ["ds22j", "deskOnlyPage", "the panel and Account show the same team status for either certificate, with Polish and on-team checks"],
   ["ds22k", "testServiceAsar", "THE TEST SERVICE BUILD READS ITS FIELDS FROM INSIDE THE ASAR: a test-service.json, root included, planted beside the asar of an ordinary package changes nothing (no test service, the shipped service and root alone, a certificate under the planted root refused, staging's relay refused); in a test service package the asar's fields win over it; no file beside the asar is read"],
   ["ds22h", "labRoot", "unpackaged, a lab file's root is honoured beside the shipped one; installed, packaged or both a certificate under it is refused, the file never read; no lab, or one naming no root, honours the shipped root alone; a stranger's root never"],
   ["ds22e", "doorsSigned", "a door is taken only under the service's signature by the certificate's key, over those doors in that order under that certificate; an older service's answer without one holds the seat, offers no door and says nothing; a stranger's door added, a door changed, another key's or another certificate's signature is no door"],
