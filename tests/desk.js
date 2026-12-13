@@ -628,6 +628,9 @@ const seats = [];
     "a relaunch opens one empty tab, as it did when the tabs were written to the profile: " + relaunched.tabs
     + " tab(s), name " + JSON.stringify(relaunched.pax) + ", search " + JSON.stringify(relaunched.intent));
   await typeTwoTabs(s.p);
+  const typedBeforeCrash = await tabsHeld(s.p);
+  check(!!typedBeforeCrash && typedBeforeCrash.tabs.length === 2,
+    "the two tabs are typed before the crash, so finding nothing after it means something: " + (typedBeforeCrash ? typedBeforeCrash.tabs.length : "none"));
   E.killTree(child.pid);
   await sleep(2000);
   stopShell(s.b);
