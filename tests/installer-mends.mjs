@@ -13,6 +13,7 @@
  *          cleared by list before the swap, and nothing else removes the copy aside whole but a plain uninstall
  *       e  a folder that holds anything and is no copy of this program is refused before anything is written, with one
  *          sentence (a placeholder for the copywriter) and exit 2
+ *       f  a copy installed before the list: a .dll, .exe or .pak beside the program is the program's, anything else the person's
  *   im4 AN ALL-USERS INSTALL STARTED ELEVATED leaves the per-user copy to its own uninstaller, run as that account at its next
  *       sign-in (HKCU RunOnce) with that account's ordinary rights only, silent and keeping data; nothing of that account's runs here
  *       a  the scheduled line, with /currentuser, the finish sentence (a placeholder), and nothing run by the elevated install
@@ -237,8 +238,40 @@ const keepsWide = nsh => {
 };
 check(keepsWide(NSH).ok, "im1b keep, a copy installed before the list: the newer copy's list stands in, resources and locales count whole,"
   + " and a person's file at the root still goes back");
-check(!keepsWide(NSH.replace("StrCmp $R6 \"wide\" etiudaWalkOurs etiudaWalkTheirs", "Goto etiudaWalkTheirs")).ok,
+check(!keepsWide(NSH.replace("StrCmp $R6 \"wide\" etiudaWalkOurs\n", "Goto etiudaWalkTheirs\n")).ok,
   "im1b control: resources not counted whole, so an older program file there moves into the new folder, reads red");
+
+/* A copy installed before the list: beside the program, a .dll, .exe or .pak the newer list does not name is the program's too and
+   stays aside (keep) or goes (drop); a person's file at the root, and a library in a folder of the person's, go back or stay. With
+   its own list an unnamed library is the person's, as any unnamed file. */
+const listless = () => {
+  const t = pair(false);
+  for (const [k, v] of [["A\\old.dll", F(4)], ["A\\OLD-TOOL.EXE", F(4)], ["A\\chrome_100_percent.pak", F(4)], ["A\\Projects\\lib.dll", F(4)], ["A\\notes.dllx", F(1)]]) t.files.set(k, v);
+  /* The newer list names a folder kit, so the walk enters the older copy's kit, where a library it does not name is the person's. */
+  t.files.set("B\\etiuda-files.ini", F(1, ini({ "Etiuda.exe": 10, "resources\\app.asar": 6, "locales\\pl.pak": 3, "collide.txt": 7, "kit\\b.dll": 4 }, ["kit", "locales", "resources"])));
+  return t;
+};
+const ownsLibraries = nsh => {
+  const r = tryOr(() => replay(nsh, "etiudaListWalk", listless(), walkVars("keep", true), [""]), null);
+  if (!r) return { ok: false };
+  const aside = ["A\\old.dll", "A\\OLD-TOOL.EXE", "A\\chrome_100_percent.pak", "A\\Uninstall Etiuda.exe"].every(p => has(r, p) && !has(r, p.replace(/^A/, "B")));
+  const back = ["B\\my-notes.txt", "B\\Projects\\lib.dll", "B\\notes.dllx", "B\\kit\\a.dll"].every(p => has(r, p));
+  const d = tryOr(() => replay(nsh, "etiudaListWalk", listless(), walkVars("drop", true), [""]), null);
+  const dropped = !!d && ["A\\old.dll", "A\\OLD-TOOL.EXE", "A\\chrome_100_percent.pak"].every(p => !has(d, p))
+    && ["A\\my-notes.txt", "A\\Projects\\lib.dll", "A\\notes.dllx", "A\\kit\\a.dll"].every(p => has(d, p));
+  const own = pair(true); own.files.set("A\\extra.dll", F(4));
+  const o = tryOr(() => replay(nsh, "etiudaListWalk", own, walkVars("keep", false), [""]), null);
+  const listed = !!o && has(o, "B\\extra.dll") && has(o, "A\\kit\\a.dll");
+  return { ok: aside && back && dropped && listed && r.stack.length === 0, aside, back, dropped, listed };
+};
+const ol = ownsLibraries(NSH);
+check(ol.ok, "im1f a copy installed before the list: a .dll, .exe or .pak beside the program that the newer list does not name stays aside"
+  + " on keep and goes on drop, while a person's file at the root, a library in the person's own folder or below the program's and a name that"
+  + " only ends like one go back; a copy with its own list keeps the list's word, an unnamed library going back as the person's", JSON.stringify(ol));
+check(!ownsLibraries(NSH.replace("      StrCmp $etiudaWalkWide \"1\" 0 etiudaWalkTheirs\n", "      Goto etiudaWalkTheirs\n")).ok,
+  "im1f control: the rule lifted, an older build's library moved into the new folder as the person's, reads red");
+check(!ownsLibraries(NSH.replace("      StrCmp $R0 \"\" 0 etiudaWalkTheirs\n", "")).ok,
+  "im1f control: the rule taken past the program's own folder, an unnamed library inside a listed folder kept aside, reads red");
 
 const dropsListed = nsh => {
   const t = pair(true);

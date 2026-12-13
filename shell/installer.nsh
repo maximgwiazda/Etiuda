@@ -1532,7 +1532,15 @@ Function etiudaListWalk
     etiudaWalkFile:
       ReadINIStr $R5 $etiudaWalkIni "files" $R4
       StrCmp $R5 "" 0 etiudaWalkOurs
-      StrCmp $R6 "wide" etiudaWalkOurs etiudaWalkTheirs
+      StrCmp $R6 "wide" etiudaWalkOurs
+      # A copy installed before the list also counts as the program's a .dll, .exe or .pak beside the program, which an older
+      # build shipped and the newer list may not name; anything else there is the person's.
+      StrCmp $etiudaWalkWide "1" 0 etiudaWalkTheirs
+      StrCmp $R0 "" 0 etiudaWalkTheirs
+      StrCpy $R5 $R2 "" -4
+      StrCmp $R5 ".dll" etiudaWalkOurs
+      StrCmp $R5 ".exe" etiudaWalkOurs
+      StrCmp $R5 ".pak" etiudaWalkOurs etiudaWalkTheirs
     etiudaWalkOurs:
       StrCmp $etiudaWalkMode "drop" 0 etiudaWalkSkip
       StrCmp $R4 "${ETIUDA_FILES}" etiudaWalkSkip
