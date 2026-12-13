@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 492; /* 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 494; /* 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -8831,21 +8831,24 @@ function mirrorScene(mod, files, change) {
 }
 /* One sent file in a mirror under a real channel (its record on disk), then `act` moves the root and starts or kicks channels; the last
    channel's owed() says what is owed. */
-async function chanScene(mod, act) {
+async function chanScene(mod, act, files) {
+  let marks = 0; /* writes of the record that carry a mark */
   const dir = path.join(LAB, "rmd-" + hex(4)), stateFile = dir + ".json";
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "notes.ec"), "one");
+  const held = files || [["notes.ec", "one"]];
+  for (const [rel, text] of held) fs.writeFileSync(path.join(dir, rel), text);
   const make = () => mod.createChannel({ rt: RT, url: URLV1, mirror: dir, stateFile, watch: false, pollMs: 1e9, pin: () => PIN,
+    write: (f, text) => { if (/"afresh":\[/.test(text)) marks++; mod.writeWhole(f, text); },
     me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
     keyFor: e => (e === 1 ? K1 : null), sealEpoch: () => 1,
     request: async () => ({ status: 404, header: () => null, bytes: Buffer.from("{}") }), connect: () => null, say() {} });
   const ch = make();
-  ch.program.sentOut({ rel: "notes.ec", kind: "file", sha: sha(Buffer.from("one")) }, { id: hex(16), epoch: 1, counter: 1, ciphertext: Buffer.alloc(4) });
+  held.forEach(([rel, text], i) => ch.program.sentOut({ rel, kind: "file", sha: sha(Buffer.from(text)) }, { id: hex(16), epoch: 1, counter: i + 1, ciphertext: Buffer.alloc(4) }));
   const before = ch.program.owed(LEAD_ME, null).length;
   const last = await act(ch, make, dir);
   const deletes = last.program.owed(LEAD_ME, null).filter(op => op.kind === "delete").map(op => op.rel).sort();
   await last.stop();
-  return { before, deletes };
+  return { before, deletes, marks };
 }
 const DEEP = Array.from({ length: 17 }, () => "d").join("/") + "/deep.ec";
 const refuseDir = (dir, rel) => {
@@ -8873,6 +8876,22 @@ const MIRROR_SCENES = {
     const c = make(); c.start(); await c.idle(); await c.stop();
     const d = make(); d.start(); await d.idle(); return d;
   }),
+  /* A volume whose folder identity reads differently on every stat, over a root that is never moved: one of two sent files then
+     deleted. The deletion is owed as in any unchanged root, and no mark is ever written to the record. */
+  driftstat: mod => chanScene(mod, async (ch, make, dir) => {
+    const real = fs.statSync, here = path.resolve(dir);
+    let n = 0;
+    fs.statSync = function (p, o) {
+      const x = real.call(this, p, o);
+      return path.resolve(String(p)) === here && o && o.bigint ? Object.assign(Object.create(Object.getPrototypeOf(x)), x, { ino: BigInt(++n) }) : x;
+    };
+    try {
+      ch.start(); await ch.idle(); ch.kick(); await ch.idle();
+      fs.unlinkSync(path.join(dir, "two.ec"));
+      ch.kick(); await ch.idle();
+    } finally { fs.statSync = real; }
+    return ch;
+  }, [["notes.ec", "one"], ["two.ec", "two"]]),
   /* The root moved and made again by a person between two cycles of a channel that keeps running. */
   between: mod => chanScene(mod, async (ch, make, dir) => {
     ch.start(); await ch.idle();
@@ -8882,8 +8901,8 @@ const MIRROR_SCENES = {
   stray: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "stray.ec"), "new"); }),
   allgone: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.unlinkSync(path.join(dir, "notes.ec")); fs.unlinkSync(path.join(dir, "sub", "two.ec")); }),
 };
-const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"], recreated: [], recreated1: [], restarted: [], between: [], stray: [], allgone: [] };
-const mirrorHolds = (id, r) => r.before === 0 && JSON.stringify(r.deletes) === JSON.stringify(MIRROR_WANT[id]);
+const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"], recreated: [], recreated1: [], restarted: [], between: [], driftstat: ["two.ec"], stray: [], allgone: [] };
+const mirrorHolds = (id, r) => r.before === 0 && JSON.stringify(r.deletes) === JSON.stringify(MIRROR_WANT[id]) && (id !== "driftstat" || r.marks === 0);
 if (partOn("prmd")) {
   try {
     markPart("prmd");
@@ -8897,6 +8916,7 @@ if (partOn("prmd")) {
     check(mirrorHolds("recreated", r.recreated), "rmd8 the mirror root moved away and made again empty, as start() does, owes no deletion of a file this program sent: " + said("recreated"));
     check(mirrorHolds("recreated1", r.recreated1), "rmd8b one sent file, the mirror root moved away before start() and made empty by it, owes no deletion of it: " + said("recreated1"));
     check(mirrorHolds("restarted", r.restarted), "rmd8c the same, the app restarted before the relay answered: the root made afresh is still marked, and no deletion is owed: " + said("restarted"));
+    check(mirrorHolds("driftstat", r.driftstat), "rmd8e a folder identity that reads differently on every stat, over a root never moved, still owes the deletion of one of two sent files, and writes no mark: " + said("driftstat") + ", marks written " + r.driftstat.marks);
     check(mirrorHolds("between", r.between), "rmd8d one sent file, the root moved away and made again between two cycles, owes no deletion of it: " + said("between"));
     check(mirrorHolds("stray", r.stray), "rmd9 the mirror root made again holding one stray file owes no deletion of a file this program sent: " + said("stray"));
     check(mirrorHolds("allgone", r.allgone), "rmd10 every sent file gone from a root that reads whole owes no deletion, so the files come back rather than vanish everywhere: " + said("allgone"));
@@ -8908,6 +8928,7 @@ if (partOn("prmd")) {
       ["rmd11", "plant:owed-wiped", ["recreated", "stray", "allgone"], "owed() takes a root holding none of the sent files as read, so all three owe deletions"],
       ["rmd12", "plant:afresh-mark", ["recreated1", "restarted"], "start() does not mark the root it makes, so a lone sent file owes its deletion"],
       ["rmd13", "plant:root-identity", ["between"], "a root made again under the same name is not told from the one last seen, so a lone sent file owes its deletion"],
+      ["rmd15", "plant:identity-alone", ["driftstat"], "a changed identity marks the root though the listing still holds the sent files, so a mark is written to the record"],
       ["rmd14", "plant:afresh-kept", ["restarted"], "the mark is not read back from the record, so a restart loses it and a lone sent file owes its deletion"],
     ];
     for (const [id, tag, scenes, what] of PLANTS_RMD) {

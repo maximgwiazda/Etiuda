@@ -1995,6 +1995,14 @@ function createProgram(opts) {
     return true;
   }
 
+  /* True where one sent file or more is on record and the listing holds none of them. */
+  function holdsNoneSent() {
+    const sent = Object.keys(st.sent).filter(k => !st.sent[k].del);
+    if (!sent.length || typeof io.list !== "function") return false;
+    const there = new Set(io.list().map(rel => pathKey(String(rel))));
+    return sent.every(k => !there.has(k));
+  }
+
   /* The mirror root as the channel found it, `missing` or by its identity `id`. A root missing, or not the one last seen, is marked afresh,
      so what it no longer holds is not read as deleted. */
   function rootStands(missing, id) {
@@ -2003,7 +2011,11 @@ function createProgram(opts) {
     else if (typeof id === "string") {
       let moved = false;
       moved = st.rootId !== null && st.rootId !== id; /* plant:root-identity */
-      if (moved) dirty = markAfresh();
+      /* An identity that changed marks the root only where the listing also holds none of the files sent: some volumes read an
+         identity that drifts, and that alone must not hold a real deletion. */
+      let empty = true;
+      if (moved) empty = holdsNoneSent(); /* plant:identity-alone */
+      if (moved && empty) dirty = markAfresh();
     }
     if (!missing && typeof id === "string" && st.rootId !== id) { st.rootId = id; dirty = true; }
     if (dirty) persist();
@@ -3493,7 +3505,8 @@ function createChannel(opts) {
     if (o.io) return { missing: false, id: null };
     try {
       const x = fs.statSync(mirror, { bigint: true });
-      return { missing: false, id: String(x.ino) + ":" + String(x.birthtimeMs) };
+      /* An identity value of 0 is a volume that keeps none: no comparison is made. */
+      return { missing: false, id: x.ino === 0n || x.birthtimeMs === 0n ? null : String(x.ino) + ":" + String(x.birthtimeMs) };
     } catch (e) { return { missing: !!e && e.code === "ENOENT", id: null }; }
   }
   function standsRoot() { const x = rootIdentity(); prog.rootStands(x.missing, x.id); }
