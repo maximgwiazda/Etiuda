@@ -394,7 +394,7 @@ function accountTeamTile(v, p){
       : val(p.teamName));
   if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
-  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */
+  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */
     : t("A team leader can invite this account by its email address. The invitation appears here.")),"");
 }

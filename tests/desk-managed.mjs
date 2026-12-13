@@ -449,11 +449,7 @@ CASES.waiting = async (s, set, pg) => {
   const none = await drawn({ offered: [] }, "en", set, pg);
   return none.door === "" && none.acct.indexOf("data-signin-waiting") < 0;
 };
-/* mm-p10 (finding 7, case A): on a managed computer, the Team row's "No team yet" hint never refers to "the code below",
-   English and Polish; unmanaged still does. */
-/* Account's opening as designed: a person alone is told how a lead invites them (the copywriter's Team tile). Was: "No team has admitted this
-   account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish,
-   then "... by its email address; the invitation shows here." and "...; zaproszenie pojawi się tutaj." */
+/* mm-p10: Account's Team tile tells a person waiting for a seat how a team leader can admit them. */
 const B3U = {
   en: "A team leader can invite this account by its email address. The invitation appears here.",
   pl: "Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
@@ -464,9 +460,9 @@ const B3 = {
 };
 CASES.noTeamManaged = async (s, set, pg) => {
   for (const lang of ["en", "pl"]) {
-    const m = await drawn(withM(PROFILES.signed, M_ON), lang, set, pg), w = words(m.acct);
+    const m = await drawn(withM(PROFILES.noseat, M_ON), lang, set, pg), w = words(m.acct);
     if (w.indexOf(B3[lang]) < 0 || /code below|kodzie poniżej/i.test(w) || m.acct.indexOf("data-row=\"code\"") >= 0) return false;
-    const u = await drawn(PROFILES.signed, lang, set, pg), uw = words(u.acct);
+    const u = await drawn(PROFILES.noseat, lang, set, pg), uw = words(u.acct);
     /* Board 1017 moved this: unmanaged once still referred to the code below and drew its row; now neither does, and its line says a lead invites by address or sends a link. */
     if (/code below|kodzie poniżej/i.test(uw) || u.acct.indexOf("data-row=\"code\"") >= 0 || uw.indexOf(B3U[lang]) < 0) return false;
   }
@@ -657,7 +653,7 @@ const LIST = [
   ["mm-p7", "noRoleWords", "no role: the copywriter's line, English and Polish, giving way to SupportContact where it is set"],
   ["mm-p6", "heldTo", "the Sign-in row in the one of three states that holds: the tenant's work accounts, any work account, or those the organisation allows"],
   ["mm-p8", "waiting", "policy not read yet: the panel and Account say the desk waits for the organisation's settings, offer nothing to sign in with, buy or copy, and never say managed"],
-  ["mm-p10", "noTeamManaged", "finding 7: on a managed computer, the Team row never refers to the hidden code below, English and Polish; unmanaged neither (board 1017), saying a lead invites by address"],
+  ["mm-p10", "noTeamManaged", "the Team row explains how to join a team while waiting for a seat, on managed and unmanaged computers in English and Polish"],
   ["mm-p11", "askLeadManaged", "finding 7: on a managed computer, askLead shows neither sign-in code nor trial line and names no hidden code; unmanaged shows the trial line and no code (board 1017)"],
   ["mm-p12", "seatRemovedContact", "finding 8: seat-removed uses SupportContact when set, English and Polish, as text; keeps IT words otherwise"],
   ["mm-p13", "unmanagedContact", "finding 8: unmanaged signin-notassigned and signin-notallowed use SupportContact when set, English and Polish"],

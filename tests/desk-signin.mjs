@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 385; /* 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 386; /* 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -3337,7 +3337,7 @@ CASES.deskOnlyCert = s => {
     && viewOver(heldOf({ cert: onlyNow })).deskOnly === true && viewOver(heldOf({ cert: plainNow })).deskOnly === false
     && viewOver(heldOf({ cert: null })).deskOnly === false && viewOver(null).deskOnly === false;
 };
-CASES.deskOnlyPage = async (s, page) => {
+CASES.deskOnlyPage = async (s, page, setMod) => {
   const pg = page || P;
   if (!pg) return false;
   const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
@@ -3364,7 +3364,8 @@ CASES.deskOnlyPage = async (s, page) => {
   } finally {
     storage.lsSet("eUiLang", "en");
   }
-  const acct = page ? "" : words(await acctOf(Object.assign({}, base, { deskOnly: true }))), acctPlain = page ? "" : words(await acctOf(base));
+  const acct = page ? "" : words(await acctOf(Object.assign({}, base, { deskOnly: true }), undefined, setMod));
+  const acctPlain = page ? "" : words(await acctOf(base, undefined, setMod));
   return only.moment === "noteam" && only.heading === DESK_ONLY_EN[0] && only.line === DESK_ONLY_EN[1] && !("code" in only) /* board 1017 moved this: the code once still showed */
     && plain.moment === "noteam" && plain.heading === DESK_ONLY_EN[0] && plain.line === DESK_ONLY_EN[1] && forged.deskOnly === false
     && !!onTeam && onTeam.moment === "signed" && !("heading" in onTeam) && !("line" in onTeam)
@@ -7019,6 +7020,12 @@ if (!PLANTS_OFF) {
     ""], "noKeyring");
   await plantPage("dsp119", ["    line:t(\"This computer holds a seat. Etiuda works with its own catalog.\"), /* plant:panel-desk-only */",
     "    line:\"\""], "deskOnlyPage");
+  {
+    const from = 'if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */';
+    const swap = [from, from.replace('if(v.seat', 'if(v.deskOnly && v.seat')];
+    const r = await plantRed(async () => CASES.deskOnlyPage(S, undefined, await settingsWith(swap)));
+    check(r.red, "dsp119a plant:account-desk-only makes ds22j fail" + said(r));
+  }
   /* The page the browser lands on (ds24). */
   await plant("dsp129", ["mark(\"m\") + \"<div class=\\\"hd\\\">\"", "mark(\"m\").replace(\"<use href=\\\"#m\\\"/>\", SIGNIN_LANDING_MARK) + \"<div class=\\\"hd\\\">\""], "landMark");
   await plant("dsp120", ["res.writeHead(303, Object.assign({ location: clean, \"content-length\": 0 }, SIGNIN_LOOP_HEADERS)); /* plant:land-redirect */",
