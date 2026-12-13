@@ -34,8 +34,9 @@ function v2Names(text, m) {
   return s.replace(/\{PAX\}/g, token);
 }
 
+/* Format 1 filled {Z} in Polish alone and wrote nothing, with the space after it, in any other language. */
 function v2ScenarioTokens(text, code) {
-  const paired = text.replace(/\{Z\}([^\S\r\n]*)\{INTENT\}/g, (_, space) => "z" + (space || " ") + "{INTENT}"); /* plant:v2-scenario-preposition */
+  const paired = code !== "pl" ? text : text.replace(/\{Z\}([^\S\r\n]*)\{INTENT\}/g, (_, space) => "z" + (space || " ") + "{INTENT}"); /* plant:v2-scenario-preposition */
   return paired.replace(/\{Z\}([^\S\r\n]*)/g, (_, space) => code === "pl" ? "z" + space : "")
     .replace(/\{INTENT(?=[:}])/g, "{SCENARIO_INSTRUMENTAL") /* plant:v2-scenario-instrumental */
     .replace(/\{TOPIC(?=[:}])/g, "{SCENARIO_NOMINATIVE"); /* plant:v2-scenario-nominative */

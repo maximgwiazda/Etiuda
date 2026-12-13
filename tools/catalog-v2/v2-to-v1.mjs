@@ -13,8 +13,9 @@ function unprefix(id) { return str(id).replace(/^[tc]-/, ""); }
    the card's two flags agree with the name chosen; {NAME_GENITIVE} has no format 1 form and stays. */
 function v1Names(text) { return text.replace(/\{NAME_(VOCATIVE|NOMINATIVE)\}/g, "{PAX}"); } /* plant:v1-names */
 
-function v1ScenarioTokens(text) {
-  return text.replace(/(?<![\p{L}\p{M}\p{N}_])[zZ][eE]?[^\S\r\n]+(?=\{SCENARIO_INSTRUMENTAL\})/gu, "{Z} ") /* plant:v1-scenario-preposition */
+/* {Z} is Polish agreement, so only a Polish body's z or ze before the instrumental becomes it. */
+function v1ScenarioTokens(text, code) {
+  return text.replace(/(?<![\p{L}\p{M}\p{N}_])[zZ][eE]?[^\S\r\n]+(?=\{SCENARIO_INSTRUMENTAL\})/gu, prep => code === "pl" ? "{Z} " : prep) /* plant:v1-scenario-preposition */
     .replace(/\{SCENARIO_INSTRUMENTAL(?=[:}])/g, "{INTENT") /* plant:v1-scenario-instrumental */
     .replace(/\{SCENARIO_NOMINATIVE(?=[:}])/g, "{TOPIC"); /* plant:v1-scenario-nominative */
 }
@@ -76,7 +77,7 @@ function toV1(v2) {
     for (const f of Object.keys(CARD_MAP)) {
       for (const code of codes) {
         const key = CARD_MAP[f][code];
-        const v = v1ScenarioTokens(v1Names(str((c[f] || {})[code])));
+        const v = v1ScenarioTokens(v1Names(str((c[f] || {})[code])), code);
         if (!v) continue;
         m[key] = (f === "body" && c.bodyShape !== "plain") ? markersToBody(v) : v;
       }

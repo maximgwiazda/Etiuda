@@ -53,6 +53,7 @@ function walk(a, b, path, out) {
 
 /* Match the legacy spelling written when format 2 supplies its own preposition. */
 function v1PrepositionNorm(text, code) {
+  if (code !== "pl") return text.replace(/\{Z\}[^\S\r\n]*/g, "");
   return text.replace(/\{Z\}(?![^\S\r\n]*\{INTENT\})([^\S\r\n]*)/g, (_, space) => code === "pl" ? "z" + space : "")
     .replace(/(?:\{Z\}[^\S\r\n]*|(?<![\p{L}\p{M}\p{N}_])[zZ][eE]?[^\S\r\n]+)(?=\{INTENT\})/gu, "{Z} ");
 }
@@ -168,6 +169,15 @@ function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip) {
   const { catalog: newNom, problems: newProblems } = up(oldNom, { id: "roundtrip-test" });
   const row = newNom.tags.find(t => t.kind === "request");
   const { unexpected, problems } = audit(one, { id: "roundtrip-test" });
+  /* Format 1 wrote {Z} as nothing outside Polish, so an English body carries no preposition across. */
+  const english = { format: 1, kind: "playbook-catalog", categories: { floor: "Floor" },
+    intents: { en: ["emailing us"], pl: ["mailem"] },
+    cards: [{ c: "floor", t: "Mail", en: "Re: {Z} {INTENT}, {Z}{INTENT}.", pl: "Dot. {Z} {INTENT}.", intents: [0] }] };
+  const { catalog: enTwo } = up(english, { id: "roundtrip-test" });
+  const enAudit = audit(english, { id: "roundtrip-test" });
+  const written = structuredClone(enTwo);
+  written.cards[0].body.en = "Ask z {SCENARIO_INSTRUMENTAL} and Ze {SCENARIO_INSTRUMENTAL}.";
+  const { catalog: enBack } = down(written);
   return [
     ["format 1 to 2 renames both tokens and writes the preposition", !upProblems.length
       && two.cards[0].body.en === "{SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE}"
@@ -180,6 +190,12 @@ function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip) {
       && row?.clause?.en === "Lamp" && row?.topic?.en === "Lamp"],
     ["the format 1 audit accepts the canonical preposition and the populated Polish clause",
       !problems.length && !unexpected.length],
+    ["format 1 to 2 drops {Z} from an English body and writes z only in Polish, the audit naming nothing unexpected",
+      enTwo.cards[0].body.en === "Re: {SCENARIO_INSTRUMENTAL}, {SCENARIO_INSTRUMENTAL}."
+      && enTwo.cards[0].body.pl === "Dot. z {SCENARIO_INSTRUMENTAL}."
+      && !enAudit.problems.length && !enAudit.unexpected.length],
+    ["format 2 to 1 leaves a z written in an English body as written, and {Z} only in Polish",
+      enBack.cards[0].en === "Ask z {INTENT} and Ze {INTENT}." && enBack.cards[0].pl === "Dot. {Z} {INTENT}."],
   ];
 }
 
