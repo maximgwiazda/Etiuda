@@ -1630,6 +1630,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(teamPauseSeen).length ? ',"teamPauseSeen":' + JSON.stringify(teamPauseSeen) : "")
     + (recentCatalogs.length ? ',"recentCatalogs":' + JSON.stringify(recentCatalogs) : "")
     + (deskRefused.length ? ',"refused":' + JSON.stringify(deskRefused) : "")
+    + (Object.keys(deskSavedAt).length ? ',"savedAt":' + JSON.stringify(deskSavedAt) : "")
     + ',"keys":' + keysText + "}";
 }
 /* A RENAME OVER A FILE ANOTHER PROGRAM HAS OPEN IS REFUSED ON WINDOWS for as long as it holds
@@ -7248,6 +7249,7 @@ function settleRefused(refused, unread, live, doc) {
    last run's state rather than all of it. A refused file is left where it is and kept aside. */
 function readDesk() {
   deskNewer = null;
+  deskSavedAt = {};
   const tried = [deskFile()];
   for (let n = 1; n <= DESK_BACKUPS; n++) tried.push(deskBackup(n));
   const refused = [];
@@ -7412,6 +7414,7 @@ function readDesk() {
       teamForks[t] = { said: said, last: forkKept(v.last), seen: typeof v.seen === "string" && FORK_KEY_RE.test(v.seen) ? v.seen : "" };
     });
     if (doc && Array.isArray(doc.teamBarred)) doc.teamBarred.forEach(t => { if (SEALED_TEAM_RE.test(String(t))) teamBarred.add(String(t)); });
+    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */
     teamJoin = joinKept(doc && doc.teamJoin);
     teamMove = moveKept(doc && doc.teamMove); /* plant:move-envelope */
     moveOwed = moveOwedKept(doc && doc.moveOwed);
@@ -7511,13 +7514,36 @@ let deskBridgeNow = null;
 const deskBridge = () => deskBridgeNow || (deskBridgeNow = SyncLib().createDeskBridge());
 /* The bytes, shared by the engine's channel below and by the main process's own one-key write.
    Temp file then rename, which is the one filesystem operation that cannot leave half a desk. */
-function saveDeskFile(keysText) {
+function saveDeskFile(keysText, next) {
   const file = deskFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   keepUnkept();
   rotateDesk();
-  writeReplacing(file, deskEnvelopeBody(keysText));
+  const was = deskSavedAt;
+  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); } catch { /* the times only refine the sync's stamps; the write goes on */ } /* plant:saved-at-write */
+  try { writeReplacing(file, deskEnvelopeBody(keysText)); } catch (e) { deskSavedAt = was; throw e; }
   storeSyncSoon();
+}
+/* WHEN EACH ITEM THAT FOLLOWS WAS LAST SAVED HERE, {item: ms}, kept in desk.json's envelope, so the store's sync stamps a change with
+   its save time and not the time it is merged (sync.cjs mergeOnce). */
+let deskSavedAt = {};
+/* Only the latest 1024 save times are kept: a change past them falls back to being stamped with the merge's time, as before. */
+const SAVED_AT_MAX = 1024;
+function savedAtNow(prev, next) {
+  const L = SyncLib(), out = Object.assign({}, deskSavedAt), now = Date.now();
+  for (const k of new Set(Object.keys(prev).concat(Object.keys(next)))) {
+    if (prev[k] === next[k] || !L.follows("k:" + k)) continue;
+    for (const item of L.keyItems(k, prev[k], next[k])) out[item] = now;
+  }
+  const names = Object.keys(out);
+  if (names.length > SAVED_AT_MAX) names.sort((a, b) => out[a] - out[b]).slice(0, names.length - SAVED_AT_MAX).forEach(n => { delete out[n]; });
+  return out;
+}
+function savedAtKept(v) {
+  const out = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const item of Object.keys(v).slice(-SAVED_AT_MAX)) if (item.startsWith("k:") && Number.isSafeInteger(v[item]) && v[item] > 0) out[item] = v[item];
+  return out;
 }
 /* A key the MAIN PROCESS owns, written before any window exists. Not writeDesk: that one applies
    a delta against the map a particular load was handed, and re-arms the watch and the theme
@@ -7527,7 +7553,7 @@ function deskSetOwn(key, value) {
   if (deskKeys[key] === value) return;
   const next = Object.assign({}, deskKeys, { [key]: value });
   try {
-    saveDeskFile(JSON.stringify(next));
+    saveDeskFile(JSON.stringify(next), next);
     deskKeys = next;
     deskWritten = true;
   } catch (e) { console.error("etiuda: the desk could not be written - " + e.message); }
@@ -7539,7 +7565,7 @@ function deskDropOwn(key) {
   const next = Object.assign({}, deskKeys);
   delete next[key];
   try {
-    saveDeskFile(JSON.stringify(next));
+    saveDeskFile(JSON.stringify(next), next);
     deskKeys = next;
     deskWritten = true;
   } catch (e) { console.error("etiuda: the desk could not be written - " + e.message); }
@@ -7588,7 +7614,7 @@ function writeDesk(text, from) {
   if (folderRefused && sameDesk(merged, deskKeys)) return false;
   if (deskWritten && sameDesk(merged, deskKeys)) { deskGiven.set(from, map); return true; }
   try {
-    saveDeskFile(sameDesk(merged, map) ? text : JSON.stringify(merged));
+    saveDeskFile(sameDesk(merged, map) ? text : JSON.stringify(merged), merged);
     deskKeys = merged;
     deskWritten = true;
     deskGiven.set(from, map);
@@ -7653,7 +7679,7 @@ function patchDesk(text, page) {
   const merged = Object.assign({}, deskKeys);
   keys.forEach(k => { if (patch[k] === null) delete merged[k]; else merged[k] = patch[k]; });
   try {
-    saveDeskFile(deskText(merged));
+    saveDeskFile(deskText(merged), merged);
     deskKeys = merged;
     deskWritten = true;
     taken();
@@ -12235,7 +12261,7 @@ function signinNameTake(idToken) {
   if (!keys.length) return false;
   const next = Object.assign({}, deskKeys, patch);
   try {
-    saveDeskFile(deskText(next));
+    saveDeskFile(deskText(next), next);
     deskKeys = next;
     deskWritten = true;
     deskSyncedTell(patch, Object.fromEntries(keys.map(k => [k, {}])));
@@ -12253,7 +12279,7 @@ function signinNameForget() {
   const next = Object.assign({}, deskKeys);
   for (const k of had) delete next[k]; /* plant:account-address-forget */
   try {
-    saveDeskFile(deskText(next));
+    saveDeskFile(deskText(next), next);
     deskKeys = next;
     deskWritten = true;
     deskSyncedTell(Object.fromEntries(had.map(k => [k, null])), Object.fromEntries(had.map(k => [k, {}])));
@@ -13172,7 +13198,10 @@ function storeSyncOf() {
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
     restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply,
+    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
+    fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
+    pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
 }

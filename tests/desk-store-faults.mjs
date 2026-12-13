@@ -1,5 +1,6 @@
 /* A PERSON'S STORE, ITS KNOWN FAULTS: each leg plays one sequence that loses a person's work on today's code, and asserts what should
- * stand instead, so it turns green once mended. A named gate (npm run store-faults), off the node chain while any leg is red: node tests/desk-store-faults.mjs [f1 f2 ...]
+ * stand instead, so it turns green once mended. A named gate (npm run store-faults) runs every leg: node tests/desk-store-faults.mjs [f1 f2 ...];
+ * the node chain runs the mended legs by name, each with its plant, until every leg is green and the chain runs the file whole.
  * The store's sync runs as the shell runs it: shell/main.js evaluated whole under stub electron (as tests/desk-store-shell.mjs does),
  * its own storeSyncOf, storeSyncLocal, storeSyncApply and patchDesk, with the relay channel stood in by a ferry that copies each
  * computer's place between their mirrors. Reset runs shell/desk-reset.cjs on a scratch folder; Clear runs local-memory.js's own
@@ -14,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,14 +39,14 @@ function moduleOf(rel) {
   return nodeRequire(file);
 }
 
-let asserted = 0, failed = 0, skipped = 0, probe = null;
+let asserted = 0, failed = 0, skipped = 0, recording = null;
 function check(ok, line) {
-  if (probe) { probe.push(!!ok); return; }
+  if (recording) { recording.push({ ok, line }); return; }
   asserted++;
   if (ok) console.log("  ok   " + line);
   else { failed++; console.log("  FAIL " + line); }
 }
-function skip(line) { skipped++; console.log("  SKIP  " + line); }
+function skip(line) { if (recording) return; skipped++; console.log("  SKIP  " + line); }
 const brief = o => JSON.stringify(o);
 
 /* One clock for every shell booted here: the store's sync reads Date.now at each merge. */
@@ -55,8 +56,8 @@ let skew = 0;
 Date.now = () => REAL_NOW() + skew;
 
 /* ---- the shell, evaluated whole; `fsWrap` stands in front of its file system ---- */
-const TAIL = "\n__test.T = { patchDesk, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
-  + " storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
+const TAIL = "\n__test.T = { patchDesk, sealCatalog, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
+  + " held: () => storeSyncHeld, storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
   + " keys: () => { if (deskKeys === undefined) deskKeys = readDesk(); return deskKeys; } };";
 function boot(ud, fsWrap) {
   const noop = () => {};
@@ -230,6 +231,42 @@ function f3() {
   const ok = bHad && bNow === whole;
   check(ok, "f3 a catalog half written on one computer leaves the other's complete file in place: "
     + brief({ bHad, bLength: bNow.length, whole: whole.length }));
+  const again = whole.replace("the whole file", "the file saved whole again");
+  fs.writeFileSync(path.join(A.folder, "Notes.ec"), again);
+  merge(all, A); merge(all, B);
+  const bThen = fs.readFileSync(path.join(B.folder, "Notes.ec"), "utf8");
+  check(bThen === again, "f3 the same catalog saved whole again travels to the other computer: " + brief({ bLength: bThen.length, again: again.length }));
+}
+
+/* (f3 kinds) Every kind of .ec the person's catalog folder can hold, each made by this tree's own writer, reads whole to the store's sync,
+   and the first half of each is held: the export's v2 text (catalog-file.js, catalogToV2 written as it writes it), a signed edition (its sig
+   over v2SignedBytes), a team's sealed envelope (shell/main.js sealCatalog), a format 1 file (tools/catalog-v2 toV1), and the shipped
+   sample as it ships, its byte order mark before it as a second form. */
+const V2 = await import(pathToFileURL(path.join(ROOT, "src", "modules", "catalog-v2.js")).href);
+const V1 = await import(pathToFileURL(path.join(ROOT, "tools", "catalog-v2", "v2-to-v1.mjs")).href);
+function f3kinds() {
+  const sample = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8");
+  const doc = V2.catalogToV2(V2.catalogFromV2(JSON.parse(sample)));
+  const plainText = JSON.stringify(doc, null, 1) + "\n";
+  const pair = crypto.generateKeyPairSync("ed25519"), pub = pair.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+  const signed = Object.assign({}, doc, { sig: { alg: V2.V2_SIG_ALG, keyId: pub } });
+  signed.sig.value = crypto.sign(null, Buffer.from(V2.v2SignedBytes(signed)), pair.privateKey).toString("hex");
+  const signedText = JSON.stringify(signed, null, 1) + "\n";
+  const { T } = boot(fs.mkdtempSync(path.join(WORK, "kinds-")));
+  const kinds = {
+    "plain.ec": plainText, "signed.ec": signedText,
+    "sealed.ec": JSON.stringify(T.sealCatalog(crypto.randomBytes(32), "t-0123456789abcdef", 1, signedText)),
+    "format1.ec": JSON.stringify(V1.toV1(doc).catalog), "sample.ec": sample, "sample-bom.ec": "\uFEFF" + sample,
+  };
+  const SY = moduleOf("shell/sync/sync.cjs");
+  const held = [], whole = SY.localItems({}, kinds, held);
+  const halves = {};
+  for (const n of Object.keys(kinds)) halves[n] = kinds[n].slice(0, kinds[n].length >> 1);
+  const heldHalf = [], half = SY.localItems({}, halves, heldHalf);
+  const read = Object.keys(kinds).filter(n => whole["f:" + n] === kinds[n]);
+  const heldNames = Object.keys(kinds).filter(n => heldHalf.indexOf("f:" + n) >= 0 && !("f:" + n in half));
+  check(read.length === Object.keys(kinds).length && !held.length && heldNames.length === Object.keys(kinds).length,
+    "f3 every kind of catalog the folder holds reads whole, and the first half of each is held: " + brief({ read, held, heldHalf: heldNames }));
 }
 
 /* (f6) TWO NAMES ONE FILE: on a volume that folds case, A makes Notes.ec and B makes notes.ec, each its own catalog. The ledger holds
@@ -245,6 +282,10 @@ function f6() {
   const ok = holdsText(B, "made on B") && holdsText(B, "made on A");
   check(ok, "f6 two catalogs whose names differ only in case both stay on the computer that folds case, in its folder or kept aside: "
     + brief({ names: fs.readdirSync(B.folder), madeOnB: holdsText(B, "made on B"), madeOnA: holdsText(B, "made on A") }));
+  fs.unlinkSync(path.join(A.folder, "Notes.ec"));
+  merge(all, A); merge(all, B);
+  const bOwn = fs.existsSync(path.join(B.folder, "notes.ec")) && fs.readFileSync(path.join(B.folder, "notes.ec"), "utf8") === mineB;
+  check(bOwn, "f6 the other computer's removal of its catalog leaves the one whose name differs only in case in place: " + brief({ names: fs.readdirSync(B.folder) }));
 }
 
 /* (f8) A REMOVAL MERGED LATE: A deletes own card u1 and quits before the merge; three days on B edits u1; three weeks on A starts
@@ -283,6 +324,63 @@ function f9() {
   const ok = shown(B) || kept(B) > 0 || kept(A) > 0;
   check(ok, "f9 a card deleted on one computer and edited on the other leaves the edit shown or kept as a version to choose: "
     + brief({ a: packOf(A), b: packOf(B), keptA: kept(A), keptB: kept(B) }));
+}
+
+/* (r3, f6 meeting f3) Computer W, whose folder folds case, holds Harbour.ec held back from the sync: past the size cap, or half saved.
+   Another computer, whose folder does not fold, holds a different catalog harbour.ec. W merges it through its own storeSyncLocal, mergeOnce
+   with fold, and storeSyncApply on this disk: W's file is not written over, and the other's is kept as a version. The control: a whole
+   Harbour.ec, read. */
+function r3(kind) {
+  if (process.platform !== "win32") { skip("r3 " + kind + " a held catalog meeting another computer's whose name differs only in case (a volume that folds case: Windows)"); return; }
+  const SY = moduleOf("shell/sync/sync.cjs");
+  const W = computer("W" + kind);
+  const MINE = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "harbour-big", cards: [{ id: "c1", t: "the person's work in progress" }], pad: kind === "big" ? "x".repeat(21 * 1024 * 1024) : "" });
+  const THEIRS = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "harbour-small", cards: [] });
+  const ON_DISK = kind === "half" ? MINE.slice(0, Math.floor(MINE.length / 2)) : MINE;
+  const L = "k-" + "c".repeat(16), F = "f:harbour.ec";
+  fs.writeFileSync(path.join(W.folder, "Harbour.ec"), ON_DISK);
+  const local = W.T.storeSyncLocal(), held = W.T.held().slice();
+  const lr = SY.mergeOnce({ me: L, now: 100, state: { ledger: {}, kept: [] }, local: { [F]: THEIRS }, theirs: [] });
+  const theirs = [SY.syncRead(lr.own[SY.syncRel(L)], L)];
+  const fileOf = (by, item) => (by === L && item === F ? THEIRS : null);
+  const r = SY.mergeOnce({ me: W.id, now: 200, state: { ledger: {}, kept: [] }, local, held, theirs, fileOf, fold: true });
+  const failed = W.T.storeSyncApply(r.patch, r.copies);
+  const names = fs.readdirSync(W.folder).filter(n => /\.ec$/i.test(n));
+  const now = fs.readFileSync(path.join(W.folder, names[0]), "utf8");
+  const copied = r.copies.some(c => c.item === F && c.value === THEIRS);
+  const what = { big: "a held Harbour.ec past the 20 MB cap", half: "a half-saved Harbour.ec, held back (f3)", whole: "control: a whole Harbour.ec, read" }[kind];
+  check(now === ON_DISK && copied, "r3 " + what + ", on a case-folding folder, is not written over by another computer's harbour.ec, which is kept as a version: "
+    + brief({ inLocal: !!local["f:Harbour.ec"], held, patched: Object.keys(r.patch), copies: r.copies.map(c => c.item), failed, names,
+      harbourNow: now === ON_DISK ? "as it stood" : now === THEIRS ? "the other computer's harbour.ec" : now.slice(0, 40) }));
+}
+
+/* (f9 control) A card one computer holds both removed and edited, written there together, stays removed on the computer that takes it:
+   only a removal and an edit written by two computers bring the card back. */
+function f9control() {
+  const { A, B, all } = pair();
+  merge(all, B);
+  putPack(A, { custom: [card("u1")], removed: ["c9"], overrides: { c9: { t: "edited on A" } } });
+  merge(all, A); merge(all, B); merge(all, A);
+  const removed = c => (packOf(c).removed || []).includes("c9");
+  check(removed(A) && removed(B), "f9 control: a card removed and edited on one computer stays removed on both: " + brief({ a: packOf(A), b: packOf(B) }));
+}
+
+/* (f9 intent) The same for a built-in intent: A deletes intent i9 (pack.intentRemoved, favourites.js) while B edits it (pack.intentOverrides);
+   the edit brings the intent back on both. The control: an intent removed and edited on one computer stays removed on both. */
+function f9intent(sameComputer) {
+  const { A, B, all } = pair();
+  merge(all, B);
+  if (sameComputer) putPack(A, { custom: [card("u1")], intentRemoved: ["i9"], intentOverrides: { i9: { t: "edited on A" } } });
+  else {
+    putPack(A, { custom: [card("u1")], intentRemoved: ["i9"] });
+    putPack(B, { custom: [card("u1")], intentOverrides: { i9: { t: "edited on B" } } });
+  }
+  merge(all, A); merge(all, B); merge(all, A);
+  const removed = c => (packOf(c).intentRemoved || []).includes("i9");
+  const edited = c => { const o = packOf(c).intentOverrides; return !!(o && o.i9 && o.i9.t === "edited on B"); };
+  if (sameComputer) check(removed(A) && removed(B), "f9 intent control: an intent removed and edited on one computer stays removed on both: " + brief({ a: packOf(A), b: packOf(B) }));
+  else check(!removed(A) && !removed(B) && edited(A) && edited(B), "f9 intent: an intent deleted on one computer and edited on the other comes back with the edit on both: "
+    + brief({ a: packOf(A), b: packOf(B) }));
 }
 
 /* (f4) BRING BACK AFTER NEW WORK: Clear, then a new own card and a tab opened while the one open at the clear is closed, then Bring
@@ -387,9 +485,10 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["R1", r1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")], ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")],
-  ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9]];
-const only = process.argv.slice(2);
+const legs = [["f1", f1], ["R1", r1], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+  ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")], ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)],
+  ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
+/* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
 /* [leg, product file, the change undoing its mend's deciding line (null where the line is not there once), what then goes wrong] */
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
@@ -400,29 +499,48 @@ const PLANTS = [
   ["R1", "shell/sync/sync.cjs", swap("    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */", "    if (e.h === null) continue; /* plant:restored-removal */"), "a removal the store holds is left as the backup had the item, so the removed card comes back on both computers"],
   ["R5", "shell/desk-reset.cjs", swap("    try { fs.writeFileSync(doneFile(user, markerKey(raw, doc)), \"{\\\"v\\\":1}\", { flag: \"wx\" }); }", "    try { writeMarker(user, { v: 1, userData: user, done: true }); }"), "the pass done is written over the marker, which a program holding it open refuses, so the next start runs the reset again"],
   ["f2", "shell/main.js", swap("deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */", "deskBridge().write(page.from, keys, took); /* plant:desk-take-later */"), "the page's write uses up what the sync took before the desk has it, so the refused write's retry gives nothing back"],
+  ["f3", "shell/sync/sync.cjs", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
+  ["f3 kinds", "shell/sync/sync.cjs", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a half of each kind travels as it stands"],
+  ["r3 big", "shell/sync/sync.cjs", swap("Object.keys(local).concat(held.filter(h => h.length > 2)).filter(", "Object.keys(local).filter("), "a held catalog left out of the names compared without case"],
+  ["r3 half", "shell/sync/sync.cjs", swap("Object.keys(local).concat(held.filter(h => h.length > 2)).filter(", "Object.keys(local).filter("), "a held catalog left out of the names compared without case"],
+  ["f6", "shell/sync/sync.cjs", swap("placed.has(foldOf(item)); /* plant:fold-clash */", "false; /* plant:fold-clash */"), "names compared with their case"],
+  ["f6", "shell/sync/sync.cjs", swap("      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */\n", ""), "the other computer's catalog put in place over the one that folds onto it"],
+  ["f6", "shell/main.js", swap("    fold: process.platform === \"win32\" || process.platform === \"darwin\", /* plant:fold-given */\n", ""), "the shell not telling the sync that the folder folds case"],
+  ["f6", "shell/sync/sync.cjs", swap("    if (v === null && clash(item)) return;\n    patch[item] = v;", "    patch[item] = v;"), "a removal of the other computer's catalog put in place on the one that folds onto it"],
+  ["f9", "shell/sync/sync.cjs", swap("typeof view[edit] !== \"string\") continue; /* plant:edit-brings-back */", "true) continue; /* plant:edit-brings-back */"), "the removal stands over an edit it never saw"],
+  ["f9 control", "shell/sync/sync.cjs", swap("if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */", "if (!was || !by) continue; /* plant:edit-two-writers */"), "a card one computer holds removed and edited is brought back"],
+  ["f9 intent", "shell/sync/sync.cjs", swap("#(removed|intentRemoved)\\[\\](.+)$/.exec(item); /* plant:intent-brings-back */", "#(removed)\\[\\](.+)$/.exec(item); /* plant:intent-brings-back */"), "an intent's removal stands over an edit it never saw"],
+  ["f9 intent-control", "shell/sync/sync.cjs", swap("if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */", "if (!was || !by) continue; /* plant:edit-two-writers */"), "an intent one computer holds removed and edited is brought back"],
+  ["f8", "shell/sync/sync.cjs", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
+  ["f8", "shell/main.js", swap("  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }", "  if (false) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }"), "no save time recorded"],
+  ["f8", "shell/main.js", swap("    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */\n", ""), "the save times not read back from desk.json at a start"],
+  ["f8", "shell/main.js", swap("    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */\n", ""), "the save times not handed to the sync"],
 ];
+const only = process.argv.slice(2);
+const chosen = name => !only.length || only.indexOf(name.split(" ")[0]) >= 0;
+const runLeg = (name, fn) => { try { fn(); } catch (e) { check(false, name + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : e)); } };
 try {
   const green = {};
   for (const [name, fn] of legs) {
-    if (only.length && only.indexOf(name.split(" ")[0]) < 0) continue;
+    if (!chosen(name)) continue;
     const was = failed;
-    try { fn(); } catch (e) { check(false, name + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : e)); }
+    runLeg(name, fn);
     green[name] = failed === was;
   }
-  for (const [name, rel, change, what] of PLANTS) {
-    if (only.length && only.indexOf(name) < 0) continue;
-    const line = "p " + name + " in a copy of " + rel + " turns " + name + " red (" + what + ")";
+  for (const [leg, rel, change, what] of PLANTS) {
+    if (!chosen(leg)) continue;
+    const line = "p " + leg + " in a copy of " + rel + " turns " + leg + " red (" + what + ")";
     if (PLANTS_OFF) { skip(line); continue; }
     const next = change(textOf(rel));
     if (next === null) { check(false, line + ": the plant's line is not in " + rel + " once"); continue; }
+    const seen = [];
+    recording = seen;
     PLANTED[rel] = next;
-    probe = [];
-    let threw = "";
-    try { legs.find(l => l[0] === name)[1](); } catch (e) { threw = String(e && e.message || e); }
-    const red = threw !== "" || probe.some(ok => !ok);
-    probe = null;
-    delete PLANTED[rel];
-    check(green[name] === true && red, line + ": " + (red ? "the leg turned red" + (threw ? " (threw " + threw.slice(0, 120) + ")" : "") : "the leg still held"));
+    try { runLeg(leg, legs.find(l => l[0] === leg)[1]); }
+    finally { recording = null; delete PLANTED[rel]; skew = 0; }
+    if (!seen.length) { skip(line + ": its leg skips here"); continue; }
+    const red = seen.some(r => !r.ok);
+    check(green[leg] === true && red, line + ": " + (red ? "the leg turned red" : "the leg still held"));
   }
 } finally {
   Date.now = REAL_NOW;

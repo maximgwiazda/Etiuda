@@ -64,10 +64,15 @@ function localItems(keys, files, held) {
   for (const n of Object.keys(plain(files) ? files : {})) {
     const v = files[n];
     if (typeof v !== "string" || !follows("f:" + n)) continue;
-    if (Buffer.byteLength(v, "utf8") <= CATALOG_MAX) out["f:" + n] = v;
+    /* A catalog that does not read as one whole document is mid-save or damaged: held as it stood, and taken once it reads whole. */
+    if (Buffer.byteLength(v, "utf8") <= CATALOG_MAX && readsWhole(v)) out["f:" + n] = v; /* plant:catalog-whole */
     else if (Array.isArray(held)) held.push("f:" + n);
   }
   return out;
+}
+/* Whether a catalog's text parses to a JSON object, its leading byte order mark aside. */
+function readsWhole(text) {
+  try { return plain(JSON.parse(text.replace(/^\uFEFF/, ""))); } catch { return false; }
 }
 /* The items of desk key `key` whose values differ between its texts `a` and `b` (null where it stands nowhere): for a layer key its fields. */
 function keyItems(key, a, b) {
@@ -227,6 +232,9 @@ function mergeOnce(o) {
   /* Another computer's removal taken here while this desk held nothing of the item (state.unseen): an item made here after it is made
      beside that removal, not over it, so the two meet as a conflict and the removal is kept as a version, as one met by an edit is. */
   const unseen = new Set((Array.isArray(st.unseen) ? st.unseen : []).filter(i => typeof i === "string" && has(ledger, i) && ledger[i].h === null && ledger[i].by !== me));
+  /* A change is stamped with the time it was saved here (o.saved, item to ms), not the time it is merged, so a change merged late does
+     not stand over another computer's later one; where none is known, or one past this merge's own time, it is stamped now. */
+  const savedAt = item => { const s = typeof o.saved === "function" ? o.saved(item) : undefined; return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */
   /* This computer's own changes first: an item whose value is not the one its entry names was changed here. */
   for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before) : []))) {
     const was = ledger[item], h = has(local, item) ? sha(local[item]) : null;
@@ -260,7 +268,8 @@ function mergeOnce(o) {
     }
     if (was ? was.h === h : h === null) continue; /* plant:recorded */
     if (!was && (joining || lateHeld) && pristine.indexOf(item) >= 0 && held0(item)) { untouched.push(item); continue; } /* plant:join-pristine */
-    const t = was ? Math.max(now, was.t + 1) : lateHeld ? 0 : !held0(item) ? now : joining ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : now; /* plant:join-older */
+    const at = savedAt(item);
+    const t = was ? Math.max(at, was.t + 1) : lateHeld ? 0 : !held0(item) ? at : joining ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : at; /* plant:join-older */
     ledger[item] = { h, by: me, t, seen: was ? (was.by === me || unseen.has(item) ? Object.assign({}, was.seen) : unionSeen(was)) : {} }; /* plant:unseen-beside */
     unseen.delete(item);
   }
@@ -272,6 +281,21 @@ function mergeOnce(o) {
   };
   /* This computer's own entry's value, from what it holds now (its ledger keeps no value). */
   const ownOf = (e, item) => (e.h === null ? null : has(local, item) && sha(local[item]) === e.h ? local[item] : undefined);
+  /* On a volume that folds case (o.fold), a catalog this computer does not hold whose name differs only in case from one it holds, held
+     back included, or from one this merge puts in place, is the same file there: it is kept aside as a version and nothing is put in place
+     under its name, so neither file is written over; a removal of it removes nothing here. */
+  const foldOf = item => String(item).toLowerCase();
+  const placed = new Set(Object.keys(local).concat(held.filter(h => h.length > 2)).filter(i => i.startsWith("f:")).map(foldOf)); /* plant:fold-held */
+  const clash = item => o.fold === true && item.startsWith("f:") && !has(local, item) && placed.has(foldOf(item)); /* plant:fold-clash */
+  const keepAside = (item, e, v) => {
+    if (kept.some(k => k.item === item && k.by === e.by && k.t === e.t) || copies.some(c => c.item === item && c.by === e.by && c.t === e.t)) return;
+    copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
+  };
+  const put = (item, v) => {
+    if (v === null && clash(item)) return;
+    patch[item] = v;
+    if (item.startsWith("f:")) { if (v !== null) placed.add(foldOf(item)); else if (has(local, item)) placed.delete(foldOf(item)); }
+  };
   const items = new Set(Object.keys(ledger).concat(Object.keys(own)));
   for (const t of o.theirs || []) for (const item of Object.keys(t.items)) items.add(item);
   for (const item of items) {
@@ -303,9 +327,10 @@ function mergeOnce(o) {
       }
       const v = valueOf(win, item);
       if (v === undefined) continue; /* its bytes have not arrived yet: the next merge takes it, and lets go what it overtakes */
+      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */
       settled(item, win); /* plant:settled-arrived */
       ledger[item] = { h: win.h, by: win.by, t: win.t, seen: maxSeen(unionSeen(...all.filter(e => !same(e, win) && e.by !== win.by)), win.seen) }; /* plant:seen-max */
-      patch[item] = v;
+      put(item, v);
       continue;
     }
     /* Both changed it: the later write stands on every computer, and each earlier version this computer holds is kept aside here, its
@@ -314,8 +339,9 @@ function mergeOnce(o) {
     if (!mine || !same(stay, mine)) {
       const v = valueOf(stay, item);
       if (v === undefined) continue;
+      if (v !== null && clash(item)) { keepAside(item, stay, v); continue; }
       ledger[item] = { h: stay.h, by: stay.by, t: stay.t, seen: Object.assign({}, stay.seen) };
-      patch[item] = v;
+      put(item, v);
     }
     /* A version kept before is let go once its own writer has overtaken it (or this computer took it), so a conflict renewed round after
        round keeps the latest of each side, not every round. */
@@ -328,6 +354,19 @@ function mergeOnce(o) {
       if (v === undefined) continue;
       copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
     }
+  }
+  /* A built-in card or intent removed on one computer and edited on another: the edit brings it back, by this computer's own change over
+     the removal. A removal made over an edit removes the edit with it (favourites.js removeCard, removeIntent), so the two standing,
+     written by two computers, means neither saw the other's change. */
+  const view = Object.assign({}, local, patch);
+  for (const item of Object.keys(view)) {
+    const m = /^k:([^#]+)#(removed|intentRemoved)\[\](.+)$/.exec(item); /* plant:intent-brings-back */
+    const edit = m ? "k:" + m[1] + "#" + (m[2] === "removed" ? "overrides" : "intentOverrides") + "/" + m[3] : "";
+    if (!m || typeof view[item] !== "string" || typeof view[edit] !== "string") continue; /* plant:edit-brings-back */
+    const was = ledger[item], by = ledger[edit];
+    if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */
+    ledger[item] = { h: null, by: me, t: Math.max(now, was.t + 1), seen: was.by === me ? Object.assign({}, was.seen) : unionSeen(was) };
+    patch[item] = null;
   }
   for (const c of copies) kept.push({ item: c.item, by: c.by, t: c.t, h: c.h });
   for (const item of Object.keys(patch)) if (patch[item] === null && !has(local, item)) unseen.add(item); /* plant:unseen-taken */
@@ -494,7 +533,8 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
    load() and save(state) this computer's sync state {rt, ledger, kept}; local() its items now (localItems), or null where they could
    not be read, held() those it left out (localItems' `held`), and pristine() its catalog files that are the shipped sample untouched;
    apply(patch, copies) puts the merge's patch in place and keeps each
-   copy for the person, answering the items it could not (unapplied); pubOf and canonBytes; now().
+   copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; fold, whether the catalog folder's names fold case; pubOf and
+   canonBytes; now().
    WHILE PAUSED nothing is lost: edits go on into the last store's mirror, which is this computer's outbox, and the channel, started
    again at the next look that is on, sends what waited and takes what came. A store the folder now names in place of the one this
    computer had (another computer's replace ended it) is adopted at that look, and this computer's whole place written into it, so
@@ -562,7 +602,7 @@ function createStoreSync(o) {
       }
       /* A fresh state (state.ownTake, set where it adopted a store with nothing synced) reads its own place, written under an earlier state. */
       const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;
-      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc });
+      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved, fold: o.fold === true });
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
       state = Object.assign({ rt: state.rt }, r.state);
