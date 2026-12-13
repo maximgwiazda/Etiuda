@@ -56,7 +56,7 @@ function pristineNsis() {
       const name = String(cp.execFileSync("npm", ["pack", "app-builder-lib@" + version, "--silent", "--pack-destination", pack], so)).trim().split(/\r?\n/).pop();
       cp.execFileSync("tar", ["-xzf", "pack/" + name, "-C", "out", "package/templates/nsis"], Object.assign({}, so, { cwd: work, shell: false }));
       if (!fs.existsSync(path.join(out, "package", "templates", "nsis"))) throw new Error("the tarball holds no templates/nsis");
-      try { fs.renameSync(out, root); } catch (e) { if (!fs.existsSync(dir)) throw e; }
+      try { fs.renameSync(out, root); } catch (e) { if (!fs.existsSync(dir)) throw e; } finally { fs.rmSync(work, { recursive: true, force: true }); }
     }
     const marked = nsisMarked(dir);
     if (marked.length) throw new Error("the extracted templates carry a patch mark (" + marked.slice(0, 3).join("; ") + "), so " + root + " is not pristine");
