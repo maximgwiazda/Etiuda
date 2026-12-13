@@ -753,8 +753,8 @@ if (!PLANTS_OFF && S) {
   }
   /* was: the "No team yet" row's ternary; the Team tile's line says it now. */
   await plantPage("mmp43", ["if(signinManaged(v)) return row(\"team\",\"people\",t(\"Team\"),doorSaid||t(\"No team has accepted", "if(false) return row(\"team\",\"people\",t(\"Team\"),doorSaid||t(\"No team has accepted"], "noTeamManaged", "settings");
-  await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null}; /* plant:asklead-trial-managed */",
-    "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null};"], "askLeadManaged", "signin");
+  await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v) : null}; /* plant:asklead-trial-managed */",
+    "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v) : null};"], "askLeadManaged", "signin");
   await plantPage("mmp46", ["    case \"seat-removed\": /* plant:seat-removed-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",
     "    case \"seat-removed\":\n      { const c=\"\";"], "seatRemovedContact", "signin");
   await plantPage("mmp47", ["    case \"signin-notallowed\": /* plant:unmanaged-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",
