@@ -1,5 +1,6 @@
 /* A PERSON'S STORE, ITS KNOWN FAULTS: each leg plays one sequence that loses a person's work on today's code, and asserts what should
- * stand instead, so it turns green once mended. A named gate (npm run store-faults), off the node chain while any leg is red: node tests/desk-store-faults.mjs [f1 f2 ...]
+ * stand instead, so it turns green once mended. A named gate (npm run store-faults) runs every leg: node tests/desk-store-faults.mjs [f1 f2 ...];
+ * the node chain runs the mended legs by name, each with its plant, until every leg is green and the chain runs the file whole.
  * The store's sync runs as the shell runs it: shell/main.js evaluated whole under stub electron (as tests/desk-store-shell.mjs does),
  * its own storeSyncOf, storeSyncLocal, storeSyncApply and patchDesk, with the relay channel stood in by a ferry that copies each
  * computer's place between their mirrors. Reset runs shell/desk-reset.cjs on a scratch folder; Clear runs local-memory.js's own
@@ -25,8 +26,9 @@ const CHANNEL = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs"));
 const STORE = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs"));
 const RESET = nodeRequire(path.join(ROOT, "shell", "desk-reset.cjs"));
 
-let asserted = 0, failed = 0, skipped = 0;
+let asserted = 0, failed = 0, skipped = 0, recording = null;
 function check(ok, line) {
+  if (recording) { recording.push({ ok, line }); return; }
   asserted++;
   if (ok) console.log("  ok   " + line);
   else { failed++; console.log("  FAIL " + line); }
@@ -44,6 +46,14 @@ Date.now = () => REAL_NOW() + skew;
 const TAIL = "\n__test.T = { patchDesk, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
   + " storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
   + " keys: () => { if (deskKeys === undefined) deskKeys = readDesk(); return deskKeys; } };";
+/* The texts a leg runs: shell/main.js's and shell/sync/sync.cjs's, or a planted copy of one while a plant runs (below). */
+let SRC = MAIN, SYNC_SRC = null;
+const SYNC_FILE = path.join(ROOT, "shell", "sync", "sync.cjs");
+function syncPlanted() {
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", "__dirname", "__filename", SYNC_SRC)(nodeRequire, mod, mod.exports, path.dirname(SYNC_FILE), SYNC_FILE);
+  return mod.exports;
+}
 function boot(ud, fsWrap) {
   const noop = () => {};
   const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined, construct: () => inert });
@@ -65,8 +75,9 @@ function boot(ud, fsWrap) {
   };
   const said = [], quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: noop, info: noop, debug: noop };
   const holder = {}, fsMod = fsWrap ? fsWrap(nodeRequire("node:fs")) : null;
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(MAIN + TAIL))(
-    shellRequire(n => (n === "electron" ? electron : (fsMod && (n === "fs" || n === "node:fs")) ? fsMod : nodeRequire(n)), path.join(ROOT, "shell"), MAIN, { console: quiet }),
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(SRC + TAIL))(
+    shellRequire(n => (n === "electron" ? electron : (fsMod && (n === "fs" || n === "node:fs")) ? fsMod
+      : SYNC_SRC !== null && typeof n === "string" && path.resolve(n) === SYNC_FILE ? syncPlanted() : nodeRequire(n)), path.join(ROOT, "shell"), SRC, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, holder, setTimeout, clearTimeout);
   return { T: holder.T, said };
 }
@@ -194,6 +205,11 @@ function f3() {
   const ok = bHad && bNow === whole;
   check(ok, "f3 a catalog half written on one computer leaves the other's complete file in place: "
     + brief({ bHad, bLength: bNow.length, whole: whole.length }));
+  const again = whole.replace("the whole file", "the file saved whole again");
+  fs.writeFileSync(path.join(A.folder, "Notes.ec"), again);
+  merge(all, A); merge(all, B);
+  const bThen = fs.readFileSync(path.join(B.folder, "Notes.ec"), "utf8");
+  check(bThen === again, "f3 the same catalog saved whole again travels to the other computer: " + brief({ bLength: bThen.length, again: again.length }));
 }
 
 /* (f6) TWO NAMES ONE FILE: on a volume that folds case, A makes Notes.ec and B makes notes.ec, each its own catalog. The ledger holds
@@ -313,11 +329,35 @@ function f5(how) {
 
 const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9]];
+/* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
+const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
+const PLANTS = [
+  ["f3", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
+];
 const only = process.argv.slice(2);
+const chosen = name => !only.length || only.indexOf(name.split(" ")[0]) >= 0;
+const runLeg = (name, fn) => { try { fn(); } catch (e) { check(false, name + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : e)); } };
 try {
+  const green = {};
   for (const [name, fn] of legs) {
-    if (only.length && only.indexOf(name.split(" ")[0]) < 0) continue;
-    try { fn(); } catch (e) { check(false, name + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : e)); }
+    if (!chosen(name)) continue;
+    const was = failed;
+    runLeg(name, fn);
+    green[name] = failed === was;
+  }
+  for (const [leg, file, change, what] of PLANTS) {
+    const line = "p " + leg + " in a copy of " + (file === "sync" ? "shell/sync/sync.cjs" : "shell/main.js") + " turns " + leg + " red (" + what + ")";
+    if (!chosen(leg)) continue;
+    if (process.env.ETIUDA_PLANTS === "off") { skip(line); continue; }
+    const next = change(file === "sync" ? fs.readFileSync(SYNC_FILE, "utf8") : MAIN);
+    if (next === null) { check(false, line + ": the plant's anchor is not in the file once"); continue; }
+    const seen = [];
+    recording = seen;
+    if (file === "sync") SYNC_SRC = next; else SRC = next;
+    try { runLeg(leg, legs.find(l => l[0] === leg)[1]); }
+    finally { recording = null; SYNC_SRC = null; SRC = MAIN; skew = 0; }
+    const red = seen.some(r => !r.ok);
+    check(green[leg] === true && red, line + ": " + (red ? "the leg turned red" : "the leg still held"));
   }
 } finally {
   Date.now = REAL_NOW;

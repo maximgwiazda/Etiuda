@@ -494,8 +494,8 @@ async function pristineScene(src) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "sample-catalog.ec"), shipped);
   fs.writeFileSync(path.join(dir, "sample-catalog-earlier.ec"), earlier);
-  const edited = Buffer.from(shipped);
-  edited[edited.length - 2] = edited[edited.length - 2] === 0x20 ? 0x0a : 0x20;
+  /* One byte more after the document, so the copy still reads whole (a catalog that does not is held from the sync). */
+  const edited = Buffer.concat([shipped, Buffer.from(" ")]);
   fs.writeFileSync(path.join(dir, "sample-catalog-copy.ec"), edited);
   const local = T.storeSyncLocal(), pristine = T.get().storeSyncPristine;
   const ok = !!local && typeof local["f:sample-catalog.ec"] === "string" && typeof local["f:sample-catalog-copy.ec"] === "string"
@@ -1399,6 +1399,7 @@ async function answerMineOwnScene(src) {
 /* (x6s) The set-aside by itself: B's first look sets aside desk.json, store.json, userData\store, and own .ec files byte for byte (team folders
    untouched), removes synced desk keys, drops the old sync instance, and loads this account's own store with none of the set-aside content
    in any relay call; A's return does the same beside it, with (2), (3) on the same minute. */
+const BOB_BYTES = "{\"kind\":\"etiuda-catalog\",\"format\":2,\"id\":\"bob\"}\n";
 async function answerStartScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
   /* Seed B's own pre-existing store from a second computer of B's over the same relay. */
@@ -1413,7 +1414,7 @@ async function answerStartScene(src) {
   await Tb.storeTurn();
   const bCatDir = Tb.storeSyncFolder();
   fs.mkdirSync(bCatDir, { recursive: true });
-  fs.writeFileSync(path.join(bCatDir, "bob.ec"), "BOB_CATALOG_BYTES\n");
+  fs.writeFileSync(path.join(bCatDir, "bob.ec"), BOB_BYTES);
   Tb.patchDesk(JSON.stringify({ eAgent: "Bob", eTheme: "light" }));
   const bSync = Tb.get().storeSyncing;
   if (bSync) { bSync.merge(); const c = bSync.channel(); if (c) { c.kick(); await c.idle(); } }
@@ -1482,7 +1483,7 @@ async function answerStartScene(src) {
   const numbering = path.basename(d1) === "2026-11-15 18.10" && path.basename(d2) === "2026-11-15 18.10 (2)" && path.basename(d3) === "2026-11-15 18.10 (3)";
 
   const st = storeJson(UD) || {};
-  const ok = !!ans && ans.ok === true && asideMatch && byteMatch && leftInCat === "bob.ec" && bobText === "BOB_CATALOG_BYTES\n"
+  const ok = !!ans && ans.ok === true && asideMatch && byteMatch && leftInCat === "bob.ec" && bobText === BOB_BYTES
     && deskAfter["e~sampled"] === "1" && !relayLeak && !ledgerLeak && teamIgnored && fs.existsSync(path.join(teamDir, "team.ec"))
     && !!ans2 && ans2.ok === true && ans2.folder !== f1 && fs.existsSync(f1) && fs.existsSync(ans2.folder) && numbering && st.who !== whoB;
   return { ok, detail: brief({ okAns: ans && ans.ok, asideMatch, byteMatch, leftInCat, agent: deskAfter.eAgent, sampled: deskAfter["e~sampled"], relayLeak, ledgerLeak, teamIgnored, second: ans2 && ans2.folder !== f1, numbering }) };

@@ -64,10 +64,15 @@ function localItems(keys, files, held) {
   for (const n of Object.keys(plain(files) ? files : {})) {
     const v = files[n];
     if (typeof v !== "string" || !follows("f:" + n)) continue;
-    if (Buffer.byteLength(v, "utf8") <= CATALOG_MAX) out["f:" + n] = v;
+    /* A catalog that does not read as one whole document is mid-save or damaged: held as it stood, and taken once it reads whole. */
+    if (Buffer.byteLength(v, "utf8") <= CATALOG_MAX && readsWhole(v)) out["f:" + n] = v; /* plant:catalog-whole */
     else if (Array.isArray(held)) held.push("f:" + n);
   }
   return out;
+}
+/* Whether a catalog's text parses to a JSON object, its leading byte order mark aside. */
+function readsWhole(text) {
+  try { return plain(JSON.parse(text.replace(/^﻿/, ""))); } catch { return false; }
 }
 /* The items of desk key `key` whose values differ between its texts `a` and `b` (null where it stands nowhere): for a layer key its fields. */
 function keyItems(key, a, b) {
