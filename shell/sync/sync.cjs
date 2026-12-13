@@ -220,9 +220,12 @@ function mergeOnce(o) {
   const held0 = item => !before || before[item] === (has(local, item) ? sha(local[item]) : undefined) || (!has(before, item) && heldBy(beforeHeld, item)); /* plant:join-since */
   const pristine = Array.isArray(o.pristine) ? o.pristine : [];
   const untouched = ((o.state && Array.isArray(o.state.untouched)) ? o.state.untouched : []).filter(i => typeof i === "string" && !has(ledger, i));
-  /* An untouched sample removed here while no computer held an entry for it (state.gone): its removal is made over the first entry that
-     comes. What a joining computer held back then (state.joinHeld, patterns as held lists them) counts as held before it joined once read. */
+  /* An untouched sample removed here while no computer held an entry for it (state.gone, its time in state.goneAt): its removal keeps
+     that time and is made over the entries that come older than it, never over one written after it. What a joining computer held back
+     then (state.joinHeld, patterns as held lists them) counts as held before it joined once read. */
   const gone = (Array.isArray(st.gone) ? st.gone : []).filter(i => typeof i === "string" && !has(ledger, i));
+  const goneAt = plain(st.goneAt) ? st.goneAt : {};
+  const goneTime = item => (Number.isSafeInteger(goneAt[item]) ? goneAt[item] : now);
   const joinHeld = joining ? beforeHeld.filter(p => held.indexOf(p) >= 0) : (Array.isArray(st.joinHeld) ? st.joinHeld.map(String) : []);
   /* Another computer's removal taken here while this desk held nothing of the item (state.unseen): an item made here after it is made
      beside that removal, not over it, so the two meet as a conflict and the removal is kept as a version, as one met by an edit is. */
@@ -235,7 +238,8 @@ function mergeOnce(o) {
       if (h !== null) { gone.splice(gone.indexOf(item), 1); }
       else {
         const there = (o.theirs || []).filter(x => x.by !== me && x.items[item]).map(x => x.items[item]);
-        if (there.length) { gone.splice(gone.indexOf(item), 1); ledger[item] = { h: null, by: me, t: Math.max(now, ...there.map(e => e.t + 1)), seen: unionSeen(...there) }; } /* plant:gone-later */
+        const at = goneTime(item), older = there.filter(e => e.t < at); /* plant:gone-older */
+        if (older.length) { gone.splice(gone.indexOf(item), 1); ledger[item] = { h: null, by: me, t: Math.max(at, ...older.map(e => e.t + 1)), seen: unionSeen(...older) }; } /* plant:gone-later */
         continue;
       }
     }
@@ -341,6 +345,7 @@ function mergeOnce(o) {
   }
   const rest = {};
   if (gone.length) rest.gone = gone.filter(i => !has(ledger, i));
+  if (rest.gone && rest.gone.length) rest.goneAt = Object.fromEntries(rest.gone.map(i => [i, goneTime(i)])); /* plant:gone-at-kept */
   if (joinHeld.some(p => held.indexOf(p) >= 0)) rest.joinHeld = joinHeld.filter(p => held.indexOf(p) >= 0);
   if (unseen.size) rest.unseen = [...unseen];
   return { state: Object.assign({ ledger, kept, untouched: untouched.filter(i => !has(ledger, i)) }, rest), patch, copies, own: placeOf(me, ledger, after), after, untouched };
@@ -366,7 +371,7 @@ function unapplied(prev, r, failed, local, me) {
   /* An untouched sample whose store entry could not be put in place is still untouched here. */
   const still = (r.state.untouched || []).concat((r.untouched || []).filter(i => under(i) && !has(ledger, i) && (r.state.untouched || []).indexOf(i) < 0));
   const rest = {};
-  for (const k of ["gone", "joinHeld"]) if (r.state[k]) rest[k] = r.state[k];
+  for (const k of ["gone", "goneAt", "joinHeld"]) if (r.state[k]) rest[k] = r.state[k];
   /* A removal not put in place is not taken: the item stands here as it stood. */
   const unseen = (r.state.unseen || []).filter(i => !under(i) || (prev && Array.isArray(prev.unseen) && prev.unseen.indexOf(i) >= 0));
   if (unseen.length) rest.unseen = unseen;
