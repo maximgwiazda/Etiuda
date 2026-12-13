@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 487; /* 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 492; /* 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -8829,6 +8829,24 @@ function mirrorScene(mod, files, change) {
   finally { undo(); }
   return { before, deletes };
 }
+/* One sent file in a mirror under a real channel (its record on disk), then `act` moves the root and starts or kicks channels; the last
+   channel's owed() says what is owed. */
+async function chanScene(mod, act) {
+  const dir = path.join(LAB, "rmd-" + hex(4)), stateFile = dir + ".json";
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "notes.ec"), "one");
+  const make = () => mod.createChannel({ rt: RT, url: URLV1, mirror: dir, stateFile, watch: false, pollMs: 1e9, pin: () => PIN,
+    me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
+    keyFor: e => (e === 1 ? K1 : null), sealEpoch: () => 1,
+    request: async () => ({ status: 404, header: () => null, bytes: Buffer.from("{}") }), connect: () => null, say() {} });
+  const ch = make();
+  ch.program.sentOut({ rel: "notes.ec", kind: "file", sha: sha(Buffer.from("one")) }, { id: hex(16), epoch: 1, counter: 1, ciphertext: Buffer.alloc(4) });
+  const before = ch.program.owed(LEAD_ME, null).length;
+  const last = await act(ch, make, dir);
+  const deletes = last.program.owed(LEAD_ME, null).filter(op => op.kind === "delete").map(op => op.rel).sort();
+  await last.stop();
+  return { before, deletes };
+}
 const DEEP = Array.from({ length: 17 }, () => "d").join("/") + "/deep.ec";
 const refuseDir = (dir, rel) => {
   const locked = path.resolve(dir, rel), real = fs.readdirSync;
@@ -8845,24 +8863,41 @@ const MIRROR_SCENES = {
   deep: mod => mirrorScene(mod, [["top.ec", "one"], [DEEP, "deep"]], () => null),
   gone: mod => mirrorScene(mod, [["keep.ec", "one"], ["sub/drop.ec", "two"]], dir => { fs.unlinkSync(path.join(dir, "sub", "drop.ec")); }),
   recreated: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); }),
-  recreated1: mod => mirrorScene(mod, [["notes.ec", "one"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); }),
+  recreated1: mod => chanScene(mod, async (ch, make, dir) => {
+    await ch.stop(); fs.renameSync(dir, dir + "-moved");
+    const c = make(); c.start(); await c.idle(); return c;
+  }),
+  /* The app restarts before the relay answers: a channel over the same record started again. */
+  restarted: mod => chanScene(mod, async (ch, make, dir) => {
+    await ch.stop(); fs.renameSync(dir, dir + "-moved");
+    const c = make(); c.start(); await c.idle(); await c.stop();
+    const d = make(); d.start(); await d.idle(); return d;
+  }),
+  /* The root moved and made again by a person between two cycles of a channel that keeps running. */
+  between: mod => chanScene(mod, async (ch, make, dir) => {
+    ch.start(); await ch.idle();
+    fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true });
+    ch.kick(); await ch.idle(); return ch;
+  }),
   stray: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "stray.ec"), "new"); }),
   allgone: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.unlinkSync(path.join(dir, "notes.ec")); fs.unlinkSync(path.join(dir, "sub", "two.ec")); }),
 };
-const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"], recreated: [], recreated1: [], stray: [], allgone: [] };
+const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"], recreated: [], recreated1: [], restarted: [], between: [], stray: [], allgone: [] };
 const mirrorHolds = (id, r) => r.before === 0 && JSON.stringify(r.deletes) === JSON.stringify(MIRROR_WANT[id]);
 if (partOn("prmd")) {
   try {
     markPart("prmd");
     const r = {};
-    for (const id of Object.keys(MIRROR_SCENES)) r[id] = MIRROR_SCENES[id](C);
+    for (const id of Object.keys(MIRROR_SCENES)) r[id] = await MIRROR_SCENES[id](C);
     const said = id => "owed first " + r[id].before + ", deletions " + JSON.stringify(r[id].deletes);
     check(mirrorHolds("root", r.root), "rmd1 the mirror root moved away owes no deletion of any file this program sent: " + said("root"));
     check(mirrorHolds("locked", r.locked), "rmd2 one subdirectory refused EACCES owes no deletion of the file under it, and a file gone from the root it read whole is still owed: " + said("locked"));
     check(mirrorHolds("deep", r.deep), "rmd3 a file nested past depth 16, which the listing does not reach, owes no deletion: " + said("deep"));
     check(mirrorHolds("gone", r.gone), "rmd4 a file removed from a directory read whole is owed as a deletion: " + said("gone"));
     check(mirrorHolds("recreated", r.recreated), "rmd8 the mirror root moved away and made again empty, as start() does, owes no deletion of a file this program sent: " + said("recreated"));
-    check(mirrorHolds("recreated1", r.recreated1), "rmd8b the mirror root made again empty, holding a single sent file, owes no deletion of it: " + said("recreated1"));
+    check(mirrorHolds("recreated1", r.recreated1), "rmd8b one sent file, the mirror root moved away before start() and made empty by it, owes no deletion of it: " + said("recreated1"));
+    check(mirrorHolds("restarted", r.restarted), "rmd8c the same, the app restarted before the relay answered: the root made afresh is still marked, and no deletion is owed: " + said("restarted"));
+    check(mirrorHolds("between", r.between), "rmd8d one sent file, the root moved away and made again between two cycles, owes no deletion of it: " + said("between"));
     check(mirrorHolds("stray", r.stray), "rmd9 the mirror root made again holding one stray file owes no deletion of a file this program sent: " + said("stray"));
     check(mirrorHolds("allgone", r.allgone), "rmd10 every sent file gone from a root that reads whole owes no deletion, so the files come back rather than vanish everywhere: " + said("allgone"));
     /* Each plant line lifted from a copy of the channel, the file valid script, brings back the deletion it stops. */
@@ -8870,7 +8905,10 @@ if (partOn("prmd")) {
       ["rmd5", "plant:list-unread", ["locked"], "a refused readdir read as an empty directory, so the locked folder owes a deletion; the moved root, which owed them too, is now held also by the wiped-root guard"],
       ["rmd6", "plant:list-deep", ["deep"], "a directory past depth 16 read as empty, so the deep file owes a deletion"],
       ["rmd7", "plant:owed-unseen", ["locked", "deep"], "owed() ignores what the listing could not read, so both owe deletions; the moved root is held also by the wiped-root guard"],
-      ["rmd11", "plant:owed-wiped", ["recreated", "recreated1", "stray", "allgone"], "owed() takes a root holding none of the sent files as read, so all four owe deletions"],
+      ["rmd11", "plant:owed-wiped", ["recreated", "stray", "allgone"], "owed() takes a root holding none of the sent files as read, so all three owe deletions"],
+      ["rmd12", "plant:afresh-mark", ["recreated1", "restarted"], "start() does not mark the root it makes, so a lone sent file owes its deletion"],
+      ["rmd13", "plant:root-identity", ["between"], "a root made again under the same name is not told from the one last seen, so a lone sent file owes its deletion"],
+      ["rmd14", "plant:afresh-kept", ["restarted"], "the mark is not read back from the record, so a restart loses it and a lone sent file owes its deletion"],
     ];
     for (const [id, tag, scenes, what] of PLANTS_RMD) {
       const line = id + " lifting " + tag + " turns " + scenes.join(", ") + " red (" + what + "), and the product file is never written";
@@ -8884,7 +8922,8 @@ if (partOn("prmd")) {
         if (at >= 0) {
           lines.splice(at, 1);
           const lifted = loadPlantedChannel(lines.join("\n"));
-          const got = scenes.map(s => [s, MIRROR_SCENES[s](lifted)]);
+          const got = [];
+          for (const s of scenes) got.push([s, await MIRROR_SCENES[s](lifted)]);
           turned = got.every(([s, x]) => !mirrorHolds(s, x));
           detail = got.map(([s, x]) => s + " " + JSON.stringify(x.deletes)).join("; ");
         }
