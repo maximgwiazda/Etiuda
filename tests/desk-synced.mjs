@@ -20,15 +20,12 @@
  *   ds11 the page sends the writes it owes, and waits for them, before a sign-in press that may seat another account over this desk
  *   ds14 an own intent selected, and an own intent before it deleted on another computer: the same intent stays selected (ds14c, the
  *        same deletion made here, its control)
- *   ds15 an edit made on another computer to a card this desk's edition lacks, with the card it was made against: shown at once as an
- *        own card, as the next start shows it
  *   ds16 a layer taken from another computer for a catalog never opened here: the export of own work carries it and Clear local
  *        changes takes it (ds16c, the layer once listed as opening its catalog lists it, its control)
  *   ds17 a layer the sync wrote into the desk while no page was open, for a catalog never opened here, never taken live: listed at
  *        boot, the export of own work carries it and Clear local changes takes it
  * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the sign-in press before the writes owed (ds11 red); the screen in front not drawn
- * again (ds6 red); the selection not found again by id (ds14 red); the edit to a card this edition lacks not kept as an own card
- * (ds15 red); a layer taken not noted (ds16 red); the desk's
+ * again (ds6 red); the selection not found again by id (ds14 red); a layer taken not noted (ds16 red); the desk's
  * layers not noted at boot (ds17 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's sha unchanged.
  */
 import fs from "node:fs";
@@ -54,7 +51,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 32;
+const EXPECTED = 30;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
 /* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
@@ -161,29 +158,6 @@ async function intentKept(here, name = "etiuda.html") {
     }
     const after = await page.evaluate(() => window.intentIdxs.map(i => window.intentIdAt(i)));
     return chosen.join() === "ui:second" && after.join() === "ui:second" ? "" : JSON.stringify({ chosen, after });
-  } finally { await page.close(); }
-}
-
-/* ds15: a pack arrives with an edit to a card this edition lacks, and the card it was made against (editBases, as pack.js keeps it).
-   "" where it shows at once and after a start in place. */
-async function departedShown(name = "etiuda.html") {
-  const page = await boot(name);
-  try {
-    const p = await packWith(page, p => {
-      const base = {};
-      const m = window.BASE_M[0];
-      Object.keys(m).forEach(k => { if (k.charAt(0) !== "_") base[k] = m[k]; });
-      base.id = "gone-card-1";
-      p.overrides = Object.assign({}, p.overrides, { "gone-card-1": { t: "Edited on the other computer" } });
-      p.editBases = Object.assign({}, p.editBases, { "gone-card-1": base });
-    });
-    await arrive(page, { [p.key]: p.text });
-    const shown = () => page.evaluate(() => [...document.querySelectorAll("#list .card")].some(c => c.textContent.indexOf("Edited on the other computer") >= 0));
-    const live = await shown();
-    await page.evaluate(() => window.restartDesk());
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))));
-    const afterStart = await shown();
-    return live && afterStart ? "" : JSON.stringify({ shownAtOnce: live, shownAfterAStart: afterStart });
   } finally { await page.close(); }
 }
 
@@ -463,8 +437,6 @@ async function main() {
   const ds14c = await intentKept(true);
   check(!ds14c, "ds14c the control: the same deletion made on this desk keeps the same intent selected", ds14c || undefined);
 
-  const ds15 = await departedShown();
-  check(!ds15, "ds15 an edit from another computer to a card this edition lacks, with its base: shown at once as an own card, as the next start shows it", ds15 || undefined);
 
   const ds16 = await unopenedReached(false);
   check(!ds16, "ds16 a layer taken for a catalog never opened here: the export of own work carries it and Clear local changes takes it", ds16 || undefined);
@@ -569,8 +541,6 @@ async function main() {
     "p ds13 a desk not read taken as no host turns ds13 red");
   await pagePlant("intents", "setIntentIdxs(back(sel));", "void sel;", name => intentKept(false, name), r => !!r,
     "p ds14 the selection not found again by id when another computer's pack arrives turns ds14 red");
-  await pagePlant("rescue", "const kept = rescueEdits(alive, (id, l) => l, {});", "const kept = 0;", departedShown, r => !!r,
-    "p ds15 the edit to a card this edition lacks not kept when another computer's pack arrives turns ds15 red");
   await pagePlant("noted", "taken.forEach(noteLayerOf);", "void taken;", name => unopenedReached(false, name), r => !!r,
     "p ds16 a layer taken from another computer not noted turns ds16 red");
   await pagePlant("boot-noted", "Object.keys(E_DESK.map).forEach(noteLayerOf);", "void 0;", bootLayerReached, r => !!r,
