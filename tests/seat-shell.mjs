@@ -11,13 +11,26 @@
  *     seat.close();                                     // stops the service; the leg removes `dir`
  *
  * LIMITS. The launch must replace the shell's one browser call with a line naming the address on stdout, as tests/links.js's lab
- * copy does, or the press opens this machine's browser; hear() finds the lab's authorize address in any such line. The shell reads
+ * copy does or stubShellBrowser below does to a leg's copy, or the press opens this machine's browser; hear() finds the lab's authorize address in any such line. The shell reads
  * the lab file only unpackaged and not installed, so a packaged or installed desk cannot be seated this way. The sign-in needs the
  * system to seal for real (sealsForReal), so on Linux without an unlocked keyring the press is answered signin-keyring and seat()
  * throws. One sign-in per service; renewals go to the same service and are answered alike.
  */
 import http from "node:http";
+import { createRequire } from "node:module";
 import { createSeatLab } from "./seat-lab.mjs";
+
+const { shellText, shellWrite } = createRequire(import.meta.url)("./shell-code.cjs");
+
+/* THE STUB THE LIMITS NAME, for a leg's own copy of the shell (E.copyShellApp): each call of shell.openExternal in the copy's code
+   becomes a line on stdout that hear() reads. Returns how many calls were stubbed; a leg goes on only where that is 1, or a press
+   could reach this machine's browser by a call spelt otherwise. */
+export function stubShellBrowser(copyDir) {
+  const text = shellText(copyDir);
+  const calls = text.split("shell.openExternal(").length - 1;
+  shellWrite(copyDir, text.split("shell.openExternal(").join("((u) => console.log(\"etiuda-test: handed \" + JSON.stringify(String(u))))("));
+  return calls === (text.match(/\bopenExternal\b/g) || []).length ? calls : -1;
+}
 
 const AUTH_IN_LINE = /http:\/\/127\.0\.0\.1:[0-9]{1,5}\/auth\?[^\s"'\\]+/;
 const LAB_BUTTON = '[data-e-open="signin"][data-e-provider="lab"]';
