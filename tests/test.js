@@ -1799,11 +1799,20 @@ function v2ValidationTests() {
   eq("v2 a nominative-only scenario imports and exports with its identity and engine floor",
      [loaded.intents.en, exported.tags[1].id, exported.tags[1].topic, exported.minEngine],
      [[""], "t-a-lamp", { en: "Lamp" }, "2.2.0"]);
+  const lift = (tag, replacement = "") => v2Fns(sourceText().split("\n")
+    .map(line => line.includes("/* plant:" + tag + " */") ? replacement : line).join("\n"));
+  if (process.env.ETIUDA_PLANTS === "off") {
+    console.log("  SKIP  lifting plant:v2-keep-scenario-row and plant:v2-export-scenario-floor breaks round-trip compatibility");
+  } else {
+    const withoutRow = lift("v2-keep-scenario-row", "      if(col.some(v=>v)) intents[key]=col;");
+    const withoutFloor = lift("v2-export-scenario-floor", "    void 0;");
+    eq("lifting v2-keep-scenario-row drops the primary column", withoutRow.catalogFromV2(nominal).intents.en, undefined);
+    eq("lifting v2-export-scenario-floor drops minEngine", withoutFloor.catalogToV2(loaded).minEngine, undefined);
+  }
   for (const [plant, shape] of [["v2-scenario-form", c => { delete c.tags[1].clause.en; }], ["v2-scenario-min", nomOnly]]) {
     if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:" + plant + " accepts a malformed scenario"); continue; }
     const c = base(); shape(c);
-    const lifted = sourceText().split("\n").filter(line => !line.includes("/* plant:" + plant + " */")).join("\n");
-    eq("lifting " + plant + " accepts the malformed scenario", v2Fns(lifted).v2Problems(c), []);
+    eq("lifting " + plant + " accepts the malformed scenario", lift(plant).v2Problems(c), []);
   }
   /* The primary is langs[0], so the same file read with pl first refuses a different card. */
   eq("v2 the primary is the first declared language, not English",

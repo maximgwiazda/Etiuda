@@ -676,7 +676,7 @@ function catalogFromV2(data){
       const key=v2ColKey(REQ_KEY,f,code);
       if(!key) return;
       const col=requests.map(t=>v2Str((t[f]||{})[code]));
-      if((f==="clause" && code===codes[0] && col.length) || col.some(v=>v)) intents[key]=col;
+      if((f==="clause" && code===codes[0] && col.length) || col.some(v=>v)) intents[key]=col; /* plant:v2-keep-scenario-row */
     });
   });
   const cards=data.cards.map(c=>{
@@ -851,7 +851,7 @@ function catalogToV2(c,opts){
   if(c.variables&&typeof c.variables==="object") out.variables=v2Copy(c.variables);
   v2Restore(out,c.ext,V2_HEAD_NAMED);
   if(v2ScenarioFloorNeeded(out.minEngine) && tags.some(t=>t.kind==="request" && !v2ScenarioForm(t,"clause",primary) && v2ScenarioForm(t,"topic",primary)))
-    out.minEngine=V2_SCENARIO_MIN_ENGINE;
+    out.minEngine=V2_SCENARIO_MIN_ENGINE; /* plant:v2-export-scenario-floor */
   /* The desk file's flags, and never an edition's answered: a desk does not write that list. */
   if(Array.isArray(c.flags)&&c.flags.length) out.flags=v2Copy(c.flags); /* plant:flag-no-answered */
   /* Section 5. This engine is never the origin of a catalog, so a file it hands back says so.
