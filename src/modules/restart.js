@@ -5,8 +5,8 @@
    storage, so a step added to boot() that reads any of the three belongs here too. */
 import { closeNotePane } from "./note-pane.js";
 import { resetPack, loadPack, takePack } from "./pack.js";
-import { resetAppState, putLang, lang } from "./app-state.js";
-import { resetIntentIds, snapshotBaseIntents, setIntentOrderLoaded } from "./intent-id.js";
+import { resetAppState, putLang, lang, intentIdxs, setIntentIdxs } from "./app-state.js";
+import { resetIntentIds, snapshotBaseIntents, setIntentOrderLoaded, intentOrder, setIntentOrder, intentIdAt, intentIdxFromId } from "./intent-id.js";
 import { dropCardPool } from "./card-pool.js";
 import { forgetRowNaturals } from "./shed.js";
 import { eForgetRecency } from "./recency.js";
@@ -25,7 +25,7 @@ import { rebuildCards } from "./rebuild.js";
 import { rebuildRailMQ, syncRailLayout, placeRailNow } from "./rail-panel.js";
 import { syncPillsCollapse } from "./pills-box.js";
 import { drawIntentRail } from "./rail-list.js";
-import { initTabs, drawPills } from "./tabs.js";
+import { initTabs, drawPills, tabs, saveTabSession } from "./tabs.js";
 import { syncSampleMark } from "./catalog-file.js";
 import { paintCatNow, paintCatPrivate, paintCatWaiting } from "./catalog-offer.js";
 import { forgetEditionMarks } from "./edition-marks.js";
@@ -100,12 +100,26 @@ function takeSyncedDesk(keys){
   if(keys.indexOf(E_CATALOG_STORE)>-1){ restartDesk(); return; } /* plant:synced-catalog-restart */
   const layer=eLayer(), mine=n=>keys.indexOf(layer+n)>-1;
   const packed=mine("Pack"), ordered=mine("CatOrder"), intents=mine("IntentOrder");
+  const heldAgain=packed ? intentsHeldById() : null;
   if(packed) takePack();
+  if(heldAgain) heldAgain();
   if(intents) setIntentOrderLoaded(false);
   if(packed || ordered) loadCatOrder();
   if(packed || ordered || intents){ rebuildCards(); drawPills(); drawIntentRail(); }
   if(keys.some(k=>!LAYER_KEYS.some(n=>k===layer+n))) applyPrefs(); else render();
   drawScreenSynced();
+}
+/* A custom intent is held by its position, which another computer's pack moves: the selection, the order and every tab's intents are
+   read as ids before the pack is taken and found again after, an id gone dropped (favourites.js shiftIntentIdxAfterRemoval). */
+function intentsHeldById(){
+  const ids=a=>a.map(i=>intentIdAt(i)), back=a=>a.map(id=>intentIdxFromId(id)).filter(i=>i>=0);
+  const sel=ids(intentIdxs), order=ids(intentOrder), perTab=tabs.map(tb=>tb && Array.isArray(tb.intentIdxs) ? ids(tb.intentIdxs) : null);
+  return ()=>{
+    setIntentIdxs(back(sel)); /* plant:synced-intents-by-id */
+    setIntentOrder(back(order));
+    tabs.forEach((tb,n)=>{ if(perTab[n]) tb.intentIdxs=back(perTab[n]); });
+    saveTabSession();
+  };
 }
 let screenSyncedOwed=false;
 function drawScreenSynced(){
