@@ -223,8 +223,11 @@ const PRESSES = async () => {
     const r = e.getClientRects()[0];
     if (!r || !r.width || !r.height) continue;
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    /* the patch's own layer, read as well: Chrome headless hits a link in a patch under 0 inside an isolated block, the desk's window does not */
+    const z = parseInt(getComputedStyle(e.closest(".e-dot-hug")).zIndex, 10);
     out.seen++;
-    if (!(hit && (hit === e || e.contains(hit)))) out.missed.push(name(e) + " under " + (hit ? name(hit) : "nothing"));
+    if (hit !== e) out.missed.push(name(e) + " under " + (hit ? name(hit) : "nothing"));
+    else if (!(z >= 0)) out.missed.push(name(e) + " in a patch at z-index " + z + ", below its block's own box");
   }
   return out;
 };
@@ -302,6 +305,17 @@ try {
       }
       await closePage(p);
     }
+  }
+  /* the links leg's own window size, About only: the press read once more where the desk's window reads it */
+  if (!ONLY) {
+    const p = await boot(browser, urlFull, "light", "en", true, { width: 1298, height: 890 });
+    await p.evaluate(() => window.openSettings("about"));
+    await p.waitForSelector("#screenHost .about-credit a", { timeout: 10000 });
+    await sleep(150);
+    const pressed = await p.evaluate(PRESSES);
+    pressSeen += pressed.seen;
+    for (const m of pressed.missed) pressMissed.push("settings [light,1298x890]/about " + m);
+    await closePage(p);
   }
   EXPECTED += 1;
   check((pressSeen > 0 || !!ONLY) && pressMissed.length === 0,

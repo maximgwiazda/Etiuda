@@ -2393,8 +2393,18 @@ function hugDottedGround(root){
   targets.forEach(({ground})=>{ if(grounds.indexOf(ground)<0) grounds.push(ground); });
   grounds.forEach(ground=>{
     const ws=ground.querySelectorAll(".e-dot-hug > .e-dot-t");
+    /* Inside a lifted block the patches count down to 0, never below it: a patch under 0 lies below the block's own box, which then takes
+       the press in the desk's window. The block's isolation keeps them from rising over anything outside it. */
+    const inLift=new Map(), lifted=[];
     for(let i=0;i<ws.length;i++){
-      const z=String(-1-i), hug=ws[i].parentNode;
+      const lift=ws[i].parentNode.closest(".e-dot-lift");
+      lifted.push(lift);
+      if(lift) inLift.set(lift,(inLift.get(lift)||0)+1);
+    }
+    for(let i=0;i<ws.length;i++){
+      const hug=ws[i].parentNode, lift=lifted[i];
+      let z=String(-1-i);
+      if(lift){ const left=inLift.get(lift)-1; inLift.set(lift,left); z=String(left); }
       if(hug.style.zIndex!==z) hug.style.zIndex=z;
     }
   });
