@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 486; /* 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 487; /* 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -8845,10 +8845,11 @@ const MIRROR_SCENES = {
   deep: mod => mirrorScene(mod, [["top.ec", "one"], [DEEP, "deep"]], () => null),
   gone: mod => mirrorScene(mod, [["keep.ec", "one"], ["sub/drop.ec", "two"]], dir => { fs.unlinkSync(path.join(dir, "sub", "drop.ec")); }),
   recreated: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); }),
+  recreated1: mod => mirrorScene(mod, [["notes.ec", "one"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); }),
   stray: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.renameSync(dir, dir + "-moved"); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "stray.ec"), "new"); }),
   allgone: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.unlinkSync(path.join(dir, "notes.ec")); fs.unlinkSync(path.join(dir, "sub", "two.ec")); }),
 };
-const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"], recreated: [], stray: [], allgone: [] };
+const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"], recreated: [], recreated1: [], stray: [], allgone: [] };
 const mirrorHolds = (id, r) => r.before === 0 && JSON.stringify(r.deletes) === JSON.stringify(MIRROR_WANT[id]);
 if (partOn("prmd")) {
   try {
@@ -8861,6 +8862,7 @@ if (partOn("prmd")) {
     check(mirrorHolds("deep", r.deep), "rmd3 a file nested past depth 16, which the listing does not reach, owes no deletion: " + said("deep"));
     check(mirrorHolds("gone", r.gone), "rmd4 a file removed from a directory read whole is owed as a deletion: " + said("gone"));
     check(mirrorHolds("recreated", r.recreated), "rmd8 the mirror root moved away and made again empty, as start() does, owes no deletion of a file this program sent: " + said("recreated"));
+    check(mirrorHolds("recreated1", r.recreated1), "rmd8b the mirror root made again empty, holding a single sent file, owes no deletion of it: " + said("recreated1"));
     check(mirrorHolds("stray", r.stray), "rmd9 the mirror root made again holding one stray file owes no deletion of a file this program sent: " + said("stray"));
     check(mirrorHolds("allgone", r.allgone), "rmd10 every sent file gone from a root that reads whole owes no deletion, so the files come back rather than vanish everywhere: " + said("allgone"));
     /* Each plant line lifted from a copy of the channel, the file valid script, brings back the deletion it stops. */
@@ -8868,7 +8870,7 @@ if (partOn("prmd")) {
       ["rmd5", "plant:list-unread", ["locked"], "a refused readdir read as an empty directory, so the locked folder owes a deletion; the moved root, which owed them too, is now held also by the wiped-root guard"],
       ["rmd6", "plant:list-deep", ["deep"], "a directory past depth 16 read as empty, so the deep file owes a deletion"],
       ["rmd7", "plant:owed-unseen", ["locked", "deep"], "owed() ignores what the listing could not read, so both owe deletions; the moved root is held also by the wiped-root guard"],
-      ["rmd11", "plant:owed-wiped", ["recreated", "stray", "allgone"], "owed() takes a root holding none of the sent files as read, so all three owe deletions"],
+      ["rmd11", "plant:owed-wiped", ["recreated", "recreated1", "stray", "allgone"], "owed() takes a root holding none of the sent files as read, so all four owe deletions"],
     ];
     for (const [id, tag, scenes, what] of PLANTS_RMD) {
       const line = id + " lifting " + tag + " turns " + scenes.join(", ") + " red (" + what + "), and the product file is never written";
