@@ -52,6 +52,10 @@ catalogs/
 # invented catalog in format 2, named back in exactly as the block above says a demo is. It
 # ships inside the asar, so it has to be in the tree.
 !/shell/sample-catalog.ec
+# The third: the invented catalog the window legs read when ETIUDA_FIXTURES is unset, and the
+# tree's own earlier sample beside it. tools/ci-catalog.mjs makes both from the shipped sample,
+# so neither is anybody's.
+!/tests/fixtures/invented/*.ec
 
 # --- Secrets ------------------------------------------------------------------------------
 .env

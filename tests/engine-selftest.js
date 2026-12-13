@@ -40,6 +40,9 @@ function run(code, env) {
   return res;
 }
 const ASK = 'require("./engine.js").fixtures("catalogV2","sample");console.log("RESOLVED");';
+/* A key the tree holds no default for: what an unset variable is refused for. */
+const ASK_NEEDS = 'require("./engine.js").fixtures("searchEval");console.log("RESOLVED");';
+const ASK_PATHS = 'const f=require("./engine.js").fixtures("catalogEc","earlierSample");console.log(JSON.stringify(f));';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-selftest-"));
 const good = path.join(tmp, "good"), bare = path.join(tmp, "bare"), afile = path.join(tmp, "afile");
@@ -53,8 +56,19 @@ try {
     fs.writeFileSync(path.join(good, E.FIXTURE_FILE[k]), "/* invented, empty, and never read by this file */\n");
 
   /* 1 to 5: every way the fixtures folder can be wrong. */
-  let r = run(ASK, {});
-  ok(r.code === E.NO_VERDICT && /ETIUDA_FIXTURES is not set/.test(r.out), "unset refuses, exit " + r.code);
+  let r = run(ASK_NEEDS, {});
+  ok(r.code === E.NO_VERDICT && /ETIUDA_FIXTURES is not set/.test(r.out), "unset refuses a fixture the tree holds no default for, exit " + r.code);
+
+  r = run(ASK, {});
+  ok(r.code === 0 && /RESOLVED/.test(r.out), "unset resolves the keys the tree holds an invented file for, exit " + r.code);
+  r = run(ASK_PATHS, {});
+  let got = null; try { got = JSON.parse((r.out.match(/^\{.*\}$/m) || [])[0]); } catch (e) { /* reported by the check */ }
+  ok(!!got && path.resolve(got.catalogEc) === path.join(E.ROOT, "tests", "fixtures", "invented", "etiuda-catalog.ec")
+     && path.resolve(got.earlierSample) === path.join(E.ROOT, "tests", "fixtures", "invented", "sample-catalog.ec"),
+     "unset reads the invented catalog and the earlier sample from tests/fixtures/invented");
+  r = run(ASK_PATHS, { ETIUDA_FIXTURES: good });
+  ok(r.code === E.NO_VERDICT && /has no sample-catalog\.ec/.test(r.out),
+     "a folder the variable names wins over the tree's own, and is asked for every file");
 
   r = run(ASK, { ETIUDA_FIXTURES: path.join(tmp, "nowhere") });
   ok(r.code === E.NO_VERDICT && /is not a folder/.test(r.out), "a path that does not exist refuses, exit " + r.code);
@@ -73,7 +87,7 @@ try {
   ok(r.code === 0 && /RESOLVED/.test(r.out), "a complete folder outside the tree resolves, exit " + r.code);
 
   /* 7: the refusal is in the shape a smoke log is read in, both lines. */
-  r = run(ASK, {});
+  r = run(ASK_NEEDS, {});
   ok(/^ {2}FAIL /m.test(r.out) && /^ {2}SUITE DID NOT COMPLETE/m.test(r.out),
      "a refusal prints a FAIL line and says the suite did not complete");
 
