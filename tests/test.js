@@ -2807,14 +2807,12 @@ function catalogLangTests() {
   V.setCommentLang("en");
   eq("even when the comment language is not the primary",
      V.intentFieldAt(0, "topic", "pl"), "alpha");
-  /* The clause is the sentence, so a missing one stays missing. Action and topic above still
-     fall back to the comment language; the clause does not, in either direction. */
   V.SW_STORE.en.length = 0; V.SW_STORE.pl.length = 0;
   V.SW_STORE.en.push(""); V.SW_STORE.pl.push("beta-clause");
   V.setCommentLang("pl");
-  eq("a missing clause does not fall back to the comment language",
-     V.intentFieldAt(0, "clause", "en"), "");
-  eq("and the sentence's own reader carries no clause either", V.intentClause(0, "en"), "");
+  eq("a missing instrumental borrows its own nominative", V.intentClause(0, "en"), "alpha");
+  V.SW_TOPIC[0] = "";
+  eq("an instrumental never borrows a form from the comment language", V.intentFieldAt(0, "clause", "en"), "");
   V.SW_STORE.en[0] = "alpha-clause"; V.SW_STORE.pl[0] = "";
   V.setCommentLang("en");
   eq("and a missing clause stays missing the other way",
