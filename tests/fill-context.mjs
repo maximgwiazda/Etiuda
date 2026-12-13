@@ -16,6 +16,7 @@
  *   fc25 to fc27   each scenario form borrowing its sibling, the fallback by language, and z or ze before the inline form
  *   fc28           variables named INTENT, TOPIC or Z, handed straight to fill(), fill nothing
  *   fc29           a z joined to a word by a hyphen, left as written
+ *   fc30           a z written against the token with no space, left as written
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -86,7 +87,7 @@ if (process.argv[2] === "--grid") {
     { when: [], write: { en: "within the hour {@first}", pl: "w ciągu godziny {@first}" } }] }] };
   const GREET = { en: ["Hello", "Hi", "Evening"], pl: ["Hej", "Cześć", "Wieczór"] };
   const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
-    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}. {Z} {INTENT}", "odpowie {ROLE}, bo {DAYPART:x|y}"];
+    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}. {Z}{INTENT}", "odpowie {ROLE}, bo {DAYPART:x|y}"];
   /* The texts are in the old spelling BASE reads; a tree with the scenario tokens reads them as the converter writes them. */
   const renamed = fs.readFileSync(path.join(dir, "intent-text.js"), "utf8").includes("{SCENARIO_INSTRUMENTAL}");
   const spelled = (text, L) => !renamed ? text : text.replace(/\{Z\}([ \t]*)/g, (_, sp) => L === "pl" ? "z" + sp : "")
@@ -121,7 +122,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 59;
+const EXPECTED = 61;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -208,6 +209,9 @@ eq("fc29", [say("Plan-Z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), 
   say("Plan - z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] })],
   ["Plan-Z zmianą rezerwacji", "Plan-z szkołą", "Plan - ze zmianą rezerwacji"],
   "a z joined to a word by a hyphen is part of that word and stays as written");
+eq("fc30", [say("z{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("Ze{SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
+  say("z{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", "pl", { intents: [mail] })],
+  ["zzmianą rezerwacji", "Zemailem", "zszkołą"], "a z written against the token with no space is not a preposition and stays as written");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 eq("fc28", [say("{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "pl", { intents: [change], vars: retired }), say("{TOPIC} {Z}", "en", { vars: retired })],
   ["{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "{TOPIC} {Z}"],
@@ -311,9 +315,18 @@ eq("fc24", [say(pawel, "pl", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {
     const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
     const norm = o => (o.out = (o.out || []).map(NP).map(NS), o.twin = (o.twin || []).map(NP).map(NS), o);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
-    const diff = (a.out || []).findIndex((x, i) => gridOwn(a.out, i) !== (b.out || [])[i]);
-    check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0,
+    /* The one declared difference: BASE agreed a {Z} written against {INTENT} with no space ("zezmianą"),
+       and this tree leaves a z written against the token as written ("zzmianą"). Counted, so the grid shows it ran. */
+    const glued = (x, y) => x !== y && typeof x === "string" && x.replace(/(^|[^\p{L}])([zZ])[eE](?=\u0001?\p{L})/gu, "$1$2") === y;
+    let gluedCells = 0;
+    const diff = (a.out || []).findIndex((x, i) => {
+      const was = gridOwn(a.out, i), now = (b.out || [])[i];
+      if (glued(was, now)) { gluedCells++; return false; }
+      return was !== now;
+    });
+    check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0 && gluedCells > 0,
       "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the text " + BASE + " wrote for that card at the catalog's address"
+      + " but " + gluedCells + " where a z written against the token is left as written"
       + (diff < 0 ? "" : ": the first to differ, " + J([gridOwn(a.out, diff), b.out[diff]])) + ((was.stderr || now.stderr) ? " " + String(was.stderr || now.stderr).slice(0, 200) : ""));
     const moved = (a.out || []).filter((x, i) => x !== (c.out || [])[i]).length;
     check(moved > 0 && (c.out || []).length === (a.out || []).length,
@@ -344,6 +357,7 @@ const PLANTS = [
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_-])([zZ][eE]?)([^\\S\\r\\n]*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],
