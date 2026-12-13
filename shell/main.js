@@ -12190,7 +12190,7 @@ function storeMine() {
   if (!who) return false;
   if (storeHeld()) {
     if (storeStarting) return false;
-    if (s.keys || s.leave || s.ask !== who || s.last !== who) { s.keys = ""; s.leave = ""; s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */
+    if (s.keys || s.leave) { s.keys = ""; s.leave = ""; storeSave(); }
     storeLeaveHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
     storeSyncStop(); storeSyncCalm();
     storeAgainStop();
@@ -12717,9 +12717,9 @@ function storeMoveFile(from, to) {
     try { fs.unlinkSync(from); } catch (e2) { try { fs.unlinkSync(to); } catch {} throw e2; }
   }
 }
-/* {folder, kept}: the dated folder, or "" where nothing was set aside; `kept` where a set-aside failed and what could not be put back
-   is still in that folder. */
-function storeSetAside() {
+/* `begun`, if given, is called once the state files are copied and before anything moves. {folder, kept}: the dated folder, or "" where
+   nothing was set aside; `kept` where a set-aside failed and what could not be put back is still in that folder. */
+function storeSetAside(begun) {
   const ud = app.getPath("userData");
   let aside = "", movedStore = null;
   const movedFiles = [];
@@ -12729,6 +12729,7 @@ function storeSetAside() {
       const src = path.join(ud, name);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(aside, name));
     }
+    if (begun) begun();
     const sDir = storeSyncDir(), sDest = path.join(aside, "store");
     if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */
     const catDir = storeSyncFolder(), L = SyncLib();
@@ -12791,7 +12792,12 @@ async function storeStartNow() {
     storeSyncStop(); storeSyncCalm(); storeAgainStop();
     if (ch) await ch.stop().catch(() => {});
     if (storeWho(signinState().held) !== who || !storeHeld()) return false;
-    const s = storeState(), set = storeSetAside();
+    const s = storeState();
+    const set = storeSetAside(() => {
+      /* This account is named the one last seated, and owing its start, only as its set-aside begins (after the copies of the earlier
+         account's state, before the first move): one that never began leaves the earlier account's content that account's own. */
+      if (s.ask !== who || s.last !== who) { s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */
+    });
     if (set.folder) { s.aside = path.basename(set.folder); storeSave(); }
     if (set.kept) storeAsideSay = "kept";
     if (!set.folder || set.kept) return false;
