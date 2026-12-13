@@ -74,7 +74,7 @@ function pickerGrow(at, add, area) {
 /* WHERE A BUBBLE OF THE ROW GOES, and how far the window grows for it. `base` is the picker's bounds, `displays` the screen's
    [{workArea, scaleFactor}] in the same units as the bounds, and `g` the page's measures from the window's top, in those units: the row's top and
    bottom, the bubble's height, the gap between button and pointer and the margin kept at the bubble's far edge. The display is the one holding
-   most of the window. Under the row if the window can grow down inside that display's work area, else above it, the window grown up by what
+   most of the window. Under the row whenever the window can grow down far enough inside that display's work area, and only else above it, the window grown up by what
    the room above the row lacks, never past the work area's top. Whole units, so the bounds restored are the bounds taken. Pure. */
 function pickerBubblePlan(base, displays, g) {
   let best = null, most = -1;
@@ -87,7 +87,7 @@ function pickerBubblePlan(base, displays, g) {
   });
   const area = best ? best.workArea : null;
   const down = Math.max(0, Math.ceil(g.rowBottom + g.gap + g.h + g.edge - base.height));
-  if (!area || base.y + base.height + down <= area.y + area.height) { /* plant:bubble-plan-below */
+  if (!area || base.y + base.height + down <= area.y + area.height) { /* plant:bubble-plan-below plant:bubble-plan-above */
     return { side: "below", shift: 0, extra: down, bounds: { x: base.x, y: base.y, width: base.width, height: base.height + down } };
   }
   const want = Math.max(0, Math.ceil(g.h + g.gap + g.edge - g.rowTop)), up = Math.max(0, Math.min(want, base.y - area.y));
@@ -564,6 +564,7 @@ function pickPage() {
     g.className = "rw-g" + (list.length < 2 ? " one" : "");
     g.innerHTML = list.map(a => '<button type="button" data-act="' + esc(a[0]) + '" data-to="' + esc(a[2]) + '">' + esc(a[1]) + '</button>').join("");
     rwBub = kind;
+    document.documentElement.classList.add("rwb"); /* plant:pick-hints-hidden */
     el.setAttribute("aria-label", (kind === "paraphrase" ? words.rwParaphrase : words.rwTranslate) || "");
     el.style.visibility = "hidden";
     el.hidden = false;
@@ -596,7 +597,7 @@ function pickPage() {
   function rwUngrow() {
     rwBubN++;
     if (document.body) { document.body.style.height = ""; document.body.style.marginTop = ""; }
-    document.documentElement.classList.remove("grown");
+    document.documentElement.classList.remove("grown", "rwb");
     if (rwAsked && typeof P.bubble === "function") { rwAsked = false; P.bubble({ op: "close" }); } /* plant:pick-bubble-close */
   }
   /* Closes the bubble; `to` says where the focus goes: "opener" its button, "from" where it stood before the bubble opened. */
@@ -1166,6 +1167,7 @@ function pickerDoc() {
     + 'html,body{margin:0;height:100%;overflow:hidden;background:var(--panel-raised)}\n'
     + ':root.glass,:root.glass body{background:transparent}\n'
     + ':root.glass body{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n'
+    + ':root.rwb #keys{visibility:hidden}\n'
     + ':root.grown{background:var(--panel-raised)}\n:root.glass.grown{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n:root.glass.grown body{background:transparent}\n'
     + 'body{box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:6px;color:var(--ink);'
     + 'font:14px/1.35 var(--sans);cursor:default;user-select:none;-webkit-user-select:none}\n'
