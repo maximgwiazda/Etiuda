@@ -16,6 +16,8 @@
  * ground is still held at 8. Counted as clusters of such pixels (within 3 px of each
  * other), per screen, theme and width. The screens: the empty desk, the loaded desk, every section of Settings, the Library and Maintenance, and
  * the first sign-in. Exit code is the number of failed checks; 78 when the run could not complete.
+ * THE PATCH NEVER TAKES A PRESS. On every screen held, each link or control standing in a patch is what a press at its centre lands on: a patch
+ * lies below the page's own blocks, so a link carried into it is covered by the paragraph that holds it unless that block is lifted.
  */
 
 import fs from "node:fs";
@@ -209,6 +211,26 @@ async function diffOf(decoder, p) {
   return { n: boxes.length, px: boxes.reduce((s, q) => s + q.n, 0), named };
 }
 
+/* every link or control in a patch on the screen, scrolled to the middle as a person scrolls to it: what a press at its centre lands on */
+const PRESSES = async () => {
+  const name = (e) => e.tagName.toLowerCase() + "." + String(e.className).trim().split(/\s+/).join(".") + " '" + (e.textContent || "").trim().slice(0, 24) + "'";
+  const out = { seen: 0, missed: [] };
+  const ctrls = Array.from(document.querySelectorAll("a[href],button,input,select,textarea,summary,[role=button]"))
+    .filter((e) => e.closest(".e-dot-hug"));
+  for (const e of ctrls) {
+    e.scrollIntoView({ block: "center" });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const r = e.getClientRects()[0];
+    if (!r || !r.width || !r.height) continue;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    out.seen++;
+    if (!(hit && (hit === e || e.contains(hit)))) out.missed.push(name(e) + " under " + (hit ? name(hit) : "nothing"));
+  }
+  return out;
+};
+let pressSeen = 0;
+const pressMissed = [];
+
 let browser = null, decoder = null, done = false;
 const VPS = [["1280w", { width: 1280, height: 800 }], ["560w", { width: 560, height: 850 }]];
 try {
@@ -225,6 +247,9 @@ try {
     const d = await diffOf(decoder, p);
     EXPECTED += 1;
     check(d.n === 0, label + ": the clearing paints only the ground (" + d.n + " clusters, " + d.px + " pixels over something else)", d.n ? d.named : undefined);
+    const pressed = await p.evaluate(PRESSES);
+    pressSeen += pressed.seen;
+    for (const m of pressed.missed) pressMissed.push(label + " " + m);
   };
   const sections = async (p, label, open, sel, attr) => {
     await p.evaluate(open);
@@ -278,6 +303,10 @@ try {
       await closePage(p);
     }
   }
+  EXPECTED += 1;
+  check((pressSeen > 0 || !!ONLY) && pressMissed.length === 0,
+    "every link or control in a patch is what a press at its centre lands on (" + pressSeen + " read, " + pressMissed.length + " covered)",
+    pressMissed.length ? pressMissed.slice(0, 12) : undefined);
   /* THE METHOD'S OWN CONTROLS, on drawn pictures (no page): what the edge rule excuses and what it never does. */
   if (!process.env.DOTS_GROUND_ONLY) {
     const drawn = (fn) => decoder.evaluate((src) => {
