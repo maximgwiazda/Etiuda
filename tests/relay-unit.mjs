@@ -183,7 +183,7 @@ async function knockAt(w, key, o) {
   const opts = o || {};
   const n = await challenge(w), box = hex(32), now = w.R.clock.now;
   const cert = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: w.ref, desk: key.pub, person: hex(32),
-    code: "ABCDEFGHJKMNPQRS", issued: now - K.HOUR, until: now + 20 * K.DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }) });
+    mark: hex(32), issued: now - K.HOUR, until: now + 20 * K.DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }) });
   cert.sig = { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" };
   cert.sig.value = crypto.sign(null, C.certBytes(cert), K.DELEGATE.privateKey).toString("hex");
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n, door: cert, key: key.keyId, pub: key.pub, box,
@@ -5553,7 +5553,7 @@ async function main() {
     function certFor(deskPub, ref, now, o) {
       const opts = o || {};
       const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: deskPub, person: opts.person || hex(32),
-        code: "ABCDEFGHJKMNPQRS", issued: now - K.HOUR, until: now + 20 * K.DAY,
+        mark: hex(32), issued: now - K.HOUR, until: now + 20 * K.DAY,
         via: opts.via || K.delegationFor(now, { fields: { may: ["licence"] } }) }, opts.fields || {});
       c.sig = { alg: "Ed25519", keyId: opts.keyId || K.DELEGATE.id, value: "" };
       c.sig.value = signBy(opts.signer || K.DELEGATE, C.certBytes(c));
@@ -6691,8 +6691,10 @@ async function main() {
        The move of the members moved it: the team-end notice's fields, and the move door's fields, bytes and judgement (moveWhy, read after
        moveBytes). The removal of the invitation by token moved it: its routes, its reasons, and the wrap and states byte forms.
        A seat certificate's further fields, signed after the marks as name=canonical JSON (certBytes), moved it: a certificate with none
-       keeps the bytes it had, so the service, the desks and this relay meet in any deploy order. */
-    const WIRE_SHA = "7e46c33e20413ad0e9f650527c1cb4d8ff9581c26f1d18e89f9c68ce5ff94dbe";
+       keeps the bytes it had, so the service, the desks and this relay meet in any deploy order.
+       The person's mark in place of their seat code moved it: the store grant's, store certificate's and store-end notice's fields, and
+       the seat certificate's fields and bytes, which take the code's shape only as issued before CODE_SHAPE_ISSUED_BEFORE. */
+    const WIRE_SHA = "bf3ffa4f708d2c9fe7c78c688e52825f6f514ff32e89eb77a65c5dec3667f85b";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

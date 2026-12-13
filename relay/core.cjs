@@ -441,11 +441,20 @@ function seatsShaped(s, issued) {
 }
 
 /* THE SEAT CERTIFICATE the licence service gives a signed-in desk, as the door reads it: what Etiuda Studio's
-   src/desk-seat.mjs checkSeat takes, judged here too so that the door is no open mailbox. It names pseudonyms only. */
+   src/desk-seat.mjs checkSeat takes, judged here too so that the door is no open mailbox. It names pseudonyms only: the person's
+   `mark` (64 hex, the service's keyed hash of their seat code) stands where the code once stood. */
 const CERT_KIND = "etiuda-seat-certificate";
-const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
+const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
+/* THE CODE SHAPE, taken only so no desk is stranded while the relay, the service and the desks move to the mark (no deploy order avoids
+   a window otherwise): `code` in the mark's place, signed over the same layout, issued before CODE_SHAPE_ISSUED_BEFORE, the day by which
+   the service issues only the mark. None runs past that day plus the longest certificate span, so none is taken after CODE_SHAPE_ENDS.
+   A certificate carrying both, or the code after that day, is refused. */
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
-/* The bytes the service signs, restated from its seatCertBytes: the kind's line, then format, licence, desk, person, code,
+const CODE_SHAPE_ISSUED_BEFORE = Date.UTC(2027, 1, 1);
+const CODE_SHAPE_ENDS = CODE_SHAPE_ISSUED_BEFORE + CERT_SPAN_MS;
+const codeShaped = (c, now) => !Object.prototype.hasOwnProperty.call(c, "mark") && is(CODE_RE, c.code)
+  && Number.isSafeInteger(c.issued) && c.issued < CODE_SHAPE_ISSUED_BEFORE && now < CODE_SHAPE_ENDS;
+/* The bytes the service signs, restated from its seatCertBytes: the kind's line, then format, licence, desk, person, mark,
    issued, until and the signing key's id, one a line. A change there is a change here, or no certificate opens the door. */
 /* A CERTIFICATE'S MARKS, the one place they are named: each a field present only as true and signed as its line after the key id, in
    this order, as the service's seatCertBytes signs them; without any the bytes are as before. `strict` says whether certWhy (the door
@@ -465,13 +474,13 @@ const CERT_MARKS = [
    `must` requires nothing. */
 const CERT_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const CERT_MUST_MAX = 16;
-const certMore = c => Object.keys(c).filter(k => CERT_FIELDS.indexOf(k) < 0 && !CERT_MARKS.some(m => m.field === k)).sort();
+const certMore = c => Object.keys(c).filter(k => CERT_FIELDS.indexOf(k) < 0 && k !== "code" && !CERT_MARKS.some(m => m.field === k)).sort();
 const certUnderstood = k => CERT_FIELDS.indexOf(k) > -1 || k === "must" || CERT_MARKS.some(m => m.field === k);
 /* Whether a certificate carries the signed lead seat's mark; certWhy still judges it. A certificate without it is a desk's or a member's,
    or a lead's from a service before the mark, and is no lead's here. */
 const leadMarked = c => plain(c) && c.lead === true;
 function certBytes(c) {
-  const lines = [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId];
+  const lines = [c.format, c.licence, c.desk, c.person, c.mark !== undefined ? c.mark : c.code, c.issued, c.until, c.sig.keyId];
   for (const m of CERT_MARKS) if (c[m.field] === true) lines.push(m.line);
   for (const k of certMore(c)) lines.push(k + "=" + canon(c[k])); /* plant:cert-more-bytes */
   return Buffer.from(CERT_KIND + "\n" + lines.map(String).join("\n"), "utf8");
@@ -526,9 +535,10 @@ function certJudged(cert, deskPub, takes, marks, now, rs, revoked, runOut) {
   const marksOk = CERT_MARKS.every(m => !has(m.field) || (marks(m) && cert[m.field] === true));
   const must = has("must") ? cert.must : [];
   const mustShaped = Array.isArray(must) && must.length <= CERT_MUST_MAX && must.every(k => typeof k === "string") && new Set(must).size === must.length;
-  if (!CERT_FIELDS.every(has) || !marksOk || !certMore(cert).every(k => is(CERT_MORE_NAME, k)) /* plant:cert-more-ignored */
+  const old = codeShaped(cert, now);
+  if (!CERT_FIELDS.every(k => has(k) || (old && k === "mark")) || !marksOk || !certMore(cert).every(k => is(CERT_MORE_NAME, k)) /* plant:cert-more-ignored */
     || !mustShaped || cert.format !== 1 || !is(HEX32, cert.licence) || !is(HEX64, cert.desk) || !is(HEX64, cert.person)
-    || !is(CODE_RE, cert.code) || !Number.isSafeInteger(cert.issued) || !Number.isSafeInteger(cert.until) || cert.issued <= 0
+    || !(old || (is(HEX64, cert.mark) && !has("code"))) || !Number.isSafeInteger(cert.issued) || !Number.isSafeInteger(cert.until) || cert.issued <= 0
     || cert.until <= cert.issued || !plain(cert.sig) || !exactly(cert.sig, SIG_FIELDS) || cert.sig.alg !== "Ed25519" || !isId(cert.sig.keyId)
     || !is(HEX128, cert.sig.value)) return "shape";
   if (cert.until - cert.issued > CERT_SPAN_MS) return "span"; /* plant:cert-span */
@@ -2829,7 +2839,7 @@ module.exports = {
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
   doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
-  STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
+  CODE_SHAPE_ISSUED_BEFORE, CODE_SHAPE_ENDS, STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
   createCore,

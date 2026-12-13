@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 349; /* the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 350; /* a desk holding a certificate of the shape before the mark: + 1 leg (d4b); the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -3244,6 +3244,39 @@ async function main() {
     return { ok, detail: brief({ online, renewals: seat.renewals, sessions: c.bodies.length, sameChallenge: c.bodies.length === 2 && c.bodies[0].challenge === c.bodies[1].challenge,
       sameRenewalSentAgain: sentSame > 1 }) };
   }
+  /* A desk still holding a certificate of the shape issued before the mark (the person's code in its place, signed over that layout) is
+     not stranded: over the desk's own channel and the shell's seat glue it opens with it, asking no renewal, on an Entra team and an
+     ordinary one. The relay takes that shape only as issued before CODE_SHAPE_ISSUED_BEFORE and only until CODE_SHAPE_ENDS (that day
+     plus the longest certificate span), and never a certificate carrying both the code and the mark. */
+  async function deskOldShapeScene(mod, src) {
+    const rows = {};
+    for (const [kind, o] of [["entra", { seats: true }], ["ordinary", {}]]) {
+      const w = await team(o), a = w.desks.a, at = w.R.clock.now, tm = "t-" + w.rt.slice(0, 8), holder = {};
+      const glue = shellGlue(w, a, { held: { provider: "microsoft", cert: certFor(a.pub, w.licence, at, 7 * DAY, { old: true }), revoked: null },
+        service: async () => ({ said: "renewed", cert: certFor(a.pub, w.licence, w.R.clock.now, 7 * DAY) }), team: tm, onRelaySoon: relayRunOn(holder) }, src);
+      const c = holder.c = deskChannel(w, "a", { renewMs: 200 }, mod, { shell: glue });
+      await cycleOf(c);
+      await nap(10);
+      await c.ch.idle();
+      const shapeOf = b => (!b || !b.seat ? "none" : "mark" in b.seat ? ("code" in b.seat ? "both" : "mark") : "code" in b.seat ? "code" : "neither");
+      const row = { online: c.ch.online(), renewals: glue.st.renewCalls, sent: c.bodies.map(shapeOf) };
+      row.ok = row.online && row.renewals === 0 && row.sent.join() === "code";
+      rows[kind] = row;
+      await c.ch.stop();
+    }
+    {
+      const d = keyPair(true), lic = hex(16), D = C.CODE_SHAPE_ISSUED_BEFORE;
+      const why = (cert, now, runOut) => C.certWhy(cert, d.pub, [lic], now, K.ROOTS, [], runOut);
+      const before = certFor(d.pub, lic, D - DAY, 7 * DAY, { old: true }), on = certFor(d.pub, lic, D, 7 * DAY, { old: true });
+      const both = certFor(d.pub, lic, D - DAY, 7 * DAY, { fields: { code: "ABCDEFGHJKMNPQRS" } }), marked = certFor(d.pub, lic, D, 7 * DAY);
+      const bounds = { issuedBefore: why(before, D), issuedOnTheDay: why(on, D + HOUR), both: why(both, D), runOutAtTheEnd: why(before, C.CODE_SHAPE_ENDS, true),
+        runOutBefore: why(before, C.CODE_SHAPE_ENDS - 1, true), marked: why(marked, D + HOUR), spanNamed: C.CODE_SHAPE_ENDS - D === 30 * DAY };
+      bounds.ok = bounds.issuedBefore === null && bounds.issuedOnTheDay === "shape" && bounds.both === "shape" && bounds.runOutAtTheEnd === "shape"
+        && bounds.runOutBefore === null && bounds.marked === null && bounds.spanNamed;
+      rows.bounds = bounds;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
   /* A door knock carries the certificate, on an ordinary team and an Entra team, against the relay as it stands: the joining desk's key
      hello (not enrolled) and its knock each carry it, and the request's session opens. */
   async function deskInviteScene(mod) {
@@ -3330,7 +3363,8 @@ async function main() {
     const keys = { lead: keyPair(false), a: keyPair(true), j: keyPair(true), k: keyPair(true), rt: hex(16), pa: "k-" + hex(8), pj: "k-" + hex(8), pk: "k-" + hex(8),
       box: hex(32), leadBox: hex(32), licence: hex(16), inv: hex(16), token: hex(32), seal: crypto.randomBytes(32) };
     const g0 = grantAt(keys.lead.pub, T0);
-    const certs = { a: certFor(keys.a.pub, keys.licence, T0, 7 * DAY), j: certFor(keys.j.pub, keys.licence, T0, 7 * DAY), k: certFor(keys.k.pub, keys.licence, T0, 7 * DAY) };
+    /* The relays before the mark knew only the code's shape, so the desks here hold that shape, as desks of their time did. */
+    const certs = { a: certFor(keys.a.pub, keys.licence, T0, 7 * DAY, { old: true }), j: certFor(keys.j.pub, keys.licence, T0, 7 * DAY, { old: true }), k: certFor(keys.k.pub, keys.licence, T0, 7 * DAY, { old: true }) };
     async function world(core, withSeat, strict) {
       const ADOPT = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead"], kept = {};
       let built = 0;
@@ -4173,6 +4207,7 @@ async function main() {
   }
   await leg("d17a", () => firstLeftScene(), "the first review's two left: W5, a session ending at its certificate's end renews on the 401 in the same cycle; L4, a lapsed team's joining desk whose certificate ended takes its request back through the channel");
   await leg("d18a", () => doorGlueScene(), "finding 2 with 12: a signed-in desk whose door join holds no certificate it may knock with (none yet, another desk key's, one its list revokes) asks the renewal through the channel, awaited, and knocks in that cycle when one comes; the shell's invite() asks none, so a still-revoked renewal is asked once in two polls; signed out, none; a wrong relay team id refused before anything is asked");
+  await leg("d4b", () => deskOldShapeScene(), "a desk holding a certificate of the shape before the mark, naming the code, opens with it over its channel and the shell's seat glue, asking no renewal, on an Entra and an ordinary team; the relay takes that shape only issued before CODE_SHAPE_ISSUED_BEFORE, run out only before CODE_SHAPE_ENDS (that day plus thirty days), never beside a mark, and takes the marked one");
   await leg("d19a", () => noticeScene(), "finding 7: a renewal bringing a certificate the relay still refuses keeps the refusal notice and the hour's throttle (an Entra desk given another licence's certificate asks one renewal in three polls; a waiting desk whose service key is revoked asks one in two polls, and its renewals start no cycle); the person's Check now, a press, renews once, stamps the throttle with that renewal and keeps the notice; a sign out ends it");
   await leg("d20a", () => doorTransientScene(), "finding 1: a knock refused for its certificate never ends the join on a renewal slower than the bound, one that fails, or a 503 or 429 at the retry's hello; the next cycle knocks with the certificate that came and the request opens");
   await leg("d21a", () => rereadScene(), "findings 3 and 11: a door request whose first reply was lost resumes by the key's hello after the certificate ran out, is kept and sent up in that cycle; a removed desk whose new invitation arrives while its key hello is out spends it");
