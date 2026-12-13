@@ -337,7 +337,9 @@ CASES.seamShape = (pg = P) => {
   const expectedTypes = {
     day: "number", deskEnd: "number", ended: "number", ends: "number", lead: "string", now: "number",
     online: "boolean", orgLicence: "boolean", seatOn: "string", state: "string", stoppedAt: "number",
-    studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string"
+    studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string",
+    /* Whether a freed seat ended with Sign out everywhere (deskDoorLines says the administrator's line); false in every other state. */
+    out: "boolean"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
