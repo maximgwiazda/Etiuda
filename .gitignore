@@ -55,7 +55,8 @@ catalogs/
 # The third: the invented catalog the window legs read when ETIUDA_FIXTURES is unset, and the
 # tree's own earlier sample beside it. tools/ci-catalog.mjs makes both from the shipped sample,
 # so neither is anybody's.
-!/tests/fixtures/invented/*.ec
+!/tests/fixtures/invented/etiuda-catalog.ec
+!/tests/fixtures/invented/sample-catalog.ec
 
 # --- Secrets ------------------------------------------------------------------------------
 .env
