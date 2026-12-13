@@ -288,15 +288,8 @@ function bootFirstSignin(land){
   };
   if(typeof land==="function") land(run); else run();
 }
-/* The trial the ask-your-lead panel names, from the certificate's end. Where the desk holds no seat to read, it is Studio's trial that
-   runs when Etiuda's own fourteen days are past and Studio's end is not. */
-function signinOwnTrialWords(v, ds){
-  const pastOwn=ds.now>0 && ds.deskEnd>0 && ds.now>ds.deskEnd && ds.studioEnd>ds.now; /* plant:own-trial-past */
-  if(pastOwn){
-    const d=doorDay(ds.deskEnd, ds.now), s=doorDay(ds.studioEnd, ds.now);
-    return [named(t("Etiuda Studio's trial · until {STUDIO_END}"),"{STUDIO_END}",s),
-      named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."),"{DESK_END}",d)];
-  }
+/* The trial the ask-your-lead panel names, from the certificate's end. */
+function signinOwnTrialWords(v){
   return [t("This account's own trial is running."),
     named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", signinDay(v.trialUntil))];
 }
@@ -495,7 +488,7 @@ function deskSeatShort(ds){
 /* Heading and line for the state the door, the panel and the Seat row all read. */
 function deskDoorLines(ds){
   const lead=ds.lead||"", n=String(ds.day||0), dayAt=(at)=>at?doorDay(at, ds.now):"";
-  const desk=dayAt(ds.deskEnd), studio=dayAt(ds.studioEnd), trial=dayAt(ds.trialEnd);
+  const trial=dayAt(ds.trialEnd);
   const ends=dayAt(ds.ends), ended=dayAt(ds.ended), until=dayAt(ds.until);
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
@@ -521,8 +514,7 @@ function deskDoorLines(ds){
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
   /* The family seats carry no heading: the Seat row's label and the panel's foot say it in the short form (deskSeatShort). */
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
-    return ["", desk ? fill(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), {"{DESK_END}":desk})
-      : t("The Etiuda Studio trial on this account covers Etiuda too.")];
+    return ["", t("The Etiuda Studio trial on this account covers Etiuda too.")];
   }
   if(ds.state==="working" && ds.seatOn==="own") return ["", t("Own licence")];
   if(ds.state==="working" && ds.seatOn==="team"){
@@ -838,7 +830,7 @@ function signinDoorOf(v){
      where it runs, which the service started at the sign-in. */
   if(v.askLead) return {moment:"asklead", ident, say:signinSay("asklead", v),
     acts:[{act:"check", label:t("Check now")}, acct],
-    own:signinManaged(v)?null:v.seat==="held" && v.trialUntil ? signinOwnTrialWords(v, ds) : null}; /* plant:asklead-trial-managed */
+    own:signinManaged(v)?null:v.seat==="held" && v.trialUntil ? signinOwnTrialWords(v) : null}; /* plant:asklead-trial-managed */
   /* No certificate: the service found no licence with a seat for this account. */
   if(v.seat==="none" || !v.seat) return {moment:"nolicence", ident, say:signinSay("nolicence", v),
     acts:[{act:"check", label:t("Check now"), solid:true}, acct]};

@@ -10263,7 +10263,6 @@ What is typed here stays in this browser.`;
     "A seat on a team; it renews by itself.": "Miejsce w zespole; odnawia się samo.",
     "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.": "Okres próbny, dzień {N} z 14. Prośba o dołączenie czeka na odpowiedź lidera zespołu: {LEAD}.",
     "Trial, day {N} of 14. The request to join waits for the team leader.": "Okres próbny, dzień {N} z 14. Prośba o dołączenie czeka na odpowiedź lidera zespołu.",
-    "Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too.": "Własne czternaście dni Etiudy skończyły się {DESK_END}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę.",
     "This account has a seat on its organisation's licence.": "To konto ma miejsce w licencji swojej organizacji.",
     "It renews by itself; the licence runs until {ENDS}.": "Odnawia się samo; licencja obowiązuje do {ENDS}.",
     "Save your own work as files…": "Zapisz własną pracę jako pliki…",
@@ -31134,15 +31133,7 @@ What is typed here stays in this browser.`;
     if (typeof land === "function") land(run);
     else run();
   }
-  function signinOwnTrialWords(v, ds) {
-    const pastOwn = ds.now > 0 && ds.deskEnd > 0 && ds.now > ds.deskEnd && ds.studioEnd > ds.now;
-    if (pastOwn) {
-      const d = doorDay(ds.deskEnd, ds.now), s = doorDay(ds.studioEnd, ds.now);
-      return [
-        named(t("Etiuda Studio's trial · until {STUDIO_END}"), "{STUDIO_END}", s),
-        named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), "{DESK_END}", d)
-      ];
-    }
+  function signinOwnTrialWords(v) {
     return [
       t("This account's own trial is running."),
       named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", signinDay(v.trialUntil))
@@ -31361,7 +31352,7 @@ What is typed here stays in this browser.`;
   }
   function deskDoorLines(ds) {
     const lead = ds.lead || "", n = String(ds.day || 0), dayAt = (at) => at ? doorDay(at, ds.now) : "";
-    const desk = dayAt(ds.deskEnd), studio = dayAt(ds.studioEnd), trial = dayAt(ds.trialEnd);
+    const trial = dayAt(ds.trialEnd);
     const ends = dayAt(ds.ends), ended = dayAt(ds.ended), until = dayAt(ds.until);
     const stopped = dayAt(ds.stoppedAt);
     const fill2 = (s, map) => Object.keys(map).reduce((a, k) => a.split(k).join(map[k]), s);
@@ -31407,7 +31398,7 @@ What is typed here stays in this browser.`;
       )
     ];
     if (ds.state === "working" && ds.seatOn === "studio-trial") {
-      return ["", desk ? fill2(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), { "{DESK_END}": desk }) : t("The Etiuda Studio trial on this account covers Etiuda too.")];
+      return ["", t("The Etiuda Studio trial on this account covers Etiuda too.")];
     }
     if (ds.state === "working" && ds.seatOn === "own") return ["", t("Own licence")];
     if (ds.state === "working" && ds.seatOn === "team") {
@@ -31741,7 +31732,7 @@ What is typed here stays in this browser.`;
       ident,
       say: signinSay("asklead", v),
       acts: [{ act: "check", label: t("Check now") }, acct],
-      own: signinManaged(v) ? null : v.seat === "held" && v.trialUntil ? signinOwnTrialWords(v, ds) : null
+      own: signinManaged(v) ? null : v.seat === "held" && v.trialUntil ? signinOwnTrialWords(v) : null
     };
     if (v.seat === "none" || !v.seat) return {
       moment: "nolicence",

@@ -1851,7 +1851,6 @@ UI_STRINGS.pl={
   "A seat on a team; it renews by itself.":"Miejsce w zespole; odnawia się samo.",
   "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.":"Okres próbny, dzień {N} z 14. Prośba o dołączenie czeka na odpowiedź lidera zespołu: {LEAD}.",
   "Trial, day {N} of 14. The request to join waits for the team leader.":"Okres próbny, dzień {N} z 14. Prośba o dołączenie czeka na odpowiedź lidera zespołu.",
-  "Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too.":"Własne czternaście dni Etiudy skończyły się {DESK_END}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę.",
   "This account has a seat on its organisation's licence.":"To konto ma miejsce w licencji swojej organizacji.",
   "It renews by itself; the licence runs until {ENDS}.":"Odnawia się samo; licencja obowiązuje do {ENDS}.",
   "Save your own work as files…":"Zapisz własną pracę jako pliki…",
