@@ -6692,7 +6692,8 @@ function relayRun() {
   if (!want) { clearTimeout(relayProbeTimer); relayProbeTimer = null; }
   if (!flagged) relayProbeMs = RELAY_PROBE_FIRST;
   /* The lead this desk follows for a team, read when asked: the pin, the kept pin of a team followed only to read its team file,
-     or while joining the lead the invitation names. */
+     or while joining the lead the invitation names. Under that kept pin the desk still says hello to the old lead's relay with its
+     own certificate, on purpose: that is how the new lead's file arrives, and it is not a leak. */
   const pinFor = w => {
     const j = teamJoin;
     return pinTrusted(w.team) || (w.reading === true ? pinApart(w.team) : null) || (w.joining && j && j.team === w.team && j.invite && j.invite.lead ? { keyId: j.invite.lead.keyId, public: j.invite.lead.public } : null);
