@@ -43,13 +43,18 @@ const MOD = n => pathToFileURL(join(MODDIR, n)).href;
 const settleTimers = () => new Promise(r => setTimeout(r, 60));
 /* A timer a leg leaves behind (a debounced save, a late focus) can fire after the leg has put its stand-in document back,
    and node has no document to give it: that ReferenceError belongs to the stand-in's world and is dropped; any other throw
-   from a timer stays fatal. */
+   from a timer stays fatal. Each drop is recorded by its first frame inside src/modules, and the list is printed before #counts. */
+const timerDrops = [];
 {
   const realSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn, ms, ...rest) => (typeof fn !== "function" ? realSetTimeout(fn, ms, ...rest)
     : realSetTimeout(function () {
       try { return fn.apply(this, arguments); }
-      catch (e) { if (!(e instanceof ReferenceError && /^document is not defined/.test(e.message) && typeof document === "undefined")) throw e; }
+      catch (e) {
+        if (!(e instanceof ReferenceError && /^document is not defined/.test(e.message) && typeof document === "undefined")) throw e;
+        const at = String(e.stack || "").split("\n").map(l => (l.match(/[\\/]src[\\/]modules[\\/]([^\\/\s)]+:\d+):\d+/) || [])[1]).find(Boolean);
+        timerDrops.push(at || "none");
+      }
     }, ms, ...rest));
 }
 const ASIDE_D6 = createRequire(import.meta.url)("./off-windows.cjs").offWindows("D6",
@@ -3958,6 +3963,27 @@ const CARD_B = {
   } finally { if (hadDoc !== undefined) globalThis.document = hadDoc; }
   check("harness", "814st0 a timer that reaches for a document no longer there ends in that one error, which the harness drops, and the run goes on",
     () => eq(reached, "ran"));
+}
+
+/* The guard drops one error in one state and nothing else: a timer's TypeError with no document, and the same
+   "document is not defined" while a stand-in document is installed, both still reach the process. */
+{
+  const heard = [], hadDoc = globalThis.document, drops0 = timerDrops.length;
+  const listener = e => heard.push(e instanceof TypeError ? "TypeError" : e instanceof ReferenceError ? "ReferenceError" : String(e));
+  process.on("uncaughtException", listener);
+  try {
+    delete globalThis.document;
+    setTimeout(() => { null.x; }, 0);
+    await new Promise(r => setTimeout(r, 40));
+    globalThis.document = { querySelector: () => null };
+    setTimeout(() => { throw new ReferenceError("document is not defined"); }, 0);
+    await new Promise(r => setTimeout(r, 40));
+  } finally {
+    process.removeListener("uncaughtException", listener);
+    if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+  }
+  check("harness", "814st0c a timer's TypeError with no document, and 'document is not defined' with a stand-in document installed, are not dropped by the harness",
+    () => eq(heard.join(",") + "|" + (timerDrops.length - drops0), "TypeError,ReferenceError|0"));
 }
 
 /* ------------------------------------------------------------------ card-editor.js, the title the browser oracle types into
@@ -9925,6 +9951,7 @@ const FLOOR = 50;   /* raised from 20 on 2026-09-21 (e) with the second tranche:
 /* `ok`, `fail` and `exitCode` are the runner's own reserved names - a gate declaring one
    clashes with the value tools/gate-run.mjs reads out of its own tally - so the tally here is
    spelled passed/failed. */
+console.log("#timer-drops n=" + timerDrops.length + (timerDrops.length ? " " + timerDrops.join(";") : ""));
 console.log("#counts modules=" + touched.size + " checks=" + (pass + fail)
   + " passed=" + pass + " failed=" + fail + " skipped=" + skipped + " floor=" + FLOOR);
 if (touched.size < FLOOR) {
