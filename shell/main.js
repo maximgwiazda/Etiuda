@@ -1638,6 +1638,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(teamPauseSeen).length ? ',"teamPauseSeen":' + JSON.stringify(teamPauseSeen) : "")
     + (recentCatalogs.length ? ',"recentCatalogs":' + JSON.stringify(recentCatalogs) : "")
     + (deskRefused.length ? ',"refused":' + JSON.stringify(deskRefused) : "")
+    + (Object.keys(deskSavedAt).length ? ',"savedAt":' + JSON.stringify(deskSavedAt) : "")
     + ',"keys":' + keysText + "}";
 }
 /* A RENAME OVER A FILE ANOTHER PROGRAM HAS OPEN IS REFUSED ON WINDOWS for as long as it holds
@@ -7277,6 +7278,7 @@ function settleRefused(refused, unread, live, doc) {
    last run's state rather than all of it. A refused file is left where it is and kept aside. */
 function readDesk() {
   deskNewer = null;
+  deskSavedAt = {};
   const tried = [deskFile()];
   for (let n = 1; n <= DESK_BACKUPS; n++) tried.push(deskBackup(n));
   const refused = [];
@@ -7441,6 +7443,7 @@ function readDesk() {
       teamForks[t] = { said: said, last: forkKept(v.last), seen: typeof v.seen === "string" && FORK_KEY_RE.test(v.seen) ? v.seen : "" };
     });
     if (doc && Array.isArray(doc.teamBarred)) doc.teamBarred.forEach(t => { if (SEALED_TEAM_RE.test(String(t))) teamBarred.add(String(t)); });
+    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */
     teamJoin = joinKept(doc && doc.teamJoin);
     teamMove = moveKept(doc && doc.teamMove); /* plant:move-envelope */
     moveOwed = moveOwedKept(doc && doc.moveOwed);
@@ -7540,13 +7543,36 @@ let deskBridgeNow = null;
 const deskBridge = () => deskBridgeNow || (deskBridgeNow = SyncLib().createDeskBridge());
 /* The bytes, shared by the engine's channel below and by the main process's own one-key write.
    Temp file then rename, which is the one filesystem operation that cannot leave half a desk. */
-function saveDeskFile(keysText) {
+function saveDeskFile(keysText, next) {
   const file = deskFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   keepUnkept();
   rotateDesk();
-  writeReplacing(file, deskEnvelopeBody(keysText));
+  const was = deskSavedAt;
+  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); } catch { /* the times only refine the sync's stamps; the write goes on */ } /* plant:saved-at-write */
+  try { writeReplacing(file, deskEnvelopeBody(keysText)); } catch (e) { deskSavedAt = was; throw e; }
   storeSyncSoon();
+}
+/* WHEN EACH ITEM THAT FOLLOWS WAS LAST SAVED HERE, {item: ms}, kept in desk.json's envelope, so the store's sync stamps a change with
+   its save time and not the time it is merged (sync.cjs mergeOnce). */
+let deskSavedAt = {};
+/* Only the latest 1024 save times are kept: a change past them falls back to being stamped with the merge's time, as before. */
+const SAVED_AT_MAX = 1024;
+function savedAtNow(prev, next) {
+  const L = SyncLib(), out = Object.assign({}, deskSavedAt), now = Date.now();
+  for (const k of new Set(Object.keys(prev).concat(Object.keys(next)))) {
+    if (prev[k] === next[k] || !L.follows("k:" + k)) continue;
+    for (const item of L.keyItems(k, prev[k], next[k])) out[item] = now;
+  }
+  const names = Object.keys(out);
+  if (names.length > SAVED_AT_MAX) names.sort((a, b) => out[a] - out[b]).slice(0, names.length - SAVED_AT_MAX).forEach(n => { delete out[n]; });
+  return out;
+}
+function savedAtKept(v) {
+  const out = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const item of Object.keys(v).slice(-SAVED_AT_MAX)) if (item.startsWith("k:") && Number.isSafeInteger(v[item]) && v[item] > 0) out[item] = v[item];
+  return out;
 }
 /* A key the MAIN PROCESS owns, written before any window exists. Not writeDesk: that one applies
    a delta against the map a particular load was handed, and re-arms the watch and the theme
@@ -7556,7 +7582,7 @@ function deskSetOwn(key, value) {
   if (deskKeys[key] === value) return;
   const next = Object.assign({}, deskKeys, { [key]: value });
   try {
-    saveDeskFile(JSON.stringify(next));
+    saveDeskFile(JSON.stringify(next), next);
     deskKeys = next;
     deskWritten = true;
   } catch (e) { console.error("etiuda: the desk could not be written - " + e.message); }
@@ -7568,7 +7594,7 @@ function deskDropOwn(key) {
   const next = Object.assign({}, deskKeys);
   delete next[key];
   try {
-    saveDeskFile(JSON.stringify(next));
+    saveDeskFile(JSON.stringify(next), next);
     deskKeys = next;
     deskWritten = true;
   } catch (e) { console.error("etiuda: the desk could not be written - " + e.message); }
@@ -7617,7 +7643,7 @@ function writeDesk(text, from) {
   if (folderRefused && sameDesk(merged, deskKeys)) return false;
   if (deskWritten && sameDesk(merged, deskKeys)) { deskGiven.set(from, map); return true; }
   try {
-    saveDeskFile(sameDesk(merged, map) ? text : JSON.stringify(merged));
+    saveDeskFile(sameDesk(merged, map) ? text : JSON.stringify(merged), merged);
     deskKeys = merged;
     deskWritten = true;
     deskGiven.set(from, map);
@@ -7682,7 +7708,7 @@ function patchDesk(text, page) {
   const merged = Object.assign({}, deskKeys);
   keys.forEach(k => { if (patch[k] === null) delete merged[k]; else merged[k] = patch[k]; });
   try {
-    saveDeskFile(deskText(merged));
+    saveDeskFile(deskText(merged), merged);
     deskKeys = merged;
     deskWritten = true;
     taken();
@@ -12278,7 +12304,7 @@ function signinNameTake(idToken) {
   if (!keys.length) return false;
   const next = Object.assign({}, deskKeys, patch);
   try {
-    saveDeskFile(deskText(next));
+    saveDeskFile(deskText(next), next);
     deskKeys = next;
     deskWritten = true;
     deskSyncedTell(patch, Object.fromEntries(keys.map(k => [k, {}])));
@@ -12296,7 +12322,7 @@ function signinNameForget() {
   const next = Object.assign({}, deskKeys);
   for (const k of had) delete next[k]; /* plant:account-address-forget */
   try {
-    saveDeskFile(deskText(next));
+    saveDeskFile(deskText(next), next);
     deskKeys = next;
     deskWritten = true;
     deskSyncedTell(Object.fromEntries(had.map(k => [k, null])), Object.fromEntries(had.map(k => [k, {}])));
@@ -12317,7 +12343,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    `told` once this computer has had its first look with sync on (firstSay); `until` the last store certificate's end, for the pause;
    `owed` the relay team id of a store Turn off everywhere ended that the licence service has not yet answered, sealed as `keys`; `leave`
    the keys of the store This computer has not yet left (storeLeaveNow), sealed as `keys`; `org` where the organisation refused the folder
-   (storeUngiven); `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
+   (storeUngiven); `ended` where the store was ended (Off everywhere, Delete the synced copy, or another computer's ended mark) and none adopted since, so the page does not promise its copy; `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
    the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Set aside (storeAsideFolder). */
 const STORE_FILE = "store.json";
@@ -12333,11 +12359,12 @@ function storeFileRead(text) {
     made: ok && typeof d.made === "string" && /^[0-9a-f]{32}$/.test(d.made) ? d.made : "", removed: ok && typeof d.removed === "string" && /^[0-9a-f]{32}:(capped|taken-off)$/.test(d.removed) ? d.removed : "", listed: ok && typeof d.listed === "string" && /^[0-9a-f]{32}:[0-9]{1,16}$/.test(d.listed) ? d.listed : "", last: ok && typeof d.last === "string" && /^[0-9a-f]{32}$/.test(d.last) ? d.last : "",
     ask: ok && typeof d.ask === "string" && /^[0-9a-f]{32}$/.test(d.ask) ? d.ask : "",
     full: ok && d.full === true,
+    ended: ok && d.ended === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
-    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
+    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.ended === true ? { ended: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
     s.aside ? { aside: s.aside } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
@@ -12375,7 +12402,7 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false;
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; s.ended = false;
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
@@ -12461,11 +12488,29 @@ function storeAddressOk(url) {
   if (/[\s#]/.test(u) || u.indexOf("/..") >= 0) return false;
   return [L.GRAPH, L.DRIVE, L.DRIVE_UPLOAD].some(at => u === at || [":/", "/", "?"].some(next => u.indexOf(at + next) === 0)); /* plant:store-host */
 }
+/* OneDrive answers a file's content with a redirect to a download address made for that file, the documented 302 of Graph's "Download a
+   file": an https address at its download hosts alone, with no port or credentials in it. */
+const STORE_DOWNLOAD_HOST = /^(?:[a-z0-9-]+\.)+(?:files\.1drv\.com|sharepoint\.com)$/;
+function storeDownloadOk(url) {
+  let u = null;
+  try { u = new URL(String(url)); } catch { return false; }
+  return u.protocol === "https:" && u.port === "" && !u.username && !u.password && STORE_DOWNLOAD_HOST.test(u.hostname); /* plant:store-download-host */
+}
 async function storeAsk(method, url, headers, body) {
   if (!storeAddressOk(url)) throw new Error("the store's folder is asked at its provider's own address alone");
-  const init = { method: String(method), headers: headers, body: body || undefined, redirect: "error", cache: "no-store", credentials: "omit" };
-  if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
-  const res = await deskFetch(String(url), init);
+  const ask = (at, init) => {
+    init = Object.assign(init, { cache: "no-store", credentials: "omit" });
+    if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
+    return deskFetch(at, init);
+  };
+  let res = await ask(String(url), { method: String(method), headers: headers, body: body || undefined, redirect: "manual" }); /* plant:store-redirect-manual */
+  if (res.status >= 300 && res.status < 400) {
+    if (res.body) res.body.cancel().catch(() => {});
+    /* Graph's GET alone is followed, once, carrying none of the request's headers, the token above all; any other redirect is refused. */
+    const to = res.headers.get("location") || "";
+    if (String(method) !== "GET" || String(url).indexOf(StoreLib().GRAPH + ":/") !== 0 || !storeDownloadOk(to)) throw new Error("the store's folder answered with a redirect to another address");
+    res = await ask(to, { method: "GET", headers: {}, redirect: "error" }); /* plant:store-download-bare */
+  }
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length > STORE_ANSWER_MAX) throw new Error("the answer is longer than it may be");
   return { status: res.status, bytes: bytes };
@@ -12603,10 +12648,10 @@ async function storeRelayLeave(keys, me, sign) {
 function storeSettle(look) {
   if (look.state === "ended") {
     const e = storeState();
-    e.off = true; e.keys = ""; e.until = 0;
+    e.off = true; e.keys = ""; e.until = 0; e.ended = true;
     storeSave();
   }
-  if (look.state === "on") storeFresh = false;
+  if (look.state === "on") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */
   storeNow = { state: look.state, why: look.why || "", store: look.state === "on" && look.store ? look.store : null, made: look.made === true, say: null };
   const s = storeState(), r = StoreLib().sayOnce(s.said, look), first = StoreLib().firstSay(s.told, look);
   storeNow.say = r.say;
@@ -12792,7 +12837,7 @@ function storeRoom(reason) {
 /* NO SEAT: the renewal refused for want of a free seat ("full"), or answered with no certificate on a computer that has synced (it
    holds the store's keys). A freed seat ("signin") is the sign-in's own moment, as the paused line's rule says. */
 function storeView() {
-  storeMine();
+  const mine = storeMine();
   const held = signinSaidOf(signinState().held), s = storeState(), synced = !!s.keys, who = storeWho(held);
   /* No store offered: the row is not shown, so nothing is said of sync (storeOffered). */
   const provider = held && storeOffered() && signinOffered().some(p => p.id === held.provider) && (held.cert || synced) ? held.provider : ""; /* plant:row-offer */
@@ -12807,6 +12852,9 @@ function storeView() {
     seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === "full"), full: s.full === true }); /* plant:store-view-room */
   /* What the page says once about the set-aside, until it says it showed it (etiuda:store-said). */
   if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */
+  /* Whether this account's sync state holds a ledger that will merge: a clear made now is published at the next merge, once sync is on. */
+  if (row.shown) { const sy = mine ? storeSyncOf() : null; row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */
+  if (row.shown && storeState().ended === true) row.ledgered = false; /* plant:store-view-ended */
   return row;
 }
 function tellStore() {
@@ -12843,6 +12891,7 @@ async function storeSetNow(what) {
   s.off = true;
   s.keys = "";
   s.until = 0;
+  if (keys) s.ended = true; /* plant:store-ended-set */
   storeSay = "";
   storeFresh = false;
   storeNow = null;
@@ -12863,7 +12912,11 @@ async function storeOffOvertaken(what, at, ended, left) {
   const o = storeOvertaken;
   storeOvertaken = null;
   if (!o || o.at !== at || storeSwitchNo !== at + 1) return false;
-  if (what === "everywhere") return ended ? false : storeEndEverywhere(o.keys).catch(() => false);
+  if (what === "everywhere") {
+    if (ended) return false;
+    storeState().ended = true; storeSave();
+    return storeEndEverywhere(o.keys).catch(() => false);
+  }
   const me = branchIdentity(false);
   if (!me || !o.keys.devices.some(d => d.pub === me.key)) return false;
   if (left && left.rt === o.keys.rt && o.keys.rev <= left.rev) return false; /* the list Off already left */
@@ -13215,7 +13268,10 @@ function storeSyncOf() {
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
     restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
+    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
+    fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
+    pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
 }
@@ -13230,7 +13286,7 @@ function storeSyncFolder() {
    folder does not answer, so a folder out of reach is never read as every catalog removed; what is left out (for its size, or every
    catalog file while the folder is a team's) is named in storeSyncHeld, so the merge leaves it as it stood; a file that is the shipped
    sample untouched (isTheSample) is named in storeSyncPristine, so a computer joining a store takes the store's word on it. */
-let storeSyncHeld = [], storeSyncPristine = [];
+let storeSyncHeld = [], storeSyncPristine = [], storeSyncMoved = [];
 function storeSyncLocal() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const dir = storeSyncFolder(), files = {}, L = SyncLib(), held = [], pristine = [];
@@ -13240,15 +13296,55 @@ function storeSyncLocal() {
   if (!folderAnswers(dir)) return null;
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") return null; }
+  const found = [];
   for (const n of names) {
     if (!L.CATALOG_RE.test(n)) continue;
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
+      if (st.isFile()) found.push(n);
       if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = fs.readFileSync(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
     } catch { return null; }
   }
+  const rec = storeSyncAway(dir, found);
+  if (!rec) return null;
+  for (const n of rec.away) held.push("f:" + n); /* plant:sync-folder-held */
+  storeSyncMoved = rec.moved.map(n => "f:" + n);
   return L.localItems(deskKeys, files, held);
+}
+/* A catalog folder changed is never read as its catalogs removed: each catalog the earlier folder held, and the new one lacks, stays held
+   (userData\store\folder.json: the folder last read, its catalog names, and those held) until a file of its name is in the folder read.
+   Each catalog the new folder holds is named moved until a merge takes the list (storeSyncMovedTaken), so one that differs from the
+   store is judged as a joining computer's file (sync.cjs mergeOnce). {away, moved}, or null where the record could not be kept, so
+   nothing is merged without it. */
+const STORE_FOLDER_FILE = "folder.json";
+function storeSyncAway(dir, names) {
+  let was = null;
+  try { was = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { was = null; }
+  const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
+  const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
+  let away = ok ? was.away.filter(str) : [], moved = ok && Array.isArray(was.moved) ? was.moved.filter(n => typeof n === "string" && here.has(n)) : [];
+  if (ok && path.resolve(was.folder) !== path.resolve(dir)) {
+    away = away.concat(was.names.filter(str)); /* plant:sync-folder-away */
+    moved = moved.concat(names); /* plant:sync-folder-moved */
+  }
+  const next = Object.assign({ folder: dir, names: names.slice().sort(), away: [...new Set(away)].sort() }, moved.length ? { moved: [...new Set(moved)].sort() } : {});
+  if (JSON.stringify(next) !== JSON.stringify(was) && !storeSyncFolderKeep(next)) return null;
+  return { away: next.away, moved: next.moved || [] };
+}
+function storeSyncFolderKeep(rec) {
+  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_FOLDER_FILE), JSON.stringify(rec)); return true; }
+  catch (e) { console.error("etiuda: the store's sync could not keep its catalog folder - " + e.message); return false; }
+}
+/* A merge's state holds the moved files named to it (sync.cjs createStoreSync merged): the record lets go of them. */
+function storeSyncMovedTaken(items) {
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { return; }
+  if (!rec || !Array.isArray(rec.moved)) return;
+  const left = rec.moved.filter(n => items.indexOf("f:" + n) < 0);
+  if (left.length) rec.moved = left; else delete rec.moved;
+  storeSyncFolderKeep(rec);
+  storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
@@ -13259,7 +13355,9 @@ function storeSyncApply(patch, copies) {
   for (const c of copies) {
     try {
       fs.mkdirSync(storeSyncDir("kept"), { recursive: true });
-      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
+      /* Named by the item's hash as well, since one computer's write at one time may give way for several items, two removals alike. */
+      const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
+      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
     } catch (e) {
       const at = c.item.indexOf("#");
       blocked.add(c.item.startsWith("k:") && at > 0 ? c.item.slice(0, at) : c.item);

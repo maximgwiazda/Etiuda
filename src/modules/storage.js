@@ -171,7 +171,14 @@ function eDeskTake(text,n){
     taken.push(k);
   });
   if(told) eDeskSeen=n;
+  /* A layer another computer sent for a catalog never opened here is this desk's too: noted, so a Clear and the export of own work reach it. */
+  taken.forEach(noteLayerOf); /* plant:taken-layer-noted */
   return taken;
+}
+/* The same for a layer the sync wrote into the desk while no page was open, which reaches the page at boot and never through eDeskTake. */
+function noteDeskLayers(){
+  if(!E_DESK || E_DESK.unread) return;
+  Object.keys(E_DESK.map).forEach(noteLayerOf); /* plant:boot-layers-noted */
 }
 /* WHETHER WHAT THE PERSON DID IS ON THE DISK. A desk sending its whole map settles every earlier
    failure with one good write; a browser, and a desk sending patches, write key by key, so each
@@ -341,6 +348,10 @@ function noteLayer(ns){
   const l=eLayers();
   if(l.indexOf(ns)<0){ l.push(ns); lsSet(E_LAYERS,JSON.stringify(l)); }
 }
+function noteLayerOf(k){
+  const m=/^(e[0-9a-z]+~)(.+)$/.exec(k);
+  if(m && LAYER_KEYS.indexOf(m[2])>-1) noteLayer(m[1]);
+}
 export {
   lsGet,
   eResetClear,
@@ -364,6 +375,7 @@ export {
   eLayers,
   eSaveTrouble,
   eDeskTake,
+  noteDeskLayers,
   eDeskFlush,
   eLastSaved,
   eDeskFile,
