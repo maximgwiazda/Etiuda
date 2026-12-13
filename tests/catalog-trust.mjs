@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
    none, the proxy keys are missing. Without it the shell's guard refuses the read and the policy reader says it could not read. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 26;
+const EXPECTED = 27;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -381,6 +381,31 @@ try {
         check(got === V2.V2_SIG_INVALID || got === V2.V2_SIG_UNKNOWN, "r16j rewriting plant:page-hex-case to lower case only reads the upper-case signature as not the lead's (FAIL r16i): " + got);
       }
     } finally { window.E_HOST.catalogLeads = leadsWas; }
+  }
+  /* pm1: the pin moves from lead A to lead B mid-session. The catalog in use was held valid under A; once B alone is trusted, the
+     held answer is settled again, and the check cached for that catalog under A does not restore "signed by the team leader". */
+  {
+    const leadsWas = window.E_HOST.catalogLeads;
+    const leadA = { keyId: KEY_ID, public: pubHex(pair.publicKey) }, leadB = { keyId: "trust-harness-next", public: pubHex(stranger.publicKey) };
+    let detail = "";
+    try {
+      const c = CAT.parseCatalogFile(JSON.stringify(signed));
+      window.E_HOST.catalogLeads = async () => [leadA];
+      await TR.catalogTrust(c);
+      TR.recordCatalogTrust(c);
+      const before = TR.heldCatalogTrust() + (TR.heldLed() ? " led" : "");
+      window.E_HOST.catalogLeads = async () => [leadB];
+      await TR.settleHeldTrust(c, c);
+      const after = TR.heldCatalogTrust() + (TR.heldLed() ? " led" : "");
+      detail = "under A " + before + ", under B " + after;
+      check(before === V2.V2_SIG_VALID + " led" && TR.heldCatalogTrust() !== V2.V2_SIG_VALID && !TR.heldLed(),
+        "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B and the held answer is settled: " + detail);
+    } catch (e) {
+      check(false, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B: threw " + String(e && e.message || e));
+    } finally {
+      window.E_HOST.catalogLeads = leadsWas;
+      TR.recordCatalogTrust({});
+    }
   }
 
   /* RETIRED, the folder-held team's removal: st1a, "with this folder's team file gone, only its own lead verifies: the page does not call the other team's signature valid, and an unasked read hands that file back empty while this team's file is handed back", and st1b, "lifting plant:folder-publics-here lets the other team's lead read valid on the page (FAIL st1a)". They held the rule for a team held through a shared folder, which no build makes now, and whose row and notice are gone. */
