@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 428; /* 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 431; /* 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -4129,6 +4129,8 @@ CASES.relaySeatWire = (s, swap) => {
   const io = w.signinRelaySeatIo("t-1");
   io.onSeat("refused");
   const told1 = st.told, renew = w.signinRelaySeat(heldOf({})), removed = w.signinRelaySeat(heldOf({ said: "no-role" })), none = w.signinRelaySeat(null);
+  /* A desk removed from the licence: its relay refusal is said as the seat removed, never a renewal it cannot make. */
+  const removedLicence = w.signinRelaySeat(heldOf({ said: "removed", cert: null, refresh: "" }));
   io.onSeat("refused");
   const told2 = st.told;
   w.signinRelaySeatIo("t-2").onSeat("open");
@@ -4137,7 +4139,7 @@ CASES.relaySeatWire = (s, swap) => {
   const cleared = w.team() === "" && w.signinRelaySeat(heldOf({})) === "";
   io.onSeat("refused");
   w.signinRelaySeatIo(null);
-  return told1 === 1 && renew === "renew" && removed === "removed" && none === "" && told2 === 1 && kept === "t-1" && cleared && w.team() === "" && st.told === 4;
+  return told1 === 1 && renew === "renew" && removed === "removed" && removedLicence === "removed" && none === "" && told2 === 1 && kept === "t-1" && cleared && w.team() === "" && st.told === 4;
 };
 /* The certificate a session carries is the desk's own and standing, or none; a run-out one is renewed before a session at most once an
    hour, and a renewal already out is waited on rather than doubled. */
@@ -6304,6 +6306,13 @@ CASES.removedDoor = async (s, page) => {
   const view = s.signinViewOf(back, viewFacts({ last: NOW + 30 * DAY_MS }));
   const v = pg.signinRead(view), ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds), screen = words(pg.firstSigninHtml(v)), panel = pg.signinDoor(v);
   const first = pg.signinDoor(pg.signinRead({ offered: ["microsoft", "google"], said: "removed" }));
+  /* Added again: a Sign in again the service now seats takes the seat, by the press (signinTake) and by a renewal's settle alike, and the
+     removal's marks go with it. */
+  const seated = { ok: true, code: CODE, cert: cert({ issued: NOW + 10 }), doors: [] }, state = { held: h };
+  const took = takeLeft(s, state)("microsoft", { refreshToken: "rt-back", sub: "s-1", seed: SEED, idToken: jwt(msClaims(undefined)) }, seated, NOW + 10);
+  const settledBack = s.signinSettle(h, seated, NOW + 10);
+  const backPanel = pg.signinDoor(pg.signinRead(s.signinViewOf(state.held, viewFacts({ last: NOW + 30 * DAY_MS }))));
+  const clear = x => !!x && !!x.cert && !("freed" in x) && !("freedWhy" in x) && x.said === "" && x.ask === false && s.signinWorks(x, DESK_KEY, NOW + 11) === true;
   const againPanel = pg.signinDoor(pg.signinRead(Object.assign({}, view, { said: "removed" })));
   storage.lsSet("eUiLang", "pl");
   let plPair = null, plScreen = "";
@@ -6321,6 +6330,8 @@ CASES.removedDoor = async (s, page) => {
     again: !!againPanel && JSON.stringify(againPanel.say) === JSON.stringify(REMOVED_EN) && JSON.stringify(againPanel.providers) === JSON.stringify(v.offered),
     first: !!first && first.moment === "refused" && first.heading === REMOVED_EN[0] && first.line === REMOVED_EN[1]
       && JSON.stringify(first.acts.map(a => a.label)) === JSON.stringify(["Use another account"]),
+    addedBack: took === true && clear(state.held) && state.held.refresh === "sealed:rt-back" && clear(settledBack) && !!backPanel && backPanel.moment !== "freed"
+      && JSON.stringify(backPanel).indexOf(REMOVED_EN[0]) < 0,
     pl: !!plPair && plPair[0] === REMOVED_PL[0] && plPair[1] === REMOVED_PL[1] && plScreen.indexOf(REMOVED_PL[0]) >= 0 && plScreen.indexOf(REMOVED_PL[1]) >= 0,
   };
   CASES.removedDoor.parts = parts;
@@ -6682,7 +6693,7 @@ const LEGS = [
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
   ["dsfe7", "signedOutDoor", "signed out everywhere: the service's signin with why signed-out ends the seat as a freeing does, kept in the file and the view, and the door says the designer's line for it, EN and PL, screen and panel; a lead's freeing after a sign-in says the lead's lines"],
   ["dsfe8", "removedDoor", "removed from the licence: the service's removed ends the seat as a freeing does and drops the refresh token, so the next renewal asks"
-    + " nothing; the door says the designer's words, EN and PL, screen and panel, with a sign-in still offered; a sign-in refused so says them too"],
+    + " nothing; the door says the designer's words, EN and PL, screen and panel, with a sign-in still offered; a sign-in refused so says them too; added again, a sign-in or renewal the service seats takes the seat and clears the removal"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
   ["dsfe6", "noRoleDoor", "a seat freed by no-role has the stop's door state and the renewal moment saying the no-role refusal, never the freed state; a lead's freed seat keeps the freed state"],
@@ -7453,7 +7464,8 @@ if (!PLANTS_OFF) {
   await plantPage("dsrp9", ["  if(v.refused===\"replaced\" && deskDoorState(v).state===\"replaced\"){", "  if(false){"], "replacedDoor");
   await plantPage("dsrp10", ["  else if(replaced) acts=doorPress(t(\"Sign in again\"), true, \"another\"); /* plant:door-replaced-again */", "  else if(false) acts=\"\";"], "replacedDoor");
   await plantWire("dsp162", ["  if (was !== signinRelaySeatTeam) tellSignin(); /* plant:relay-seat-told */\n", ""], "relaySeatWire");
-  await plantWire("dsp163", ["return held.said === \"no-role\" ? \"removed\" : \"renew\"; /* plant:relay-seat-removed */", "return \"renew\";"], "relaySeatWire");
+  await plantWire("dsp163", ["return held.said === \"no-role\" || held.said === \"removed\" ? \"removed\" : \"renew\"; /* plant:relay-seat-removed */", "return \"renew\";"], "relaySeatWire");
+  await plantWire("dsp163b", ["held.said === \"no-role\" || held.said === \"removed\" ? \"removed\"", "held.said === \"no-role\" ? \"removed\""], "relaySeatWire");
   await plantWire("dsp164", ["if (taken !== true && signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */", ""], "seatRenewGap");
   await plantWire("dsp164a", ["  if (ans.ok && typeof signinPressNow === \"function\") signinPressNow(false).catch(() => false); /* plant:relay-seat-signin */\n", ""], "relaySeatCleared");
   await plantWire("dsp164b", ["  if (r.said === \"renewed\" && s.held && s.held.cert && !(s.held.ended > 0) && typeof signinRelaySeatClear === \"function\") signinRelaySeatClear(o && o.relay ? \"relay\" : o && o.person ? \"person\" : \"\"); /* plant:relay-seat-renew */\n", ""], "relaySeatCleared");
@@ -7650,6 +7662,8 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep28", ["    case \"removed\": /* plant:removed-say */", "    case \"removed-not\":"], "removedDoor");
   await plantPage("dsfep29", ["\"signin-notassigned\",\"removed\"]; /* plant:removed-another */", "\"signin-notassigned\"];"], "removedDoor");
   await plantPage("dsfep30", ["providers:v.offered, acts:[acct]}; } /* plant:freed-moment */", "providers:undefined, acts:[acct]}; } /* plant:freed-moment */"], "removedDoor");
+  await plant("dsfep32", ["    delete out.freed; /* plant:freed-clear */", ""], "removedDoor");
+  await plant("dsfep33", ["    delete out.freedWhy; /* plant:freed-why-clear */", ""], "removedDoor");
   await plantPage("dsfep31", ["  if(v.said===\"removed\") return {kind:\"pressed\",", "  if(false) return {kind:\"pressed\","], "removedDoor");
   /* A trial's person the licence bought after it had no seat for (dstf1 to dstf4): each line that carries the refusal or the left entry, planted alone. */
   await plant("dstfp1", ["waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead,", "waiting: j.reason === \"waiting\", trialFull: j.reason === \"trial-full\", askLead,"], "trialFullRead");

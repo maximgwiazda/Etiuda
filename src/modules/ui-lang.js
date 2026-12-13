@@ -1517,6 +1517,7 @@ UI_STRINGS.pl={
   "The team leader refused the join. Ask the team leader for an invitation.":"Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
   "This invitation could not be accepted. Ask the team leader for a new one.":"Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
   "Sign in again, then select Join.":"Należy zalogować się ponownie, a potem wybrać Dołącz.",
+  "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.":"To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.",
   "No seat is free on this licence. Select Join again when one is free.":"W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
   "Check now":"Sprawdź teraz",
   "Licence":"Licencja",

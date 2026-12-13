@@ -9942,6 +9942,7 @@ What is typed here stays in this browser.`;
     "The team leader refused the join. Ask the team leader for an invitation.": "Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
     "Sign in again, then select Join.": "Należy zalogować się ponownie, a potem wybrać Dołącz.",
+    "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.": "To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
     "Check now": "Sprawdź teraz",
     "Licence": "Licencja",
@@ -31944,6 +31945,7 @@ What is typed here stays in this browser.`;
     const k = typeof kind === "string" ? kind : signinJoinRefused;
     if (k === "stale") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.") + " " + t("Nothing changed. Once the clock is right, try again.")) + "</p>";
     if (k === "signin") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("Sign in again, then select Join.")) + "</p>";
+    if (k === "removed") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.")) + "</p>";
     if (k === "full") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("No seat is free on this licence. Select Join again when one is free.")) + "</p>";
     if (k === "offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. Ask the team leader for an invitation.")) + "</p>";
     if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This request is no longer accepted and waits for an answer again.")) + "</p>";
