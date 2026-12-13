@@ -1735,11 +1735,10 @@ function v2Fns(src = sourceText()) {
     "function v2Str(", "function v2Codes(", "function isV2(",
     "function v2Canonical(", "function v2ContentHash(",
     "function v2SigFold(", "function v2SignedBytes(",
-    "const V2_SCENARIO_MIN_ENGINE=", "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2IsBracketLine(",
+    "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2IsBracketLine(",
     "const V2_GREET_PARTS=", "function v2BodyProblems(", "const V2_LANG_RE=", "function v2LangProblems(",
     "const V2_SHA_RE=", "function v2Missing(", "function v2FlagProblem(", "function v2NextProblems(",
-    "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(", "function v2NeedsEngine(",
-    "function v2ScenarioFloorNeeded(", "function v2ScenarioForm(",
+    "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(", "function v2ScenarioForm(",
     /* CARD_FLAGS is spelled out to its first member: card-fields.js declares the same name
        and comes first in the source document, so the bare marker slices the wrong one. */
     "const V2_CARD_NAMED=", "const V2_HEAD_NAMED=", "function v2Copy(", "function v2Put(",
@@ -1789,30 +1788,27 @@ function v2ValidationTests() {
   eq("v2 a scenario with neither form in the primary is named",
      first(c => { delete c.tags[1].clause.en; }), "tag t-a-lamp (en): Write the nominative or the instrumental");
   const nomOnly = c => { delete c.tags[1].clause.en; c.tags[1].topic = { en: "Lamp" }; };
-  eq("v2 a nominative-only scenario needs the engine that can fill it",
-     ["", "2.1.0", "2.2.0", "2.3.0"].map(minEngine => first(c => { nomOnly(c); c.minEngine = minEngine; })),
-     ["tag t-a-lamp (en): minEngine 2.2.0", "tag t-a-lamp (en): minEngine 2.2.0", "none", "none"]);
-  const nominal = base(); nomOnly(nominal); nominal.minEngine = "2.2.0";
+  eq("v2 a nominative-only scenario is read whatever minEngine the file names",
+     ["", "2.0.0", "2.3.0"].map(minEngine => first(c => { nomOnly(c); c.minEngine = minEngine; })),
+     ["none", "none", "none"]);
+  const nominal = base(); nomOnly(nominal); nominal.minEngine = "2.0.0";
   const loaded = V.catalogFromV2(nominal);
-  delete loaded.ext.minEngine;
   const exported = V.catalogToV2(loaded);
-  eq("v2 a nominative-only scenario imports and exports with its identity and engine floor",
+  eq("v2 a nominative-only scenario imports and exports with its identity and the file's own minEngine",
      [loaded.intents.en, exported.tags[1].id, exported.tags[1].topic, exported.minEngine],
-     [[""], "t-a-lamp", { en: "Lamp" }, "2.2.0"]);
+     [[""], "t-a-lamp", { en: "Lamp" }, "2.0.0"]);
   const lift = (tag, replacement = "") => v2Fns(sourceText().split("\n")
     .map(line => line.includes("/* plant:" + tag + " */") ? replacement : line).join("\n"));
   if (process.env.ETIUDA_PLANTS === "off") {
-    console.log("  SKIP  lifting plant:v2-keep-scenario-row and plant:v2-export-scenario-floor breaks round-trip compatibility");
+    console.log("  SKIP  lifting plant:v2-keep-scenario-row breaks round-trip compatibility");
   } else {
     const withoutRow = lift("v2-keep-scenario-row", "      if(col.some(v=>v)) intents[key]=col;");
-    const withoutFloor = lift("v2-export-scenario-floor", "    void 0;");
     eq("lifting v2-keep-scenario-row drops the primary column", withoutRow.catalogFromV2(nominal).intents.en, undefined);
-    eq("lifting v2-export-scenario-floor drops minEngine", withoutFloor.catalogToV2(loaded).minEngine, undefined);
   }
-  for (const [plant, shape] of [["v2-scenario-form", c => { delete c.tags[1].clause.en; }], ["v2-scenario-min", nomOnly]]) {
-    if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:" + plant + " accepts a malformed scenario"); continue; }
-    const c = base(); shape(c);
-    eq("lifting " + plant + " accepts the malformed scenario", lift(plant).v2Problems(c), []);
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:v2-scenario-form accepts a malformed scenario");
+  else {
+    const c = base(); delete c.tags[1].clause.en;
+    eq("lifting v2-scenario-form accepts the malformed scenario", lift("v2-scenario-form").v2Problems(c), []);
   }
   /* The primary is langs[0], so the same file read with pl first refuses a different card. */
   eq("v2 the primary is the first declared language, not English",

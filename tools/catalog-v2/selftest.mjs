@@ -113,7 +113,7 @@ const SHOP = () => ({
     return rr.unexpected.length === 0 && rr.declared['roles.opener dropped, that role no longer exists'] === 1;
   })());
   check('17 a date-like version travels into date, and minEngine is stamped',
-    v2.date === '2026-01-09' && v2.minEngine === '2.2.0', String(v2.date));
+    v2.date === '2026-01-09' && v2.minEngine === '2.0.0', String(v2.date));
   check('17b an edition letter after the date travels with it, since that is the label a desk reads',
     toV2(Object.assign(SHOP(), { version: '2026-01-09b' })).catalog.date === '2026-01-09b',
     String(toV2(Object.assign(SHOP(), { version: '2026-01-09b' })).catalog.date));

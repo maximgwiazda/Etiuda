@@ -5689,6 +5689,5 @@
    "bodyShape": "plain"
   }
  ],
- "minEngine": "2.2.0",
-  "hash": "djb2:4033a186"
+ "minEngine": "2.0.0"
 }

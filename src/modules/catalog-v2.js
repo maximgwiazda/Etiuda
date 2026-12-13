@@ -369,7 +369,6 @@ function v2TeamNameWhy(s){
   if(!V2_TEAM_NAME_SEEN_RE.test(s)) return "blank"; /* plant:team-name-blank */
   return "";
 }
-const V2_SCENARIO_MIN_ENGINE="2.2.0";
 const V2_ID_RE=/^[a-z0-9][a-z0-9-]{2,63}$/;
 const V2_SHAPES={plain:1,steps:1,alts:1};
 /* THE ONE MARKER SHAPE, and both readers use it: what a marker line looks like is written
@@ -562,10 +561,6 @@ function v2VarProblems(v,codes,out){
     if(last&&Array.isArray(last.when)&&last.when.length) out.push(where+"the last rule has conditions, and the last is Otherwise");
   });
 }
-function v2ScenarioFloorNeeded(minEngine){
-  const min=/^\d{1,6}\.\d{1,6}\.\d{1,6}/.exec(v2Str(minEngine));
-  return !min || !!v2NeedsEngine({minEngine:V2_SCENARIO_MIN_ENGINE},min[0]);
-}
 function v2ScenarioForm(tag,field,lang){ return v2Str((tag[field]||{})[lang]).trim(); }
 /** Section 2.5 of the specification, and the body rules of 2.6. Every problem rather than the
  *  first, because a maintainer fixing a file wants the whole list, and every message names the
@@ -587,11 +582,8 @@ function v2Problems(data){
     if(!id){ out.push("tags["+i+"].id: absent"); return; }
     if(tagSeen[id]) out.push("tag "+id+": the id is claimed twice");
     tagSeen[id]=1; kind[id]=v2Str(t&&t.kind);
-    if(kind[id]!=="request" || v2ScenarioForm(t,"clause",primary)) return;
-    if(!v2ScenarioForm(t,"topic",primary)){
+    if(kind[id]==="request" && !v2ScenarioForm(t,"clause",primary) && !v2ScenarioForm(t,"topic",primary)){
       out.push("tag "+id+" ("+primary+"): Write the nominative or the instrumental"); /* plant:v2-scenario-form */
-    } else if(v2ScenarioFloorNeeded(data.minEngine)){
-      out.push("tag "+id+" ("+primary+"): minEngine "+V2_SCENARIO_MIN_ENGINE); /* plant:v2-scenario-min */
     }
   });
   const cardSeen={};
@@ -850,8 +842,6 @@ function catalogToV2(c,opts){
   if(c.desk&&typeof c.desk==="object") out.desk=v2Copy(c.desk);
   if(c.variables&&typeof c.variables==="object") out.variables=v2Copy(c.variables);
   v2Restore(out,c.ext,V2_HEAD_NAMED);
-  if(v2ScenarioFloorNeeded(out.minEngine) && tags.some(t=>t.kind==="request" && !v2ScenarioForm(t,"clause",primary) && v2ScenarioForm(t,"topic",primary)))
-    out.minEngine=V2_SCENARIO_MIN_ENGINE; /* plant:v2-export-scenario-floor */
   /* The desk file's flags, and never an edition's answered: a desk does not write that list. */
   if(Array.isArray(c.flags)&&c.flags.length) out.flags=v2Copy(c.flags); /* plant:flag-no-answered */
   /* Section 5. This engine is never the origin of a catalog, so a file it hands back says so.

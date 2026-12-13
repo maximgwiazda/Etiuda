@@ -242,7 +242,7 @@ function toV2(v1, opts) {
     }
     if (Object.keys(greet).length) out.greet = greet;
   }
-  out.minEngine = "2.2.0";
+  out.minEngine = "2.0.0";
   out.hash = contentHash(out);
   return { catalog: out, problems };
 }

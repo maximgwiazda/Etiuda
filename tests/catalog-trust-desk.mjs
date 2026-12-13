@@ -2582,11 +2582,11 @@ async function parent() {
       "1151b the same edition double-clicked or imported is told the same way and not offered, never as a file Etiuda cannot read, and the edition in use stays: "
       + JSON.stringify({ opened: [(n2.offers[0] || {}).shown || false, n2.toast, n2.heldRev], imported: [(n3.offers[0] || {}).shown || false, n3.toast, n3.heldRev],
         errors: errsU(n2, n3) }));
-    putFile(lab1151, "catalogs/lamp-3.ec", edition(3, "2.2.0"));
+    putFile(lab1151, "catalogs/lamp-3.ec", edition(3, "2.0.0"));
     const n4 = run(lab1151, ["boot", "settle", "offer"]);
     const o4 = n4.offers[0] || {};
     check(o4.shown === true && (o4.files || []).includes("lamp-3.ec") && !errsU(n4).length,
-      "1151c THE CONTROL: an edition asking for 2.2.0, which this engine's line is, is offered as before: " + JSON.stringify({ shown: o4.shown, files: o4.files || null, errors: errsU(n4) }));
+      "1151c THE CONTROL: an edition asking for 2.0.0, which this engine's line is, is offered as before: " + JSON.stringify({ shown: o4.shown, files: o4.files || null, errors: errsU(n4) }));
     /* plant:catalog-needs-newer lifted from a copy of shell/main.js in the lab, and plant:catalog-min-engine from a copy of
        src/ in the lab: the first brings back the boot's offer of the waiting edition, the second the import's. */
     /* A shell main.js is lifted as the shell's code, main.js and its parts (tests/shell-code.cjs). */
