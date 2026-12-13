@@ -9,7 +9,7 @@
  *   ds1 a setting from another computer: the theme turns at once, the page is the same document, and its copy holds the value
  *   ds2 a card edit from another computer: the card on the list shows it, with no reload
  *   ds3 the search box holding typing keeps its focus, its text and its caret through a setting and an edit arriving
- *   ds4 an editor holding typing over the card that changed keeps the typing and says the card changed elsewhere
+ *   ds4 an editor holding typing over the reply that changed keeps the typing and says the reply changed elsewhere
  *   ds5 a key the page still owes (its send unanswered) keeps the person's value, and the next send carries it
  *   ds6 Settings in front is drawn again with what arrived; while its name field holds typing it is not, until the field lets go
  *   ds7 the shell: storeSyncApply sends etiuda:desk-synced with the keys it patched, to the window, and only once the desk took them
@@ -416,11 +416,11 @@ async function main() {
       await sleep(120);
       const after = await page.evaluate(() => {
         const f = document.querySelector("#modal [data-synced-field]") || [...document.querySelectorAll("#modal input, #modal textarea")].find(x => / and mine$/.test(x.value));
-        return { value: f ? f.value : null, line: (document.getElementById("modal").textContent || "").indexOf("This card changed elsewhere while it was open.") >= 0 };
+        return { value: f ? f.value : null, line: (document.getElementById("modal").textContent || "").indexOf("This reply changed elsewhere while it was open.") >= 0 };
       });
       if (after.value !== typed || !after.line) r = JSON.stringify({ field, typed, after });
     } finally { await page.close(); }
-    check(!r, "ds4 an editor holding typing over the card that changed keeps the typing and says the card changed elsewhere", r || undefined);
+    check(!r, "ds4 an editor holding typing over the reply that changed keeps the typing and says the reply changed elsewhere", r || undefined);
   }
 
   const ds5 = await owedKept("etiuda.html");
