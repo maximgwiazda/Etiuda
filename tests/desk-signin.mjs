@@ -7157,7 +7157,7 @@ if (!PLANTS_OFF) {
   await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now, undefined, sub); /* plant:renew-seedless */",
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now, undefined, sub);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
-  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
+  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\", \"removed\"], 409:"], "clockStale");
   await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\" || said === \"signin\") return held;"], "clockStale");
   await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
   await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
@@ -7427,18 +7427,18 @@ if (!PLANTS_OFF) {
   await plantWire("dspl6", ["  if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */\n", ""], "leftWords");
   await plantWire("dsp152", ["  base.revoked = s.revoked || null; /* plant:revoked-survives */\n", ""], "revokedSurvives");
   await plant("dsp155", ["  return { managed: true, cause: j.cause === \"own-licence\" || j.cause === \"assigned\" ? j.cause : \"\" }; /* plant:managed-read */", "  return {};"], "managedRead");
-  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "answers");
-  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\"] }[res.status];"], "answers");
+  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "answers");
+  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\"] }[res.status];"], "answers");
   await plant("dsp151", ["return !!list && Array.isArray(list.keys) && !!cert && !!cert.via && !!cert.via.key && list.keys.indexOf(String(cert.via.key.pub)) >= 0; /* plant:revoked-has */", "return false;"], "revokedLapse");
   await plant("dsp159", ["    .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-line */\n", ""], "pooledCert");
   await plant("dsp160", ["      && (!has(\"pooled\") || c.pooled === true) /* plant:cert-pooled-field */", "      && !has(\"pooled\")"], "pooledCert");
   await plant("dsp166", ["    && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */\n", ""], "pooledCert");
-  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
-  await plant("dsrp1", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"access-token\"] }[res.status];"], "replacedSettle");
+  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
+  await plant("dsrp1", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "replacedSettle");
   await plant("dsrp2", ["  if (ans.reason === \"replaced\") return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, cert: null, doors: [], doorsSig: \"\", ask: true, refresh: \"\" }, ans.managed === true ? { managed: true, cause: ans.cause || \"\" } : {}); /* plant:replaced-settle */\n", ""], "replacedSettle");
   await plantWire("dsrp3", ["const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */", "const SIGNIN_FIRST_MS = 2 * 60 * 1000;"], "renewResume");
   await plantWire("dsrp4", ["    if (app.isReady()) require(\"electron\").powerMonitor.on(\"resume\", signinResumeRenew); /* plant:renew-resume */\n", ""], "renewResume");
@@ -7625,7 +7625,7 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep10", ["|| ds.state===\"freed\") return doorLaterHtml(v, ds); /* plant:door-later-freed */", ") return doorLaterHtml(v, ds);"], "freedDoor");
   /* was: Check now among the quiet presses, and the quiet list pushed a press at a time; the designed door puts Check now beside Buy a licence. */
   await plantPage("dsfep13", ["    if(!checkFilled && !freed) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\"); /* plant:door-freed-nocheck */", "    if(!checkFilled) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\");"], "freedDoor");
-  await plantPage("dsfep11", ["[doorTextPress(freed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
+  await plantPage("dsfep11", ["[doorTextPress(freed && !ds.removed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
   await plantPage("dsfep12", ["  if(v.freed>0 && deskDoorState(v).state===\"freed\"){", "  if(false){"], "freedDoor");
   /* Signed out everywhere (dsfe7): each line that carries the why from the answer to the door, planted alone. */
   await plant("dsfep14", ["  const why = reason === \"signin\" && j.why === \"signed-out\" ? { why: \"signed-out\" } : {}; /* plant:why-read */", "  const why = {};"], "signedOutDoor");
