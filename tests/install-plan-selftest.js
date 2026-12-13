@@ -51,13 +51,16 @@ function pristineNsis() {
     const root = path.join(os.tmpdir(), "etiuda-nsis-pristine-" + version), dir = path.join(root, "package", "templates", "nsis");
     if (!fs.existsSync(dir)) {
       const work = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-nsis-pack-")), out = path.join(work, "out"), pack = path.join(work, "pack");
+      try {
       fs.mkdirSync(out); fs.mkdirSync(pack);
       const so = { cwd: pack, encoding: "utf8", shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"], timeout: 180000 };
       const name = String(cp.execFileSync("npm", ["pack", "app-builder-lib@" + version, "--silent", "--pack-destination", pack], so)).trim().split(/\r?\n/).pop();
       cp.execFileSync("tar", ["-xzf", "pack/" + name, "-C", "out", "package/templates/nsis"], Object.assign({}, so, { cwd: work, shell: false }));
       if (!fs.existsSync(path.join(out, "package", "templates", "nsis"))) throw new Error("the tarball holds no templates/nsis");
-      try { fs.renameSync(out, root); } catch (e) { if (!fs.existsSync(dir)) throw e; } finally { fs.rmSync(work, { recursive: true, force: true }); }
+      try { fs.renameSync(out, root); } catch (e) { if (!fs.existsSync(dir)) throw e; }
+      } finally { fs.rmSync(work, { recursive: true, force: true }); }
     }
+    for (const need of ["installSection.nsh", "multiUserUi.nsh", "multiUser.nsh"]) if (!fs.existsSync(path.join(dir, need))) throw new Error(root + " lacks " + need);
     const marked = nsisMarked(dir);
     if (marked.length) throw new Error("the extracted templates carry a patch mark (" + marked.slice(0, 3).join("; ") + "), so " + root + " is not pristine");
     pristineMemo = { dir, version, why: "" };
