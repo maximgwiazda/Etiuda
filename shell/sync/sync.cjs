@@ -379,20 +379,24 @@ function unapplied(prev, r, failed, local, me) {
   return { state: Object.assign({ ledger, kept, untouched: still }, rest), patch: r.patch, copies: r.copies, own: placeOf(me, ledger, after), after, untouched: r.untouched };
 }
 
-/* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item the ledger names with a value, which the desk lacks or holds as the
-   backup had it, is put back from a place in the store holding that value (`places`, syncRead docs, this computer's own first), so the
-   merge does not read the backup as this computer's removal or edit. An item changed since the read is the person's own and stays. */
+/* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item still as the backup had it, or missing where the backup lacked it,
+   is put back as the ledger names it: a value from a place in the store holding it (`places`, syncRead docs, this computer's own first),
+   a removal as a removal. So the merge reads the backup as neither this computer's edit nor its removal. An item changed since the read
+   is the person's own and stays. */
 function restoredBack(ledger, local, backup, held, places) {
   const back = {}, from = localItems(backup);
   for (const item of Object.keys(ledger)) {
     const e = ledger[item];
-    if (!item.startsWith("k:") || e.h === null || heldBy(held, item)) continue;
+    if (!item.startsWith("k:") || heldBy(held, item)) continue;
     const now = has(local, item) ? local[item] : undefined;
-    if (now === undefined ? has(from, item) : sha(now) === e.h || now !== from[item]) continue;
+    if (now === undefined ? has(from, item) : now !== from[item]) continue;
+    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */
+    if (now !== undefined && sha(now) === e.h) continue;
     const there = places.map(p => p && p.items[item]).find(x => x && x.h === e.h && typeof x.v === "string");
     if (there) back[item] = there.v;
   }
-  const after = Object.assign({}, local, back), patch = {};
+  const after = Object.assign({}, local), patch = {};
+  for (const item of Object.keys(back)) { if (back[item] === null) delete after[item]; else after[item] = back[item]; }
   for (const item of Object.keys(back)) { const key = layerOf(item); if (key) patch["k:" + key] = layerText(after, key); else patch[item] = back[item]; }
   return patch;
 }
