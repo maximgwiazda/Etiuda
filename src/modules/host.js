@@ -1,6 +1,6 @@
 import { $, focusRingOn } from "./dom.js";
 import { t, toastRefusal } from "./ui-lang.js";
-import { lsGet, lsSet, nsGet, eDeskTake } from "./storage.js";
+import { lsGet, lsSet, nsGet, eDeskTake, noteDeskLayers } from "./storage.js";
 import { eCatalog, eCatalogAccepted, eCatalogHanded, storedCatalog } from "./catalog.js";
 import { pack, setStatsFlush } from "./pack.js";
 import { statsDoc } from "./desk-stats.js";
@@ -543,6 +543,7 @@ function wireHost(){
   document.body.classList.add("e-host");
   if(h.testService===true) testServiceBand(document); /* plant:ts-band */
   if(typeof h.onStatsAsk==="function") h.onStatsAsk(answerStats);
+  noteDeskLayers();
   /* What the store's sync put on the desk, taken and shown without a reload (restart.js takeSyncedDesk). */
   if(typeof h.onDeskSynced==="function") h.onDeskSynced((text,n)=>{
     const keys=eDeskTake(text,n);

@@ -7271,6 +7271,7 @@ What is typed here stays in this browser.`;
     lyDel: () => lyDel,
     lyGet: () => lyGet,
     lySet: () => lySet,
+    noteDeskLayers: () => noteDeskLayers,
     nsDel: () => nsDel,
     nsGet: () => nsGet,
     nsKey: () => nsKey,
@@ -7555,11 +7556,12 @@ What is typed here stays in this browser.`;
       taken.push(k);
     });
     if (told) eDeskSeen = n;
-    taken.forEach((k) => {
-      const m = /^(e[0-9a-z]+~)(.+)$/.exec(k);
-      if (m && LAYER_KEYS.indexOf(m[2]) > -1) noteLayer(m[1]);
-    });
+    taken.forEach(noteLayerOf);
     return taken;
+  }
+  function noteDeskLayers() {
+    if (!E_DESK || E_DESK.unread) return;
+    Object.keys(E_DESK.map).forEach(noteLayerOf);
   }
   var eUnsaved = null;
   var eSavedAt = 0;
@@ -7820,6 +7822,10 @@ What is typed here stays in this browser.`;
       l.push(ns);
       lsSet(E_LAYERS, JSON.stringify(l));
     }
+  }
+  function noteLayerOf(k) {
+    const m = /^(e[0-9a-z]+~)(.+)$/.exec(k);
+    if (m && LAYER_KEYS.indexOf(m[2]) > -1) noteLayer(m[1]);
   }
 
   // src/modules/card-model.js
@@ -17890,6 +17896,7 @@ What is typed here stays in this browser.`;
     document.body.classList.add("e-host");
     if (h.testService === true) testServiceBand(document);
     if (typeof h.onStatsAsk === "function") h.onStatsAsk(answerStats);
+    noteDeskLayers();
     if (typeof h.onDeskSynced === "function") h.onDeskSynced((text, n) => {
       const keys = eDeskTake(text, n);
       if (keys.length) {
