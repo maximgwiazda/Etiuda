@@ -1232,7 +1232,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   /* 16f. Where the swap's macros live: the installer compile alone, and after Studio's five hooks, so its cut of this file (src/engine.mjs
      installerHooksFrom) neither carries them nor stops at a macro it does not know. */
   const placed = nsh => {
-    const un = at(nsh, "\n!macro customUnInstall\n"), block = at(nsh, "\n!ifndef BUILD_UNINSTALLER\n!define ETIUDA_STAGE_SUFFIX");
+    /* WAS: the block opened on ETIUDA_STAGE_SUFFIX. NOW: the stage's and the list's names are the uninstaller's too (installer-mends im16). */
+    const un = at(nsh, "\n!macro customUnInstall\n"), block = at(nsh, "\n!ifndef BUILD_UNINSTALLER\nVar etiudaWalkRoot");
     const last = at(nsh, "\n!macro etiudaDropAside\n"), end = last < 0 ? -1 : nsh.indexOf("\n!endif\n", last);
     const fn = at(nsh, "\nFunction etiudaDropOldFiles\n");
     return un > -1 && block > un && end > block && (fn < 0 || (fn > block && fn < end)) && ["etiudaTrimSlashes", "etiudaFailBox", "etiudaStageAbort", "etiudaStageBegin", "etiudaStageEnd",
@@ -1240,7 +1241,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       .every(n => { const i = at(nsh, "\n!macro " + n + "\n") > -1 ? at(nsh, "\n!macro " + n + "\n") : at(nsh, "\n!macro " + n + " "); return i > block && i < end; });
   };
   ok(placed(NSH), "16f the swap's macros are defined for the installer compile alone, after customUnInstall, the last of Studio's five hooks");
-  ok(!placed(NSH.replace("\n!ifndef BUILD_UNINSTALLER\n!define ETIUDA_STAGE_SUFFIX", "\n!define ETIUDA_STAGE_SUFFIX")),
+  ok(!placed(NSH.replace("\n!ifndef BUILD_UNINSTALLER\nVar etiudaWalkRoot", "\nVar etiudaWalkRoot")),
     "16f control: the block compiled into the uninstaller too reads red");
 
   /* 16g. The gate looks where the installer writes, and IT is told what an upgrade now does. */

@@ -51,6 +51,8 @@
  *       l  a task run as the other account keeps its own .cmd and end file apart from every file its commands write
  *   im15 REMOVE MY DATA KEEPS THE CATALOG FILES ITS NOTE SAYS STAY: un.ClearDataFolder replayed over a data folder in memory, the relay
  *       mirror and catalog-history whole, the rest gone, a link as itself; each folder name goes that way
+ *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
+ *       the program's files gone, a person's kept, before the folder's own removal
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -110,7 +112,7 @@ function replay(nsh, entry, fsys, vars, args, more) {
   const V = Object.assign({ $R0: "", $R1: "", $R2: "", $R3: "", $R4: "", $R5: "", $R6: "", $0: "", $1: "" }, vars);
   const stack = (args || []).slice(), finds = [], handles = [];
   let errors = false, steps = 0, sleeps = 0;
-  const DEF = { ETIUDA_FILES: "etiuda-files.ini", APP_EXECUTABLE_FILENAME: "Etiuda.exe" };
+  const DEF = { ETIUDA_FILES: "etiuda-files.ini", APP_EXECUTABLE_FILENAME: "Etiuda.exe", ETIUDA_STAGE_SUFFIX: ".setup-staging", ETIUDA_ASIDE_SUFFIX: ".setup-previous" };
   const val = tok => String(tok).replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1")
     .replace(/\$\{(\w+)\}|\$(R\d|\d|etiuda\w+)/g, (m, d, v) => d ? (DEF[d] !== undefined ? DEF[d] : m) : (V["$" + v] !== undefined ? V["$" + v] : m));
   const follow = (p, last) => {
@@ -1550,6 +1552,52 @@ check(!keepsCatalogs(NSH.replace("      StrCmp $R2 \"relay\" unClearDataNext\n",
   "im15 control: the relay folder no longer kept, the team's mirror and the unsent catalog taken, reads red");
 check(!keepsCatalogs(NSH.replace("      Call un.ClearDataFolder\n      !ifdef APP_PRODUCT_FILENAME", "      Call un.etiudaRemoveTree\n      !ifdef APP_PRODUCT_FILENAME")).ok,
   "im15 control: the first data folder removed whole again reads red");
+
+/* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
+const besideTree = () => {
+  const own = ini({ "Etiuda.exe": 9, "resources\\app.asar": 5, "staged-only.bin": 1 }, ["resources"]);
+  return {
+    dirs: new Set(["I", "I.setup-staging", "I.setup-staging\\resources", "I.setup-previous.1", "I.setup-previous.1\\resources",
+      "I.setup-previous.2", "I.setup-previous.2\\resources", "I.setup-previous.2\\locales", "I.setup-previous.2\\Projects",
+      "I.setup-previous.3", "I.setup-previous.3\\resources", "I.setup-previous", "X"]),
+    files: new Map([["I\\Etiuda.exe", F(10)], ["I\\resources\\app.asar", F(6)], ["I\\etiuda-files.ini", F(1, NEW_LIST)],
+      /* The hosted leg's plants: a stage with a list that is no list, and a numbered copy with none. */
+      ["I.setup-staging\\Etiuda.exe", F(1)], ["I.setup-staging\\resources\\app.asar", F(1)], ["I.setup-staging\\etiuda-files.ini", F(1, "planted etiuda-files.ini")],
+      ["I.setup-previous.1\\Etiuda.exe", F(1)], ["I.setup-previous.1\\resources\\app.asar", F(1)],
+      ["I.setup-previous.2\\Etiuda.exe", F(9)], ["I.setup-previous.2\\old.dll", F(4)], ["I.setup-previous.2\\resources\\gone.bin", F(1)],
+      ["I.setup-previous.2\\locales\\pl.pak", F(2)], ["I.setup-previous.2\\my-notes.txt", F(3)], ["I.setup-previous.2\\Projects\\a.txt", F(3)],
+      /* A stage with its own list, stopped after the installer wrote its uninstaller and icon and before it listed them. */
+      ["I.setup-previous.3\\Etiuda.exe", F(9)], ["I.setup-previous.3\\resources\\app.asar", F(5)], ["I.setup-previous.3\\staged-only.bin", F(1)],
+      ["I.setup-previous.3\\Uninstall Etiuda.exe", F(1)], ["I.setup-previous.3\\uninstallerIcon.ico", F(1)], ["I.setup-previous.3\\etiuda-files.ini", F(1, own)],
+      ["I.setup-previous\\Etiuda.exe", F(9)], ["X\\secret.txt", F(1)]]),
+    links: new Map([["I.setup-previous.2\\lnk", "X"], ["I.setup-previous.2\\resources\\sub", "X"]]) };
+};
+const clearsBeside = nsh => {
+  const r = tryOr(() => replay(nsh, "un.etiudaBesideClear", besideTree(), { $R7: "r7", $R8: "r8", $R9: "r9" }, ["I"],
+    { fns: ["un.etiudaBesideClear", "un.etiudaAsideClear"] }), null);
+  if (!r) return { ok: false, why: "no replay" };
+  const gone = ["I.setup-staging", "I.setup-previous.1", "I.setup-previous.3"].every(p => !has(r, p));
+  const left = [...r.fsys.files.keys(), ...r.fsys.dirs, ...r.fsys.links.keys()].filter(p => p.startsWith("I.setup-previous.2")).sort();
+  /* The link inside resources, a tree counted whole, is never entered and so keeps resources too. */
+  const kept = left.join() === ["I.setup-previous.2", "I.setup-previous.2\\Projects", "I.setup-previous.2\\Projects\\a.txt", "I.setup-previous.2\\lnk",
+    "I.setup-previous.2\\my-notes.txt", "I.setup-previous.2\\resources", "I.setup-previous.2\\resources\\sub"].sort().join();
+  const untouched = has(r, "I\\Etiuda.exe") && has(r, "I\\etiuda-files.ini") && has(r, "I.setup-previous\\Etiuda.exe") && has(r, "X\\secret.txt");
+  const regs = r.V.$R7 === "r7" && r.V.$R8 === "r8" && r.V.$R9 === "r9" && r.stack.length === 0;
+  const un = code(macro(nsh, "customRemoveFiles")), call = un.indexOf("Call un.etiudaBesideClear"), whole = un.indexOf("Call un.etiudaRemoveTree");
+  const first = call > 1 && whole > call && un[call - 1] === "Push $INSTDIR" && un[call - 2] === "${IfNot} ${isUpdated}" && un[call + 1] === "${EndIf}";
+  return { ok: gone && kept && untouched && regs && first, why: JSON.stringify({ gone, kept, left, untouched, regs, first }) };
+};
+const cb = clearsBeside(NSH);
+check(cb.ok, "im16 a plain uninstall first takes what runs left beside the folder, while the folder's list can be read: a stage whose list"
+  + " is no list and a numbered copy with none go whole, read by the install's list; a numbered copy keeps the person's file, folder and"
+  + " link (its target untouched) and loses the program's, an older library beside the program among them; a stage with its own list"
+  + " loses what it names and what the installer wrote beside it; the folder and the copy aside are left to the removals after", cb.why);
+check(!clearsBeside(NSH.replace("        StrCmp $R5 \".dll\" unAsideOurs\n", "")).ok,
+  "im16 control: an older build's library beside the program kept as the person's, the numbered copy left behind, reads red");
+check(!clearsBeside(NSH.replace("        StrCmp $R9 \"\" 0 unBesideOwn\n", "        Goto unBesideOwn\n")).ok,
+  "im16 control: a list without its count taken at its word, the stage left whole, reads red");
+check(!clearsBeside(NSH.replace("      IntCmp $R5 0 0 unAsideSkip unAsideSkip\n", "")).ok,
+  "im16 control: the link test taken out, the walk entering a link inside resources and deleting in its target, reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

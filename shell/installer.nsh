@@ -468,6 +468,127 @@
   FunctionEnd
   !endif
 
+  # WHAT A RUN LEFT BESIDE THE INSTALL (the folder on the stack): a stopped run's stage, and the copies aside kept under a number
+  # (etiudaSwap). Each is read by its own list where that list has its count, else by the install's, which then stands in as an
+  # update reads a copy installed before the list; the folder's own list goes last. Uninstaller only, where the list is defined.
+  !ifdef BUILD_UNINSTALLER & ETIUDA_FILES
+  Function un.etiudaBesideClear
+    Exch $R0
+    Push $R1
+    Push $R7
+    Push $R8
+    Push $R9
+    StrCpy $R1 0
+    unBesideNext:
+      StrCmp $R1 0 0 unBesideNumbered
+        StrCpy $R7 "$R0${ETIUDA_STAGE_SUFFIX}"
+        Goto unBesideOne
+      unBesideNumbered:
+        StrCpy $R7 "$R0${ETIUDA_ASIDE_SUFFIX}.$R1"
+      unBesideOne:
+      IfFileExists "$R7\*.*" 0 unBesideOn
+        StrCpy $R8 "$R7\${ETIUDA_FILES}"
+        ReadINIStr $R9 $R8 "end" "count"
+        StrCmp $R9 "" 0 unBesideOwn
+          StrCpy $R8 "$R0\${ETIUDA_FILES}"
+          StrCpy $R9 "1"
+          Goto unBesideWalk
+        unBesideOwn:
+          StrCpy $R9 "0"
+        unBesideWalk:
+        Push ""
+        Call un.etiudaAsideClear
+        Delete "$R7\${ETIUDA_FILES}"
+        RMDir "$R7"
+      unBesideOn:
+      IntOp $R1 $R1 + 1
+      IntCmp $R1 9 unBesideNext unBesideNext
+    ClearErrors
+    Pop $R9
+    Pop $R8
+    Pop $R7
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+
+  # ONE FOLDER LEFT BESIDE THE INSTALL ($R7) loses only the program's files and the folders they empty: what its list ($R8) names, with
+  # $R9 "1" (the install's list standing in) resources and locales whole, and beside the program the uninstaller's icon and any .dll,
+  # .exe or .pak (etiudaListWalk's rule). The list is read to the end and left to the caller. No link is entered; plain jumps (im16).
+  Function un.etiudaAsideClear
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    StrCmp $R0 "" 0 unAsideList
+      System::Call 'kernel32::GetFileAttributesW(w R7) i .R3'
+      IntCmp $R3 -1 unAsideOut
+      IntOp $R3 $R3 & 0x410
+      IntCmp $R3 0x10 0 unAsideOut unAsideOut
+    unAsideList:
+    FindFirst $R1 $R2 "$R7$R0\*.*"
+    unAsideNext:
+      StrCmp $R2 "" unAsideDone
+      StrCmp $R2 "." unAsideSkip
+      StrCmp $R2 ".." unAsideSkip
+      StrCpy $R3 "$R7$R0\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R3) i .R3'
+      IntCmp $R3 -1 unAsideSkip
+      IntOp $R5 $R3 & 0x400
+      IntCmp $R5 0 0 unAsideSkip unAsideSkip
+      StrCpy $R4 "$R0\$R2" "" 1
+      StrCpy $R6 ""
+      StrCmp $R9 "1" 0 unAsideKind
+        StrCmp $R4 "resources" unAsideWide
+        StrCmp $R4 "locales" unAsideWide
+        StrCpy $R5 $R4 10
+        StrCmp $R5 "resources\" unAsideWide
+        StrCpy $R5 $R4 8
+        StrCmp $R5 "locales\" unAsideWide unAsideKind
+      unAsideWide:
+        StrCpy $R6 "wide"
+      unAsideKind:
+      IntOp $R5 $R3 & 0x10
+      IntCmp $R5 0 unAsideFile
+        ReadINIStr $R5 $R8 "dirs" $R4
+        StrCmp $R5 "" 0 unAsideInto
+        StrCmp $R6 "wide" unAsideInto unAsideSkip
+      unAsideInto:
+        Push "$R0\$R2"
+        Call un.etiudaAsideClear
+        RMDir "$R7$R0\$R2"
+        Goto unAsideSkip
+      unAsideFile:
+        ReadINIStr $R5 $R8 "files" $R4
+        StrCmp $R5 "" 0 unAsideOurs
+        StrCmp $R6 "wide" unAsideOurs
+        StrCmp $R0 "" 0 unAsideSkip
+        StrCmp $R2 "uninstallerIcon.ico" unAsideOurs
+        StrCpy $R5 $R2 "" -4
+        StrCmp $R5 ".dll" unAsideOurs
+        StrCmp $R5 ".exe" unAsideOurs
+        StrCmp $R5 ".pak" unAsideOurs unAsideSkip
+      unAsideOurs:
+        Delete "$R7$R0\$R2"
+      unAsideSkip:
+        FindNext $R1 $R2
+        Goto unAsideNext
+    unAsideDone:
+    FindClose $R1
+    unAsideOut:
+    ClearErrors
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+  !endif
+
   # The swap's walks (etiudaDropOldFiles, etiudaListWalk) and the stage's judge (etiudaStageWhole), in the installer
   # only: here, after electron-builder's !addplugindir, because its System::Call compiled where this file is read breaks makensis 3.12's every later one.
   !ifndef BUILD_UNINSTALLER
@@ -645,6 +766,14 @@
 # deletes from it only its own files (etiudaDropOld). A plain uninstall removes the folder, as electron-builder's does,
 # without entering a link (un.etiudaRemoveTree).
 !macro customRemoveFiles
+  # What a run left beside the folder loses the program's files first, while the folder's own list can still be read
+  # (un.etiudaBesideClear); anything else there is a person's and stays. Studio's cut stops before the list's define.
+  !ifdef ETIUDA_FILES
+  ${IfNot} ${isUpdated}
+    Push $INSTDIR
+    Call un.etiudaBesideClear
+  ${EndIf}
+  !endif
   ${IfNot} ${isUpdated} ; plant:update-keeps-files
     SetOutPath $TEMP
     Push $INSTDIR
@@ -871,12 +1000,13 @@
 # startable; only then is the app closed and the folder swapped by two renames, the older copy aside to
 # "<folder>.setup-previous" and back if the second rename will not go. A copy in that folder keeps its registration until
 # it is written over; the copy aside stays until the new one has started. Installer only, and after Studio's five hooks.
-# The copy set aside is also the uninstaller's to remove (customRemoveFiles), so its name is defined for both passes.
+# What a run leaves beside the folder, and the list it is read by, are also the uninstaller's (customRemoveFiles), so these three
+# names are defined for both passes.
 !define ETIUDA_ASIDE_SUFFIX ".setup-previous"
-!ifndef BUILD_UNINSTALLER
 !define ETIUDA_STAGE_SUFFIX ".setup-staging"
 # The install's own list (shell/install-files.cjs), written into the package by electron-builder.js once it is signed.
 !define ETIUDA_FILES "etiuda-files.ini"
+!ifndef BUILD_UNINSTALLER
 Var etiudaWalkRoot
 Var etiudaWalkIni
 Var etiudaWalkWide
