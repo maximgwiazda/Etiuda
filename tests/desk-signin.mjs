@@ -476,7 +476,7 @@ CASES.storeOffer = s => {
   const h1 = s.signinSettle(held, yes, NOW), h2 = s.signinSettle(h1, { ok: false, reason: "unreached" }, NOW), h3 = s.signinSettle(h2, a(base), NOW);
   return yes.storeOffer === true && none.storeOffer === true && not.every(v => v === false) && h1.storeOffer === true && h2.storeOffer === true && h3.storeOffer === false;
 };
-/* Board 1020: "pays" and "held" beside a seating answer. Of "pays" the desk reads `deskOnly` alone (a team's changes nothing here), its provider
+/* Board 1020: "pays" and "held" beside a seating answer. Of "pays" the desk reads `team` alone (any other key changes nothing here), its provider
    and a portal only where it is Stripe's own login link; of "held" the first entry it can read, newest first. Each seating answer says them
    afresh (a renewal without them ends them); one that does not reach leaves them; signin.json keeps them and reads them typed again. */
 CASES.buyWords = s => {
@@ -484,26 +484,26 @@ CASES.buyWords = s => {
   const PORTAL = "https://billing.stripe.com/p/login/test_aB3dE5gH7jK9mN1pQ3rS5tU7";
   const E = (kind, at) => ({ kind, provider: "stripe", at: at === undefined ? NOW : at });
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const yes = stray({ pays: { deskOnly: { provider: "stripe", portal: PORTAL } } });
-  const team = stray({ pays: { team: { provider: "stripe", portal: PORTAL } } });
-  const both = stray({ pays: { team: { provider: "stripe" }, deskOnly: { provider: "paddle" } } });
+  const yes = stray({ pays: { team: { provider: "stripe", portal: PORTAL } } });
+  const other = stray({ pays: { deskOnly: { provider: "stripe", portal: PORTAL } } });
+  const both = stray({ pays: { team: { provider: "paddle" }, deskOnly: { provider: "stripe" } } });
   const odd = ["http://billing.stripe.com/p/login/aB3dE5gH7jK9", "https://billing.example.com/p/login/aB3dE5gH7jK9", "https://billing.stripe.com/p/login/aB3dE5gH7jK9?x=1", 7]
-    .map(p => stray({ pays: { deskOnly: { provider: "stripe", portal: p } } }).buy);
-  const live = stray({ pays: { deskOnly: { provider: "stripe", portal: "https://billing.stripe.com/p/login/aB3dE5gH7jK9" } } }).buy;
-  const nobody = [{ deskOnly: { provider: "someone" } }, { deskOnly: [] }, [], "pays", null].map(p => stray({ pays: p }).buy);
+    .map(p => stray({ pays: { team: { provider: "stripe", portal: p } } }).buy);
+  const live = stray({ pays: { team: { provider: "stripe", portal: "https://billing.stripe.com/p/login/aB3dE5gH7jK9" } } }).buy;
+  const nobody = [{ team: { provider: "someone" } }, { team: [] }, [], "pays", null].map(p => stray({ pays: p }).buy);
   const one = stray({ held: [E("already-pays")] }), kinds = ["already-pays", "managed", "review", "pending"].map(k => stray({ held: [E(k)] }).buy.held.kind);
   const skip = stray({ held: [E("mystery"), { kind: "review", provider: "elsewhere", at: NOW }, E("review", 0), E("review", 1.5), null, E("managed", NOW - 5), E("pending")] });
   const none = [{ held: E("review") }, { held: [] }, { held: [E("mystery")] }, { held: "review" }].map(o => stray(o).buy);
   const wait = s.signinAnswer(strayAnswer({ ok: true, certificate: null, code: CODE, reason: "waiting", held: [E("already-pays")] }), DESK_KEY, true);
   const held0 = heldOf({ cert: null });
   const h1 = s.signinSettle(held0, yes, NOW), h2 = s.signinSettle(h1, { ok: false, reason: "unreached" }, NOW), h3 = s.signinSettle(h2, stray({}), NOW);
-  const h4 = s.signinSettle(h3, stray({ pays: { deskOnly: { provider: "stripe" } }, held: [E("pending")] }), NOW);
+  const h4 = s.signinSettle(h3, stray({ pays: { team: { provider: "stripe" } }, held: [E("pending")] }), NOW);
   const back = h => s.signinFileRead(s.signinFileText({ held: h })).held;
   const kept = back(h4), fresh = back(h3);
   const forged = JSON.parse(s.signinFileText({ held: h1 })); forged.held.buy.pays.portal = "http://x.example/p/login/aB3dE5gH7jK9"; forged.held.buy.held = { kind: "mystery", provider: "stripe", at: NOW };
   const forgedBack = s.signinFileRead(JSON.stringify(forged)).held;
   const view = s.signinViewOf(h1, viewFacts({})), view4 = s.signinViewOf(h4, viewFacts({})), view3 = s.signinViewOf(h3, viewFacts({}));
-  return same(yes.buy, { pays: { provider: "stripe", portal: PORTAL } }) && team.buy === undefined && same(both.buy, { pays: { provider: "paddle" } })
+  return same(yes.buy, { pays: { provider: "stripe", portal: PORTAL } }) && other.buy === undefined && same(both.buy, { pays: { provider: "paddle" } })
     && odd.every(b => same(b, { pays: { provider: "stripe" } })) && same(live, { pays: { provider: "stripe", portal: "https://billing.stripe.com/p/login/aB3dE5gH7jK9" } })
     && nobody.every(b => b === undefined)
     && same(one.buy, { held: E("already-pays") }) && same(kinds, ["already-pays", "managed", "review", "pending"])
@@ -6672,12 +6672,12 @@ CASES.askedHeld = s => {
 };
 /* Board 1020: the service's word of what the person pays and what it holds, read as the desk keeps it (`buy`), settled whole and kept. */
 const BUY_READ = (r, c, s, wait) => {
-  const h = s.signinSettle(HELD_BEFORE(), r, NOW), d = c.body.pays && c.body.pays.deskOnly, e = c.body.held && c.body.held[0];
+  const h = s.signinSettle(HELD_BEFORE(), r, NOW), d = c.body.pays && c.body.pays.team, e = c.body.held && c.body.held[0];
   const want = Object.assign({}, d ? { pays: Object.assign({ provider: d.provider }, d.portal ? { portal: d.portal } : {}) } : {}, e ? { held: { kind: e.kind, provider: e.provider, at: e.at } } : {});
   return r.ok === true && JSON.stringify(r.buy) === JSON.stringify(want) && JSON.stringify(h.buy) === JSON.stringify(want) && (!wait || r.waiting === true);
 };
 const DESK_READS = {
-  "pays": (r, c, s) => !!r.cert && !!c.body.pays.deskOnly.portal && BUY_READ(r, c, s),
+  "pays": (r, c, s) => !!r.cert && !!c.body.pays.team.portal && BUY_READ(r, c, s),
   "held": (r, c, s) => r.cert === null && BUY_READ(r, c, s),
   "held-waiting": (r, c, s) => r.cert === null && BUY_READ(r, c, s, true),
   "seated": (r, c, s) => r.ok === true && !!r.cert && r.cert.desk === c.body.certificate.desk && r.code === c.body.code && r.doors.length === 0
@@ -6694,7 +6694,7 @@ const DESK_READS = {
   "managed-seated": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.managed === true && r.cause === "" && h.managed === true && h.cert === r.cert; },
   "managed-waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.managed === true && h.said === "waiting" && h.managed === true; },
   "managed-none": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.managed === true && !!h.cert && h.ended === NOW && h.managed === true; },
-  "managed-own-waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.managed === true && r.cause === "own-licence" && h.said === "waiting" && h.cause === "own-licence"; },
+  "managed-own-waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.managed === true && r.cause === "assigned" && h.said === "waiting" && h.cause === "assigned"; },
   "managed-own": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.managed === true && r.cause === "own-licence" && h.cause === "own-licence"; },
   "managed-assigned": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.managed === true && r.cause === "assigned" && h.cause === "assigned"; },
   /* "stale" was: unreached, as the others on this line. */
@@ -6714,7 +6714,7 @@ const DESK_READS = {
     && h.holding.on === "studio-trial" && h.holding.ends === c.body.seat.ends && h.trials.desk === c.body.trials.desk && h.trials.studio === c.body.trials.studio; },
   "trials-ended": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && !!h.cert && h.ended === NOW
     && h.said === "" && !h.holding && JSON.stringify(h.trials) === JSON.stringify(c.body.trials); },
-  "own": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly === true && h.cert === r.cert && h.holding.on === "own" && h.holding.ends === c.body.seat.ends; },
+  "own": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly !== true && h.cert === r.cert && h.holding.on === "own" && h.holding.ends === c.body.seat.ends; },
   "team": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly !== true && h.cert === r.cert
     && JSON.stringify(h.holding) === JSON.stringify(c.body.seat) && h.holding.lead === c.body.seat.lead; },
 };
@@ -6784,7 +6784,7 @@ if (!PLANTS_OFF) {
   await plant("dsp8", ["return \"signin-notallowed\"; /* plant:not-allowed */", "return \"signin-refused\";"], "notAllowed");
   await plant("dspo1", ["const storeOffer = j.storeOffer === true; /* plant:offer-read */", "const storeOffer = !!j.storeOffer;"], "storeOffer");
   await plant("dspo2", ["    storeOffer: ans.storeOffer === true }); /* plant:wait-settle */", "    storeOffer: held.storeOffer === true || ans.storeOffer === true }); /* plant:wait-settle */"], "storeOffer");
-  await plant("dspb1", ["? j.pays.deskOnly : null; /* plant:pays-read */", "? (j.pays.deskOnly || j.pays.team) : null;"], "buyWords");
+  await plant("dspb1", ["? j.pays.team : null; /* plant:pays-read */", "? (j.pays.team || j.pays.deskOnly) : null;"], "buyWords");
   await plant("dspb2", ["/^https:\\/\\/billing\\.stripe\\.com\\/p\\/login\\/(?:test_)?[A-Za-z0-9]{8,64}$/; /* plant:portal-shape */", "/^https:\\/\\/\\S+$/;"], "buyWords");
   await plant("dspb3", ["SIGNIN_HELD_KINDS.indexOf(e.kind) < 0 || SIGNIN_PAY_PROVIDERS.indexOf(e.provider) < 0) return null; /* plant:held-kind */", "SIGNIN_PAY_PROVIDERS.indexOf(e.provider) < 0) return null;"], "buyWords");
   await plant("dspb4", ["    Object.assign(words, signinBuyOf(j)); /* plant:buy-read */", ""], "buyWords");

@@ -10435,7 +10435,7 @@ function signinComputersOf(v) {
   return v.held >= 0 && v.of >= 1 && v.of <= SIGNIN_COMPUTERS_MAX && v.held <= v.of ? { held: v.held, of: v.of } : null; /* plant:computers-read */
 }
 /* WHAT THE SERVICE SAYS OF THE PERSON'S PAYMENTS (board 1020), beside a seating answer and only where it holds something: "pays", of which the
-   desk reads `deskOnly` alone (a licence of the person's own that a subscription pays; `team` on a member's desk changes nothing here), its
+   desk reads `team` alone (the licence of the person's own that a subscription pays; any other key changes nothing here), its
    provider and the provider's portal where the address is Stripe's own login link; and "held", newest first, of which the desk keeps the
    first entry it can read, its kind, provider and day. Kept as `buy`: {pays?: {provider, portal?}, held?: {kind, provider, at}}. */
 const SIGNIN_PAY_PROVIDERS = ["stripe", "paddle"];
@@ -10454,7 +10454,7 @@ function signinBuyKept(pays, held) {
   return p || h ? Object.assign({}, p ? { pays: p } : {}, h ? { held: h } : {}) : null;
 }
 function signinBuyOf(j) {
-  const p = j && j.pays && typeof j.pays === "object" && !Array.isArray(j.pays) ? j.pays.deskOnly : null; /* plant:pays-read */
+  const p = j && j.pays && typeof j.pays === "object" && !Array.isArray(j.pays) ? j.pays.team : null; /* plant:pays-read */
   const h = Array.isArray(j && j.held) ? j.held.map(signinHeldOk).find(x => x) : null;
   const b = signinBuyKept(p, h);
   return b ? { buy: b } : {};
