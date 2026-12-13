@@ -10913,9 +10913,19 @@ function signinFileText(s) {
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
    With no provider configured nothing is offered, opened or sent. */
-/* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then daily while the desk runs, and on Check now;
+/* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then hourly or daily while the desk runs (signinRenewDue), and on Check now;
    each asks the provider once and posts at once, inside the service's ten minutes. */
 const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */
+/* A DESK WITH NO RELAY CHANNEL (relayHere null) hears of Sign out everywhere only from a renewal, so its quiet renewal runs hourly; a
+   desk on a relay team hears it at once through the channel (signinSeatTaken) and keeps the daily one. The timer wakes hourly either way. */
+const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */
+let signinDailyAt = 0;
+function signinRenewDue(now) {
+  let live = null;
+  try { live = relayHere(); } catch { live = null; }
+  if (!live) return true; /* plant:renew-unteamed */
+  return !signinDailyAt || !(now >= signinDailyAt) || now - signinDailyAt >= SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2; /* plant:renew-teamed-daily */
+}
 const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */
 const SIGNIN_RESUME_GAP_MS = 5 * 60 * 1000;
 let signinResumeAt = 0;
@@ -12135,8 +12145,9 @@ function relayLapseTold(v) {
 function armSigninRenew() {
   if (PLACED_ASIDE || harnessLaunch() || signinTimer || !net || typeof net.fetch !== "function") return; /* plant:renew-harness */
   const next = () => {
-    signinRenewNow().catch(() => {});
-    signinTimer = setTimeout(next, SIGNIN_RENEW_MS);
+    const now = Date.now();
+    if (signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); }
+    signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */
     if (signinTimer.unref) signinTimer.unref();
   };
   signinTimer = setTimeout(next, SIGNIN_FIRST_MS); /* plant:renew-start */
