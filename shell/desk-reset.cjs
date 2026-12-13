@@ -364,6 +364,14 @@ function stageReset(opts) {
 function dropMarker(marker) {
   try { fs.unlinkSync(marker); } catch (e) { /* already gone */ }
 }
+/* A pass done or stopped is written into the marker before the marker goes, so a marker that will not go is never run again: the
+   next start only tries again to remove it. */
+function retireMarker(marker, user) {
+  const st = lstatOf(marker);
+  if (!st || st.isSymbolicLink() || !st.isFile()) return;
+  writeMarker(user, { v: 1, userData: user, done: true });
+  attempt(() => fs.unlinkSync(marker));
+}
 
 /* Dropped only when the pass completes, or the marker will not parse, or it names another
    folder. A failed pass leaves it held. Without the lock, nothing here is read. No folder the
@@ -396,6 +404,7 @@ function honourPendingReset(opts) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
+  if (doc.done === true) { attempt(() => fs.unlinkSync(marker)); return { pending: false, changed: false }; } /* plant:reset-done-read */
   let given = [], own = "";
   try { given = typeof opts.shares === "function" ? opts.shares() : opts.shares; } catch (e) { given = []; }
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
@@ -420,7 +429,7 @@ function honourPendingReset(opts) {
     done = applyOwed(doc, plan.roots);
   } else done = commitReset(planOpts);
   if (done && done.ok) {
-    dropMarker(marker);
+    retireMarker(marker, user);
     return { pending: true, ok: true, changed: true };
   }
   return rememberOwed(user, doc, done);
@@ -506,7 +515,7 @@ function stopPendingReset(opts) {
   const user = path.resolve(raw);
   const marker = path.join(user, MARKER_NAME);
   if (pathOutside([user], marker)) return { ok: false, reason: "refused" };
-  dropMarker(marker);
+  retireMarker(marker, user);
   return { ok: true };
 }
 

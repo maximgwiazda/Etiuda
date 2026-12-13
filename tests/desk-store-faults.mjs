@@ -335,6 +335,7 @@ const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(f
 const PLANTS = [
   ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
+  ["f5", "shell/desk-reset.cjs", swap("  if (doc.done === true) {", "  if (false) {"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
   ["f2", "shell/main.js", swap("deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */", "deskBridge().write(page.from, keys, took); /* plant:desk-take-later */"), "the page's write uses up what the sync took before the desk has it, so the refused write's retry gives nothing back"],
 ];
 try {
