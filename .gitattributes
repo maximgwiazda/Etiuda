@@ -5,3 +5,5 @@
 # The installer's icon is the one binary in the tree. text=auto would detect it, but detection
 # is a guess and an icon rewritten to LF is an icon no longer.
 *.ico binary
+# The two catalogs the window legs read (one invented, one the shipped sample of an earlier build) are hashed byte for byte, so no line ending is touched.
+/tests/fixtures/invented/*.ec -text

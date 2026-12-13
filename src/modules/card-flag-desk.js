@@ -144,7 +144,7 @@ function showFlagAnswer(id){
   answerOpen={id:id, outcome:f.outcome};
   const b=flagBubble(id,
     '<h3 id="eFlagT">'+esc(t("The team leader has answered"))+'</h3>'
-    +'<p>'+esc(f.outcome==="changed" ? t("The card has been corrected.") : t("Left as it is."))+'</p>'
+    +'<p>'+esc(f.outcome==="changed" ? t("The reply has been corrected.") : t("Left as it is."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
     ()=>markOf(id), 300, ()=>{ if(answerOpen && answerOpen.id===id) answerOpen=null; });
   const seen=flagSeen(id);

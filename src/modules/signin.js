@@ -740,7 +740,7 @@ function doorLaterHtml(v, ds){
   const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
-  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
+  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
   /* Who is signed in: the name, and under it the address where the sign-in brought one. */
   const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})

@@ -108,13 +108,13 @@ function mtReadings(){
   const edName=(()=>{ try{ return editionNameOf({version:E_CATALOG_VERSION, rev:E_CATALOG_REV}); }catch(e){ return undefined; } })();
   if(edName && edName.r!=null) row("rev",String(edName.r));
   if(!edName || edName.e || edName.r==null) row("date",edName===undefined ? "unavailable" : (edName && edName.e) || "-");
-  row("cards / replies",S(()=>cards.length+" / "+catalogMacroCount({cards:cards})));
-  row("intents / categories",S(()=>intentOrder.length+" / "+Object.keys(CATS).length));
+  row("replies / texts",S(()=>cards.length+" / "+catalogMacroCount({cards:cards})));
+  row("scenarios / categories",S(()=>intentOrder.length+" / "+Object.keys(CATS).length));
   row("content languages",S(()=>CONTENT_LANGS.join(", ")+" (primary "+CONTENT_LANGS[0]+")"));
   row("showing",S(()=>lang));
   /* The reading that explains a card answering in the other language: a second language is
      additive, so a card without one falls back rather than rendering empty - see cardLang. */
-  row("cards in one language",S(()=>{
+  row("replies in one language",S(()=>{
     const others=CONTENT_LANGS.slice(1);
     let n=0;
     (cards||[]).forEach(m=>{ if(others.every(l=>!cardText(m,"body",l))) n++; });
@@ -150,7 +150,7 @@ function mtReadings(){
   }));
   row("locked open",S(()=>{
     const a=[];
-    if(railLocked()) a.push("intent panel");
+    if(railLocked()) a.push("scenario panel");
     if(pillsLocked()) a.push("category bar");
     return a.length?a.join(", "):"nothing";
   }));
@@ -171,7 +171,7 @@ function mtReadings(){
   /* Card and text width, plus what the reading cap is doing. The gap between them is the
      number that decided this feature: .txt holds its line at 105ch and grows its padding, so
      right padding well above its 44px floor means width that became emptiness. */
-  row("card / text width",S(()=>{
+  row("reply / text width",S(()=>{
     const el=list && list.querySelector(".card .txt");
     if(!el) return "-";
     const cs=getComputedStyle(el), pl=parseFloat(cs.paddingLeft)||0, pr=parseFloat(cs.paddingRight)||0;
@@ -246,7 +246,7 @@ function mtReadings(){
     return "off";
   }));
   row("forced colors",S(()=>matchMedia("(forced-colors:active)").matches?"ACTIVE":"off"));
-  sec("Intent panel");
+  sec("Scenario panel");
   row("state",S(()=>document.body.classList.contains("rail-on")?"docked":"hidden / overlay"));
   row("panel width cap",S(()=>railMaxWidth()+"px"));
   row("dock threshold",S(()=>RAIL_DOCK_MIN+"px window ("+(innerWidth>=RAIL_DOCK_MIN?"met":"not met - panel auto-hides")+")"));
@@ -261,9 +261,9 @@ function mtReadings(){
      answer the same four, so they share a header rather than repeating it. */
   r.push({tab:{
     head:["hidden","starred","edited","yours"],
-    rows:[["cards",[(pack.hidden||[]).length,(pack.favourites||[]).length,
+    rows:[["replies",[(pack.hidden||[]).length,(pack.favourites||[]).length,
                     Object.keys(pack.overrides||{}).length,(pack.custom||[]).length]],
-          ["intents",[(pack.intentHidden||[]).length,(pack.intentFavourites||[]).length,
+          ["scenarios",[(pack.intentHidden||[]).length,(pack.intentFavourites||[]).length,
                       Object.keys(pack.intentOverrides||{}).length,(pack.intentCustom||[]).length]]]
   }});
   row("categories renamed",S(()=>Object.keys(pack.catLabels||{}).length
@@ -518,14 +518,14 @@ const mtPages=()=>[
   {key:"engine", icon:"desks", name:t("Engine and display")},
   {key:"catalog", icon:"categories", name:t("Catalog")},
   {key:"storage", icon:"data", name:t("Storage and desk")},
-  {key:"layout", icon:"layout", name:t("Layout and intent panel")},
+  {key:"layout", icon:"layout", name:t("Layout and scenario panel")},
   {key:"state", icon:"user", name:t("Personal state")}
 ];
 const mtLede=()=>({
   engine:t("What runs Etiuda here, and what the screen offers it."),
   catalog:t("The catalog in use, and the file it came from."),
   storage:t("Where the desk keeps its memory, and its own state."),
-  layout:t("How the window is laid out, and the intent panel."),
+  layout:t("How the window is laid out, and the scenario panel."),
   state:t("What you have made your own on this desk.")
 });
 function mtNavHtml(){

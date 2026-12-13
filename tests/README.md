@@ -13,6 +13,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/text-scan-selftest.js                 no fixtures, builds a toy tree twice
     node tests/i18n-scan.js                          no fixtures
     node tests/pl-diacritics.js                     no fixtures, a dropped Polish diacritic
+    node tests/words-renamed.mjs                    no fixtures, no shown string of the page or the shell says card or intent outside its allowlist, and every literal call-site key is in the table
     node tests/deadcode.js                           no fixtures
     node tests/css-layers.js                         no fixtures, the cascade layers
     node tests/fade-off.mjs                          no fixtures, cut text fades and nothing ends in an ellipsis: the sheet has no ellipsis or clamp and every one-line clip is measured or named, no code cuts with dots, and the cut pass marks a side and a foot on laid-out numbers, each with its control
@@ -72,6 +73,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/desk-corner-tabs.mjs                   no fixtures, headless Chrome on the built page and the sample catalog, real presses: the minimised editors' button shows and is reached on every tab, and brings back an editor minimised in the Library; Clear intents and Next replies have no box on a screen; New card shows in the Library only among the screens and files into the one category open there; the corner covers no button, input or link of a screen at three sizes down to 546 px; the tour takes a corner button over a screen as a target; seven plants
     node tests/linux-package.mjs                      no fixtures, the Ubuntu desk's .deb as tools/package-linux.mjs judges it, on planted trees
     node tests/test.js                               sections 1 to 3 without fixtures
+    The window legs tests/catalog-watch.js, tests/shell-smoke.js and tests/reinstall.js read tests/fixtures/invented when ETIUDA_FIXTURES is unset: an invented catalog and the tree's earlier sample, made by tools/ci-catalog.mjs. A folder the variable names wins.
     ETIUDA_FIXTURES=<folder> node tests/test.js      all five sections
     ETIUDA_FIXTURES=<folder> node tests/smoke.js     the acceptance run, Chrome
     ETIUDA_FIXTURES=<folder> node tests/smoke.js firefox
@@ -150,6 +152,7 @@ third column is how to check this one.
 |---|---|---|
 | `i18n-scan.js` | `src/` | every rule is a text rule over JS as written, and the `UI_STRINGS` tables are found by their spelling |
 | `pl-diacritics.js` | `src/`, `shell/` | the fault is a WORD, and the artefact carries no shell and no file a person can edit; board item 386 |
+| `words-renamed.mjs` | `engine/etiuda.html`, `src/`, `shell/` | what a person reads is the built table and markup, and the shell's own strings as written; a call site's key is JS as written |
 | `deadcode.js` | `src/` | a declaration esbuild reprints indented inside the iife is a declaration a column-anchored census cannot see |
 | `ghosts.js` | `src/` | comments **are** its subject and esbuild deletes every comment in every module |
 | `storage-keys.js` | `src/` | a call site is JS, and an artefact line number names no file anyone can open |

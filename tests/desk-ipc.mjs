@@ -3173,13 +3173,13 @@ try {
     // 83g: EN & PL UI strings
     const enStrings = [
       "Save your own work as files\u2026",
-      "There is nothing of yours here to save: no cards of your own, no edits and no flags.",
+      "There is nothing of yours here to save: no replies of your own, no edits and no flags.",
       "Saving to files works only in the desktop app.",
       "Files saved in {FOLDER}: {N}.",
     ];
     const expectPl = [
       "Zapisz w\u0142asn\u0105 prac\u0119 jako pliki\u2026",
-      "Nie ma tu nic do zapisania: \u017cadnych w\u0142asnych kart, zmian ani zg\u0142osze\u0144.",
+      "Nie ma tu nic do zapisania: \u017cadnych w\u0142asnych odpowiedzi, zmian ani zg\u0142osze\u0144.",
       "Zapis do plik\u00f3w dzia\u0142a tylko w aplikacji na komputer.",
       "Pliki zapisane w folderze {FOLDER}: {N}.",
     ];

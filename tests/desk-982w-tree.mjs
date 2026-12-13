@@ -11,7 +11,7 @@
  *   t4 at width where columns stand aside, card hover lists one line per hidden column in order, none for shown
  *   t5 node: 1d, 29d, 31d ago count 2 in Sent 30d, 1 in default 28d; page category shows sum, card with none empty
  *   t6 added card reads 'yours', edited 'changed here', untouched and only moved 'catalog'
- *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N / every intent;
+ *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N / every scenario;
  *      Opens with no brace, bare token name in mono face, skips leading greet+pax; Sent hover lifetime count; no mod/Nx badge
  *   t8 click on Sent sorts inside category most first, second least first, third catalog order; pack.cardOrder byte-equal;
  *      while sorted drag moves nothing and copywriter line shows; third click dragging works again
@@ -21,7 +21,7 @@
  *   t12 in Polish under 420 px of box every category name shows its words whole
  *   t13 in Polish every heading shown holds its words in its column; Sent is 124 px wherever shown
  *   t14 with a card put away, each category's number is the count of card rows drawn under it, and its hover and
- *       accessible name read "Cards in this category: {N}"
+ *       accessible name read "Replies in this category: {N}"
  *   t15 while a sort is on, every card's hover opens with "Dragging waits for the catalog's order..."; cleared, with "Drag to reorder"
  *   t16 in Polish a search matching nothing reads the Polish line, and the new category field's placeholder and label are Polish
  */
@@ -237,8 +237,8 @@ try {
       const hasName = visibleHeadings.some(h => /Name|Nazwa/i.test(h));
       const hasOpen = visibleHeadings.some(h => /Opens with|Początek/i.test(h));
       const hasLang = visibleHeadings.some(h => /Languages|Języki/i.test(h));
-      const hasRep = visibleHeadings.some(h => /Replies|Odpowiedzi/i.test(h));
-      const hasInt = visibleHeadings.some(h => /Intents|Intencje/i.test(h));
+      const hasRep = visibleHeadings.some(h => /Texts|Teksty/i.test(h));
+      const hasInt = visibleHeadings.some(h => /Scenarios|Sytuacje/i.test(h));
       const hasSent = visibleHeadings.some(h => /Sent|Wysłane/i.test(h));
       const hasSrc = visibleHeadings.some(h => /Source|Źródło/i.test(h));
 
@@ -274,7 +274,7 @@ try {
     const shown = [...head.children].filter(el => el.offsetParent && getComputedStyle(el).display !== "none")
       .map(el => el.textContent.trim()).filter(Boolean);
     const bw = cardBox.clientWidth;
-    const open = shown.some(h => /Opens with|Początek/i.test(h)), int = shown.some(h => /Intents|Intencje/i.test(h));
+    const open = shown.some(h => /Opens with|Początek/i.test(h)), int = shown.some(h => /Scenarios|Sytuacje/i.test(h));
     cardBox.style.width = ow; cardBox.style.maxWidth = om;
     await new Promise(r => setTimeout(r, 80));
     return { ok: bw > 560 && bw <= 700 && open && !int, bw, open, int, shown };
@@ -382,7 +382,7 @@ try {
       if (shown.op && factLines.some(l => /^(Opens with|Początek):/i.test(l))) {
         mismatches.push({ reason: "shown Opens with in hover", title });
       }
-      if (shown.in && factLines.some(l => /^(Intents|Intencje):/i.test(l))) {
+      if (shown.in && factLines.some(l => /^(Scenarios|Sytuacje):/i.test(l))) {
         mismatches.push({ reason: "shown Intents in hover", title });
       }
       if (shown.us && factLines.some(l => /^(Sent, 30 days|Wysłane, 30 dni):/i.test(l))) {
@@ -393,7 +393,7 @@ try {
       const foundCols = [];
       for (const l of factLines) {
         if (/^(Languages|Języki):/i.test(l)) foundCols.push("lg");
-        else if (/^(Replies|Odpowiedzi):/i.test(l)) foundCols.push("st");
+        else if (/^(Texts|Teksty):/i.test(l)) foundCols.push("st");
         else if (/^(Source|Źródło):/i.test(l)) foundCols.push("sr");
       }
 
@@ -561,7 +561,7 @@ try {
 
     // 6. Intents formatting
     const intCells = [...document.querySelectorAll(".mg-card .lw-c-in, .mg-card .lw-c.in")];
-    const intOk = intCells.some(c => c.textContent.trim() === "" || /every intent|wszystkie intencje|\+\d+/i.test(c.textContent));
+    const intOk = intCells.some(c => c.textContent.trim() === "" || /every scenario|wszystkie sytuacje|\+\d+/i.test(c.textContent));
 
     return {
       ok: !hasBrace && (!opCells.length || foundTok ? tokInMono : true) && sentHoverOk && langOk && repOk && intOk,
@@ -818,13 +818,13 @@ try {
       cats++;
       const drawn = cat.querySelectorAll(".mg-cat-body .manage-row.mg-card").length;
       if (cat.querySelector(".mg-cat-body .manage-row.mg-card.is-hidden")) withPutAway++;
-      const want = "Cards in this category: " + drawn;
+      const want = "Replies in this category: " + drawn;
       if (nEl.textContent.trim() !== String(drawn) || nEl.getAttribute("title") !== want || nEl.getAttribute("aria-label") !== want)
         bad.push({ cat: cat.getAttribute("data-cat"), shown: nEl.textContent.trim(), drawn, title: nEl.getAttribute("title"), aria: nEl.getAttribute("aria-label") });
     }
     return { ok: cats > 0 && withPutAway > 0 && !bad.length, cats, withPutAway, bad: bad.slice(0, 3) };
   });
-  check(t14Res && t14Res.ok, "t14 with a card put away, each category's number is its card rows drawn, hover and accessible name read 'Cards in this category: {N}'", t14Res);
+  check(t14Res && t14Res.ok, "t14 with a card put away, each category's number is its card rows drawn, hover and accessible name read 'Replies in this category: {N}'", t14Res);
   const t15Res = await en.evaluate(async () => {
     const pause = () => new Promise(r => setTimeout(r, 60));
     const clickSent = () => { const h = document.querySelector(".lw-head .lw-h-us"); if (h) h.click(); };

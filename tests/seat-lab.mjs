@@ -20,7 +20,7 @@ const hex = n => crypto.randomBytes(n).toString("hex");
 const signHex = (key, bytes) => crypto.sign(null, bytes, key.privateKey).toString("hex");
 
 function certBytes(c) {
-  return Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+  return Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : [])
     .concat(c.deskOnly === true ? ["desk-only"] : [])
     .map(String).join("\n"), "utf8");
@@ -152,7 +152,7 @@ function mintCert(deskPub, clockNow, spec, keys) {
     licence: o.licence || hex(16),
     desk: deskPub,
     person: o.person || hex(32),
-    code: o.code || "ABCDEFGHJKMNPQRS",
+    mark: o.mark || crypto.createHash("sha256").update("lab-mark\n" + (o.code || "ABCDEFGHJKMNPQRS")).digest("hex"),
     issued,
     until,
     via,
@@ -257,7 +257,7 @@ function labFetch(url, init, clockNow, state) {
     const doorsSig = doors.length ? (spec.doorsSig !== undefined ? spec.doorsSig : doorsSigFor(cert, doors, state.signer)) : "";
     const holding = holdingFor(spec, cert);
     const body = Object.assign(
-      { ok: true, code: cert.code, certificate: cert, doors },
+      { ok: true, code, certificate: cert, doors },
       doorsSig ? { doorsSig } : {},
       holding ? { seat: holding } : {},
       spec.trials ? { trials: spec.trials } : {},

@@ -197,6 +197,8 @@ function leadKeyMatches(id, pub) {
 const ROOT_PUB = "f78558260ad75c094052f936326a63bffb1a581ac8b91d898ae1fd01b61127ee";
 const GRANT_KIND = "etiuda-relay-grant", DELEGATION_KIND = "etiuda-delegation";
 const GRANT_MAX_MS = 45 * 24 * 60 * 60 * 1000;
+/* The licence's privacy clause names every field a grant or store grant may carry, and each beyond the form is read here where a hello
+   is decided (Studio's privacy-sends P1r holds the readers): a field added to either list changes that clause. */
 const GRANT_FIELDS = ["kind", "format", "lead", "issued", "until", "paid", "sig", "via", "seats", "freed", "licence"];
 /* A grant's seats: the licence its desks' certificates must name, and the latest instant the service saw a proof succeed for any person
    of it, no later than the grant's issue; or, as {licence, release: true}, the service's word that a team gated for that licence is
@@ -212,14 +214,16 @@ const FREED_MAX = KEYS_MAX;
    licence), {key, at} as above, newest first, absent when empty. It gates nothing; a certificate on a listed key issued before its
    at is refused (freedBefore). */
 /* A PERSON'S STORE: a team whose members are one person's computers, made and renewed by a store grant, which names the
-   person's code where a relay grant names seats. Its sessions ask a store certificate naming the same code, and the service may end it
-   by its notice. A store grant is signed under the delegation's "relay-grant", in its own kind, so neither grant is read as the other. */
+   person's mark where a relay grant names seats. Its sessions ask a store certificate naming the same mark, and the service may end it
+   by its notice. A store grant is signed under the delegation's "relay-grant", in its own kind, so neither grant is read as the other.
+   THE MARK (`mark`, 64 hex) is the service's keyed hash of the person's seat code under a key only the service holds: the relay only
+   keeps and compares it, never sees the code, and refuses a store grant, certificate or notice that carries `code`. */
 const STORE_GRANT_KIND = "etiuda-store-grant";
-const STORE_GRANT_FIELDS = ["kind", "format", "lead", "code", "issued", "until", "paid", "sig", "via"];
+const STORE_GRANT_FIELDS = ["kind", "format", "lead", "mark", "issued", "until", "paid", "sig", "via"];
 /* THE STORE CERTIFICATE the service gives the person's signed-in computer at each renewal, under the delegation's "licence": the desk
-   key and the person's code, running a day, so a computer whose sign-in ended stops syncing within the day. */
+   key and the person's mark, running a day, so a computer whose sign-in ended stops syncing within the day. */
 const STORE_CERT_KIND = "etiuda-store-certificate";
-const STORE_CERT_FIELDS = ["kind", "format", "desk", "code", "issued", "until", "via", "sig"];
+const STORE_CERT_FIELDS = ["kind", "format", "desk", "mark", "issued", "until", "via", "sig"];
 const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
 /* THE SERVICE'S NOTICE: one signed route by which the licence service tells the relay something about a
    team, under the delegation's "relay-grant". Each kind names its fields; a kind the relay does not know is refused, never ignored.
@@ -227,7 +231,7 @@ const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
    without waiting for a lead's Studio to carry a grant; kept apart from any grant's list (freedNotice), so no grant lifts it.
    A team-end ends a relay team for every key on it, its lead's included, as a store-end ends a store: its members were moved. */
 const NOTICE_KIND = "etiuda-service-notice";
-const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "code", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"],
+const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "mark", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"],
   "team-end": ["kind", "format", "what", "rt", "issued", "via", "sig"] };
 const NOTICE_MAX = 4096;
 /* THE MOVE DOOR the licence service hands a desk beside its seat certificate when its team's members are moved to another team leader:
@@ -398,7 +402,7 @@ function grantWhy(grant, leadPub, now, roots, revoked) {
   if (grant.kind !== GRANT_KIND && grant.kind !== STORE_GRANT_KIND) return "kind"; /* plant:grant-kind */
   if (grant.format !== 1) return "shape"; /* plant:grant-format */
   if (!only(grant, isStoreGrant(grant) ? STORE_GRANT_FIELDS : GRANT_FIELDS)) return "fields"; /* plant:grant-fields */
-  if (isStoreGrant(grant) && !is(CODE_RE, grant.code)) return "shape"; /* plant:store-grant-code */
+  if (isStoreGrant(grant) && !is(HEX64, grant.mark)) return "shape"; /* plant:store-grant-code */
   if (!is(HEX64, grant.lead) || !Number.isSafeInteger(grant.issued) || !Number.isSafeInteger(grant.until) || !sigShaped(grant.sig)) return "shape";
   if (typeof grant.paid !== "boolean") return "shape"; /* plant:grant-paid */
   if (grant.seats !== undefined && !seatsShaped(grant.seats, grant.issued)) return "shape"; /* plant:grant-seats */
@@ -439,11 +443,11 @@ function seatsShaped(s, issued) {
 }
 
 /* THE SEAT CERTIFICATE the licence service gives a signed-in desk, as the door reads it: what Etiuda Studio's
-   src/desk-seat.mjs checkSeat takes, judged here too so that the door is no open mailbox. It names pseudonyms only. */
+   src/desk-seat.mjs checkSeat takes, judged here too so that the door is no open mailbox. It names pseudonyms only: the person's
+   `mark` (64 hex, the service's keyed hash of their seat code), never the code; a certificate carrying `code` is refused. */
 const CERT_KIND = "etiuda-seat-certificate";
-const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
-const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
-/* The bytes the service signs, restated from its seatCertBytes: the kind's line, then format, licence, desk, person, code,
+const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
+/* The bytes the service signs, restated from its seatCertBytes: the kind's line, then format, licence, desk, person, mark,
    issued, until and the signing key's id, one a line. A change there is a change here, or no certificate opens the door. */
 /* A CERTIFICATE'S MARKS, the one place they are named: each a field present only as true and signed as its line after the key id, in
    this order, as the service's seatCertBytes signs them; without any the bytes are as before. `strict` says whether certWhy (the door
@@ -469,7 +473,7 @@ const certUnderstood = k => CERT_FIELDS.indexOf(k) > -1 || k === "must" || CERT_
    or a lead's from a service before the mark, and is no lead's here. */
 const leadMarked = c => plain(c) && c.lead === true;
 function certBytes(c) {
-  const lines = [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId];
+  const lines = [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId];
   for (const m of CERT_MARKS) if (c[m.field] === true) lines.push(m.line);
   for (const k of certMore(c)) lines.push(k + "=" + canon(c[k])); /* plant:cert-more-bytes */
   return Buffer.from(CERT_KIND + "\n" + lines.map(String).join("\n"), "utf8");
@@ -526,7 +530,7 @@ function certJudged(cert, deskPub, takes, marks, now, rs, revoked, runOut) {
   const mustShaped = Array.isArray(must) && must.length <= CERT_MUST_MAX && must.every(k => typeof k === "string") && new Set(must).size === must.length;
   if (!CERT_FIELDS.every(has) || !marksOk || !certMore(cert).every(k => is(CERT_MORE_NAME, k)) /* plant:cert-more-ignored */
     || !mustShaped || cert.format !== 1 || !is(HEX32, cert.licence) || !is(HEX64, cert.desk) || !is(HEX64, cert.person)
-    || !is(CODE_RE, cert.code) || !Number.isSafeInteger(cert.issued) || !Number.isSafeInteger(cert.until) || cert.issued <= 0
+    || !is(HEX64, cert.mark) || has("code") || !Number.isSafeInteger(cert.issued) || !Number.isSafeInteger(cert.until) || cert.issued <= 0
     || cert.until <= cert.issued || !plain(cert.sig) || !exactly(cert.sig, SIG_FIELDS) || cert.sig.alg !== "Ed25519" || !isId(cert.sig.keyId)
     || !is(HEX128, cert.sig.value)) return "shape";
   if (cert.until - cert.issued > CERT_SPAN_MS) return "span"; /* plant:cert-span */
@@ -544,9 +548,9 @@ function certJudged(cert, deskPub, takes, marks, now, rs, revoked, runOut) {
   return null;
 }
 
-/* The bytes the service signs for a store certificate: the kind's line, then format, desk, code, issued, until and the key's id. */
+/* The bytes the service signs for a store certificate: the kind's line, then format, desk, mark, issued, until and the key's id. */
 function storeCertBytes(c) {
-  return Buffer.from(STORE_CERT_KIND + "\n" + [c.format, c.desk, c.code, c.issued, c.until, c.sig.keyId].map(String).join("\n"), "utf8");
+  return Buffer.from(STORE_CERT_KIND + "\n" + [c.format, c.desk, c.mark, c.issued, c.until, c.sig.keyId].map(String).join("\n"), "utf8");
 }
 /* Why a store certificate does not open a session for desk key `deskPub` at `now`, or null: certWhy's order, with no run-out grace. */
 function storeCertWhy(cert, deskPub, now, roots, revoked) {
@@ -554,7 +558,7 @@ function storeCertWhy(cert, deskPub, now, roots, revoked) {
   if (!Array.isArray(rs) || rs.length < 1 || !rs.every(r => is(HEX64, r)) || !Number.isSafeInteger(now) || !is(HEX64, deskPub)) return "setup";
   if (!plain(cert) || canonBytesWithin(cert, DOOR_CERT_MAX) > DOOR_CERT_MAX) return "size";
   if (cert.kind !== STORE_CERT_KIND) return "kind"; /* plant:store-cert-kind */
-  if (!exactly(cert, STORE_CERT_FIELDS) || cert.format !== 1 || !is(HEX64, cert.desk) || !is(CODE_RE, cert.code) || !Number.isSafeInteger(cert.issued)
+  if (!exactly(cert, STORE_CERT_FIELDS) || cert.format !== 1 || !is(HEX64, cert.desk) || !is(HEX64, cert.mark) || !Number.isSafeInteger(cert.issued)
     || !Number.isSafeInteger(cert.until) || cert.issued <= 0 || cert.until <= cert.issued || !plain(cert.sig) || !exactly(cert.sig, SIG_FIELDS)
     || cert.sig.alg !== "Ed25519" || !isId(cert.sig.keyId) || !is(HEX128, cert.sig.value)) return "shape";
   if (cert.until - cert.issued > STORE_CERT_SPAN_MS) return "span"; /* plant:store-cert-span */
@@ -579,7 +583,7 @@ function noticeWhy(n, rt, now, roots, revoked) {
   const fields = typeof n.what === "string" && Object.prototype.hasOwnProperty.call(NOTICE_FIELDS, n.what) ? NOTICE_FIELDS[n.what] : null;
   if (!fields) return "what"; /* plant:notice-what */
   if (!exactly(n, fields) || n.format !== 1 || !is(HEX32, n.rt) || !Number.isSafeInteger(n.issued) || !sigShaped(n.sig)) return "shape";
-  if (n.what === "store-end" && !is(CODE_RE, n.code)) return "shape";
+  if (n.what === "store-end" && !is(HEX64, n.mark)) return "shape";
   if (n.what === "freed" && !freedShaped(n.keys, n.issued)) return "shape"; /* plant:notice-freed-shape */
   if (n.rt !== rt) return "rt"; /* plant:notice-rt */
   if (!isFresh(n.issued, now)) return "stale"; /* plant:notice-fresh */
@@ -1002,19 +1006,19 @@ function createCore(deps) {
     return { ok: true, note: null };
   }
 
-  /* The person's code a store was made for, kept only as a keyed hash under the team's secret, as the door keeps a person. */
-  function storeMark(secret, code) {
-    return crypto.createHmac("sha256", Buffer.from(secret, "hex")).update("etiuda-relay-store-person\n" + code, "utf8").digest("hex").slice(0, 32);
+  /* The person's mark a store was made for, kept only as a keyed hash under the team's secret, so two stores' rows never match. */
+  function storeMark(secret, mark) {
+    return crypto.createHmac("sha256", Buffer.from(secret, "hex")).update("etiuda-relay-store-person\n" + mark, "utf8").digest("hex").slice(0, 32);
   }
   /* Whether a grant fits a team that exists: a store's grant on a store, for its own person, and a relay grant on any other team. */
   function grantFits(team, grant) {
     if (!!team.store !== isStoreGrant(grant)) return false; /* plant:store-kind-fits */
-    return !team.store || storeMark(team.secret, grant.code) === team.store; /* plant:store-code-fits */
+    return !team.store || storeMark(team.secret, grant.mark) === team.store; /* plant:store-code-fits */
   }
   /* A store's session asks a current store certificate for this desk key and for the person the store was made for. */
   function storeGate(team, cert, deskPub) {
     if (storeCertWhy(cert, deskPub, clock(), roots, revokedNow()) !== null) return no("seat-lapsed"); /* plant:store-cert */
-    if (storeMark(team.secret, cert.code) !== team.store) return no("seat-lapsed"); /* plant:store-code */
+    if (storeMark(team.secret, cert.mark) !== team.store) return no("seat-lapsed"); /* plant:store-code */
     return { ok: true, note: null, end: cert.until };
   }
 
@@ -1179,7 +1183,7 @@ function createCore(deps) {
       delete row.paidUntil;
       Object.assign(row, paidApart);
       if (typeof row.secret !== "string") row.secret = random(32);
-      if (!team && isStoreGrant(b.grant)) Object.assign(row, { store: storeMark(row.secret, b.grant.code), storeAt: clock() });
+      if (!team && isStoreGrant(b.grant)) Object.assign(row, { store: storeMark(row.secret, b.grant.mark), storeAt: clock() });
       if (takes) Object.assign(row, storeIssue(team, b.grant));
       store.put("team", row);
       if (team) resumeHeld(team, clock());
@@ -1332,7 +1336,7 @@ function createCore(deps) {
       endFreed(newly); /* plant:notice-freed-sessions */
       return { ok: true, what: n.what };
     }
-    if (!team.store || storeMark(team.secret, n.code) !== team.store) return no("bad-grant"); /* plant:notice-code */
+    if (!team.store || storeMark(team.secret, n.mark) !== team.store) return no("bad-grant"); /* plant:notice-code */
     if (!(Number.isSafeInteger(team.storeAt) && n.issued >= team.storeAt - CALL_SKEW_MS)) return no("bad-grant"); /* plant:notice-after-store */
     store.atomic(() => store.put("team", Object.assign({}, team, { ended: clock() })));
     return { ok: true, what: n.what };

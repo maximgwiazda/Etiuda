@@ -176,12 +176,12 @@ const ALLOWED_IN = [
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie Linux zwykle pomaga odblokowanie systemowego magazynu haseł. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
   /* The copywriter's refusal of a reworded card says "kolejna próba", "another try", the feminine of "kolejny", not "Kolejną". */
   { fold: "kolejna", since: "2026-11-16",
-    within: "W wyniku zabrakło nazwy, którą karta wypełnia, albo jednego z jej kroków, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może je zachować." },
+    within: "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować." },
   /* The copywriter's two further card refusals say "kolejna próba", "another try", as the first does. */
   { fold: "kolejna", since: "2026-11-16",
-    within: "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać." },
+    within: "Wynik nadszedł pusty, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać." },
   { fold: "kolejna", since: "2026-11-16",
-    within: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Odpowiedź pozostała bez zmian; kolejna próba może się udać." },
+    within: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać." },
 ];
 function allowedAt(line, k, at) {
   return ALLOWED_IN.some(a => {

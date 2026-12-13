@@ -1,4 +1,4 @@
-/* The glass rim: a 1px line of light round a macro, the intent panel and a dialog, in the dark themes only, falling from
+/* The glass rim: a 1px line of light round a macro, the scenario panel and a dialog, in the dark themes only, falling from
  * above: one vertical gradient (.22 at the top, .09 at 16px, .07 from 16px above the foot, .04 at the foot), the same on
  * the left and the right, static.
  *
@@ -41,7 +41,7 @@
  * a fractional part nearest one half. At 1.25 and 1.5 the box stays at that centred position, since those
  * reads are about an edge between device pixels. At 1.25 that same slab is also read at ratios 1 and 2, after the top has been moved onto a whole CSS pixel.
  *
- * THE OTHER RAISED SURFACES. The menus, Quick facts, the opened pill bar and the peeking intent panel wear the same ring
+ * THE OTHER RAISED SURFACES. The menus, Quick facts, the opened pill bar and the peeking scenario panel wear the same ring
  * as one line laid over their border, and their bevel is off, in dark; in light none of them does. The menu, a dialog,
  * Quick facts and the peeking panel paint it on their own transparent border (background-clip:border-area); the opened
  * pill bar's is its slot's ::after (tests/desk-one-line.mjs holds the one line, its box and the foot's strength on all
@@ -777,7 +777,7 @@ const groupKind = (rows, k) => rows.filter(x => x.kind === k);
     console.log("       dark with the old look injected (ring hidden, bevel back): " + liftLine(sf.old));
     check(names.every(n => sf.dark[n] && sf.dark[n].rim && hasRim(sf.dark[n].bg)
         && !/255, 255, 255, 0\.16\) 0px 1px 0px 0px inset/.test(sf.dark[n].shadow)),
-      "9gr16 dark: the menu, Quick facts, the opened pill bar and the peeking intent panel each paint the ring (the falling gradient; before: two radial catches), and the bevel's bright top line is off");
+      "9gr16 dark: the menu, Quick facts, the opened pill bar and the peeking scenario panel each paint the ring (the falling gradient; before: two radial catches), and the bevel's bright top line is off");
     /* Moved to the falling gradient, whose foot is .04 (the old foot was a fifth of a .2 catch): the four read 18 to 21. */
     check(names.every(n => sf.dark[n] && sf.dark[n].lift >= 15),
       "9gr17 dark: at the right end of the bottom edge of each of those four the rim's quieter foot lifts the row at least 15 above the row 9 px inside it (before: at least 20)");

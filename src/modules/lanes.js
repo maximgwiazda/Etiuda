@@ -158,7 +158,7 @@ function laneRowHtml(st, r, i){
     +'</div>';
 }
 function lanesHtml(st){
-  const back=String(t("{KEY} back to the cards")).split("{KEY}");
+  const back=String(t("{KEY} back to the replies")).split("{KEY}");
   const since=laneSince(st.log);
   const head='<div class="ln-head">'+(st.now.name ? '<span class="ln-title" data-i18n-skip>'+esc(st.now.name)+'</span>'
       : '<span class="ln-title">'+esc(t("This conversation"))+'</span>')

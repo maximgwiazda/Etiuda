@@ -861,7 +861,7 @@ function tourActTests() {
     cardBtn: sel => (sel === '[data-act="edit"]' ? pencil : {}), $: sel => ({ "#addCardFab": fab, "#factsBtn": factsBtn, "#tourName": { value: "" }, "#tabsWrap .tab-add": addTabEl })[sel],
     menuOpen: () => page.menu, openSettingsMenu: () => { page.menu = true; },
     menuTarget: act => (page.menu ? rows[act] || {} : {}),
-    /* The card editor is the pop-up. The Library and Settings are screen tabs, read through the steps' own `tab`
+    /* The reply editor is the pop-up. The Library and Settings are screen tabs, read through the steps' own `tab`
        (tabInFront), so a tab that is not in front leaves its steps off. */
     modalOpen: () => page.win === "editor", closeModal: () => { page.win = null; }, closeAllDialogs: () => { page.win = null; },
     get screenOn() { return page.win === "library" || page.win === "settings" ? page.win : ""; },
@@ -2680,8 +2680,8 @@ function copyNoticeTests() {
   const src = sourceText();
   const decls = ["function noteCopy(", "function copy(", "function fallback("].map(m => extractDecl(src, m)).join("\n");
   const SAID = "Ready to paste: A card, EN";
-  const HAND = "Selecting the text on the card and pressing Ctrl+C copies this one; the browser kept the clipboard closed.";
-  const DESK = "Selecting the text on the card and pressing Ctrl+C copies this one; the clipboard would not take it just now.";
+  const HAND = "Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed.";
+  const DESK = "Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.";
   const run = (secure, write, exec, host) => {
     const said = [];
     const ta = { style: {}, select() {}, remove() {} };
@@ -4249,7 +4249,7 @@ function launchMarkTests() {
     const op = rule && /opacity:([0-9.]+)/.exec(rule[1]), a = op ? +op[1] : NaN;
     got = [!!rule, a > 0 && a < 1 / 255, !!rule && /pointer-events:none/.test(rule[1])];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("952e the cards, the intent panel and the category row hidden by the launch take no click, and are painted under the mark at an opacity no screen shows, so the give-way's first frame is not their first paint",
+  eq("952e the cards, the scenario panel and the category row hidden by the launch take no click, and are painted under the mark at an opacity no screen shows, so the give-way's first frame is not their first paint",
     got, [true, true, true]);
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  952e lifting plant:launch-work-painted leaves the work unhidden");
   else {
@@ -5740,9 +5740,9 @@ function activeStateTests() {
     pillsAt([], { n: 2, words: true, marks: { r: null, e: "2026-09-20" } })]; }
   catch (e) { got = "drawPillsCore did not run: " + e.message; }
   eq("the edition's pill is labelled by its rev, its title and its read-aloud label carrying the dated edition after it; with no date the rev alone, with no rev the date",
-    got, [["Changes in rev 7 2", "Only the cards rev 7 (2026-09-20) changed or added", "Only the cards rev 7 (2026-09-20) changed or added"],
-          ["Changes in rev 7 2", "Only the cards rev 7 changed or added", "Only the cards rev 7 changed or added"],
-          ["Changes in 2026-09-20 2", "Only the cards changed or added in revision 2026-09-20", "Only the cards changed or added in revision 2026-09-20"]]);
+    got, [["Changes in rev 7 2", "Only the replies rev 7 (2026-09-20) changed or added", "Only the replies rev 7 (2026-09-20) changed or added"],
+          ["Changes in rev 7 2", "Only the replies rev 7 changed or added", "Only the replies rev 7 changed or added"],
+          ["Changes in 2026-09-20 2", "Only the replies changed or added in revision 2026-09-20", "Only the replies changed or added in revision 2026-09-20"]]);
   try {
     const [nameOf, label, stamp, said] = new Function("t", "fileStamp", ["function catalogVersionLabel(", "function editionNameOf(",
       "function editionRevText(", "function editionLabel(", "function editionSaid(", "function catalogStamp("].map(m => slice("catalog.js", m)).join("\n")
@@ -6077,7 +6077,7 @@ function pillsResizeCostTests() {
   eq("one step of a drag costs the pill bar, as [layouts, bar restyles], two lines then clipped", got, [[1, 0], [4, 2]]);
 }
 /* THE LIST KEEPS THE GLIDE THE HEADER'S HEIGHT USED TO GIVE IT. Layout takes its final height
-   in one frame. Outside paths mode the card list, the intent panel and the dot ground ride
+   in one frame. Outside paths mode the card list, the scenario panel and the dot ground ride
    back on a translate, for the time the call asked and on its curve. Paths mode does not:
    the list under the lanes is already invisible. The slot's height is not what moves. */
 function pillsFollowTests() {
@@ -6353,7 +6353,7 @@ function checkEngineSyntax() {
 
 /* ---- stacking invariants -------------------------------------------------------------------
    One CSS relationship, checked here because breaking it is INVISIBLE and it has broken twice.
-   #railHit is the transparent strip that summons the intent panel, and it widens to 300px the
+   #railHit is the transparent strip that summons the scenario panel, and it widens to 300px the
    moment the panel peeks open. While it carried a z-index above the panel's, it covered the
    panel end to end: the panel rendered perfectly and could not be clicked, hovered or touched,
    because every pointer event landed on the strip. It was reported first as an iOS problem and

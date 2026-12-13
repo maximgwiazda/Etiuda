@@ -63,11 +63,11 @@ function editorRows(target){
   }
   const ir=target.closest("#meIntents label"), inp=ir && ir.querySelector("input");
   const at=inp ? intentIdxOfId(inp.value) : -1;
-  if(at>-1) return besideRows(intentRows(at, {desk:desk}), "Edit this intent", ()=>hooks.openIntentEditor(at));
+  if(at>-1) return besideRows(intentRows(at, {desk:desk}), "Edit this scenario", ()=>hooks.openIntentEditor(at));
   const nx=target.closest(".nx-row[data-to]");
   if(nx){
     const id=nx.getAttribute("data-to");
-    return besideRows(replyRows(id, null, {anchor:nx, note:false}), "Edit this card", ()=>hooks.openCardEditor(id, null, false));
+    return besideRows(replyRows(id, null, {anchor:nx, note:false}), "Edit this reply", ()=>hooks.openCardEditor(id, null, false));
   }
   return null;
 }
@@ -115,13 +115,13 @@ function replyRows(id, target, o){
   const btn=a=>card ? card.querySelector('.cacts [data-act="'+a+'"]') : null;
   const note=btn("note"), edit=btn("edit"), fav=btn("fav"), fold=btn("fold");
   rows.push("-");
-  rows.push({ label:label(edit, t("Edit this card")), act:pressOr(edit, null, ()=>hooks.openCardEditor(id)), key:"F2" });
+  rows.push({ label:label(edit, t("Edit this reply")), act:pressOr(edit, null, ()=>hooks.openCardEditor(id)), key:"F2" });
   if(shareOfferedNow() && cardIsShareable(m)) rows.push({ label:t("Share with…"), act:()=>sharePressed(id, o.anchor || anchor) });
   rows.push({ label:label(fav, t(isFavourite(id) ? "Remove from Favourites" : "Add to Favourites")), act:pressOr(fav, null, ()=>toggleFavourite(id)) });
   /* While notes show on hover the pointer already shows this one, so the row is offered only with that turned off. */
   if(note && o.note!==false && !noteHoverOn()) rows.push({ label:t("Show the note"), act:()=>press(note) });
-  if(fold) rows.push({ label:t(fold.getAttribute("aria-expanded")==="false" ? "Unfold this card" : "Fold this card"), act:()=>press(fold) });
-  if(m._hidden) rows.push({ label:t("Show this card again"), act:()=>hooks.hideCard(id) });
+  if(fold) rows.push({ label:t(fold.getAttribute("aria-expanded")==="false" ? "Unfold this reply" : "Fold this reply"), act:()=>press(fold) });
+  if(m._hidden) rows.push({ label:t("Show this reply again"), act:()=>hooks.hideCard(id) });
   return rows;
 }
 
@@ -130,7 +130,7 @@ function headingRows(sep){
   if(!fold) return null;
   const keys=list ? Array.prototype.map.call(list.querySelectorAll(".sep-fold[data-fold-key]"), b=>b.getAttribute("data-fold-key")) : [];
   const shut=isCollapsed(fold.getAttribute("data-fold-key"));
-  const rows=[{ label:t(shut ? "Show these cards" : "Fold this group away"), act:()=>press(fold) }];
+  const rows=[{ label:t(shut ? "Show these replies" : "Fold this group away"), act:()=>press(fold) }];
   const anyOpen=keys.some(k=>!isCollapsed(k)), anyShut=keys.some(k=>isCollapsed(k));
   if(anyOpen || anyShut) rows.push("-");
   if(anyOpen) rows.push({ label:t("Fold every group"), act:()=>animateFoldAll(true) });
@@ -143,22 +143,22 @@ function headingRows(sep){
 function intentRows(si, o){
   o=o||{};
   const row=o.row||deskRail(si), id=intentIdAt(si), picked=intentIdxs.indexOf(si)>-1;
-  const pick=multi=>()=>{ hooks.pickIntent(si, multi); toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared")); };
+  const pick=multi=>()=>{ hooks.pickIntent(si, multi); toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen")); };
   const rows=[];
   if(o.desk!==false){
-    rows.push({ label:t(picked ? "Drop this intent" : "Pick this intent"), act:pressOr(row, null, pick(picked)) });
+    rows.push({ label:t(picked ? "Drop this scenario" : "Pick this scenario"), act:pressOr(row, null, pick(picked)) });
     if(!picked && intentIdxs.length) rows.push({ label:t("Pick it with the others"), act:pressOr(row, { ctrlKey:true }, pick(true)) });
   }
   const slot=s=>row ? row.querySelector(s) : null;
   rows.push("-");
   if(row ? !!slot("[data-show-intent]") : (pack.intentHidden||[]).indexOf(id)>-1){
-    rows.push({ label:t("Show this intent again"), act:pressOr(slot("[data-show-intent]"), null, ()=>hooks.setIntentHidden(id, false)) });
+    rows.push({ label:t("Show this scenario again"), act:pressOr(slot("[data-show-intent]"), null, ()=>hooks.setIntentHidden(id, false)) });
     return rows;
   }
   const fav=slot("[data-fav-intent]"), edit=slot("[data-edit-intent]"), hide=slot("[data-hide-intent]");
   rows.push({ label:label(fav, t((pack.intentFavourites||[]).indexOf(id)>-1 ? "Remove from Favourites" : "Add to Favourites")), act:pressOr(fav, null, ()=>hooks.toggleIntentFavourite(id)) });
-  rows.push({ label:label(edit, t("Edit this intent")), act:pressOr(edit, { ctrlKey:true }, ()=>hooks.openIntentEditor(si)), key:"F2" });
-  rows.push({ label:label(hide, t("Hide this intent")), act:pressOr(hide, { shiftKey:true }, ()=>hooks.setIntentHidden(id, true)) });
+  rows.push({ label:label(edit, t("Edit this scenario")), act:pressOr(edit, { ctrlKey:true }, ()=>hooks.openIntentEditor(si)), key:"F2" });
+  rows.push({ label:label(hide, t("Hide this scenario")), act:pressOr(hide, { shiftKey:true }, ()=>hooks.setIntentHidden(id, true)) });
   return rows;
 }
 

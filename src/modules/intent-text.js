@@ -82,7 +82,7 @@ function intentNavName(i){
    after a label, so no language has to make a clause agree with a verb it never sees. */
 function intentPickedLine(){
   const names=intentIdxs.map(intentNavName).filter(Boolean).join(", ");
-  return (intentIdxs.length>1 ? t("Intents: {NAMES}") : t("Intent: {NAME}")).replace(/\{NAMES?\}/, ()=>names);
+  return (intentIdxs.length>1 ? t("Scenarios: {NAMES}") : t("Scenario: {NAME}")).replace(/\{NAMES?\}/, ()=>names);
 }
 function intentFor(lg,X){
   X=X||deskContext();

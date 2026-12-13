@@ -1,4 +1,4 @@
-/* DATE MODIFIED IN THE LIBRARY (board 982): the column in Categories & cards and in Intents, and the desk's date on
+/* DATE MODIFIED IN THE LIBRARY (board 982): the column in Categories & replies and in Intents, and the desk's date on
  * the agent's own cards.
  *
  *   node tests/desk-982-date.mjs     exit 1 on any failed check, or unless exactly the expected number ran

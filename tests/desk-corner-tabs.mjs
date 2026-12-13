@@ -8,8 +8,8 @@
  *   ct1  with an editor minimised, its button shows and is what a press at its centre meets in the conversation, on every page of
  *        the Library, on every section of Settings and in Maintenance
  *   ct2  an editor opened in the Library and minimised there comes back from the button without leaving the Library
- *   ct3  Clear intents and Next replies stay the conversation's: no box on any screen
- *   ct4  New card shows in the Library and not in Settings or Maintenance; with no category open it opens the editor with none chosen,
+ *   ct3  Clear scenarios and Next replies stay the conversation's: no box on any screen
+ *   ct4  New reply shows in the Library and not in Settings or Maintenance; with no category open it opens the editor with none chosen,
  *        with one open it files into it, with two open none is chosen; the lanes left open in the conversation do not hide it
  *   ct5  on each screen tab with the corner's buttons up, at the top and at the foot of every scroller, the corner's box covers no
  *        button, input or link of the page, at three window sizes down to the desk's narrowest
@@ -198,7 +198,7 @@ try {
     const r = await ct1run();
     check(ct1ok(r), "ct1 with an editor minimised, its button shows and meets a press at its centre on every tab: " + r.map(s => s.label).join(", "),
       r.filter(s => !(s.ed.shown && s.ed.met)).map(s => s.label));
-    check(ct3ok(r), "ct3 Clear intents and Next replies have no box on any screen tab", r.filter(s => s.label !== "conversation" && s.conv !== "none/none").map(s => s.label));
+    check(ct3ok(r), "ct3 Clear scenarios and Next replies have no box on any screen tab", r.filter(s => s.label !== "conversation" && s.conv !== "none/none").map(s => s.label));
   }
   domPlants.push(["ct1b the corner hidden on every screen again turns ct1 red",
     () => planted("src/template.html", "body.screen-on #clearIntentsFab,\n", "body.screen-on .fab-stack,\nbody.screen-on #clearIntentsFab,\n", ct1run, ct1ok)]);
@@ -236,7 +236,7 @@ try {
   domPlants.push(["ct2b the corner hidden on every screen again turns ct2 red",
     () => planted("src/template.html", "body.screen-on #clearIntentsFab,\n", "body.screen-on .fab-stack,\nbody.screen-on #clearIntentsFab,\n", ct2run, ct2ok)]);
 
-  /* ct4: New card in the Library, filing into the one category open there. */
+  /* ct4: New reply in the Library, filing into the one category open there. */
   const ct4run = async url => {
     const { ctx, page } = await sampleDeskPage(browser, { url });
     const out = { where: {} };
@@ -279,22 +279,22 @@ try {
     return out;
   };
   const ct4where = r => Object.keys(r.where).length >= 15 && Object.entries(r.where).every(([k, v]) => v === (k === "conversation" || /^Library/.test(k)));
-  const ct4none = r => !!r.none.ed && r.none.st.title === "Create a card" && r.none.ed.open && r.none.ed.cat === "";
-  const ct4one = r => !!r.one.ed && r.one.st.title === "Create a card in " + r.name && r.one.ed.open && r.one.ed.cat === r.key
-    && !!r.two.ed && r.two.st.title === "Create a card" && r.two.ed.cat === "";
+  const ct4none = r => !!r.none.ed && r.none.st.title === "Create a reply" && r.none.ed.open && r.none.ed.cat === "";
+  const ct4one = r => !!r.one.ed && r.one.st.title === "Create a reply in " + r.name && r.one.ed.open && r.one.ed.cat === r.key
+    && !!r.two.ed && r.two.st.title === "Create a reply" && r.two.ed.cat === "";
   const ct4lanes = r => r.lanes === true;
   {
     const r = await ct4run();
-    check(ct4where(r), "ct4a New card shows in the conversation and on every page of the Library, and not in Settings or Maintenance", r.where);
-    check(ct4none(r), "ct4b in the Library with no category open, New card says Create a card and opens the editor with no category chosen", r.none);
-    check(ct4one(r), "ct4c with one category open in the Library New card names it and files the card there; with two open it chooses none", { one: r.one, two: r.two, key: r.key });
-    check(ct4lanes(r), "ct4d the lanes left open in the conversation do not hide New card in the Library", r.lanes);
+    check(ct4where(r), "ct4a New reply shows in the conversation and on every page of the Library, and not in Settings or Maintenance", r.where);
+    check(ct4none(r), "ct4b in the Library with no category open, New reply says Create a reply and opens the editor with no category chosen", r.none);
+    check(ct4one(r), "ct4c with one category open in the Library New reply names it and files the card there; with two open it chooses none", { one: r.one, two: r.two, key: r.key });
+    check(ct4lanes(r), "ct4d the lanes left open in the conversation do not hide New reply in the Library", r.lanes);
   }
-  domPlants.push(["ct4e New card read as on any other screen turns ct4a red",
+  domPlants.push(["ct4e New reply read as on any other screen turns ct4a red",
     () => planted("src/modules/card-editor.js", 'const inLib=screenOn==="library";', "const inLib=false;", ct4run, ct4where)]);
   domPlants.push(["ct4f the open category never read turns ct4c red",
     () => planted("src/modules/card-editor.js", "return k && CATS[k] ? k : null;", "return null;", ct4run, ct4one)]);
-  domPlants.push(["ct4g the lanes hiding New card on screens too turns ct4d red",
+  domPlants.push(["ct4g the lanes hiding New reply on screens too turns ct4d red",
     () => planted("src/template.html", "body.e-lanes:not(.screen-on) #addCardFab", "body.e-lanes #addCardFab", ct4run, ct4lanes)]);
 
   /* ct5: nothing the page offers lies under the corner, at the top and at the foot of every scroller. */

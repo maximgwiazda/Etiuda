@@ -19,10 +19,10 @@ import { noteSearchTyping } from "./search-meaning.js";
 
 function updateIntentPlaceholder(){
   if(!intentEl) return;
-  intentEl.placeholder=t("Search intents and cards");
+  intentEl.placeholder=t("Search scenarios and replies");
   const ph=$("#intentPh");
   /* Two whole sentences, the lead and the keys, so a language can place the keys on its own. */
-  if(ph) ph.innerHTML='<span>'+t("Search intents and cards")+'</span><span class="ph-keys">'+
+  if(ph) ph.innerHTML='<span>'+t("Search scenarios and replies")+'</span><span class="ph-keys">'+
     t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several")+'</span>';
 }
 
@@ -179,7 +179,7 @@ function wireSearchBox(){
         hooks.render();
         scheduleTabSave();
         try{ intentEl.blur(); }catch(_){}
-        toast(t("Intent: {NAME}").replace("{NAME}", q));
+        toast(t("Scenario: {NAME}").replace("{NAME}", q));
         return;
       }
       if(!q && semiKind!=="intent") return;

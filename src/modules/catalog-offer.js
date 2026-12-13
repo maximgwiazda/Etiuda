@@ -747,7 +747,7 @@ function eOfferCatalogDialog(c,src){
     /* The filename is an element, so this paragraph is not a leaf and the sweep would skip
        it - each half is translated where it is written, and the <code> stays between them. */
     +'<p class="ec-sub">'+src.foundHtml
-    +(updating?' '+esc(t("Your own cards and edits are kept.")):'')+'</p>'
+    +(updating?' '+esc(t("Your own replies and edits are kept.")):'')+'</p>'
     +(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
     +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)))
     // Only a file nobody asked for, which may arrive mid-chat: the promise that the chat can go on.

@@ -51,7 +51,7 @@ function verifySeatCert(cert, rootPub, deskPub, now) {
   if (!verifyEd25519(rootPub, viaBytes, d.sig.value)) return false;
   if (cert.sig.keyId !== d.key.id) return false;
   const certBytes = Buffer.from("etiuda-seat-certificate\n" + [
-    cert.format, cert.licence, cert.desk, cert.person, cert.code, cert.issued, cert.until, cert.sig.keyId,
+    cert.format, cert.licence, cert.desk, cert.person, cert.mark, cert.issued, cert.until, cert.sig.keyId,
   ].concat(cert.pooled === true ? ["pooled"] : []).concat(cert.deskOnly === true ? ["desk-only"] : []).map(String).join("\n"), "utf8");
   return verifyEd25519(d.key.pub, certBytes, cert.sig.value);
 }
@@ -82,7 +82,7 @@ function buildSeatedView(opts) {
       offered,
       preview: false,
       signedIn,
-      code: signedIn ? cert.code : "",
+      code: signedIn ? spec.code : "",
       seat: !signedIn ? "" : (now >= cert.until ? "lapsed" : "held"),
       deskOnly: !!signedIn && cert.deskOnly === true,
       askLead: false,

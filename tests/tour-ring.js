@@ -1,6 +1,6 @@
 /* The tour's ring on the card editor, board 982 finding 2.
  *
- * On the step titled "A new card", opening another section glides the editor. Once that
+ * On the step titled "A new reply", opening another section glides the editor. Once that
  * glide has ended and the ring has stopped moving, each edge of the ring sits 4px outside
  * the editor (that step's air), the four gaps within 2px of 4 and of each other, and the
  * bubble covers neither Save nor Cancel.
@@ -167,7 +167,7 @@ function judge(box, found, how, glide, errs) {
   const airOk = vals.every(g => Math.abs(g - AIR) <= SLOP);
   const agree = Math.max(...vals) - Math.min(...vals) <= SLOP;
   const grew = Math.abs(box.after - found.before) >= 24;
-  const titleOk = box.title === "A new card";
+  const titleOk = box.title === "A new reply";
   const saveHit = overlaps(box.bubble, box.save);
   const cancelHit = overlaps(box.bubble, box.cancel);
   const buttons = !box.save || !box.cancel ? "Save or Cancel was not on the editor" : (saveHit || cancelHit)
@@ -268,7 +268,7 @@ async function reachNewCard(page) {
   }, { timeout: 8000 });
   for (let i = 0; i < 16; i++) {
     const now = await titleOf(page);
-    if (now === "A new card") {
+    if (now === "A new reply") {
       const ready = Date.now() + 2000;
       while (Date.now() < ready) {
         const still = await page.evaluate(() => {
@@ -299,7 +299,7 @@ async function reachNewCard(page) {
     if (!changed) throw new Error("the tour stayed on " + JSON.stringify(now));
     await sleep(200);
   }
-  throw new Error("the tour never reached A new card (last title " + JSON.stringify(await titleOf(page)) + ")");
+  throw new Error("the tour never reached A new reply (last title " + JSON.stringify(await titleOf(page)) + ")");
 }
 
 if (require.main === module) main();

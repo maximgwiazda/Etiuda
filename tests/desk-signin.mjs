@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 431; /* 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 430; /* 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -243,6 +243,8 @@ const signWith = k => bytes => crypto.sign(null, bytes, k.privateKey).toString("
    desk's public half and t, one a line. */
 const serviceOutBytes = (desk, t) => Buffer.from("etiuda-licence-signout-desk\n" + [desk, t].join("\n"), "utf8");
 const CODE = "7K3MQ9TV2XRBHN4W";
+/* The person's mark a certificate names where it once named the code (the service's keyed hash of it). */
+const MARK = "9e".repeat(32);
 /* The service's signing, written here from the interface (relay/core.cjs's delegationBytes and certBytes, Studio's seatCertBytes):
    a delegation is the line "etiuda-delegation" and the canonical JSON of the document without its signature's value, signed by the
    root; a certificate is the line "etiuda-seat-certificate", then format, licence, desk, person, code, issued, until and the signing
@@ -261,8 +263,8 @@ const VIA = delegation();
 /* A desk-only licence's certificate carries deskOnly: true, signed as the line "desk-only" after the key id; any other has neither.
    Each further field, outside the ten and the four marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
    one a line in name order (Studio's src/desk-seat.mjs certBytes), written here from that interface. */
-const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
-const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
   .concat(c.pooled === true ? ["pooled"] : []).concat(c.deskOnly === true ? ["desk-only"] : [])
   .concat(Object.keys(c).filter(k => CERT_KNOWN.indexOf(k) < 0).sort().map(k => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
 /* The doors beside a certificate as the service signs them, written here from the interface (Studio's seatDoorsBytes): the line
@@ -272,14 +274,23 @@ function doorsSigOf(c, doors, signer) {
   const fields = [c.sig.value, doors.length].concat(...doors.map(d => [d.team, d.rt, d.url, d.keyId, d.lead, d.box]));
   return crypto.sign(null, Buffer.from("etiuda-seat-doors\n" + fields.join("\n"), "utf8"), (signer || SERVICE_KEY).privateKey).toString("hex");
 }
-/* A certificate as the service signs one: `over` replaces fields before the signing, and a `sig` given is kept as given. */
+/* A certificate as the service signs one: `over` replaces fields before the signing (one given as undefined is taken off), and a
+   `sig` given is kept as given. */
 function cert(over, signer) {
   const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk: DESK_KEY, person: "b".repeat(64),
-    code: CODE, issued: NOW, until: NOW + 30 * 86400000, via: VIA }, over);
+    mark: MARK, issued: NOW, until: NOW + 30 * 86400000, via: VIA }, over);
+  for (const k of Object.keys(c)) if (c[k] === undefined) delete c[k];
   if (over && over.sig) return c;
   c.sig = { alg: "Ed25519", keyId: c.via && c.via.key ? c.via.key.id : "svc-1", value: "" };
   c.sig.value = crypto.sign(null, certBytesOf(c), (signer || SERVICE_KEY).privateKey).toString("hex");
   return c;
+}
+/* A certificate of the shape before the mark: the code in the mark's place, signed over that layout, so only its shape refuses it. */
+function codeShapedCert() {
+  const c = cert(), o = Object.assign({}, c, { code: CODE });
+  delete o.mark;
+  o.sig = Object.assign({}, c.sig, { value: crypto.sign(null, certBytesOf(Object.assign({}, c, { mark: CODE })), SERVICE_KEY.privateKey).toString("hex") });
+  return o;
 }
 
 /* ---- cases, each a function of the loaded section so a plant reads the same case again ------------------------------ */
@@ -568,13 +579,14 @@ CASES.buyWords = s => {
     && same(view.buy, { pays: { provider: "stripe", portal: true } }) && same(view4.buy, { pays: { provider: "stripe", portal: false }, held: E("pending") })
     && view3.buy === undefined && JSON.stringify(view).indexOf("billing.stripe.com") < 0;
 };
-/* The service's answers read as the interface names them; a certificate for another desk or another code is not taken. */
+/* The service's answers read as the interface names them; a certificate for another desk, or one naming the code in the mark's place
+   or beside it, is not taken. */
 CASES.answers = s => {
   const a = (o, st) => s.signinAnswer(answer(o, st), DESK_KEY);
   const held = a({ ok: true, certificate: cert(), code: CODE, doors: [] }), none = a({ ok: true, certificate: null, code: CODE });
-  const theirs = a({ ok: true, certificate: cert({ desk: OTHER_DESK_KEY }), code: CODE }), mixed = a({ ok: true, certificate: cert(), code: "ABCDEFGHJKMNPQRS" });
-  return held.ok === true && held.cert && held.cert.code === CODE && held.code === CODE && none.ok === true && none.cert === null
-    && theirs.reason === "unreached" && mixed.reason === "unreached"
+  const theirs = a({ ok: true, certificate: cert({ desk: OTHER_DESK_KEY }), code: CODE }), coded = a({ ok: true, certificate: codeShapedCert(), code: CODE }), both = a({ ok: true, certificate: cert({ code: CODE }), code: CODE });
+  return held.ok === true && held.cert && held.cert.mark === MARK && held.code === CODE && none.ok === true && none.cert === null
+    && theirs.reason === "unreached" && coded.reason === "unreached" && both.reason === "unreached"
     && a({ ok: false, reason: "token" }, 403).reason === "token" && a({ ok: false, reason: "signin" }, 403).reason === "signin"
     && a({ ok: false, reason: "no-role", managed: true }, 403).reason === "no-role" && a({ ok: false, reason: "access-token", managed: true }, 409).reason === "access-token"
     && a({ ok: false, reason: "full" }, 409).reason === "full" && a({ ok: false, reason: "replaced" }, 403).reason === "replaced"
@@ -3746,14 +3758,14 @@ CASES.fileMark = (s, swap) => {
 /* Review 15b, finding 4: a genuine certificate for this desk's key under another person and another licence, put into a file this desk
    wrote, breaks the desk's mark and holds no seat; the same certificate given by the service, and so written by the desk, stands. */
 CASES.fileOtherPerson = s => {
-  const theirs = cert({ person: "c".repeat(64), licence: "d".repeat(32), code: "HJKMNPQRSTVWXY2A" });
+  const theirs = cert({ person: "c".repeat(64), licence: "d".repeat(32), mark: "c4".repeat(32) }), theirCode = "HJKMNPQRSTVWXY2A";
   const mine = s.signinFileMarkText(s.signinFileText({ held: heldOf({ doors: [] }) }), signWith(signKey));
-  const d = JSON.parse(mine); d.held.cert = theirs; d.held.code = theirs.code;
+  const d = JSON.parse(mine); d.held.cert = theirs; d.held.code = theirCode;
   const swapped = JSON.stringify(d, null, 1) + "\n";
-  const given = s.signinFileMarkText(s.signinFileText({ held: heldOf({ cert: theirs, code: theirs.code, doors: [] }) }), signWith(signKey));
+  const given = s.signinFileMarkText(s.signinFileText({ held: heldOf({ cert: theirs, code: theirCode, doors: [] }) }), signWith(signKey));
   const take = t2 => s.signinFileHeld(s.signinFileRead(t2), t2, DESK_KEY).held;
   return s.signinCertOk(theirs, DESK_KEY) === true && !!s.signinFileRead(swapped).held.cert && take(swapped).cert === null && take(swapped).code === ""
-    && !!take(given).cert && take(given).code === theirs.code;
+    && !!take(given).cert && take(given).code === theirCode;
 };
 /* Review 15b, finding 7 (a question, answered with a bound): a signin.json past SIGNIN_FILE_MAX is not read at all and is no sign-in;
    one of the size the desk writes is read once and seats the desk. */
@@ -3773,12 +3785,10 @@ CASES.fileMax = (s, swap) => {
   const small = run(kept.length), over = run(s.SIGNIN_FILE_MAX + 1);
   return s.SIGNIN_FILE_MAX === 256 * 1024 && kept.length < 16 * 1024 && small.reads === 1 && small.cert && over.reads === 0 && !over.held;
 };
-/* Review 15b, finding 6: the code the page shows, and Buy hands the order page, is the held certificate's; with no certificate, the code held. */
-/* The code line lives in signinViewOf, the section, so its plant is the section's. */
-CASES.viewCertCodeWire = s => viewWith(s, heldOf({ code: "ABCDEFGHJKMNPQRS" })).code === CODE;
+/* Review 15b, finding 6: the code the page shows, and Buy hands the order page, is the code held; a certificate names only the mark. */
 CASES.viewCertCode = s => {
-  const split = viewWith(s, heldOf({ code: "ABCDEFGHJKMNPQRS" })), bare = viewWith(s, heldOf({ cert: null, code: "ABCDEFGHJKMNPQRS" }));
-  return split.code === CODE && bare.code === "ABCDEFGHJKMNPQRS";
+  const marked = viewWith(s, heldOf({ code: "ABCDEFGHJKMNPQRS" })), bare = viewWith(s, heldOf({ cert: null, code: "ABCDEFGHJKMNPQRS" }));
+  return marked.code === "ABCDEFGHJKMNPQRS" && bare.code === "ABCDEFGHJKMNPQRS";
 };
 /* Review 15b, finding 5: the file's certificate is judged against this desk's key, never against the desk it names: another desk's
    genuine certificate, or one naming a desk that is no key, holds no seat here even under a mark this desk made. */
@@ -6597,7 +6607,7 @@ const LEGS = [
   ["dlt1", "fileMark", "review 15b.1: signin.json as the desk writes it carries this desk's mark over the certificate, the code and the list; the list deleted or replaced by an older genuine one, the mark gone or read under another desk key, leaves no seat and no code while the provider and the refresh token stay; the wiring reads with this desk's key and saves with its mark"],
   ["dlt4", "fileOtherPerson", "review 15b.4: a genuine certificate for this desk key under another person and licence, put into a file this desk wrote, holds no seat; the same certificate as the service gave it, written by the desk, stands"],
   ["dlt7", "fileMax", "review 15b.7: a signin.json past SIGNIN_FILE_MAX (256 KiB) is not read and is no sign-in; one of the size the desk writes is read once and seats it"],
-  ["dlt6", "viewCertCode", "review 15b.6: the code the page shows and Buy sends is the held certificate's own; with no certificate, the code held"],
+  ["dlt6", "viewCertCode", "review 15b.6: the code the page shows and Buy sends is the code held, with a certificate or none"],
   ["dlt5", "fileDeskKey", "review 15b.5: the file's certificate is judged against this desk's key: another desk's genuine one, or one naming no key, holds no seat even under this desk's own mark, where the file's own read alone keeps it"],
   ["dlt3", "certEndedFlush", "review 15b.3: an ended certificate, up to the instant of its until, reads as the calm lapse and is never written as seat.json; one still running is"],
   ["dlt2", "certEarly", "review 15b.2: a certificate issued past now and the five minutes reads as the calm lapse and stands nowhere: no door asked, offered or knocked, no seat.json; one issued inside the five minutes stands"],
@@ -7155,8 +7165,8 @@ if (!PLANTS_OFF) {
   await plant("dsp11", ["if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt(\"store/grant\"), storeServiceAt(\"store/end\"), storeServiceAt(\"ask\")].indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes signin/desk, signout/desk, store/grant, store/end and ask only\"); /* plant:service-host */", ""], "serviceDoor");
   await plant("dsp27", ["if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt(\"store/grant\"), storeServiceAt(\"store/end\"), storeServiceAt(\"ask\")].indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes signin/desk, signout/desk, store/grant, store/end and ask only\"); /* plant:service-host */", ""], "signoutDoor");
   await plant("dsp28", ["const SIGNOUT_DESK_LINE = \"etiuda-licence-signout-desk\"; /* plant:signout-line */", "const SIGNOUT_DESK_LINE = \"etiuda-licence-signin-desk\";"], "signoutBody");
-  await plant("dsp12", ["&& String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && SIGNIN_CODE.test(String(c.code)) /* plant:cert-desk */",
-    "&& /^[0-9a-f]{64}$/.test(String(c.person)) && SIGNIN_CODE.test(String(c.code))"], "answers");
+  await plant("dsp12", ["&& String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && /^[0-9a-f]{64}$/.test(String(c.mark)) && !has(\"code\") /* plant:cert-desk */",
+    "&& /^[0-9a-f]{64}$/.test(String(c.person)) && /^[0-9a-f]{64}$/.test(String(c.mark)) && !has(\"code\")"], "answers");
   await plant("dsp13", ["    refresh: freed ? \"\" : held.refresh }, aside, ans.managed === true ? { managed: true, cause: ans.cause || \"\" } : {}); /* plant:settle-freed */",
     "    refresh: held.refresh }, aside, ans.managed === true ? { managed: true, cause: ans.cause || \"\" } : {});"], "settle");
   await plant("dsp15", ["return !!held && !!held.cert && now >= held.cert.until; /* plant:lapse-until */", "return !!held && !!held.cert && now >= held.cert.until + 86400000;"], "lapse");
@@ -7486,7 +7496,6 @@ if (!PLANTS_OFF) {
   await plantWire("dlp1b", ["  signinStore = signinFileHeld(signinStore, text, me ? me.key : \"\"); /* plant:file-held */\n", ""], "fileMark");
   await plantWire("dlp1c", ["signinFileMarkText(signinFileText(signinState()), signinSign)", "signinFileText(signinState())"], "fileMark");
   await plant("dlp4", ["marked = !!d && /^[0-9a-f]{64}$/.test(String(deskKey || \"\")) && signinVerified(String(deskKey), signinMarkBytes(h, store.revoked), d.mark); /* plant:file-mark */", "marked = true;"], "fileOtherPerson");
-  await plant("dlp6", ["  if (signedIn && held.cert && typeof held.cert.code === \"string\") code = held.cert.code; /* plant:view-cert-code */\n", ""], "viewCertCodeWire");
   await plantWire("dlp7", ["within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */", "within = true;"], "fileMax");
   await plant("dlp5", ["mine = !h.cert || signinCertOk(h.cert, String(deskKey || \"\")); /* plant:file-desk-key */", "mine = true;"], "fileDeskKey");
   await plantWire("dlp3", ["  if (Date.now() >= cert.until) return false; /* plant:flush-ended */\n", ""], "certEndedFlush");

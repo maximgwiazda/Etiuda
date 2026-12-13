@@ -1,6 +1,7 @@
 /* The shell's own smoke: the PACKAGED app, driven and read back.
  *
  *   ETIUDA_FIXTURES=<folder> node tests/shell-smoke.js
+ *   node tests/shell-smoke.js   with the variable unset: the invented catalog in tests/fixtures/invented
  *   ETIUDA_FIXTURES=<folder> node tests/shell-smoke.js --keep    leave the lab standing
  *   ETIUDA_SHELL_APP=<win-unpacked> ...                          reuse a build instead of making one
  *
@@ -515,7 +516,7 @@ const PLANT_HASH = "sha256-" + crypto.createHash("sha256").update(PLANT, "utf8")
 
 /* ---- the run ------------------------------------------------------------------------------- */
 
-const FIXES = E.fixtures("catalogEc", "sampleEc");
+const FIXES = E.fixtures("catalogEc", "sampleEc", "earlierSample");
 const FIX = FIXES.catalogEc, SAMPLE = FIXES.sampleEc;
 const cardsOf = f => {
   const doc = JSON.parse(fs.readFileSync(f, "utf8"));
@@ -1429,7 +1430,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      which the fixtures folder keeps as its sample-catalog.ec, put into Documents/Etiuda under the
      sample's name is the copy in use, listed once as the folder's. The file is hashed first, so a
      fixture that has moved on refuses rather than passing. */
-  const SEEDED_FIX = path.join(process.env.ETIUDA_FIXTURES || "", "sample-catalog.ec");
+  const SEEDED_FIX = FIXES.earlierSample;
   const seededSha = crypto.createHash("sha256").update(fs.readFileSync(SEEDED_FIX)).digest("hex");
   if (seededSha.slice(0, 16) !== "2fa81658b7ad2b4c") throw new Error("2k4b wants the 09-17 sample as " + SEEDED_FIX + " and found sha256 " + seededSha.slice(0, 16));
   fs.copyFileSync(SEEDED_FIX, ownCopy);
@@ -2340,7 +2341,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     const lib = () => document.querySelector('#screenHost details.manage-sec[data-mg="data"]');
     const before = !!lib();
     const add = document.getElementById("mgAddIntent");
-    if (!add) return { step: "no New intent button" };
+    if (!add) return { step: "no New scenario button" };
     add.click(); await wait(1000);
     const during = !!lib(), editor = !!document.getElementById("ieCancel");
     if (editor) document.getElementById("ieCancel").click();

@@ -32,7 +32,18 @@ const FIXTURE_FILE = { /* The catalog a page boots with, which seedCatalog hands
                           shape every reader takes. catalogEc is the same file under the shell's key. */
                        catalogV2: "etiuda-catalog.ec",
                        catalogEc: "etiuda-catalog.ec",
+                       /* An earlier edition of the shipped sample, which shell-smoke puts into Documents under
+                          the sample's name. */
+                       earlierSample: "sample-catalog.ec",
                        searchEval: "search-eval.js" };
+/* WHAT A KEY READS WHEN ETIUDA_FIXTURES IS NOT SET: an invented catalog the tree holds, made by
+   tools/ci-catalog.mjs from the shipped sample and nothing else, so it is nobody's. A folder the
+   variable names always wins, and is still held to the checks in fixtures(). The earlier sample
+   is the tree's own, read from its history, and its bytes are hashed by the leg that uses it. */
+const INVENTED_DIR = "tests/fixtures/invented";
+const INVENTED_FILE = { catalogV2: INVENTED_DIR + "/etiuda-catalog.ec",
+                        catalogEc: INVENTED_DIR + "/etiuda-catalog.ec",
+                        earlierSample: INVENTED_DIR + "/sample-catalog.ec" };
 /* THE SAMPLE IS READ FROM THE TREE, NOT FROM THE FIXTURES FOLDER (2026-09-25). The fixtures
    folder is for content this public tree may not hold; the sample is not such content, it ships
    from this tree, and a copy of it kept in one folder shared by every branch goes stale the
@@ -1270,6 +1281,16 @@ function fixtures(...keys) {
   const folderKeys = keys.filter(k => !TREE_FILE[k]);
   if (!folderKeys.length) return out;
   const dir = fixturesDir();
+  if (!dir && folderKeys.every(k => INVENTED_FILE[k])) {
+    for (const k of folderKeys) {
+      const p = path.join(ROOT, INVENTED_FILE[k]);
+      if (!fs.existsSync(p))
+        refuse("the tree has no " + INVENTED_FILE[k], "looked for " + p,
+               "regenerate it: node tools/ci-catalog.mjs --root <tree> --out <folder outside it>, then copy the two files in.");
+      out[k] = p;
+    }
+    return out;
+  }
   if (!dir)
     refuse("ETIUDA_FIXTURES is not set, and this run needs " + folderKeys.join(", "),
            "point it at a folder OUTSIDE this repository holding: " + folderKeys.map(k => FIXTURE_FILE[k]).join(", "),
@@ -1834,7 +1855,7 @@ async function connectShell(opts) {
   shellDidNotStart(shellStartWhy({ child: child, port: port, said: o.said, waitMs: waitMs }));
 }
 
-module.exports = { shellAppFiles, copyShellApp, envWithoutWindowWord, NO_VERDICT, exitOf, ROOT, ENGINE_PATH, FIXTURE_FILE, TREE_FILE, SIBLING_AS, SRC_DIR, APP_ANCHOR,
+module.exports = { INVENTED_FILE, shellAppFiles, copyShellApp, envWithoutWindowWord, NO_VERDICT, exitOf, ROOT, ENGINE_PATH, FIXTURE_FILE, TREE_FILE, SIBLING_AS, SRC_DIR, APP_ANCHOR,
                    shellDidNotStart, shellStartFailed, shellStartWhy, connectShell,
                    CATALOG_FOLDER_KEY, pinCatalogFolder, OFFSCREEN_KEY, offscreenEnv,
                    REAL_USER_DATA, REAL_DOCUMENTS, underOrEqual, userDataDirOf,

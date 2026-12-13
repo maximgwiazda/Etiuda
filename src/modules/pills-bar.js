@@ -97,7 +97,7 @@ function drawPillsCore(){
       /* Green describes what the category HOLDS - a card linked to the chosen intent. Blue
          describes the category itself. */
       tip+=" · "+t("hold Ctrl to edit it");
-      if(extra.indexOf("hint2")>-1) tip+=" · "+t("Green ring: holds a card linked to the chosen intent");
+      if(extra.indexOf("hint2")>-1) tip+=" · "+t("Green ring: holds a reply linked to the chosen scenario");
       else if(extra.indexOf("hint")>-1) tip+=" · "+t("Blue ring: a supporting category");
       b.title=tip;
     }
@@ -170,7 +170,7 @@ function editionPill(n){
   b.className="pill pill-ed"+(editionView?" on":"");
   b.innerHTML='<span class="pill-lab" data-i18n-skip>'+esc(ed.r!=null ? t("Changes in rev {R}").split("{R}").join(String(ed.r)) : t("Changes in {E}").split("{E}").join(String(ed.e||"")))+'</span> <b>'+n+'</b>';
   // The label is the rev alone; the title, the label read aloud and the words said carry the dated edition too.
-  const tip=editionSaid(ed,t("Only the cards rev {R} changed or added"),t("Only the cards changed or added in revision {E}"));
+  const tip=editionSaid(ed,t("Only the replies rev {R} changed or added"),t("Only the replies changed or added in revision {E}"));
   b.title=tip;
   b.setAttribute("aria-label",tip);
   b.setAttribute("role","button");
@@ -189,7 +189,7 @@ function editionPill(n){
     hooks.railEchoRedraw(railBefore, relBefore);
     scrollRailTop();
     scheduleTabSave();
-    if(press) editionSay(editionSaid(ed,t("Cards rev {R} changed or added: {N}."),t("Cards changed or added in revision {E}: {N}."))
+    if(press) editionSay(editionSaid(ed,t("Replies rev {R} changed or added: {N}."),t("Replies changed or added in revision {E}: {N}."))
       .split("{N}").join(String(editionMarkedCount())));
   };
   return b;

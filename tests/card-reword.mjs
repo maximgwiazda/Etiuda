@@ -60,29 +60,29 @@ function pageFile(text, name) {
 const URL0 = pageFile(ENGINE, "etiuda.html");
 const HOST = "ai.mirabelka.example";
 /* The copywriter's lines, section 3 of her file, character for character, {ADDRESS} filled with HOST. */
-const TAIL = { en: "The card is as it was.", pl: "Karta pozostała bez zmian." };
+const TAIL = { en: "The reply is as it was.", pl: "Ta odpowiedź pozostała bez zmian." };
 const WORDS = {
   en: { wait: "Waiting for the service at " + HOST + "…", late: "The service at " + HOST + " did not answer in time. " + TAIL.en,
     busy: "The service at " + HOST + " is busy; a later try may go through. " + TAIL.en, none: "No result came back from " + HOST + ". " + TAIL.en,
-    refused: "The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them.",
+    refused: "The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them.",
     paused: "The service at " + HOST + " failed three times in a row, so Etiuda waits before asking it again; nothing was sent. " + TAIL.en,
     toolong: "These words are over 4000 characters, more than can be sent, so nothing was sent. " + TAIL.en,
     switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.",
     model: "The organisation's model is no longer set, so nothing was sent. " + TAIL.en,
     unavail: "Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.",
-    empty: "The result came back empty, so it is not shown. The card is as it was; another try may do better.",
+    empty: "The result came back empty, so it is not shown. The reply is as it was; another try may do better.",
     nowords: "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better." },
-  pl: { wait: "Oczekiwanie na usługę pod adresem " + HOST + "…", late: "Usługa pod adresem " + HOST + " nie odpowiedziała na czas. " + TAIL.pl,
+  pl: { wait: "Oczekiwanie na usługę pod adresem " + HOST + "…", late: "Usługa pod adresem " + HOST + " nie przysłała wyniku na czas. " + TAIL.pl,
     busy: "Usługa pod adresem " + HOST + " jest zajęta; późniejsza próba może się udać. " + TAIL.pl,
     none: "Z adresu " + HOST + " nie nadszedł wynik. " + TAIL.pl,
-    refused: "W wyniku zabrakło nazwy, którą karta wypełnia, albo jednego z jej kroków, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może je zachować.",
+    refused: "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować.",
     paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
     toolong: "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. " + TAIL.pl,
-    switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
+    switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Ta odpowiedź pozostała bez zmian.",
     model: "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. " + TAIL.pl,
-    unavail: "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
-    empty: "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-    nowords: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Odpowiedź pozostała bez zmian; kolejna próba może się udać." } };
+    unavail: "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Ta odpowiedź pozostała bez zmian.",
+    empty: "Wynik nadszedł pusty, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać.",
+    nowords: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać." } };
 const NAME = "Wiktoria Planted";
 const MARK = "Zephyrquill";
 const PLAIN = "c-orders-thank-you-for-a-first-order", PLAIN2 = "c-damaged-a-new-one-on-its-way", STEPS = "c-returns-packing-the-piece", ALTS = "c-availability-when-it-will-arrive";
@@ -547,7 +547,7 @@ try {
     ["stored", "REWORDED.set(id, Object.assign({}, r, { n: ++rewordN }));", "REWORDED.set(id, Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
-    ["words", "No result came back from {ADDRESS}. The card is as it was.", "No answer from {ADDRESS}. The card is as it was."],
+    ["words", "No result came back from {ADDRESS}. The reply is as it was.", "No answer from {ADDRESS}. The card is as it was."],
     ["chipline", "t(\"Paraphrased: {ACT}\")", "t(\"Reworded: {ACT}\")"],
     ["natural", "[\"natural\", \"More natural\"], ", ""],
     ["compass", "[\"compassionate\", \"More compassionate\"], ", ""],

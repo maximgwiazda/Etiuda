@@ -131,7 +131,7 @@ const ROWS_OF = async (d, strip) => {
   });
   check(seen.cards > 0 && seen.host && seen.backdrop && seen.docked && seen.carriers === 1 && !seen.scrolls,
     "9df2 the desk is read as a person has it: " + seen.cards + " cards, the host's own window (e-host " + seen.host
-    + ", e-backdrop " + seen.backdrop + "), the intent panel docked " + seen.docked + ", " + seen.w + "x" + seen.h
+    + ", e-backdrop " + seen.backdrop + "), the scenario panel docked " + seen.docked + ", " + seen.w + "x" + seen.h
     + " at ratio " + seen.dpr + "; the field is carried by " + seen.carriers + " element(s) of the dot layer, the scroller"
     + " and main, and " + (seen.scrolls ? "one of them is part of what scrolls" : "none of them is part of what scrolls"));
 
@@ -239,7 +239,7 @@ const ROWS_OF = async (d, strip) => {
   check(states.length === 4 && states.every(s => s.small.length === 0 && s.holds.every(n => BAND.indexOf(n) > -1)
       && s.holds.indexOf("leftBand") > -1 && s.holds.indexOf("rightBand") > -1),
     "9df5 the field reaches 12 px past the cards on the left and on the right and no further: dots in both bands,"
-    + " none beyond them to the window's edge, above the list, beside a docked intent panel, in the scrollbar's lane or"
+    + " none beyond them to the window's edge, above the list, beside a docked scenario panel, in the scrollbar's lane or"
     + " at the window's bottom edge: " + said);
   check(states.length === 4 && states.every(s => s.holds.indexOf("inside") > -1),
     "9df6 CONTROL: a 48x48 patch inside the cards' column holds dots in all four states, so check 5 read strips with a leg that can see one");

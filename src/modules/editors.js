@@ -77,8 +77,8 @@ function openCategoryEditor(k,fromPill){
          languages. Zero-height anchor, so nothing below it moves. */
       '<div class="ce-topright"><button type="button" class="mg-role'+(always?" on":"")+'" id="ceAlways" aria-pressed="'+(always?"true":"false")+'"'+
         ' title="'+esc(t(always
-          ? "Supporting category, relevant regardless of the intent"
-          : "Make this a supporting category, relevant regardless of the intent"))+'"'+
+          ? "Supporting category, relevant regardless of the scenario"
+          : "Make this a supporting category, relevant regardless of the scenario"))+'"'+
         ' aria-label="'+esc(t("Supporting category"))+'">'+ICON_ROLE_ALWAYS+'</button></div>'+
       '<div class="ce-preview" id="cePrev"></div>'+
       /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the
@@ -104,7 +104,7 @@ function openCategoryEditor(k,fromPill){
            why this one is off - so the span behind it carries the same words and is never
            disabled. */
         const why=t(canDelete ? "Delete this category. It is empty, so nothing is lost."
-                              : "Move or delete the cards in this category first");
+                              : "Move or delete the replies in this category first");
         /* Delete, not "Delete category": the heading already names what is being edited, and
            the other two editors say the bare verb. */
         return '<div class="mf-left">'+
@@ -174,8 +174,8 @@ function openCategoryEditor(k,fromPill){
     b.classList.toggle("on",always);
     b.setAttribute("aria-pressed",always?"true":"false");
     b.title=t(always
-      ? "Supporting category, relevant regardless of the intent"
-      : "Make this a supporting category, relevant regardless of the intent");
+      ? "Supporting category, relevant regardless of the scenario"
+      : "Make this a supporting category, relevant regardless of the scenario");
   };
   $("#ceCancel").onclick=leave;
   const del=$("#ceDelete");
@@ -238,12 +238,11 @@ function openCategoryEditor(k,fromPill){
   }
 }
 /* The example belongs in the PLACEHOLDER, not the label: it differs per language, and a shared
-   label cannot say two things. The Polish pair names its CASE beside the example - the clause
-   is substituted after z/ze and has to be written in the instrumental, which is the one
-   mistake this tab invites. English has no case to name. */
+   label cannot say two things. The label names the case; the bracketed words show where each
+   form stands, which is the English reader's only cue. */
 const IE_HINT={
-  clause:{en:"e.g. changing your flight", pl:"np. zmianą lotu (narzędnik po z/ze)"},
-  topic: {en:"e.g. flight change",        pl:"np. zmiana lotu (mianownik)"},
+  clause:{en:"e.g. (help with) booking a seat", pl:"np. (pomoc z) rezerwacją miejsca"},
+  topic: {en:"e.g. seat booking",               pl:"np. rezerwacja miejsca"},
   cmt:   {en:"e.g. flight changed",       pl:"np. zmieniono lot"}
 };
 function iePane(l,i,v,showComments){
@@ -254,9 +253,9 @@ function iePane(l,i,v,showComments){
      dialog's own heading - so it is what you came to write. The clause is the sentence a card
      substitutes, which is a second thing about an intent rather than the first. */
   return langPane(l,i,
-    '<div class="mf"><label>'+esc(t("Name"))+'</label>'
+    '<div class="mf"><label>'+esc(t("Nominative"))+'</label>'
       +'<input id="'+id("topic")+'" value="'+val("topic")+'" autocomplete="off" placeholder="'+ph("topic")+'"></div>'
-    +'<div class="mf"><label>'+esc(t("Clause"))+'</label>'
+    +'<div class="mf"><label>'+esc(t("Instrumental"))+'</label>'
       +'<input id="'+id("clause")+'" value="'+val("clause")+'" autocomplete="off" placeholder="'+ph("clause")+'"></div>'
     +(showComments
       ? '<div class="mf"><label>Comment action</label>'
@@ -283,7 +282,7 @@ function openIntentEditor(idx, fromManage){
   if(!isNew){
     /* Number.isInteger first: every comparison against NaN is false, so a non-numeric
        argument walked through a bare range check and opened an editor full of undefined. */
-    if(!Number.isInteger(i)||i<0||i>=intentCount()){ toast("Intent not found"); return; }
+    if(!Number.isInteger(i)||i<0||i>=intentCount()){ toast("Scenario not found"); return; }
     intentStoreKeys().forEach(k=>{ val[k]=SW_STORE[k][i]||""; });
   }
   /* Show the comment fields only when something can consume them - or when this intent already
@@ -296,7 +295,7 @@ function openIntentEditor(idx, fromManage){
   const showComments=commentTokensInUse()||!!val.cmt||!(cards||[]).length;
   openDialog({
     back: fromManage?()=>doneIntentEditor():null,
-    title: isNew?"New intent":"Edit intent",
+    title: isNew?"New scenario":"Edit scenario",
     place: "intent",
     entry: id,
     again: ()=>openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage),
@@ -327,17 +326,17 @@ function openIntentEditor(idx, fromManage){
          itself rather than a rule being enforced. */
       '<span class="mf-left">'+
         (isNew ? "" : '<button type="button" class="btn danger mf-del" id="ieDelete" '+
-          'title="Delete this intent">Delete</button>')+
+          'title="Delete this scenario">Delete</button>')+
         '<button type="button" class="btn mf-reset" id="ieReset">Reset</button>'+
       '</span>'+
       '<button type="button" class="btn" id="ieCancel" title="Close without saving any change">Cancel</button>'+
-      '<button type="button" class="btn primary" id="ieSave" title="Save this intent on this computer">Save</button>'
+      '<button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">Save</button>'
   });
   $("#ieCancel").onclick=doneIntentEditor;
   if($("#ieReset")) $("#ieReset").onclick=()=>{
     delete pack.intentOverrides[id];
     savePack(); refreshAfterIntents(); doneIntentEditor();
-    toast("Intent restored to original");
+    toast("Scenario restored to original");
   };
   if($("#ieDelete")) $("#ieDelete").onclick=()=>{
     /* removeIntent() owns the Undo, the built-in / custom split and the clean-up of every
@@ -371,7 +370,7 @@ function openIntentEditor(idx, fromManage){
       pack.intentCustom.push(Object.assign({id:newId},next));
     } else if(isCustom){
       const ix=(pack.intentCustom||[]).findIndex(x=>x.id===id);
-      if(ix<0){ toast("Intent not found"); return; }
+      if(ix<0){ toast("Scenario not found"); return; }
       pack.intentCustom[ix]=Object.assign({id:id},next);
     } else {
       /* Only what differs from the catalog's own wording is kept, so a field left as the catalog has it takes the next
@@ -382,7 +381,7 @@ function openIntentEditor(idx, fromManage){
       else delete pack.intentOverrides[id];
     }
     savePack(); refreshAfterIntents();
-    toast(isNew?"Intent added":"Intent saved");
+    toast(isNew?"Scenario added":"Scenario saved");
     /* As in the card editor: Save keeps the screen, and a new intent is re-opened on the
        index it landed at so a second Save edits it rather than adding another. */
     if(isNew){

@@ -614,8 +614,8 @@ try {
     has: () => true,
     get: (o, k) => (k === Symbol.unscopables ? undefined : (k in own ? own[k] : (k in globalThis ? globalThis[k] : (() => { throw new ReferenceError(String(k) + " is not defined"); })()))),
   });
-  const SHARE_EN = "This catalog is private, so this card stays on this desk.";
-  const SHARE_PL = "Ten katalog jest prywatny, więc ta karta zostaje na tym stanowisku.";
+  const SHARE_EN = "This catalog is private, so this reply stays on this desk.";
+  const SHARE_PL = "Ten katalog jest prywatny, więc ta odpowiedź zostaje na tym stanowisku.";
   const runSharePage = src => {
     /* currentCatalog builds an export, which mints a new id each call as the page's does; the catalog in use is storedCatalog's. */
     let minted = 0;

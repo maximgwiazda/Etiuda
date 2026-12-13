@@ -31,7 +31,7 @@
  *
  * TWO RULES THE ENGINE KEEPS, and this depends on:
  *   - a key never carries a leading or trailing space; the space lives in the concatenation
- *   - a sentence the app BUILDS takes a placeholder key ("{N} cards shown again"), never a
+ *   - a sentence the app BUILDS takes a placeholder key ("{N} replies shown again"), never a
  *     fragment. Fragments cannot be reordered, and every other language reorders.
  *
  *   node i18n-scan.js            coverage for every language in UI_STRINGS

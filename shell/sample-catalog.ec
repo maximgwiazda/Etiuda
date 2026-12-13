@@ -1751,8 +1751,8 @@
     "pl": "Na koniec krótkie podsumowanie, {NAME_VOCATIVE}: {ACTION}. Gdyby coś potoczyło się inaczej, niż tu opisano, wystarczy napisać, a od razu się tym zajmiemy."
    },
    "note": {
-    "en": "Choose the intents first; with none chosen, the summary says no action was taken.",
-    "pl": "Najpierw wybieramy intencje; bez nich podsumowanie mówi, że nic nie zrobiono."
+    "en": "Choose the scenarios first; with none chosen, the summary says no action was taken.",
+    "pl": "Najpierw wybieramy sytuacje; bez nich podsumowanie mówi, że nic nie zrobiono."
    },
    "k": "podsumowanie summary zrobione done działania actions",
    "bodyShape": "plain"
@@ -2935,8 +2935,8 @@
     "pl": "Przykro mi, {NAME_VOCATIVE}: kubek bez ucha to smutny widok. Jeśli przyszedł w takim stanie, wystarczą dwa zdjęcia, kubka i kartonu, a nowy wyjedzie z pracowni jutro, bez odsyłania czegokolwiek. Jeśli ucho odpadło później, w trakcie używania, wystarczy opisać, co się stało, a zajmiemy się tym jak reklamacją."
    },
    "note": {
-    "en": "If it came off in use rather than on the way, the complaint cards on the faults shelf take over.",
-    "pl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą karty z półki Reklamacje."
+    "en": "If it came off in use rather than on the way, the complaint replies on the faults shelf take over.",
+    "pl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą odpowiedzi z półki Reklamacje."
    },
    "k": "ucho handle kubek mug odpadło came off zdjęcia photos",
    "bodyShape": "plain"
@@ -4312,7 +4312,7 @@
    },
    "note": {
     "en": "For keeping crazing away. Where the customer already sees lines, the photo request here is the first step of a complaint.",
-    "pl": "Na zapobieganie spękaniom. Gdy spękania już są, prośba o zdjęcie z tej karty to pierwszy krok reklamacji."
+    "pl": "Na zapobieganie spękaniom. Gdy spękania już są, prośba o zdjęcie z tej odpowiedzi to pierwszy krok reklamacji."
    },
    "k": "spękania crazing siateczka lines wrzątek boiling temperatura heat pęknięcia",
    "bodyShape": "plain"

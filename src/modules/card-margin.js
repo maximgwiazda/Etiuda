@@ -139,7 +139,7 @@ function marginHeading(f,known){
   return t("{TOKEN} goes out exactly as typed").replace("{TOKEN}",()=>f.raw);
 }
 function marginLine(f){
-  if(f.kind==="lang") return t("Copied in that language, the card goes out as it was before this edit.");
+  if(f.kind==="lang") return t("Copied in that language, the reply goes out as it was before this edit.");
   if(f.sug) return t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.")
     .replace("{TOKEN}",()=>f.raw);
   return t("This catalog fills no variable by that name.");

@@ -303,8 +303,8 @@ function syncRailLayout(){
     /* When neither applies the zone is hidden anyway, but the title still has to be true for the
        moment between states - and "Hold Ctrl" is a lie once the panel is locked away. */
     hit.title=t(autoHide
-      ? "Hover here or hold Ctrl to show the intent panel"
-      : "Hold Ctrl to show intents");
+      ? "Hover here or hold Ctrl to show the scenario panel"
+      : "Hold Ctrl to show scenarios");
   }
   scheduleRailGeometry();
   syncRailPinBtn();
@@ -367,7 +367,7 @@ function buildRailResizer(){
     lsDel("eRailW");
     applyDefaultRailWidth();
     syncRailLayout();
-    toast("Intent panel width reset");
+    toast("Scenario panel width reset");
   });
   syncRailResizeUI();
 }
@@ -506,7 +506,7 @@ function toggleRail(){
   hooks.render();
   syncLayoutPrefs();
   schedulePillsCollapse();
-  toast(railWanted() ? "Intent panel shown" : "Intent panel hidden");
+  toast(railWanted() ? "Scenario panel shown" : "Scenario panel hidden");
 }
 function toggleRailLock(){
   lsSet("eRailLock", railLocked() ? "0" : "1");
@@ -520,10 +520,10 @@ function toggleRailLock(){
   /* The hidden case needs the way back in the message itself: the control that undoes it lives in
      the panel, and the panel is what just went away. */
   toast(railLocked()
-    ? (railWanted() ? "Intent panel locked - open, and fixed width"
-                    : "Intent panel locked off - hold Ctrl to show it")
-    : (railWanted() ? "Intent panel unlocked - may auto-hide, width draggable"
-                    : "Intent panel unlocked - hover the left edge to show it"));
+    ? (railWanted() ? "Scenario panel locked - open, and fixed width"
+                    : "Scenario panel locked off - hold Ctrl to show it")
+    : (railWanted() ? "Scenario panel unlocked - may auto-hide, width draggable"
+                    : "Scenario panel unlocked - hover the left edge to show it"));
 }
 function syncRailPinBtn(){
   const btn=$("#railPinBtn");
@@ -541,7 +541,7 @@ function syncRailPinBtn(){
               : "Unlock - allow auto-hide on narrow windows, and allow the width to be dragged")
     : (hidden ? "Lock - stop the panel appearing on hover (Ctrl still shows it)"
               : "Lock - keep the panel docked on narrow windows, and fix its width"));
-  btn.setAttribute("aria-label", t(on ? "Unlock the intent panel" : "Lock the intent panel open and fix its width"));
+  btn.setAttribute("aria-label", t(on ? "Unlock the scenario panel" : "Lock the scenario panel open and fix its width"));
   /* Redrawn rather than restyled: the icon IS the state. The markup ships the open cut so
      the first paint is right before this runs. */
   btn.innerHTML = on ? ICON_LOCK : ICON_LOCK_OPEN;

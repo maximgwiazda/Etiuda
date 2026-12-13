@@ -4,7 +4,7 @@
  *
  * Proposal A's desk, and nothing of the Lanes or of Studio: the dot field, an empty fill as a
  * chip, and a light card's hairline and lift. The category pills stay fully round. Dark cards, the ink
- * of the field, the intent panel's lift and the add pill's disc are held where they were.
+ * of the field, the scenario panel's lift and the add pill's disc are held where they were.
  *
  * THE CONTROLS run on a synthetic sheet before the real one is read. Each plants one previous
  * value back and must be found; a control that finds nothing has no say about the sheet.
@@ -72,7 +72,7 @@ function findings(css) {
   for (const sel of [":root", ":root[data-theme=light]"]) {
     need(sel, "--card-border", "var(--line)", "light card edge");
     need(sel, "--card-shadow", NEAR, "light card lift");
-    need(sel, "--card-lift", LIFT, "intent panel lift");
+    need(sel, "--card-lift", LIFT, "scenario panel lift");
     need(sel, "--dots-ink", INK_LIGHT, "dot field ink");
   }
   for (const sel of [":root:not([data-theme=light])", ":root[data-theme=dark]"]) {
@@ -84,7 +84,7 @@ function findings(css) {
   need(".txt", "border", "1px solid var(--card-border,var(--line))", "card edge");
   need(".txt", "box-shadow", "var(--card-shadow,none)", "card lift");
   need(".txt::before", "width", "3px", "category spine");
-  need("#intentRail", "box-shadow", "var(--bevel),var(--card-lift)", "intent panel");
+  need("#intentRail", "box-shadow", "var(--bevel),var(--card-lift)", "scenario panel");
   need(":root:not([data-theme=light]) .txt", "--card-shadow", "0 0 #0000", "dark card");
   return bad;
 }

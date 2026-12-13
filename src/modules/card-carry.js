@@ -323,8 +323,8 @@ function tellCarried(){
   }catch(e){}
   if(!kept && !stars) return;
   const say=[];
-  if(kept) say.push(catalogCountsLine("Edited cards this catalog does not have are kept as your own: {CARDS}.",kept,0,0,0));
-  if(stars) say.push(catalogCountsLine("Starred cards this catalog does not have are off your list: {CARDS}.",stars,0,0,0));
+  if(kept) say.push(catalogCountsLine("Edited replies this catalog does not have are kept as your own: {CARDS}.",kept,0,0,0));
+  if(stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.",stars,0,0,0));
   // After any toast already up: the boot's other carries speak at the same moment.
   const speak=()=>{
     const el=document.getElementById("toast");

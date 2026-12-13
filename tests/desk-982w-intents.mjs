@@ -6,12 +6,12 @@
  * What the eye or the hand finds:
  *   i1 at window widths 546, 700, 900, 1280, 2000 and 2560: no horizontal scrollbar, buttons end inside box
  *   i2 at 1280 and 2000: chips texts are titles of linked cards, as many as number says, ends inside row, first chip starts at same x within 1 px
- *   i3 an intent with no linked card reads "no cards yet"
+ *   i3 an intent with no linked card reads "no replies yet"
  *   i4 clicking a chip opens that card's editor, showing that card
  *   i5 after the page scrolls by 600 px, the heading row's top is still at the top of the scrolling box, within 2 px
  *   i6 between 420 and 520 px no chip shown and row is one line; under 420 px buttons stand on second line at right, name takes row width and wraps whole
- *   i8 the number's hover reads "Linked cards: {N}" with its own number
- *   i9 the lede reads "Cards linked to every intent: {N}." with N the sample's cards marked allIntents; with those
+ *   i8 the number's hover reads "Linked replies: {N}" with its own number
+ *   i9 the lede reads "Replies linked to every scenario: {N}." with N the sample's cards marked allIntents; with those
  *      cards put away, the sentence is gone
  *   i10 in an 860 px box, a chevron outside the chips stands on exactly the rows whose chips overflow; pressing one
  *      wraps that row's chips whole inside it, every chip pressable, the mark, name and number centred on the first chip
@@ -207,7 +207,7 @@ try {
   }
   check(i2Ok, "i2 chips texts are titles of linked cards, as many as number says, ends inside row, first chip starts at same x within 1 px", i2Detail);
 
-  /* --- i3: an intent with no linked card reads 'no cards yet' --- */
+  /* --- i3: an intent with no linked card reads 'no replies yet' --- */
   const i3Res = await page.evaluate(async () => {
     // Check existing rows for a zero-count intent
     let zeroRow = [...document.querySelectorAll(".mg-intents .manage-row.mg-int")].find(r => {
@@ -249,10 +249,10 @@ try {
 
     if (!zeroRow) return { ok: false, reason: "no zero-card intent row found" };
     const text = zeroRow.textContent || "";
-    const hasPhrase = /no cards yet|jeszcze bez kart/.test(text);
+    const hasPhrase = /no replies yet|jeszcze bez odpowiedzi/.test(text);
     return { ok: hasPhrase, text, hasPhrase };
   });
-  check(i3Res && i3Res.ok, "i3 an intent with no linked card reads 'no cards yet'", i3Res);
+  check(i3Res && i3Res.ok, "i3 an intent with no linked card reads 'no replies yet'", i3Res);
 
   /* --- i4: clicking a chip opens that card's editor, showing that card --- */
   const i4Res = await page.evaluate(async () => {
@@ -368,7 +368,7 @@ try {
     const buttonsBelow = ar.top >= nr.bottom - 4;
     const buttonsAtRight = Math.abs(ar.right - rr.right) <= 10;
     const nameTakesWidth = nr.width >= rr.width - 70; // accommodates mark, count, gaps and padding
-    // and every intent's name wraps whole there, never cut
+    // and every scenario's name wraps whole there, never cut
     const cutNames = [...document.querySelectorAll(".mg-intents .manage-row.mg-int .mg-int-t")]
       .filter(el => el.offsetParent && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent.trim()).slice(0, 3);
 
@@ -394,7 +394,7 @@ try {
     { i6MidRes, i6NarrowRes });
 
 
-  /* --- i8: the number's hover reads 'Linked cards: {N}' with its own number --- */
+  /* --- i8: the number's hover reads 'Linked replies: {N}' with its own number --- */
   const i8Res = await page.evaluate(() => {
     const rows = [...document.querySelectorAll(".mg-intents .manage-row.mg-int")];
     if (!rows.length) return { ok: false, reason: "no rows" };
@@ -406,8 +406,8 @@ try {
       const count = numEl.textContent.trim();
       const title = numEl.getAttribute("title") || "";
       checked++;
-      const expectedEn = `Linked cards: ${count}`;
-      const expectedPl = `Powiązane karty: ${count}`;
+      const expectedEn = `Linked replies: ${count}`;
+      const expectedPl = `Powiązane odpowiedzi: ${count}`;
       if (title !== expectedEn && title !== expectedPl) {
         bad.push({ count, title, expected: expectedEn });
       }
@@ -418,7 +418,7 @@ try {
       bad: bad.slice(0, 3),
     };
   });
-  check(i8Res && i8Res.ok, "i8 the number's hover reads 'Linked cards: {N}' with its own number", i8Res);
+  check(i8Res && i8Res.ok, "i8 the number's hover reads 'Linked replies: {N}' with its own number", i8Res);
 
   /* --- i10: the chevron, in a box narrow enough that a row of two or more chips overflows --- */
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
@@ -725,9 +725,9 @@ try {
     return n;
   }, everyIds);
   const ledeOff = await ledeText();
-  const wantOn = "Cards linked to every intent: " + everyIds.length + ".";
-  check(everyIds.length > 0 && !!ledeOn && ledeOn.includes(wantOn) && hid === everyIds.length && !!ledeOff && !/every intent/.test(ledeOff),
-    "i9 the lede reads 'Cards linked to every intent: {N}.' with the catalog's own count, and drops it when those cards are put away",
+  const wantOn = "Replies linked to every scenario: " + everyIds.length + ".";
+  check(everyIds.length > 0 && !!ledeOn && ledeOn.includes(wantOn) && hid === everyIds.length && !!ledeOff && !/every scenario/.test(ledeOff),
+    "i9 the lede reads 'Replies linked to every scenario: {N}.' with the catalog's own count, and drops it when those cards are put away",
     { everyIds: everyIds.length, ledeOn, hid, ledeOff });
 
   /* --- i11: a Library search for an intent's name shows the Intents section and that row (the filter once

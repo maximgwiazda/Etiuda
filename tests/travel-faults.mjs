@@ -58,7 +58,7 @@ const WORKER = await import(pathToFileURL(path.join(ROOT, "relay", "worker.mjs")
 const W = WORKER.routeWith(K.ROOTS, env => env.NOW());
 
 const DAY = 24 * 60 * 60 * 1000;
-const CODE = "ABCDEFGHJKMNPQRS", SEED = "5".repeat(64), TID = "aaaabbbb-0000-1111-2222-ccccddddeeee", SUB = "sub-of-the-person";
+const CODE = "ABCDEFGHJKMNPQRS", MARK = "6d".repeat(32), SEED = "5".repeat(64), TID = "aaaabbbb-0000-1111-2222-ccccddddeeee", SUB = "sub-of-the-person";
 const MS_CLIENT = "00001111-aaaa-2222-bbbb-333344445555";
 const STAGING = "https://etiuda.dev/licence-staging/v1/";
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
@@ -75,19 +75,19 @@ function seatCert(desk, now) {
   const via = { kind: "etiuda-delegation", format: 1, key: { id: "svc-test", pub: rawPub(LAB_SERVICE.publicKey) }, may: ["licence"], from: now - DAY, until: now + 100 * DAY,
     sig: { alg: "ed25519", keyId: "root-test", value: "" } };
   via.sig.value = signWith(LAB_ROOT.privateKey, Buffer.from("etiuda-delegation\n" + canon(Object.assign({}, via, { sig: { alg: "ed25519", keyId: "root-test" } })), "utf8"));
-  const c = { kind: "etiuda-seat-certificate", format: 1, licence: "1".repeat(32), desk, person: "2".repeat(64), code: CODE, issued: now, until: now + 20 * DAY, via,
+  const c = { kind: "etiuda-seat-certificate", format: 1, licence: "1".repeat(32), desk, person: "2".repeat(64), mark: "5e".repeat(32), issued: now, until: now + 20 * DAY, via,
     sig: { alg: "Ed25519", keyId: "svc-test", value: "" } };
-  c.sig.value = signWith(LAB_SERVICE.privateKey, Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId].join("\n"), "utf8"));
+  c.sig.value = signWith(LAB_SERVICE.privateKey, Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId].join("\n"), "utf8"));
   return c;
 }
 function storeGrantOf(lead, now) {
-  const g = { kind: "etiuda-store-grant", format: 1, lead, code: CODE, issued: now, until: now + 30 * DAY, paid: true,
+  const g = { kind: "etiuda-store-grant", format: 1, lead, mark: MARK, issued: now, until: now + 30 * DAY, paid: true,
     via: K.delegationFor(now, { fields: { may: ["licence", "relay-grant"] } }), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
   g.sig.value = signWith(K.DELEGATE.privateKey, C.grantBytes(g));
   return g;
 }
 function storeCertOf(desk, now) {
-  const c = { kind: "etiuda-store-certificate", format: 1, desk, code: CODE, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
+  const c = { kind: "etiuda-store-certificate", format: 1, desk, mark: MARK, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
     sig: { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" } };
   c.sig.value = signWith(K.DELEGATE.privateKey, C.storeCertBytes(c));
   return c;

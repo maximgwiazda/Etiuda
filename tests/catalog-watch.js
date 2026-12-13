@@ -1,6 +1,7 @@
 /* The catalog file, watched: spec 11.5, driven in the shell and read back off the screen.
  *
  *   ETIUDA_FIXTURES=<folder> node tests/catalog-watch.js
+ *   node tests/catalog-watch.js   with the variable unset: the invented catalog in tests/fixtures/invented
  *
  * WHAT IT PROVES. The prototype read the catalog once, so an edited file needed the app closed
  * and started again (board item 86). The shell now watches the folders a catalog may sit in and

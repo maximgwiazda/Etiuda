@@ -3057,10 +3057,10 @@ function keepSharedCard(opened, catalogId) {
   let card = null;
   try { card = JSON.parse(opened.card); } catch { card = null; }
   if (!/^k-[0-9a-f]{16}$/.test(sender) || !card || typeof card !== "object" || Array.isArray(card) || typeof card.id !== "string" || !card.id) {
-    return no("card: this is not a card this desk can keep");
+    return no("reply: this is not a reply this desk can keep");
   }
   const me = branchIdentity(false);
-  if (!me) return no("card: this desk has no key of its own to sign with yet");
+  if (!me) return no("reply: this desk has no key of its own to sign with yet");
   const id = me.id + "-" + crypto.createHash("sha256").update(String(catalogId || "")).digest("hex").slice(0, 8);
   const held = ownFilesWithId(path.join(catalogFolder(), "desks", me.id), id).filter(e => e.doc && branchGenuine(e.doc))
     .sort((a, b) => (+b.doc.rev || 0) - (+a.doc.rev || 0))[0] || null;
@@ -3080,21 +3080,21 @@ function keepSharedCard(opened, catalogId) {
       if (edition.private !== undefined) doc.private = edition.private;
     }
   }
-  if (!doc) return no("card: this desk holds no catalog of its own for that one, so there is nowhere to keep the card"); /* plant:keep-unheld */
-  if (!Array.isArray(doc.cards)) return no("card: that catalog's file has no list of cards");
+  if (!doc) return no("reply: this desk holds no catalog of its own for that one, so there is nowhere to keep the reply"); /* plant:keep-unheld */
+  if (!Array.isArray(doc.cards)) return no("reply: that catalog's file has no list of replies");
   const gate = branchGate(doc);
-  if (gate.none) return no("card: that catalog is private on this desk, so a shared card is not kept in it"); /* plant:keep-private */
-  if (gate.hold) return no("card: this desk cannot write that catalog's file just now");
-  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "card: this card is already kept in that catalog" }; /* plant:keep-twice */
+  if (gate.none) return no("reply: that catalog is private on this desk, so a shared reply is not kept in it"); /* plant:keep-private */
+  if (gate.hold) return no("reply: this desk cannot write that catalog's file just now");
+  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
   /* The file must still read clean, and the format has no card without a shelf, so a card whose shelf or request tags this catalog
      lacks, or with no words in the primary language, is refused rather than written (catalog-v2 v2Problems says each of these). */
   const tagKind = {};
   (Array.isArray(doc.tags) ? doc.tags : []).forEach(t => { if (t && typeof t.id === "string") tagKind[t.id] = t.kind; });
   const primary = (Array.isArray(doc.langs) && doc.langs[0] && String(doc.langs[0].code || "")) || "en";
   const words = f => !!card[f] && typeof card[f] === "object" && typeof card[f][primary] === "string" && !!card[f][primary].trim();
-  if (tagKind[card.shelf] !== "shelf") return no("card: its shelf is not one this catalog has, so it has nowhere to sit"); /* plant:keep-shelf */
-  if ((Array.isArray(card.requests) ? card.requests : []).some(r => tagKind[r] !== "request")) return no("card: it names a request this catalog does not have");
-  if (!words("title") || !words("body")) return no("card: it has no words in this catalog's first language");
+  if (tagKind[card.shelf] !== "shelf") return no("reply: its category is not one this catalog has, so it has nowhere to sit"); /* plant:keep-shelf */
+  if ((Array.isArray(card.requests) ? card.requests : []).some(r => tagKind[r] !== "request")) return no("reply: it names a scenario this catalog does not have");
+  if (!words("title") || !words("body")) return no("reply: it has no words in this catalog's first language");
   const taken = new Set(doc.cards.map(c => (c ? c.id : "")));
   let local = card.id;
   for (let n = 2; taken.has(local); n++) local = card.id + "-" + n;
@@ -7233,8 +7233,32 @@ const deskRefusedSeen = new Set();
 let deskUnkept = "";                           // a live desk.json that could not even be read
 let deskRestored = "";                         // when the backup this run opened was saved
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
-/* The keys a backup gave this run, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack). */
+/* The items a backup gave, by hash (sync.cjs restoredOf), until the store's sync has taken back what the store holds past them (restoredBack);
+   kept in store/restored.json meanwhile, so a run that merges nothing hands them to the next start. A file that does not read as one is
+   kept aside beside it, named by its bytes, and the start goes on with no restore. */
+const DESK_RESTORED_KIND = "etiuda-desk-restored";
 let deskFromBackup = null;
+function deskRestoredKept() {
+  const file = storeSyncDir("restored.json");
+  let buf;
+  try { buf = fs.readFileSync(file); } catch { return null; }
+  let v = null;
+  try { v = JSON.parse(buf.toString("utf8")); } catch { v = null; }
+  const items = v && v.kind === DESK_RESTORED_KIND && v.format === 1 && v.items && typeof v.items === "object" && !Array.isArray(v.items) ? v.items : null;
+  if (items && Object.keys(items).every(i => typeof items[i] === "string" && /^[0-9a-f]{64}$/.test(items[i]))) return items;
+  try { /* plant:restored-unread */
+    const to = storeSyncDir("restored.unread-" + crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12) + ".json");
+    if (!fs.existsSync(to)) fs.writeFileSync(to, buf);
+    fs.unlinkSync(file);
+    console.error("etiuda: store/restored.json is not a restore this version can read, kept aside as " + path.basename(to));
+  } catch (e) { console.error("etiuda: store/restored.json could not be read or kept aside - " + e.message); }
+  return null;
+}
+function deskRestoredTaken() {
+  deskFromBackup = null;
+  try { fs.unlinkSync(storeSyncDir("restored.json")); }
+  catch (e) { if (e.code !== "ENOENT") console.error("etiuda: the restored desk's mark could not be removed - " + e.message); }
+}
 /* A DESK FILE A LATER ETIUDA WROTE stops the read: an older backup is not opened in its place, nothing is written over
    it and no key is made, so installing that version again finds the desk as it was. {app, schema}, app "" where the
    file names no release. */
@@ -7296,7 +7320,12 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
-    if (file !== tried[0] && !deskFromBackup) deskFromBackup = Object.assign({}, keys);
+    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */
+    if (file !== tried[0] && !deskFromBackup) {
+      deskFromBackup = SyncLib().restoredOf(keys); /* plant:restored-hashed */
+      try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })); }
+      catch (e) { console.error("etiuda: the restored desk's mark could not be kept - " + e.message); }
+    }
     settleRefused(refused, unread, tried[0], doc);
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
     /* answered and held were the old request file's bookmarks. A desk that still has them opens;
@@ -10164,7 +10193,8 @@ async function signoutAsk(io, deskKey, now) {
    certificates, never a desk's, and stay refused here. */
 /* deskOnly remains accepted in signed certificates from earlier services, but is no longer read for behaviour. */
 const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
-const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
+const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
+/* The person is named by `mark` (64 hex, the service's keyed hash of their code), never the code; a certificate carrying `code` is refused. */
 const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);
 const SIGNIN_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const SIGNIN_CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
@@ -10214,7 +10244,7 @@ function signinCertJudged(c, deskKey) {
       && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */
       && Array.isArray(must) && must.length <= 16 && must.every(k => typeof k === "string") && new Set(must).size === must.length
     && c.kind === "etiuda-seat-certificate" && c.format === 1 && /^[0-9a-f]{32}$/.test(String(c.licence))
-    && String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && SIGNIN_CODE.test(String(c.code)) /* plant:cert-desk */
+    && String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && /^[0-9a-f]{64}$/.test(String(c.mark)) && !has("code") /* plant:cert-desk */
     && Number.isSafeInteger(c.issued) && Number.isSafeInteger(c.until) && c.issued > 0 && c.until > c.issued
     && c.until - c.issued <= SIGNIN_CERT_SPAN_MS /* plant:cert-span */
     && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */
@@ -10234,7 +10264,7 @@ function signinCertJudged(c, deskKey) {
   if (!signinVerified(NOTE_ROOT, viaBytes, d.sig.value) /* plant:cert-root */
     && !(signinLabRoot !== "" && signinVerified(signinLabRoot, viaBytes, d.sig.value))) return false; /* plant:cert-lab-root */
   if (c.sig.keyId !== d.key.id) return false; /* plant:cert-via-key */
-  const bytes = Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+  const bytes = Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : []) /* plant:cert-pooled-line */
     .concat(c.deskOnly === true ? ["desk-only"] : []) /* plant:cert-desk-only-bytes */
     .concat(more.map(k => k + "=" + canonJson(c[k]))).map(String).join("\n"), "utf8"); /* plant:cert-more-bytes */
@@ -10583,7 +10613,7 @@ function signinAnswerBody(res, deskKey, packed) {
     const words = Object.assign(signinWordsOf(signinHoldingOf(j.seat), signinTrialsOf(j.trials)), signinAskedWords(signinAskedOf(j.asked)), signinInvitedWords(signinInvitedOf(j.invited))); /* plant:words-read */
     Object.assign(words, signinBuyOf(j)); /* plant:buy-read */
     if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === "waiting" || j.reason === "trial-full", trialFull: j.reason === "trial-full", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */
-    if (signinCertOk(j.certificate, deskKey) && j.certificate.code === j.code) {
+    if (signinCertOk(j.certificate, deskKey)) {
       const doors = signinDoorsOk(j.doors, packed), signed = signinDoorsSigned(doors, j.doorsSig, j.certificate); /* plant:door-signed-read */
       const computers = signinComputersOf(j.computers); /* plant:computers-answer */
       const confirmed = signinConfirmedOf(j.confirmed, j.certificate);
@@ -10729,9 +10759,8 @@ function signinViewOf(kept, o) {
   const real = o.offered, now = o.wall, preview = o.preview, busy = o.busy;
   const offered = preview ? o.shown : real;
   const signedIn = held && real.indexOf(held.provider) >= 0 ? held.provider : "";
-  /* The code handed to Buy is the held certificate's own where one is held, as the answer took it; the preload hands the page none. */
-  let code = signedIn ? held.code : "";
-  if (signedIn && held.cert && typeof held.cert.code === "string") code = held.cert.code; /* plant:view-cert-code */
+  /* The code handed to Buy is the one held (a certificate names only the mark); the preload hands the page none. */
+  const code = signedIn ? held.code : "";
   const works = signinWorksOf(kept, real, o.deskKey, o.deskNow), cert = kept && kept.cert;
   const view = { offered: offered, preview: preview, signedIn: signedIn, code: code,
     seat: !signedIn ? "" : held.cert ? (signinLapsed(held, now) ? "lapsed" : "held") : "none",
@@ -12444,7 +12473,8 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; s.ended = false;
+  /* The ended mark stays: the account's first store adopted sets the ended store's ledger aside (storeSettle), as On again does. */
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; /* plant:store-mine-ended */
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
@@ -12688,12 +12718,13 @@ async function storeRelayLeave(keys, me, sign) {
 }
 /* A look's answer kept: the state, the store certificate where it is on, the reason; the reason sayOnce would say kept in store.json. */
 function storeSettle(look) {
+  const wasEnded = storeState().ended === true;
   if (look.state === "ended") {
     const e = storeState();
     e.off = true; e.keys = ""; e.until = 0; e.ended = true;
     storeSave();
   }
-  if (look.state === "on") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */
+  if (look.state === "on") storeFresh = false;
   storeNow = { state: look.state, why: look.why || "", store: look.state === "on" && look.store ? look.store : null, made: look.made === true, say: null };
   const s = storeState(), r = StoreLib().sayOnce(s.said, look), first = StoreLib().firstSay(s.told, look);
   storeNow.say = r.say;
@@ -12704,7 +12735,10 @@ function storeSettle(look) {
   if (until && until !== s.until) { s.until = until; save = true; }
   if (save) storeSave();
   const sync = storeSyncOf();
-  if (sync) sync.turn(look); /* plant:store-sync-turn */
+  if (sync) sync.turn(look.state === "on" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */
+  /* The ended mark goes only once the turn has set the ended store's ledger aside and saved: a stop before it, or no sync yet, leaves the
+     mark for the next look. */
+  if (sync && look.state === "on" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */
   /* What waits to be said once from the account control, until the page says it showed it (etiuda:store-said). */
   if (first.say || r.say) storeSay = first.say || r.say;
   storeAgainAfter(look); /* plant:store-again */
@@ -13309,13 +13343,28 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
+    aside: s => storeSyncAside(s),
+    restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
+}
+/* The ledger of an ended store, kept under a dated name beside the sync state (never deleted); false where it could not be written. */
+function storeSyncAside(state) {
+  try {
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const base = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
+    fs.mkdirSync(storeSyncDir("ended"), { recursive: true });
+    for (let i = 1; ; i++) {
+      const file = storeSyncDir("ended", (i === 1 ? base : base + " (" + i + ")") + ".json");
+      if (fs.existsSync(file)) continue;
+      writeReplacing(file, JSON.stringify(state));
+      return true;
+    }
+  } catch (e) { console.error("etiuda: the ended store's ledger could not be kept - " + e.message); return false; }
 }
 /* The person's own catalog folder, or "" while the catalog folder is a team's (a relay team's mirror): a team's catalogs never
    enter the person's store and the person's never reach the team, the catalog files waiting meanwhile. */

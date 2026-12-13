@@ -28,9 +28,9 @@ const EULA={en:"@EULA_EN@", pl:"@EULA_PL@"};
 /* WHAT THIS VERSION BROUGHT. A version's list is written for it before it ships. {KEY1} and {KEY4} are the
    live bindings, so a rebound key reads true. */
 const ABOUT_NEW=[
-  {title:"The team's catalog in revisions.", body:"When the catalog changes, the desk offers the new revision and shows, card by card, what changed, before anything is loaded."},
+  {title:"The team's catalog in revisions.", body:"When the catalog changes, the desk offers the new revision and shows, reply by reply, what changed, before anything is loaded."},
   {title:"Signed by the team leader.", body:"Etiuda checks the team leader's signature on every revision and marks a file changed after signing."},
-  {title:"The timeline.", body:"Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back."},
+  {title:"The timeline.", body:"Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back."},
   {title:"Next replies on {KEY1} to {KEY4}.", body:"After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."}
 ];
 /* A day as the interface's language writes it, empty for anything that is not a date, which is the

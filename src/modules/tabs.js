@@ -288,12 +288,12 @@ function activeNow(){
 // The pair keeps its words and any other set is named by its codes, as syncShortcutTitles does.
 function activeLangWords(l){
   if(CONTENT_LANGS.length===2 && CONTENT_LANGS.indexOf("en")>-1 && CONTENT_LANGS.indexOf("pl")>-1)
-    return l==="pl" ? t("Polish cards") : t("English cards");
-  return t("{LANG} cards").replace("{LANG}",String(l||"").toUpperCase());
+    return l==="pl" ? t("Polish replies") : t("English replies");
+  return t("{LANG} replies").replace("{LANG}",String(l||"").toUpperCase());
 }
 function activeWords(was,now){
   const newTab=now.tab!==was.tab, out=[];
-  const intentsSaid=()=>intentIdxs.length ? hooks.intentPickedLine() : t("{INTENT} cleared");
+  const intentsSaid=()=>intentIdxs.length ? hooks.intentPickedLine() : t("No scenario chosen");
   const catsSaid=()=>cats.length ? cats.map(k=>CATS[k]||k).join(", ") : t("All categories");
   if(newTab){
     const tb=tabs.find(x=>x.id===now.tab);

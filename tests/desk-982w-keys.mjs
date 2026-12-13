@@ -1,4 +1,4 @@
-/* Board 982: the keyboard on the new screens, ROLE suggestions, Categories & cards and Settings.
+/* Board 982: the keyboard on the new screens, ROLE suggestions, Categories & replies and Settings.
  * The criterion: "everything a pointer can do on these screens a keyboard can do, focus is
  * always visible and never lost after an action".
  *
