@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 41; /* 37, 19x with its plants (one team at a time), and 19y with its plant */
+const EXPECTED = 42; /* 38, 19x with its plants (one team at a time), and 19y with its plant */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1090,6 +1090,60 @@ function policyFollowsHandover() {
     + " the catalog folder is the team's mirror, and the new lead's file covers its catalog: " + (got.a.join("; ") || "followed"));
   check(got.b.length === 0, "19zb a relay team pinned to a lead other than the policy's keeps its channel while the mirror still holds the old lead's file,"
     + " so the handed-on file can arrive: " + (got.b.join("; ") || "the channel runs"));
+}
+
+/* 19zc: THE LISTING FORGETS "LEAD SIGNED" WHEN THE PIN MOVES. No policy; pin A on a relay team whose mirror holds A's team file and an
+   edition A signed. B's file, handed on by A at the same key number, then moves the pin to B. The unchanged edition is A's alone,
+   so its row is no longer the lead's and the team awaits its first edition under B. */
+{
+  const problems = [];
+  try {
+    const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
+    const A = crypto.generateKeyPairSync("ed25519"), B = crypto.generateKeyPairSync("ed25519");
+    const leadA = { keyId: "quay-old", public: pubHex(A.publicKey) }, leadB = { keyId: "quay-new", public: pubHex(B.publicKey) };
+    const RT = hex(16), RELAY = "https://etiuda.dev/relay/v1", T = "t-" + hex(8);
+    const signAs = (body, who, priv, prefix) => {
+      body.sig = { alg: "Ed25519", keyId: who.keyId };
+      const bytes = signedBytes(body);
+      body.sig.value = crypto.sign(null, prefix ? Buffer.concat([Buffer.from(prefix, "utf8"), bytes]) : bytes, priv).toString("hex");
+      return body;
+    };
+    const teamText = (who, priv, extra) => JSON.stringify(signAs(Object.assign({ format: 1, kind: "etiuda-team", id: T, catalogs: ["lamp-shop"],
+      lead: who, sealed: true, exportsSealed: false, epoch: 1, roster: [], channel: { kind: "relay", rt: RT, url: RELAY } }, extra || {}), who, priv), null, 1) + "\n";
+    const handover = signAs({ format: 1, kind: "etiuda-team-handover", team: T, from: leadA, to: leadB }, leadA, A.privateKey, "etiuda-team-handover\n");
+    const F = path.join(LAB, "listing-moved", "relay", RT);
+    fs.mkdirSync(F, { recursive: true });
+    fs.writeFileSync(path.join(F, "etiuda-team.json"), teamText(leadA, A.privateKey), "utf8");
+    fs.writeFileSync(path.join(F, "lamp-shop.ec"), JSON.stringify(signAs({ format: 2, kind: "etiuda-catalog", id: "lamp-shop", rev: 1,
+      date: "2026-01-01", cards: [] }, leadA, A.privateKey)), "utf8");
+    const D = asWindows(() => loadDesk("listing-moved", { keys: { eCatalogFolder: path.join(LAB, "listing-moved-own"), eUiLang: "en" },
+      teamPins: { [T]: leadA }, teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: { kind: "relay", rt: RT, url: RELAY } } }, standInReg(null, 65001)));
+    const rowSigned = () => {
+      const row = D.api.peek("listingRows().map(stripGenuine)").filter(r => r.name === "lamp-shop.ec")[0];
+      return row ? row.leadSigned === true : "no row";
+    };
+    const seen = asWindows(() => {
+      D.api.heedTeam();
+      const before = { folder: D.api.catalogFolder() === F, signed: rowSigned(), awaits: D.api.peek("awaitsFirstEdition")(T) };
+      fs.writeFileSync(path.join(F, "etiuda-team.json"), teamText(leadB, B.privateKey, { handover: [handover] }), "utf8");
+      D.api.heedTeam();
+      const pin = D.api.peek("teamPins")[T];
+      const after = { moved: !!pin && pin.public === leadB.public, folder: D.api.catalogFolder() === F, signed: rowSigned(),
+        awaits: D.api.peek("awaitsFirstEdition")(T) };
+      D.api.peek("ecFactsRead.clear()");
+      after.signedFresh = rowSigned();
+      return { before, after };
+    });
+    const { before, after } = seen;
+    if (!before.folder || before.signed !== true || before.awaits !== false)
+      problems.push("the scene under A did not stand: " + JSON.stringify(before));
+    else if (!after.moved || !after.folder) problems.push("the pin did not move to B: " + JSON.stringify(after));
+    else if (after.signed !== false || after.awaits !== true)
+      problems.push("under B the unchanged edition is still " + (after.signed === true ? "lead signed" : JSON.stringify(after.signed))
+        + " and awaits a first edition " + after.awaits + " (read afresh it is " + (after.signedFresh === true ? "lead signed" : "not lead signed") + ")");
+  } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19zc a pin moved by a handover from A to B leaves an unchanged edition A signed no longer lead signed in the listing,"
+    + " and the team awaits its first edition under B: " + (problems.join("; ") || "forgotten"));
 }
 
 {
