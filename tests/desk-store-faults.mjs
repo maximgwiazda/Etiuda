@@ -194,6 +194,30 @@ function r1() {
     + brief({ bHad, aTook, restored, a: ownIds(A), b: ownIds(B) }));
 }
 
+/* (R1b) A BACKUP OLDER THAN A BUILT-IN CARD'S REMOVAL: A edits built-in card c1; B takes it, then removes c1 (removeCard drops the edit
+   with it); A takes the removal. A's desk.json is damaged and A opens from the backup written before the take: c1's edit, no removal.
+   What should stand: c1 removed on both, with no edit, so f9 never reads the edit as another computer's and brings the card back. */
+function r1b() {
+  let { A, B, all } = pair();
+  putPack(A, { custom: [card("u1")], overrides: { c1: { t: "A's edit" } } });
+  merge(all, A); merge(all, B);
+  const bHad = JSON.stringify(packOf(B).overrides || {});
+  A = restart(A); all = [A, B];
+  look(all, A);
+  putPack(B, { custom: [card("u1")], removed: ["c1"] });
+  merge(all, B); merge(all, A);
+  const end = c => ({ removed: packOf(c).removed || [], overrides: Object.keys(packOf(c).overrides || {}) });
+  const aTook = end(A);
+  fs.writeFileSync(path.join(A.ud, "desk.json"), "{\"keys\": {\"ePack\": \"{\\\"cus");
+  A = restart(A); all = [A, B];
+  const restored = end(A);
+  look(all, A); merge(all, A); merge(all, B); merge(all, A);
+  const gone = e => e.removed.indexOf("c1") >= 0 && e.overrides.indexOf("c1") < 0;
+  const ok = bHad.indexOf("A's edit") >= 0 && gone(aTook) && !gone(restored) && gone(end(A)) && gone(end(B));
+  check(ok, "R1b a desk opened from a backup older than a built-in card's removal does not bring the card back, edited, on either computer: "
+    + brief({ aTook, restored, a: end(A), b: end(B) }));
+}
+
 /* (f2) A PAGE WRITE THAT FAILS: the sync put card u2 on A's desk; the page writes its own copy, which lacks u2, and the desk file
    refuses that write once. Today the write consumed what the sync had taken, so the retry lands without taking it back, and the next
    merge publishes u2's absence as A's removal. The control runs the same write with no refusal. */
@@ -485,7 +509,7 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["R1", r1], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+const legs = [["f1", f1], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")], ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)],
   ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
@@ -497,6 +521,7 @@ const PLANTS = [
   ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
   ["f5", "shell/desk-reset.cjs", swap("  if ((doc && doc.done === true) || lstatOf(doneFile(user, markerKey(bytes, doc)))) { /* plant:reset-done-read */", "  if (false) { /* plant:reset-done-read */"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
   ["R1", "shell/sync/sync.cjs", swap("    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */", "    if (e.h === null) continue; /* plant:restored-removal */"), "a removal the store holds is left as the backup had the item, so the removed card comes back on both computers"],
+  ["R1b", "shell/sync/sync.cjs", swap("    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */", "    if (e.h === null) continue; /* plant:restored-removal */"), "the edit the removal dropped is left as the backup had it, so f9 reads it as another computer's edit and the card comes back, edited, on both"],
   ["R5", "shell/desk-reset.cjs", swap("    try { fs.writeFileSync(doneFile(user, markerKey(raw, doc)), \"{\\\"v\\\":1}\", { flag: \"wx\" }); }", "    try { writeMarker(user, { v: 1, userData: user, done: true }); }"), "the pass done is written over the marker, which a program holding it open refuses, so the next start runs the reset again"],
   ["f2", "shell/main.js", swap("deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */", "deskBridge().write(page.from, keys, took); /* plant:desk-take-later */"), "the page's write uses up what the sync took before the desk has it, so the refused write's retry gives nothing back"],
   ["f3", "shell/sync/sync.cjs", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
