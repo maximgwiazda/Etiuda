@@ -370,7 +370,7 @@ try {
   const refusals = [
     bad({ list: [{ name: "lower", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "X", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: {} }] }] }),
-    bad({ list: [{ name: "Z", rules: [{ when: [], write: {} }] }] }),
+    bad({ list: [{ name: "GENDER", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "X", rules: [{ when: [], write: { de: "x" } }] }] }),
     bad({ hours: { morning: "12:00", afternoon: "11:00", evening: "17:00" } }),
     bad({ list: [{ name: "X", rules: [{ when: [], write: {} }] }, { name: "X", rules: [{ when: [], write: {} }] }] }),
