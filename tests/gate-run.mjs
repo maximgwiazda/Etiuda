@@ -35,7 +35,7 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const E = createRequire(import.meta.url)("./engine.js");
 
 /* The floor: every leg below runs or is skipped by name, or the tally says so rather than reading as a short green. */
-const EXPECTED = 40;  /* +2 visual and harness legs left to the release profile (20a, 20b); +3 plants run where they earn their cost (19a to 19c); +1 a shard whose only red is a flake (18g); +6 the local area going on past a red (18a to 18f); 14, +2 each step's own scratch (15a, 15b), +2 a customer's roots (15c, 15d), +4 the gate wall and the area lane (16a to 16d), +1 a walled gate's node arm (16e), +1 a zombie read as gone (16f), +4 which AppData the run sees (17a to 17d) */
+const EXPECTED = 45;  /* +2 visual and harness legs left to the release profile (20a, 20b); +3 plants run where they earn their cost (19a to 19c); +1 a shard whose only red is a flake (18g); +6 the local area going on past a red (18a to 18f); 14, +2 each step's own scratch (15a, 15b), +2 a customer's roots (15c, 15d), +4 the gate wall and the area lane (16a to 16d), +1 a walled gate's node arm (16e), +1 a zombie read as gone (16f), +4 which AppData the run sees (17a to 17d), +5 the registry keys this product owns (21a to 21e) */
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
@@ -121,6 +121,14 @@ function setupLab() {
     '  const p = path.join(process.env.ETIUDA_REAL_PROFILE_OVERRIDE, "etiuda");',
     '  fs.mkdirSync(p, { recursive: true });',
     '  fs.writeFileSync(path.join(p, "window.json"), "touched\\n", "utf8");',
+    '}',
+    'if (process.env.ETIUDA_TOUCH_REGISTRY && process.env.ETIUDA_REGISTRY_STAND_IN) {',
+    '  const f = process.env.ETIUDA_REGISTRY_STAND_IN, m = JSON.parse(fs.readFileSync(f, "utf8")), cu = "HKEY_CURRENT_USER\\\\Software\\\\";',
+    '  if (process.env.ETIUDA_TOUCH_REGISTRY === "ours") {',
+    '    m[cu + "Classes\\\\etiuda\\\\shell\\\\open\\\\command"] = { "(Default)": "REG_SZ lab" };',
+    '    m[cu + "Microsoft\\\\Windows\\\\CurrentVersion\\\\Run"]["app.etiuda.desktop"] = "REG_SZ lab";',
+    '  } else m[cu + "Other Vendor"] = { Seen: "REG_SZ lab" };',
+    '  fs.writeFileSync(f, JSON.stringify(m));',
     '}',
     'if (process.env.ETIUDA_PLANT_PROBE) fs.writeFileSync(process.env.ETIUDA_PLANT_PROBE, String(process.env.ETIUDA_PLANTS ?? "(unset)"), "utf8");',
     'console.log("  ok   leg a");',
@@ -312,6 +320,96 @@ function pastRedLegs() {
   } finally {
     for (const r of made) { try { fs.rmSync(r, { recursive: true, force: true }); } catch {} }
   }
+}
+
+/* 21 (a to e). THE REGISTRY KEYS THIS PRODUCT OWNS IN HKCU are compared before and after a run beside the real profile. Every
+   leg reads a stand-in, a JSON file the lab's gate edits, never this machine's registry. 21a a gate that adds an owned key and
+   an owned Run value fails the run naming both; 21b one that changes a key no one of ours owns passes, unchanged said; 21c a
+   stand-in that cannot be read says "not compared" and claims no pass; 21d lifting plant:registry-compare turns 21a red; 21e
+   reg's own output parsed through an injected reg, the uninstall entry's install key read, and the packaged view said. */
+function registryLegs() {
+  const gr = ARM_PLAN.gr;
+  const cu = "HKEY_CURRENT_USER\\Software\\";
+  const base = () => ({
+    [cu + "Etiuda"]: { Seat: "REG_SZ lab" },
+    [cu + "Other Vendor"]: {},
+    [cu + "Policies"]: {},
+    [cu + "Classes\\.ec"]: { "(Default)": "REG_SZ Etiuda.Catalog" },
+    [cu + "Classes\\txtfile"]: {},
+    [cu + "Microsoft\\Windows\\CurrentVersion\\Run"]: { Unrelated: "REG_SZ lab.exe" },
+    [cu + "Microsoft\\Windows\\CurrentVersion\\Uninstall"]: {},
+  });
+  const reg = (touch, file) => {
+    const l = setupLab();
+    const standIn = path.join(l.root, "registry-stand-in.json");
+    if (file !== false) fs.writeFileSync(standIn, JSON.stringify(base()));
+    try {
+      const r = runTool(l, ["area", "HEAD~1...HEAD"], Object.assign({ ETIUDA_REGISTRY_STAND_IN: standIn, ETIUDA_INSTALLED_APP_RUNNING: "0" },
+        touch ? { ETIUDA_TOUCH_REGISTRY: touch } : {}));
+      let line = null;
+      try { line = JSON.parse(fs.readFileSync(l.chainsPath, "utf8").trim().split(/\r?\n/).pop()); } catch {}
+      return { exit: r.exit, out: r.out, line };
+    } finally { cleanLab(l); }
+  };
+  const said = r => (r.out.split(/\r?\n/).filter(x => /registry/.test(x)).join(" | ") || "nothing said of the registry").slice(0, 600);
+  const added = "HKCU\\Software\\Classes\\etiuda\\shell\\open\\command added", runValue = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run: value app.etiuda.desktop added";
+  const red = r => r.exit !== 0 && r.out.indexOf("FAIL touched the real registry: ") >= 0 && r.out.indexOf(added) >= 0 && r.out.indexOf(runValue) >= 0
+    && !!r.line && r.line.registry === "changed" && r.line.reds.some(x => x.class === "hold" && x.cause.indexOf(added) >= 0);
+
+  const ra = reg("ours");
+  check(red(ra), "21a a gate that adds an owned Classes key and an owned Run value fails the run, naming each: exit " + ra.exit + ", " + said(ra));
+  const rb = reg("other");
+  check(rb.exit === 0 && rb.out.indexOf("the registry keys this product owns in HKCU are unchanged") >= 0 && rb.out.indexOf("touched the real registry") < 0
+    && !!rb.line && rb.line.registry === "unchanged",
+    "21b a change to a key no one of ours owns passes and says the owned keys are unchanged: exit " + rb.exit + ", " + said(rb));
+  const rc = reg(null, false);
+  check(rc.out.indexOf("the registry was not compared: ") >= 0 && rc.out.indexOf("unchanged (") < 0 && rc.out.indexOf("touched the real registry") < 0
+    && !!rc.line && /^not compared: /.test(rc.line.registry || ""),
+    "21c a stand-in that cannot be read says the registry was not compared, before and after, and claims no pass: exit " + rc.exit + ", " + said(rc)
+    + ", record " + JSON.stringify(rc.line && rc.line.registry));
+
+  if (PLANTS_OFF) skip("21d lifting plant:registry-compare lets 21a's change pass (ETIUDA_PLANTS=off)");
+  else {
+    const toolFile = path.join(ROOT, "tools", "gate-run.mjs"), src = fs.readFileSync(toolFile, "utf8");
+    const planted = src.replace(/^[^\n]*\/\*\s*plant:registry-compare\s*\*\/[^\n]*$/m, "    /* plant:registry-compare removed */");
+    const l = setupLab();
+    const standIn = path.join(l.root, "registry-stand-in.json");
+    fs.writeFileSync(standIn, JSON.stringify(base()));
+    fs.writeFileSync(path.join(l.lab, "tools", "gate-run.mjs"), planted);
+    let r;
+    try {
+      r = runTool(l, ["area", "HEAD~1...HEAD"], { ETIUDA_REGISTRY_STAND_IN: standIn, ETIUDA_INSTALLED_APP_RUNNING: "0", ETIUDA_TOUCH_REGISTRY: "ours" });
+    } finally { cleanLab(l); }
+    check(planted !== src && r.out.indexOf("leg a") >= 0 && r.out.indexOf("touched the real registry") < 0,
+      "21d lifting plant:registry-compare lets 21a's change pass unnamed, so 21a sees its fault: the plant " + (planted !== src ? "found" : "MISSING")
+      + ", exit " + r.exit + ", " + said(r));
+  }
+
+  /* reg's own shape, from an injected reg: four spaces before a name and between fields, a blank line between keys, exit 1 with
+     an empty stdout for an absent key. */
+  const U = cu + "Microsoft\\Windows\\CurrentVersion\\Uninstall", G = "{0000-lab}";
+  const answers = {
+    [cu.slice(0, -1)]: [cu.slice(0, -1), "", cu + "Etiuda", cu + G, cu + "Other Vendor"].join("\r\n"),
+    [cu + "Etiuda"]: cu + "Etiuda\r\n    Seat    REG_SZ    lab\r\n    (Default)    REG_SZ    \r\n",
+    [U]: U + "\r\n\r\n" + U + "\\" + G + "\r\n    DisplayName    REG_SZ    Etiuda 9.9.9\r\n\r\n" + U + "\\other\r\n    DisplayName    REG_SZ    Other\r\n",
+    [cu + G]: cu + G + "\r\n    InstallLocation    REG_SZ    lab\r\n",
+  };
+  const calls = [];
+  const exec = args => { calls.push(args.join(" ")); const t = answers[args[1]]; return t === undefined ? { status: 1, stdout: "" } : { status: 0, stdout: t }; };
+  let snap = null, gone = null, view = [];
+  try {
+    snap = gr.takeRegistrySnapshot(gr.regQueryReader(exec));
+    gone = gr.takeRegistrySnapshot(gr.regQueryReader(() => ({ error: { code: "ENOENT" } })));
+    view = [gr.registryViewLine({ view: "merged", family: "Lab_family0000", over: ["etiuda"] }), gr.registryViewLine({ view: "plain" })];
+  } catch (e) { snap = { ok: false, why: String(e && e.message || e) }; }
+  const k = snap && snap.keys || {};
+  check(!!snap && snap.ok && k[cu + "Etiuda"] && k[cu + "Etiuda"].Seat === "REG_SZ lab" && k[cu + "Etiuda"]["(Default)"] === "REG_SZ "
+    && !!k[U + "\\" + G] && !k[U + "\\other"] && !!k[cu + G] && !k[cu + "Other Vendor"]
+    && !!gone && gone.ok === false && /did not answer/.test(gone.why) && gr.compareRegistrySnapshots(gone, snap) === null
+    && view[0].indexOf("Lab_family0000") >= 0 && view[1] === "",
+    "21e reg's output read through an injected reg: the owned key's values, the Etiuda uninstall entry and the install key it names, nothing"
+    + " else; a reg that cannot run is not read and compares as null; a packaged view is said: " + JSON.stringify(Object.keys(k)) + " | " + JSON.stringify(gone)
+    + " | " + calls.length + " reg call(s)");
 }
 
 function main() {
@@ -852,6 +950,9 @@ function main() {
 
   /* 19. PLANTS RUN WHERE THEY EARN THEIR COST (see plantsDefaultLegs) */
   plantsDefaultLegs();
+
+  /* 21. THE REGISTRY KEYS THIS PRODUCT OWNS (see registryLegs) */
+  registryLegs();
 
   /* 20. VISUAL AND HARNESS LEGS ARE LEFT TO THE RELEASE PROFILE, unless their own subject is in the diff (leftToRelease). */
   {

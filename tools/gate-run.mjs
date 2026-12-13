@@ -192,7 +192,132 @@ export function compareRealProfileSnapshots(snapBefore, snapAfter) {
   return changed;
 }
 
+/* THE REGISTRY KEYS THIS PRODUCT OWNS IN HKCU, read before a run and after it beside the real profile, read only: no test may
+   write them. A reader is read(key, deep): {key: {value name: "TYPE data"}} for the key and every subkey (deep) or its immediate
+   subkeys bare, null where the key is absent, a throw where it cannot answer. A snapshot never read is {ok: false, why}. */
+const HKCU_ = "HKEY_CURRENT_USER\\Software";
+export const REGISTRY_ROOTS = {
+  software: HKCU_,
+  policies: HKCU_ + "\\Policies",
+  classes: HKCU_ + "\\Classes",
+  fileExt: HKCU_ + "\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.ec",
+  uninstall: HKCU_ + "\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+  run: HKCU_ + "\\Microsoft\\Windows\\CurrentVersion\\Run",
+};
 
+export function parseRegQuery(text) {
+  const out = {};
+  let cur = null;
+  for (const line of String(text || "").split(/\r?\n/)) {
+    if (/^HKEY_/.test(line)) { cur = line.trim(); if (!out[cur]) out[cur] = {}; continue; }
+    const m = cur && /^ {4}(.*?) {4}(REG_[A-Z0-9_]+)(?: {4}(.*))?$/.exec(line);
+    if (m) out[cur][m[1]] = m[2] + " " + (m[3] || "");
+  }
+  return out;
+}
+
+/* reg.exe at its fixed path, as the shell runs it. Exit 1 with nothing on stdout is an absent key; anything else unanswered throws. */
+export function regQueryReader(exec) {
+  const run = exec || (args => spawnSync(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "reg.exe"), args,
+    { encoding: "utf8", windowsHide: true, timeout: 20000, maxBuffer: 64 * 1024 * 1024 }));
+  return (key, deep) => {
+    const r = run(["query", key].concat(deep ? ["/s"] : []));
+    if (r.error) throw new Error("reg.exe did not answer (" + (r.error.code || r.error.message) + ")");
+    if (r.status === 0) return parseRegQuery(r.stdout);
+    if (r.status === 1 && !String(r.stdout || "").trim()) return null;
+    throw new Error("reg query " + key + " exited " + r.status);
+  };
+}
+
+/* A JSON file of {key: {value name: "TYPE data"}} answering as reg does, read afresh at every call so a gate's edit shows. */
+export function standInRegistryReader(file) {
+  return (key, deep) => {
+    const all = JSON.parse(fs.readFileSync(file, "utf8"));
+    const k = key.toLowerCase(), out = {};
+    for (const name of Object.keys(all)) {
+      const n = name.toLowerCase();
+      if (n === k) out[name] = Object.assign({}, all[name]);
+      else if (n.startsWith(k + "\\")) {
+        if (deep) { out[name] = Object.assign({}, all[name]); continue; }
+        const child = name.slice(0, key.length + 1 + name.slice(key.length + 1).split("\\")[0].length);
+        out[child] = {};
+      }
+    }
+    return Object.keys(out).length ? out : null;
+  };
+}
+
+/* The real registry is read only on Windows, and never by a run whose real profile is a stand-in: that run is a test's. */
+export function registryReader(env) {
+  const e = env || process.env;
+  if (e.ETIUDA_REGISTRY_STAND_IN) return standInRegistryReader(e.ETIUDA_REGISTRY_STAND_IN);
+  if (e.ETIUDA_REAL_PROFILE_OVERRIDE) return { why: "the real profile is a stand-in, so the real registry is not read" };
+  if (process.platform !== "win32") return { why: "this is not Windows" };
+  return regQueryReader();
+}
+
+export function takeRegistrySnapshot(read) {
+  if (typeof read !== "function") return { ok: false, why: (read && read.why) || "no reader" };
+  const lc = s => s.toLowerCase();
+  const own = (tree, key) => { for (const k of Object.keys(tree || {})) if (lc(k) === lc(key)) return tree[k]; return null; };
+  const children = (tree, key) => Object.keys(tree || {}).filter(k => lc(k).startsWith(lc(key) + "\\") && k.indexOf("\\", key.length + 1) < 0);
+  const leaf = k => k.slice(k.lastIndexOf("\\") + 1);
+  const R = REGISTRY_ROOTS, ours = /etiuda/i;
+  try {
+    const keys = {};
+    const take = key => Object.assign(keys, read(key, true) || {});
+    const software = read(R.software, false);
+    if (!software) throw new Error(R.software + " did not answer");
+    for (const k of children(software, R.software)) if (/^etiuda/i.test(leaf(k))) take(k);
+    const policies = read(R.policies, false);
+    for (const k of children(policies, R.policies)) if (/^etiuda/i.test(leaf(k))) take(k);
+    const classes = read(R.classes, false);
+    for (const k of children(classes, R.classes)) if (/^\.ec$/i.test(leaf(k)) || ours.test(leaf(k))) take(k);
+    take(R.fileExt);
+    const uninstall = read(R.uninstall, true);
+    for (const entry of children(uninstall, R.uninstall)) {
+      if (!ours.test(String((uninstall[entry] || {}).DisplayName || ""))) continue;
+      for (const k of Object.keys(uninstall)) if (k === entry || lc(k).startsWith(lc(entry) + "\\")) keys[k] = uninstall[k];
+      /* The installer's own key under Software is named as its uninstall entry (electron-builder's APP_GUID). */
+      take(R.software + "\\" + leaf(entry));
+    }
+    const runValues = own(read(R.run, false), R.run);
+    if (runValues) {
+      const mine = {};
+      for (const name of Object.keys(runValues)) if (ours.test(name) || ours.test(runValues[name])) mine[name] = runValues[name];
+      keys[R.run] = mine;
+    }
+    return { ok: true, keys };
+  } catch (e) {
+    return { ok: false, why: "the registry could not be read: " + String(e && e.message || e).slice(0, 200) };
+  }
+}
+
+/* Each changed key and value by name, [] where nothing changed, null where either snapshot was not read. */
+export function compareRegistrySnapshots(before, after) {
+  if (!before || !after || !before.ok || !after.ok) return null;
+  const short = k => k.replace(/^HKEY_CURRENT_USER\\/i, "HKCU\\");
+  const index = o => { const m = new Map(); for (const k of Object.keys(o)) m.set(k.toLowerCase(), k); return m; };
+  const b = index(before.keys), a = index(after.keys), out = [];
+  for (const lk of [...new Set([...b.keys(), ...a.keys()])].sort()) {
+    const bv = b.has(lk) ? before.keys[b.get(lk)] : null, av = a.has(lk) ? after.keys[a.get(lk)] : null;
+    const name = short(a.get(lk) || b.get(lk));
+    if (!bv) { out.push(name + " added" + (Object.keys(av).length ? " with value(s) " + Object.keys(av).join(", ") : "")); continue; }
+    if (!av) { out.push(name + " removed"); continue; }
+    for (const v of [...new Set([...Object.keys(bv), ...Object.keys(av)])].sort()) {
+      if (!(v in bv)) out.push(name + ": value " + v + " added");
+      else if (!(v in av)) out.push(name + ": value " + v + " removed");
+      else if (bv[v] !== av[v]) out.push(name + ": value " + v + " changed");
+    }
+  }
+  return out;
+}
+
+/* The run's one line on a registry read through a packaged app's view (appDataView), or "" where AppData is read directly. */
+export function registryViewLine(v) {
+  if (!v || v.view !== "merged") return "";
+  return "gate-run: the registry is read as the app package " + v.family + " sees it, so a key that package keeps privately lies over the person's own";
+}
 
 /* The relay core for an unmapped engine relay file: five relay files,
    once each. relay-unit, relay-blob, relay-stub and relay-workerd stay whole. relay-channel is narrowed by
@@ -458,6 +583,8 @@ export function appendChainLine(record, chainsPath = CHAINS_PATH) {
   if (record.gate === "area" && typeof record.outside === "string") line.outside = record.outside;
   /* Every run says whether its gates ran their plants: "off", or "on" where ETIUDA_PLANTS was anything else. */
   if (typeof record.plants === "string") line.plants = record.plants;
+  /* A run that read the real profile says what it found of the registry: "unchanged", "changed", or "not compared: " and why. */
+  if (typeof record.registry === "string") line.registry = record.registry;
   /* A local area records where it stopped, or null where it ran to its end past its reds (THE LOCAL AREA GOES ON PAST A RED);
      planAreaResume reads it. A shard, and every other run, records none. */
   if (record.gate === "area" && record.stop !== undefined) line.stop = record.stop;
@@ -1973,11 +2100,19 @@ async function main() {
   let realProfileSnapBefore = null;
   let appRunningBefore = false;
   let profileRoots = null;
+  let registryRead = null, registryBefore = null, registryVerdict;
   if (checkRealProfile) {
     appRunningBefore = isInstalledAppRunning();
     profileRoots = getRealProfileSnapshotFolders();
     realProfileSnapBefore = takeRealProfileSnapshot(profileRoots);
-    console.log(appDataViewLine(appDataView(), getRealProfileSnapshotFolders())); /* plant:view-said */
+    const view = appDataView();
+    console.log(appDataViewLine(view, getRealProfileSnapshotFolders())); /* plant:view-said */
+    registryRead = registryReader();
+    registryBefore = takeRegistrySnapshot(registryRead);
+    if (registryBefore.ok) {
+      console.log("gate-run: the registry keys this product owns in HKCU are read before the run (" + Object.keys(registryBefore.keys).length + " key(s)), and again after it");
+      if (registryViewLine(view)) console.log(registryViewLine(view));
+    } else console.log("gate-run: the registry will not be compared: " + registryBefore.why);
   }
 
   if (!asked.includes("--dry-run") && !asked.includes("--list")) builtBeforeGates(); /* plant:gate-run-builds */
@@ -2338,6 +2473,29 @@ async function main() {
         worst = worst || 78;
       }
     }
+    /* Read once after the run, never per gate. Not read is said as such and is never a pass. */
+    const registryAfter = registryBefore && registryBefore.ok ? takeRegistrySnapshot(registryRead) : registryBefore;
+    let regDiff = null;
+    regDiff = compareRegistrySnapshots(registryBefore, registryAfter); /* plant:registry-compare */
+    if (!regDiff) {
+      const why = !registryBefore || !registryBefore.ok ? (registryBefore && registryBefore.why) || "it was not read"
+        : !registryAfter.ok ? "after the run, " + registryAfter.why : "the comparison was not made";
+      registryVerdict = "not compared: " + why;
+      console.log("gate-run: the registry was not compared: " + why);
+    } else if (!regDiff.length) {
+      registryVerdict = "unchanged";
+      console.log("gate-run: the registry keys this product owns in HKCU are unchanged (" + Object.keys(registryAfter.keys).length + " key(s))");
+    } else {
+      registryVerdict = "changed";
+      const names = regDiff.join(", ");
+      const msg = unattributable ? "the real registry changed while the installed app ran, so it cannot be attributed: " + names
+        : "touched the real registry: " + names;
+      const warnOnly = unattributable && mode === "area";
+      console.log("  " + (warnOnly ? "WARN " : "FAIL ") + msg);
+      if (unattributable && !warnOnly) console.log("  gate-run: refused, the run has no verdict");
+      redsList.push({ gate: gateLabel, cmd: "gate-run " + gateLabel, exit: warnOnly ? 0 : NO_VERDICT, cause: msg, class: warnOnly ? "warn" : "hold" });
+      if (!warnOnly) worst = unattributable ? NO_VERDICT : (worst || 78);
+    }
   }
 
   const runEnd = new Date().toISOString();
@@ -2367,6 +2525,7 @@ async function main() {
     outside: gateLabel === "area" ? outsideMark(Object.assign({}, process.env, customEnv)) : undefined,
     plants: String(Object.assign({}, process.env, customEnv).ETIUDA_PLANTS || "on"),
     stop: pastRed ? stop : undefined,
+    registry: registryVerdict,
     quiet: gateLabel === "area" ? gatesList.filter(g => g.reads === "none").map(g => g.gate).concat(carriedQuiet) : undefined,
   }, CHAINS_PATH);
 
