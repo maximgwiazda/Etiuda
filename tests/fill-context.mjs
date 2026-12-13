@@ -206,9 +206,10 @@ eq("fc27", [say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents:
   ["ze szkołą", "ze szkołami", "z mailem", "Z mailem", "ze szkołą", "z szkołą"],
   "z or ze before the inline instrumental agrees with the words written in its place, in Polish alone");
 eq("fc29", [say("Plan-Z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("Plan-z {SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", "pl", { intents: [mail] }),
-  say("Plan - z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] })],
-  ["Plan-Z zmianą rezerwacji", "Plan-z szkołą", "Plan - ze zmianą rezerwacji"],
-  "a z joined to a word by a hyphen is part of that word and stays as written");
+  say("Plan - z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }),
+  ...["\u2010", "\u2011", "\u2013", "\u2014"].map(d => say("Plan" + d + "Z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }) === "Plan" + d + "Z zmianą rezerwacji")],
+  ["Plan-Z zmianą rezerwacji", "Plan-z szkołą", "Plan - ze zmianą rezerwacji", true, true, true, true],
+  "a z joined to a word by a hyphen or any dash is part of that word and stays as written");
 eq("fc30", [say("z{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("Ze{SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
   say("z{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", "pl", { intents: [mail] })],
   ["zzmianą rezerwacji", "Zemailem", "zszkołą"], "a z written against the token with no space is not a preposition and stays as written");
@@ -357,7 +358,7 @@ const PLANTS = [
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_-])([zZ][eE]?)([^\\S\\r\\n]*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],

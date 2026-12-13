@@ -378,6 +378,8 @@ function runUnitTests() {
    ['"zmianą"', "ze"], ["(sprawą)", "ze"], ['"połączeniem"', "z"],
    /* ze before the reflexive "sobą", not before "sobotą"; a value opening on markup meets its first visible word */
    ["sobą", "ze"], ["sobą samym", "ze"], ["sobotą", "z"],
+   /* ws before a consonant takes ze, whichever consonant: ze wschodem, ze wsparciem; ws before a vowel does not */
+   ["wschodem", "ze"], ["wsparciem", "ze"], ["wstępem", "ze"], ["wsadem", "z"],
    ["<b>szkołą</b>", "ze"], ['<span class="x">mailem</span>', "z"], ["<i> zmianą</i>", "ze"]
   ].forEach(([w, want]) => eq("zForm(" + w + ")", F.zForm(w), want));
 

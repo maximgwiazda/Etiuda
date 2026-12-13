@@ -53,7 +53,7 @@ function walk(a, b, path, out) {
 
 /* The preposition's losses, named once: the audit counts each by this name and the legs read it back. */
 const SCENARIO_LOSS = {
-  english: "{Z} dropped from a body that is not Polish, as format 1 wrote it",
+  english: "{Z} dropped from a body that is not Polish: format 2 has no {Z}, and an English z is not a preposition the desk agrees",
   away: "{Z} not directly before {INTENT} came back as a plain z",
   hand: "a z or ze written before {INTENT}, a capital included, came back as {Z}, which format 1 writes lower case",
   nominative: "missing clause written from the nominative",
@@ -63,7 +63,7 @@ const SCENARIO_LOSS = {
    that differs is declared only where these, and nothing else, turn it into what came back. */
 function prepositionLosses(was, now, code) {
   const steps = code === "pl"
-    ? [["away", /\{Z\}(?![^\S\r\n]*\{INTENT[:}])/g, "z"], ["hand", /(?<![\p{L}\p{M}\p{N}_{-])[zZ][eE]?(?=[^\S\r\n]*\{INTENT[:}])/gu, "{Z}"]]
+    ? [["away", /\{Z\}(?![^\S\r\n]*\{INTENT[:}])/g, "z"], ["hand", /(?<![\p{L}\p{M}\p{N}_{\p{Pd}])[zZ][eE]?(?=[^\S\r\n]*\{INTENT[:}])/gu, "{Z}"]]
     : [["english", /\{Z\}[^\S\r\n]*/g, ""]];
   const counts = {};
   let text = was;
@@ -182,7 +182,7 @@ function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip, judg
   const { catalog: newNom, problems: newProblems } = up(oldNom, { id: "roundtrip-test" });
   const row = newNom.tags.find(t => t.kind === "request");
   const { unexpected, problems, declared } = audit(one, { id: "roundtrip-test" });
-  /* Format 1 wrote {Z} as nothing outside Polish, so an English body carries no preposition across. */
+  /* Format 2 has no {Z}, and an English z is not a preposition the desk agrees, so an English body carries none across. */
   const english = { format: 1, kind: "playbook-catalog", categories: { floor: "Floor" },
     intents: { en: ["emailing us"], pl: ["mailem"] },
     cards: [{ c: "floor", t: "Mail", en: "Re: {Z} {INTENT}, {Z}{INTENT}.", pl: "Dot. {Z} {INTENT}.", intents: [0] }] };

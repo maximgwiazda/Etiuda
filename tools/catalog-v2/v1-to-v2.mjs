@@ -34,8 +34,8 @@ function v2Names(text, m) {
   return s.replace(/\{PAX\}/g, token);
 }
 
-/* Format 1 filled {Z} in Polish alone and wrote nothing, with the space after it, in any other language.
-   In Polish it becomes the z it stands for, and the spacing around it is kept as written. */
+/* Format 2 has no {Z}. In Polish it becomes the z it stands for, the spacing around it kept as written;
+   in any other language it goes with the space after it, since a z there is not a preposition the desk agrees. */
 function v2ScenarioTokens(text, code) {
   return (code === "pl" ? text.replace(/\{Z\}/g, "z") : text.replace(/\{Z\}[^\S\r\n]*/g, "")) /* plant:v2-scenario-preposition */
     .replace(/\{INTENT(?=[:}])/g, "{SCENARIO_INSTRUMENTAL") /* plant:v2-scenario-instrumental */

@@ -12,7 +12,7 @@ function zForm(phrase){
   if(!w) return "z";
   if(/^mn(ą|ie)(?!\p{L})/u.test(w)) return "ze";   // ze mną, ze mnie; not "z mniejszym"
   if(/^sobą(?!\p{L})/u.test(w)) return "ze";       // ze sobą; not "z sobotą"
-  if(/^ws[ztp]/.test(w)) return "ze";         // ze wszystkim, ze wstępem
+  if(/^ws/.test(w) && w[2] && !isVowelPL(w[2])) return "ze";   // ze wszystkim, ze wstępem, ze wschodem
   if(/^wz/.test(w)) return "ze";              // ze wzorem, ze względu
   if(/^sz/.test(w))         return isVowelPL(w[2]) ? "z" : "ze";
   if(/^[szżźś]/.test(w))   return isVowelPL(w[1]) ? "z" : "ze";
