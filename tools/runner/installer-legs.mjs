@@ -37,8 +37,8 @@
  *   short-stage, old-copy-kept, pre-own-survives, foreign-folder-refused, per-user-at-sign-in, pf-dotdot: the installer mends'
  *                 legs (B1, B4, B5 and the Program Files ".."), each criterion above its function. Run only where named.
  *   uninstall-data-catalogs, uninstall-asides, other-account-per-user, listless-aside, elevated-writable, elevated-loose-existing,
- *                 named-account-folder, own-folder-update, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each red only where the
- *                 candidate is real; each criterion above its function. Run only where named. The two elevated legs' elevated runs
+ *                 elevated-loose-account, named-account-folder, own-folder-update, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each
+ *                 red only where the candidate is real; each criterion above its function. Run only where named. The elevated legs' runs
  *                 have no unelevated parent, as a script or a deployment tool starts them.
  *
  * WHAT IT REUSES. The test build and its installer as tools/runner/hkcu-uninstaller-marker.mjs makes them (the test identity
@@ -75,10 +75,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
   "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "own-folder-update", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
 const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "own-folder-update", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
@@ -2164,7 +2164,7 @@ async function otherAccountPerUser(rec) {
 
 /* elevated-writable: an all-users install with /S into a folder every standard account may change (/D, the folder check silent), and a
    standard account made for the leg replacing the program there with a probe, which records its own token each time it starts. With the
-   probe open as this account, an update over it, then the uninstall, each elevated. Red where either started the probe with an
+   probe open (its copy started by the runner, not as the standard account), an update over it, then the uninstall, each elevated. Red where either started the probe with an
    administrator's token. Green, its line saying which half held: "refused at 27" where the install refused the folder (an install to the
    default folder the control), or "no start" where the account could not replace the program or no elevated run started it. An install
    that ends otherwise, or a phase not reached, gives no verdict. */
@@ -2186,8 +2186,8 @@ PS.probe = ["param([string]$Out, [string]$Src)",
   "try { Add-Type -TypeDefinition ([IO.File]::ReadAllText($Src)) -OutputAssembly $Out -OutputType WindowsApplication -ErrorAction Stop; 'made' } catch { 'refused: ' + $_.Exception.Message }"];
 fs.writeFileSync(psFile("probe"), PS.probe.join("\r\n"), "utf8");
 /** The standard account and its probe for a leg whose program is `prog`, the account's control copy written in `W` beside it. swap(tag)
-    has the account copy the probe over the program; phase(name, act) runs `act` elevated with the probe open as this account, and counts
-    every start of the probe during it but that open, to close or not; cycle(update) is the update phase, then the uninstall from the entry
+    has the account copy the probe over the program; phase(name, act) runs `act` elevated with the probe open, a copy the runner starts and
+    not the standard account, and counts every start of the probe during it but that open, to close or not; cycle(update) is the update phase, then the uninstall from the entry
     over a second swap. */
 function probeRig(rec, tag, W, prog) {
   const log = path.join(LAB, tag + "-probe.log"), stop = path.join(LAB, tag + "-probe.stop");
@@ -2231,28 +2231,34 @@ function probeRig(rec, tag, W, prog) {
     else phases.push(await phase("uninstall", () => runExe(un, P.uninstallArgs("machine"), 300000)));
     return phases;
   };
-  return { swap, phase, cycle };
+  return { acct, swap, phase, cycle };
 }
 /** The probe legs' verdict over their phases in order: each { name, reached, code, up, starts, elevated }, or { name, reached: false, why }
     where it was not reached, or { name, held: true, why } where the account could no longer replace the program. Red where any phase
     started the probe with an administrator's token; else none where a phase was not reached (not refused at 27, and its probe never seen
-    open); else green, "refused at 27" where an update refused the folder ordinary accounts can change, "no start" otherwise. */
-function probeVerdict(phases) {
+    open); else green, "refused at 27" where an update refused the folder ordinary accounts can change, "no start" otherwise. With
+    `byName`, the folder granted to one account by name, an update that neither refused at 27 nor ended 0 with the probe open was not
+    exercised over it and gives no verdict, and a green line says which: the refusal, or that the update ran. */
+function probeVerdict(phases, byName) {
   const states = [], said = [];
   for (const p of phases) {
     const s = p.held ? "held" : !p.reached ? "unreached"
       : p.elevated > 0 ? "hit" /* plant:probe-hit */
+      : byName && p.name === "update" && p.code !== 27 && (p.code !== 0 || !p.up) ? "unexercised" /* plant:update-exercised */
       : p.code === 27 ? "refused" : p.up ? "held" : "unreached";
     states.push(s);
     said.push(p.held || !p.reached ? p.why : "the " + p.name + " (exit " + p.code + ") started the probe " + p.starts + " time(s), " + p.elevated
-      + " with an administrator's token" + (s === "refused" ? ", refusing at 27 the folder ordinary accounts can change" : p.up ? "" : " (the probe was not seen open)"));
+      + " with an administrator's token" + (s === "refused" ? ", refusing at 27 the folder ordinary accounts can change" : p.up ? "" : " (the probe was not seen open)")
+      + (s === "unexercised" ? ", so no update ran over the swapped program" : ""));
   }
   if (states.includes("hit")) return { verdict: "fail", why: "a program a standard account wrote ran with an administrator's token: " + said.join("; ") };
-  if (states.includes("unreached")) return { verdict: "no-verdict", why: said.join("; ") };
-  return { verdict: "ok", why: (states.includes("refused") ? "refused at 27, and no start: " : "no start: ") + said.join("; ") };
+  if (states.includes("unreached") || states.includes("unexercised")) return { verdict: "no-verdict", why: said.join("; ") };
+  const head = states.includes("refused") ? (byName ? "refused at 27 (granted to the account by name)" : "refused at 27") + ", and no start: "
+    : byName ? "the update ran over the swapped program, and no start: " : "no start: ";
+  return { verdict: "ok", why: head + said.join("; ") };
 }
-function endProbe(rec, phases) {
-  const v = probeVerdict(phases);
+function endProbe(rec, phases, byName) {
+  const v = probeVerdict(phases, byName);
   if (v.verdict === "no-verdict") throw new NoVerdict(v.why);
   rec.end(v.verdict === "ok", v.why);
 }
@@ -2280,14 +2286,18 @@ async function elevatedWritable(rec) {
   endProbe(rec, await rig.cycle(() => runExe(NEWER, args, 600000)));
 }
 
-/* elevated-loose-existing: an all-users install that already stands in a folder ordinary accounts can change, as an older build put it or
-   as it was loosened after: installed with /S /D into a folder only administrators may change, then every standard account given modify
-   on that folder. The leg's standard account replaces the program with the probe; the newer setup runs elevated as an update over it
+/* elevated-loose-existing and elevated-loose-account: an all-users install that already stands in a folder ordinary accounts can change,
+   as an older build put it or as it was loosened after: installed with /S /D into a folder only administrators may change, then given
+   modify on that folder, `who` "users" to every standard account (BUILTIN\Users), "account" to the leg's standard account by name. The leg's standard account replaces the program with the probe; the newer setup runs elevated as an update over it
    (/S /allusers, no /D), then the uninstall from the entry. Red where either started the probe with an administrator's token. The update's
-   refusal at 27, the folder being loose, is green too, and the uninstall still runs. No verdict where a phase was not reached. */
-async function elevatedLooseExisting(rec) {
-  const W = adminOnly(path.join(LAB, "el")), A = path.join(W, "app"), prog = path.join(A, PRODUCT + ".exe");
-  const rig = probeRig(rec, "el", W, prog);
+   refusal at 27, the folder being loose, is green too, and the uninstall still runs. A folder check that reads only certain groups lets a
+   grant to one account by name through: for "account" an update that neither refuses at 27 nor ends 0 with the probe open gives no
+   verdict, so the update over the swapped program is exercised wherever the check does not refuse. No verdict where a phase was not reached. */
+async function elevatedLooseExisting(rec, who) {
+  if (who !== "users" && who !== "account") throw new Error("elevatedLooseExisting: who is " + JSON.stringify(who));
+  const tag = who === "account" ? "ea" : "el";
+  const W = adminOnly(path.join(LAB, tag)), A = path.join(W, "app"), prog = path.join(A, PRODUCT + ".exe");
+  const rig = probeRig(rec, tag, W, prog);
   rec.after("uninstall", uninstallMachine);
   const args = P.installArgs({ mode: "machine", dir: A });
   const bad = P.argsFault(args, "machine");
@@ -2298,15 +2308,16 @@ async function elevatedLooseExisting(rec) {
     throw new NoVerdict("the all-users install into a folder only administrators may change ended " + (ri.timedOut ? "at its ceiling" : "with exit " + ri.code)
       + ", program there " + yes(fs.existsSync(prog)) + ", so the loose install was never made");
   /* The older build's loose install, stood in for: the install inherits the folder's new grant. */
-  const g = spawnSync("icacls", [W, "/grant", "*S-1-5-32-545:(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  const grantee = who === "account" ? rig.acct.name : "*S-1-5-32-545";
+  const g = spawnSync("icacls", [W, "/grant", grantee + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
   if (g.status !== 0) throw new NoVerdict("the folder could not be loosened after the install: " + oneLine(g.stdout || g.stderr));
-  rec.f("loosened", "yes");
+  rec.f("loosened-to", who);
   if (!(await rig.swap("swap1"))) throw new NoVerdict("the folder was loosened, yet the standard account could not replace the program, so the loose install was never made");
   const up = P.installArgs({ mode: "machine" });
   const badUp = P.argsFault(up, "machine");
   if (badUp) throw new Error("refusing " + up.join(" ") + ": " + badUp);
   rec.f("update-args", up.join(" "));
-  endProbe(rec, await rig.cycle(() => runExe(NEWER, up, 600000)));
+  endProbe(rec, await rig.cycle(() => runExe(NEWER, up, 600000)), who === "account");
 }
 
 /* named-account-folder: an all-users install with /S /D, where the folder check reads owners and entries by SID and trusts Administrators,
@@ -2871,7 +2882,8 @@ const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-b
   "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
   "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true),
   "uninstall-data-catalogs": uninstallDataCatalogs, "uninstall-asides": uninstallAsides, "other-account-per-user": otherAccountPerUser, "listless-aside": listlessAside,
-  "elevated-writable": elevatedWritable, "elevated-loose-existing": elevatedLooseExisting, "named-account-folder": namedAccountFolder, "own-folder-update": ownFolderUpdate, "swap-power-loss": swapPowerLoss };
+  "elevated-writable": elevatedWritable, "elevated-loose-existing": (rec) => elevatedLooseExisting(rec, "users"),
+  "elevated-loose-account": (rec) => elevatedLooseExisting(rec, "account"), "named-account-folder": namedAccountFolder, "own-folder-update": ownFolderUpdate, "swap-power-loss": swapPowerLoss };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();

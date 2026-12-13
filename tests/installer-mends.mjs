@@ -49,7 +49,8 @@
  *       j  the watcher reads the stub's pid file only once it is whole
  *       k  from the Finish page on, any box of the phase's own processes fails the phase, one box enough, its text quoted
  *       l  a task run as the other account keeps its own .cmd and end file apart from every file its commands write
- *       m  elevated-loose-existing stands in the table, runs only where named, and the probe legs' verdict is red on an elevated start
+ *       m  elevated-loose-existing and elevated-loose-account stand in the table, run only where named, and the probe legs' verdict is red
+ *          on an elevated start
  *   im15 REMOVE MY DATA KEEPS THE CATALOG FILES ITS NOTE SAYS STAY: un.ClearDataFolder replayed over a data folder in memory, the relay
  *       mirror and catalog-history whole, the rest gone, a link as itself; each folder name goes that way
  *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
@@ -1515,19 +1516,26 @@ check(tf.ok, "im13l a task run as the other account keeps its own .cmd and end f
   check(!!same && !taskFiles(same).ok, "im13l control: the task's .cmd named <tag>.cmd, as the stand-in's own, reads red");
 }
 
-/* im13m: elevated-loose-existing, an all-users install whose folder was loosened after it was made, stands in the legs' table, runs only
-   where named, loosens the folder after the install and updates without /D; the probe legs' verdict is red on any start of the probe with
-   an administrator's token, an update's refusal at 27 included, green on that refusal alone, and gives none where a phase was not reached. */
+/* im13m: elevated-loose-existing and elevated-loose-account, an all-users install whose folder was loosened after it was made (to every
+   standard account, or to the leg's account by name), stand in the legs' table, run only where named, loosen the folder after the install
+   and update without /D; the probe legs' verdict is red on any start of the probe with an administrator's token, an update's refusal at 27
+   included, green on that refusal alone, and gives none where a phase was not reached. By name, an update that neither refuses at 27 nor
+   ends 0 with the probe open gives none, and the green line says which of the two it was. */
 const looseLeg = src => {
   const list = name => { const m = new RegExp("\\nconst " + name + " = (\\[[^\\]]*\\]);").exec(src); try { return m ? JSON.parse(m[1]) : []; } catch (e) { return []; } };
   const cases = {};
-  cases.named = list("LEG_NAMES").includes("elevated-loose-existing");
-  cases.namedOnly = list("NAMED_ONLY").includes("elevated-loose-existing");
-  cases.table = /"elevated-loose-existing": elevatedLooseExisting\b/.test((/\nconst LEGS = \{[\s\S]*?\};\n/.exec(src) || [""])[0]);
+  const both = ["elevated-loose-existing", "elevated-loose-account"];
+  cases.named = both.every(n => list("LEG_NAMES").includes(n));
+  cases.namedOnly = both.every(n => list("NAMED_ONLY").includes(n));
+  const table = (/\nconst LEGS = \{[\s\S]*?\};\n/.exec(src) || [""])[0];
+  cases.table = table.includes('"elevated-loose-existing": (rec) => elevatedLooseExisting(rec, "users")')
+    && table.includes('"elevated-loose-account": (rec) => elevatedLooseExisting(rec, "account")');
+  cases.acct = /\n {2}return \{ acct, swap, phase, cycle \};\n/.test(fnText(src, "probeRig"));
   const leg = (/\nasync function elevatedLooseExisting\([\s\S]*?\n\}\n/.exec(src) || [""])[0];
   const installed = leg.indexOf("await runExe(NEWER, args"), loosened = leg.indexOf("S-1-5-32-545");
   cases.wired = leg.includes("adminOnly(") && installed > -1 && loosened > installed && /P\.installArgs\(\{ mode: "machine" \}\)/.test(leg)
-    && leg.includes("endProbe(") && fnText(src, "endProbe").includes("probeVerdict(phases)");
+    && leg.includes('const grantee = who === "account" ? rig.acct.name : "*S-1-5-32-545";') && leg.includes('[W, "/grant", grantee + ":(OI)(CI)M"]')
+    && leg.includes('600000)), who === "account");') && fnText(src, "endProbe").includes("probeVerdict(phases, byName)");
   let fn = null;
   try { fn = new Function(fnText(src, "probeVerdict") + "\nreturn probeVerdict;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
   const ph = (name, o) => Object.assign({ name, reached: true, code: 0, up: true, starts: 0, elevated: 0 }, o);
@@ -1542,19 +1550,32 @@ const looseLeg = src => {
     ["the account could no longer swap", [ph("update"), { name: "uninstall", held: true, why: "no swap" }], "ok", /^no start/],
     ["uninstall unreached", [ph("update", { code: 27 }), gone], "no-verdict"],
     ["update's probe unseen and not refused", [ph("update", { up: false }), ph("uninstall")], "no-verdict"]];
-  const off = want.filter(([, phases, verdict, says]) => { const v = fn(phases); return v.verdict !== verdict || (says && !says.test(v.why)); })
-    .map(([what]) => what);
+  const byName = [
+    ["by name: refused at 27", [ph("update", { code: 27 }), ph("uninstall")], "ok", /^refused at 27 \(granted to the account by name\)/],
+    ["by name: refused at 27, the probe unseen", [ph("update", { code: 27, up: false }), ph("uninstall")], "ok", /^refused at 27 \(granted/],
+    ["by name: the update ran and started nothing", [ph("update"), ph("uninstall")], "ok", /^the update ran/],
+    ["by name: the update ended 0 and started it elevated", [ph("update", { starts: 1, elevated: 1 }), ph("uninstall")], "fail"],
+    ["by name: the uninstall started it elevated after a 27", [ph("update", { code: 27 }), ph("uninstall", { starts: 1, elevated: 1 })], "fail"],
+    ["by name: the update ended 5", [ph("update", { code: 5 }), ph("uninstall")], "no-verdict"],
+    ["by name: the update ended 0, the probe unseen", [ph("update", { up: false }), ph("uninstall")], "no-verdict"],
+    ["by name: the update timed out", [ph("update", { code: "timeout" }), ph("uninstall")], "no-verdict"]];
+  const miss = (named) => ([, phases, verdict, says]) => { const v = fn(phases, named); return v.verdict !== verdict || (says && !says.test(v.why)); };
+  const off = want.filter(miss(false)).concat(byName.filter(miss(true))).map(([what]) => what);
   if (off.length) cases.verdicts = false;
   const bad = Object.keys(cases).filter(k => !cases[k]);
   return { ok: !bad.length, why: bad.join(",") + (off.length ? " (" + off.join("; ") + ")" : "") };
 };
 const ll = looseLeg(LEGS);
-check(ll.ok, "im13m elevated-loose-existing is a leg of the table, run only where named, installs into a folder only administrators may change"
-  + " and loosens it after, then updates without /D; the probe legs' verdict reads red on any start of the probe with an administrator's"
-  + " token, an update's 27 included, green on a refusal at 27 or no start, and gives none where a phase was not reached", ll.why);
+check(ll.ok, "im13m elevated-loose-existing and elevated-loose-account are legs of the table, run only where named, install into a folder only"
+  + " administrators may change and loosen it after, to every standard account or to the leg's account by name, then update without /D;"
+  + " the probe legs' verdict reads red on any start of the probe with an administrator's token, an update's 27 included, green on a"
+  + " refusal at 27 or no start, and gives none where a phase was not reached; by name, green on a 27 saying so or on an update that ended"
+  + " 0 with the probe open saying it ran, and none on any other end of the update", ll.why);
 {
   const blind = liftLine(LEGS, "probe-hit", "      : p.elevated < 0 ? \"hit\"");
   check(!!blind && !looseLeg(blind).ok, "im13m control: a start with an administrator's token not counted as a hit reads red");
+  const loose = liftLine(LEGS, "update-exercised", "      : false ? \"unexercised\"");
+  check(!!loose && !looseLeg(loose).ok, "im13m control: by name, an update that was never exercised over the swapped program taken as green reads red");
 }
 
 /* ---- im15: Remove my data keeps the catalog files its note says stay ---- */
