@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 494; /* 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 500; /* 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -315,6 +315,16 @@ const relayText = () => store().dump().map(([k, v]) => k + "=" + v).join("\n")
   + [...R.bucket.objects.values()].map(b => b.toString("latin1")).join("\n");
 
 const seatFor = (who, now) => K.certFor(who.pub, hex(16), Math.max(1, now != null ? now : R.clock.now), core.CERT_SPAN_MS);
+/* A desk's seat as the shell holds one: the same certificate on every read until it runs out by `nowOf`, then a new one. The channel
+   drops a session whose certificate the desk no longer holds (seatMoved in shell/relay/channel.cjs). */
+function seatHeld(who, nowOf) {
+  let c = null;
+  return () => {
+    const now = Math.max(1, nowOf ? nowOf() : R.clock.now);
+    if (!c || c.until <= now || c.issued > now) c = seatFor(who, now);
+    return c;
+  };
+}
 /* A program over the relay: the lead's (place root) or a desk's (place desk:<id>), its mirror and record in the lab. */
 function program(name, who, place, o) {
   const x = o || {};
@@ -328,7 +338,7 @@ function program(name, who, place, o) {
     request: t.request, connect: t.connect, pollMs: 1e9,
     write: (f, text) => { if (!f.endsWith(".json") || f.startsWith(mirror + path.sep)) written.push(path.relative(mirror, f).split(path.sep).join("/")); C.writeWhole(f, text); },
     say: l => said.push(l),
-  }, who && who.keyId !== LEAD.keyId ? { seat: () => seatFor(who) } : {}, x));
+  }, who && who.keyId !== LEAD.keyId ? { seat: seatHeld(who) } : {}, x));
   return { name, ch, t, said, written, mirror, prog: ch.program };
 }
 async function settle(...ps) { for (let i = 0; i < 3; i++) for (const p of ps) { p.ch.kick(); await p.ch.idle(); } }
@@ -1341,7 +1351,7 @@ async function relayRefusal(mod, tag) {
         me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place }),
         keyFor: e => (e === 1 ? key : null), sealEpoch: () => 1,
         request, connect: () => null, say: l => said.push(l),
-      }, who.keyId !== LEAD.keyId ? { seat: () => seatFor(who) } : {}));
+      }, who.keyId !== LEAD.keyId ? { seat: seatHeld(who) } : {}));
       running.push(ch);
       return { ch, said, tally, mirror, stateFile };
     };
@@ -5282,7 +5292,7 @@ function opened(mod, name, tm, who, place, o) {
     me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place }),
     request: t.request, connect: t.connect, pollMs: 1e9, watch: false,
     say: l => said.push(l),
-  }, who && who.keyId !== LEAD.keyId ? { seat: () => seatFor(who) } : {}, x));
+  }, who && who.keyId !== LEAD.keyId ? { seat: seatHeld(who) } : {}, x));
   return { name, ch, t, said, mirror, prog: ch.program };
 }
 /* The lead seals guide.ec at epoch 1, that blob is held back, the desk catches up the epoch-2 edition, and the held
@@ -7232,7 +7242,7 @@ function pgProgram(mod, x, name, tm, who, place, o) {
     keyFor: e => (e === 1 ? tm.key : null), sealEpoch: () => 1,
     request, connect: null, pollMs: 1e9, watch: false, clock: () => Date.now() + x.shift,
     say: l => said.push(l),
-  }, who && who.keyId !== LEAD.keyId ? { seat: () => seatFor(who, x.RL.clock.now) } : {}, o && o.more));
+  }, who && who.keyId !== LEAD.keyId ? { seat: seatHeld(who, () => x.RL.clock.now) } : {}, o && o.more));
   return { name, ch, t, said, mirror, prog: ch.program };
 }
 /* The mirror as path and sha256, the team file's rev, the pending count, the held count, and whether the place reached the top. */
@@ -9523,7 +9533,7 @@ if (partOn("p961h")) {
         return { status: res.status, header: n => res.headers.get(n), bytes, socket: res.headers.get("x-stand-in-socket") };
       };
       const desk = opened(C, "981-" + rt.slice(0, 8), { rt, id: "t-" + hex(8) }, who, "desk:" + who.keyId, {
-        request, connect: () => ({ send() {}, close() {} }), seat: () => seatFor(who, RL.clock.now),
+        request, connect: () => ({ send() {}, close() {} }), seat: seatHeld(who, () => RL.clock.now),
       });
       let said = [];
       try { desk.ch.start(); await desk.ch.idle(); said = desk.said.slice(); }
@@ -9636,7 +9646,7 @@ function relay9() {
       return res;
     };
     const p = program(name, d.k, "desk:" + d.k.keyId, Object.assign({ mod, rt: tm.rt, pin: pin9, request, connect: () => null, watch: false,
-      seat: () => seatFor(d.k, RS.clock.now),
+      seat: seatHeld(d.k, () => RS.clock.now),
       me: () => ({ keyId: d.k.keyId, public: d.k.pub, privateKey: d.k.privateKey, place: "desk:" + d.k.keyId, box: d.box.pub }),
       keyFor: e => held.get(e) || null, sealEpoch: () => Math.max(...held.keys()), agree: agreeWith(d.box),
       onTeam: () => {
@@ -10261,7 +10271,7 @@ if (partOn("p993")) {
       rt, url: URLV1, mirror: path.join(LAB, "h35-hush"), stateFile: path.join(LAB, "h35-hush.json"),
       pin: () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
       me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-      seat: () => seatFor(who),
+      seat: seatHeld(who),
       onRemoved() {},
       request: tport.request, connect: tport.connect, pollMs: 1e9, watch: false,
     });
@@ -11564,6 +11574,81 @@ if (partOn("pF8")) {
     }
   } catch (e) {
     check(false, "harness (the leg f8a): " + (e && e.stack ? e.stack : e));
+  }
+}
+
+/* ---- a session is its account's: a desk signed out, or signed in as another account, says hello afresh on its next call rather than
+   reading on the session its earlier certificate opened. `switched`: the shell then holds another account's certificate, else none. ---- */
+async function sceneHet(mod, switched) {
+  const D = keyPair(true), tm = await freshTeam([D]), tag = tm.rt.slice(0, 8);
+  let held = seatFor(D);
+  const next = switched ? seatFor(D) : null;
+  const tD = transport("het-desk-" + tag), offered = [];
+  const request = (method, url, headers, body) => {
+    if (method === "POST" && /\/session$/.test(String(url)) && body) {
+      let j = null;
+      try { j = JSON.parse(Buffer.from(body).toString("utf8")); } catch { j = null; }
+      offered.push(j && j.seat && j.seat.sig ? j.seat.sig.value : "");
+    }
+    return tD.request(method, url, headers, body);
+  };
+  const keys = { keyFor: e => (e === 1 ? K1 : null), sealEpoch: () => 1 };
+  const lead = opened(mod, "het-lead-" + tag, tm, LEAD, "root", keys);
+  const desk = opened(mod, "het-desk-" + tag, tm, D, "desk:" + D.keyId, Object.assign({ request, connect: tD.connect,
+    seat: () => held, seatRenew: async () => {} }, keys));
+  const out = { seated: false, bare: false, arrived: false, first: "", carried: false, after: [] };
+  try {
+    put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, [member(D)]));
+    put(lead.mirror, "guide.ec", "edition one\n");
+    lead.ch.start();
+    await settle(lead);
+    desk.ch.start();
+    await settle(desk);
+    out.seated = read(desk.mirror, "guide.ec") === "edition one\n";
+    /* The same key with no certificate is refused at a fresh hello, so only a session opened earlier lets it read. */
+    const bare = opened(mod, "het-bare-" + tag, tm, D, "desk:" + D.keyId, Object.assign({ seat: () => null, seatRenew: async () => {} }, keys));
+    bare.ch.start();
+    await settle(bare);
+    out.bare = read(bare.mirror, "guide.ec") === null && bare.t.log.some(l => /^POST session/.test(l));
+    await bare.ch.stop();
+    /* The shell's sign out or switch wakes the channel it already has (shell/main.js relayRun): a kick, no press. */
+    held = next;
+    const before = tD.log.length, heard = offered.length;
+    desk.ch.kick();
+    await desk.ch.idle();
+    put(lead.mirror, "guide.ec", "edition two\n");
+    await settle(lead);
+    await settle(desk);
+    out.after = tD.log.slice(before);
+    out.first = out.after[0] || "none";
+    out.arrived = read(desk.mirror, "guide.ec") === "edition two\n";
+    out.carried = !!next && offered.slice(heard).some(v => v === next.sig.value);
+  } finally {
+    for (const p of [desk, lead]) { try { await p.ch.stop(); } catch { /* already stopped */ } }
+  }
+  return out;
+}
+if (partOn("pHet")) {
+  try {
+    markPart("pHet");
+    const o = await sceneHet(C, null);
+    check(o.seated, "het1-control the seated desk receives the lead's edition: " + (o.seated ? "yes" : "no"));
+    check(o.bare, "het1-control a fresh hello for that desk key with no certificate reads nothing: " + (o.bare ? "nothing" : "the edition or no hello"));
+    check(!o.arrived, "het1 a desk signed out receives none of its team's files written after the sign out: the edition "
+      + (o.arrived ? "ARRIVED" : "did not arrive") + "; calls since the sign out: " + o.after.join(", "));
+    check(/^POST hello/.test(o.first), "het1b the first relay call after the sign out is a fresh hello, not the earlier account's session: " + o.first);
+    const w = await sceneHet(C, true);
+    check(w.seated && /^POST hello/.test(w.first) && w.carried && w.arrived, "het1c a desk signed in as another account says hello afresh with that"
+      + " account's certificate and reads on: first call " + w.first + ", the new certificate " + (w.carried ? "carried" : "NOT carried")
+      + ", the edition " + (w.arrived ? "arrived" : "did not arrive"));
+    if (PLANTS_OFF) skip("het1d lifting plant:seat-moved-drop, the signed-out desk reads on the earlier session, and het1 goes red");
+    else {
+      const p = await liftChannel("plant:seat-moved-drop", async mod => (await sceneHet(mod, false)).arrived);
+      check(!o.arrived && p.turned && p.back, "het1d lifting plant:seat-moved-drop, the signed-out desk reads on the earlier session, and het1 goes red: "
+        + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
+    }
+  } catch (e) {
+    check(false, "het1 harness: " + (e && e.stack ? e.stack : e));
   }
 }
 
