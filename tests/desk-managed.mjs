@@ -460,7 +460,7 @@ const B3 = {
 };
 CASES.noTeamManaged = async (s, set, pg) => {
   for (const lang of ["en", "pl"]) {
-    const m = await drawn(withM(PROFILES.noseat, M_ON), lang, set, pg), w = words(m.acct);
+    const m = await drawn(withM(PROFILES.signed, M_ON), lang, set, pg), w = words(m.acct);
     if (w.indexOf(B3[lang]) < 0 || /code below|kodzie poniżej/i.test(w) || m.acct.indexOf("data-row=\"code\"") >= 0) return false;
     const u = await drawn(PROFILES.noseat, lang, set, pg), uw = words(u.acct);
     /* Board 1017 moved this: unmanaged once still referred to the code below and drew its row; now neither does, and its line says a lead invites by address or sends a link. */
@@ -752,7 +752,7 @@ if (!PLANTS_OFF && S) {
     check(red, "mmp33 plant SupportContact dropped from the no-role line turns noRoleWords red");
   }
   /* was: the "No team yet" row's ternary; the Team tile's line says it now. */
-  await plantPage("mmp43", ["doorSaid||(signinManaged(v) ? t(\"No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\") /* plant:no-team-managed */", "doorSaid||(false ? t(\"No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\")"], "noTeamManaged", "settings");
+  await plantPage("mmp43", ["if(signinManaged(v)) return row(\"team\",\"people\",t(\"Team\"),doorSaid||t(\"No team has accepted", "if(false) return row(\"team\",\"people\",t(\"Team\"),doorSaid||t(\"No team has accepted"], "noTeamManaged", "settings");
   await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null}; /* plant:asklead-trial-managed */",
     "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null};"], "askLeadManaged", "signin");
   await plantPage("mmp46", ["    case \"seat-removed\": /* plant:seat-removed-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",

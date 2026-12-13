@@ -10546,7 +10546,6 @@ function signinViewOf(kept, o) {
   const works = signinWorksOf(kept, real, o.deskKey, o.deskNow), cert = kept && kept.cert;
   const view = { offered: offered, preview: preview, signedIn: signedIn, code: code,
     seat: !signedIn ? "" : held.cert ? (signinLapsed(held, now) ? "lapsed" : "held") : "none",
-    deskOnly: !!signedIn && !!held.cert && held.cert.deskOnly === true, /* plant:view-desk-only */
     /* Ask your lead, and the person's own trial's end where its certificate is the one held (a team is its lead's own). */
     askLead: !!signedIn && held.askLead === true, /* plant:view-ask-lead */
     trialUntil: !!signedIn && held.askLead === true && !!held.cert && held.cert.deskOnly === true ? Number(held.cert.until) || 0 : 0,

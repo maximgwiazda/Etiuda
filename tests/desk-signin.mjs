@@ -3316,6 +3316,8 @@ CASES.testServiceAsar = async (s0, swap) => {
 };
 /* A DESK-ONLY LICENCE: its certificate says so in a signed field. A seated person without a team gets the same words with either certificate. */
 const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda works with its own catalog."];
+/* What Account's Team tile said before a seated person without a team was told the desk works alone. */
+const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here.";
 const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda działa na własnym katalogu."];
 /* The shell's signinView over `held`, the rest stood in. */
 function viewOver(held, relaySeat) {
@@ -3334,8 +3336,8 @@ CASES.deskOnlyCert = s => {
   const onlyNow = cert(Object.assign({ deskOnly: true }, fresh)), plainNow = cert(fresh);
   return ok(only) && ok(plain) && !ok(stripped) && !ok(Object.assign(cert(), { deskOnly: true })) && !ok(cert({ deskOnly: false })) && !ok(cert({ deskOnly: "yes" }))
     && !!back(only) && back(only).deskOnly === true && !!back(plain) && back(plain).deskOnly === undefined && back(stripped) === null
-    && viewOver(heldOf({ cert: onlyNow })).deskOnly === true && viewOver(heldOf({ cert: plainNow })).deskOnly === false
-    && viewOver(heldOf({ cert: null })).deskOnly === false && viewOver(null).deskOnly === false;
+    /* The certificate's mark is the desk's own to read; the view does not carry it. */
+    && !("deskOnly" in viewOver(heldOf({ cert: onlyNow }))) && !("deskOnly" in viewOver(heldOf({ cert: plainNow }))) && !("deskOnly" in viewOver(null));
 };
 CASES.deskOnlyPage = async (s, page, setMod) => {
   const pg = page || P;
@@ -3347,12 +3349,15 @@ CASES.deskOnlyPage = async (s, page, setMod) => {
   const base = { offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "held", reached: true, doors: [] };
   const v = o => pg.signinRead(Object.assign({}, base, o));
   const only = pg.signinDoor(v({ deskOnly: true })), plain = pg.signinDoor(v({})), forged = pg.signinRead(Object.assign({}, base, { signedIn: "", deskOnly: true }));
-  let onTeam = null;
+  let onTeam = null, acctTeam = "";
   const hadRenderHook = "render" in HK.hooks, prevRenderHook = HK.hooks.render;
   HK.hooks.render = () => {};
   try {
     TJ.joinTook({ leads: [{ team: "t-1", lead: "Anna", print: "1234", admitted: true }] });
-    try { onTeam = pg.signinDoor(v({})); } finally { TJ.joinTook({ leads: [] }); }
+    try {
+      onTeam = pg.signinDoor(v({}));
+      if (!page) acctTeam = words(await acctOf(base, undefined, setMod));
+    } finally { TJ.joinTook({ leads: [] }); }
   } finally {
     if (!hadRenderHook) delete HK.hooks.render; else HK.hooks.render = prevRenderHook;
   }
@@ -3371,7 +3376,11 @@ CASES.deskOnlyPage = async (s, page, setMod) => {
     && !!onTeam && onTeam.moment === "signed" && !("heading" in onTeam) && !("line" in onTeam)
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
     && !!plPlain && plPlain.heading === DESK_ONLY_PL[0] && plPlain.line === DESK_ONLY_PL[1]
-    && (page ? true : acct.includes(only.line) && acctPlain.includes(plain.line));
+    && (page ? true : acct.includes(only.line) && acctPlain.includes(plain.line)
+      && acct.indexOf(NO_TEAM_LINE) < 0 && acct.indexOf("A team leader can invite this account") < 0
+      && acctPlain.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf("A team leader can invite this account") < 0
+      /* A seated person on a team is told the team, never that the desk works alone. */
+      && acctTeam.includes("Anna") && acctTeam.indexOf(only.line) < 0 && acctTeam.indexOf(NO_TEAM_LINE) < 0);
 };
 /* The root the shipped desk checks against is the vendor's, the relay's ROOT_PUB, and the check names it. */
 CASES.certRoot = () => {
@@ -4097,7 +4106,6 @@ const ORACLE_VIEW = `function signinView() {
   if (signedIn && held.cert && typeof held.cert.code === "string") code = held.cert.code;
   const view = { offered: offered, preview: preview, signedIn: signedIn, code: code,
     seat: !signedIn ? "" : held.cert ? (signinLapsed(held, now) ? "lapsed" : "held") : "none",
-    deskOnly: !!signedIn && !!held.cert && held.cert.deskOnly === true,
     /* Ask your lead, and the person's own trial's end where its certificate is the one held (a team is its lead's own). */
     askLead: !!signedIn && held.askLead === true,
     trialUntil: !!signedIn && held.askLead === true && !!held.cert && held.cert.deskOnly === true ? Number(held.cert.until) || 0 : 0,
