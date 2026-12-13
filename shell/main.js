@@ -13184,7 +13184,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
 }
@@ -13199,7 +13199,7 @@ function storeSyncFolder() {
    folder does not answer, so a folder out of reach is never read as every catalog removed; what is left out (for its size, or every
    catalog file while the folder is a team's) is named in storeSyncHeld, so the merge leaves it as it stood; a file that is the shipped
    sample untouched (isTheSample) is named in storeSyncPristine, so a computer joining a store takes the store's word on it. */
-let storeSyncHeld = [], storeSyncPristine = [];
+let storeSyncHeld = [], storeSyncPristine = [], storeSyncMoved = [];
 function storeSyncLocal() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const dir = storeSyncFolder(), files = {}, L = SyncLib(), held = [], pristine = [];
@@ -13219,27 +13219,45 @@ function storeSyncLocal() {
       else if (st.isFile()) held.push("f:" + n);
     } catch { return null; }
   }
-  const away = storeSyncAway(dir, found);
-  if (!away) return null;
-  for (const n of away) held.push("f:" + n); /* plant:sync-folder-held */
+  const rec = storeSyncAway(dir, found);
+  if (!rec) return null;
+  for (const n of rec.away) held.push("f:" + n); /* plant:sync-folder-held */
+  storeSyncMoved = rec.moved.map(n => "f:" + n);
   return L.localItems(deskKeys, files, held);
 }
 /* A catalog folder changed is never read as its catalogs removed: each catalog the earlier folder held, and the new one lacks, stays held
    (userData\store\folder.json: the folder last read, its catalog names, and those held) until a file of its name is in the folder read.
-   Null where that record could not be kept, so nothing is merged without it. */
+   Each catalog the new folder holds is named moved until a merge takes the list (storeSyncMovedTaken), so one that differs from the
+   store is judged as a joining computer's file (sync.cjs mergeOnce). {away, moved}, or null where the record could not be kept, so
+   nothing is merged without it. */
 const STORE_FOLDER_FILE = "folder.json";
 function storeSyncAway(dir, names) {
   let was = null;
   try { was = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { was = null; }
   const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
   const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
-  let away = ok ? was.away.filter(str) : [];
-  if (ok && path.resolve(was.folder) !== path.resolve(dir)) away = away.concat(was.names.filter(str)); /* plant:sync-folder-away */
-  const next = { folder: dir, names: names.slice().sort(), away: [...new Set(away)].sort() };
-  if (JSON.stringify(next) === JSON.stringify(was)) return next.away;
-  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_FOLDER_FILE), JSON.stringify(next)); }
-  catch (e) { console.error("etiuda: the store's sync could not keep its catalog folder - " + e.message); return null; }
-  return next.away;
+  let away = ok ? was.away.filter(str) : [], moved = ok && Array.isArray(was.moved) ? was.moved.filter(n => typeof n === "string" && here.has(n)) : [];
+  if (ok && path.resolve(was.folder) !== path.resolve(dir)) {
+    away = away.concat(was.names.filter(str)); /* plant:sync-folder-away */
+    moved = moved.concat(names); /* plant:sync-folder-moved */
+  }
+  const next = Object.assign({ folder: dir, names: names.slice().sort(), away: [...new Set(away)].sort() }, moved.length ? { moved: [...new Set(moved)].sort() } : {});
+  if (JSON.stringify(next) !== JSON.stringify(was) && !storeSyncFolderKeep(next)) return null;
+  return { away: next.away, moved: next.moved || [] };
+}
+function storeSyncFolderKeep(rec) {
+  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_FOLDER_FILE), JSON.stringify(rec)); return true; }
+  catch (e) { console.error("etiuda: the store's sync could not keep its catalog folder - " + e.message); return false; }
+}
+/* A merge's state holds the moved files named to it (sync.cjs createStoreSync merged): the record lets go of them. */
+function storeSyncMovedTaken(items) {
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { return; }
+  if (!rec || !Array.isArray(rec.moved)) return;
+  const left = rec.moved.filter(n => items.indexOf("f:" + n) < 0);
+  if (left.length) rec.moved = left; else delete rec.moved;
+  storeSyncFolderKeep(rec);
+  storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */

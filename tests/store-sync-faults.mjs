@@ -6,6 +6,8 @@
  *   node tests/store-sync-faults.mjs
  *
  *   sf1  a catalog folder changed on one computer, its old folder intact: the other computer's catalog files stay in its folder
+ *   sf1o the same, the new folder holding an older copy of a synced catalog: the other computer's newer one is not replaced unkept,
+ *        and the older copy is kept as a version where it was found
  *   sf2  an untouched sample removed on a joining computer before any other held it, then a file of that name made later and
  *        edited on the first computer: that file stands, or is kept as a version, on the computer that made it
  *   sf3  two versions kept aside in one merge for two items, written by one computer at one time (both removed): each is kept
@@ -43,7 +45,7 @@ let PN = nodeRequire(PROXY_FILE);
 const ST = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs"));
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "store-sync-faults-"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 20;
+const EXPECTED = 23;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -60,7 +62,7 @@ const A = "k-" + "a".repeat(16), B = "k-" + "b".repeat(16);
 /* ---- the shell, evaluated whole under a stub electron; `world` answers its network ---- */
 const TAIL_NAMES = ["storeSyncLocal", "storeSyncApply", "storeSyncFolder", "patchDesk", "rememberFolder", "storeAsk"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
-  + ", held: () => storeSyncHeld };";
+  + ", held: () => storeSyncHeld, moved: () => (typeof storeSyncMoved === \"undefined\" ? [] : storeSyncMoved) };";
 function boot(world, src = MAIN) {
   const UD = fs.mkdtempSync(path.join(WORK, "ud-"));
   const noop = () => {};
@@ -112,6 +114,35 @@ async function folderScene(src) {
 
 /* sf2: C made the store; D joins with the shipped sample untouched and no computer holds an entry for it, so D's removal of it waits
    (state.gone). Later C makes its own catalog under that name and edits it. That later file stands on C, or C keeps it as a version. */
+/* sf1o (sf1's sibling): A and B hold Harbour.ec; B's later edit (v2) taken on A, in folder one. A's folder setting moves, by the shell's
+   picker door, to folder two, which holds an older copy (v1). On B, v2 stands or is kept; on A, v1 is kept as a version. */
+async function olderScene(src) {
+  const { T } = boot(null, src), Aid = A, Bid = B, F = "f:Harbour.ec";
+  const one = path.join(WORK, "older-one-" + (++scenes)), two = path.join(WORK, "older-two-" + scenes);
+  const V = n => JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "harbour", cards: [{ id: "c1", t: "version " + n }] });
+  fs.mkdirSync(one, { recursive: true }); fs.mkdirSync(two, { recursive: true });
+  fs.writeFileSync(path.join(one, "Harbour.ec"), V(1)); fs.writeFileSync(path.join(two, "Harbour.ec"), V(1));
+  const pick = dir => { T.rememberFolder(1, dir); return T.patchDesk(JSON.stringify({ eCatalogFolder: dir }), { from: 1, took: "{}" }); };
+  const merge = (now, state, theirs, fileOf) => { const local = T.storeSyncLocal(); return SY.mergeOnce({ me: Aid, now, state, local, held: T.held(), moved: T.moved(), theirs, fileOf }); };
+  pick(one);
+  const a1 = merge(100, { ledger: {}, kept: [] }, []);
+  const files = { [Aid]: { [F]: V(1) }, [Bid]: { [F]: V(2) } }, fileOf = (by, item) => (files[by] || {})[item];
+  const b1 = SY.mergeOnce({ me: Bid, now: 200, state: { ledger: {}, kept: [] }, local: {}, theirs: [fileFrom(Aid, a1)], fileOf });
+  const b2 = SY.mergeOnce({ me: Bid, now: 300, state: b1.state, local: { [F]: V(2) }, theirs: [fileFrom(Aid, a1)], fileOf });
+  const a2 = merge(400, a1.state, [fileFrom(Bid, b2)], fileOf);
+  T.storeSyncApply(a2.patch, a2.copies);
+  const aHasV2 = fs.readFileSync(path.join(one, "Harbour.ec"), "utf8") === V(2);
+  pick(two);
+  const a3 = merge(500, a2.state, [fileFrom(Bid, b2)], fileOf);
+  files[Aid][F] = V(1);
+  const b3 = SY.mergeOnce({ me: Bid, now: 600, state: b2.state, local: { [F]: V(2) }, theirs: [fileFrom(Aid, a3)], fileOf });
+  const onB = b3.patch[F] === V(1) ? "v1 put over v2" : b3.patch[F] === undefined ? "v2 stands" : String(b3.patch[F]);
+  const keptOnB = b3.copies.some(c => c.item === F && c.value === V(2)), keptOnA = a3.copies.some(c => c.item === F && c.value === V(1));
+  const ok = aHasV2 && (onB === "v2 stands" || keptOnB) && keptOnA;
+  return { ok, detail: brief({ aTookV2: aHasV2, onB, keptOnB, keptOnA, aEntry: a3.state.ledger[F] && a3.state.ledger[F].by === Aid ? "A's own write" : "B's" }) };
+}
+let scenes = 0;
+
 async function goneScene() {
   const C = A, D = B, F = "f:Sample.ec";
   const SAMPLE = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "sample", sample: true, cards: [] });
@@ -258,6 +289,7 @@ async function manualScene(src, proxyNet = PN) {
 
 const LEGS = [
   ["sf1", folderScene, "a catalog folder changed on one computer, its old folder intact: the other computer's catalog stays in its folder"],
+  ["sf1o", olderScene, "a folder setting moved to a folder holding an older copy of a synced catalog: the other computer's newer one stands or is kept there, and the older copy is kept as a version here"],
   ["sf2", goneScene, "an untouched sample's removal waiting on a joining computer meets a file of that name made and edited later elsewhere: that file stands, or is kept, where it was made"],
   ["sf3", keptScene, "two versions given way in one merge, by one computer at one time (both removed): each is kept under store/kept"],
   ["sf4", redirectScene, "OneDrive answering the key file's content with a redirect to its download address, as Microsoft documents it: the file is read, the token sent to Graph alone"],
@@ -272,6 +304,8 @@ const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(f
 const PLANTS = [
   ["sf1", "main", lift("sync-folder-away"), "a changed folder's catalogs are not carried into the held list, so they read as removed"],
   ["sf1", "main", lift("sync-folder-held"), "the catalogs left in an earlier folder are not held"],
+  ["sf1o", "sync", swap("if (was && h !== null && moved.has(item)) { /* plant:moved-joins */", "if (false) { /* plant:moved-joins */"), "a file found in a folder changed to merged as an edit made now"],
+  ["sf1o", "main", lift("sync-folder-moved"), "the files a changed folder holds are not named moved"],
   ["sf2", "sync", swap("older = there.filter(e => e.t < at); /* plant:gone-older */", "older = there; /* plant:gone-older */"), "a waiting removal made over every entry that comes, a later one included"],
   ["sf2", "sync", lift("gone-at-kept"), "a waiting removal keeps no time of its own, so it takes the time of the merge that meets the later file"],
   ["sf3", "main", swap("const itemTag = crypto.createHash(\"sha256\").update(Buffer.from(String(c.item), \"utf8\")).digest(\"hex\").slice(0, 16); /* plant:kept-item-name */", "const itemTag = \"item\"; /* plant:kept-item-name */"), "a kept version named without its item, so two removals at one time share one name"],
