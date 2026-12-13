@@ -287,7 +287,7 @@ function mergeOnce(o) {
     }
     if (!was && (joining || lateHeld) && pristine.indexOf(item) >= 0 && held0(item)) { untouched.push(item); continue; } /* plant:join-pristine */
     const at = savedAt(item);
-    const t = was ? Math.max(at, was.t + 1) : lateHeld ? 0 : !held0(item) ? at : joining ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : at; /* plant:join-older */
+    const t = was ? Math.max(at, was.t + 1) : lateHeld ? 0 : !held0(item) ? at : joining || st.ended === true ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : at; /* plant:join-older */
     ledger[item] = { h, by: me, t, seen: was ? (was.by === me || unseen.has(item) ? Object.assign({}, was.seen) : unionSeen(was)) : {} }; /* plant:unseen-beside */
     unseen.delete(item);
   }
@@ -432,22 +432,35 @@ function unapplied(prev, r, failed, local, me) {
      the desk refused is judged at the next merge as this one judged it, and not as a write made now. */
   if (prev && (!Object.keys(prev.ledger || {}).length || prev.unfinished === true)) {
     rest.unfinished = true;
-    for (const k of ["join", "before", "beforeHeld", "at"]) if (prev[k] !== undefined) rest[k] = prev[k];
+    for (const k of ["join", "before", "beforeHeld", "at", "ended"]) if (prev[k] !== undefined) rest[k] = prev[k];
   }
   return { state: Object.assign({ ledger, kept, untouched: still }, rest), patch: r.patch, copies: r.copies, own: placeOf(me, ledger, after), after, untouched: r.untouched, moved: r.moved };
+}
+
+/* Each item's hash as `ledger` names it, for the items `still` holds (none where it is not a map), removals left out: what this computer
+   held at its last merge of what it holds now. */
+function ledgerHashes(ledger, still) {
+  const out = {}, now = plain(still) ? still : {};
+  for (const item of Object.keys(ledger || {})) if (ledger[item] && typeof ledger[item].h === "string" && has(now, item)) out[item] = ledger[item].h;
+  return out;
 }
 
 /* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item still as the backup had it, or missing where the backup lacked it,
    is put back as the ledger names it: a value from a place in the store holding it (`places`, syncRead docs, this computer's own first),
    a removal as a removal. So the merge reads the backup as neither this computer's edit nor its removal. An item changed since the read
-   is the person's own and stays. */
+   is the person's own and stays. `backup` names each item the backup held by its hash (restoredOf), so no copy of the desk is kept for it. */
+function restoredOf(keys) {
+  const items = localItems(keys), out = {};
+  for (const item of Object.keys(items)) out[item] = sha(items[item]);
+  return out;
+}
 function restoredBack(ledger, local, backup, held, places) {
-  const back = {}, from = localItems(backup);
+  const back = {}, from = plain(backup) ? backup : {};
   for (const item of Object.keys(ledger)) {
     const e = ledger[item];
     if (!item.startsWith("k:") || heldBy(held, item)) continue;
     const now = has(local, item) ? local[item] : undefined;
-    if (now === undefined ? has(from, item) : now !== from[item]) continue;
+    if (now === undefined ? has(from, item) : sha(now) !== from[item]) continue;
     if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */
     if (now !== undefined && sha(now) === e.h) continue;
     const there = places.map(p => p && p.items[item]).find(x => x && x.h === e.h && typeof x.v === "string");
@@ -627,7 +640,7 @@ function createStoreSync(o) {
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
       state = Object.assign({ rt: state.rt }, r.state);
-      if (!Object.keys(state.ledger).length && was.join !== undefined) Object.assign(state, { join: was.join, before: was.before, beforeHeld: was.beforeHeld, at: was.at });
+      if (!Object.keys(state.ledger).length && was.join !== undefined) Object.assign(state, { join: was.join, before: was.before, beforeHeld: was.beforeHeld, at: was.at }, was.ended === true ? { ended: true } : {});
       /* What the own place holds that this state has not yet taken in (bytes not come, held, not put in place) stays in the place, written
          again as it stood, until it is taken or overtaken; then the place is this state's alone. */
       const pending = ownDoc ? Object.keys(ownDoc.items).filter(i => { const e = ownDoc.items[i], l = state.ledger[i]; return !(l && (same(l, e) || over(l, e))); }) : [];
@@ -683,6 +696,11 @@ function createStoreSync(o) {
     if (!look || look.state !== "on" || !look.keys || !look.store) { stop(); return; }
     keysNow = look.keys; certNow = look.store;
     const fresh = state.rt !== look.keys.rt;
+    /* A store adopted after the person ended the last one: its ledger is set aside, dated and kept, and the new store starts as a joining one,
+       so a Clear made while it stood ended is no removal published into the new store. Kept as it was where it cannot be set aside. What it
+       held before is what the old ledger names of the items it still holds: a change since its last merge is its own and travels, a removal
+       made while ended stays here, and an item unchanged gives way to any write (state.ended, mergeOnce), whichever computer makes the store. */
+    if (fresh && look.ended === true && Object.keys(state.ledger).length && typeof o.aside === "function" && o.aside(state) !== false) { const now = heldNow(); state = Object.assign({ rt: "", ledger: {}, kept: state.kept }, now, { before: ledgerHashes(state.ledger, now.before), ended: true }); } /* plant:ended-fresh */
     /* A computer that has synced nothing adopting a store keeps whether it joins one it did not make, and what it held when its account was
        seated (seated, below), or now where none was kept (mergeOnce). */
     if (fresh) {
@@ -748,5 +766,5 @@ function createStoreSync(o) {
   return { turn, merge, stop, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated };
 }
 
-module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, createDeskBridge, syncRead, syncText,
+module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,
   fieldsOf, layerText, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };

@@ -7233,8 +7233,32 @@ const deskRefusedSeen = new Set();
 let deskUnkept = "";                           // a live desk.json that could not even be read
 let deskRestored = "";                         // when the backup this run opened was saved
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
-/* The keys a backup gave this run, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack). */
+/* The items a backup gave, by hash (sync.cjs restoredOf), until the store's sync has taken back what the store holds past them (restoredBack);
+   kept in store/restored.json meanwhile, so a run that merges nothing hands them to the next start. A file that does not read as one is
+   kept aside beside it, named by its bytes, and the start goes on with no restore. */
+const DESK_RESTORED_KIND = "etiuda-desk-restored";
 let deskFromBackup = null;
+function deskRestoredKept() {
+  const file = storeSyncDir("restored.json");
+  let buf;
+  try { buf = fs.readFileSync(file); } catch { return null; }
+  let v = null;
+  try { v = JSON.parse(buf.toString("utf8")); } catch { v = null; }
+  const items = v && v.kind === DESK_RESTORED_KIND && v.format === 1 && v.items && typeof v.items === "object" && !Array.isArray(v.items) ? v.items : null;
+  if (items && Object.keys(items).every(i => typeof items[i] === "string" && /^[0-9a-f]{64}$/.test(items[i]))) return items;
+  try { /* plant:restored-unread */
+    const to = storeSyncDir("restored.unread-" + crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12) + ".json");
+    if (!fs.existsSync(to)) fs.writeFileSync(to, buf);
+    fs.unlinkSync(file);
+    console.error("etiuda: store/restored.json is not a restore this version can read, kept aside as " + path.basename(to));
+  } catch (e) { console.error("etiuda: store/restored.json could not be read or kept aside - " + e.message); }
+  return null;
+}
+function deskRestoredTaken() {
+  deskFromBackup = null;
+  try { fs.unlinkSync(storeSyncDir("restored.json")); }
+  catch (e) { if (e.code !== "ENOENT") console.error("etiuda: the restored desk's mark could not be removed - " + e.message); }
+}
 /* A DESK FILE A LATER ETIUDA WROTE stops the read: an older backup is not opened in its place, nothing is written over
    it and no key is made, so installing that version again finds the desk as it was. {app, schema}, app "" where the
    file names no release. */
@@ -7296,7 +7320,12 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
-    if (file !== tried[0] && !deskFromBackup) deskFromBackup = Object.assign({}, keys);
+    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */
+    if (file !== tried[0] && !deskFromBackup) {
+      deskFromBackup = SyncLib().restoredOf(keys); /* plant:restored-hashed */
+      try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })); }
+      catch (e) { console.error("etiuda: the restored desk's mark could not be kept - " + e.message); }
+    }
     settleRefused(refused, unread, tried[0], doc);
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
     /* answered and held were the old request file's bookmarks. A desk that still has them opens;
@@ -12444,7 +12473,8 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; s.ended = false;
+  /* The ended mark stays: the account's first store adopted sets the ended store's ledger aside (storeSettle), as On again does. */
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; /* plant:store-mine-ended */
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
@@ -12688,12 +12718,13 @@ async function storeRelayLeave(keys, me, sign) {
 }
 /* A look's answer kept: the state, the store certificate where it is on, the reason; the reason sayOnce would say kept in store.json. */
 function storeSettle(look) {
+  const wasEnded = storeState().ended === true;
   if (look.state === "ended") {
     const e = storeState();
     e.off = true; e.keys = ""; e.until = 0; e.ended = true;
     storeSave();
   }
-  if (look.state === "on") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */
+  if (look.state === "on") storeFresh = false;
   storeNow = { state: look.state, why: look.why || "", store: look.state === "on" && look.store ? look.store : null, made: look.made === true, say: null };
   const s = storeState(), r = StoreLib().sayOnce(s.said, look), first = StoreLib().firstSay(s.told, look);
   storeNow.say = r.say;
@@ -12704,7 +12735,10 @@ function storeSettle(look) {
   if (until && until !== s.until) { s.until = until; save = true; }
   if (save) storeSave();
   const sync = storeSyncOf();
-  if (sync) sync.turn(look); /* plant:store-sync-turn */
+  if (sync) sync.turn(look.state === "on" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */
+  /* The ended mark goes only once the turn has set the ended store's ledger aside and saved: a stop before it, or no sync yet, leaves the
+     mark for the next look. */
+  if (sync && look.state === "on" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */
   /* What waits to be said once from the account control, until the page says it showed it (etiuda:store-said). */
   if (first.say || r.say) storeSay = first.say || r.say;
   storeAgainAfter(look); /* plant:store-again */
@@ -13309,13 +13343,28 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
+    aside: s => storeSyncAside(s),
+    restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
+}
+/* The ledger of an ended store, kept under a dated name beside the sync state (never deleted); false where it could not be written. */
+function storeSyncAside(state) {
+  try {
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const base = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
+    fs.mkdirSync(storeSyncDir("ended"), { recursive: true });
+    for (let i = 1; ; i++) {
+      const file = storeSyncDir("ended", (i === 1 ? base : base + " (" + i + ")") + ".json");
+      if (fs.existsSync(file)) continue;
+      writeReplacing(file, JSON.stringify(state));
+      return true;
+    }
+  } catch (e) { console.error("etiuda: the ended store's ledger could not be kept - " + e.message); return false; }
 }
 /* The person's own catalog folder, or "" while the catalog folder is a team's (a relay team's mirror): a team's catalogs never
    enter the person's store and the person's never reach the team, the catalog files waiting meanwhile. */

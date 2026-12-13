@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 93;
+const EXPECTED = 106;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -154,6 +154,7 @@ function computer(world, label, view) {
   const me = keyPair(), sealed = { keys: null }, desk = { keys: {}, files: {} }, kept = [], down = { on: false };
   const dir = path.join(WORK, world.name + "-" + label);
   let syncState = null, sync = null, heldNow = [];
+  const asides = [];
   const folderView = view || world.f;
   const lookIo = () => ({ folder: ST.folderFor("microsoft", { ask: world.f.askFor(folderView), token: () => "access-token" }), local: () => sealed.keys,
     keep: k => { sealed.keys = JSON.parse(JSON.stringify(k)); }, grant: async (rt, sPub, ...rest) => {
@@ -181,12 +182,16 @@ function computer(world, label, view) {
         return failed;
       },
       pubOf: ST.pubOf, canonBytes: CH.signedBytes, now: () => world.R.clock.now,
+      /* When each item was last saved here (desk.savedAt), as the shell hands its save times; none where the leg sets none. */
+      saved: item => (desk.savedAt ? desk.savedAt[item] : undefined),
+      aside: s => { asides.push(JSON.parse(JSON.stringify(s))); return true; },
     });
   }
   make();
   const self = {
-    label, me, desk, kept, down, dir, sealed, world,
-    look: async () => { const l = await ST.storeLook(lookIo()); sync.turn(l); return l; },
+    label, me, desk, kept, down, dir, sealed, world, asides,
+    /* `ended`: the look as the shell hands it where the person ended the last store (store.json's ended). */
+    look: async ended => { const l = await ST.storeLook(lookIo()); sync.turn(ended === true && l.state === "on" ? Object.assign({}, l, { ended: true }) : l); return l; },
     edit: () => sync.merge(),
     cycle: async () => { const c = sync.channel(); if (!c) return; c.kick(); await c.idle(); },
     sync: () => sync,
@@ -583,6 +588,77 @@ async function main() {
     const reached = b.desk.keys.eUiLang === "pl" && a.desk.files["Away.ec"] === "{\"made\":\"while away\"}" && b.desk.keys.eTheme === "dark";
     const ok = sweptOn !== null && la.state === "on" && lb.state === "on" && fresh && reached && !row();
     return { ok, detail: brief({ sweptOn, a: la.state, b: lb.state, fresh, aMade: la.made, reached, oldGone: !row() }) };
+  }
+
+  /* E2: a store ended by Off everywhere, then adopted again. This computer's Clear, made while it stood ended, is worded as this computer's only, so
+     the old ledger is set aside, dated and kept, and the new store starts as a joining one: the other computer keeps its cards. The control makes no Clear. */
+  async function endedAdoptScene(clear) {
+    const { w, a, b } = await twoOn(clear === false ? "e2c" : "e2");
+    const L = "e3f9a1~Pack", ids = c => { try { return (JSON.parse(c.desk.keys[L] || "{}").custom || []).map(x => x.id).sort().join(); } catch { return "?"; } };
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }, { id: "u2", t: "Card u2" }] });
+    await settle(a, b);
+    const bHad = ids(b), oldRt = a.sealed.keys.rt;
+    a.stopAll(); b.stopAll();
+    a.sealed.keys = null; b.sealed.keys = null; w.f.text = null;
+    const ledgerKept = Object.keys(a.sync().state().ledger).length > 0;
+    if (clear !== false) delete a.desk.keys[L];
+    const la = await a.look(true), lb = await b.look(true);
+    await a.look(true);
+    await settle(a, b);
+    const newRt = la.keys ? la.keys.rt : "";
+    const heldAside = a.asides.length === 1 && Object.keys(a.asides[0].ledger).length > 0 && a.asides[0].rt === oldRt;
+    const ok = bHad === "u1,u2" && ledgerKept && la.state === "on" && lb.state === "on" && !!newRt && newRt !== oldRt && ids(b) === "u1,u2" && heldAside;
+    return { ok, detail: brief({ bHad, ledgerKept, newStore: !!newRt && newRt !== oldRt, a: ids(a), b: ids(b), asides: a.asides.length, heldAside }) };
+  }
+  /* E3: after Off everywhere, a edits a card while the store stands ended; b turns On first and makes the new store, and a adopts it after.
+     The edit is a's own change since its last merge, so it stands on both. The control hands no ended flag, the ledger carried. `stamp`: the
+     edit carries its save time, earlier than b's adoption, so b's card, unchanged since its last merge, must not stand over it by time. */
+  async function editWhileEndedScene(ended, stamp) {
+    const { w, a, b } = await twoOn((ended ? "e3" : "e3c") + (stamp ? "s" : ""));
+    const L = "e3f9a1~Pack", EDIT = "Card u1 edited while ended";
+    const text = c => { try { const x = (JSON.parse(c.desk.keys[L] || "{}").custom || []).find(x => x.id === "u1"); return x ? x.t : "-"; } catch { return "?"; } };
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }] });
+    await settle(a, b);
+    const bHad = text(b);
+    a.stopAll(); b.stopAll();
+    a.sealed.keys = null; b.sealed.keys = null; w.f.text = null;
+    w.R.clock.now += 3600e3;
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: EDIT }] });
+    if (stamp) { const at = w.R.clock.now; a.desk.savedAt = {}; for (const i of Object.keys(SY.localItems(a.desk.keys, {}, []))) a.desk.savedAt[i] = at; }
+    w.R.clock.now += 3600e3;
+    const lb = await b.look(ended), la = await a.look(ended);
+    await b.look(ended);
+    await settle(a, b); await settle(b, a);
+    const keptOnA = a.kept.filter(k => k.item.indexOf("u1") >= 0).length;
+    /* The edit stands as a's own write, stamped when made: one taken as held before is stamped 0 and meets b's card in a tie by desk id. */
+    const entries = Object.keys(a.sync().state().ledger).filter(i => i.indexOf("u1") >= 0).map(i => a.sync().state().ledger[i]);
+    const ownWrite = entries.length > 0 && entries.every(e => e.by === a.me.id && e.t > 0);
+    const ok = bHad === "Card u1" && lb.state === "on" && la.state === "on" && text(a) === EDIT && text(b) === EDIT && a.asides.length === (ended ? 1 : 0) && ownWrite;
+    return { ok, detail: brief({ bHad, bMade: lb.made, aMade: la.made, a: text(a), b: text(b), keptOnA, asides: a.asides.length, ownWrite }) };
+  }
+  /* E4: after Off everywhere, b deletes card u2 and makes the new store, a adopting it after. `after`: b deletes it once it has turned On,
+     before its first merge reached the relay: the person's removal under the new store, so u2 is gone from both. `ended`: b deletes it
+     while the store stands ended: that removal stays on b alone, and u2 comes back from a once sync is on again. */
+  async function deleteWhileEndedScene(when) {
+    const { w, a, b } = await twoOn("e4" + when);
+    const L = "e3f9a1~Pack", ids = c => { try { return (JSON.parse(c.desk.keys[L] || "{}").custom || []).map(x => x.id).sort().join(); } catch { return "?"; } };
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }, { id: "u2", t: "Card u2" }] });
+    await settle(a, b);
+    const bHad = ids(b);
+    a.stopAll(); b.stopAll();
+    a.sealed.keys = null; b.sealed.keys = null; w.f.text = null;
+    w.R.clock.now += 3600e3;
+    const del = () => { b.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }] }); };
+    if (when === "ended") del();
+    const lb = await b.look(true);
+    if (when === "after") { w.R.clock.now += 60e3; del(); }
+    w.R.clock.now += 3600e3;
+    const la = await a.look(true);
+    await b.look(false);
+    await settle(a, b); await settle(b, a);
+    const want = when === "after" ? "u1" : "u1,u2";
+    const ok = bHad === "u1,u2" && lb.state === "on" && la.state === "on" && lb.made === true && ids(b) === want && ids(a) === want;
+    return { ok, detail: brief({ when, bHad, bMade: lb.made, a: ids(a), b: ids(b), keptA: a.kept.length, keptB: b.kept.length }) };
   }
 
   /* G5a: a catalog file and an edit another computer made that this one could not put in place (a write that failed, a patch refused)
@@ -1125,6 +1201,13 @@ async function main() {
     ["C12r", () => remakeScene("c12r", "regained"), "a seat bought again after the store was swept: a fresh store is made and adopted, and what each computer made meanwhile reaches the other"],
     ["C13o", () => lateJoinScene(false), "a computer that joins while another is open and syncing: the open one drops the joiner's files at first, its roster not naming it, and at its next look takes them, a catalog and a setting, fetching again nothing it already took"],
     ["C13r", () => lateJoinScene(true), "the same with Etiuda quit and opened again on the open computer before its next look: the joiner's files are taken at that look"],
+    ["E2", endedAdoptScene, "a Clear made while the store stood ended (Off everywhere), then a new store adopted: the old ledger is set aside, dated and kept, and the other computer keeps its cards"],
+    ["E2c", () => endedAdoptScene(false), "the same with no Clear: the other computer keeps its cards"],
+    ["E3", () => editWhileEndedScene(true), "a card edited while the store stood ended, the other computer making the new store first: the edit stands on both"],
+    ["E3c", () => editWhileEndedScene(false), "the same handed no ended flag, the ledger carried: the edit stands on both"],
+    ["E3s", () => editWhileEndedScene(true, true), "the same with the edit's save time, earlier than the other computer's adoption: the edit stands on both"],
+    ["E4a", () => deleteWhileEndedScene("after"), "after Off everywhere, a card deleted on the computer that makes the new store, after it turned On and before its first merge reached the relay: gone from both"],
+    ["E4e", () => deleteWhileEndedScene("ended"), "a card deleted while the store stood ended, on the computer that makes the new store: the deletion stays on that computer, and the card comes back to it from the other once sync is on"],
     ["C1a", raceScene, "two computers that each read back their own store both replace and the earlier store ends; the earlier computer adopts the folder's store at its next look and every edit it made reaches the new store"],
   ];
   for (const [id, scene, line] of LEGS) {
@@ -1164,7 +1247,7 @@ async function main() {
     ["removal never held taken as seen", "R1", lift("unseen-taken"), "a removal taken where the desk held nothing is read as seen, so the new file is made over it and no computer keeps it"],
     ["new file made over the removal", "R1", swap("was.by === me || unseen.has(item) ? Object.assign", "was.by === me ? Object.assign"), "the new file made over a removal its desk never held, so no computer keeps it"],
     ["refused first merge taken as finished", "U1", lift("first-unfinished"), "a first merge whose desk refused an item is taken as finished, so the next merge stamps the joiner's held setting now and it overrides the other computer's later one"],
-    ["joining knowledge dropped", "U1", swap('for (const k of ["join", "before", "beforeHeld", "at"]) if (prev[k] !== undefined) rest[k] = prev[k];', "/* dropped */"), "what the refused first merge knew of joining dropped, so the next merge stamps the joiner's held setting now"],
+    ["joining knowledge dropped", "U1", swap('for (const k of ["join", "before", "beforeHeld", "at", "ended"]) if (prev[k] !== undefined) rest[k] = prev[k];', "/* dropped */"), "what the refused first merge knew of joining dropped, so the next merge stamps the joiner's held setting now"],
     ["untouched removal judged as a join removal", "J4", swap(" && untouched.indexOf(item) < 0) {", ") {"), "after a first merge not finished, the person's removal of a sample the refused merge found untouched is made over no entry, so it meets the first computer's as a conflict instead of travelling"],
     ["kept let go in a conflict", "K15", swap("settled(item, null, top.filter(e => (mine && same(e, mine) ? ownOf(e, item) : valueOf(e, item)) !== undefined)); /* plant:kept-overtaken */", "settled(item, null, top); /* plant:kept-overtaken */"), "a kept version let go in a conflict for one whose bytes have not come"],
     ["kept let go early", "K15", swap("      if (mine && same(win, mine)) {\n        settled(item, win);", "      settled(item, win);\n      if (mine && same(win, mine)) {"), "a kept version let go for one whose bytes have not come, so it is kept nowhere"],
@@ -1176,7 +1259,7 @@ async function main() {
     ["stale write whole", "B2", swap("const late = l.filter(x => x.n > at); /* plant:desk-stale */", "const late = []; /* plant:desk-stale */"), "a write from a copy behind a tell taken as the person's, so what the sync took is read as removed"],
     ["whole clear written back", "B2", swap("if (late.some(x => x.pre === null)) { dropped.push(k); continue; } /* plant:desk-whole */", "/* plant:desk-whole */"), "a key cleared whole written back from a copy behind the clear"],
     ["every clear written back", "B2", lift("desk-every"), "a key the page held behind a clear of every key written back under the next account"],
-    ["join older", "J1", swap(" : !held0(item) ? at : joining ? 0 : ", " : !held0(item) ? at : joining ? at : "), "what a joining computer held before is stamped now, so its settings outrank the store's"],
+    ["join older", "J1", swap(" : !held0(item) ? at : joining || st.ended === true ? 0 : ", " : !held0(item) ? at : joining || st.ended === true ? at : "), "what a joining computer held before is stamped now, so its settings outrank the store's"],
     ["join sample", "J1", lift("join-pristine"), "an untouched sample on a joining computer taken as its own, so the one deleted elsewhere comes back as a conflict"],
     ["bytes by the writer alone", "C2b", swap("for (const id of new Set([by, ...ids, o.me.id])) {", "for (const id of new Set([by])) {"), "a catalog's bytes read only under the computer that wrote it, so once it has left the store they never arrive"],
     ["taken seen by the winner", "S6", swap("seen: maxSeen(unionSeen(...all.filter(e => !same(e, win) && e.by !== win.by)), win.seen) }; /* plant:seen-max */", "seen: Object.assign(unionSeen(...all.filter(e => !same(e, win) && e.by !== win.by)), win.seen) }; /* plant:seen-max */"), "the entry taken carries the winner's own lower seen times over the others', so a later edit here meets one it was made over as a conflict"],
@@ -1199,6 +1282,12 @@ async function main() {
     ["resume", "C10o", lift("resume"), "sync does not start again at the next look that is on"],
     ["store relist off", "C13o", lift("store-relist"), "the store's channel never lists again, so the joiner's files dropped before the roster named it never arrive"],
     ["adopt", "C1a", lift("adopt"), "the store adopted is not where this computer's place is written, so its edits stay in the ended store"],
+    ["ended ledger carried", "E2", lift("ended-fresh"), "the ended store's ledger carried into the new store, so a Clear made meanwhile is published there and empties the other computer"],
+    ["held before read now", "E3", swap("{ before: ledgerHashes(state.ledger, now.before), ended: true }", "{ ended: true }"), "what the desk holds at the adoption taken as held before, so an edit made while ended gives way to the other computer's older card"],
+    ["removed while ended held before", "E2", swap("ledgerHashes(state.ledger, now.before)", "ledgerHashes(state.ledger, state.ledger)"), "an item removed while the store stood ended taken as held before, so the Clear is recorded as a removal at the first merge and empties the other computer"],
+    ["removed while ended held before", "E4e", swap("ledgerHashes(state.ledger, now.before)", "ledgerHashes(state.ledger, state.ledger)"), "a card deleted while ended taken as held before, so the deletion travels into the new store"],
+    ["removal after On skipped", "E4a", swap("if (!was && first && before && h === null", "if (!was && first && before && st.ended !== true && h === null"), "a removal made after On, before the first merge, not recorded after an ended store, so the card comes back with no copy"],
+    ["held before stamped by time", "E3s", swap(" : joining || st.ended === true ? 0 : ", " : joining ? 0 : "), "an item unchanged since the last merge, on the computer that made the new store, stamped at its adoption, so it stands over an edit saved earlier"],
     ["unapplied", "G5a", swap("r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */", "o.apply(r.patch, r.copies); /* plant:unapplied */"), "what the desk could not put in place is taken as taken, and the next merge removes it on the other computer"],
     ["held-kept", "G5b", lift("held-kept"), "an item left out for its size is recorded as removed"],
     ["held-value", "G5b", lift("held-value"), "a layer value past its cap is synced whole"],
