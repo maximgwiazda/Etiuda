@@ -9,8 +9,8 @@
  * ignored, in English and in the Polish the table gives. A label is any dictionary key written
  * between `<button` and `</button>`, so a ternary chain of labels is read arm by arm.
  *
- * What it does not see: an opener whose label has no ellipsis. That one is a call for the review
- * of the bubble that is added.
+ * BLIND SPOT: an opener whose label has no ellipsis is not seen, and the engine has no do- act
+ * pairing to fall back on. The review of the bubble that adds one is what checks it.
  */
 import fs from "node:fs";
 import path from "node:path";
