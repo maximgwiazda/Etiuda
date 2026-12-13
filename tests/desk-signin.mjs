@@ -6574,11 +6574,9 @@ const outside = outsideNames(MAIN);
 /* And to write the seat after a folder change (ds10b; P2: it was also written after a request to join), and to knock at a relay team's door with the
    certificate and write the request there (ds11d), and for Buy to carry the sign-in code to the order page (tests/desk-buy.mjs), none
    of which gates anything; and to hand a team's relay its seat on a licence that follows Entra, which the relay judges and nothing
-   on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11);
-   and for catalog history to read whose account is seated, so it lists that account's folder (tests/travel-faults.mjs tf2), which gates nothing:
-   signed out, the loose folder is listed as before. */
+   on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11). */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow",
-  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState"];
+  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));

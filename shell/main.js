@@ -6857,7 +6857,7 @@ function historyDir() {
   if (historyWhoBusy) return base;
   historyWhoBusy = true;
   let who = "";
-  try { who = storeWho(signinState().held); } catch { who = ""; } finally { historyWhoBusy = false; }
+  try { who = storeSeatedWho(); } catch { who = ""; } finally { historyWhoBusy = false; }
   if (!who) { historyClaimed = ""; historyLooseOwner(base); return base; }
   if (historyClaimed !== who) historyClaim(base, who);
   return path.join(base, who);
@@ -12325,6 +12325,8 @@ function storeOn() { return storePolicyNow().on === true; }
 /* Whether the licence service offers this account a store (signinAnswerBody's storeOffer, kept with the seat): without it sync asks the
    provider nothing, looks at nothing and says nothing, whatever policy allows. */
 function storeOffered() { const h = signinState().held; return !!h && h.storeOffer === true; }
+/* The store account key of the account seated now, "" signed out: what catalog history reads to pick its folder (historyDir), which gates nothing. */
+function storeSeatedWho() { return storeWho(signinState().held); }
 /* Whether this desk last heard the service offer a store: the held account's answer, else the last one before a sign out. The offer is
    the service's own, the same for every account, so a sign-in may ask Google's folder with it (io.folderFirst). */
 function signinStoreHeard(s) { return s && s.held ? s.held.storeOffer === true : !!s && s.storeHeard === true; }
