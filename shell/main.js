@@ -10459,6 +10459,30 @@ function signinBuyOf(j) {
   const b = signinBuyKept(p, h);
   return b ? { buy: b } : {};
 }
+/* WHERE THE PERSON'S SEAT LEFT ANOTHER OWNER'S TEAM FOR A LICENCE OF THEIR OWN: "left" beside a certified answer, newest first, at most
+   SIGNIN_LEFT_MAX, each the licence's reference, the team its admission named or null, why and when. An entry of any other shape is none. */
+const SIGNIN_LEFT_MAX = 5, SIGNIN_LEFT_WHY = ["own-licence"];
+function signinLeftOf(v) {
+  if (!Array.isArray(v)) return null;
+  const out = [];
+  for (const e of v) {
+    if (out.length >= SIGNIN_LEFT_MAX) break;
+    if (!e || typeof e !== "object" || !/^[0-9a-f]{32}$/.test(String(e.licence)) || SIGNIN_LEFT_WHY.indexOf(e.why) < 0) continue; /* plant:left-shape */
+    if (e.team !== null && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
+    if (Number.isSafeInteger(e.at) && e.at > 0) out.push({ licence: e.licence, team: e.team, why: e.why, at: e.at });
+  }
+  return out.length ? out.sort((a, b) => b.at - a.at) : null;
+}
+/* The entries the person dismissed, by when each left, kept only while the entry is still said. */
+function signinLeftSeenOf(seen, left) {
+  return Array.isArray(seen) && left ? seen.filter((at, i) => seen.indexOf(at) === i && left.some(x => x.at === at)) : [];
+}
+/* The page's Dismiss on the left teams it showed, by when each left: kept in signin.json until the service stops saying them. */
+function signinLeftSeen(held, ats) {
+  if (!held || !held.left || !Array.isArray(ats)) return held;
+  const seen = signinLeftSeenOf((held.leftSeen || []).concat(ats), held.left); /* plant:left-seen */
+  return Object.assign({}, held, seen.length ? { leftSeen: seen } : {});
+}
 /* The service's answer read: {ok, code, cert, doors, doorsSig, askLead, holding?, trials?, confirmed?} (the doors only under signinDoorsSigned; cert null where no
    licence admits the person yet, and then no doors; `waiting` where a licence admits them and has no free seat, so a quiet renewal seats
    the desk once one frees; `askLead` where their organisation's licence seats only the people its leads add, beside their own trial's
@@ -10489,7 +10513,8 @@ function signinAnswerBody(res, deskKey, packed) {
       const confirmed = signinConfirmedOf(j.confirmed, j.certificate);
       if (confirmed) words.confirmed = confirmed; /* plant:confirmed-read */
       const move = signinMoveOk(j.move, j.certificate) && signinDoorAddressOk(j.move, packed) ? { move: j.move } : {}; /* plant:move-read */
-      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move); /* plant:door-read */
+      const left = signinLeftOf(j.left); /* plant:left-read */
+      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
   }
@@ -10662,6 +10687,9 @@ function signinViewOf(kept, o) {
   if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
+  /* The teams the person's seat left for their own licence and not yet dismissed: the team and when, never the licence; only where any. */
+  const left = signedIn && held && held.left ? held.left.filter(x => (held.leftSeen || []).indexOf(x.at) < 0) : []; /* plant:view-left */
+  if (left.length) view.left = left.map(x => ({ team: x.team || "", at: x.at }));
   /* The sign out owed was refused for this computer's clock: only where it was, as `asked`. */
   if (!signedIn && o.outOwed === true && o.outStale === true) view.outStale = true;
   /* Only where machine policy sets any of its six values, so an unmanaged desk's view is the same object as before. */
@@ -10705,6 +10733,9 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     delete out.freed; /* plant:freed-clear */
     const joinWait = signinJoinWaitKept(held, ans);
     if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */
+    /* Said afresh by each seating answer, as `buy`; what the person dismissed stays dismissed while the entry is said. */
+    delete out.left; delete out.leftSeen;
+    if (ans.left) { out.left = ans.left; const seen = signinLeftSeenOf(held && held.leftSeen, ans.left); if (seen.length) out.leftSeen = seen; } /* plant:left-settle */
     if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */
     if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */
     return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */
@@ -10806,6 +10837,9 @@ function signinFileRead(text, packed) {
   if (out.held) Object.assign(out.held, signinWordsOf(out.held.cert ? signinHoldingOf(h.holding) : null, signinTrialsOf(h.trials))); /* plant:words-file */
   if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
+  const left = out.held ? signinLeftOf(h.left) : null, leftSeen = left ? signinLeftSeenOf(h.leftSeen, left) : []; /* plant:left-file */
+  if (left) out.held.left = left;
+  if (leftSeen.length) out.held.leftSeen = leftSeen;
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
   if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */
@@ -11831,6 +11865,14 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   return signinView();
 });
 /* Open the browser again: the same provider page, while that sign-in still waits for it, and no other address. */
+ipcMain.on("etiuda:signin-left-seen", (e, ats) => {
+  e.returnValue = null;
+  if (!fromEngine(e)) return;
+  const s = signinState();
+  if (!s.held || !s.held.left) return;
+  s.held = signinLeftSeen(s.held, ats);
+  signinSave();
+});
 ipcMain.handle("etiuda:signin-again", (e) => {
   if (!fromEngine(e)) return false;
   const run = signinBusy;

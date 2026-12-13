@@ -1841,6 +1841,8 @@ UI_STRINGS.pl={
   "the seat on the team ended":"wygasło miejsce w zespole",
   "the organisation's licence no longer gives this account a seat":"licencja organizacji nie daje już temu kontu miejsca",
   "Trial · until {DATE}":"Okres próbny · do {DATE}",
+  "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.":"To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
+  "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.":"To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
   "Trial, day {N} of 14":"Okres próbny, dzień {N} z 14",
   "Etiuda Studio's trial · until {STUDIO_END}":"Okres próbny Etiudy Studio · do {STUDIO_END}",
   "The Etiuda Studio trial on this account covers Etiuda too.":"Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę.",

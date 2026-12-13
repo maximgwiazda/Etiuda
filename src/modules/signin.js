@@ -85,6 +85,9 @@ function signinRead(v){
     ended: signedIn ? signinTimeRead(o.ended) : 0, /* plant:read-ended */
     /* When this account's seat was taken back, the shell having set its certificate aside. */
     freed: signedIn ? signinTimeRead(o.freed) : 0, /* plant:read-freed */
+    /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
+    left: signedIn && Array.isArray(o.left) ? o.left.filter(x=>x && signinTimeRead(x.at)).slice(0,5)
+      .map(x=>({team:/^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at:x.at})) : [], /* plant:read-left */
     holding: signedIn ? signinHoldingRead(o.holding) : null,
     /* The account's computers as the service counted them beside the seat, {held, of}; null where it named none, and Account says the rule. */
     computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of>=1 && o.computers.of<=16
@@ -1076,6 +1079,7 @@ function signinChanged(v, answered){
   signinV=signinRead(v);
   signinHasView=true;
   paintSigninButton();
+  signinLeftSay(signinV);
   if(firstSigninOpen || firstSigninPending){
     if(!deskWorks()){ if(firstSigninOpen) paintFirstSignin(); signinTell(); return; } /* plant:door-close-works */
     closeFirstSignin(); signinTell(); return;
@@ -1311,6 +1315,31 @@ function syncLine(s, provider){
   if(s.line==="removed") return syncRemovedWords(s.why);
   return "";
 }
+/* One sentence for each team left, by the team's name where this desk knows the team, else the sentence that names none. */
+function signinLeftLines(v){
+  return v.left.map(x=>{
+    const l=x.team ? teamLeads().find(y=>y.team===x.team) : null, name=l ? (teamNameOf(l) || teamDefaultName(l.lead)) : "";
+    return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."),"{TEAM}",name) /* plant:left-team-name */
+      : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
+  });
+}
+/* THE TEAMS LEFT, said from the account control until Dismiss, which the shell keeps (signinLeftSeen); not while the account panel is
+   open, as syncSay. Gone by itself once the shell stops saying them. */
+const signinLeftGone=new Set();
+let signinLeftUp="";
+function signinLeftSay(v){
+  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
+  const left=v.left.filter(x=>!signinLeftGone.has(x.at)), want=left.map(x=>x.at).join(), up=document.getElementById("eSigninLeft");
+  if(up && want===signinLeftUp) return;
+  if(up) up.remove();
+  signinLeftUp="";
+  const btn=$("#signinBtn");
+  if(!want || signinOpen || !btn || !btn.getClientRects().length) return;
+  signinLeftUp=want;
+  const ats=left.map(x=>x.at);
+  syncNoticeBubble("eSigninLeft", signinLeftLines({left}).join(" "), "", ()=>$("#signinBtn"), false, ()=>{
+    ats.forEach(at=>signinLeftGone.add(at)); signinLeftUp=""; signinCall("signinLeftSeen", ats); }); /* plant:left-dismiss */
+}
 let syncWaiting=null;
 function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, extra){
   const prev=document.getElementById(id); if(prev) prev.remove();
@@ -1390,7 +1419,7 @@ function syncConsent(){
 function wireSignin(){
   const h=signinHost();
   if(!h) return;
-  signinNow();
+  signinLeftSay(signinNow());
   firstSigninPending=firstSigninDue();
   if(typeof h.onSignin==="function") h.onSignin(v=>signinChanged(v, false));
   if(typeof h.onStore==="function") h.onStore(()=>syncChanged());
@@ -1417,6 +1446,7 @@ export {
   deskWorks,
   doorDay,
   doorHolds,
+  signinLeftLines,
   firstSigninDue,
   firstSigninOpenNow,
   firstSigninStands,

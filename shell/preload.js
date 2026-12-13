@@ -311,6 +311,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* A join at the door the person pressed among those the sign-in handed (board 980, the door-finding), by its place in the list. */
   signinDoor: (n) => ipcRenderer.invoke("etiuda:signin-door", n),
   signinCheck: () => ipcRenderer.invoke("etiuda:signin-check").then(pageView),
+  signinLeftSeen: (ats) => ipcRenderer.sendSync("etiuda:signin-left-seen", Array.isArray(ats) ? ats.filter(Number.isSafeInteger).slice(0, 5) : []),
   /* Join, the one press on a lead's invitation to this account's address, by its place in the list: {joined} or {refused}. */
   signinJoin: (n) => ipcRenderer.invoke("etiuda:signin-join", n).then(pageView),
   signinAgain: () => ipcRenderer.invoke("etiuda:signin-again"),

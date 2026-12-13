@@ -10253,6 +10253,8 @@ What is typed here stays in this browser.`;
     "the seat on the team ended": "wygasło miejsce w zespole",
     "the organisation's licence no longer gives this account a seat": "licencja organizacji nie daje już temu kontu miejsca",
     "Trial · until {DATE}": "Okres próbny · do {DATE}",
+    "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
+    "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
     "Etiuda Studio's trial · until {STUDIO_END}": "Okres próbny Etiudy Studio · do {STUDIO_END}",
     "The Etiuda Studio trial on this account covers Etiuda too.": "Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę.",
@@ -30878,6 +30880,9 @@ What is typed here stays in this browser.`;
       /* When this account's seat was taken back, the shell having set its certificate aside. */
       freed: signedIn ? signinTimeRead(o.freed) : 0,
       /* plant:read-freed */
+      /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
+      left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => ({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at })) : [],
+      /* plant:read-left */
       holding: signedIn ? signinHoldingRead(o.holding) : null,
       /* The account's computers as the service counted them beside the seat, {held, of}; null where it named none, and Account says the rule. */
       computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of >= 1 && o.computers.of <= 16 && o.computers.held >= 0 && o.computers.held <= o.computers.of ? { held: o.computers.held, of: o.computers.of } : null,
@@ -32000,6 +32005,7 @@ What is typed here stays in this browser.`;
     signinV = signinRead(v);
     signinHasView = true;
     paintSigninButton();
+    signinLeftSay(signinV);
     if (firstSigninOpen || firstSigninPending) {
       if (!deskWorks()) {
         if (firstSigninOpen) paintFirstSignin();
@@ -32341,6 +32347,30 @@ What is typed here stays in this browser.`;
     if (s.line === "removed") return syncRemovedWords(s.why);
     return "";
   }
+  function signinLeftLines(v) {
+    return v.left.map((x) => {
+      const l = x.team ? teamLeads().find((y) => y.team === x.team) : null, name = l ? teamNameOf(l) || teamDefaultName(l.lead) : "";
+      return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."), "{TEAM}", name) : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
+    });
+  }
+  var signinLeftGone = /* @__PURE__ */ new Set();
+  var signinLeftUp = "";
+  function signinLeftSay(v) {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+    const left = v.left.filter((x) => !signinLeftGone.has(x.at)), want = left.map((x) => x.at).join(), up = document.getElementById("eSigninLeft");
+    if (up && want === signinLeftUp) return;
+    if (up) up.remove();
+    signinLeftUp = "";
+    const btn = $2("#signinBtn");
+    if (!want || signinOpen || !btn || !btn.getClientRects().length) return;
+    signinLeftUp = want;
+    const ats = left.map((x) => x.at);
+    syncNoticeBubble("eSigninLeft", signinLeftLines({ left }).join(" "), "", () => $2("#signinBtn"), false, () => {
+      ats.forEach((at) => signinLeftGone.add(at));
+      signinLeftUp = "";
+      signinCall("signinLeftSeen", ats);
+    });
+  }
   var syncWaiting = null;
   function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, extra) {
     const prev = document.getElementById(id);
@@ -32448,7 +32478,7 @@ What is typed here stays in this browser.`;
   function wireSignin() {
     const h = signinHost();
     if (!h) return;
-    signinNow();
+    signinLeftSay(signinNow());
     firstSigninPending = firstSigninDue();
     if (typeof h.onSignin === "function") h.onSignin((v) => signinChanged(v, false));
     if (typeof h.onStore === "function") h.onStore(() => syncChanged());

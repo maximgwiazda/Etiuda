@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 387; /* 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 392; /* 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 242 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 243 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -106,6 +106,7 @@ NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
 NAMES.push("signinJoinOf", "signinJoinSettle");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
+NAMES.push("signinLeftOf", "signinLeftSeen");
 NAMES.push("signinClockStart", "signinWorksOf", "signinSaidOf", "signinHoldingOf", "signinTrialsOf", "signinWordsOf", "SIGNIN_LEAD_MAX", "signinMachineId");
 /* The section, evaluated: `swap` is [from, to], put in place of the one line that holds `from`, for a plant; `invSwap` the same in the
    invitation's slice as well. */
@@ -487,6 +488,24 @@ CASES.oneTrialAsk = s => {
   return until({ askLead: true, holding: seat("studio-trial") }) === c.until && until({ askLead: true, holding: seat("trial") }) === c.until
     && until({ askLead: true, holding: seat("own") }) === 0 && until({ askLead: true }) === 0 && until({ askLead: false, holding: seat("studio-trial") }) === 0
     && until({ askLead: true, cert: cert({ deskOnly: true }) }) === cert({ deskOnly: true }).until;
+};
+/* "left" judged entry by entry beside a certified answer and nowhere else: newest first, at most five, the licence a reference, the team
+   an id or null, why "own-licence"; said afresh by each seating answer, so one without it ends it, and an unreached one keeps it; what was
+   dismissed stays dismissed while its entry is said, and only its entry. */
+CASES.leftWords = s => {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ref = "a".repeat(32), team = "t-" + "b".repeat(16);
+  const E = (at, o) => Object.assign({ licence: ref, team: null, why: "own-licence", at }, o);
+  const read = (left, o) => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [], left }, o)), DESK_KEY, true);
+  const odd = read([E(1, { why: "other" }), E(2, { licence: "x" }), E(3, { team: "team" }), E(0), E(4, { team }), "junk", null, E(5)]);
+  const many = read(Array.from({ length: 9 }, (_, i) => E(9 - i)));
+  const none = s.signinAnswer(strayAnswer({ ok: true, certificate: null, code: CODE, left: [E(7)] }), DESK_KEY, true);
+  const h1 = s.signinSettle(heldOf({}), read([E(7), E(8, { team })]), NOW), h2 = s.signinLeftSeen(h1, [8, 99]);
+  const h3 = s.signinSettle(h2, read([E(7), E(8, { team }), E(9)]), NOW), h4 = s.signinSettle(h3, { ok: false, reason: "unreached" }, NOW);
+  const h5 = s.signinSettle(h4, read(undefined), NOW), view = h => (s.signinViewOf(h, viewFacts({})).left || []).map(x => x.at).join();
+  return same(odd.left, [E(5), E(4, { team })]) && many.left.length === 5 && many.left[0].at === 9 && !("left" in none) && read([]).left === undefined
+    && same(h2.leftSeen, [8]) && view(h1) === "8,7" && view(h2) === "7" && same(h3.leftSeen, [8]) && view(h3) === "9,7"
+    && same(h4.left, h3.left) && h5.left === undefined && h5.leftSeen === undefined && view(h5) === ""
+    && !("licence" in s.signinViewOf(h1, viewFacts({})).left[0]);
 };
 CASES.buyWords = s => {
   const stray = o => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [] }, o)), DESK_KEY, true);
@@ -6184,6 +6203,7 @@ const LEGS = [
   ["ds2f", "notAllowed", "the organisation's refusal at the provider is its own reason, apart from the person's Cancel and any other refusal"],
   ["dso", "storeOffer", "the store offered only by storeOffer true beside a seating answer, absent, null and every other value none; said afresh by each seating answer, kept where one does not reach"],
   ["dsb", "buyWords", "what the person pays and what is held, beside a seating answer: pays by team alone, the portal only where Stripe's own link, the first readable held entry; said afresh, kept where an answer does not reach, kept in signin.json and read typed; the page's view carries the portal as a yes or no"],
+  ["dsl", "leftWords", "the teams a person's seat left for their own licence: read entry by entry beside a certified answer alone, newest first and at most five; said afresh by each seating answer, kept through one that does not reach; the page told the team and when, never the licence, and not an entry the person dismissed"],
   ["dsot", "oneTrialAsk", "beside an ask to give a lead the code, the person's one trial's end is the held certificate's, whether the seat is the trial begun here or the one Studio's sign-in took on; any other seat, or no ask, names none"],
   ["ds3a", "deskBody", "signin/desk's body has the interface's names alone, signed by this desk's key over the service's bytes; the seed on a first sign-in only"],
   ["ds3h", "machineId", "the machine id seam reads MachineGuid on Windows through REG_TOOL and regOpts (read only) and /etc/machine-id on Linux, returning null on failure or empty, and signinIo wires it"],
@@ -6695,7 +6715,21 @@ const ONE_TRIAL_OVER = (h, c, s) => {
   return ds.state === "trial-over" && ds.trialEnd === end && !!day && P.deskDoorLines(ds)[1].indexOf(" " + day + ".") >= 0;
 };
 const ONE_TRIAL_ASK = (h, s) => s.signinViewOf(Object.assign({}, h, { askLead: true }), viewFacts({})).trialUntil;
+/* The teams a person's seat left for their own licence (left): read beside the certified answer, kept and said to the page by team and
+   when, never by licence, until the person dismisses each; the file keeps both, and the page says one sentence each. */
+const LEFT_EN = ["This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.",
+  "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."];
+const LEFT_READ = (r, c, s) => {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), want = c.body.left, ats = want.map(x => x.at);
+  const h = s.signinSettle(HELD_BEFORE(), r, NOW), v = s.signinViewOf(h, viewFacts({})), seen = s.signinLeftSeen(h, ats);
+  const back = s.signinFileRead(s.signinFileText({ held: seen }), true).held, page = P ? P.signinRead(v) : null;
+  return r.ok === true && !!r.cert && same(r.left, want) && same(h.left, want) && same(v.left, want.map(x => ({ team: x.team || "", at: x.at })))
+    && !("left" in s.signinViewOf(seen, viewFacts({}))) && same(seen.leftSeen, ats) && !!back && same(back.left, want) && same(back.leftSeen, ats)
+    && !("left" in s.signinViewOf(back, viewFacts({}))) && !!page && page.left.length === want.length
+    && same(P.signinLeftLines(page), want.map(x => x.team ? LEFT_EN[1] : LEFT_EN[0]));
+};
 const DESK_READS = {
+  "left": (r, c, s) => LEFT_READ(r, c, s),
   "pays": (r, c, s) => !!r.cert && !!c.body.pays.team.portal && BUY_READ(r, c, s),
   "held": (r, c, s) => r.cert === null && BUY_READ(r, c, s),
   "held-waiting": (r, c, s) => r.cert === null && BUY_READ(r, c, s, true),
@@ -6806,6 +6840,13 @@ if (!PLANTS_OFF) {
   await plant("dspo2", ["    storeOffer: ans.storeOffer === true }); /* plant:wait-settle */", "    storeOffer: held.storeOffer === true || ans.storeOffer === true }); /* plant:wait-settle */"], "storeOffer");
   await plant("dspb1", ["? j.pays.team : null; /* plant:pays-read */", "? (j.pays.team || j.pays.deskOnly) : null;"], "buyWords");
   await plant("dspot1", ["{ return !!held.holding && (held.holding.on === \"trial\" || held.holding.on === \"studio-trial\"); } /* plant:view-one-trial */", "{ return false; }"], "oneTrialAsk");
+  await plant("dspl1", ["      const left = signinLeftOf(j.left); /* plant:left-read */", "      const left = Array.isArray(j.left) ? j.left : null;"], "leftWords");
+  await plant("dspl2", ["SIGNIN_LEFT_WHY.indexOf(e.why) < 0) continue; /* plant:left-shape */", "false) continue;"], "leftWords");
+  await plant("dspl3", ["    if (ans.left) { out.left = ans.left; const seen = signinLeftSeenOf(held && held.leftSeen, ans.left); if (seen.length) out.leftSeen = seen; } /* plant:left-settle */",
+    "    if (ans.left) out.left = ans.left;"], "leftWords");
+  await plant("dspl4", ["const left = signedIn && held && held.left ? held.left.filter(x => (held.leftSeen || []).indexOf(x.at) < 0) : []; /* plant:view-left */",
+    "const left = signedIn && held && held.left ? held.left : [];"], "leftWords");
+  await plant("dspl5", ["  const seen = signinLeftSeenOf((held.leftSeen || []).concat(ats), held.left); /* plant:left-seen */", "  const seen = ats;"], "leftWords");
   await plant("dspb2", ["/^https:\\/\\/billing\\.stripe\\.com\\/p\\/login\\/(?:test_)?[A-Za-z0-9]{8,64}$/; /* plant:portal-shape */", "/^https:\\/\\/\\S+$/;"], "buyWords");
   await plant("dspb3", ["SIGNIN_HELD_KINDS.indexOf(e.kind) < 0 || SIGNIN_PAY_PROVIDERS.indexOf(e.provider) < 0) return null; /* plant:held-kind */", "SIGNIN_PAY_PROVIDERS.indexOf(e.provider) < 0) return null;"], "buyWords");
   await plant("dspb4", ["    Object.assign(words, signinBuyOf(j)); /* plant:buy-read */", ""], "buyWords");
@@ -6906,8 +6947,8 @@ if (!PLANTS_OFF) {
   await plant("dsp54", ["|| !(d.root === undefined || /^[0-9a-f]{64}$/.test(String(d.root)))) return null; /* plant:lab-shape */", ") return null;"], "labRead");
   await plant("dsp59", ["if (d.keyId !== \"studio-\" + crypto.createHash(\"sha256\").update(Buffer.from(d.lead, \"hex\")).digest(\"hex\").slice(0, 16)) return []; /* plant:door-key-id */", ""], "doorsRead");
   /* was: the line ended at words); the computers count rides after them */
-  await plant("dsp60", ["return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move); /* plant:door-read */",
-    "return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: [], doorsSig: \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move);"], "doorsRead");
+  await plant("dsp60", ["return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}); /* plant:door-read */",
+    "return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: [], doorsSig: \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {});"], "doorsRead");
   await plant("dsp61", ["doors: ans.cert ? (ans.doors || []) : [],", "doors: ans.doors || [],"], "doorsKept");
   await plantWire("dsp62", ["|| !(held.cert.until > now) || pinnedLead() || teamJoin) return []; /* plant:door-shown */", ") return [];"], "doorJoin");
   await plantWire("dsp63", ["if (!d || !me) return Object.assign({}, joinView(), { refused: \"door\" }); /* plant:door-join-offered */", "if (!me) return joinView();"], "doorJoin");
