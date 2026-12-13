@@ -528,7 +528,6 @@ const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Pro
   + " jest jeden z nich. Instalator odrzuca każdy inny folder, niezależnie od tego, czy zmieniać go może grupa, czy "
   + "pojedyncze konto, a także folder, którego uprawnień nie może odczytać. Instalacja w trybie cichym kończy się wtedy kodem"
   + " wyjścia 27, zanim cokolwiek zostanie skopiowane, a jej dziennik błędów wskazuje konto i uprawnienie, które ono ma.";
-  + "kodem wyjścia 27, zanim cokolwiek zostanie skopiowane, a jej dziennik błędów wskazuje konto i uprawnienie, które ono ma.";
 {
   const problems = [];
   const readme = read("README.md").replace(/\r\n/g, "\n");
