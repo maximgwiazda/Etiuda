@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 42; /* 38, 19x with its plants (one team at a time), and 19y with its plant */
+const EXPECTED = 44; /* 40, 19x with its plants (one team at a time), and 19y with its plant */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -975,7 +975,9 @@ function scratchGone(reg, problems, name) {
     + (problems.join("; ") || "852 and 437 alike"));
 }
 
-{
+/* 19h: a policy lead outranks a pin kept for another key. `shell` is a planted copy, or null for the shell as it stands; `tag` keeps
+   each run's desks apart. */
+function policyOutranksPin(shell, tag) {
   const problems = [];
   try {
     const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
@@ -990,19 +992,19 @@ function scratchGone(reg, problems, name) {
       return JSON.stringify(body, null, 1) + "\n";
     };
     const policyB = { rows: [["LeadKey", "REG_SZ", leadB.public]] };
-    /* Was: A's file in the desk's folder. Now a team works over the relay only: a relay team T1 pinned by A's invitation, A's file in
-       its relay mirror, and policy naming B. The desk does not follow T1 while policy names another lead, so it heeds and says
-       nothing of that file, and the file covers nothing. */
+    /* A relay team T1 pinned by A's invitation, A's file in its relay mirror, and policy naming B. The desk follows T1 only to read
+       its team file: no catalog is used from it (the file covers nothing and the catalog folder stays the desk's own), the pin is
+       unmoved, and nothing is said of the file. */
     const T1 = "t-" + hex(8);
-    const keptDesk = name => {
+    const keptDesk = (name, text) => {
       const F = path.join(LAB, name, "relay", RT1);
       fs.mkdirSync(F, { recursive: true });
-      fs.writeFileSync(path.join(F, "etiuda-team.json"), teamText(T1, leadA, A.privateKey), "utf8");
+      fs.writeFileSync(path.join(F, "etiuda-team.json"), text || teamText(T1, leadA, A.privateKey), "utf8");
       return { F: F, desk: { keys: { eCatalogFolder: path.join(LAB, name + "-own"), eUiLang: "en" }, teamPins: { [T1]: leadA },
         teamPinFrom: { [T1]: "invite" }, teamChannel: { [T1]: { kind: "relay", rt: RT1, url: RELAY } } } };
     };
-    const kd = keptDesk("kept"), F1 = kd.F, file1 = path.join(F1, "etiuda-team.json");
-    const D = asWindows(() => loadDesk("kept", kd.desk, standInReg(policyB, 65001)));
+    const kd = keptDesk("kept" + tag), F1 = kd.F, file1 = path.join(F1, "etiuda-team.json");
+    const D = asWindows(() => loadDesk("kept" + tag, kd.desk, standInReg(policyB, 65001), shell));
     const sentence = "ERR etiuda: " + file1 + " is signed by a key other than the lead's this desk trusts for team " + T1 + ", so nothing in it is used";
     const covers = asWindows(() => {
       D.api.heedTeam();
@@ -1012,37 +1014,55 @@ function scratchGone(reg, problems, name) {
       return [first, D.api.teamCovering(F1, "lamp-shop")];
     });
     const told = D.said.filter(s => s === sentence).length, pins = D.envelope().teamPins || {};
-    const followed = asWindows(() => D.api.catalogFolder()) === F1;
-    if (covers.some(c => c !== null) || told !== 0 || followed || !pins[T1] || pins[T1].public !== leadA.public)
+    const mirrorUsed = asWindows(() => D.api.catalogFolder()) === F1;
+    if (covers.some(c => c !== null) || told !== 0 || mirrorUsed || !pins[T1] || pins[T1].public !== leadA.public)
       problems.push("a kept pin of another key: covered " + covers.map(c => (c ? "by its file" : "by nothing")).join(", ")
-        + ", said " + told + " time(s), followed " + followed + ", pin " + (pins[T1] && pins[T1].public === leadA.public ? "kept" : "lost"));
+        + ", said " + told + " time(s), catalogs read from the mirror " + mirrorUsed + ", pin " + (pins[T1] && pins[T1].public === leadA.public ? "kept" : "lost"));
+    /* B's own file in that mirror with no handover from A: the chain from the pin does not reach the policy's lead, so the pin is
+       unmoved and no catalog is used from it. */
+    const kb = keptDesk("kept-unhanded" + tag, teamText(T1, leadB, B.privateKey, 2));
+    const U = asWindows(() => loadDesk("kept-unhanded" + tag, kb.desk, standInReg(policyB, 65001), shell));
+    const unhanded = asWindows(() => { U.api.heedTeam(); return { covers: U.api.teamCovering(kb.F, "lamp-shop"), folder: U.api.catalogFolder() }; });
+    const pinU = (U.envelope().teamPins || {})[T1];
+    if (!pinU || pinU.public !== leadA.public || unhanded.covers || unhanded.folder === kb.F)
+      problems.push("B's file with no handover from A: pin " + (!pinU ? "gone" : pinU.public === leadA.public ? "kept" : "moved")
+        + ", covered " + !!unhanded.covers + ", catalogs read from the mirror " + (unhanded.folder === kb.F));
     /* The control: the same desk with no policy follows T1 and is covered by that file, so the null above is the policy's doing. */
-    const kc = keptDesk("kept-control");
-    const C = asWindows(() => loadDesk("kept-control", kc.desk, standInReg(null, 65001)));
+    const kc = keptDesk("kept-control" + tag);
+    const C = asWindows(() => loadDesk("kept-control" + tag, kc.desk, standInReg(null, 65001), shell));
     const plain = asWindows(() => { C.api.heedTeam(); return C.api.catalogFolder() === kc.F ? C.api.teamCovering(kc.F, "lamp-shop") : null; });
     if (!plain || plain.lead.public !== leadA.public) problems.push("the control: no policy, and the kept pin's file covers nothing");
-    /* Was: a team this desk barred, B's file in its folder, policy naming B: the first heed under the policy lifts the bar and pins B.
-       Now no folder is read as a team: B's file in the desk's folder pins nothing, and the bar stays. */
-    const T2 = "t-" + hex(8), F2 = path.join(LAB, "barred-folder");
+    /* No folder is read as a team: B's file in a barred team's plain folder pins nothing, and the bar stays. */
+    const T2 = "t-" + hex(8), F2 = path.join(LAB, "barred-folder" + tag);
     fs.mkdirSync(F2, { recursive: true });
     fs.writeFileSync(path.join(F2, "etiuda-team.json"), teamText(T2, leadB, B.privateKey), "utf8");
-    const E = asWindows(() => loadDesk("barred", { keys: { eCatalogFolder: F2, eUiLang: "en" }, teamBarred: [T2] }, standInReg(policyB, 65001)));
+    const E = asWindows(() => loadDesk("barred" + tag, { keys: { eCatalogFolder: F2, eUiLang: "en" }, teamBarred: [T2] }, standInReg(policyB, 65001), shell));
     const coverB = asWindows(() => { E.api.heedTeam(); return E.api.teamCovering(F2, "lamp-shop"); });
     const env = E.envelope(), pinsB = env.teamPins || {};
     if (pinsB[T2] || coverB)
       problems.push("a barred team's file in a plain folder under its policy lead: pin " + (pinsB[T2] ? "set" : "missing") + ", barred "
         + ((env.teamBarred || []).indexOf(T2) >= 0) + ", covered " + !!coverB);
   } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  return problems;
+}
+{
+  const problems = policyOutranksPin(null, "");
   check(problems.length === 0,
-    "19h a policy lead outranks a pin kept for another key: the relay team under that key is not followed and its file covers"
-    + " nothing, the kept pin stays for when the policy goes, and a barred team's file in a plain folder pins nothing: "
-    + (problems.join("; ") || "the policy's lead alone"));
+    "19h a policy lead outranks a pin kept for another key: the relay team under that key is followed only to read its team file, no"
+    + " catalog is used from it and the kept pin is unmoved, its own file and the policy lead's file with no handover from it alike, and a"
+    + " barred team's file in a plain folder pins nothing: " + (problems.join("; ") || "the policy's lead alone"));
+  if (PLANTS_OFF) skip("19h lifting plant:heed-apart-chain moves the kept pin to a policy lead no handover reaches (ETIUDA_PLANTS=off)");
+  else {
+    const src = liftPlant(SHELL, "heed-apart-chain", "    void 0;");
+    const p = src ? policyOutranksPin(src, "-planted") : ["the plant is not on exactly one line"];
+    check(!!src && p.length > 0, "19h lifting plant:heed-apart-chain moves the kept pin to a policy lead no handover reaches: " + (p.join("; ") || "still green"));
+  }
 }
 
 /* 19za, 19zb: THE POLICY MOVED TO THE LEAD A HANDOVER NAMED. Pin A on a relay team, A hands the team to B, the administrator sets
    policy to B. A team file whose handovers run from the pin to the policy's lead is heeded, so the desk follows B (19za); and while
    the mirror still holds A's file, the channel keeps running so that B's file can arrive (19zb). */
-function policyFollowsHandover() {
+function policyFollowsHandover(shell, tag) {
   const out = { a: [], b: [] };
   const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
   const A = crypto.generateKeyPairSync("ed25519"), B = crypto.generateKeyPairSync("ed25519");
@@ -1064,10 +1084,10 @@ function policyFollowsHandover() {
     fs.writeFileSync(path.join(F, "etiuda-team.json"), text, "utf8");
     const desk = { keys: { eCatalogFolder: path.join(LAB, name + "-own"), eUiLang: "en" }, teamPins: { [T]: leadA },
       teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: { kind: "relay", rt: RT, url: RELAY } } };
-    return { F: F, D: asWindows(() => loadDesk(name, desk, standInReg(policyB, 65001))) };
+    return { F: F, D: asWindows(() => loadDesk(name, desk, standInReg(policyB, 65001), shell)) };
   };
   try {
-    const { F, D } = deskOf("handed-on", teamText(leadB, B.privateKey, 2, { handover: [handover] }));
+    const { F, D } = deskOf("handed-on" + tag, teamText(leadB, B.privateKey, 2, { handover: [handover] }));
     const got = asWindows(() => {
       D.api.heedTeam();
       return { folder: D.api.catalogFolder(), covers: D.api.teamCovering(F, "lamp-shop") };
@@ -1078,18 +1098,25 @@ function policyFollowsHandover() {
     if (!got.covers) out.a.push("B's file covers nothing");
   } catch (e) { out.a.push("harness: " + ((e && e.stack) || e)); }
   try {
-    const { D } = deskOf("handed-on-waiting", teamText(leadA, A.privateKey, 1));
+    const { D } = deskOf("handed-on-waiting" + tag, teamText(leadA, A.privateKey, 1));
     const here = asWindows(() => { D.api.heedTeam(); return D.api.peek("relayHere()"); });
     if (!here || here.rt !== RT) out.b.push("relayHere is " + JSON.stringify(here));
   } catch (e) { out.b.push("harness: " + ((e && e.stack) || e)); }
   return out;
 }
 {
-  const got = policyFollowsHandover();
+  const got = policyFollowsHandover(null, "");
   check(got.a.length === 0, "19za a relay team handed from the pinned lead to the lead machine policy names is heeded: the pin moves to the policy's lead,"
     + " the catalog folder is the team's mirror, and the new lead's file covers its catalog: " + (got.a.join("; ") || "followed"));
   check(got.b.length === 0, "19zb a relay team pinned to a lead other than the policy's keeps its channel while the mirror still holds the old lead's file,"
     + " so the handed-on file can arrive: " + (got.b.join("; ") || "the channel runs"));
+  if (PLANTS_OFF) skip("19za, 19zb lifting plant:follow-apart stops the channel and the handed-on file is never heeded (ETIUDA_PLANTS=off)");
+  else {
+    const src = liftPlant(SHELL, "follow-apart", "    const apart = [];");
+    const p = src ? policyFollowsHandover(src, "-planted") : { a: [], b: [] };
+    check(!!src && p.a.length > 0 && p.b.length > 0, "19za, 19zb lifting plant:follow-apart stops the channel and the handed-on file is never heeded: "
+      + (!src ? "the plant is not on exactly one line" : "19za " + (p.a.length ? "red" : "still green") + ", 19zb " + (p.b.length ? "red" : "still green")));
+  }
 }
 
 /* 19zc: THE LISTING FORGETS "LEAD SIGNED" WHEN THE PIN MOVES. No policy; pin A on a relay team whose mirror holds A's team file and an
@@ -1839,7 +1866,7 @@ const PIN_KEEPERS = {
   heedTeam: "judges a team file and writes the pin, policy applied by memberHeedUnderPolicy",
   policyLetsInviteGo: "lets a join go at the policy's read", inviteBefore: "keeps what an invitation replaces", undoInvite: "puts it back",
   signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone", tryMoveOwed: "keeps a move's owed writes while the pin they are owed to stands",
-  forgetLead: "forgets a pin", leadsView: "lists the kept pins as Settings' team rows",
+  forgetLead: "forgets a pin", pinApart: "a pin policy holds apart, followed only to read its team file", leadsView: "lists the kept pins as Settings' team rows",
   policyHoldsTeam: "the policy's own hold on a kept pin", inviteSettled: "refuses an invitation against any kept pin",
   signinDoorsShown: "offers no door against any kept pin", teamPinStands: "any kept pin hides the doors",
   leadForPause: "reads a pause, which only stops",

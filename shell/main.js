@@ -241,7 +241,7 @@ function rawCatalogFolder() {
 function catalogFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* On the relay the team folder is the mirror the channel layer keeps, beside the desk's own file (shell/relay/channel.cjs). */
-  const relay = relayHere();
+  const relay = relayWorks();
   /* While a move waits on the new team's first catalog, the desk shows the team it was moved from (moveShownRt). */
   const shown = relay && typeof moveShownRt === "function" ? moveShownRt() : "";
   if (shown) return relayMirrorOf(shown); /* plant:move-folder */
@@ -646,6 +646,14 @@ function pinTrusted(team) {
   if (p.waits) return null; /* plant:pin-waits */
   return !p.lead || pin.public === p.lead ? pin : null; /* plant:pin-policy-lead */
 }
+/* A kept pin that machine policy holds apart by naming another lead: trusted for nothing. Its relay team is followed only to
+   read its team file (relayHere's `reading`), which heedTeam heeds only where its handovers run from this pin to the policy's lead. */
+function pinApart(team) {
+  const pin = teamPins[team];
+  if (!pin) return null;
+  const p = leadPolicyNow();
+  return !p.waits && !!p.lead && pin.public !== p.lead ? pin : null;
+}
 /* One key that verifies nothing: trust narrowed to no lead, so the ring is not read in its place. */
 const LEAD_NONE = Object.freeze({ keyId: "", public: "0".repeat(64) });
 /* The leads this desk trusts, {keyId, public} once each: the pins kept, one per team it joined, empty until a team file or the
@@ -790,7 +798,7 @@ function pickEdition(found) {
   }
   const pins = pinnedLeadPubs();
   const best = new Map();
-  const here = relayHere(), mirror = here ? relayMirrorOf(here.rt) : "";
+  const here = relayWorks(), mirror = here ? relayMirrorOf(here.rt) : "";
   found.forEach((item, i) => {
     if (!(pins.length ? catalogLeadOk(item.data) : catalogSigValid(item.data))) return;
     const id = String(item.data.id || "");
@@ -3749,7 +3757,7 @@ function idListedHere(id) {
 }
 /* Whether catalogFolder resolves to a team's place: a relay team's mirror. */
 function teamWriteHere() {
-  return !!relayHere();
+  return !!relayWorks();
 }
 /* Where a working copy may go on a team this desk is on: one the team lists as before; a private one nowhere; any other to the lead's
    box. Not a sealed member where writes reach a team's place: held. Off a team, as before but private. */
@@ -4952,6 +4960,12 @@ function heedTeam() {
     const fork = folderForkSeen(teamLook(root), doc.id, null);
     if (fork && fork.kind === "two") return; /* plant:fork-two-heed */
   }
+  /* A team followed only to read its team file moves its pin only to the policy's lead, by handovers from the kept pin; any other
+     file there is used for nothing, and nothing is said of it. */
+  if (here && here.reading === true) {
+    const kept = pinApart(here.team), policy = sayJoinPolicy().lead;
+    if (!doc || !teamWhole(doc) || doc.id !== here.team || !kept || doc.lead.public !== policy || !handedTo(doc, kept)) return; /* plant:heed-apart-chain */
+  }
   // A forgotten lead is held like a request still waiting: no lead is known until an answered request names one.
   const state = { pins: teamPins, keys: teamKeys, barred: Array.from(teamBarred), join: teamJoin, epochSeen: teamEpochSeen };
   const member = deskBranch ? { id: branchIdOf(deskBranch.sign.pub), sk: null } : null;
@@ -6013,7 +6027,7 @@ function joinView() {
   /* What machine policy set and this desk cannot use, in the desk's language, for Settings to print as it stands. */
   const policySaid = sayJoinPolicy().said;
   if (policySaid.length) view.policySaid = policySaid.slice(); /* plant:policy-said-view */
-  if (relayHere()) view.onRelay = true;
+  if (relayWorks()) view.onRelay = true;
   if (!folderAnswers(root)) return view;
   heedTeam();
   finishJoin();
@@ -6057,7 +6071,7 @@ function joinView() {
   }
   view.sealed = sealedOutside();
   view.leads = leadsView();
-  const shareHere = relayHere();
+  const shareHere = relayWorks();
   if (shareHere && !shareHere.joining && teamPinStands(shareHere.team) && me && deskBranch) {
     const roster = teamRoster[shareHere.team];
     const teammates = (roster && Array.isArray(roster.entries) ? roster.entries : [])
@@ -6225,7 +6239,7 @@ function loadedRevOf(id, leadPublic) {
    etiuda-head.json. A missing, bad, forged, foreign-key or older head gets no field at all. */
 function headShown(team) {
   if (teamChannel[team] && teamChannel[team].kind === "relay") {
-    const here = relayHere();
+    const here = relayWorks();
     if (!here || here.team !== team || !relayChannel || !relayChannel.program || typeof relayChannel.program.headNews !== "function") return null;
     let n = null;
     try { n = relayChannel.program.headNews(Date.now()); } catch (e) { return null; }
@@ -6237,7 +6251,7 @@ function headShown(team) {
 /* Where the relay team this desk follows stands past its grant, for the team row, as the channel judges it by the relay's
    clock; `seen` once the agent has dismissed this step's notice. Nothing for a team inside its grant. */
 function lapseShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.lapse !== "function") return null;
   let v = null;
   try { v = relayChannel.lapse(); } catch (e) { return null; }
@@ -6246,7 +6260,7 @@ function lapseShown(team) {
 }
 /* This relay team's push socket is down while its asks are answered, so its updates come with the minute's ask. */
 function askingShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.pushDown !== "function") return false;
   try { return relayChannel.pushDown() === true; } catch { return false; }
 }
@@ -6293,7 +6307,7 @@ function markPrivate(id, on) {
 }
 /* The fork of the team's lead key this desk saw last: the relay channel's for the relay team it follows, else the one kept here. */
 function forkLast(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team) return teamForks[team] ? teamForks[team].last : null;
   let f = null;
   try { f = relayChannel && typeof relayChannel.fork === "function" ? relayChannel.fork() : null; } catch { f = null; }
@@ -6308,7 +6322,7 @@ function forkShown(team) {
 /* Whether the relay team this desk follows has left it behind (the channel's judgeBehind), `seen` once the agent has
    dismissed its notice; the channel keeps both. */
 function strandedShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.stranded !== "function") return null;
   let s = null;
   try { s = relayChannel.stranded(); } catch { s = null; }
@@ -6317,7 +6331,7 @@ function strandedShown(team) {
 /* The conflict copies the relay channel kept beside the team's edition on this computer and never sent, for the team's row: the
    first three by file name and how many more; null where there are none or the team is not the one followed. */
 function keptApartShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.keptApart !== "function") return null;
   let list = null;
   try { list = relayChannel.keptApart(); } catch { list = null; }
@@ -6325,7 +6339,7 @@ function keptApartShown(team) {
   return all.length ? { names: all.slice(0, 3), more: Math.max(0, all.length - 3) } : null;
 }
 function strandedDismissed(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (here && here.team === String(team || "") && relayChannel && typeof relayChannel.strandedSeen === "function") relayChannel.strandedSeen();
   return joinView();
 }
@@ -6343,7 +6357,7 @@ function forkDismissed(team) {
 /* The mirror this team's row is read from: the relay mirror while this desk follows that team, else none. */
 function teamStateMirror(team) {
   if (teamChannel[team] && teamChannel[team].kind === "relay") {
-    const here = relayHere();
+    const here = relayWorks();
     if (!here || here.team !== team) return "";
     return relayMirrorOf(here.rt);
   }
@@ -6545,6 +6559,10 @@ function isBuiltinRelayUrl(u) {
 const PIN_FROM = ["invite", "policy", "answer"];
 function relayFollowed(team) {
   const pin = pinTrusted(team); /* plant:follow-trusted */
+  return relayFollowsPin(team, pin);
+}
+/* Whether the rule below lets this desk follow the team's relay under `pin`. */
+function relayFollowsPin(team, pin) {
   if (!pin) return false;
   if (PIN_FROM.indexOf(teamPinFrom[team]) >= 0) return true; /* plant:907-from */
   const policy = sayJoinPolicy().lead;
@@ -6558,17 +6576,26 @@ function relayFollowed(team) {
   if (me && roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) >= 0) return true; /* plant:follow-roster */
   return false;
 }
-/* The relay team this desk works through, or null: a join waiting on a relay invitation, else the one pinned team whose
-   heeded file names the relay and whose pin the rule above lets it follow. */
+/* The relay team the channel runs for, or null: a join waiting on a relay invitation, else the one pinned team whose
+   heeded file names the relay and whose pin the rule above lets it follow. Else, `reading`, a team whose pin machine policy
+   holds apart, followed only so its team file can arrive: what loads, lists, writes or shares asks relayWorks instead. */
 function relayHere() {
   const j = teamJoin, inv = j && j.invite && j.invite.relay;
   if (inv && (pinTrusted(j.team) || inv.withdrawing === true) && (teamPinFrom[j.team] === "invite" || inv.withdrawing === true) && inv.end !== "removed" && teamRelayGone[j.team] !== true)
     return { team: j.team, rt: inv.rt, url: inv.url, joining: true };
   const teams = Object.keys(teamChannel).filter(t => relayFollowed(t) && teamRelayGone[t] !== true).sort();
-  if (!teams.length) return null;
+  if (!teams.length) {
+    const apart = Object.keys(teamChannel).filter(t => relayFollowsPin(t, pinApart(t)) && teamRelayGone[t] !== true).sort(); /* plant:follow-apart */
+    return apart.length ? { team: apart[0], rt: teamChannel[apart[0]].rt, url: teamChannel[apart[0]].url, joining: false, reading: true } : null;
+  }
   /* While a move waits on the new team's catalog, the channel works for the new team and not the one left. */
   if (typeof teamMove !== "undefined" && teamMove && !teamMove.held && teams.indexOf(teamMove.move.team) >= 0) teams.unshift(teamMove.move.team); /* plant:move-relay-here */
   return { team: teams[0], rt: teamChannel[teams[0]].rt, url: teamChannel[teams[0]].url, joining: false };
+}
+/* The relay team this desk works through: relayHere, less a team followed only to read its team file. */
+function relayWorks() {
+  const here = relayHere();
+  return here && here.reading !== true ? here : null;
 }
 /* A team this desk would follow, which the relay has refused. relayHere stays null until a fresh hello on it succeeds. */
 function relayFlagged() {
@@ -6664,10 +6691,11 @@ function relayRun() {
   const want = open || flagged;
   if (!want) { clearTimeout(relayProbeTimer); relayProbeTimer = null; }
   if (!flagged) relayProbeMs = RELAY_PROBE_FIRST;
-  /* The lead this desk follows for a team, read when asked: the pin, or while joining the lead the invitation names. */
+  /* The lead this desk follows for a team, read when asked: the pin, the kept pin of a team followed only to read its team file,
+     or while joining the lead the invitation names. */
   const pinFor = w => {
     const j = teamJoin;
-    return pinTrusted(w.team) || (w.joining && j && j.team === w.team && j.invite && j.invite.lead ? { keyId: j.invite.lead.keyId, public: j.invite.lead.public } : null);
+    return pinTrusted(w.team) || (w.reading === true ? pinApart(w.team) : null) || (w.joining && j && j.team === w.team && j.invite && j.invite.lead ? { keyId: j.invite.lead.keyId, public: j.invite.lead.public } : null);
   };
   const pin = want ? pinFor(want) : null;
   /* THE PIN IS NOT IN THE FINGERPRINT (board 931 (7) item 9): a channel that followed a genuine handover itself already judges by
@@ -7117,7 +7145,7 @@ function historyView() {
     return { sha: v.sha, path: v.path, name: v.path ? path.basename(v.path) : "", dir: dir, place: place, first: v.first, last: v.last,
       wrote: !!v.wrote, id: v.id || "", rev: +v.rev || 0, date: v.date || "", cards: +v.cards, macros: +v.macros, intents: +v.intents,
       cats: +v.cats, signed: !!v.signed, sealed: !!v.sealed, current: current,
-      put: place === "folder" && !relayHere() && !current && !!held && held.free && historyFree(v) && /\.ec$/i.test(v.path),
+      put: place === "folder" && !relayWorks() && !current && !!held && held.free && historyFree(v) && /\.ec$/i.test(v.path),
       mine: place === "folder" && !!held && historyOwns(kept, v.path, held.sha) };
   });
 }
@@ -7144,7 +7172,7 @@ function historyOpen(sha, file) {
    are written, whatever the index says of them. Only over a file that is this desk's own (historyOwns): a file somebody else
    wrote or changed is no place for this desk to write, and no lock is taken. A relay mirror is not written either. */
 function historyPutBack(sha, file) {
-  if (relayHere()) return { ok: false };
+  if (relayWorks()) return { ok: false };
   const v = historyFind(sha, file), root = path.resolve(catalogFolder());
   if (!v || !historyFree(v) || !v.path || path.dirname(v.path) !== root || !/\.ec$/i.test(v.path) || !folderAnswers(catalogFolder())) return { ok: false };
   try {
@@ -8342,7 +8370,7 @@ function deskRowOf(file, folder) {
   const me = branchIdentity(false);
   let reached = true;
   if (me && folder === me.id) {
-    const relay = relayHere();
+    const relay = relayWorks();
     if (relay) {
       const ch = relayChannel; /* a listing never starts a channel: with none, the row is kept */
       const st = ch && ch.program && ch.program.state();
@@ -8357,7 +8385,7 @@ function deskRowOf(file, folder) {
   }
   return { name: path.basename(file), mtime: x.mtime, cards: x.cards, edition: x.edition, macros: x.macros, intents: x.intents, cats: x.cats,
            awaiting: x.awaiting, sample: false, id: x.id, builtIn: false, rev: x.rev, grew: x.grew, sha: x.sha,
-           genuine: true, reached: reached, relay: !!relayHere(), desk: { id: folder, name: x.deskName } };
+           genuine: true, reached: reached, relay: !!relayWorks(), desk: { id: folder, name: x.deskName } };
 }
 function deskRows() {
   const root = catalogFolder();
@@ -8447,7 +8475,7 @@ function stripGenuine(row) {
   return copy;
 }
 function listingRows() {
-  const onRelay = !!relayHere();
+  const onRelay = !!relayWorks();
   const folder = sampleLast(ecFilesIn(catalogFolder()).concat(builtInFiles())).map(f => {
     let mt = 0;
     try { mt = Math.round(fs.statSync(f).mtimeMs); } catch { /* renamed away under the listing */ }
@@ -8704,7 +8732,7 @@ ipcMain.handle("etiuda:history-put", (e, sha, file) => (fromEngine(e) ? historyP
 // "leads" answers the pinned leads alone. "held" is a link waiting here,
 // "link" is the yes to that link, "link-leave" the yes that leaves the team this desk is on first, and "link-no" lets it go. The link's text stays in this process.
 function shareActiveContext() {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.joining || !teamPinStands(here.team) || !relayChannel) return null;
   const me = branchIdentity(false);
   if (!me || !deskBranch) return null;
@@ -11533,7 +11561,7 @@ function moveOwedKept(v) {
    no longer owed, one held stays owed. Owed to a team this desk is no longer on, it goes. */
 function tryMoveOwed() {
   if (!moveOwed.length || (teamMove && !teamMove.held)) return;
-  const here = relayHere(), left = [];
+  const here = relayWorks(), left = [];
   const working = !!here && !here.joining && folderAnswers(catalogFolder());
   for (const o of moveOwed) {
     if (!working || o.to !== here.team) {
@@ -13180,7 +13208,7 @@ function storeSyncOf() {
    enter the person's store and the person's never reach the team, the catalog files waiting meanwhile. */
 function storeSyncFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
-  if (relayHere()) return ""; /* plant:sync-team-folder */
+  if (relayWorks()) return ""; /* plant:sync-team-folder */
   return catalogFolder();
 }
 /* This desk's items that follow: its desk keys, and the catalog files at the top of the person's own catalog folder. Null while that
