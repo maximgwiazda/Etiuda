@@ -340,6 +340,8 @@ CASES.seamShape = (pg = P) => {
     studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string",
     /* Whether a freed seat ended with Sign out everywhere (deskDoorLines says the administrator's line); false in every other state. */
     out: "boolean",
+    /* Whether a freed seat ended with the person's removal from the licence (deskDoorLines says the designer's removal words); false in every other state. */
+    removed: "boolean",
     /* The refusal "trial-full": the licence bought after the person's trial has no seat for them (deskDoorLines says the designer's lines). */
     trialFull: "boolean"
   };
