@@ -6887,7 +6887,9 @@ What is typed here stays in this browser.`;
   function varListOf(vars) {
     return vars && Array.isArray(vars.list) ? vars.list : [];
   }
+  var VAR_RETIRED = ["INTENT", "TOPIC", "Z"];
   function catalogVariable(name, vars) {
+    if (VAR_RETIRED.indexOf(name) > -1) return null;
     const list2 = varListOf(vars === void 0 ? VAR_CATALOG : vars);
     for (let i = 0; i < list2.length; i++) if (list2[i] && list2[i].name === name) return list2[i];
     return null;

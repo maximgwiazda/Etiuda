@@ -60,7 +60,11 @@ function setCatalogVariables(v){
 }
 function catalogVariables(){ return VAR_CATALOG; }
 function varListOf(vars){ return (vars&&Array.isArray(vars.list)) ? vars.list : []; }
+/* The scenario tokens' former spellings are no variable's, whoever hands the list in: the format check
+   refuses them in a catalog (catalog-v2.js v2VarProblems), and this keeps a caller that skips it from filling one. */
+const VAR_RETIRED=["INTENT","TOPIC","Z"];
 function catalogVariable(name,vars){
+  if(VAR_RETIRED.indexOf(name)>-1) return null; /* plant:fc-retired */
   const list=varListOf(vars===undefined?VAR_CATALOG:vars);
   for(let i=0;i<list.length;i++) if(list[i]&&list[i].name===name) return list[i];
   return null;
