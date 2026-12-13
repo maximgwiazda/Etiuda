@@ -12709,7 +12709,7 @@ function storeSettle(look) {
     e.off = true; e.keys = ""; e.until = 0; e.ended = true;
     storeSave();
   }
-  if (look.state === "on") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */
+  if (look.state === "on") storeFresh = false;
   storeNow = { state: look.state, why: look.why || "", store: look.state === "on" && look.store ? look.store : null, made: look.made === true, say: null };
   const s = storeState(), r = StoreLib().sayOnce(s.said, look), first = StoreLib().firstSay(s.told, look);
   storeNow.say = r.say;
@@ -12721,6 +12721,9 @@ function storeSettle(look) {
   if (save) storeSave();
   const sync = storeSyncOf();
   if (sync) sync.turn(look.state === "on" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */
+  /* The ended mark goes only once the turn has set the ended store's ledger aside and saved: a stop before it, or no sync yet, leaves the
+     mark for the next look. */
+  if (sync && look.state === "on" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */
   /* What waits to be said once from the account control, until the page says it showed it (etiuda:store-said). */
   if (first.say || r.say) storeSay = first.say || r.say;
   storeAgainAfter(look); /* plant:store-again */
