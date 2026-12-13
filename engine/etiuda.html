@@ -10271,6 +10271,9 @@ What is typed here stays in this browser.`;
     /* Signed out everywhere by an administrator: the designer's words. */
     "An administrator has signed this account out everywhere.": "To konto zostało wylogowane wszędzie przez administratora.",
     "Sign in again to continue.": "Aby kontynuować, należy zalogować się ponownie.",
+    /* Removed from the licence by its owner or an administrator: the designer's words. */
+    "This account was removed from this licence, so Etiuda cannot be used with it.": "To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+    "The licence's owner or an administrator can add it again. Your work stays on this computer.": "Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze.",
     "Signed out by a newer sign-in": "Wylogowano po nowszym logowaniu",
     "This account signed in on another computer. Sign in again to use Etiuda here.": "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",
     "Ask the team leader for a new invitation to this email address, then sign in again.": "Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
@@ -30963,8 +30966,9 @@ What is typed here stays in this browser.`;
       /* When this account's seat was taken back, the shell having set its certificate aside. */
       freed: signedIn ? signinTimeRead(o.freed) : 0,
       /* plant:read-freed */
-      /* "signed-out" where the seat ended with the account's signing out everywhere, not a lead's taking back; deskDoorLines reads it. */
-      freedWhy: signedIn && o.freedWhy === "signed-out" ? "signed-out" : "",
+      /* "signed-out" where the seat ended with the account's signing out everywhere, "removed" with its removal from the licence, not a
+         lead's taking back; deskDoorLines reads it. */
+      freedWhy: signedIn && (o.freedWhy === "signed-out" || o.freedWhy === "removed") ? o.freedWhy : "",
       /* plant:read-freed-why */
       /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
       left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => Object.assign({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at }, x.why === "no-seat" ? { why: "no-seat" } : {})) : [],
@@ -31267,6 +31271,12 @@ What is typed here stays in this browser.`;
       /* plant:signin-team-default */
     };
   }
+  function signinRemovedWords() {
+    return [
+      t("This account was removed from this licence, so Etiuda cannot be used with it."),
+      t("The licence's owner or an administrator can add it again. Your work stays on this computer.")
+    ];
+  }
   function signinSay(reason, v, p) {
     const prov = SIGNIN_NAMES[v.busy || v.signedIn] || "";
     if (signinRefusedHere(reason, v)) return signinRefusedWords(v);
@@ -31303,6 +31313,8 @@ What is typed here stays in this browser.`;
         return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.")];
       case "replaced":
         return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
+      case "removed":
+        return signinRemovedWords();
       case "trial-full":
         return signinTrialFullWords();
       case "waiting":
@@ -31376,10 +31388,10 @@ What is typed here stays in this browser.`;
       t("Sign in again to resolve this.")
     ], acts: [], providers: true };
   }
-  var FAIL_FIRST = ["stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notallowed", "no-role", "token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none", "signin-preview", "signin-keyring"];
+  var FAIL_FIRST = ["removed", "stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notallowed", "no-role", "token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none", "signin-preview", "signin-keyring"];
   FAIL_FIRST.push("signin-notassigned", "signin-tenant", "signin-other");
   FAIL_FIRST.push("signin-switch-out", "signin-switch-unmade");
-  var ANOTHER_FOR = ["signin-notallowed", "signin-notassigned"];
+  var ANOTHER_FOR = ["signin-notallowed", "signin-notassigned", "removed"];
   function deskDoorState(v) {
     if (!v || !Array.isArray(v.offered)) v = signinRead(v);
     const works = deskWorks(v);
@@ -31432,7 +31444,9 @@ What is typed here stays in this browser.`;
       orgLicence,
       online: v.online !== false,
       now: v.now || 0,
-      out: state === "freed" && v.freedWhy === "signed-out"
+      out: state === "freed" && v.freedWhy === "signed-out",
+      /* plant:door-state-out */
+      removed: state === "freed" && v.freedWhy === "removed"
     };
   }
   function deskWhySentence(on, lead) {
@@ -31484,6 +31498,7 @@ What is typed here stays in this browser.`;
       fill2(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), { "{DATE}": until })
     ];
     if (ds.state === "freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")];
+    if (ds.state === "freed" && ds.removed) return signinRemovedWords();
     if (ds.state === "freed") return [
       t("This account's seat on the team has been taken back."),
       /* plant:door-lines-freed */
@@ -31693,7 +31708,7 @@ What is typed here stays in this browser.`;
       if (!checkFilled && !freed) acts += doorPress(t("Check now"), !buyOffered(), "check");
     }
     const note = buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here.")) + "</p>";
-    const quiet = managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")];
+    const quiet = managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed && !ds.removed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")];
     const out = ds.state !== "waiting" && !managedFull;
     const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
@@ -31794,8 +31809,8 @@ What is typed here stays in this browser.`;
     const told = signinTold(v), toldDoor = () => ({ moment: told.kind, ident, say: told.say, providers: told.providers ? v.offered : void 0, acts: told.acts.concat([acct]) });
     if (told && told.kind === "pressed") return toldDoor();
     if (v.freed > 0 && deskDoorState(v).state === "freed") {
-      const fp = deskDoorLines(deskDoorState(v));
-      return { moment: "freed", ident, heading: fp[0], line: fp[1], providers: v.offered, acts: [acct] };
+      const fds = deskDoorState(v), fp = deskDoorLines(fds);
+      return { moment: "freed", ident, heading: fp[0], line: fp[1], providers: fds.removed ? void 0 : v.offered, acts: [acct] };
     }
     if (v.refused === "replaced" && deskDoorState(v).state === "replaced") {
       const rp = deskDoorLines(deskDoorState(v));

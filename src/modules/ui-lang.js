@@ -1845,6 +1845,9 @@ UI_STRINGS.pl={
   /* Signed out everywhere by an administrator: the designer's words. */
   "An administrator has signed this account out everywhere.":"To konto zostało wylogowane wszędzie przez administratora.",
   "Sign in again to continue.":"Aby kontynuować, należy zalogować się ponownie.",
+  /* Removed from the licence by its owner or an administrator: the designer's words. */
+  "This account was removed from this licence, so Etiuda cannot be used with it.":"To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+  "The licence's owner or an administrator can add it again. Your work stays on this computer.":"Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze.",
   "Signed out by a newer sign-in":"Wylogowano po nowszym logowaniu",
   "This account signed in on another computer. Sign in again to use Etiuda here.":"To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",
   "Ask the team leader for a new invitation to this email address, then sign in again.":"Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",

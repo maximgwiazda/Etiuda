@@ -10596,7 +10596,8 @@ function signinAnswerBody(res, deskKey, packed) {
      "access-token", the service asking for its own access token beside the ID token, which it left unspent. */
   /* "stale": the request's time more than five minutes from the service's clock, this computer's clock being out; reached, and said. */
   /* "replaced": another computer's sign-in took this computer's place among its person's three. */
-  const said = { 403: ["token", "signin", "no-role", "stale", "replaced"], 409: ["full", "access-token"] }[res.status]; /* plant:no-role-read */
+  /* "removed": the licence's owner or an administrator removed the person from the licence; only one of them can add them again. */
+  const said = { 403: ["token", "signin", "no-role", "stale", "replaced", "removed"], 409: ["full", "access-token"] }[res.status]; /* plant:no-role-read */
   const reason = said && said.indexOf(j.reason) >= 0 ? j.reason : "unreached";
   /* "signin" with why "signed-out": the person was signed out everywhere, not freed by a lead; the door says which (signinSettleSeat). */
   const why = reason === "signin" && j.why === "signed-out" ? { why: "signed-out" } : {}; /* plant:why-read */
@@ -10763,8 +10764,8 @@ function signinViewOf(kept, o) {
   if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
-  /* Freed by the person's signing out everywhere, not by a lead: only where it was, as `freed`. */
-  if (signedIn && held && held.freed > 0 && held.freedWhy === "signed-out") view.freedWhy = "signed-out"; /* plant:view-freed-why */
+  /* Freed by the person's signing out everywhere, or their removal from the licence, not by a lead: only where it was, as `freed`. */
+  if (signedIn && held && held.freed > 0 && (held.freedWhy === "signed-out" || held.freedWhy === "removed")) view.freedWhy = held.freedWhy; /* plant:view-freed-why */
   /* The teams the person's seat left for their own licence and not yet dismissed: the team and when, never the licence; only where any. */
   const left = signedIn && held && held.left ? held.left.filter(x => (held.leftSeen || []).indexOf(x.at) < 0) : []; /* plant:view-left */
   if (left.length) view.left = left.map(x => Object.assign({ team: x.team || "", at: x.at }, x.why === "no-seat" ? { why: "no-seat" } : {})); /* plant:view-left-why */
@@ -10821,11 +10822,11 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
       signinInvitedWords(signinInvitedOf(ans.invited)), joinWait ? { joinWait: joinWait } : {});
   }
   if (ans.reason === "unreached") return Object.assign({}, held, { checked: now, reached: false });
-  const freed = ans.reason === "signin" || ans.reason === "no-role";
+  const freed = ans.reason === "signin" || ans.reason === "no-role" || ans.reason === "removed"; /* plant:removed-freed */
   /* A lead's own act or an organisation's removal of the role, never a lapse: the certificate and its doors are set aside at once, `freed` the desk's time, so the desk stops. */
   const ends = freed && !!held.cert; /* plant:freed-ends */
   const aside = ends ? { cert: null, doors: [], doorsSig: "", freed: Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now } : {}; /* plant:freed-aside */
-  if (ends) aside.freedWhy = ans.why === "signed-out" ? "signed-out" : ""; /* plant:freed-why-settle */
+  if (ends) aside.freedWhy = ans.why === "signed-out" ? "signed-out" : ans.reason === "removed" ? "removed" : ""; /* plant:freed-why-settle */
   /* A newer sign-in took this computer's place: clear cert, doors and refresh token at once so the desk stops and does not retry. */
   if (ans.reason === "replaced") return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, cert: null, doors: [], doorsSig: "", ask: true, refresh: "" }, ans.managed === true ? { managed: true, cause: ans.cause || "" } : {}); /* plant:replaced-settle */
   return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,
@@ -10914,7 +10915,7 @@ function signinFileRead(text, packed) {
   if (out.held && out.held.cert && Number.isSafeInteger(h.ended) && h.ended > 0) out.held.ended = h.ended; /* plant:ended-file */
   /* A seat a lead took back, kept where no certificate is (signinSettleSeat). */
   if (out.held && !out.held.cert && Number.isSafeInteger(h.freed) && h.freed > 0) out.held.freed = h.freed; /* plant:freed-file */
-  if (out.held && out.held.freed > 0 && h.freedWhy === "signed-out") out.held.freedWhy = "signed-out"; /* plant:freed-why-file */
+  if (out.held && out.held.freed > 0 && (h.freedWhy === "signed-out" || h.freedWhy === "removed")) out.held.freedWhy = h.freedWhy; /* plant:freed-why-file */
   if (out.held) Object.assign(out.held, signinWordsOf(out.held.cert ? signinHoldingOf(h.holding) : null, signinTrialsOf(h.trials))); /* plant:words-file */
   if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
