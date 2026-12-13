@@ -234,7 +234,7 @@ function pickWords(){
           /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
           rwHead:t("Your own words?"), rwSpelling:t("Fix spelling"), rwParaphrase:t("Paraphrase"), rwTranslate:t("Translate"), rwShorter:t("Shorter"), rwFriendlier:t("Friendlier"),
           rwNatural:t("More natural"), rwCompassionate:t("More compassionate"), rwHow:t("Or say how, then Enter"), rwFormal:t("More formal"), rwLangs:CONTENT_LANGS.slice(),
-          rwBefore:t("A press sends only the words above to {ADDRESS}, your organisation's AI service."), rwYou:t("You selected"),
+          rwYou:t("You selected"),
           rwAfter:t("Sent to {ADDRESS}: only the words you selected. Read the result before you send it."),
           rwEnter:t("Enter puts it in place of your selection"), rwBack:t("Back to the replies"),
           rwWait:t("Waiting for the service at {ADDRESS}…"),

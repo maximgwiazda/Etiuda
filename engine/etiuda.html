@@ -8542,7 +8542,6 @@ What is typed here stays in this browser.`;
     "More formal": "Bardziej oficjalnie",
     "More natural": "Bardziej naturalnie",
     "Translate": "Przetłumacz",
-    "A press sends only the words above to {ADDRESS}, your organisation's AI service.": "Kliknięcie wysyła tylko powyższe słowa do {ADDRESS}, usługi AI organizacji.",
     "You selected": "Zaznaczony tekst",
     "Sent to {ADDRESS}: only the words you selected. Read the result before you send it.": "Do {ADDRESS} trafiły tylko zaznaczone słowa. Wynik należy przeczytać przed wysłaniem.",
     "Enter puts it in place of your selection": "Enter wstawia go w miejsce zaznaczenia",
@@ -8551,7 +8550,7 @@ What is typed here stays in this browser.`;
     "Paraphrase": "Sparafrazuj",
     "Paraphrase this card": "Sparafrazuj tę kartę",
     "Or say how, then Enter": "Albo opis zmiany, potem Enter",
-    "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.": "Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
+    "The card itself changes only if you approve the result.": "Karta zmieni się tylko po zatwierdzeniu wyniku.",
     "Paraphrased: {ACT}": "Sparafrazowano: {ACT}",
     "Paraphrased as described": "Sparafrazowano według opisu",
     "Spelling fixed": "Poprawiono pisownię",
@@ -27822,7 +27821,7 @@ What is typed here stays in this browser.`;
     const say = (s) => {
       line.textContent = String(s || "").split("{ADDRESS}").join(host);
     };
-    say(t("Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result."));
+    say(t("The card itself changes only if you approve the result."));
     const drop = hangBubble(el, () => rwButtonOf(id), { prefer: "above", width: 340, leave: closeRewordMenu });
     const outside = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu();
@@ -47138,7 +47137,6 @@ What is typed here stays in this browser.`;
       rwHow: t("Or say how, then Enter"),
       rwFormal: t("More formal"),
       rwLangs: CONTENT_LANGS.slice(),
-      rwBefore: t("A press sends only the words above to {ADDRESS}, your organisation's AI service."),
       rwYou: t("You selected"),
       rwAfter: t("Sent to {ADDRESS}: only the words you selected. Read the result before you send it."),
       rwEnter: t("Enter puts it in place of your selection"),

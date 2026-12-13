@@ -196,7 +196,7 @@ const face = p => p.evaluate(() => {
     resLine: text("#rwr .rw-line"), keys: document.getElementById("keys").textContent,
     lit: [...document.querySelectorAll(".rw-acts button.on")].filter(b => b.getClientRects().length).map(b => b.textContent),
     pressed: [...document.querySelectorAll(".rw-acts button[aria-pressed=true]")].filter(b => b.getClientRects().length).map(b => b.textContent),
-    anyAct: document.querySelectorAll(".rw-acts button").length, bubble: shown("#rwp") || shown("#rwl"), howInRow: !!document.querySelector("#rw .rw-how, #rwo .rw-how") };
+    anyAct: document.querySelectorAll(".rw-acts button").length, bubble: shown("#rwp") || shown("#rwl"), sendLine: !!document.querySelector("#rw .rw-line, #rwo .rw-line"), howInRow: !!document.querySelector("#rw .rw-how, #rwo .rw-how") };
 });
 async function shot(p, name) {
   if (!SHOTS) return;
@@ -215,9 +215,9 @@ try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const EN = await deskOpen("en", "light"), DARK = await deskOpen("en", "dark"), PL = await deskOpen("pl", "light");
   const w = EN.words || {};
-  const before = String(w.rwBefore || "").split("{ADDRESS}").join(HOST), after = String(w.rwAfter || "").split("{ADDRESS}").join(HOST);
-  check(!!w.rwHead && /\{ADDRESS\}/.test(w.rwBefore || "") && (EN.langs | 0) >= 2,
-    "pr0 the desk's own open answer carries the words of the foot, the line naming {ADDRESS}, on a catalog of two languages", { head: w.rwHead, langs: EN.langs });
+  const after = String(w.rwAfter || "").split("{ADDRESS}").join(HOST);
+  check(!!w.rwHead && !!w.rwParaphrase && !!w.rwTranslate && !!w.rwNatural && !("rwBefore" in w) && (EN.langs | 0) >= 2,
+    "pr0 the desk's own open answer carries the words of the foot and its three buttons and no sending line, on a catalog of two languages", { head: w.rwHead, langs: EN.langs, before: w.rwBefore });
 
   /* pr1 absent without the model */
   {
@@ -248,11 +248,11 @@ try {
     check(ro.rows && ro.box && !ro.foot && !ro.only && ro.anyAct === 0,
       "pr2a words that cannot be edited open the replies alone, no foot", ro);
     check(!only.box && !only.rows && only.only && !only.foot && only.onlyWords === SEL && only.onlyActs.length === 3
-      && only.onlyActs.every((t, i) => t.indexOf("Ctrl+" + (i + 1)) === 0) && only.onlyLine === before && only.lit.length === 1,
-      "pr2b words that can be edited open the reworder alone: no box and no list, the words above three buttons each with its key, the first lit, the line naming the host", only);
-    check(foot.rows && foot.box && foot.foot && !foot.only && foot.footActs.join() === "Fix spelling,Paraphrase,Translate" && foot.footLine === before
-      && none.rows && none.foot && none.footLine === before,
-      "pr2c where the helper cannot tell, and where nothing was selected, the replies with the foot under them: the row of three, and its line", { foot, none });
+      && only.onlyActs.every((t, i) => t.indexOf("Ctrl+" + (i + 1)) === 0) && !only.sendLine && only.lit.length === 1,
+      "pr2b words that can be edited open the reworder alone: no box and no list, the words above three buttons each with its key, the first lit, and no line under them", only);
+    check(foot.rows && foot.box && foot.foot && !foot.only && foot.footActs.join() === "Fix spelling,Paraphrase,Translate" && !foot.sendLine
+      && none.rows && none.foot && !none.sendLine,
+      "pr2c where the helper cannot tell, and where nothing was selected, the replies with the foot under them: the row of three, which ends there", { foot, none });
     check(!foot.howInRow && !only.howInRow && !foot.bubble && !only.bubble && !none.bubble,
       "pr2d the typed instruction is in neither row and no bubble stands before a press", { foot: [foot.howInRow, foot.bubble], only: [only.howInRow, only.bubble] });
   }
@@ -301,7 +301,7 @@ try {
     await p2.keyboard.type("x");
     await sleep(60);
     const typed = await face(p2);
-    check(back.rows && !back.res && back.footLine === before && afterEsc.indexOf("put") < 0 && afterEsc.indexOf("close") < 0 && typed.rows && !typed.res,
+    check(back.rows && !back.res && !back.sendLine && afterEsc.indexOf("put") < 0 && afterEsc.indexOf("close") < 0 && typed.rows && !typed.res,
       "pr4b Esc goes back to the replies with nothing put and the window open, and typing over the words lets a result go", { back, typed });
     await p.close(); await p2.close();
   }

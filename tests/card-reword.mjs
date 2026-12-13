@@ -252,7 +252,7 @@ try {
     await shotCard(p, PLAIN, "c1-menu-light", true);
     const before = await sent(p);
     check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Paraphrase this card" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
-      && menu.field === "Or say how, then Enter" && menu.line === "Sends this card's words to " + HOST + ". The card itself changes only if you approve the result."
+      && menu.field === "Or say how, then Enter" && menu.line === "The card itself changes only if you approve the result."
       && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
       "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying where the words go; opening it sends nothing", { menu, before });
 
@@ -485,6 +485,7 @@ try {
     const pl = await desk({ lang: "pl" });
     await openMenu(pl, PLAIN);
     const plRows = await rowsOf(pl);
+    const plLine = await pl.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
     const plActs = await pl.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent));
     await press(pl, "compassionate", { ok: true, text: rewordOf(await raw(pl, PLAIN), "Delikatnie") });
     const plOn = await cardFace(pl, PLAIN);
@@ -492,8 +493,8 @@ try {
     const two = r => r.rows.join() === "2,2,1" && r.lastFull && !r.wrapped && r.inside && !r.fieldClipped;
     check(two(enRows) && two(plRows),
       "cr12c the five tones lie in two columns, the fifth across the full width rather than alone on half a row, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
-    check(plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.chip === "Sparafrazowano: Bardziej empatycznie",
-      "cr12b in Polish the tones read Bardziej naturalnie and Bardziej empatycznie, in the menu and in the chip (Sparafrazowano: ...), as the designer set them", { plActs, chip: plOn.chip });
+    check(plLine === "Karta zmieni się tylko po zatwierdzeniu wyniku." && plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.chip === "Sparafrazowano: Bardziej empatycznie",
+      "cr12b in Polish the tones read Bardziej naturalnie and Bardziej empatycznie, in the menu and in the chip (Sparafrazowano: ...), as the designer set them", { plActs, chip: plOn.chip, plLine });
   }
 
   /* cr13 the result lines and the opener's name, in both languages */

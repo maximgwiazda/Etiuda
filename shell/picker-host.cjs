@@ -579,13 +579,11 @@ function pickPage() {
     if (on && rwMode === "foot") {
       set(rwFoot, ".rw-h", words.rwHead || "");
       rwActsInto(rwFoot);
-      line(rwFoot, showing ? "" : rwSay(words.rwBefore));
     }
     if (on && rwMode === "only") {
       set(rwOnly, ".rw-lab", words.rwYou || "");
       set(rwOnly, ".rw-words", chosen);
       rwActsInto(rwOnly);
-      line(rwOnly, rwOn === null && !rwSaid ? rwSay(words.rwBefore) : "");
     }
     if (rwRes) {
       const label = rwLabelOf(rwOn);
@@ -1158,7 +1156,7 @@ function pickerDoc() {
     + '.rw-out{padding:10px 12px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 14%,transparent);'
     + 'color:var(--ink);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}\n'
     + '#rw{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 10px 0;border-top:1px solid var(--line);'
-    + 'color:var(--dim);font-size:12px}\n#rw .rw-line{flex:1 0 100%}\n'
+    + 'color:var(--dim);font-size:12px}\n'
     + '.rw-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}\n'
     + '.rw-acts button{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:28px;margin:0;padding:0 10px;'
     + 'border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--field);color:var(--ink);font:600 12.5px var(--sans);'
@@ -1234,12 +1232,11 @@ function pickerDoc() {
     + '<div id="top"><input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="rows" aria-autocomplete="list"'
     + ' autocomplete="off" spellcheck="false"><input id="who" type="text" autocomplete="off" spellcheck="false" hidden>'
     + '<button id="lang" type="button" hidden></button></div>\n<div id="sel" hidden></div>\n'
-    + '<div id="rwo" tabindex="-1" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-acts" role="group"></div>'
-    + '<div class="rw-line"></div></div>\n'
+    + '<div id="rwo" tabindex="-1" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-acts" role="group"></div></div>\n'
     + '<div id="rwr" role="status" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-act"></div>'
     + '<div class="rw-out rw-text"></div><div class="rw-line"></div></div>\n'
     + '<div id="sp"><ul id="rows" role="listbox"></ul></div>\n'
-    + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span><div class="rw-line"></div></div>\n'
+    + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span></div>\n'
     + '<div id="rwp" class="bub rw-bub" role="dialog" hidden><div class="rw-g" role="group"></div>' + HOW_FIELD + '<i class="bub-tip" aria-hidden="true"></i></div>\n'
     + '<div id="rwl" class="bub rw-bub" role="dialog" hidden><div class="rw-g" role="group"></div><i class="bub-tip" aria-hidden="true"></i></div>\n'
     + '<footer><span id="count" aria-live="polite"></span><span id="keys"></span></footer>\n'

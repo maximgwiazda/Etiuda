@@ -120,7 +120,7 @@ function openRewordMenu(btn,id){
   document.body.appendChild(el);
   const line=el.querySelector(".rw-bline"), field=el.querySelector("#eRewordHow");
   const say=s=>{ line.textContent=String(s||"").split("{ADDRESS}").join(host); };
-  say(t("Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result."));
+  say(t("The card itself changes only if you approve the result."));
   const drop=hangBubble(el, ()=>rwButtonOf(id), {prefer:"above", width:340, leave:closeRewordMenu});
   const outside=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu(); };
   addEventListener("mousedown", outside, true);
