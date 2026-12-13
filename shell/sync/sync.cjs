@@ -72,7 +72,7 @@ function localItems(keys, files, held) {
 }
 /* Whether a catalog's text parses to a JSON object, its leading byte order mark aside. */
 function readsWhole(text) {
-  try { return plain(JSON.parse(text.replace(/^﻿/, ""))); } catch { return false; }
+  try { return plain(JSON.parse(text.replace(/^\uFEFF/, ""))); } catch { return false; }
 }
 /* The items of desk key `key` whose values differ between its texts `a` and `b` (null where it stands nowhere): for a layer key its fields. */
 function keyItems(key, a, b) {
