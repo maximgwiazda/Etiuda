@@ -143,6 +143,12 @@ const calls = p => p.evaluate(() => window.__calls.slice());
 const howOf = p => p.evaluate(() => { const one = sel => { const el = document.querySelector(sel); return el ? { shown: el.getClientRects().length > 0, ph: el.placeholder, aria: el.getAttribute("aria-label"), value: el.value, max: el.maxLength,
   clipped: (() => { const cs = getComputedStyle(el), c = document.createElement("canvas").getContext("2d"); c.font = cs.font; return c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })() } : null; };
   return { foot: one("#rw .rw-how"), only: one("#rwo .rw-how") }; });
+/* The acts' grid beside the field: each label on one line and inside its button, the buttons within the row, the row as wide as the field. */
+const gridOf = (p, host) => p.evaluate(host => { const g = document.querySelector(host + " .rw-acts"), f = document.querySelector(host + " .rw-how"), bs = [...g.querySelectorAll("button")];
+  const rowBox = g.getBoundingClientRect(), fieldBox = f.getBoundingClientRect(), hs = bs.map(b => b.getBoundingClientRect().height), tops = {};
+  bs.forEach(b => { const t = Math.round(b.getBoundingClientRect().top); tops[t] = (tops[t] || 0) + 1; });
+  return { rows: Object.values(tops).join(), oneLine: hs.every(h => Math.abs(h - hs[0]) < 1) && bs.every(b => b.scrollWidth <= b.clientWidth + 1), inside: bs.every(b => b.getBoundingClientRect().right <= rowBox.right + 1),
+    aligned: Math.abs(rowBox.left - fieldBox.left) < 1 && Math.abs(rowBox.right - fieldBox.right) < 1 }; }, host);
 const sentOf = async p => (await calls(p)).filter(c => c.indexOf("reword ") === 0).map(c => JSON.parse(c.slice(7)));
 const rewords = p => p.evaluate(() => window.__calls.filter(c => c.indexOf("reword ") === 0 || c === "put" || c === "grow"));
 /* What the eye can see: an element is shown where it has a box. */
@@ -445,13 +451,13 @@ try {
       const p = await win(withRw(desk, { selected: SEL, editable: ed }), { height: ed ? 264 : 424 });
       const h = await howOf(p);
       const f = ed ? h.only : h.foot;
-      seen[lang] = f;
+      seen[lang] = Object.assign({}, f, { grid: await gridOf(p, ed ? "#rwo" : "#rw") });
       await shot(p, "q12-own-field-" + lang + "-light");
       await p.close();
     }
-    const okOne = (f, t) => !!f && f.shown && f.ph === t && f.aria === t && f.max === 200 && f.value === "" && !f.clipped;
+    const okOne = (f, t) => !!f && f.shown && f.ph === t && f.aria === t && f.max === 200 && f.value === "" && !f.clipped && f.grid.rows === "3,3" && f.grid.oneLine && f.grid.inside && f.grid.aligned;
     check(okOne(seen.en, HOWWORDS.en) && okOne(seen["en-only"], HOWWORDS.en) && okOne(seen.pl, HOWWORDS.pl) && okOne(seen["pl-only"], HOWWORDS.pl),
-      "pr11 the foot and the reworder alone each draw the own-instruction field, its placeholder also its label, as the designer set it in English and in Polish, empty, whole in its box and taking 200 characters", seen);
+      "pr11 the foot and the reworder alone each draw the own-instruction field, its placeholder also its label, as the designer set it in English and in Polish, empty, whole in its box and taking 200 characters, the acts in two rows of three as wide as the field with no label wrapped", seen);
   }
 
   /* pr12 Enter in the field sends the own act with the person's words, once; nothing from an empty field; never more than 200 characters */
