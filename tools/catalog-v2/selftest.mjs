@@ -20,7 +20,9 @@ import { idOk, contentHash } from './format.mjs';
 import { inside as isInside } from './inside.mjs';
 import { win32, posix } from 'node:path';
 
-let pass = 0, fail = 0;
+/* Every check, those a plant run makes counted as not run when ETIUDA_PLANTS=off, so a run that lost one is not the suite. */
+const EXPECTED = 79;
+let pass = 0, fail = 0, notRun = 0;
 const check = (name, ok, detail) => {
   (ok ? pass++ : fail++);
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  [' + detail + ']' : ''}`);
@@ -423,7 +425,7 @@ const SHOP = () => ({
     + (newNames.length ? ', ' + newNames.length + ' name(s) a 1.x desk does not fill' : ''));
 
   // plant:v1-names lifted: toV1 leaves the explicit names in place, and 48's comparison must see it.
-  if (process.env.ETIUDA_PLANTS === 'off') console.log('  NOT RUN 48p plant:v1-names (ETIUDA_PLANTS=off)');
+  if (process.env.ETIUDA_PLANTS === 'off') { notRun++; console.log('  NOT RUN 48p plant:v1-names (ETIUDA_PLANTS=off)'); }
   else {
     const src = readFileSync(join(HERE, 'v2-to-v1.mjs'), 'utf8');
     const lifted = src.replace(/return text\.replace\([^\n]*\/\* plant:v1-names \*\//, 'return text; }')
@@ -451,7 +453,7 @@ const scenarioPlants = [
   ["roundtrip-scenario-preposition", "roundtrip.mjs", 3, ""],
 ];
 for (const [tag, file, leg, line] of scenarioPlants) {
-  if (process.env.ETIUDA_PLANTS === "off") { console.log("  NOT RUN plant:" + tag + " (ETIUDA_PLANTS=off)"); continue; }
+  if (process.env.ETIUDA_PLANTS === "off") { notRun++; console.log("  NOT RUN plant:" + tag + " (ETIUDA_PLANTS=off)"); continue; }
   const src = readFileSync(join(HERE, file), "utf8");
   const lifted = src.split(/\r?\n/).map(s => s.includes("/* plant:" + tag + " */") ? line : s).join("\n")
     .replace(/from "\.\/([a-z0-9-]+\.mjs)"/g, (_, f) => "from " + JSON.stringify(pathToFileURL(join(HERE, f)).href));
@@ -460,8 +462,10 @@ for (const [tag, file, leg, line] of scenarioPlants) {
   check("lifting plant:" + tag + " turns \"" + verdicts[leg][0] + "\" red", !verdicts[leg][1]);
 }
 
-console.log('  ' + pass + '/' + (pass + fail) + ' checks passed' + (fail ? '  - ' + fail + ' FAILED' : ''));
+const declared = pass + fail + notRun === EXPECTED;
+console.log('  ' + pass + '/' + (pass + fail) + ' checks passed' + (notRun ? ', ' + notRun + ' not run' : '')
+  + (declared ? '' : ', NOT the declared ' + EXPECTED) + (fail ? '  - ' + fail + ' FAILED' : ''));
 /* CAPPED AT 63, ballot 4 of the fourth meeting (2026-09-23): an exit code is read modulo 256 by
    bash and by Linux, so a count used as one read 256 failures as success. 63 keeps a small count
    readable and stays below 78, which is NO VERDICT here. */
-process.exitCode = Math.min(fail, 63);
+process.exitCode = Math.min(fail + (declared ? 0 : 1), 63);

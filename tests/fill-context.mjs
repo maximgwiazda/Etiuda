@@ -83,8 +83,12 @@ if (process.argv[2] === "--grid") {
   { name: "REPLYBY", rules: [{ when: [{ fact: "daypart", op: "is", value: "evening" }], write: { en: "tomorrow", pl: "jutro" } },
     { when: [], write: { en: "within the hour {@first}", pl: "w ciągu godziny {@first}" } }] }] };
   const GREET = { en: ["Hello", "Hi", "Evening"], pl: ["Hej", "Cześć", "Wieczór"] };
-  const TEXTS = ["{GREET}, {PAX}. {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
-    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}.", "odpowie {ROLE}, bo {DAYPART:x|y}"];
+  const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
+    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}. {Z} {INTENT}", "odpowie {ROLE}, bo {DAYPART:x|y}"];
+  /* The texts are in the old spelling BASE reads; a tree with the scenario tokens reads them as the converter writes them. */
+  const renamed = fs.readFileSync(path.join(dir, "intent-text.js"), "utf8").includes("{SCENARIO_INSTRUMENTAL}");
+  const spelled = (text, L) => !renamed ? text : text.replace(/\{Z\}([ \t]*)/g, (_, sp) => L === "pl" ? "z" + sp : "")
+    .replace(/\{INTENT\}/g, "{SCENARIO_INSTRUMENTAL}").replace(/\{TOPIC\}/g, "{SCENARIO_NOMINATIVE}");
   const FLAGS = GRID_FLAGS, NAMES = GRID_NAMES;
   const WORLDS = [
     { picked: [], typed: "", vars: null, greet: null },
@@ -102,13 +106,13 @@ if (process.argv[2] === "--grid") {
       S.lsSet("eAgent", full ? "Jan Kowalski" : "");
       A.setIntentIdxs(W.picked); A.setIntentText(W.typed);
       V.setCatalogVariables(mode === "control" ? null : W.vars); G.setCatalogGreet(mode === "control" ? null : W.greet);
-      const m = Object.assign({ en: text, pl: text }, f);
-      out.push(I.fill(text, m, mark, L));
+      const m = Object.assign({ en: spelled(text, "en"), pl: spelled(text, "pl") }, f);
+      out.push(I.fill(m[L], m, mark, L));
       if (I.deskContext) {
         const rec = snapshot(I.deskContext());
         D.pax.value = "ZZZ"; D.roleSel.value = "ZZZ"; S.lsSet("eAgent", "ZZZ"); A.setIntentIdxs([1]); A.setIntentText("zzz");
         clock = [12, 0]; V.setCatalogVariables(null); G.setCatalogGreet(null);
-        twin.push(I.fill(text, m, mark, L, rec));
+        twin.push(I.fill(m[L], m, mark, L, rec));
       }
     }
   await new Promise(done => process.stdout.write(JSON.stringify({ out, twin }), done));
@@ -290,9 +294,11 @@ eq("fc24", [say(pawel, "pl", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {
     const was = run(tmp), now = run(MODDIR), ctl = run(MODDIR, "control");
     let a = {}, b = {}, c = {};
     /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
-       "PAX" mark is read as the same tag, and nothing else is normalised. */
+       "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
-    const norm = o => (o.out = (o.out || []).map(NP), o.twin = (o.twin || []).map(NP), o);
+    /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    const norm = o => (o.out = (o.out || []).map(NP).map(NS), o.twin = (o.twin || []).map(NP).map(NS), o);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
     const diff = (a.out || []).findIndex((x, i) => gridOwn(a.out, i) !== (b.out || [])[i]);
     check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0,

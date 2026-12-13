@@ -385,6 +385,10 @@ function runUnitTests() {
   eq("punctuation is not a word", bareBefore(": {SCENARIO_INSTRUMENTAL}"), "");
   eq("check each instrumental", bareBefore("z {SCENARIO_INSTRUMENTAL} i o {SCENARIO_INSTRUMENTAL}"), "o");
   eq("the nominative is unaffected", bareBefore("o {SCENARIO_NOMINATIVE}"), "");
+  eq("a token is not a bare word", bareBefore("W zwiazku {NAME} {SCENARIO_INSTRUMENTAL} prosze o cierpliwosc."), "");
+  eq("both bodies of one card", bareBefore("o {SCENARIO_INSTRUMENTAL} i na {SCENARIO_INSTRUMENTAL}"), "o,na");
+  eq("nothing in front of it", bareBefore("{SCENARIO_INSTRUMENTAL} - juz sie tym zajmuje."), "");
+  eq("an English body is unaffected", bareBefore("I can help with {SCENARIO_INSTRUMENTAL}."), "");
 
   /* joinTopics - the conjunction {SCENARIO_NOMINATIVE} uses. It went in reading as a log ("A, B") because the
      token only ever fed internal comments; the moment it reached a customer-facing card, two
@@ -1745,12 +1749,14 @@ function v2Fns(src = sourceText()) {
     "function v2Extra(", "function v2Restore(", "function v2ChangedAt(",
     "const CARD_KEY=", "const REQ_KEY=", "const V2_RUNTIME_FIELD=", "function v2ColKey(",
     "const CAT_LABEL_KEY=", "function v2CatKey(",
+    "const CONTENT_LANGS=", "const BUILT_IN_LANGS=", "function catalogLangs(", "const INTENT_FIELD_KEY=", "function langColumn(",
+    "function intentFieldKey(", "function catalogIntentCount(",
     'const CARD_FLAGS=["allIntents"',
     "function v2Mark(", "function v2Unmark(", "function v2AltLabel(", "function v2PartText(",
     "function catalogToV2(",
     "function catalogFromV2(",
   ].map(m => extractDecl(src, m)).join("\n");
-  return new Function(decls + "\nreturn {isV2,v2Problems,v2ContentHash,v2SignedBytes,v2Canonical,catalogToV2,catalogFromV2,v2Unmark,v2Mark,v2AltLabel,v2PartText,v2ColKey,v2CatKey,CARD_KEY,REQ_KEY};")();
+  return new Function(decls + "\nreturn {isV2,v2Problems,v2ContentHash,v2SignedBytes,v2Canonical,catalogToV2,catalogFromV2,catalogIntentCount,v2Unmark,v2Mark,v2AltLabel,v2PartText,v2ColKey,v2CatKey,CARD_KEY,REQ_KEY};")();
 }
 function v2ValidationTests() {
   const V = v2Fns();
@@ -1794,16 +1800,17 @@ function v2ValidationTests() {
   const nominal = base(); nomOnly(nominal); nominal.minEngine = "2.0.0";
   const loaded = V.catalogFromV2(nominal);
   const exported = V.catalogToV2(loaded);
-  eq("v2 a nominative-only scenario imports and exports with its identity and the file's own minEngine",
-     [loaded.intents.en, exported.tags[1].id, exported.tags[1].topic, exported.minEngine],
-     [[""], "t-a-lamp", { en: "Lamp" }, "2.0.0"]);
+  eq("v2 a nominative-only scenario imports, is counted by the desk, and exports with its identity and the file's own minEngine",
+     [V.catalogIntentCount(loaded), exported.tags[1].id, exported.tags[1].topic, exported.minEngine],
+     [1, "t-a-lamp", { en: "Lamp" }, "2.0.0"]);
   const lift = (tag, replacement = "") => v2Fns(sourceText().split("\n")
     .map(line => line.includes("/* plant:" + tag + " */") ? replacement : line).join("\n"));
   if (process.env.ETIUDA_PLANTS === "off") {
     console.log("  SKIP  lifting plant:v2-keep-scenario-row breaks round-trip compatibility");
   } else {
     const withoutRow = lift("v2-keep-scenario-row", "      if(col.some(v=>v)) intents[key]=col;");
-    eq("lifting v2-keep-scenario-row drops the primary column", withoutRow.catalogFromV2(nominal).intents.en, undefined);
+    eq("lifting v2-keep-scenario-row loses the nominative-only scenario from the desk's count",
+       withoutRow.catalogIntentCount(withoutRow.catalogFromV2(nominal)), 0);
   }
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:v2-scenario-form accepts a malformed scenario");
   else {
@@ -7642,9 +7649,10 @@ function libraryAwaitingTests() {
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:count-nominative hides a nominative-only scenario");
   else {
     const lifted = extractDecl(shellSrc, "function ecCounts(").split("\n")
-      .filter(line => !line.includes("/* plant:count-nominative */")).join("\n");
+      .map(line => line.includes("/* plant:count-nominative */")
+        ? '    intents: requests.some(t => String((t.clause || {})[lang] || "")) ? requests.length : 0,' : line).join("\n");
     const counts = new Function("ecBlocks", lifted + "\nreturn ecCounts;")(() => 0);
-    eq("lifting count-nominative drops the scenario count", counts(file).intents, undefined);
+    eq("lifting count-nominative counts no scenario where one has a nominative only", counts(file).intents, 0);
   }
 }
 

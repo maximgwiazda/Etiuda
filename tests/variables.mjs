@@ -58,8 +58,12 @@ if (process.argv[2] === "--grid") {
     const V = await import(MODG("variables.js"));
     V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
   }
-  const TEXTS = ["{GREET}, {PAX}. {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
+  const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
     "Thanks, {PAX}", "{PAX}, {ROLE} will answer, {AGENT}."];
+  /* The texts are in the old spelling BASE reads; a tree with the scenario tokens reads them as the converter writes them. */
+  const renamed = fs.readFileSync(path.join(dir, "intent-text.js"), "utf8").includes("{SCENARIO_INSTRUMENTAL}");
+  const spelled = (text, L) => !renamed ? text : text.replace(/\{Z\}([ \t]*)/g, (_, sp) => L === "pl" ? "z" + sp : "")
+    .replace(/\{INTENT\}/g, "{SCENARIO_INSTRUMENTAL}").replace(/\{TOPIC\}/g, "{SCENARIO_NOMINATIVE}");
   const FLAGS = GRID_FLAGS;
   const NAMES = ["", "anna kowalska", "KUBA NOWAK", "Grzesiek", "Mary-Jane Smith", "Kim"];
   const out = [];
@@ -69,8 +73,8 @@ if (process.argv[2] === "--grid") {
       D.pax.value = name; D.roleSel.value = full ? "Ops" : "";
       S.lsSet("eAgent", full ? "Jan Kowalski" : "");
       A.setIntentIdxs([]); A.setIntentText(full ? "zmianą rezerwacji" : "");
-      const m = Object.assign({ en: text, pl: text }, f);
-      out.push(I.fill(text, m, mark, L));
+      const m = Object.assign({ en: spelled(text, "en"), pl: spelled(text, "pl") }, f);
+      out.push(I.fill(m[L], m, mark, L));
     }
   /* A pipe is written asynchronously off Windows, so an exit straight after the write cuts the JSON short: exit on its callback. */
   await new Promise(done => process.stdout.write(JSON.stringify(out), done));
@@ -588,9 +592,11 @@ try {
     const was = run(tmp), now = run(path.join(ROOT, "src", "modules")), team = run(path.join(ROOT, "src", "modules"), "vars");
     let a = [], b = [], c = [];
     /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
-       "PAX" mark is read as the same tag, and nothing else is normalised. */
+       "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
-    try { a = JSON.parse(was.stdout).map(NP); b = JSON.parse(now.stdout).map(NP); c = JSON.parse(team.stdout).map(NP); } catch (e) { /* counted below */ }
+    /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    try { a = JSON.parse(was.stdout).map(NP).map(NS); b = JSON.parse(now.stdout).map(NP).map(NS); c = JSON.parse(team.stdout).map(NP).map(NS); } catch (e) { /* counted below */ }
     const diff = a.findIndex((x, i) => gridOwn(a, i) !== b[i]);
     check(a.length > 1000 && a.length === b.length && diff < 0,
       "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address"
