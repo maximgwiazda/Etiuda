@@ -42,6 +42,8 @@ export const HELPERS = {
   "tests/seat-page.js": "the shared browser-boot seating helper required by page-booting browser legs, not a gate",
   "tests/shell-code.cjs": "the shell's code as shell/main.js loads it, for the legs that run, plant in, slice or scan it, not a gate",
   "tests/seat-shell.mjs":"the shared real-shell seating helper (a loopback sign-in lab service) required by tests/links.js, not a gate",
+  "tests/store-sync-faults-page.mjs": "a probe of three candidate faults where the store's sync meets the open page (sfp1 to sfp3, beside green controls), red while they stand; each leg joins the chain with its fix",
+  "tests/store-sync-faults.mjs": "a probe of four candidate faults in the person's store (sf1 to sf4), red while they stand; each leg joins the chain with its fix",
   "tests/storage-keys.js": "a report, as deadcode.js; its scanner is held by tests/text-scan-selftest.js",
   "tests/tour-walk.js": "the tour's walk tests/smoke.js requires and runs",
   "tests/update-install.js": "a machine-window gate, not in either chain",
