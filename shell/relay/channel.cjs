@@ -422,12 +422,21 @@ function diskIO(root, writeFile) {
       if (!a) return;
       try { fs.unlinkSync(a); } catch (e) { if (e.code !== "ENOENT") throw e; }
     },
+    /* Every file under the root, and as `unread` (not enumerable, so the list reads as before) each directory, by its relative path
+       ("" the root itself), that could not be read whole: one readdir refused, or one nested past depth 16. A file under such a
+       directory is not known to be gone, only not seen, so owed() takes no deletion from its absence. */
     list() {
-      const out = [];
+      const out = [], unread = [];
       const walk = (dir, rel, depth) => {
-        if (depth > 16) return;
+        if (depth > 16) {
+          unread.push(rel); /* plant:list-deep */
+          return;
+        }
         let names = [];
-        try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+        try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch {
+          unread.push(rel); /* plant:list-unread */
+          return;
+        }
         for (const d of names) {
           const r = rel ? rel + "/" + d.name : d.name;
           if (d.isDirectory()) walk(path.join(dir, d.name), r, depth + 1);
@@ -435,6 +444,7 @@ function diskIO(root, writeFile) {
         }
       };
       walk(base, "", 0);
+      Object.defineProperty(out, "unread", { value: unread });
       return out;
     },
   };
@@ -460,7 +470,7 @@ const rootSaid = o => (Number.isFinite(o.t) ? new Date(o.t).toISOString() : "rev
 function freshState() {
   return { kind: STATE_KIND, v: 1, seq: 0, counters: {}, revs: {}, trust: {}, applied: {}, taken: {}, sent: {}, sentInv: {},
     refused: {}, own: 0, bytes: 0, leadEpoch: 0, pending: [], gone: {}, tokenUsed: false, invited: false,
-    tokenUsedIds: {}, invitedIds: {}, replyLostIds: {}, lostBlobs: {}, withdrawLostIds: {}, unkeptIds: {}, headT: null, heldHead: null, heldItem: null, lapse: null, skew: 0, made: null, suspect: false,
+    tokenUsedIds: {}, invitedIds: {}, replyLostIds: {}, lostBlobs: {}, withdrawLostIds: {}, unkeptIds: {}, headT: null, heldHead: null, heldItem: null, lapse: null, skew: 0, made: null, suspect: false, afresh: null, rootId: null,
     pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {} };
 }
 
@@ -484,6 +494,8 @@ function stateOf(x, now) {
   if (Number.isSafeInteger(x.skew)) s.skew = x.skew;
   if (typeof x.made === "string" && MADE_RE.test(x.made)) s.made = x.made;
   s.suspect = x.suspect === true; /* plant:remade-ask-kept */
+  if (Array.isArray(x.afresh) && x.afresh.length) s.afresh = x.afresh.filter(k => typeof k === "string").slice(0, 100000); /* plant:afresh-kept */
+  if (typeof x.rootId === "string" && x.rootId.length <= 64) s.rootId = x.rootId;
   s.tokenUsed = x.tokenUsed === true;
   s.invited = x.invited === true;
   const p = pinOf(x.pin);
@@ -1035,6 +1047,7 @@ function createProgram(opts) {
     remember(r.id, { path: r.path, writer: r.writerKeyId });
     if (r.path === TEAM_NAME && r.kind === "file") st.leadEpoch = Math.max(st.leadEpoch, r.epoch);
     if (own === true && r.copy !== true) sentFrom(r, key);
+    if (r.kind !== "delete") st.afresh = null; /* the relay has put a file back into the mirror */
     persist();
     return r.kind === "delete" ? { ok: true, deleted: true, path: r.path } : { ok: true, path: r.path };
   }
@@ -1888,7 +1901,13 @@ function createProgram(opts) {
     const ops = [];
     if (!pin || !me) return ops;
     const here = new Map();
-    for (const rel of io.list()) {
+    const listed = io.list();
+    /* A directory the listing could not read whole (diskIO's `unread`; "" the mirror root, moved or refused) hides its files, so a sent
+       path under it is unknown, never gone: no deletion is owed for it, and none at all where the root itself did not read. A
+       deletion is a file the listing saw gone from a directory it read whole. A listing with no `unread` answers as before. */
+    const unread = Array.isArray(listed.unread) ? listed.unread.map(u => pathKey(String(u))) : [];
+    const unseen = rel => unread.some(u => u === "" || pathKey(rel).startsWith(u + "/"));
+    for (const rel of listed) {
       if (TMP_RE.test(rel) || !inPlace(me.place, rel)) continue;
       const p = B.checkPath(rel);
       if (!p.ok) continue;
@@ -1911,9 +1930,26 @@ function createProgram(opts) {
       catch { say(p.path + " is not text, so it stays on this computer"); st.refused[relKey] = { sha, why: "not-text" }; continue; }
       ops.push({ rel: p.path, kind: "file", body: text, sha });
     }
+    /* A root the listing could not read, or one that is not the folder this program last saw (rootStands), is a root moved or made again:
+       the files sent till then are marked (kept in the record across a restart) and owe no deletion, until a listing sees one of them
+       or the relay puts a file back. A file sent after the mark is owed as any is. */
+    if (unread.indexOf("") >= 0) markAfresh();
+    else if (st.afresh !== null && st.afresh.some(k => here.has(k))) {
+      st.afresh = null;
+      persist();
+    }
+    const marked = new Set(st.afresh || []);
+    /* A root that reads whole yet holds none of two or more sent files is read the same way: no deletion is owed, and the files return.
+       Deleting every file in the mirror brings them back rather than losing them everywhere. */
+    const sentHere = Object.keys(st.sent).filter(rel => !st.sent[rel].del && inPlace(me.place, rel));
+    const wiped = sentHere.length >= 2 && sentHere.every(rel => !here.has(pathKey(rel)));
     for (const rel of Object.keys(st.sent)) {
       const was = st.sent[rel];
-      if (!was.del && !here.has(pathKey(rel)) && inPlace(me.place, rel)) ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
+      if (was.del || here.has(pathKey(rel)) || !inPlace(me.place, rel)) continue;
+      if (unseen(rel)) continue; /* plant:owed-unseen */
+      if (wiped) continue; /* plant:owed-wiped */
+      if (marked.has(rel)) continue;
+      ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
     }
     const agrees = !!ctx && typeof ctx.agree === "function";
     if (me.place === "root" && ctx && (Array.isArray(ctx.inviteKeys) || agrees)) {
@@ -1947,6 +1983,42 @@ function createProgram(opts) {
       }
     }
     return ops;
+  }
+
+  /* Marks the files sent so far, which a root made afresh no longer holds; true when the mark grew. */
+  function markAfresh() {
+    const have = new Set(st.afresh || []);
+    const add = Object.keys(st.sent).filter(k => !st.sent[k].del && !have.has(k));
+    if (!add.length) return false;
+    st.afresh = (st.afresh || []).concat(add);
+    persist();
+    return true;
+  }
+
+  /* True where one sent file or more is on record and the listing holds none of them. */
+  function holdsNoneSent() {
+    const sent = Object.keys(st.sent).filter(k => !st.sent[k].del);
+    if (!sent.length || typeof io.list !== "function") return false;
+    const there = new Set(io.list().map(rel => pathKey(String(rel))));
+    return sent.every(k => !there.has(k));
+  }
+
+  /* The mirror root as the channel found it, `missing` or by its identity `id`. A root missing, or not the one last seen, is marked afresh,
+     so what it no longer holds is not read as deleted. */
+  function rootStands(missing, id) {
+    let dirty = false;
+    if (missing) dirty = markAfresh();
+    else if (typeof id === "string") {
+      let moved = false;
+      moved = st.rootId !== null && st.rootId !== id; /* plant:root-identity */
+      /* An identity that changed marks the root only where the listing also holds none of the files sent: some volumes read an
+         identity that drifts, and that alone must not hold a real deletion. */
+      let empty = true;
+      if (moved) empty = holdsNoneSent(); /* plant:identity-alone */
+      if (moved && empty) dirty = markAfresh();
+    }
+    if (!missing && typeof id === "string" && st.rootId !== id) { st.rootId = id; dirty = true; }
+    if (dirty) persist();
   }
 
   function nextCounter() {
@@ -2140,7 +2212,7 @@ function createProgram(opts) {
   }
 
   const api = {
-    setPin, pinned: () => pin, leads: () => chainLeads(), loadTeamFile, loadTeamFiles, holdTeam, acceptBlob, applyBatch, considerOutgoing, owed, sealOut, sentOut, refusedOut,
+    setPin, pinned: () => pin, leads: () => chainLeads(), loadTeamFile, loadTeamFiles, holdTeam, acceptBlob, applyBatch, considerOutgoing, owed, markAfresh, rootStands, sealOut, sentOut, refusedOut,
     sentDeletion, unchain, wroteIds, allowUpload, showFreshness, headNews, readRing, readMirror, nextCounter, teamEpoch, teamInStep, teamBehind, resendEpoch,
     state: () => st,
     /* The latest fork this desk has seen, {kind, from, to} by key ids, or null. */
@@ -3428,7 +3500,19 @@ function createChannel(opts) {
     return prog.owed(who, c).find(x => x.kind === "delete" && x.rel.toLowerCase() === mine) || null;
   }
 
+  /* The mirror folder's identity, ino with birth time (the file index on Windows), or missing; none for a channel on an io of its own. */
+  function rootIdentity() {
+    if (o.io) return { missing: false, id: null };
+    try {
+      const x = fs.statSync(mirror, { bigint: true });
+      /* An identity value of 0 is a volume that keeps none: no comparison is made. */
+      return { missing: false, id: x.ino === 0n || x.birthtimeMs === 0n ? null : String(x.ino) + ":" + String(x.birthtimeMs) };
+    } catch (e) { return { missing: !!e && e.code === "ENOENT", id: null }; }
+  }
+  function standsRoot() { const x = rootIdentity(); prog.rootStands(x.missing, x.id); }
+
   async function cycle() {
+    standsRoot();
     /* A press's cycle says hello afresh with the certificate that stands, and tells the shell where the seat then stands, open or refused. */
     if (pressNow) session = null; /* plant:press-hello */
     if (pressNow) seatState = "press"; /* plant:press-retells */
@@ -3572,7 +3656,10 @@ function createChannel(opts) {
     cycles = running; /* plant:start-kicks */
     if (cycles) { kick(); return; }
     if (running) return;
+    const made = rootIdentity().missing;
     fs.mkdirSync(mirror, { recursive: true });
+    if (made) prog.markAfresh(); /* plant:afresh-mark */
+    standsRoot();
     running = true;
     watchMirror();
     pollTimer = setInterval(() => { noteStep(); pollSocket(); if (!socketLive()) kick(); }, pollMs);
