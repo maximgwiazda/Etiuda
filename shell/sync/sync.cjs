@@ -291,7 +291,11 @@ function mergeOnce(o) {
     if (kept.some(k => k.item === item && k.by === e.by && k.t === e.t) || copies.some(c => c.item === item && c.by === e.by && c.t === e.t)) return;
     copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
   };
-  const put = (item, v) => { if (v === null && clash(item)) return; patch[item] = v; if (v !== null && item.startsWith("f:")) placed.add(foldOf(item)); };
+  const put = (item, v) => {
+    if (v === null && clash(item)) return;
+    patch[item] = v;
+    if (item.startsWith("f:")) { if (v !== null) placed.add(foldOf(item)); else if (has(local, item)) placed.delete(foldOf(item)); }
+  };
   const items = new Set(Object.keys(ledger).concat(Object.keys(own)));
   for (const t of o.theirs || []) for (const item of Object.keys(t.items)) items.add(item);
   for (const item of items) {

@@ -351,7 +351,7 @@ const PLANTS = [
   ["f6", "sync", swap("placed.has(foldOf(item)); /* plant:fold-clash */", "false; /* plant:fold-clash */"), "names compared with their case"],
   ["f6", "sync", swap("      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */\n", ""), "the other computer's catalog put in place over the one that folds onto it"],
   ["f6", "main", swap("    fold: process.platform === \"win32\" || process.platform === \"darwin\", /* plant:fold-given */\n", ""), "the shell not telling the sync that the folder folds case"],
-  ["f6", "sync", swap("const put = (item, v) => { if (v === null && clash(item)) return;", "const put = (item, v) => {"), "a removal of the other computer's catalog put in place on the one that folds onto it"],
+  ["f6", "sync", swap("    if (v === null && clash(item)) return;\n    patch[item] = v;", "    patch[item] = v;"), "a removal of the other computer's catalog put in place on the one that folds onto it"],
   ["f9", "sync", swap("typeof view[edit] !== \"string\") continue; /* plant:edit-brings-back */", "true) continue; /* plant:edit-brings-back */"), "the removal stands over an edit it never saw"],
   ["f9 control", "sync", swap("if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */", "if (!was || !by) continue; /* plant:edit-two-writers */"), "a card one computer holds removed and edited is brought back"],
   ["f8", "sync", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
