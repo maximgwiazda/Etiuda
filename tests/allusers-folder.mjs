@@ -3,20 +3,26 @@
  *
  *   node tests/allusers-folder.mjs        no fixtures, no makensis, nothing run; exit code is the number of failed checks
  *
- * THE READING, modelled with the constants the installer's text holds, over folders' DACLs recorded on a Windows whose
- * groups are named in Polish, as SDDL (the text form of the binary DACL the installer reads through GetNamedSecurityInfoW
- * and GetAce) and as icacls prints them. The account's name and SID and the paths are replaced; the mandatory label line
- * icacls adds is left out.
- *   af1 the SID reading decides each recorded case: a locked folder, made and not yet made; a writable parent; a parent that
- *       lets them delete the folder; files they can change; Program Files, local and over a share; ProgramData; a drive's
- *       root; a share they can write; a per-user install; Domain Users of the machine's domain and of another, and a share
- *       only a named domain group can change, on stand-in listings of a domain-joined machine (no real domain SID); a folder
- *       that cannot be read, alone and under a parent that lets them delete it; a path with nothing readable above it
- *   af2 a reading by group name decides every case as af1 over the English names, and misses each writable case over the
- *       Polish ones: the control that af1 is red on a name-matching version
- *   af3 the mask, inherit-only flag, entry types and SIDs the model reads out of allusers-folder.nsh are the rights the brief
- *       names, the flag, the allowed types and the four groups, each compared, and Domain Users matched by its shape
- *       (authority 5, five subauthorities, the first 21, the last 513) since its SID is the domain's own
+ * THE READING, modelled with the constants the installer's text holds, over folders' owners and DACLs recorded on a Windows
+ * whose groups are named in Polish, as SDDL (the text form of the binary descriptor the installer reads through
+ * GetNamedSecurityInfoW and GetAce) and as icacls prints them, the owner beside. The account's name and SID and the paths are
+ * replaced; the mandatory label line icacls adds is left out.
+ *   af1 the SID reading decides each recorded case: a folder only the trusted accounts can change, made and not yet made, with
+ *       CREATOR OWNER on an inherit-only entry; a folder granting Modify to a named account, explicit and inherited; a folder a
+ *       named account owns; CREATOR OWNER on the folder itself; each change right alone granted to a named account, and read and
+ *       run alone; the person's own folder; a writable parent, by Users and by a named account; a parent that lets them delete
+ *       the folder; files they can change; Program Files, local and over a share; ProgramData; a drive's root; a share they can
+ *       write; a per-user install; Domain Users of the machine's domain and of another, a share only Domain Admins and
+ *       Enterprise Admins can change, and one a named domain group can change, on stand-in listings of a domain-joined machine
+ *       (no real domain SID); a folder that cannot be read, alone and under a parent that lets them delete it; a path with
+ *       nothing readable above it
+ *   af2 a reading by account name decides every case as af1 over the English names, and asks for each case af1 lets through
+ *       over the Polish ones: the control that af1 is red on a name-matching version
+ *   af3 the mask, inherit-only flag, entry types and trusted SIDs the model reads out of allusers-folder.nsh are the rights the
+ *       brief names, the flag, the allowed types, Administrators, SYSTEM and TrustedInstaller, CREATOR OWNER on an inherit-only
+ *       entry alone, and Domain Admins and Enterprise Admins matched by their shape (authority 5, five subauthorities, the first
+ *       21, the last 512 or 519) since their SIDs are a domain's own; the owner is read and judged with the entries, and what
+ *       was found is kept, SID and right, for the log
  * THE INSTALLER'S TEXT, read and never compiled (tests/nsis-compile.mjs compiles it):
  *   af4 the patched template compiles the check and makes etiudaFolderLeave the folder page's leave function, in the
  *       installer pass alone, and nothing else calls it or the reading
@@ -25,10 +31,11 @@
  *       it or where it cannot be told; its two sentences are the copywriter's in both languages
  *   af6 README.md's Installing silently and shell/policy/readme.txt carry the administrator's line
  *   af7 lifting the all-users condition, the silent default, the No, the Program Files skip, the patch row, the mask, the
- *       Domain Users RID or the unreadable folder's box, or adding a Quit, turns its leg red
+ *       Domain Admins RID, the owner's reading, CREATOR OWNER's inherit-only condition or the unreadable folder's box, adding a
+ *       trusted SID, or adding a Quit, turns its leg red
  *   af8 a silent all-users run, which shows no page, reads the folder it was given with the same judge in etiudaStageBegin and,
- *       where the page would ask, ends 27 before anything beside the folder is moved or made; the build refuses to compile
- *       without the judge, and README.md lists the code
+ *       where the page would ask, ends 27 before anything beside the folder is moved or made, its log line naming what was
+ *       found; the build refuses to compile without the judge, and README.md lists the code
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -59,24 +66,34 @@ const functionOf = (text, name) => {
 function readFrom(text) {
   const def = name => { const m = new RegExp("^!define " + name + " (0x[0-9A-Fa-f]+|\\d+)\\s*$", "m").exec(text); return m ? Number(m[1]) : NaN; };
   const macro = macroOf(text, "etiudaFolderCheck");
-  const open = functionOf(macro, "etiudaFolderOpen");
+  const open = functionOf(macro, "etiudaFolderOpen"), trust = functionOf(macro, "etiudaFolderTrusted");
   const types = /\$\{If\} \$6 = (\d+)\r?\n\s*\$\{OrIf\} \$6 = (\d+)\r?\n/.exec(open);
-  /* Domain Users by shape: five subauthorities, authority 0,0,0,0,0,5, the first subauthority 21, the last the RID. */
-  const shape = [/GetSidSubAuthorityCount\(p r5\) p \.r6'\r?\n\s*System::Call '\*\$6\(&i1 \.r6\)'\r?\n\s*\$\{If\} \$6 = 5\r?\n/,
-    /GetSidIdentifierAuthority\(p r5\) p \.r6'\r?\n\s*System::Call '\*\$6\(&i4 \.r7, &i1 \.r8, &i1 \.r9\)'/,
-    /GetSidSubAuthority\(p r5, i 0\) p \.r6'\r?\n\s*System::Call '\*\$6\(i \.r6\)'\r?\n\s*\$\{If\} \$7 = 0\r?\n\s*\$\{AndIf\} \$8 = 0\r?\n\s*\$\{AndIf\} \$9 = 5\r?\n\s*\$\{AndIf\} \$6 = 21\r?\n/,
-    /GetSidSubAuthority\(p r5, i 4\) p \.r6'\r?\n\s*System::Call '\*\$6\(i \.r6\)'\r?\n\s*\$\{If\} \$6 = \$\{ETIUDA_DOMAIN_USERS_RID\}\r?\n\s*StrCpy \$2 1\r?\n/]
-    .every(r => r.test(open));
-  return { mask: def("ETIUDA_CHANGE_MASK"), inheritOnly: def("ETIUDA_INHERIT_ONLY"), open, shape,
-    domainRid: shape ? def("ETIUDA_DOMAIN_USERS_RID") : NaN,
-    unread: /StrCpy \$R6 "\?"\r?\n\s*System::Call 'advapi32::GetNamedSecurityInfoW/.test(open) ? "?" : "1",
+  /* The trusted SIDs: one ${If} and its ${OrIf}s, each SID compared as text, admitting it outright. */
+  const list = /\$\{If\} \$2 == "(S-[^"]+)"((?:\r?\n\s*\$\{OrIf\} \$2 == "S-[^"]+")*)\r?\n\s*StrCpy \$3 "1"\r?\n/.exec(trust);
+  const inheritOnlySid = (/\$\{If\} \$2 == "(S-[^"]+)"\r?\n\s*\$\{AndIf\} \$1 <> 0\r?\n\s*StrCpy \$3 "1"\r?\n/.exec(trust) || [])[1] || "";
+  /* Domain Admins and Enterprise Admins by shape: five subauthorities, authority 0,0,0,0,0,5, the first subauthority 21, the last the RID. */
+  const shape = [/GetSidSubAuthorityCount\(p r0\) p \.r4'\r?\n\s*System::Call '\*\$4\(&i1 \.r4\)'\r?\n\s*\$\{If\} \$4 = 5\r?\n/,
+    /GetSidIdentifierAuthority\(p r0\) p \.r4'\r?\n\s*System::Call '\*\$4\(&i4 \.r4, &i1 \.r5, &i1 \.r6\)'/,
+    /GetSidSubAuthority\(p r0, i 0\) p \.r1'\r?\n\s*System::Call '\*\$1\(i \.r1\)'\r?\n\s*\$\{If\} \$4 = 0\r?\n\s*\$\{AndIf\} \$5 = 0\r?\n\s*\$\{AndIf\} \$6 = 5\r?\n\s*\$\{AndIf\} \$1 = 21\r?\n/,
+    /GetSidSubAuthority\(p r0, i 4\) p \.r1'\r?\n\s*System::Call '\*\$1\(i \.r1\)'\r?\n\s*\$\{If\} \$1 = \$\{ETIUDA_DOMAIN_ADMINS_RID\}\r?\n\s*\$\{OrIf\} \$1 = \$\{ETIUDA_ENTERPRISE_ADMINS_RID\}\r?\n\s*StrCpy \$3 "1"\r?\n/]
+    .every(r => r.test(trust));
+  return { mask: def("ETIUDA_CHANGE_MASK"), inheritOnly: def("ETIUDA_INHERIT_ONLY"), open, trust, shape,
+    domainRids: shape ? [def("ETIUDA_DOMAIN_ADMINS_RID"), def("ETIUDA_ENTERPRISE_ADMINS_RID")] : [],
+    /* The owner, read with the DACL and judged as an entry that is not inherit-only would be. */
+    owner: /GetNamedSecurityInfoW\(w R0, i 1, i 5, \*p \.r9, p 0, \*p \.r0, p 0, \*p \.r1\)/.test(open)
+      && /\bPush \$9\r?\n\s*Push 0\r?\n\s*Call etiudaFolderTrusted\r?\n\s*Pop \$2\r?\n\s*\$\{If\} \$2 != "1"\r?\n\s*StrCpy \$R2 "1"\r?\n/.test(open),
+    /* Each entry that applies and holds a right in the mask, judged with its own inherit-only flag, the first refused named. */
+    entry: /\bIntPtrOp \$5 \$5 \+ 8\r?\n\s*Push \$5\r?\n\s*Push \$7\r?\n\s*Call etiudaFolderTrusted\r?\n\s*Pop \$2\r?\n\s*\$\{If\} \$2 != "1"\r?\n\s*IntFmt \$8 "0x%08X" \$8\r?\n\s*StrCpy \$etiudaFolderWho "\$R0: \$2 \$8"\r?\n\s*StrCpy \$R2 "1"\r?\n/.test(open),
+    unread: /StrCpy \$R2 "\?"\r?\n\s*System::Call 'advapi32::GetNamedSecurityInfoW/.test(open) ? "?" : "1",
     /* WAS: read from etiudaFolderLeave. NOW: the reading is etiudaFolderJudge, which the page and a silent run share. */
     noneAbove: /\$\{If\} \$1 == ""\r?\n\s*StrCpy \$2 "\?"/.test(functionOf(macro, "etiudaFolderJudge")) ? "?" : "1",
-    types: types ? [Number(types[1]), Number(types[2])] : [], sids: [...open.matchAll(/ConvertStringSidToSidW\(w "([^"]+)"/g)].map(m => m[1]) };
+    types: types ? [Number(types[1]), Number(types[2])] : [],
+    sids: list ? [list[1]].concat([...list[2].matchAll(/"(S-[^"]+)"/g)].map(m => m[1])) : [], inheritOnlySid };
 }
 const FROM = readFrom(NSH);
-/* What the brief names: the four groups, and the rights that let one of them change what runs. */
-const FOUR = ["S-1-5-32-545", "S-1-5-11", "S-1-1-0", "S-1-5-4"];
+/* What the brief names: the accounts trusted to change what runs, and the rights that let an account change it. */
+const TI = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
+const TRUSTED = ["S-1-5-32-544", "S-1-5-18", TI], CREATOR_OWNER = "S-1-3-0", DOMAIN_ADMIN_RIDS = [512, 519];
 const RIGHTS = { addFile: 0x2, addFolder: 0x4, deleteChild: 0x40, delete: 0x10000, writeDac: 0x40000, writeOwner: 0x80000,
   genericAll: 0x10000000, genericWrite: 0x40000000 };
 const CHANGE_MASK = Object.values(RIGHTS).reduce((a, b) => a | b, 0);
@@ -87,43 +104,54 @@ const SDDL_RIGHTS = { GA: 0x10000000, GR: 0x80000000, GW: 0x40000000, GX: 0x2000
   WO: 0x80000, CC: 0x1, DC: 0x2, LC: 0x4, SW: 0x8, RP: 0x10, WP: 0x20, DT: 0x40, LO: 0x80, CR: 0x100, FA: 0x1f01ff };
 const SDDL_FLAGS = { OI: 0x1, CI: 0x2, NP: 0x4, IO: 0x8, ID: 0x10, SA: 0x40, FA: 0x80 };
 const SDDL_TYPES = { A: 0, D: 1, XA: 9, XD: 10 };
-/* A stand-in domain, no real one: SDDL written on a machine of that domain names its groups DU and DA. */
+/* A stand-in domain, no real one: SDDL written on a machine of that domain names its groups DU and DA, and Enterprise Admins, of
+   the forest's root, by its SID. */
 const DOMAIN = "S-1-5-21-1000000001-1000000002-1000000003", OTHER_DOMAIN = "S-1-5-21-2000000001-2000000002-2000000003";
 const SDDL_SIDS = { BU: "S-1-5-32-545", AU: "S-1-5-11", WD: "S-1-1-0", IU: "S-1-5-4", BA: "S-1-5-32-544", SY: "S-1-5-18",
   CO: "S-1-3-0", AC: "S-1-15-2-1", SU: "S-1-5-6", DU: DOMAIN + "-513", DA: DOMAIN + "-512" };
+const sidOf = (sid, where) => {
+  const id = /^S-/.test(sid) ? sid : SDDL_SIDS[sid];
+  if (!id) throw new Error("unknown SID abbreviation " + sid + " in " + where);
+  return id;
+};
 function parseSddl(sddl) {
-  const dacl = /D:[A-Z]*((?:\([^)]*\))*)/.exec(sddl);
+  const owner = /^O:(S-[0-9-]+|[A-Z]{2})/.exec(sddl), dacl = /D:[A-Z]*((?:\([^)]*\))*)/.exec(sddl);
+  if (!owner) throw new Error("no owner in " + sddl);
   if (!dacl) throw new Error("no DACL in " + sddl);
-  return [...dacl[1].matchAll(/\(([^)]*)\)/g)].map(m => {
+  return { owner: sidOf(owner[1], sddl), entries: [...dacl[1].matchAll(/\(([^)]*)\)/g)].map(m => {
     const [type, flags, rights, , , sid] = m[1].split(";");
     const letters = (s, table) => (s.match(/../g) || []).reduce((a, k) => {
       if (!(k in table)) throw new Error("unknown SDDL letter " + k + " in " + m[1]);
       return a | table[k];
     }, 0);
     if (!(type in SDDL_TYPES)) throw new Error("unknown entry type " + type);
-    const id = /^S-/.test(sid) ? sid : SDDL_SIDS[sid];
-    if (!id) throw new Error("unknown SID abbreviation " + sid);
     return { type: SDDL_TYPES[type], flags: letters(flags, SDDL_FLAGS),
-      mask: /^0x/i.test(rights) ? parseInt(rights, 16) : letters(rights, SDDL_RIGHTS), sid: id };
-  });
+      mask: /^0x/i.test(rights) ? parseInt(rights, 16) : letters(rights, SDDL_RIGHTS), sid: sidOf(sid, m[1]) };
+  }) };
 }
-/* etiudaFolderOpen, entry by entry: "1" where an allowed entry for one of the four, or for a domain's Domain Users, holds a
-   right in the mask. */
-const domainUsers = sid => { const m = /^S-1-5-21-\d+-\d+-\d+-(\d+)$/.exec(sid); return !!m && Number(m[1]) === FROM.domainRid; };
+/* etiudaFolderTrusted: a SID trusted to change what runs, CREATOR OWNER only on an inherit-only entry. */
+const domainAdmin = sid => { const m = /^S-1-5-21-\d+-\d+-\d+-(\d+)$/.exec(sid); return !!m && FROM.domainRids.indexOf(Number(m[1])) > -1; };
+const trustedSid = (sid, inheritOnly) => FROM.sids.indexOf(sid) > -1 || domainAdmin(sid) || (inheritOnly && !!FROM.inheritOnlySid && sid === FROM.inheritOnlySid);
+/* etiudaFolderOpen: "1" where the owner is not trusted, or an allowed entry that applies holds a right in the mask for a SID that is not. */
 function openBySid(sddl, mode) {
-  return parseSddl(sddl).some(a => FROM.types.indexOf(a.type) > -1 && (mode === "any" || !(a.flags & FROM.inheritOnly))
-    && (a.mask & FROM.mask) && (FROM.sids.indexOf(a.sid) > -1 || domainUsers(a.sid))) ? "1" : "0";
+  const sd = parseSddl(sddl);
+  if (FROM.owner && !trustedSid(sd.owner, false)) return "1";
+  return sd.entries.some(a => FROM.types.indexOf(a.type) > -1 && (mode === "any" || !(a.flags & FROM.inheritOnly))
+    && (a.mask & FROM.mask) && !trustedSid(a.sid, !!(a.flags & FROM.inheritOnly))) ? "1" : "0";
 }
-/* The same decision made from icacls's printed lines by the groups' English names. */
-const NAMES = ["BUILTIN\\Users", "NT AUTHORITY\\Authenticated Users", "Everyone", "NT AUTHORITY\\INTERACTIVE"];
+/* The same decision made from icacls's printed lines and the owner by the accounts' English names. */
+const NAMES = ["BUILTIN\\Administrators", "NT AUTHORITY\\SYSTEM", "NT SERVICE\\TrustedInstaller"];
+const namedTrusted = (name, inheritOnly) => NAMES.indexOf(name) > -1 || /\\(Domain|Enterprise) Admins$/.test(name)
+  || (inheritOnly && name === "CREATOR OWNER");
 const NAMED_CHANGE = ["F", "M", "W", "D", "DE", "WDAC", "WO", "GA", "GW", "WD", "AD", "DC"];
-function openByName(lines, mode) {
+function openByName(owner, lines, mode) {
+  if (!namedTrusted(owner, false)) return "1";
   return lines.some(l => {
     const m = /^(.+?):((?:\([^)]*\))+)$/.exec(l.trim());
-    if (!m || (NAMES.indexOf(m[1]) < 0 && !/\\Domain Users$/.test(m[1]))) return false;
-    const groups = [...m[2].matchAll(/\(([^)]*)\)/g)].map(g => g[1]);
-    if (mode !== "any" && groups.indexOf("IO") > -1) return false;
-    return groups.some(g => g.split(",").some(r => NAMED_CHANGE.indexOf(r) > -1));
+    if (!m) throw new Error("not an icacls line: " + l);
+    const groups = [...m[2].matchAll(/\(([^)]*)\)/g)].map(g => g[1]), io = groups.indexOf("IO") > -1;
+    if (mode !== "any" && io) return false;
+    return groups.some(g => g.split(",").some(r => NAMED_CHANGE.indexOf(r) > -1)) && !namedTrusted(m[1], io);
   }) ? "1" : "0";
 }
 
@@ -160,65 +188,81 @@ function leave(c, reader) {
 
 /* ---- the recordings ---- */
 const ME = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+const PL = { SY: "ZARZĄDZANIE NT\\SYSTEM", BA: "BUILTIN\\Administratorzy", BU: "BUILTIN\\Użytkownicy", CO: "TWÓRCA-WŁAŚCICIEL",
+  TI: "NT SERVICE\\TrustedInstaller", ME: "DESK\\person" };
+/* A folder only the trusted accounts can change, as icacls lists it, with (I) where its entries are inherited. */
+const TRUSTED_PL = inh => [PL.CO + ":" + inh + "(OI)(CI)(IO)(F)", PL.SY + ":" + inh + "(OI)(CI)(F)", PL.BA + ":" + inh + "(OI)(CI)(F)",
+  PL.BU + ":" + inh + "(OI)(CI)(RX)"];
+const SEALED_PL = [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", PL.BU + ":(OI)(CI)(RX)"];
 const R = {
-  owner: { sddl: `D:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;${ME})`,
-    pl: ["ZARZĄDZANIE NT\\SYSTEM:(I)(OI)(CI)(F)", "BUILTIN\\Administratorzy:(I)(OI)(CI)(F)", "DESK\\person:(I)(OI)(CI)(F)"] },
-  locked: { sddl: `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;FA;;;${ME})`,
-    pl: ["DESK\\person:(OI)(CI)(F)", "BUILTIN\\Użytkownicy:(OI)(CI)(RX)", "BUILTIN\\Administratorzy:(OI)(CI)(F)",
-      "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)"] },
-  lockedChild: { sddl: `D:AI(A;OICIID;FA;;;${ME})(A;OICIID;0x1200a9;;;BU)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;SY)`,
-    pl: ["DESK\\person:(I)(OI)(CI)(F)", "BUILTIN\\Użytkownicy:(I)(OI)(CI)(RX)", "BUILTIN\\Administratorzy:(I)(OI)(CI)(F)",
-      "ZARZĄDZANIE NT\\SYSTEM:(I)(OI)(CI)(F)"] },
-  open: { sddl: `D:AI(A;OICI;0x1301bf;;;BU)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;${ME})`,
-    pl: ["BUILTIN\\Użytkownicy:(OI)(CI)(M)", "ZARZĄDZANIE NT\\SYSTEM:(I)(OI)(CI)(F)", "BUILTIN\\Administratorzy:(I)(OI)(CI)(F)",
-      "DESK\\person:(I)(OI)(CI)(F)"] },
-  deleteChild: { sddl: `D:PAI(A;;DT;;;AU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;FA;;;${ME})`,
-    pl: ["ZARZĄDZANIE NT\\Użytkownicy uwierzytelnieni:(DC)", "DESK\\person:(OI)(CI)(F)", "BUILTIN\\Użytkownicy:(OI)(CI)(RX)",
-      "BUILTIN\\Administratorzy:(OI)(CI)(F)", "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)"] },
-  sealedChild: { sddl: `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;FA;;;${ME})`,
-    pl: ["DESK\\person:(OI)(CI)(F)", "BUILTIN\\Użytkownicy:(OI)(CI)(RX)", "BUILTIN\\Administratorzy:(OI)(CI)(F)",
-      "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)"] },
-  filesOpen: { sddl: `D:PAI(A;OIIO;0x1301bf;;;WD)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OICI;FA;;;${ME})`,
-    pl: ["BUILTIN\\Użytkownicy:(RX)", "Wszyscy:(OI)(IO)(M)", "DESK\\person:(OI)(CI)(F)", "BUILTIN\\Administratorzy:(OI)(CI)(F)",
-      "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)"] },
-  programFiles: { sddl: "D:PAI(A;OICIIO;GA;;;CO)(A;OICIIO;GA;;;SY)(A;;0x1301bf;;;SY)(A;OICIIO;GA;;;BA)(A;;0x1301bf;;;BA)"
-      + "(A;OICIIO;GXGR;;;BU)(A;;0x1200a9;;;BU)(A;CIIO;GA;;;S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464)"
-      + "(A;;FA;;;S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464)(A;;0x1200a9;;;AC)(A;OICIIO;GXGR;;;AC)"
-      + "(A;;0x1200a9;;;S-1-15-2-2)(A;OICIIO;GXGR;;;S-1-15-2-2)",
-    pl: ["NT SERVICE\\TrustedInstaller:(F)", "NT SERVICE\\TrustedInstaller:(CI)(IO)(F)", "ZARZĄDZANIE NT\\SYSTEM:(M)",
-      "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(IO)(F)", "BUILTIN\\Administratorzy:(M)", "BUILTIN\\Administratorzy:(OI)(CI)(IO)(F)",
-      "BUILTIN\\Użytkownicy:(RX)", "BUILTIN\\Użytkownicy:(OI)(CI)(IO)(GR,GE)", "TWÓRCA-WŁAŚCICIEL:(OI)(CI)(IO)(F)",
+  adminOnly: { sddl: "O:BAD:PAI(A;OICIIO;GA;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)", own: PL.BA, pl: TRUSTED_PL("") },
+  adminOnlyChild: { sddl: "O:BAD:AI(A;OICIIOID;GA;;;CO)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;0x1200a9;;;BU)", own: PL.BA,
+    pl: TRUSTED_PL("(I)") },
+  sealedAdmin: { sddl: "O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)", own: PL.BA, pl: SEALED_PL },
+  named: { sddl: `O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1301bf;;;${ME})`, own: PL.BA,
+    pl: [PL.ME + ":(OI)(CI)(M)"].concat(SEALED_PL) },
+  namedChild: { sddl: `O:BAD:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;0x1200a9;;;BU)(A;OICIID;0x1301bf;;;${ME})`, own: PL.BA,
+    pl: [PL.ME + ":(I)(OI)(CI)(M)", PL.SY + ":(I)(OI)(CI)(F)", PL.BA + ":(I)(OI)(CI)(F)", PL.BU + ":(I)(OI)(CI)(RX)"] },
+  ownedByPerson: { sddl: `O:${ME}D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)`, own: PL.ME, pl: SEALED_PL },
+  creatorOnSelf: { sddl: "O:BAD:PAI(A;OICI;FA;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)", own: PL.BA,
+    pl: [PL.CO + ":(OI)(CI)(F)"].concat(SEALED_PL) },
+  readRun: { sddl: `O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;${ME})`, own: PL.BA,
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", PL.ME + ":(OI)(CI)(RX)"] },
+  personal: { sddl: `O:${ME}D:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;${ME})`, own: PL.ME,
+    pl: [PL.SY + ":(I)(OI)(CI)(F)", PL.BA + ":(I)(OI)(CI)(F)", PL.ME + ":(I)(OI)(CI)(F)"] },
+  open: { sddl: "O:BAD:AI(A;OICI;0x1301bf;;;BU)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)", own: PL.BA,
+    pl: [PL.BU + ":(OI)(CI)(M)", PL.SY + ":(I)(OI)(CI)(F)", PL.BA + ":(I)(OI)(CI)(F)"] },
+  deleteChild: { sddl: "O:BAD:PAI(A;;DT;;;AU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)", own: PL.BA,
+    pl: ["ZARZĄDZANIE NT\\Użytkownicy uwierzytelnieni:(DC)"].concat(SEALED_PL) },
+  filesOpen: { sddl: "O:BAD:PAI(A;OIIO;0x1301bf;;;WD)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)", own: PL.BA,
+    pl: [PL.BU + ":(RX)", "Wszyscy:(OI)(IO)(M)", PL.BA + ":(OI)(CI)(F)", PL.SY + ":(OI)(CI)(F)"] },
+  programFiles: { sddl: `O:${TI}D:PAI(A;OICIIO;GA;;;CO)(A;OICIIO;GA;;;SY)(A;;0x1301bf;;;SY)(A;OICIIO;GA;;;BA)(A;;0x1301bf;;;BA)`
+      + `(A;OICIIO;GXGR;;;BU)(A;;0x1200a9;;;BU)(A;CIIO;GA;;;${TI})(A;;FA;;;${TI})(A;;0x1200a9;;;AC)(A;OICIIO;GXGR;;;AC)`
+      + "(A;;0x1200a9;;;S-1-15-2-2)(A;OICIIO;GXGR;;;S-1-15-2-2)", own: PL.TI,
+    pl: [PL.TI + ":(F)", PL.TI + ":(CI)(IO)(F)", PL.SY + ":(M)", PL.SY + ":(OI)(CI)(IO)(F)", PL.BA + ":(M)", PL.BA + ":(OI)(CI)(IO)(F)",
+      PL.BU + ":(RX)", PL.BU + ":(OI)(CI)(IO)(GR,GE)", PL.CO + ":(OI)(CI)(IO)(F)",
       "ZARZĄDZANIE PAKIETEM APLIKACJI\\WSZYSTKIE PAKIETY APLIKACJI:(RX)",
       "ZARZĄDZANIE PAKIETEM APLIKACJI\\WSZYSTKIE PAKIETY APLIKACJI:(OI)(CI)(IO)(GR,GE)",
       "ZARZĄDZANIE PAKIETEM APLIKACJI\\WSZYSTKIE PAKIETY APLIKACJI Z OGRANICZENIAMI:(RX)",
       "ZARZĄDZANIE PAKIETEM APLIKACJI\\WSZYSTKIE PAKIETY APLIKACJI Z OGRANICZENIAMI:(OI)(CI)(IO)(GR,GE)"] },
-  programData: { sddl: "D:PAI(A;OICIIO;GA;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;CI;DCLCRPCR;;;BU)",
-    pl: ["ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)", "BUILTIN\\Administratorzy:(OI)(CI)(F)", "TWÓRCA-WŁAŚCICIEL:(OI)(CI)(IO)(F)",
-      "BUILTIN\\Użytkownicy:(OI)(CI)(RX)", "BUILTIN\\Użytkownicy:(CI)(WD,AD,WEA,WA)"] },
-  driveRoot: { sddl: "D:PAI(A;;LC;;;AU)(A;OICIIO;SDGXGWGR;;;AU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"
-      + "(A;;0x1000a1;;;S-1-15-3-65536-1888954469-739942743-1668119174-2468466756-4239452838-1296943325-355587736-700089176)",
-    pl: ["BUILTIN\\Administratorzy:(OI)(CI)(F)", "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)", "BUILTIN\\Użytkownicy:(OI)(CI)(RX)",
+  programData: { sddl: "O:SYD:PAI(A;OICIIO;GA;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;CI;DCLCRPCR;;;BU)", own: PL.SY,
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", PL.CO + ":(OI)(CI)(IO)(F)", PL.BU + ":(OI)(CI)(RX)", PL.BU + ":(CI)(WD,AD,WEA,WA)"] },
+  driveRoot: { sddl: "O:SYD:PAI(A;;LC;;;AU)(A;OICIIO;SDGXGWGR;;;AU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"
+      + "(A;;0x1000a1;;;S-1-15-3-65536-1888954469-739942743-1668119174-2468466756-4239452838-1296943325-355587736-700089176)", own: PL.SY,
+    pl: [PL.BA + ":(OI)(CI)(F)", PL.SY + ":(OI)(CI)(F)", PL.BU + ":(OI)(CI)(RX)",
       "ZARZĄDZANIE NT\\Użytkownicy uwierzytelnieni:(OI)(CI)(IO)(M)", "ZARZĄDZANIE NT\\Użytkownicy uwierzytelnieni:(AD)",
       "S-1-15-3-65536-1888954469-739942743-1668119174-2468466756-4239452838-1296943325-355587736-700089176:(S,RD,X,RA)"] },
-  public: { sddl: "D:PAI(A;OICIIO;FA;;;CO)(A;;0x1200af;;;S-1-5-3)(A;OICIIO;0x1301ff;;;S-1-5-3)(A;OICIIO;0x1301ff;;;IU)"
-      + "(A;;0x1200af;;;IU)(A;OICIIO;0x1301ff;;;SU)(A;;0x1200af;;;SU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)",
-    pl: ["BUILTIN\\Administratorzy:(OI)(CI)(F)", "TWÓRCA-WŁAŚCICIEL:(OI)(CI)(IO)(F)", "ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)",
+  public: { sddl: "O:SYD:PAI(A;OICIIO;FA;;;CO)(A;;0x1200af;;;S-1-5-3)(A;OICIIO;0x1301ff;;;S-1-5-3)(A;OICIIO;0x1301ff;;;IU)"
+      + "(A;;0x1200af;;;IU)(A;OICIIO;0x1301ff;;;SU)(A;;0x1200af;;;SU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", own: PL.SY,
+    pl: [PL.BA + ":(OI)(CI)(F)", PL.CO + ":(OI)(CI)(IO)(F)", PL.SY + ":(OI)(CI)(F)",
       "ZARZĄDZANIE NT\\INTERAKTYWNA:(OI)(CI)(IO)(M,DC)", "ZARZĄDZANIE NT\\INTERAKTYWNA:(RX,WD,AD)",
       "ZARZĄDZANIE NT\\USŁUGA:(OI)(CI)(IO)(M,DC)", "ZARZĄDZANIE NT\\USŁUGA:(RX,WD,AD)",
       "ZARZĄDZANIE NT\\WSADOWY:(OI)(CI)(IO)(M,DC)", "ZARZĄDZANIE NT\\WSADOWY:(RX,WD,AD)"] },
   /* Stand-ins for a domain-joined machine's shares, written as that machine's SDDL and icacls would write them. */
-  domainShare: { sddl: "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;DA)(A;OICI;0x1301bf;;;DU)",
-    pl: ["ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)", "BUILTIN\\Administratorzy:(OI)(CI)(F)", "EXAMPLE\\Administratorzy domeny:(OI)(CI)(F)",
+  domainShare: { sddl: "O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;DA)(A;OICI;0x1301bf;;;DU)", own: PL.BA,
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", "EXAMPLE\\Administratorzy domeny:(OI)(CI)(F)",
       "EXAMPLE\\Użytkownicy domeny:(OI)(CI)(M)"] },
-  otherDomain: { sddl: `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;${OTHER_DOMAIN}-513)`,
-    pl: ["ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)", "BUILTIN\\Administratorzy:(OI)(CI)(F)", "OTHER\\Użytkownicy domeny:(OI)(CI)(M)"] },
-  domainGroup: { sddl: `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;DA)(A;OICI;0x1200a9;;;DU)(A;OICI;0x1301bf;;;${DOMAIN}-1104)`,
-    pl: ["ZARZĄDZANIE NT\\SYSTEM:(OI)(CI)(F)", "BUILTIN\\Administratorzy:(OI)(CI)(F)", "EXAMPLE\\Administratorzy domeny:(OI)(CI)(F)",
+  otherDomain: { sddl: `O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;${OTHER_DOMAIN}-513)`, own: PL.BA,
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", "OTHER\\Użytkownicy domeny:(OI)(CI)(M)"] },
+  domainAdmins: { sddl: `O:DAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;DA)(A;OICI;FA;;;${OTHER_DOMAIN}-519)(A;OICI;0x1200a9;;;DU)`,
+    own: "EXAMPLE\\Administratorzy domeny",
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", "EXAMPLE\\Administratorzy domeny:(OI)(CI)(F)",
+      "OTHER\\Administratorzy przedsiębiorstwa:(OI)(CI)(F)", "EXAMPLE\\Użytkownicy domeny:(OI)(CI)(RX)"] },
+  domainGroup: { sddl: `O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;DA)(A;OICI;0x1200a9;;;DU)(A;OICI;0x1301bf;;;${DOMAIN}-1104)`,
+    own: PL.BA,
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", "EXAMPLE\\Administratorzy domeny:(OI)(CI)(F)",
       "EXAMPLE\\Użytkownicy domeny:(OI)(CI)(RX)", "EXAMPLE\\Payroll:(OI)(CI)(M)"] },
   /* GetNamedSecurityInfoW refuses (access denied, a share that does not answer). */
   unread: { unreadable: true },
 };
-/* The same folders as an English Windows names their groups, the names swapped by the SID each stands for. */
+/* Each change right alone, granted to a named account on the folder itself, as icacls names it. */
+const RIGHT_NAMES = { addFile: "WD", addFolder: "AD", deleteChild: "DC", delete: "DE", writeDac: "WDAC", writeOwner: "WO",
+  genericAll: "GA", genericWrite: "GW" };
+for (const [k, bit] of Object.entries(RIGHTS)) {
+  R["alone-" + k] = { sddl: `O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x${bit.toString(16)};;;${ME})`, own: PL.BA,
+    pl: [PL.SY + ":(OI)(CI)(F)", PL.BA + ":(OI)(CI)(F)", PL.ME + ":(" + RIGHT_NAMES[k] + ")"] };
+}
+/* The same folders as an English Windows names their accounts, the names swapped by the SID each stands for. */
 const EN_NAMES = [
   ["ZARZĄDZANIE PAKIETEM APLIKACJI\\WSZYSTKIE PAKIETY APLIKACJI Z OGRANICZENIAMI",
     "APPLICATION PACKAGE AUTHORITY\\ALL RESTRICTED APPLICATION PACKAGES"],
@@ -229,19 +273,35 @@ const EN_NAMES = [
   ["BUILTIN\\Administratorzy", "BUILTIN\\Administrators"], ["BUILTIN\\Użytkownicy", "BUILTIN\\Users"],
   ["TWÓRCA-WŁAŚCICIEL", "CREATOR OWNER"], ["Wszyscy", "Everyone"],
   ["EXAMPLE\\Administratorzy domeny", "EXAMPLE\\Domain Admins"], ["EXAMPLE\\Użytkownicy domeny", "EXAMPLE\\Domain Users"],
-  ["OTHER\\Użytkownicy domeny", "OTHER\\Domain Users"]];
+  ["OTHER\\Administratorzy przedsiębiorstwa", "OTHER\\Enterprise Admins"], ["OTHER\\Użytkownicy domeny", "OTHER\\Domain Users"]];
+const toEn = name => { const n = EN_NAMES.find(([pl]) => pl === name); return n ? n[1] : name; };
 for (const r of Object.values(R).filter(r => !r.unreadable)) {
   r.en = r.pl.map(l => { const n = EN_NAMES.find(([pl]) => l.startsWith(pl + ":")); return n ? n[1] + l.slice(n[0].length) : l; });
+  r.ownEn = toEn(r.own);
 }
 
+const APPS = { "D:\\Apps": R.adminOnly };
 const CASES = [
-  ["a locked folder", { mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { "D:\\Apps": R.locked, "D:\\Apps\\Etiuda": R.lockedChild } }, "go"],
-  ["a locked folder, Etiuda not yet made in it", { mode: "all", instdir: "D:\\Apps", tree: { "D:\\Apps": R.locked } }, "go"],
+  ["a folder only the trusted accounts can change", { mode: "all", instdir: "D:\\Apps\\Etiuda",
+    tree: { ...APPS, "D:\\Apps\\Etiuda": R.adminOnlyChild } }, "go"],
+  ["the same, Etiuda not yet made in it", { mode: "all", instdir: "D:\\Apps", tree: APPS }, "go"],
+  ["a folder granting Modify to a named account", { mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { ...APPS, "D:\\Apps\\Etiuda": R.named } }, "ask"],
+  ["a folder inheriting a named account's Modify", { mode: "all", instdir: "D:\\Named\\Etiuda",
+    tree: { "D:\\Named": R.named, "D:\\Named\\Etiuda": R.namedChild } }, "ask"],
+  ["a folder a named account may change, Etiuda not yet made in it", { mode: "all", instdir: "D:\\Named", tree: { "D:\\Named": R.named } }, "ask"],
+  ["a folder a named account owns", { mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { ...APPS, "D:\\Apps\\Etiuda": R.ownedByPerson } }, "ask"],
+  ["CREATOR OWNER on the folder itself", { mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { ...APPS, "D:\\Apps\\Etiuda": R.creatorOnSelf } }, "ask"],
+  ...Object.keys(RIGHTS).map(k => [k + " alone granted to a named account", { mode: "all", instdir: "D:\\Apps\\Etiuda",
+    tree: { ...APPS, "D:\\Apps\\Etiuda": R["alone-" + k] } }, "ask"]),
+  ["read and run alone granted to a named account", { mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { ...APPS, "D:\\Apps\\Etiuda": R.readRun } }, "go"],
+  ["the person's own folder", { mode: "all", instdir: "D:\\Tools\\Etiuda", tree: { "D:\\Tools": R.personal, "D:\\Tools\\Etiuda": R.personal } }, "ask"],
   ["a writable parent", { mode: "all", instdir: "D:\\Shared\\Etiuda", tree: { "D:\\Shared": R.open } }, "ask"],
+  ["a folder whose parent grants a named account Modify", { mode: "all", instdir: "D:\\Kept\\Etiuda",
+    tree: { "D:\\Kept": R.named, "D:\\Kept\\Etiuda": R.sealedAdmin } }, "ask"],
   ["a locked folder whose parent lets them delete it", { mode: "all", instdir: "D:\\Kept\\Etiuda",
-    tree: { "D:\\Kept": R.deleteChild, "D:\\Kept\\Etiuda": R.sealedChild } }, "ask"],
+    tree: { "D:\\Kept": R.deleteChild, "D:\\Kept\\Etiuda": R.sealedAdmin } }, "ask"],
   ["a folder whose files they can change", { mode: "all", instdir: "D:\\Tools\\Etiuda",
-    tree: { "D:\\Tools": R.owner, "D:\\Tools\\Etiuda": R.filesOpen } }, "ask"],
+    tree: { "D:\\Tools": R.adminOnly, "D:\\Tools\\Etiuda": R.filesOpen } }, "ask"],
   ["Program Files", { mode: "all", instdir: "C:\\Program Files\\Etiuda", tree: { "C:\\Program Files": R.programFiles } }, "skip"],
   ["Program Files over a share", { mode: "all", instdir: "\\\\server\\c$\\Program Files\\Etiuda",
     tree: { "\\\\server\\c$\\Program Files": R.programFiles } }, "go"],
@@ -254,16 +314,18 @@ const CASES = [
     tree: { "\\\\files\\apps": R.domainShare } }, "ask"],
   ["a share of another domain whose Domain Users can change it", { mode: "all", instdir: "\\\\other\\apps\\Etiuda",
     tree: { "\\\\other\\apps": R.otherDomain } }, "ask"],
-  ["a domain share only a named group can change", { mode: "all", instdir: "\\\\files\\tools\\Etiuda",
-    tree: { "\\\\files\\tools": R.domainGroup } }, "go"],
+  ["a domain share only Domain Admins and Enterprise Admins can change", { mode: "all", instdir: "\\\\files\\admin\\Etiuda",
+    tree: { "\\\\files\\admin": R.domainAdmins } }, "go"],
+  ["a domain share a named domain group can change", { mode: "all", instdir: "\\\\files\\tools\\Etiuda",
+    tree: { "\\\\files\\tools": R.domainGroup } }, "ask"],
   ["a folder whose permissions cannot be read", { mode: "all", instdir: "D:\\Apps\\Etiuda",
-    tree: { "D:\\Apps": R.locked, "D:\\Apps\\Etiuda": R.unread } }, "unread"],
+    tree: { ...APPS, "D:\\Apps\\Etiuda": R.unread } }, "unread"],
   ["an unreadable folder whose parent lets them delete it", { mode: "all", instdir: "D:\\Kept\\Etiuda",
     tree: { "D:\\Kept": R.deleteChild, "D:\\Kept\\Etiuda": R.unread } }, "ask"],
   ["a path with nothing readable above it", { mode: "all", instdir: "Q:\\Gone\\Etiuda", tree: {} }, "unread"],
 ];
 const bySid = r => mode => (r.unreadable ? FROM.unread : openBySid(r.sddl, mode));
-const byName = lang => r => mode => (r.unreadable ? "?" : openByName(r[lang], mode));
+const byName = lang => r => mode => (r.unreadable ? "?" : openByName(lang === "en" ? r.ownEn : r.own, r[lang], mode));
 const decide = reader => CASES.map(([name, c]) => [name, leave(c, reader)]);
 const misses = got => got.filter(([name, d], i) => d !== CASES[i][2]).map(([name, d]) => name + " read " + d);
 
@@ -278,14 +340,14 @@ const misses = got => got.filter(([name, d], i) => d !== CASES[i][2]).map(([name
   try {
     const en = misses(decide(byName("en")));
     if (en.length) problems.push("over the English names it misses " + en.join(", "));
-    const pl = decide(byName("pl")), sid = decide(bySid);
-    const writable = CASES.map((c, i) => i).filter(i => CASES[i][2] === "ask" && Object.keys(CASES[i][1].tree).length);
-    const kept = writable.filter(i => pl[i][1] === sid[i][1]).map(i => CASES[i][0]);
-    if (kept.length) problems.push("over the Polish names it still asks for " + kept.join(", "));
-    if (!writable.length) problems.push("no writable case to miss");
+    const pl = decide(byName("pl"));
+    const through = CASES.map((c, i) => i).filter(i => CASES[i][2] === "go" && Object.keys(CASES[i][1].tree).length);
+    const kept = through.filter(i => pl[i][1] === "go").map(i => CASES[i][0]);
+    if (kept.length) problems.push("over the Polish names it still lets through " + kept.join(", "));
+    if (!through.length) problems.push("no case let through to refuse");
   } catch (e) { problems.push("the model threw: " + e.message); }
-  check(problems.length === 0, "af2 a reading by the groups' names decides every case as af1 over the English names and misses each"
-    + " writable one over the Polish names, so af1 run on a name-matching version is red", problems.join("; "));
+  check(problems.length === 0, "af2 a reading by the accounts' names decides every case as af1 over the English names and asks for each"
+    + " case af1 lets through over the Polish names, so af1 run on a name-matching version is red", problems.join("; "));
 }
 
 /* ---- the installer's text ---- */
@@ -293,20 +355,25 @@ function constantsHeld(text) {
   const problems = [], got = readFrom(text);
   if (got.mask !== CHANGE_MASK) problems.push("the mask is " + got.mask + ", the named rights' " + CHANGE_MASK);
   if (got.inheritOnly !== 0x8) problems.push("inherit-only is " + got.inheritOnly + ", INHERIT_ONLY_ACE being 0x8");
-  if (got.sids.join() !== FOUR.join()) problems.push("the SIDs read are " + (got.sids.join(", ") || "none"));
-  if (got.sids.length !== (got.open.match(/EqualSid\(/g) || []).length) problems.push("not every SID is compared");
+  if (got.sids.join() !== TRUSTED.join()) problems.push("the trusted SIDs read are " + (got.sids.join(", ") || "none"));
+  if (got.inheritOnlySid !== CREATOR_OWNER) problems.push("CREATOR OWNER is not trusted on an inherit-only entry alone");
+  if ((got.trust.match(/\$2 == "S-/g) || []).length !== TRUSTED.length + 1) problems.push("a SID is compared outside the two conditions read");
   if (got.types.join() !== "0,9") problems.push("the entry types are " + (got.types.join(", ") || "none") + ", not allowed (0) and allowed callback (9)");
-  if (!/IntOp \$8 \$8 & \$\{ETIUDA_CHANGE_MASK\}/.test(got.open) || !/IntOp \$9 \$7 & \$\{ETIUDA_INHERIT_ONLY\}/.test(got.open))
+  if (!/IntOp \$2 \$8 & \$\{ETIUDA_CHANGE_MASK\}/.test(got.open) || !/IntOp \$7 \$7 & \$\{ETIUDA_INHERIT_ONLY\}/.test(got.open))
     problems.push("the mask or the flag is not what the entry is read against");
-  if (!/GetNamedSecurityInfoW\(w R0, i 1, i 4,/.test(got.open)) problems.push("the DACL is not read as a file's (1) DACL (4)");
-  if (!got.shape) problems.push("Domain Users is not matched by its shape");
-  if (got.domainRid !== 513) problems.push("the Domain Users RID is " + got.domainRid + ", not 513");
+  if (!/\$\{If\} \$R1 == "any"\r?\n\s*\$\{OrIf\} \$7 = 0\r?\n\s*\$\{If\} \$2 <> 0\r?\n/.test(got.open))
+    problems.push("an entry is not read where it applies (every entry for \"any\", none inherit-only for \"self\") and holds a right in the mask");
+  if (!got.owner) problems.push("the owner is not read with the DACL as a file's (1) owner and DACL (5) and judged as an entry");
+  if (!got.entry) problems.push("an entry's SID is not judged with its inherit-only flag, or what was refused, SID and right, is not kept");
+  if (!got.shape) problems.push("Domain Admins and Enterprise Admins are not matched by their shape");
+  if (got.domainRids.join() !== DOMAIN_ADMIN_RIDS.join()) problems.push("the domain RIDs are " + (got.domainRids.join(", ") || "none") + ", not 512 and 519");
   if (got.unread !== "?" || got.noneAbove !== "?") problems.push("a folder that cannot be read is not told apart");
   return problems;
 }
 check(constantsHeld(NSH).length === 0, "af3 the mask the model reads out of shell/installer/allusers-folder.nsh is the named rights' (0x" + CHANGE_MASK.toString(16)
-  + "), the flag inherit-only, the entry types the allowed ones and the SIDs the four, each compared, Domain Users by its shape"
-  + " with RID 513, and a folder that cannot be read told apart", constantsHeld(NSH).join("; "));
+  + "), the flag inherit-only, the entry types the allowed ones, the trusted SIDs Administrators, SYSTEM and TrustedInstaller, CREATOR"
+  + " OWNER on an inherit-only entry alone, Domain Admins and Enterprise Admins by their shape with RIDs 512 and 519, the owner read and"
+  + " judged, what was refused kept, and a folder that cannot be read told apart", constantsHeld(NSH).join("; "));
 
 const ROW = ["!ifmacrodef etiudaFolderCheck", "!insertmacro etiudaFolderCheck",
   "!define MUI_PAGE_CUSTOMFUNCTION_LEAVE etiudaFolderLeave", "!endif"];
@@ -436,7 +503,10 @@ const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Pro
       ["the Program Files skip", asksOnly(plant("StrLen $3 $PROGRAMFILES64", "StrLen $3 $PROGRAMFILES32"))],
       ["a Quit", asksOnly(plant("      StrCpy $etiudaFolderBack \"1\"\n", "      StrCpy $etiudaFolderBack \"1\"\n      Quit\n"))],
       ["the mask", constantsHeld(plant("!define ETIUDA_CHANGE_MASK 0x500D0046", "!define ETIUDA_CHANGE_MASK 0x500D0006"))],
-      ["the Domain Users RID", constantsHeld(plant("!define ETIUDA_DOMAIN_USERS_RID 513", "!define ETIUDA_DOMAIN_USERS_RID 512"))],
+      ["the Domain Admins RID", constantsHeld(plant("!define ETIUDA_DOMAIN_ADMINS_RID 512", "!define ETIUDA_DOMAIN_ADMINS_RID 513"))],
+      ["the owner's reading", constantsHeld(plant("i 1, i 5, *p .r9,", "i 1, i 4, *p .r9,"))],
+      ["CREATOR OWNER's inherit-only condition", constantsHeld(plant("    ${AndIf} $1 <> 0\n", ""))],
+      ["a trusted SID added", constantsHeld(plant("    ${OrIf} $2 == \"S-1-5-18\"\n", "    ${OrIf} $2 == \"S-1-5-18\"\n    ${OrIf} $2 == \"S-1-5-32-545\"\n"))],
       ["the unreadable folder's box", asksOnly(plant("${If} $2 != \"0\"", "${If} $2 == \"1\""))],
     ];
     for (const [what, found] of p) if (!found.length) problems.push(what + " stays green");
@@ -445,7 +515,8 @@ const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Pro
     if (!patchedPage(assisted).length) problems.push("the template without the row stays green");
   } catch (e) { problems.push(e.message); }
   check(problems.length === 0, "af7 lifting the all-users condition, the silent default, the No, the Program Files skip, the patch row,"
-    + " the mask, the Domain Users RID or the unreadable folder's box, or adding a Quit, turns its leg red", problems.join("; "));
+    + " the mask, the Domain Admins RID, the owner's reading, CREATOR OWNER's inherit-only condition or the unreadable folder's box,"
+    + " adding a trusted SID, or adding a Quit, turns its leg red", problems.join("; "));
 }
 
 /* af8: the silent run's refusal, in shell/installer.nsh etiudaStageBegin, read in order. */
@@ -461,6 +532,8 @@ function silentRefuses(nsh, folder, readme) {
     const stop = lines.slice(gate + seq.length, gate + seq.length + 5);
     if (!stop.some(l => /^!insertmacro etiudaFailLog 27 /.test(l)) || stop.indexOf("SetErrorLevel 27") < 0 || stop[stop.indexOf("SetErrorLevel 27") + 1] !== "Quit")
       problems.push("the refusal does not log and end with 27");
+    if (!stop.some(l => /^!insertmacro etiudaFailLog 27 "[^"]*\(\$etiudaFolderSaid \$etiudaFolderWho\)"/.test(l)))
+      problems.push("the refusal's log line does not name what was found ($etiudaFolderWho)");
   }
   const first = lines.findIndex(l => /^(Rename|RMDir|CreateDirectory|!insertmacro etiudaRenameRetry|!insertmacro etiudaRemoveTree|SetOutPath "\$etiudaStage")/.test(l));
   if (!(root > -1 && gate > root && first > gate)) problems.push("the refusal is not after the drive root and before anything is moved or made");
@@ -473,7 +546,7 @@ function silentRefuses(nsh, folder, readme) {
   const README = read("README.md");
   const found = silentRefuses(INSTALLER, NSH, README);
   check(found.length === 0, "af8 a silent all-users run reads the folder it was given with the page's judge, after the drive root and before"
-    + " anything beside it is moved or made, and where the page would ask it logs and ends 27; the build will not compile without the judge,"
+    + " anything beside it is moved or made, and where the page would ask it logs what was found and ends 27; the build will not compile without the judge,"
     + " and README.md lists the code", found.join("; "));
   const lifts = [
     ["the unreadable folder let through", INSTALLER.replace("${If} $etiudaFolderSaid != \"0\"", "${If} $etiudaFolderSaid == \"1\"")],

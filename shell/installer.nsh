@@ -1327,7 +1327,7 @@ Var etiudaWholeWhy
     Push $etiudaBase
     Call etiudaFolderJudge
     ${If} $etiudaFolderSaid != "0"
-      !insertmacro etiudaFailLog 27 "$etiudaBase can be changed by accounts that are not administrators, or its permissions could not be read ($etiudaFolderSaid)" "none"
+      !insertmacro etiudaFailLog 27 "$etiudaBase can be changed by accounts that are not administrators, or its permissions could not be read ($etiudaFolderSaid $etiudaFolderWho)" "none"
       DetailPrint `Not installing for all users into "$etiudaBase", which accounts that are not administrators can change.`
       SetErrorLevel 27
       Quit

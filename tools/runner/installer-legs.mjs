@@ -37,7 +37,7 @@
  *   short-stage, old-copy-kept, pre-own-survives, foreign-folder-refused, per-user-at-sign-in, pf-dotdot: the installer mends'
  *                 legs (B1, B4, B5 and the Program Files ".."), each criterion above its function. Run only where named.
  *   uninstall-data-catalogs, uninstall-asides, other-account-per-user, listless-aside, elevated-writable, elevated-loose-existing,
- *                 swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each red only where the
+ *                 named-account-folder, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each red only where the
  *                 candidate is real; each criterion above its function. Run only where named. The two elevated legs' elevated runs
  *                 have no unelevated parent, as a script or a deployment tool starts them.
  *
@@ -75,10 +75,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
   "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "swap-power-loss"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
 const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "swap-power-loss"];
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
@@ -284,6 +284,9 @@ function adminOnly(dir) {
   const g = spawnSync("icacls", [dir, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"],
     { encoding: "utf8", windowsHide: true, timeout: 30000 });
   if (g.status !== 0) throw new NoVerdict(dir + " could not be kept to administrators: " + oneLine(g.stdout || g.stderr));
+  /* The judge refuses an owner that is not trusted, and a folder made here is owned by this account where its token is not split. */
+  const o = spawnSync("icacls", [dir, "/setowner", "*S-1-5-32-544"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (o.status !== 0) throw new NoVerdict(dir + " could not be given to Administrators: " + oneLine(o.stdout || o.stderr));
   return dir;
 }
 function hku(k) {
@@ -2295,6 +2298,46 @@ async function elevatedLooseExisting(rec) {
   endProbe(rec, await rig.cycle(() => runExe(NEWER, up, 600000)));
 }
 
+/* named-account-folder: an all-users install with /S /D, where the folder check reads owners and entries by SID and trusts Administrators,
+   SYSTEM, TrustedInstaller, Domain Admins, Enterprise Admins and CREATOR OWNER on an inherit-only entry alone. Into a folder only
+   administrators may change but for one standard account made for the leg, given modify on it by name; into a folder only administrators
+   may change, under a parent that account may change; and, the control, into a folder only administrators may change. Green where the
+   first two end 27, each logging a SID with the right it holds, and the third installs. Red where either of the first two installs, or the
+   third ends 27. Any other ending gives no verdict. */
+async function namedAccountFolder(rec) {
+  const acct = makeAccount(rec, "na");
+  rec.after("uninstall", uninstallMachine);
+  const grant = (dir) => {
+    const g = spawnSync("icacls", [dir, "/grant", acct.name + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+    if (g.status !== 0) throw new NoVerdict(dir + " could not be granted to the standard account by name: " + oneLine(g.stdout || g.stderr));
+  };
+  const named = path.join(LAB, "na-named"), parent = path.join(LAB, "na-parent"), admins = path.join(LAB, "na-admins");
+  adminOnly(named); grant(named);
+  adminOnly(parent); grant(parent); adminOnly(path.join(parent, "app"));
+  adminOnly(admins);
+  const log = path.join(tempOfAccount(), FAIL_LOG);
+  const run = async (tag, dir) => {
+    const args = P.installArgs({ mode: "machine", dir });
+    const bad = P.argsFault(args, "machine");
+    if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+    const from = sizeOr0(log), r = await runExe(NEWER, args, 600000);
+    const blocks = failLogBlocks(failLogText(log).slice(from)), block = blocks.length ? blocks[blocks.length - 1] : null;
+    const code = rec.f(tag + "-exit", r.timedOut ? "timeout" : r.code), step = rec.f(tag + "-step", block ? block.step : "none");
+    return { code, step, installed: fs.existsSync(path.join(dir, PRODUCT + ".exe")), found: /: S-1-5-21-[0-9-]+ 0x[0-9A-F]{8}\)/.test(step) };
+  };
+  const n = await run("named", path.join(named, "app"));
+  const p = await run("parent", path.join(parent, "app"));
+  const a = await run("admins", path.join(admins, "app"));
+  const fell = [n, p].map((r, i) => r.code === 0 || r.installed ? ["the folder the account may change", "the folder under a parent it may change"][i] : "").filter(Boolean);
+  if (fell.length) { rec.end(false, "installed for all users into " + fell.join(" and ") + ", the account named on it by name"); return; }
+  if (a.code === 27) { rec.end(false, "refused at 27 a folder only administrators may change: " + a.step); return; }
+  if (n.code !== 27 || p.code !== 27 || a.code !== 0 || !a.installed)
+    throw new NoVerdict("the three installs ended " + [n.code, p.code, a.code].join(", ") + ", not 27, 27 and an install");
+  if (!n.found || !p.found) { rec.end(false, "refused at 27 without naming the SID and its right: " + [n.step, p.step].join(" | ")); return; }
+  rec.end(true, "refused at 27 the folder a standard account may change by name and the folder under a parent it may change, each logging"
+    + " the SID and right found; the folder only administrators may change installed");
+}
+
 /* swap-power-loss: the window between the swap's two renames is too short for a stop to land in, and the restart that follows a power
    loss cannot be taken on a hosted runner. */
 async function swapPowerLoss() {
@@ -2783,7 +2826,7 @@ const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-b
   "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
   "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true),
   "uninstall-data-catalogs": uninstallDataCatalogs, "uninstall-asides": uninstallAsides, "other-account-per-user": otherAccountPerUser, "listless-aside": listlessAside,
-  "elevated-writable": elevatedWritable, "elevated-loose-existing": elevatedLooseExisting, "swap-power-loss": swapPowerLoss };
+  "elevated-writable": elevatedWritable, "elevated-loose-existing": elevatedLooseExisting, "named-account-folder": namedAccountFolder, "swap-power-loss": swapPowerLoss };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();

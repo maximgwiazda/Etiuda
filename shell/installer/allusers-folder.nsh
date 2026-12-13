@@ -1,22 +1,90 @@
 # AN ALL-USERS INSTALL INTO A FOLDER ORDINARY USERS CAN CHANGE IS NEVER UNSEEN. tools/patch-nsis.cjs (fix 5b) inserts this
 # before electron-builder's folder page and makes etiudaFolderLeave its leave function, so it runs on Next. Outside Program
-# Files it reads who may change the folder and its parent by SID, since a Polish Windows names the groups in Polish. Where one
-# of the five may, or it cannot be told, a box asks: Yes installs there and No stays on the page. A silent run, which shows no
-# page and has nobody to ask, is refused there instead (etiudaStageBegin, code 27).
+# Files it reads who owns and who may change the folder and its parent by SID, since a Polish Windows names the groups in Polish.
+# Where an account other than the trusted ones may, or it cannot be told, a box asks: Yes installs there and No stays on the page.
+# A silent run, which shows no page and has nobody to ask, is refused there instead (etiudaStageBegin, code 27).
 
 # What lets an account change what runs: add a file (0x2) or a folder (0x4), delete a child (0x40), delete (0x10000), change
 # the DACL (0x40000) or the owner (0x80000), and the generic all (0x10000000) and write (0x40000000) of an inheritable entry.
 !define ETIUDA_CHANGE_MASK 0x500D0046
 !define ETIUDA_INHERIT_ONLY 0x8
-!define ETIUDA_DOMAIN_USERS_RID 513
+!define ETIUDA_DOMAIN_ADMINS_RID 512
+!define ETIUDA_ENTERPRISE_ADMINS_RID 519
 
 !macro etiudaFolderCheck
   Var etiudaFolderBack
   Var etiudaFolderSaid
+  Var etiudaFolderWho
 
-  # [folder, "any" or "self"] on the stack, "1", "0" or "?" back. "1" where an allowed entry (ACE type 0 or 9) for Users,
-  # Authenticated Users, Everyone, INTERACTIVE or a domain's Domain Users holds a right above, or the DACL is NULL; "?"
-  # where it cannot be read. "self" passes over inherit-only entries, which reach what the folder holds and not the folder.
+  # [SID, inherit-only flag] on the stack, "1" back where the SID is trusted to change what runs, else the SID as text: Administrators,
+  # SYSTEM, TrustedInstaller, a domain's Domain Admins or Enterprise Admins, and CREATOR OWNER on an inherit-only entry alone.
+  Function etiudaFolderTrusted
+    Exch $1
+    Exch
+    Exch $0
+    Push $2
+    Push $3
+    Push $4
+    Push $5
+    Push $6
+    StrCpy $2 "unreadable SID"
+    System::Call 'advapi32::ConvertSidToStringSidW(p r0, *p .r3) i .r4'
+    ${If} $4 <> 0
+      # Copied up to its end: a fixed-length read runs past the small buffer the call allocates.
+      System::Call 'kernel32::lstrcpynW(w .r2, p r3, i ${NSIS_MAX_STRLEN})'
+      System::Call 'kernel32::LocalFree(p r3)'
+    ${EndIf}
+    StrCpy $3 "0"
+    ${If} $2 == "S-1-5-32-544"
+    ${OrIf} $2 == "S-1-5-18"
+    ${OrIf} $2 == "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
+      StrCpy $3 "1"
+    ${EndIf}
+    ${If} $2 == "S-1-3-0"
+    ${AndIf} $1 <> 0
+      StrCpy $3 "1"
+    ${EndIf}
+    # Domain Admins and Enterprise Admins by their shape, since their SIDs are a domain's own: authority 5, five subauthorities,
+    # the first 21 and the last ${ETIUDA_DOMAIN_ADMINS_RID} or ${ETIUDA_ENTERPRISE_ADMINS_RID}.
+    ${If} $3 == "0"
+      System::Call 'advapi32::GetSidSubAuthorityCount(p r0) p .r4'
+      System::Call '*$4(&i1 .r4)'
+      ${If} $4 = 5
+        System::Call 'advapi32::GetSidIdentifierAuthority(p r0) p .r4'
+        System::Call '*$4(&i4 .r4, &i1 .r5, &i1 .r6)'
+        System::Call 'advapi32::GetSidSubAuthority(p r0, i 0) p .r1'
+        System::Call '*$1(i .r1)'
+        ${If} $4 = 0
+        ${AndIf} $5 = 0
+        ${AndIf} $6 = 5
+        ${AndIf} $1 = 21
+          System::Call 'advapi32::GetSidSubAuthority(p r0, i 4) p .r1'
+          System::Call '*$1(i .r1)'
+          ${If} $1 = ${ETIUDA_DOMAIN_ADMINS_RID}
+          ${OrIf} $1 = ${ETIUDA_ENTERPRISE_ADMINS_RID}
+            StrCpy $3 "1"
+          ${EndIf}
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    ${If} $3 == "1"
+      StrCpy $0 "1"
+    ${Else}
+      StrCpy $0 $2
+    ${EndIf}
+    Pop $6
+    Pop $5
+    Pop $4
+    Pop $3
+    Pop $2
+    Exch
+    Pop $1
+    Exch $0
+  FunctionEnd
+
+  # [folder, "any" or "self"] on the stack, "1", "0" or "?" back. "1" where the owner is not trusted (etiudaFolderTrusted), where an
+  # allowed entry (ACE type 0 or 9) for a SID that is not holds a right above, or where the DACL is NULL; "?" where it cannot be read.
+  # "self" passes over inherit-only entries, which reach what the folder holds and not the folder. What was found is in $etiudaFolderWho.
   Function etiudaFolderOpen
     Exch $R1
     Exch
@@ -32,91 +100,65 @@
     Push $8
     Push $9
     Push $R2
-    Push $R3
-    Push $R4
-    Push $R5
-    Push $R6
-    StrCpy $R6 "?"
-    System::Call 'advapi32::GetNamedSecurityInfoW(w R0, i 1, i 4, p 0, p 0, *p .r0, p 0, *p .r1) i .r2'
+    StrCpy $R2 "?"
+    System::Call 'advapi32::GetNamedSecurityInfoW(w R0, i 1, i 5, *p .r9, p 0, *p .r0, p 0, *p .r1) i .r2'
     ${If} $2 = 0
-      StrCpy $R6 "1"
-      ${If} $0 P<> 0
-        StrCpy $R6 "0"
-        System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-5-32-545", *p .R2)'
-        System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-5-11", *p .R3)'
-        System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-1-0", *p .R4)'
-        System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-5-4", *p .R5)'
+      ${If} $0 P= 0
+        StrCpy $R2 "1"
+        StrCpy $etiudaFolderWho "$R0: no DACL"
+      ${ElseIf} $9 P= 0
+        StrCpy $etiudaFolderWho "$R0: no owner"
+      ${Else}
+        StrCpy $R2 "0"
+        Push $9
+        Push 0
+        Call etiudaFolderTrusted
+        Pop $2
+        ${If} $2 != "1"
+          StrCpy $R2 "1"
+          StrCpy $etiudaFolderWho "$R0: $2 owner"
+        ${EndIf}
+      ${EndIf}
+      ${If} $R2 == "0"
         System::Call '*$0(&i1, &i1, &i2, &i2 .r3)'
         StrCpy $4 0
         ${DoWhile} $4 < $3
           System::Call 'advapi32::GetAce(p r0, i r4, *p .r5) i .r2'
           ${If} $2 = 0
-            StrCpy $R6 "?"
+            StrCpy $R2 "?"
+            StrCpy $etiudaFolderWho "$R0: entry $4 unreadable"
             ${ExitDo}
           ${EndIf}
           System::Call '*$5(&i1 .r6, &i1 .r7, &i2, i .r8)'
-          IntOp $9 $7 & ${ETIUDA_INHERIT_ONLY}
-          IntOp $8 $8 & ${ETIUDA_CHANGE_MASK}
-          ${If} $R1 == "any"
-            StrCpy $9 0
-          ${EndIf}
+          IntOp $7 $7 & ${ETIUDA_INHERIT_ONLY}
+          IntOp $2 $8 & ${ETIUDA_CHANGE_MASK}
           ${If} $6 = 0
           ${OrIf} $6 = 9
-            ${If} $9 = 0
-            ${AndIf} $8 <> 0
-              IntPtrOp $5 $5 + 8
-              System::Call 'advapi32::EqualSid(p r5, p R2) i .r2'
-              ${If} $2 = 0
-                System::Call 'advapi32::EqualSid(p r5, p R3) i .r2'
-              ${EndIf}
-              ${If} $2 = 0
-                System::Call 'advapi32::EqualSid(p r5, p R4) i .r2'
-              ${EndIf}
-              ${If} $2 = 0
-                System::Call 'advapi32::EqualSid(p r5, p R5) i .r2'
-              ${EndIf}
-              # Domain Users by its shape, since its SID is the domain's own: authority 5, five subauthorities, the first 21
-              # and the last ${ETIUDA_DOMAIN_USERS_RID}.
-              ${If} $2 = 0
-                System::Call 'advapi32::GetSidSubAuthorityCount(p r5) p .r6'
-                System::Call '*$6(&i1 .r6)'
-                ${If} $6 = 5
-                  System::Call 'advapi32::GetSidIdentifierAuthority(p r5) p .r6'
-                  System::Call '*$6(&i4 .r7, &i1 .r8, &i1 .r9)'
-                  System::Call 'advapi32::GetSidSubAuthority(p r5, i 0) p .r6'
-                  System::Call '*$6(i .r6)'
-                  ${If} $7 = 0
-                  ${AndIf} $8 = 0
-                  ${AndIf} $9 = 5
-                  ${AndIf} $6 = 21
-                    System::Call 'advapi32::GetSidSubAuthority(p r5, i 4) p .r6'
-                    System::Call '*$6(i .r6)'
-                    ${If} $6 = ${ETIUDA_DOMAIN_USERS_RID}
-                      StrCpy $2 1
-                    ${EndIf}
-                  ${EndIf}
-                ${EndIf}
-              ${EndIf}
+            ${If} $R1 == "any"
+            ${OrIf} $7 = 0
               ${If} $2 <> 0
-                StrCpy $R6 "1"
-                ${ExitDo}
+                IntPtrOp $5 $5 + 8
+                Push $5
+                Push $7
+                Call etiudaFolderTrusted
+                Pop $2
+                ${If} $2 != "1"
+                  IntFmt $8 "0x%08X" $8
+                  StrCpy $etiudaFolderWho "$R0: $2 $8"
+                  StrCpy $R2 "1"
+                  ${ExitDo}
+                ${EndIf}
               ${EndIf}
             ${EndIf}
           ${EndIf}
           IntOp $4 $4 + 1
         ${Loop}
-        System::Call 'kernel32::LocalFree(p R2)'
-        System::Call 'kernel32::LocalFree(p R3)'
-        System::Call 'kernel32::LocalFree(p R4)'
-        System::Call 'kernel32::LocalFree(p R5)'
       ${EndIf}
       System::Call 'kernel32::LocalFree(p r1)'
+    ${Else}
+      StrCpy $etiudaFolderWho "$R0: not read, error $2"
     ${EndIf}
-    StrCpy $R0 $R6
-    Pop $R6
-    Pop $R5
-    Pop $R4
-    Pop $R3
+    StrCpy $R0 $R2
     Pop $R2
     Pop $9
     Pop $8
@@ -133,8 +175,8 @@
     Exch $R0
   FunctionEnd
 
-  # A folder (on the stack) as an all-users install meets it, in $etiudaFolderSaid: "0" where none of the five can change it or its
-  # parent, or under Program Files; "1" where one can; "?" where it cannot be told. An existing one is judged by every entry it holds
+  # A folder (on the stack) as an all-users install meets it, in $etiudaFolderSaid: "0" where only trusted accounts own or can change
+  # it and its parent, or under Program Files; "1" where another can; "?" where it cannot be told. An existing one is judged by every entry it holds
   # and its parent by those that apply to the parent; a missing one by every entry of the nearest folder above that exists, which it
   # will inherit. A bare drive is read as its root ("D:" alone is that drive's current folder); nothing readable above it reads "?".
   Function etiudaFolderJudge
@@ -143,6 +185,7 @@
     Push $2
     Push $3
     Push $4
+    StrCpy $etiudaFolderWho ""
     # Resolved first, as Windows will resolve it: "C:\Program Files\..\Users\Public" is no folder under Program Files.
     System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'
     ${If} $2 > 0
@@ -234,7 +277,7 @@
       Push $0
       Call etiudaFolderJudge
       StrCpy $2 $etiudaFolderSaid
-      # "1" where one of the groups can change either folder, which outranks "?", one that could not be read.
+      # "1" where an account that is not trusted can change either folder, which outranks "?", one that could not be read.
       ${If} $2 == "1"
         ${If} $LANGUAGE == 1045
           StrCpy $1 "Ten folder lub folder nad nim mogą zmieniać osoby bez uprawnień administratora, a wraz z nim to, co ${PRODUCT_NAME} uruchamia dla wszystkich. Bezpieczniej w Program Files lub w folderze, którego nie mogą zmieniać. Zainstalować mimo to?"
