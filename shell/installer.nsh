@@ -836,16 +836,16 @@
       SetShellVarContext current
     ${EndIf}
     !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
-      # Three folder names, licence included. Reset's keep list is the other one, on purpose.
+      # Three folder names, licence included, the catalog files kept (un.ClearDataFolder). Reset's keep list is the other one, on purpose.
       Push "$APPDATA\${APP_FILENAME}"
-      Call un.etiudaRemoveTree
+      Call un.ClearDataFolder
       !ifdef APP_PRODUCT_FILENAME
         Push "$APPDATA\${APP_PRODUCT_FILENAME}"
-        Call un.etiudaRemoveTree
+        Call un.ClearDataFolder
       !endif
       !ifdef APP_PACKAGE_NAME
         Push "$APPDATA\${APP_PACKAGE_NAME}"
-        Call un.etiudaRemoveTree
+        Call un.ClearDataFolder
       !endif
     !else
       Push "$APPDATA\${APP_FILENAME}"
@@ -2227,6 +2227,9 @@ Var RemoveDataBox
       StrCmp $R2 ".." unClearDeskNext
       StrCmp $R2 "etiuda-license.js" unClearDeskNext
       StrCmp $R2 "etiuda-revoked.json" unClearDeskNext
+      # The catalog files stay (un.ClearDataFolder).
+      StrCmp $R2 "relay" unClearDeskNext
+      StrCmp $R2 "catalog-history" unClearDeskNext
       Push "$R0\$R2"
       Call un.etiudaRemoveTree
       unClearDeskNext:
@@ -2235,6 +2238,43 @@ Var RemoveDataBox
     unClearDeskClose:
       FindClose $R1
     unClearDeskDone:
+      Pop $R2
+      Pop $R1
+      Pop $R0
+  FunctionEnd
+  !endif
+  # THE CATALOG FILES STAY, as the Remove my data note says: a relay team's mirror with this desk's catalog not yet sent (relay),
+  # and the editions kept (catalog-history). Everything else goes, the licence with it, and the folder once empty. A data folder
+  # that is itself a link goes as itself (un.etiudaRemoveTree). Compiled only where the licence switch calls it, as above.
+  !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
+  Function un.ClearDataFolder
+    Exch $R0
+    Push $R1
+    Push $R2
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unClearDataDone
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 unClearDataWalk
+      Push $R0
+      Call un.etiudaRemoveTree
+      Goto unClearDataDone
+    unClearDataWalk:
+    FindFirst $R1 $R2 "$R0\*.*"
+    unClearDataLoop:
+      StrCmp $R2 "" unClearDataClose
+      StrCmp $R2 "." unClearDataNext
+      StrCmp $R2 ".." unClearDataNext
+      StrCmp $R2 "relay" unClearDataNext
+      StrCmp $R2 "catalog-history" unClearDataNext
+      Push "$R0\$R2"
+      Call un.etiudaRemoveTree
+      unClearDataNext:
+        FindNext $R1 $R2
+        Goto unClearDataLoop
+    unClearDataClose:
+      FindClose $R1
+      RMDir $R0
+    unClearDataDone:
       Pop $R2
       Pop $R1
       Pop $R0

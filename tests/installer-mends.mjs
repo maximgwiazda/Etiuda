@@ -48,6 +48,8 @@
  *       j  the watcher reads the stub's pid file only once it is whole
  *       k  from the Finish page on, any box of the phase's own processes fails the phase, one box enough, its text quoted
  *       l  a task run as the other account keeps its own .cmd and end file apart from every file its commands write
+ *   im15 REMOVE MY DATA KEEPS THE CATALOG FILES ITS NOTE SAYS STAY: un.ClearDataFolder replayed over a data folder in memory, the relay
+ *       mirror and catalog-history whole, the rest gone, a link as itself; each folder name goes that way
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -74,6 +76,8 @@ try { IF = require(path.join(ROOT, "shell", "install-files.cjs")); } catch (e) {
 
 const macro = (text, name) => (new RegExp("\\n!macro " + name + "(?: [^\\n]*)?\\n([\\s\\S]*?)\\n!macroend").exec("\n" + text) || [])[1] || "";
 const fnOf = (text, name) => (new RegExp("\\nFunction " + name + "\\n([\\s\\S]*?)\\nFunctionEnd").exec("\n" + text) || [])[1] || "";
+/* A function written inside a macro, indented, as the uninstaller's are. */
+const fnIn = (text, name) => (new RegExp("\\n[ \\t]*Function " + name.replace(/\./g, "\\.") + "\\n([\\s\\S]*?)\\n[ \\t]*FunctionEnd").exec("\n" + text) || [])[1] || "";
 const code = text => String(text).split("\n").map(l => l.trim()).filter(l => l && !/^[#;]/.test(l));
 const tryOr = (f, d) => { try { return f(); } catch (e) { return d; } };
 
@@ -95,10 +99,10 @@ const ini = (files, dirs, extra) => ["[files]", ...Object.entries(files).map(([k
    fsys: dirs (Set), files (Map path -> {size, text}), links (Map path -> target). GetFileAttributesW reads a link as itself
    (0x410); FindFirst, Delete and IfFileExists go through a link among the leading folders, as Windows does; Rename moves a file,
    a folder with what it holds, or a link as itself, and fails onto a name already there. StrCmp is NSIS's, case-insensitive. */
-function replay(nsh, entry, fsys, vars, args) {
-  const bodies = {};
-  for (const name of ["etiudaListWalk", "etiudaStageWhole"]) {
-    const b = fnOf(nsh, name);
+function replay(nsh, entry, fsys, vars, args, more) {
+  const bodies = {}, stubs = (more && more.stubs) || {};
+  for (const name of ["etiudaListWalk", "etiudaStageWhole"].concat((more && more.fns) || [])) {
+    const b = fnOf(nsh, name) || fnIn(nsh, name);
     if (b) bodies[name] = code(b).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
   }
   if (!bodies[entry]) return null;
@@ -176,7 +180,7 @@ function replay(nsh, entry, fsys, vars, args) {
       else if (op === "Goto") go(t[1]);
       else if (op === "Sleep") sleeps++;
       else if (op === "DetailPrint") { /* nothing shown here */ }
-      else if (op === "Call") run(t[1]);
+      else if (op === "Call") { if (stubs[t[1]]) stubs[t[1]](stack, fsys, parentOf); else run(t[1]); }
       else throw new Error("the replay does not know " + l);
     }
   };
@@ -1468,6 +1472,51 @@ check(tf.ok, "im13l a task run as the other account keeps its own .cmd and end f
   const same = liftLine(LEGS, "account-task-names", '  const cmd = path.join(share, tag + ".cmd"), exitFile = path.join(share, tag + ".exit");');
   check(!!same && !taskFiles(same).ok, "im13l control: the task's .cmd named <tag>.cmd, as the stand-in's own, reads red");
 }
+
+/* ---- im15: Remove my data keeps the catalog files its note says stay ---- */
+/* un.etiudaRemoveTree, as the replay's stand-in: the entry on the stack goes, a link as itself and never entered. */
+const removeTreeStub = (stack, fsys, parentOf) => {
+  const p = parentOf(stack.pop());
+  if (fsys.links.has(p)) { fsys.links.delete(p); return; }
+  for (const set of [fsys.dirs]) for (const q of [...set]) if (q === p || q.startsWith(p + "\\")) set.delete(q);
+  for (const map of [fsys.files, fsys.links]) for (const q of [...map.keys()]) if (q === p || q.startsWith(p + "\\")) map.delete(q);
+};
+const dataFolder = () => ({
+  dirs: new Set(["D", "D\\relay", "D\\relay\\rt", "D\\relay\\rt\\desks", "D\\relay\\rt\\desks\\me", "D\\catalog-history", "D\\conversations", "D\\team", "X"]),
+  files: new Map([["D\\settings.json", F(1)], ["D\\etiuda-license.js", F(1)], ["D\\Local State", F(1)], ["D\\conversations\\c1.json", F(1)],
+    ["D\\team\\team.json", F(1)], ["D\\relay\\rt.json", F(1)], ["D\\relay\\rt\\Team catalog.ec", F(1)], ["D\\relay\\rt\\desks\\me\\Own cards.ec", F(1)],
+    ["D\\catalog-history\\index.json", F(1)], ["D\\catalog-history\\ab.gz", F(1)], ["X\\secret.txt", F(1)]]),
+  links: new Map([["D\\lnk", "X"]]) });
+const keepsCatalogs = nsh => {
+  const fns = ["un.ClearDataFolder"], stubs = { "un.etiudaRemoveTree": removeTreeStub };
+  const r = tryOr(() => replay(nsh, "un.ClearDataFolder", dataFolder(), {}, ["D"], { fns, stubs }), null);
+  if (!r) return { ok: false, why: "no replay" };
+  const kept = ["D\\relay\\rt.json", "D\\relay\\rt\\Team catalog.ec", "D\\relay\\rt\\desks\\me\\Own cards.ec", "D\\catalog-history\\index.json",
+    "D\\catalog-history\\ab.gz", "X\\secret.txt"].every(p => has(r, p));
+  const gone = ["D\\settings.json", "D\\etiuda-license.js", "D\\Local State", "D\\conversations", "D\\team", "D\\lnk"].every(p => !has(r, p));
+  const bare = { dirs: new Set(["D", "D\\team"]), files: new Map([["D\\settings.json", F(1)], ["D\\team\\team.json", F(1)]]), links: new Map() };
+  const r2 = tryOr(() => replay(nsh, "un.ClearDataFolder", bare, {}, ["D"], { fns, stubs }), null);
+  const emptied = !!r2 && !r2.fsys.dirs.size && !r2.fsys.files.size;
+  const linked = { dirs: new Set(["X"]), files: new Map([["X\\settings.json", F(1)]]), links: new Map([["D", "X"]]) };
+  const r3 = tryOr(() => replay(nsh, "un.ClearDataFolder", linked, {}, ["D"], { fns, stubs }), null);
+  const asItself = !!r3 && !r3.fsys.links.size && r3.fsys.files.has("X\\settings.json");
+  const un = code(macro(nsh, "customUnInstall")), sw = un.indexOf("!ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA"), els = un.indexOf("!else", sw);
+  const calls = sw > -1 && els > sw && un.slice(sw, els).filter(l => /^Call /.test(l)).every(l => l === "Call un.ClearDataFolder")
+    && un.slice(sw, els).filter(l => l === "Call un.ClearDataFolder").length === 3;
+  const desk = code(fnIn(nsh, "un.ClearDeskFolder"));
+  const deskKeeps = desk.includes("StrCmp $R2 \"relay\" unClearDeskNext") && desk.includes("StrCmp $R2 \"catalog-history\" unClearDeskNext");
+  const ok = kept && gone && emptied && asItself && calls && deskKeeps && !!r && r.stack.length === 0;
+  return { ok, why: JSON.stringify({ kept, gone, emptied, asItself, calls, deskKeeps }) };
+};
+const kc = keepsCatalogs(NSH);
+check(kc.ok, "im15 a ticked Remove my data keeps the catalog files its note says stay: a relay team's mirror with this desk's unsent catalog,"
+  + " and the kept editions, whole; everything else goes, the licence and a link (as itself) with it; a folder left with nothing goes;"
+  + " a data folder that is itself a link goes as itself; each of the three folder names goes this way, and the licence-keeping branch keeps"
+  + " the same two", kc.why);
+check(!keepsCatalogs(NSH.replace("      StrCmp $R2 \"relay\" unClearDataNext\n", "")).ok,
+  "im15 control: the relay folder no longer kept, the team's mirror and the unsent catalog taken, reads red");
+check(!keepsCatalogs(NSH.replace("      Call un.ClearDataFolder\n      !ifdef APP_PRODUCT_FILENAME", "      Call un.etiudaRemoveTree\n      !ifdef APP_PRODUCT_FILENAME")).ok,
+  "im15 control: the first data folder removed whole again reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));
