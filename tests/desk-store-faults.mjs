@@ -334,7 +334,7 @@ const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(f
 const PLANTS = [
   ["f3", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
   ["f8", "sync", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
-  ["f8", "main", swap("  if (next) deskSavedAt = savedAtNow(deskKeys || {}, next); /* plant:saved-at-write */\n", ""), "no save time recorded"],
+  ["f8", "main", swap("  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }", "  if (false) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }"), "no save time recorded"],
   ["f8", "main", swap("    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */\n", ""), "the save times not read back from desk.json at a start"],
   ["f8", "main", swap("    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */\n", ""), "the save times not handed to the sync"],
 ];

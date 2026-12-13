@@ -7517,7 +7517,7 @@ function saveDeskFile(keysText, next) {
   keepUnkept();
   rotateDesk();
   const was = deskSavedAt;
-  if (next) deskSavedAt = savedAtNow(deskKeys || {}, next); /* plant:saved-at-write */
+  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); } catch { /* the times only refine the sync's stamps; the write goes on */ } /* plant:saved-at-write */
   try { writeReplacing(file, deskEnvelopeBody(keysText)); } catch (e) { deskSavedAt = was; throw e; }
   storeSyncSoon();
 }
