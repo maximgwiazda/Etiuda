@@ -41,7 +41,7 @@ function skip(line) {
 /* What goes, the copywriter's: with no account held; and with one, which the reset signs out first (4e). Was, for both: "...Catalog files
    in any other folder stay, and so does the licence." */
 const GOES = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.";
-const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.";
+const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.";
 const WARN = "This cannot be undone. Joining the team again needs a new invitation from its team leader.";
 const ASK = "Type RESET to confirm.";
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
