@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 349; /* the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 354; /* sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -3869,6 +3869,7 @@ async function main() {
       signinRenewHeld: async (io, p, key, held) => {
         const a = await o.service(++st.renewCalls);
         return { said: a.said, held: a.cert ? Object.assign({}, held, { cert: a.cert }) : a.said === "no-role" ? Object.assign({}, held, { cert: null, said: "no-role" })
+          : a.said === "signin" ? Object.assign({}, held, { cert: null, freed: w.R.clock.now, ask: true, refresh: "" })
           : a.reached === false ? Object.assign({}, held, { reached: false }) : held };
       },
       signinIo: () => ({}), signinRevokedNext: (a, b) => b || a, signinSave: () => {}, tellSignin: () => {}, storeLeaveNow: () => {}, storeTurn: () => {},
@@ -3877,9 +3878,9 @@ async function main() {
       signinDoorAddressOk: () => true, SIGNIN_DESK_PACKED: true, getJoin: () => (o.join ? { team: o.team, invite: { relay: o.join } } : null),
     };
     const names = Object.keys(stands);
-    const from = src || MAIN_NOW, glue = GLUE.concat(from.indexOf("\nasync function signinPressNow(") >= 0 ? ["signinPressNow"] : []);
+    const from = src || MAIN_NOW, glue = GLUE.concat(from.indexOf("\nasync function signinPressNow(") >= 0 ? ["signinPressNow"] : [], from.indexOf("\nfunction signinSeatTaken(") >= 0 ? ["signinSeatTaken"] : []);
     const text = "const SIGNIN_SEAT_RENEW_MS = 60 * 60 * 1000, SIGNIN_SEAT_RETRY_MS = 5 * 60 * 1000, SIGNIN_PRESS_GAP_MS = 30 * 1000;\n"
-      + "let signinRelaySeatTeam = '', signinSeatRenewAt = 0, signinRenewing = null, signinBusy = false, signinSaid = '', relayPressOwed = false, signinPressAt = 0;\n"
+      + "let signinRelaySeatTeam = '', signinSeatRenewAt = 0, signinRenewing = null, signinBusy = false, signinSaid = '', relayPressOwed = false, signinPressAt = 0, signinSeatTakenAt = 0;\n"
       + glue.map(n => mainSlice(from, n)).join("\n").replace("const j = teamJoin,", "const j = getJoin(),")
       + "\nreturn { " + glue.join(", ") + ", notice: () => signinRelaySeatTeam, throttle: () => signinSeatRenewAt,"
       + " pressOwed: () => { const v = relayPressOwed; relayPressOwed = false; return v; } };";
@@ -4368,6 +4369,71 @@ async function main() {
   await leg("d31a", async () => { const p = pressWiring(MAIN_NOW); return { ok: p.reaches, detail: brief(p) }; },
     "the press's wiring: relayRun hands a press it owes to the channel it keeps");
   await leg("d30a", () => seatlessDoorScene(), "finding 7: the door's seatless request carries the request's id and marks a door, so a waiting door join whose certificate this desk's clock holds run out reads the lead's answer, and a door request whose first reply was lost is kept and sent up");
+  /* SIGN OUT EVERYWHERE, LIVE: a desk online on a team whose person was signed out everywhere, a renewal already asked within the hour
+     (Check now ten minutes before), is refused at its next cycle under a minute after the service's freed notice; it renews at once past
+     the hour, and the service's "signin" sets its certificate aside (the sign-in state); signed in again and signed out everywhere again
+     minutes later, it does the same. Where that renewal brings a certificate the relay still refuses, the polls after it ask no more, and
+     a second refusal within the hour, after a session that opened again, asks none either. */
+  async function freedLiveScene(mod, src) {
+    const rows = {};
+    for (const kind of ["entra", "ordinary", "once"]) {
+      const w = await team(kind === "ordinary" ? {} : { seats: true }), a = w.desks.a, tm = "t-" + w.rt.slice(0, 8), holder = {};
+      /* An ordinary team's grant names its licence, as the service's do, so a certificate issued since a freeing clears it (freedBefore). */
+      if (kind === "ordinary") { w.R.clock.now += 1000; await renew(w, grantAt(w.lead.pub, w.R.clock.now, undefined, { fields: { licence: w.licence } })); }
+      let freedAt = 0, issue = () => (kind === "once" && freedAt ? freedAt - MIN : w.R.clock.now);
+      const service = async () => (freedAt && kind !== "once" ? { said: "signin", cert: null } : { said: "renewed", cert: certFor(a.pub, w.licence, issue(), 7 * DAY) });
+      const g = holder.g = shellGlue(w, a, { held: { provider: "microsoft", cert: certFor(a.pub, w.licence, w.R.clock.now, 7 * DAY), revoked: null }, service, team: tm, onRelaySoon: pressRun(holder) }, src);
+      const c = holder.c = deskChannel(w, "a", { renewMs: 200 }, mod, { shell: g });
+      /* The service's freed notice for this desk's key, then the channel's next cycle thirty seconds later (the socket's close or a poll). */
+      const signOutEverywhere = async () => {
+        w.R.clock.now += 10 * MIN;
+        freedAt = w.R.clock.now;
+        const told = await postFreed(w, freedNoticeOf(w, [{ key: a.pub, at: freedAt }], freedAt));
+        w.R.clock.now += 30 * 1000;
+        await kickOf(c);
+        await settle(c);
+        const h = g.st.held;
+        return { told: told.status, renewals: g.st.renewCalls, cert: h && h.cert ? "held" : "none", freed: !!h && h.freed > 0 };
+      };
+      await cycleOf(c);
+      const online = c.ch.online();
+      w.R.clock.now += 10 * MIN;
+      await g.signinPressNow(true);
+      await settle(c);
+      const pressed = g.st.renewCalls;
+      const first = await signOutEverywhere();
+      const row = { online, pressed, first };
+      if (kind === "once") {
+        for (let i = 0; i < 2; i++) { w.R.clock.now += MIN; await kickOf(c); await settle(c); }
+        row.polls = g.st.renewCalls;
+        row.notice = g.notice() === tm;
+        issue = () => w.R.clock.now;
+        w.R.clock.now += MIN;
+        await g.signinPressNow(true);
+        await settle(c);
+        row.reopened = c.ch.online();
+        const checked = g.st.renewCalls;
+        row.again = await signOutEverywhere();
+        row.againAsked = row.again.renewals - checked;
+        row.ok = online && pressed === 1 && first.told === 200 && first.renewals === 2 && first.cert === "held" && row.polls === 2 && row.notice
+          && row.reopened && row.again.told === 200 && row.againAsked === 0;
+      } else {
+        /* Signed in again: a certificate issued since the freeing, the Sign in's press, and the session opens; then signed out everywhere again. */
+        freedAt = 0;
+        g.st.held = { provider: "microsoft", cert: certFor(a.pub, w.licence, w.R.clock.now, 7 * DAY), revoked: null };
+        await g.signinPressNow(false);
+        await settle(c);
+        row.signedIn = c.ch.online();
+        row.again = await signOutEverywhere();
+        row.ok = online && pressed === 1 && first.told === 200 && first.renewals === 2 && first.cert === "none" && first.freed
+          && row.signedIn && row.again.told === 200 && row.again.renewals === 3 && row.again.cert === "none" && row.again.freed;
+      }
+      await c.ch.stop();
+      rows[kind] = row;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
+  await leg("d34a", () => freedLiveScene(), "sign out everywhere, live: a desk online on an Entra team or an ordinary one, a renewal asked ten minutes before, is refused under a minute after the service's freed notice, renews at once past the hour and takes the service's signin (its certificate set aside, the sign-in state), and again when signed in and signed out everywhere again; a renewal that brings a certificate the relay still refuses is the one within the hour, the polls and a second refusal after a reopened session asking none");
   const PRODUCT_CH = path.join(ROOT, "shell", "relay", "channel.cjs");
   /* `tag` a plant line to lift, or {name, edits: [[from, to]]}, a planted fault whose `from` is found once in the channel. */
   async function liftedChannel(tag, fn) {
@@ -4443,6 +4509,10 @@ async function main() {
     ["press-gap", "d29a", pressOnceScene, "a second press inside thirty seconds is a press again"],
     ["seat-renew-unreached", "d28a", pressBlipScene, "an unreached renewal holds the whole hour"],
     ["seatless-inv", "d30a", seatlessDoorScene, "the seatless request carries no id and marks no door"],
+    ["seat-taken", "d34a", freedLiveScene, "a relay newly refusing a standing certificate waits for the hour, so a desk signed out everywhere works on"],
+    ["seat-taken-once", "d34a", freedLiveScene, "a relay refusing again after a reopened session renews past the hour each time"],
+    ["seat-taken-rearm", "d34a", freedLiveScene, "a renewal that freed the seat spends the hour, so a second sign out everywhere waits for it"],
+    ["seat-taken-fresh", "d19a", noticeScene, "a refusal met right after the cycle's own renewal renews again past the hour"],
   ]) {
     const line = "p " + id + " lifting plant:" + tag + " in a copy of shell/main.js turns " + id + " red (" + what + "), and the product file is never written";
     if (plantSkipped(tag)) { skip(line); continue; }

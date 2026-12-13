@@ -10814,6 +10814,19 @@ function signinRelaySeatTold(team, state) {
   if (state === "refused") signinRelaySeatTeam = String(team);
   else if (signinRelaySeatTeam === String(team)) signinRelaySeatTeam = "";
   if (was !== signinRelaySeatTeam) tellSignin(); /* plant:relay-seat-told */
+  if (state === "refused" && was !== String(team) && typeof signinSeatTaken === "function") signinSeatTaken(); /* plant:seat-taken */
+}
+/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses the certificate this
+   desk still holds as standing is answered by one renewal at once, past the hour, unless one was asked within SIGNIN_PRESS_GAP_MS. At most
+   one in SIGNIN_SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends with the seat freed counts for nothing. */
+let signinSeatTakenAt = 0;
+function signinSeatTaken() {
+  const now = Date.now(), cert = signinSeatCert();
+  if (!cert || !(now < cert.until) || signinRenewing) return null;
+  if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_PRESS_GAP_MS) return null; /* plant:seat-taken-fresh */
+  if (signinSeatTakenAt && now >= signinSeatTakenAt && now - signinSeatTakenAt < SIGNIN_SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
+  signinSeatTakenAt = now;
+  return signinSeatRenew(true).then(() => { const h = signinState().held; if (!h || !h.cert) signinSeatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 /* A certificate came, or the person signed out: `how` "out" (sign out, an account switch's leaving included), "person" (a press's own
    renewal, whose press wakes the relay), "relay" (the channel's own, used in the same cycle), or anything else (a quiet renewal). The
@@ -10840,12 +10853,13 @@ function signinSeatCert() {
   if (!cert || !me || !signinCertOk(cert, me.key) || signinRevokedHas(held.revoked, cert)) return null;
   return cert;
 }
-function signinSeatRenew() {
+/* `taken`: signinSeatTaken's, past the hour and outside the channel's cycle, so a certificate it brings wakes the relay. */
+function signinSeatRenew(taken) {
   if (signinRenewing) return signinRenewing.then(() => {}, () => {});
   const now = Date.now();
-  if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */
+  if (taken !== true && signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */
   signinSeatRenewAt = now;
-  return signinRenewNow({ relay: true }).then(said => {
+  return signinRenewNow(taken === true ? {} : { relay: true }).then(said => {
     const h = signinState().held;
     let short = false;
     short = said === "" || said === "unreached" || (!!h && h.reached === false); /* plant:seat-renew-unreached */
