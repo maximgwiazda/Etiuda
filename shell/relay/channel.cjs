@@ -2471,6 +2471,8 @@ function createChannel(opts) {
   let removedTold = false;
   /* What the relay last answered this desk's seat: "refused", "open", or "" before any answer. */
   let seatState = "";
+  /* The certificate the last hello for this desk's own key offered, or null; a session keeps the one it was opened with (seatMoved). */
+  let helloSeat = null;
   /* The certificate the relay last refused at the door (doorSession), until a knock is taken. */
   let doorRefused = null;
   /* A person's press (press(), the shell's signinPressNow): owed until a cycle takes it, and that cycle's (pressNow). */
@@ -2657,6 +2659,7 @@ function createChannel(opts) {
       sent = next;
       r = await send(next);
     }
+    helloSeat = sent;
     const state = r.status === 200 ? "open" : refusalOf(r).reason === "seat-lapsed" ? "refused" : seatState;
     if (state !== seatState && (state === "refused" || seatState === "refused" || seatState === "press") && typeof o.onSeat === "function") o.onSeat(state); /* plant:seat-told */
     seatState = state;
@@ -2697,7 +2700,7 @@ function createChannel(opts) {
       if (r.status === 200 && r.json && HEX64.test(String(r.json.session))) {
         /* The request's session again, where this key was bound by the knock's one session and the request is not yet in
            (N4): a request lost on the way, or a quit before it went, is sent again. */
-        session = { token: r.json.session, at: clock(), by: r.json.invite === true ? "invite" : "key" }; /* plant:n4-resume */
+        session = { token: r.json.session, at: clock(), by: r.json.invite === true ? "invite" : "key", seat: helloSeat }; /* plant:n4-resume */
         sessionOpened(r.json);
         told(r.json.lapse); /* plant:lapse-cleared */
         if (session.by === "invite" && inv && HEX32.test(String(inv.inv))) session.inv = String(inv.inv);
@@ -2772,7 +2775,7 @@ function createChannel(opts) {
     }
     doorRefused = null;
     doorFullTell(false);
-    session = { token: r.json.session, at: clock(), by: "invite", inv: String(r.json.door) };
+    session = { token: r.json.session, at: clock(), by: "invite", inv: String(r.json.door), seat: door };
     doorKept(r.json.door);
     sessionOpened(r.json);
     told(r.json.lapse);
@@ -2804,7 +2807,7 @@ function createChannel(opts) {
     let device = false;
     device = r.json.invite !== true; /* plant:S3-device */
     if (device) dropSocket();
-    session = { token: r.json.session, at: clock(), by: device ? "key" : "invite" };
+    session = { token: r.json.session, at: clock(), by: device ? "key" : "invite", seat: helloSeat };
     sessionOpened(r.json);
     told(r.json.lapse);
     if (!device && HEX32.test(String(ctx().inviteId || ""))) session.inv = String(ctx().inviteId);
@@ -2821,7 +2824,17 @@ function createChannel(opts) {
     return id ? prog.inviteSent(id) === true : prog.state().invited === true;
   }
 
+  /* A SESSION IS ITS ACCOUNT'S: where the certificate the desk holds is no longer the one the session was opened with (a sign out, another
+     account, a renewal), the session and its socket go, and the next call says hello afresh with what the desk holds now. */
+  function seatMoved() {
+    if (!session || typeof o.seat !== "function") return false;
+    const now = o.seat();
+    return (table(now) || table(session.seat)) && !sameSeat(now, session.seat);
+  }
   async function ensureSession() {
+    let moved = false;
+    moved = seatMoved(); /* plant:seat-moved-drop */
+    if (moved) { session = null; dropSocket(); }
     const id = ctx().inviteId;
     if (session && session.by === "invite" && (id ? prog.inviteSent(id) === true : prog.state().invited === true)) {
       const k = await keySession();
