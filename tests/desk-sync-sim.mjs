@@ -960,7 +960,7 @@ async function relayLoad() {
   const WORKER = await import(pathToFileURL(path.join(ROOT, "relay", "worker.mjs")).href);
   RW = WORKER.routeWith(RK.ROOTS, env => env.NOW());
 }
-const CODE = "ABCDEFGHJKMNPQRS", DAY = 24 * 3600e3;
+const MARK = "6d".repeat(32), DAY = 24 * 3600e3;
 const INVARIANTS2 = { g: "believed enrolled", h: "the switch", i: "made kept", x: "the looks ran" };
 const signWith = (privateKey, bytes) => crypto.sign(null, bytes, privateKey).toString("hex");
 const sKey = seed => crypto.createPrivateKey({ key: Buffer.concat([PKCS8, Buffer.from(seed, "hex")]), format: "der", type: "pkcs8" });
@@ -990,15 +990,15 @@ async function relayOp(e, c, what, keys, arg) {
 async function grantOp(e, c, rt, sPub, extra) {
   const now = e.R.clock.now;
   if (extra && extra.replace === true) for (const old of [...e.svcKept].filter(x => x !== rt)) {
-    const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: old, code: CODE, issued: now, via: via(now), sig: { alg: "ed25519", keyId: RK.DELEGATE.id, value: "" } };
+    const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: old, mark: MARK, issued: now, via: via(now), sig: { alg: "ed25519", keyId: RK.DELEGATE.id, value: "" } };
     n.sig.value = signWith(RK.DELEGATE.privateKey, RC.noticeBytes(n));
     await relayCall(e.R, "POST", "/t/" + old + "/notice", { notice: n });
     e.svcKept.delete(old);
   }
   e.svcKept.add(rt);
-  const g = { kind: "etiuda-store-grant", format: 1, lead: sPub, code: CODE, issued: now, until: now + 30 * DAY, paid: true, via: via(now), sig: { alg: "ed25519", keyId: RK.DELEGATE.id, value: "" } };
+  const g = { kind: "etiuda-store-grant", format: 1, lead: sPub, mark: MARK, issued: now, until: now + 30 * DAY, paid: true, via: via(now), sig: { alg: "ed25519", keyId: RK.DELEGATE.id, value: "" } };
   g.sig.value = signWith(RK.DELEGATE.privateKey, RC.grantBytes(g));
-  const cert = { kind: "etiuda-store-certificate", format: 1, desk: c.me.pub, code: CODE, issued: now, until: now + DAY, via: RK.delegationFor(now, { fields: { may: ["licence"] } }),
+  const cert = { kind: "etiuda-store-certificate", format: 1, desk: c.me.pub, mark: MARK, issued: now, until: now + DAY, via: RK.delegationFor(now, { fields: { may: ["licence"] } }),
     sig: { alg: "Ed25519", keyId: RK.DELEGATE.id, value: "" } };
   cert.sig.value = signWith(RK.DELEGATE.privateKey, RC.storeCertBytes(cert));
   return { grant: g, store: cert };

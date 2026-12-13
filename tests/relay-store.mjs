@@ -26,10 +26,11 @@ function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const T0 = Date.UTC(2026, 10, 16, 9);
-const CODE = "ABCDEFGHJKMNPQRS", OTHER = "BCDEFGHJKMNPQRST";
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
 const hex = n => crypto.randomBytes(n).toString("hex");
 const sha = s => crypto.createHash("sha256").update(s).digest("hex");
+/* The person's mark the service signs where it once named their code (its keyed hash of the code), and another person's; and a code, which no store document may carry. */
+const MARK = sha("store-mark\nA"), OTHER = sha("store-mark\nB"), CODE = "ABCDEFGHJKMNPQRS";
 const b64url = s => Buffer.from(s, "utf8").toString("base64url");
 function keyPair(branch) {
   const p = crypto.generateKeyPairSync("ed25519");
@@ -62,29 +63,29 @@ const safe = async fn => { try { return await fn(); } catch (e) { return { ok: f
 
 /* The service's delegation: it may sign licences (so certificates) and relay grants (so grants and notices), as the licence service's does. */
 const viaAt = (at, may, key) => K.delegationFor(at, { fields: Object.assign({ may: may || ["licence", "relay-grant"] }, key ? { key: { id: key.id, pub: key.pub } } : {}) });
-function storeGrant(leadPub, code, at, o) {
+function storeGrant(leadPub, mark, at, o) {
   const opts = o || {};
   const signer = opts.signer || K.DELEGATE;
-  const g = Object.assign({ kind: "etiuda-store-grant", format: 1, lead: leadPub, code, issued: at, until: at + 30 * DAY, paid: true,
+  const g = Object.assign({ kind: "etiuda-store-grant", format: 1, lead: leadPub, mark, issued: at, until: at + 30 * DAY, paid: true,
     via: opts.via || viaAt(at, null, opts.signer) }, opts.fields || {});
   for (const k of opts.omit || []) delete g[k];
   g.sig = { alg: "ed25519", keyId: signer.id, value: "" };
   g.sig.value = signHex(opts.forger || signer, opts.bytes ? opts.bytes(g) : C.grantBytes(g));
   return g;
 }
-function storeCert(deskPub, code, issued, span, o) {
+function storeCert(deskPub, mark, issued, span, o) {
   const opts = o || {};
   const signer = opts.signer || K.DELEGATE;
-  const c = Object.assign({ kind: "etiuda-store-certificate", format: 1, desk: deskPub, code, issued, until: issued + span,
+  const c = Object.assign({ kind: "etiuda-store-certificate", format: 1, desk: deskPub, mark, issued, until: issued + span,
     via: opts.via || viaAt(issued, ["licence"], opts.signer) }, opts.fields || {});
   c.sig = { alg: "Ed25519", keyId: signer.id, value: "" };
   c.sig.value = signHex(opts.forger || signer, C.storeCertBytes(c));
   return c;
 }
-function noticeOf(rt, code, issued, o) {
+function noticeOf(rt, mark, issued, o) {
   const opts = o || {};
   const signer = opts.signer || K.DELEGATE;
-  const n = Object.assign({ kind: "etiuda-service-notice", format: 1, what: "store-end", rt, code, issued,
+  const n = Object.assign({ kind: "etiuda-service-notice", format: 1, what: "store-end", rt, mark, issued,
     via: opts.via || viaAt(issued, null, opts.signer) }, opts.fields || {});
   n.sig = { alg: "ed25519", keyId: signer.id, value: "" };
   n.sig.value = signHex(opts.forger || signer, C.noticeBytes(n));
@@ -107,9 +108,9 @@ const createAs = (R, rt, lead, grant) => call(R, "POST", "/relay/v1/teams", { js
 function devicesOf(w, keys, o) {
   const opts = o || {}, rev = w.rev + 1, t = w.R.clock.now;
   const json = { keys, rev, t, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys)) };
-  if (w.code && !opts.bare) {
+  if (w.mark && !opts.bare) {
     const by = opts.by || w.desks.a;
-    json.seat = opts.seat !== undefined ? opts.seat : storeCert(by.pub, w.code, t, DAY);
+    json.seat = opts.seat !== undefined ? opts.seat : storeCert(by.pub, w.mark, t, DAY);
     json.by = { pub: by.pub, sig: signHex(opts.signer || by, C.storeDevicesBytes(w.rt, rev, t, keys)) };
   }
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json })
@@ -123,7 +124,7 @@ function enrolOf(w, name, o) {
   const key = { id: d.keyId, pub: d.pub, desk: d.place }, on = opts.on === true;
   const bytes = C.enrolBytes(w.rt, t, key, on);
   const json = Object.assign({ key, t, sig: signHex(opts.lead || w.lead, bytes), mine: signHex(opts.signer || d, bytes),
-    seat: opts.seat !== undefined ? opts.seat : storeCert(d.pub, w.code, w.R.clock.now, DAY) }, on ? { on: true } : {});
+    seat: opts.seat !== undefined ? opts.seat : storeCert(d.pub, w.mark, w.R.clock.now, DAY) }, on ? { on: true } : {});
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/enrol", { json });
 }
 /* A computer leaves by itself (the leave route), signed by its own key (`o.signer` in its place). */
@@ -139,13 +140,13 @@ async function storeTeam(o) {
   const opts = o || {};
   const R = envOf();
   R.clock.now = opts.at || T0;
-  const w = { R, rt: hex(16), lead: keyPair(false), rev: 0, desks: {}, code: opts.code || CODE, teamKey: crypto.randomBytes(32) };
-  w.made = await createAs(R, w.rt, w.lead, storeGrant(w.lead.pub, w.code, R.clock.now));
+  const w = { R, rt: hex(16), lead: keyPair(false), rev: 0, desks: {}, mark: opts.mark || MARK, teamKey: crypto.randomBytes(32) };
+  w.made = await createAs(R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, R.clock.now));
   for (const n of ["a", "b"]) w.desks[n] = Object.assign(keyPair(true), { place: "k-" + hex(8) });
   w.enrolled = await devicesOf(w, listOf(w, ["a", "b"]));
   const second = await devicesOf(w, listOf(w, ["a", "b"]), { by: w.desks.b });
   if (w.made.status !== 200 || w.enrolled.status !== 200 || second.status !== 200) throw new Error("the store was not made: " + said(w.made) + " " + said(w.enrolled) + " " + said(second));
-  for (const n of ["a", "b"]) w.desks[n].cert = storeCert(w.desks[n].pub, w.code, R.clock.now, DAY);
+  for (const n of ["a", "b"]) w.desks[n].cert = storeCert(w.desks[n].pub, w.mark, R.clock.now, DAY);
   return w;
 }
 /* An ordinary team of a lead, made by a relay grant, with desk a enrolled. */
@@ -229,27 +230,28 @@ async function main() {
   async function leadScene() {
     const w = await storeTeam();
     const bare = await hello(w, w.lead);
-    const withCert = await hello(w, w.lead, storeCert(w.lead.pub, w.code, w.R.clock.now, DAY));
+    const withCert = await hello(w, w.lead, storeCert(w.lead.pub, w.mark, w.R.clock.now, DAY));
     return { ok: refused(bare, "not-enrolled") && refused(withCert, "not-enrolled"), detail: brief({ bare: said(bare), withCertificate: said(withCert) }) };
   }
-  /* A store certificate that is not current, of another kind, spanning more than a day, forged, under a delegation that may not sign
-     licences, or signed by a revoked service key, is each refused seat-lapsed; a fresh one opens. */
+  /* A store certificate that is not current, of another kind, spanning more than a day, carrying the person's code, forged, under a
+     delegation that may not sign licences, or signed by a revoked service key, is each refused seat-lapsed; a fresh one opens. */
   async function certScene() {
     const w = await storeTeam(), a = w.desks.a, now = w.R.clock.now;
     const tries = {};
-    tries.kind = await hello(w, a, storeCert(a.pub, w.code, now, DAY, { fields: { kind: "etiuda-seat-certificate" } }));
-    tries.span = await hello(w, a, storeCert(a.pub, w.code, now, DAY + MIN));
+    tries.kind = await hello(w, a, storeCert(a.pub, w.mark, now, DAY, { fields: { kind: "etiuda-seat-certificate" } }));
+    tries.span = await hello(w, a, storeCert(a.pub, w.mark, now, DAY + MIN));
+    tries.code = await hello(w, a, storeCert(a.pub, w.mark, now, DAY, { fields: { code: CODE } }));
     const stranger = keyPair(false);
-    tries.forged = await hello(w, a, storeCert(a.pub, w.code, now, DAY, { forger: stranger }));
-    tries.mayNot = await hello(w, a, storeCert(a.pub, w.code, now, DAY, { via: viaAt(now, ["relay-grant"]) }));
+    tries.forged = await hello(w, a, storeCert(a.pub, w.mark, now, DAY, { forger: stranger }));
+    tries.mayNot = await hello(w, a, storeCert(a.pub, w.mark, now, DAY, { via: viaAt(now, ["relay-grant"]) }));
     const svc = serviceKey();
     w.R.env.REVOKED = revokedText([svc.pub]);
-    tries.revoked = await hello(w, a, storeCert(a.pub, w.code, now, DAY, { signer: svc }));
+    tries.revoked = await hello(w, a, storeCert(a.pub, w.mark, now, DAY, { signer: svc }));
     delete w.R.env.REVOKED;
     const old = a.cert;
     w.R.clock.now = old.until;
     tries.lapsed = await hello(w, a, old);
-    const fresh = await hello(w, a, storeCert(a.pub, w.code, w.R.clock.now, DAY));
+    const fresh = await hello(w, a, storeCert(a.pub, w.mark, w.R.clock.now, DAY));
     const ok = Object.values(tries).every(r => refused(r, "seat-lapsed")) && opened(fresh);
     const out = {};
     for (const [k, r] of Object.entries(tries)) out[k] = said(r);
@@ -275,7 +277,7 @@ async function main() {
     tries.noCert = await devicesOf(w, keys, { seat: null });
     tries.otherPerson = await devicesOf(w, keys, { seat: storeCert(w.desks.a.pub, OTHER, now, DAY) });
     tries.notSigned = await devicesOf(w, keys, { signer: x });
-    tries.lapsed = await devicesOf(w, keys, { seat: storeCert(w.desks.a.pub, w.code, now - DAY, DAY) });
+    tries.lapsed = await devicesOf(w, keys, { seat: storeCert(w.desks.a.pub, w.mark, now - DAY, DAY) });
     const good = await devicesOf(w, keys);
     const ok = Object.values(tries).every(r => refused(r, "seat-lapsed")) && good.status === 200;
     const out = {};
@@ -329,7 +331,7 @@ async function main() {
     const entry = keys.find(k => k.id === x.keyId);
     const sPub = w.lead.pub, verifies = !!entry && crypto.verify(null, C.enrolBytes(w.rt, entry.t, { id: entry.id, pub: entry.pub, desk: entry.desk }, entry.on === true),
       crypto.createPublicKey({ key: Buffer.concat([SPKI, Buffer.from(sPub, "hex")]), format: "der", type: "spki" }), Buffer.from(String(entry.sig), "hex"));
-    const s = await hello(w, x, storeCert(x.pub, w.code, w.R.clock.now, DAY));
+    const s = await hello(w, x, storeCert(x.pub, w.mark, w.R.clock.now, DAY));
     const refusedAll = refused(tries.noS, "bad-signature") && refused(tries.notMine, "bad-signature") && refused(tries.noCert, "seat-lapsed")
       && refused(tries.otherPerson, "seat-lapsed") && refused(tries.othersCert, "seat-lapsed") && !!tries.stale.json && tries.stale.json.error === "nonce-stale";
     const ok = refusedAll && before && good.status === 200 && keys.length === 3 && verifies && Number.isSafeInteger(good.json.rev) && opened(s);
@@ -351,7 +353,7 @@ async function main() {
     rows().del("day:" + w.desks.d40.keyId);
     for (let d = 2; d <= 3; d++) {
       w.R.clock.now = T0 + d * DAY;
-      for (const n of ["a", "b"]) { w.desks[n].cert = storeCert(w.desks[n].pub, w.code, w.R.clock.now, DAY); await hello(w, w.desks[n], w.desks[n].cert); }
+      for (const n of ["a", "b"]) { w.desks[n].cert = storeCert(w.desks[n].pub, w.mark, w.R.clock.now, DAY); await hello(w, w.desks[n], w.desks[n].cert); }
     }
     newDesk(w, "z");
     const z = await enrolOf(w, "z");
@@ -360,7 +362,7 @@ async function main() {
     const y = await enrolOf(w, "y");
     const secondGone = dead.filter(n => !rows().get("dev:" + w.desks[n].keyId));
     const capRow = rows().get("gone:" + w.desks.d40.keyId) || {};
-    const d40hello = await hello(w, w.desks.d40, storeCert(w.desks.d40.pub, w.code, w.R.clock.now, DAY));
+    const d40hello = await hello(w, w.desks.d40, storeCert(w.desks.d40.pub, w.mark, w.R.clock.now, DAY));
     const d40enrol = await enrolOf(w, "d40");
     w.R.clock.now += 1000;
     const d40on = await enrolOf(w, "d40", { on: true });
@@ -384,13 +386,13 @@ async function main() {
     st.put = (k, v) => { if (/^(day|seen):/.test(k)) writes.push(k.split(":")[0] + "=" + JSON.stringify(v)); return put.call(st, k, v); };
     try {
       w.R.clock.now = T0 + DAY;
-      a.cert = storeCert(a.pub, w.code, w.R.clock.now, DAY);
+      a.cert = storeCert(a.pub, w.mark, w.R.clock.now, DAY);
       const s1 = await hello(w, a, a.cert);
       w.R.clock.now += HOUR;
       const s2 = await hello(w, a, a.cert);
       const sameDay = writes.length;
       w.R.clock.now = T0 + 2 * DAY;
-      a.cert = storeCert(a.pub, w.code, w.R.clock.now, DAY);
+      a.cert = storeCert(a.pub, w.mark, w.R.clock.now, DAY);
       const s3 = await hello(w, a, a.cert);
       const day = st.get("day:" + a.keyId);
       const ok = opened(s1) && opened(s2) && opened(s3) && sameDay === 1 && writes.length === 2 && writes.every(x => x.startsWith("day=")) && day === new Date(T0 + 2 * DAY).toISOString().slice(0, 10);
@@ -407,7 +409,7 @@ async function main() {
     const forgedHeld = !!rows().get("dev:" + b.keyId);
     const left = await leaveOf(w, "b");
     const gone = rows().get("gone:" + b.keyId) || {}, offNow = !rows().get("dev:" + b.keyId);
-    const s = await hello(w, b, storeCert(b.pub, w.code, w.R.clock.now, DAY));
+    const s = await hello(w, b, storeCert(b.pub, w.mark, w.R.clock.now, DAY));
     const twice = await leaveOf(w, "b");
     const before = await enrolOf(w, "b", { t: w.R.clock.now - 1000 });
     w.R.clock.now += MIN;
@@ -438,7 +440,7 @@ async function main() {
   async function listFromScene() {
     const w = await storeTeam(), a = w.desks.a, keys = listOf(w, ["a", "b"]);
     const rev = w.rev + 1, t = w.R.clock.now, top = { epoch: Number.MAX_SAFE_INTEGER, rev: Number.MAX_SAFE_INTEGER };
-    const by = { pub: a.pub, sig: signHex(a, C.storeDevicesBytes(w.rt, rev, t, keys)) }, seat = storeCert(a.pub, w.code, t, DAY);
+    const by = { pub: a.pub, sig: signHex(a, C.storeDevicesBytes(w.rt, rev, t, keys)) }, seat = storeCert(a.pub, w.mark, t, DAY);
     const lifted = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices",
       { json: { keys, rev, t, from: top, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys, top)), seat, by } });
     w.rev = rev;
@@ -453,7 +455,7 @@ async function main() {
      end, not 30 minutes after the hello. */
   async function storeEndScene() {
     const w = await storeTeam(), a = w.desks.a, made = w.R.clock.now;
-    a.cert = storeCert(a.pub, w.code, made, HOUR);
+    a.cert = storeCert(a.pub, w.mark, made, HOUR);
     w.R.clock.now = made + HOUR - 10 * MIN;
     const s = await hello(w, a, a.cert);
     const token = s.json && s.json.session;
@@ -474,31 +476,35 @@ async function main() {
     const relayLead = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: leadBody });
     const otherCreate = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, OTHER, now, { fields: { until: now + 40 * DAY } }));
     const otherRenew = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: { grant: storeGrant(w.lead.pub, OTHER, now, { fields: { until: now + 41 * DAY } }) } });
-    const ownCreate = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, w.code, now, { fields: { until: now + 42 * DAY } }));
+    const ownCreate = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, now, { fields: { until: now + 42 * DAY } }));
     const o = await ordinaryTeam();
-    const storeOnTeam = await call(o.R, "POST", "/relay/v1/t/" + o.rt + "/grant", { json: { grant: storeGrant(o.lead.pub, CODE, now, { fields: { until: now + 40 * DAY } }) } });
+    const storeOnTeam = await call(o.R, "POST", "/relay/v1/t/" + o.rt + "/grant", { json: { grant: storeGrant(o.lead.pub, MARK, now, { fields: { until: now + 40 * DAY } }) } });
     const ok = refused(relayRenew, "bad-grant") && refused(relayLead, "bad-grant") && refused(otherCreate, "bad-grant") && refused(otherRenew, "bad-grant")
       && ownCreate.status === 200 && refused(storeOnTeam, "bad-grant");
     return { ok, detail: brief({ relayGrantRenewsStore: said(relayRenew), relayGrantMovesLead: said(relayLead), otherPersonCreate: said(otherCreate),
       otherPersonRenew: said(otherRenew), ownPersonCreate: ownCreate.status, storeGrantRenewsTeam: said(storeOnTeam) }) };
   }
-  /* A store grant out of shape is refused at the create: no code, a code not of the code's shape, seats beside it, or signed over the
-     relay grant's label. */
+  /* A store grant out of shape is refused at the create: no mark, a mark not of its shape, the person's code in its place or beside it,
+     seats beside it, or signed over the relay grant's label. */
   async function grantShapeScene() {
     const R = envOf();
     R.clock.now = T0;
     const now = T0, tries = {};
     const lead = () => keyPair(false);
     let l = lead();
-    tries.noCode = await createAs(R, hex(16), l, storeGrant(l.pub, CODE, now, { omit: ["code"] }));
+    tries.noMark = await createAs(R, hex(16), l, storeGrant(l.pub, MARK, now, { omit: ["mark"] }));
     l = lead();
-    tries.badCode = await createAs(R, hex(16), l, storeGrant(l.pub, "abc", now));
+    tries.badMark = await createAs(R, hex(16), l, storeGrant(l.pub, "abc", now));
     l = lead();
-    tries.seats = await createAs(R, hex(16), l, storeGrant(l.pub, CODE, now, { fields: { seats: { licence: hex(16), live: now } } }));
+    tries.codeForMark = await createAs(R, hex(16), l, storeGrant(l.pub, MARK, now, { omit: ["mark"], fields: { code: CODE } }));
     l = lead();
-    tries.label = await createAs(R, hex(16), l, storeGrant(l.pub, CODE, now, { bytes: g => Buffer.from("etiuda-relay-grant\n" + C.canon(Object.assign({}, g, { sig: { alg: g.sig.alg, keyId: g.sig.keyId } })), "utf8") }));
+    tries.codeBeside = await createAs(R, hex(16), l, storeGrant(l.pub, MARK, now, { fields: { code: CODE } }));
     l = lead();
-    const good = await createAs(R, hex(16), l, storeGrant(l.pub, CODE, now));
+    tries.seats = await createAs(R, hex(16), l, storeGrant(l.pub, MARK, now, { fields: { seats: { licence: hex(16), live: now } } }));
+    l = lead();
+    tries.label = await createAs(R, hex(16), l, storeGrant(l.pub, MARK, now, { bytes: g => Buffer.from("etiuda-relay-grant\n" + C.canon(Object.assign({}, g, { sig: { alg: g.sig.alg, keyId: g.sig.keyId } })), "utf8") }));
+    l = lead();
+    const good = await createAs(R, hex(16), l, storeGrant(l.pub, MARK, now));
     const ok = Object.values(tries).every(r => refused(r, "bad-grant")) && good.status === 200;
     const out = {};
     for (const [k, r] of Object.entries(tries)) out[k] = said(r);
@@ -512,12 +518,12 @@ async function main() {
     const s = await hello(w, w.desks.a, w.desks.a.cert);
     const up = opened(s) ? await upload(w, "a", s.json.session) : { r: { status: 0 } };
     const before = objectsOf(w).length;
-    const end = await postNotice(w, noticeOf(w.rt, w.code, w.R.clock.now));
+    const end = await postNotice(w, noticeOf(w.rt, w.mark, w.R.clock.now));
     const after = objectsOf(w).length, rows = rowsOf(w).map(([k, v]) => k + "=" + (typeof v === "string" && v.startsWith("\"") ? JSON.parse(v) : v));
     const held = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/since/0", { token: s.json && s.json.session });
     const ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
-    const again = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, w.code, w.R.clock.now));
-    const twice = await postNotice(w, noticeOf(w.rt, w.code, w.R.clock.now));
+    const again = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, w.R.clock.now));
+    const twice = await postNotice(w, noticeOf(w.rt, w.mark, w.R.clock.now));
     const ok = up.r.status === 200 && before >= 1 && end.status === 200 && end.json.ok === true && end.json.what === "store-end" && after === 0
       && rows.filter(r => !r.startsWith("sweptAt=")).join() === "swept=ended" && held.status !== 200 && refused(ch, "not-enrolled") && refused(again, "swept-other-lead") && refused(twice, "not-enrolled");
     return { ok, detail: brief({ upload: up.r.status, objectsBefore: before, end: said(end), objectsAfter: after, rows, heldSession: held.status,
@@ -527,11 +533,11 @@ async function main() {
      forgets another swept mark included. */
   async function endKeptScene() {
     const w = await storeTeam();
-    const end = await postNotice(w, noticeOf(w.rt, w.code, w.R.clock.now));
+    const end = await postNotice(w, noticeOf(w.rt, w.mark, w.R.clock.now));
     w.R.clock.now += C.SWEPT_KEEP_MS + DAY;
     await w.R.ring(w.rt);
     const mark = w.R.stores.get(w.rt) ? w.R.stores.get(w.rt).get("swept") : undefined;
-    const again = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, w.code, w.R.clock.now));
+    const again = await createAs(w.R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, w.R.clock.now));
     const other = keyPair(false), stranger = await createAs(w.R, w.rt, other, storeGrant(other.pub, OTHER, w.R.clock.now));
     const ok = end.status === 200 && mark === "ended" && refused(again, "swept-other-lead") && refused(stranger, "swept-other-lead");
     return { ok, detail: brief({ end: said(end), markAYearOn: mark === undefined ? "gone" : mark, sameLead: said(again), anotherLead: said(stranger) }) };
@@ -546,17 +552,18 @@ async function main() {
     const now = w.R.clock.now;
     const s = await hello(w, w.desks.a, w.desks.a.cert);
     await upload(w, "a", s.json && s.json.session);
-    tries.kind = await postNotice(w, noticeOf(w.rt, w.code, now, { fields: { kind: "etiuda-other-notice" } }));
-    tries.what = await postNotice(w, noticeOf(w.rt, w.code, now, { fields: { what: "store-wipe" } }));
-    tries.rt = await postNotice(w, noticeOf(hex(16), w.code, now));
-    tries.stale = await postNotice(w, noticeOf(w.rt, w.code, now - 10 * MIN));
-    tries.mayNot = await postNotice(w, noticeOf(w.rt, w.code, now, { via: viaAt(now, ["licence"]) }));
-    tries.forged = await postNotice(w, noticeOf(w.rt, w.code, now, { forger: keyPair(false) }));
+    tries.kind = await postNotice(w, noticeOf(w.rt, w.mark, now, { fields: { kind: "etiuda-other-notice" } }));
+    tries.what = await postNotice(w, noticeOf(w.rt, w.mark, now, { fields: { what: "store-wipe" } }));
+    tries.rt = await postNotice(w, noticeOf(hex(16), w.mark, now));
+    tries.stale = await postNotice(w, noticeOf(w.rt, w.mark, now - 10 * MIN));
+    tries.mayNot = await postNotice(w, noticeOf(w.rt, w.mark, now, { via: viaAt(now, ["licence"]) }));
+    tries.forged = await postNotice(w, noticeOf(w.rt, w.mark, now, { forger: keyPair(false) }));
     const svc = serviceKey();
     w.R.env.REVOKED = revokedText([svc.pub]);
-    tries.revoked = await postNotice(w, noticeOf(w.rt, w.code, now, { signer: svc }));
+    tries.revoked = await postNotice(w, noticeOf(w.rt, w.mark, now, { signer: svc }));
     delete w.R.env.REVOKED;
     tries.person = await postNotice(w, noticeOf(w.rt, OTHER, now));
+    tries.code = await postNotice(w, noticeOf(w.rt, w.mark, now, { fields: { code: CODE } }));
     /* A freed notice names keys of a relay team; a person's store ends only by its store-end. */
     const freed = { kind: "etiuda-service-notice", format: 1, what: "freed", rt: w.rt, keys: [{ key: w.desks.a.pub, at: now }], issued: now, via: viaAt(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
     freed.sig.value = signHex(K.DELEGATE, C.noticeBytes(freed));
@@ -566,10 +573,10 @@ async function main() {
     teamEnd.sig.value = signHex(K.DELEGATE, C.noticeBytes(teamEnd));
     tries.teamEnd = await postNotice(w, teamEnd);
     w.R.clock.now = made - 2 * MIN;
-    tries.beforeStore = await postNotice(w, noticeOf(w.rt, w.code, made - 6 * MIN));
+    tries.beforeStore = await postNotice(w, noticeOf(w.rt, w.mark, made - 6 * MIN));
     w.R.clock.now = now;
     const o = await ordinaryTeam();
-    tries.team = await postNotice(o, noticeOf(o.rt, CODE, o.R.clock.now));
+    tries.team = await postNotice(o, noticeOf(o.rt, MARK, o.R.clock.now));
     const whole = !!rowsOf(w).find(([k]) => k === "team") && objectsOf(w).length >= 1 && !!rowsOf(o).find(([k]) => k === "team");
     const still = await hello(w, w.desks.a, w.desks.a.cert);
     const ok = Object.values(tries).every(r => refused(r, "bad-grant")) && whole && opened(still);
@@ -596,7 +603,7 @@ async function main() {
     const R = envOf();
     R.clock.now = T0;
     const L = T0 + L5 * DAY, s = seat(L), trial = s.trialEnds != null, lead = keyPair(false), rt = hex(16);
-    const grantAt = at => storeGrant(lead.pub, CODE, at, { fields: { until: Math.min(trial ? s.trialEnds : s.paidUntil, at + C.GRANT_MAX_MS), paid: !trial } });
+    const grantAt = at => storeGrant(lead.pub, MARK, at, { fields: { until: Math.min(trial ? s.trialEnds : s.paidUntil, at + C.GRANT_MAX_MS), paid: !trial } });
     const made = await createAs(R, rt, lead, grantAt(T0));
     if (made.status !== 200) throw new Error("the store was not made: " + said(made));
     let renewed = 0;
@@ -621,7 +628,7 @@ async function main() {
     /* C11, before a list enrolled only its poster: "a key enrolled with the folder's S, holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens" */
     ["C11", enrolledByFileScene, "a key named on a list signed with the folder's S is not enrolled by it; enrolled by its own certificate, then holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens"],
     ["st2b", leadScene, "the store's lead key S opens no session, with or without a certificate"],
-    ["st2c", certScene, "a store certificate lapsed, of another kind, over a day, forged, under a delegation that may not sign licences, or from a revoked service key, is refused seat-lapsed; a fresh one opens"],
+    ["st2c", certScene, "a store certificate lapsed, of another kind, over a day, carrying the person's code, forged, under a delegation that may not sign licences, or from a revoked service key, is refused seat-lapsed; a fresh one opens"],
     ["st2d", noDoorScene, "a store takes no invitation and opens no door"],
     ["st2e", listScene, "a store's computer list signed by S alone, or by a computer without a current store certificate for the person, or not signed by that computer, is refused; the person's own takes"],
     /* st2f, before the relay took only a list's poster: "a computer another took off the store signs no list in its certificate's day, neither putting itself back nor taking the rest off; one that left by itself puts itself back" */
@@ -634,10 +641,10 @@ async function main() {
     ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok; the poster enrolling itself afterwards gains S's entry signature and moves the list"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
-    ["st3b", grantShapeScene, "a store grant without its code, with a code out of shape, with seats, or signed over the relay grant's label is refused at the create"],
+    ["st3b", grantShapeScene, "a store grant without its mark, with a mark out of shape, carrying the person's code in its place or beside it, with seats, or signed over the relay grant's label is refused at the create"],
     ["st4a", endScene, "the service's store-end deletes every object before it answers, leaves only the ended mark, and the id is never made again"],
     ["st4c", endKeptScene, "a store the service ended keeps its ended mark a year on and past the alarm, and its id is made again by neither its lead nor another"],
-    ["st4b", noticeRefusedScene, "a notice of another kind, an unknown kind, another id, stale, older than the store, under a delegation that may not grant, forged, revoked, for another person, a freed notice, a team-end, or for a lead's team, is refused and the store stays whole"],
+    ["st4b", noticeRefusedScene, "a notice of another kind, an unknown kind, another id, stale, older than the store, under a delegation that may not grant, forged, revoked, for another person, carrying the person's code, a freed notice, a team-end, or for a lead's team, is refused and the store stays whole"],
     ["st5t", schedule(L => ({ trialEnds: L }), 29), "a trial that ends: the store is swept 30 days after its last grant was issued, the day before, so 29 days on"],
     ["st5u", schedule(L => ({ trialEnds: L + 40 * DAY }), 40), "a trial seat freed 40 days before the trial would end: swept at its last grant's end, 40 days on, the one case past 30 days after the last grant"],
     ["st5p", schedule(L => ({ paidUntil: L }), 89), "a paid licence that ends: swept 90 days after the last grant was issued, 89 days on"],
@@ -687,7 +694,7 @@ async function main() {
   const PLANTS = [
     ["core", "store-session", "C11", "a store's desk session asks no store certificate"],
     ["core", "store-cert", "C11", "a store certificate is not judged"],
-    ["core", "store-code", "C11", "a certificate for another person's code opens the store"],
+    ["core", "store-code", "C11", "a certificate for another person's mark opens the store"],
     ["core", "store-cert-desk", "C11", "another desk's certificate opens"],
     ["core", "store-lead-hello", "st2b", "S opens a session"],
     ["core", "store-cert-kind", "st2c", "a certificate of another kind opens"],
@@ -720,7 +727,7 @@ async function main() {
     ["core", "store-create-fits", "st3a", "a repeat create asks no fit"],
     ["core", "store-renew-fits", "st3a", "a renewal asks no fit"],
     ["core", "store-lead-fits", "st3a", "a lead move asks no fit"],
-    ["core", "store-grant-code", "st3b", "a store grant's code is not shaped"],
+    ["core", "store-grant-code", "st3b", "a store grant's mark is not shaped"],
     ["core", "notice-sweeps", "st4a", "an ended store is not swept"],
     ["core", "notice-ended-mark", "st4a", "an ended store's id keeps S's mark, so S makes it again"],
     ["core", "store-ended-create", "st4a", "an ended id is made again"],
