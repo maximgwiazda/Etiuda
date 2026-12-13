@@ -712,7 +712,7 @@
   ${EndIf}
   !endif
 
-  # Another account's per-user copy is handed off at its next sign-in (etiudaHandoffSet). Studio's cut stops before the macro.
+  # Another account's per-user copy is handed off at its next sign-in (etiudaHandoffSet), Studio's included (STUDIO'S CUT, below).
   !ifmacrodef etiudaHandoffSet
     !insertmacro etiudaHandoffSet
   !endif
@@ -795,13 +795,14 @@
         ${EndIf}
         # The desk's installer asks through etiudaAskClose (below): an install into another folder, or all-users over a
         # per-user copy, has no program in $INSTDIR yet, and no program a non-administrator can write runs elevated.
-        # Studio's cut of this hook and the uninstaller ask through $INSTDIR's program alone, the desk's uninstaller only without
-        # administrator rights, and so does a script that has not read UAC.nsh (tests/test.js 1152e preprocesses this hook alone).
+        # Studio's installer asks the same way (STUDIO'S CUT, below). An uninstaller asks through $INSTDIR's program alone, and only
+        # without administrator rights; a script that has not read UAC.nsh asks through it always (tests/test.js 1152e preprocesses
+        # this hook alone).
         !ifmacrodef etiudaAskClose & _UAC_IsInnerInstance
           !insertmacro etiudaAskClose
         !else
           # With administrator rights the desk's uninstaller starts no program a non-administrator may have written: the close
-          # below reaches the copy by its process. Studio's cut stops before the define.
+          # below reaches the copy by its process. Studio's carries the define (STUDIO'S CUT, below).
           !ifdef ETIUDA_ASIDE_SUFFIX & UAC_IsAdmin
             ${If} ${UAC_IsAdmin}
               StrCpy $R4 ""
@@ -826,7 +827,7 @@
         !ifmacrodef etiudaFailLog
           !insertmacro etiudaFailLog 1618 "${APP_EXECUTABLE_FILENAME} was still running" "none"
         !endif
-        # The installer's files staged beside the install go with it (etiudaStageAbort, below; Studio has none).
+        # The installer's files staged beside the install go with it (etiudaStageAbort, below; Studio's too).
         !ifmacrodef etiudaStageAbort
           !insertmacro etiudaStageAbort
         !endif
@@ -852,7 +853,7 @@
 # without entering a link (un.etiudaRemoveTree).
 !macro customRemoveFiles
   # What a run left beside the folder loses the program's files first, while the folder's own list can still be read
-  # (un.etiudaBesideClear); anything else there is a person's and stays. Studio's cut stops before the list's define.
+  # (un.etiudaBesideClear); anything else there is a person's and stays. Studio's carries the list's define (STUDIO'S CUT, below).
   !ifdef ETIUDA_FILES
   ${IfNot} ${isUpdated}
     Push $INSTDIR
@@ -898,7 +899,7 @@
     Delete "$DESKTOP\${SHORTCUT_NAME}.lnk" # plant:own-links-desktop
   ${EndIf}
 
-  # The all-users copy's hand-off to other accounts goes with it (etiudaHandoffClear). Studio's cut stops before the macro.
+  # The all-users copy's hand-off to other accounts goes with it (etiudaHandoffClear), Studio's included (STUDIO'S CUT, below).
   !ifmacrodef etiudaHandoffClear
     !insertmacro etiudaHandoffClear
   !endif
@@ -2044,7 +2045,7 @@ FunctionEnd
 !macroend
 
 # A folder removed without entering a link, from anywhere a function may be called: un.etiudaRemoveTree in customHeader.
-# The hooks call it directly, since Studio's cut of them stops before this macro.
+# The hooks call that function directly.
 !macro etiudaRemoveTree FOLDER
   Push `${FOLDER}`
   Call ${ETIUDA_REMOVE_TREE}
@@ -2154,6 +2155,9 @@ FunctionEnd
   Pop $R1
   Pop $R0
 !macroend
+
+# STUDIO'S CUT of this file (installerHooksFrom in its src/engine.mjs) runs from the top to this heading, less each bare
+# !ifdef BUILD_UNINSTALLER block outside a macro: the hooks, the swap, the hand-off and their defines reach Studio's build.
 
 # THE TURNING SIDEBAR AND HEADER. Looping frames, one every ${TURN_INTERVAL} ms. Frame 0 is the still
 # electron-builder shows from installerSidebar.bmp and installerHeader.bmp. The frames are
