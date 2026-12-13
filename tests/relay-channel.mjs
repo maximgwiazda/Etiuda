@@ -11813,6 +11813,12 @@ if (partOn("pHet")) {
       check(!o.arrived && p.turned && p.back, "het1d lifting plant:seat-moved-drop, the signed-out desk reads on the earlier session, and het1 goes red: "
         + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
     }
+    const outLine = "het2b lifting plant:seat-out, the signed-out desk's seat.json deletion waits for the next sign in, and het2 goes red";
+    if (PLANTS_OFF) skip(outLine);
+    else {
+      const p = await liftChannel("plant:seat-out", async mod => (await sceneHet(mod, null, true)).seatLeft);
+      check(!f.seatLeft && p.turned && p.back, outLine + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
+    }
   } catch (e) {
     check(false, "het1 harness: " + (e && e.stack ? e.stack : e));
   }
