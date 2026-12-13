@@ -173,6 +173,28 @@ function f1() {
     + brief({ bHad, restored, a: ownIds(A), b: ownIds(B) }));
 }
 
+/* (D2) f1 ACROSS A RESTART: the run that opens from the backup merges nothing (signed out, or the catalog folder not answering) and
+   writes the desk (a setting), so the next start reads a desk.json that parses. What should stand: u2 on both, and nothing of the
+   restore left once a merge has taken it. */
+function d2() {
+  let { A, B, all } = pair();
+  A = restart(A); all = [A, B];
+  look(all, A);
+  putPack(A, { custom: [card("u1"), card("u2")] });
+  merge(all, A); merge(all, B);
+  const bHad = ownIds(B).join();
+  fs.writeFileSync(path.join(A.ud, "desk.json"), "{\"keys\": {\"ePack\": \"{\\\"cus");
+  A = restart(A); all = [A, B];
+  const restored = ownIds(A).join();
+  A.T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  A = restart(A); all = [A, B];
+  look(all, A); merge(all, B); merge(all, A); merge(all, B);
+  const left = fs.readdirSync(path.join(A.ud, "store")).filter(n => /^restored/.test(n));
+  const ok = bHad === "u1,u2" && restored === "u1" && ownIds(B).join() === "u1,u2" && ownIds(A).join() === "u1,u2" && !left.length;
+  check(ok, "D2 a desk opened from its backup in a run that merged nothing, then started again, takes the card back and does not publish it as a removal: "
+    + brief({ bHad, restored, a: ownIds(A), b: ownIds(B), left }));
+}
+
 /* (R1) A BACKUP OLDER THAN A REMOVAL: B removes own card u2 and A takes the removal; A's desk.json is damaged and A opens from the
    backup written before the take, which still holds u2. What should stand: u2 stays removed on both computers. */
 function r1() {
@@ -509,7 +531,7 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+const legs = [["f1", f1], ["D2", d2], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")], ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)],
   ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
@@ -517,6 +539,9 @@ const legs = [["f1", f1], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2"
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
+  ["D2", "shell/main.js", swap("    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */\n", ""), "the restore kept from an earlier run not read at a start, so its first merge publishes the card the backup lacked as a removal"],
+  ["D2", "shell/main.js", swap("writeReplacing(storeSyncDir(\"restored.json\"), JSON.stringify(deskFromBackup));", "void 0;"), "the restore held in memory alone, so a run that merges nothing forgets it"],
+  ["D2", "shell/main.js", swap("  try { fs.unlinkSync(storeSyncDir(\"restored.json\")); }", "  try { void 0; }"), "the restore's mark left once a merge has taken it"],
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
   ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
   ["f5", "shell/desk-reset.cjs", swap("  if ((doc && doc.done === true) || lstatOf(doneFile(user, markerKey(bytes, doc)))) { /* plant:reset-done-read */", "  if (false) { /* plant:reset-done-read */"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],

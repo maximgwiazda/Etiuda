@@ -7233,8 +7233,18 @@ const deskRefusedSeen = new Set();
 let deskUnkept = "";                           // a live desk.json that could not even be read
 let deskRestored = "";                         // when the backup this run opened was saved
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
-/* The keys a backup gave this run, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack). */
+/* The keys a backup gave, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack); kept in
+   store/restored.json meanwhile, so a run that merges nothing hands them to the next start. */
 let deskFromBackup = null;
+function deskRestoredKept() {
+  try { const v = JSON.parse(fs.readFileSync(storeSyncDir("restored.json"), "utf8")); return v && typeof v === "object" && !Array.isArray(v) ? v : null; }
+  catch { return null; }
+}
+function deskRestoredTaken() {
+  deskFromBackup = null;
+  try { fs.unlinkSync(storeSyncDir("restored.json")); }
+  catch (e) { if (e.code !== "ENOENT") console.error("etiuda: the restored desk's mark could not be removed - " + e.message); }
+}
 /* A DESK FILE A LATER ETIUDA WROTE stops the read: an older backup is not opened in its place, nothing is written over
    it and no key is made, so installing that version again finds the desk as it was. {app, schema}, app "" where the
    file names no release. */
@@ -7296,7 +7306,12 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
-    if (file !== tried[0] && !deskFromBackup) deskFromBackup = Object.assign({}, keys);
+    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */
+    if (file !== tried[0] && !deskFromBackup) {
+      deskFromBackup = Object.assign({}, keys);
+      try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify(deskFromBackup)); }
+      catch (e) { console.error("etiuda: the restored desk's mark could not be kept - " + e.message); }
+    }
     settleRefused(refused, unread, tried[0], doc);
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
     /* answered and held were the old request file's bookmarks. A desk that still has them opens;
@@ -13311,7 +13326,7 @@ function storeSyncOf() {
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
     aside: s => storeSyncAside(s),
-    restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
+    restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
