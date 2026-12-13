@@ -242,6 +242,8 @@ const signWith = k => bytes => crypto.sign(null, bytes, k.privateKey).toString("
    desk's public half and t, one a line. */
 const serviceOutBytes = (desk, t) => Buffer.from("etiuda-licence-signout-desk\n" + [desk, t].join("\n"), "utf8");
 const CODE = "7K3MQ9TV2XRBHN4W";
+/* The person's mark a certificate names where it once named the code (the service's keyed hash of it). */
+const MARK = "9e".repeat(32);
 /* The service's signing, written here from the interface (relay/core.cjs's delegationBytes and certBytes, Studio's seatCertBytes):
    a delegation is the line "etiuda-delegation" and the canonical JSON of the document without its signature's value, signed by the
    root; a certificate is the line "etiuda-seat-certificate", then format, licence, desk, person, code, issued, until and the signing
@@ -260,8 +262,8 @@ const VIA = delegation();
 /* A desk-only licence's certificate carries deskOnly: true, signed as the line "desk-only" after the key id; any other has neither.
    Each further field, outside the ten and the four marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
    one a line in name order (Studio's src/desk-seat.mjs certBytes), written here from that interface. */
-const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
-const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "mark", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark !== undefined ? c.mark : c.code, c.issued, c.until, c.sig.keyId]
   .concat(c.pooled === true ? ["pooled"] : []).concat(c.deskOnly === true ? ["desk-only"] : [])
   .concat(Object.keys(c).filter(k => CERT_KNOWN.indexOf(k) < 0).sort().map(k => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
 /* The doors beside a certificate as the service signs them, written here from the interface (Studio's seatDoorsBytes): the line
@@ -271,10 +273,12 @@ function doorsSigOf(c, doors, signer) {
   const fields = [c.sig.value, doors.length].concat(...doors.map(d => [d.team, d.rt, d.url, d.keyId, d.lead, d.box]));
   return crypto.sign(null, Buffer.from("etiuda-seat-doors\n" + fields.join("\n"), "utf8"), (signer || SERVICE_KEY).privateKey).toString("hex");
 }
-/* A certificate as the service signs one: `over` replaces fields before the signing, and a `sig` given is kept as given. */
+/* A certificate as the service signs one: `over` replaces fields before the signing (one given as undefined is taken off, so
+   { mark: undefined, code: CODE } is the code's shape), and a `sig` given is kept as given. */
 function cert(over, signer) {
   const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk: DESK_KEY, person: "b".repeat(64),
-    code: CODE, issued: NOW, until: NOW + 30 * 86400000, via: VIA }, over);
+    mark: MARK, issued: NOW, until: NOW + 30 * 86400000, via: VIA }, over);
+  for (const k of Object.keys(c)) if (c[k] === undefined) delete c[k];
   if (over && over.sig) return c;
   c.sig = { alg: "Ed25519", keyId: c.via && c.via.key ? c.via.key.id : "svc-1", value: "" };
   c.sig.value = crypto.sign(null, certBytesOf(c), (signer || SERVICE_KEY).privateKey).toString("hex");
@@ -514,12 +518,13 @@ CASES.buyWords = s => {
     && same(view.buy, { pays: { provider: "stripe", portal: true } }) && same(view4.buy, { pays: { provider: "stripe", portal: false }, held: E("pending") })
     && view3.buy === undefined && JSON.stringify(view).indexOf("billing.stripe.com") < 0;
 };
-/* The service's answers read as the interface names them; a certificate for another desk or another code is not taken. */
+/* The service's answers read as the interface names them; a certificate for another desk, or one of the code's shape for another code,
+   is not taken. */
 CASES.answers = s => {
   const a = (o, st) => s.signinAnswer(answer(o, st), DESK_KEY);
   const held = a({ ok: true, certificate: cert(), code: CODE, doors: [] }), none = a({ ok: true, certificate: null, code: CODE });
-  const theirs = a({ ok: true, certificate: cert({ desk: OTHER_DESK_KEY }), code: CODE }), mixed = a({ ok: true, certificate: cert(), code: "ABCDEFGHJKMNPQRS" });
-  return held.ok === true && held.cert && held.cert.code === CODE && held.code === CODE && none.ok === true && none.cert === null
+  const theirs = a({ ok: true, certificate: cert({ desk: OTHER_DESK_KEY }), code: CODE }), mixed = a({ ok: true, certificate: cert({ mark: undefined, code: CODE }), code: "ABCDEFGHJKMNPQRS" });
+  return held.ok === true && held.cert && held.cert.mark === MARK && held.code === CODE && none.ok === true && none.cert === null
     && theirs.reason === "unreached" && mixed.reason === "unreached"
     && a({ ok: false, reason: "token" }, 403).reason === "token" && a({ ok: false, reason: "signin" }, 403).reason === "signin"
     && a({ ok: false, reason: "no-role", managed: true }, 403).reason === "no-role" && a({ ok: false, reason: "access-token", managed: true }, 409).reason === "access-token"
@@ -3546,7 +3551,7 @@ CASES.fileMark = (s, swap) => {
 /* Review 15b, finding 4: a genuine certificate for this desk's key under another person and another licence, put into a file this desk
    wrote, breaks the desk's mark and holds no seat; the same certificate given by the service, and so written by the desk, stands. */
 CASES.fileOtherPerson = s => {
-  const theirs = cert({ person: "c".repeat(64), licence: "d".repeat(32), code: "HJKMNPQRSTVWXY2A" });
+  const theirs = cert({ person: "c".repeat(64), licence: "d".repeat(32), mark: undefined, code: "HJKMNPQRSTVWXY2A" });
   const mine = s.signinFileMarkText(s.signinFileText({ held: heldOf({ doors: [] }) }), signWith(signKey));
   const d = JSON.parse(mine); d.held.cert = theirs; d.held.code = theirs.code;
   const swapped = JSON.stringify(d, null, 1) + "\n";
@@ -3575,10 +3580,13 @@ CASES.fileMax = (s, swap) => {
 };
 /* Review 15b, finding 6: the code the page shows, and Buy hands the order page, is the held certificate's; with no certificate, the code held. */
 /* The code line lives in signinViewOf, the section, so its plant is the section's. */
-CASES.viewCertCodeWire = s => viewWith(s, heldOf({ code: "ABCDEFGHJKMNPQRS" })).code === CODE;
+/* A marked certificate names no code, so the page shows the code held. */
+const codeShapedCert = () => cert({ mark: undefined, code: CODE });
+CASES.viewCertCodeWire = s => viewWith(s, heldOf({ cert: codeShapedCert(), code: "ABCDEFGHJKMNPQRS" })).code === CODE;
 CASES.viewCertCode = s => {
-  const split = viewWith(s, heldOf({ code: "ABCDEFGHJKMNPQRS" })), bare = viewWith(s, heldOf({ cert: null, code: "ABCDEFGHJKMNPQRS" }));
-  return split.code === CODE && bare.code === "ABCDEFGHJKMNPQRS";
+  const split = viewWith(s, heldOf({ cert: codeShapedCert(), code: "ABCDEFGHJKMNPQRS" })), bare = viewWith(s, heldOf({ cert: null, code: "ABCDEFGHJKMNPQRS" }));
+  const marked = viewWith(s, heldOf({ code: "ABCDEFGHJKMNPQRS" }));
+  return split.code === CODE && bare.code === "ABCDEFGHJKMNPQRS" && marked.code === "ABCDEFGHJKMNPQRS";
 };
 /* Review 15b, finding 5: the file's certificate is judged against this desk's key, never against the desk it names: another desk's
    genuine certificate, or one naming a desk that is no key, holds no seat here even under a mark this desk made. */
@@ -6298,7 +6306,7 @@ const LEGS = [
   ["dlt1", "fileMark", "review 15b.1: signin.json as the desk writes it carries this desk's mark over the certificate, the code and the list; the list deleted or replaced by an older genuine one, the mark gone or read under another desk key, leaves no seat and no code while the provider and the refresh token stay; the wiring reads with this desk's key and saves with its mark"],
   ["dlt4", "fileOtherPerson", "review 15b.4: a genuine certificate for this desk key under another person and licence, put into a file this desk wrote, holds no seat; the same certificate as the service gave it, written by the desk, stands"],
   ["dlt7", "fileMax", "review 15b.7: a signin.json past SIGNIN_FILE_MAX (256 KiB) is not read and is no sign-in; one of the size the desk writes is read once and seats it"],
-  ["dlt6", "viewCertCode", "review 15b.6: the code the page shows and Buy sends is the held certificate's own; with no certificate, the code held"],
+  ["dlt6", "viewCertCode", "review 15b.6: the code the page shows and Buy sends is a held certificate's own where it is of the code's shape; with a marked certificate or none, the code held"],
   ["dlt5", "fileDeskKey", "review 15b.5: the file's certificate is judged against this desk's key: another desk's genuine one, or one naming no key, holds no seat even under this desk's own mark, where the file's own read alone keeps it"],
   ["dlt3", "certEndedFlush", "review 15b.3: an ended certificate, up to the instant of its until, reads as the calm lapse and is never written as seat.json; one still running is"],
   ["dlt2", "certEarly", "review 15b.2: a certificate issued past now and the five minutes reads as the calm lapse and stands nowhere: no door asked, offered or knocked, no seat.json; one issued inside the five minutes stands"],
