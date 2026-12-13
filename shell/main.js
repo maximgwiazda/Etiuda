@@ -6845,8 +6845,39 @@ const HISTORY_DAY_MS = 24 * 60 * 60 * 1000, HISTORY_DAYS = 30, HISTORY_CAP = 100
 // A version seen again within this long is not written down again.
 const HISTORY_SEEN_MS = 60 * 60 * 1000;
 const HISTORY_SHA_RE = /^[0-9a-f]{64}$/;
-let historyIndex = null, historySwept = false;
-function historyDir() { return path.join(app.getPath("userData"), "catalog-history"); }
+let historyIndex = null, historyIndexDir = "", historySwept = "", historyScoped = false, historyWhoBusy = false;
+function historyBase() { return path.join(app.getPath("userData"), "catalog-history"); }
+/* The history is each account's own: with an account seated it lives in catalog-history/<the store's account key>/, signed out in
+   catalog-history itself. What sat there before the folders were made goes once to the account recorded as last (the store's own
+   state), or stays there where none is known, and no account sees it. */
+function historyDir() {
+  const base = historyBase();
+  if (historyWhoBusy) return base;
+  historyWhoBusy = true;
+  let who = "";
+  try { who = storeWho(signinState().held); } catch { who = ""; } finally { historyWhoBusy = false; }
+  if (!who) return base;
+  historyScope(base);
+  return path.join(base, who);
+}
+function historyScope(base) {
+  if (historyScoped) return;
+  const mark = path.join(base, "scoped.json");
+  try {
+    if (!fs.existsSync(mark)) {
+      const s = storeState(), owner = s.last || s.who || "";
+      const loose = fs.existsSync(base) ? fs.readdirSync(base).filter(n => n === HISTORY_INDEX || /^[0-9a-f]{64}\.gz$/.test(n)) : [];
+      if (owner && loose.length) {
+        const to = path.join(base, owner);
+        fs.mkdirSync(to, { recursive: true });
+        for (const n of loose) storeMoveFile(path.join(base, n), path.join(to, n));
+      }
+      fs.mkdirSync(base, { recursive: true });
+      writeReplacing(mark, "{\"format\":1}\n");
+    }
+    historyScoped = true;
+  } catch (e) { console.error("etiuda: the catalog history could not be given to its account - " + e.message); }
+}
 function historyBlob(sha) { return path.join(historyDir(), sha + ".gz"); }
 function sha256Hex(buf) { return crypto.createHash("sha256").update(buf).digest("hex"); }
 /* What a version says about itself, read once as it is kept; -1 cards for bytes that are not a catalog. `signed` is
@@ -6901,9 +6932,11 @@ function historyRebuilt() {
   return out;
 }
 function historyRead() {
-  if (historyIndex) return historyIndex;
+  const dir = historyDir();
+  if (historyIndex && historyIndexDir === dir) return historyIndex;
   let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(path.join(historyDir(), HISTORY_INDEX), "utf8")); } catch { doc = null; }
+  try { doc = JSON.parse(fs.readFileSync(path.join(dir, HISTORY_INDEX), "utf8")); } catch { doc = null; }
+  historyIndexDir = dir;
   historyIndex = { versions: doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions)
     ? doc.versions.filter(historyEntryOk) : historyRebuilt() };
   return historyIndex;
@@ -6941,8 +6974,8 @@ function historySave(idx, now) {
   idx.versions = kept;
   fs.mkdirSync(historyDir(), { recursive: true });
   writeReplacing(path.join(historyDir(), HISTORY_INDEX), JSON.stringify({ format: 1, kind: HISTORY_KIND, versions: kept }));
-  if (historySwept && !dropped) return;
-  historySwept = true;
+  if (historySwept === historyDir() && !dropped) return;
+  historySwept = historyDir();
   const live = new Set(kept.map(v => v.sha));
   let names = [];
   try { names = fs.readdirSync(historyDir()); } catch { return; }

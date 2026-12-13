@@ -6,13 +6,16 @@
  *
  *   tf2   after B signs in where A worked, B's catalog history lists, opens and puts back nothing of A's
  *   tf2c  THE CONTROL: before B, A's own history lists, opens and may put back the same version
+ *   tf2r  A signed back in after B lists and opens A's own earlier versions
+ *   tf2m  history kept before the per-account folders goes once to the account recorded as last, which lists it
+ *   tf2n  with no account recorded as last it stays loose and no seated account lists it
  *   tf4   A back after B: A's own edit made while the relay was unreached stays A's, or the set-aside is said on screen
  *   tf4c  THE CONTROL: A signed out and back with nobody between keeps the same edit on the desk
  *   tf4s  THE CONTROL for the page: a sync line the shell hands is put on screen by the same function
  *
  *   node tests/travel-faults.mjs     exit code is the number of failed checks, capped at 63
  *
- * Red while a fault stands, so it is a probe and on no chain (tests/chain-split.mjs HELPERS) until the fix lands with it. */
+ * Each fault's mend is proved here beside its control. */
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
@@ -31,7 +34,7 @@ nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { pol
 globalThis.WebSocket = undefined;
 globalThis.fetch = () => Promise.reject(new TypeError("fetch failed"));
 const MAIN = shellText(ROOT);
-const EXPECTED = 5;
+const EXPECTED = 8;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "travel-faults-"));
 
 let asserted = 0, failed = 0;
@@ -146,8 +149,9 @@ const TAIL_STATE = ["storeNow", "storeFlight", "storeSyncing", "storeAsideSay", 
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
 const xorSeal = s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)).toString("base64");
-function boot(src, world) {
+function boot(src, world, prep) {
   const UD = fs.mkdtempSync(path.join(WORK, "ud-"));
+  if (prep) prep(UD);
   const said = [], ipc = { on: {}, handle: {} };
   const quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: () => {}, info: () => {}, debug: () => {} };
   const noop = () => {};
@@ -242,13 +246,51 @@ async function historyScene(src) {
   const back = fs.existsSync(FILE) && fs.readFileSync(FILE, "utf8") === text;
   let carried = false;
   try { const local = T.storeSyncLocal(); carried = !!local && JSON.stringify(Object.keys(local.files || local)).indexOf("a-plan.ec") >= 0; } catch { carried = false; }
+  /* B signs out and A signs back in: A's own earlier versions are still A's, listed and opened. */
+  T.signinOutNow();
+  T.signinState().held = a.heldA;
+  world.file = a.aFile;
+  await lookNow(T);
+  const listA2 = row(await ask("etiuda:history-list")), openA2 = await ask("etiuda:history-read", sha(text), path.resolve(FILE));
+  const returned = { listed: !!listA2, opens: !!openA2 && String(openA2.text || "").indexOf("A's own words") >= 0 };
   const subject = { setAside, aGoneFromFolder: gone, inAsideFolder: aside, listedToB: !!listB, offeredToB: !!listB && listB.put === true, mineToB: !!listB && listB.mine === true,
     opensForB: !!openB && String(openB.text || "").indexOf("A's own words") >= 0, putBackForB: !!putB && putB.ok === true, fileBackInFolder: back, inBsSyncLocal: carried };
   stopAll(T);
   return {
     control: { ok: control.saved && control.listed && control.mine && control.opens, detail: brief(control) },
     subject: { ok: setAside && gone && aside === 1 && !subject.listedToB && !subject.opensForB && !subject.putBackForB && !back, detail: brief(subject) },
+    returned: { ok: returned.listed && returned.opens, detail: brief(returned) },
   };
+}
+
+/* History kept before it was kept per account sat loose in catalog-history. A first start with an account recorded as last gives it to that
+   account; with none recorded it stays loose and no seated account sees it. */
+const whoKey = sub => crypto.createHash("sha256").update("etiuda-store-who\nmicrosoft\n" + sub, "utf8").digest("hex").slice(0, 32);
+async function looseScene(src, known) {
+  const a = await seatedA(src), ask = a.shell.ask;
+  const text = catalogText("old-plan", "Words from before the folders");
+  process.env.ETIUDA_TEST_SAVE_AS = a.dir;
+  try {
+    await ask("etiuda:choose-catalog-save", "Export", "old-plan.ec", "Etiuda catalog");
+    await ask("etiuda:write-catalog-save", text, null);
+  } finally { delete process.env.ETIUDA_TEST_SAVE_AS; }
+  stopAll(a.T);
+  const who = whoKey(SUB), kept = path.join(a.shell.UD, "catalog-history", who), storeFile = path.join(a.shell.UD, "store.json");
+  const files = fs.existsSync(kept) ? fs.readdirSync(kept) : [];
+  const second = boot(src, worldOf(), UD => {
+    const loose = path.join(UD, "catalog-history");
+    fs.mkdirSync(loose, { recursive: true });
+    for (const n of files) fs.copyFileSync(path.join(kept, n), path.join(loose, n));
+    if (known) fs.copyFileSync(storeFile, path.join(UD, "store.json"));
+  });
+  second.T.branchIdentity(true);
+  const list = await second.ask("etiuda:history-list");
+  const listed = (list || []).some(r => r.sha === sha(text));
+  const base = path.join(second.UD, "catalog-history"), own = path.join(base, who);
+  const got = { files: files.length, indexLoose: fs.existsSync(path.join(base, "index.json")), blobsLoose: fs.readdirSync(base).filter(n => /\.gz$/.test(n)).length,
+    indexOwn: fs.existsSync(path.join(own, "index.json")), blobsOwn: fs.existsSync(own) ? fs.readdirSync(own).filter(n => /\.gz$/.test(n)).length : 0, listed };
+  stopAll(second.T);
+  return got;
 }
 
 /* ---- E4: A's own unsent edit, A back after B ---- */
@@ -316,6 +358,15 @@ try {
   const hc = h.control || h, hs = h.subject || h;
   check(hc.ok === true, "tf2c THE CONTROL: A's own catalog, saved into the catalog folder, is in A's history, listed as A's own and opened (" + String(hc.detail).slice(0, 400) + ")");
   check(hs.ok === true, "tf2 B signed in where A worked, A's catalog set aside: B's history lists none of A's versions, opens none and puts none back (" + String(hs.detail).slice(0, 600) + ")");
+
+  const ret = h.returned || h;
+  check(ret.ok === true, "tf2r A signed back in after B: A's own earlier versions are listed and open (" + String(ret.detail).slice(0, 400) + ")");
+  const mv = await safe(() => looseScene(MAIN, true));
+  check(mv.files > 0 && !mv.indexLoose && mv.blobsLoose === 0 && mv.indexOwn && mv.blobsOwn === mv.files - 1 && mv.listed === true,
+    "tf2m history kept before the folders went once to the account recorded as last, and that account lists it (" + brief(mv).slice(0, 400) + ")");
+  const nl = await safe(() => looseScene(MAIN, false));
+  check(nl.files > 0 && nl.indexLoose && nl.blobsLoose === nl.files - 1 && !nl.indexOwn && nl.listed === false,
+    "tf2n with no account recorded as last it stays where it was, and no seated account lists it (" + brief(nl).slice(0, 400) + ")");
 
   const same = await safe(() => returnScene(MAIN, false));
   const sg = same.got || {};
