@@ -1808,6 +1808,8 @@ function createCore(deps) {
        any hello carrying one that names another person than the request's (a switch of account), its request bound and up, and the key
        never yet in a session as enrolled (`told`), takes the key off the list and the request back (takenBack), and opens the session its
        withdrawal goes on, which reads nothing: the next person is never enrolled on the earlier one's request. */
+    /* So on a desk admitted only through the door, another person's certificate takes the key's request back: that person is admitted
+       afresh, by a knock of their own and the lead's yes, and nothing is locked out. */
     const bound = (b.withdraw === true || b.seat !== undefined) && !team.store ? boundInvite(b.key) : null;
     let notItsPerson = b.withdraw === true && b.seat === undefined;
     notItsPerson = notItsPerson || (!!bound && b.seat !== undefined && !(plain(b.seat) && is(HEX64, b.seat.person) && personMark(team, b.seat.person) === bound.inv.person)); /* plant:admit-other-person */
