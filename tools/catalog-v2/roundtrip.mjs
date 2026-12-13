@@ -4,6 +4,8 @@
    NOTHING HERE EVER PRINTS A VALUE. A path is structure and a count is arithmetic; the values
    on both sides are a catalog's own words, and this output is read into a record. */
 
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { toV2 } from "./v1-to-v2.mjs";
 import { toV1 } from "./v2-to-v1.mjs";
 import { idOk } from "./format.mjs";
@@ -126,4 +128,34 @@ function roundTrip(v1, opts) {
            diffs, declared: verdict.declared, unexpected: verdict.unexpected };
 }
 
-export { roundTrip, walk, classify, blocksNorm };
+function scenarioRoundTripChecks(up = toV2, down = toV1) {
+  const one = { categories: { floor: "Floor" }, intents: { en: ["a lamp"], topic: ["Lamp"] },
+    cards: [{ c: "floor", t: "Light", en: "{INTENT} {TOPIC}", pl: "{Z} {INTENT}", intents: [0] }] };
+  const { catalog: two, problems: upProblems } = up(one, { id: "roundtrip-test" });
+  const { catalog: back, problems: downProblems } = down(two);
+  const nominate = structuredClone(two);
+  delete nominate.tags.find(t => t.kind === "request").clause;
+  const { catalog: oldNom, problems: oldProblems } = down(nominate);
+  const { catalog: newNom, problems: newProblems } = up(oldNom, { id: "roundtrip-test" });
+  const row = newNom.tags.find(t => t.kind === "request");
+  return [
+    ["format 1 to 2 renames both tokens and writes the preposition", !upProblems.length
+      && two.cards[0].body.en === "{SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE}"
+      && two.cards[0].body.pl === "z {SCENARIO_INSTRUMENTAL}"],
+    ["format 2 to 1 restores both tokens and {Z}", !downProblems.length
+      && back.cards[0].en === one.cards[0].en && back.cards[0].pl === one.cards[0].pl],
+    ["a nominative-only scenario writes the format 1 clause and comes back in both forms",
+      !oldProblems.length && !newProblems.length && oldNom.intents.en?.[0] === "Lamp"
+      && row?.clause?.en === "Lamp" && row?.topic?.en === "Lamp"],
+  ];
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const checks = scenarioRoundTripChecks();
+  const passed = checks.filter(([,ok]) => ok).length;
+  for (const [label, ok] of checks) console.log("  " + (ok ? "ok   " : "FAIL ") + label);
+  console.log("  " + passed + "/" + checks.length + " checks passed");
+  process.exitCode = Number(passed !== checks.length);
+}
+
+export { roundTrip, walk, classify, blocksNorm, scenarioRoundTripChecks };

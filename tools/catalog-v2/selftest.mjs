@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import { toV2 } from './v1-to-v2.mjs';
 import { toV1, markersToBody } from './v2-to-v1.mjs';
-import { roundTrip, walk, classify as classifyOf } from './roundtrip.mjs';
+import { roundTrip, walk, classify as classifyOf, scenarioRoundTripChecks } from './roundtrip.mjs';
 import { idOk, contentHash } from './format.mjs';
 import { inside as isInside } from './inside.mjs';
 import { win32, posix } from 'node:path';
@@ -113,7 +113,7 @@ const SHOP = () => ({
     return rr.unexpected.length === 0 && rr.declared['roles.opener dropped, that role no longer exists'] === 1;
   })());
   check('17 a date-like version travels into date, and minEngine is stamped',
-    v2.date === '2026-01-09' && v2.minEngine === '2.0.0', String(v2.date));
+    v2.date === '2026-01-09' && v2.minEngine === '2.2.0', String(v2.date));
   check('17b an edition letter after the date travels with it, since that is the label a desk reads',
     toV2(Object.assign(SHOP(), { version: '2026-01-09b' })).catalog.date === '2026-01-09b',
     String(toV2(Object.assign(SHOP(), { version: '2026-01-09b' })).catalog.date));
@@ -435,6 +435,27 @@ const SHOP = () => ({
     check('48p with the names left as written, 48 names the cards that differ', lifted !== src && left > 0,
       left + ' difference(s)');
   }
+}
+
+for (const [label, ok] of scenarioRoundTripChecks()) check(label, ok);
+
+const scenarioPlants = [
+  ["v2-scenario-preposition", "v1-to-v2.mjs", 0, "  const paired = text;"],
+  ["v2-scenario-instrumental", "v1-to-v2.mjs", 0, ""],
+  ["v2-scenario-nominative", "v1-to-v2.mjs", 0, "    ;"],
+  ["v1-scenario-preposition", "v2-to-v1.mjs", 1, "  return text"],
+  ["v1-scenario-instrumental", "v2-to-v1.mjs", 1, ""],
+  ["v1-scenario-nominative", "v2-to-v1.mjs", 1, "    ;"],
+  ["v1-scenario-clause", "v2-to-v1.mjs", 2, "      const col = requests.map(t => str((t[f] || {})[code]));"],
+];
+for (const [tag, file, leg, line] of scenarioPlants) {
+  if (process.env.ETIUDA_PLANTS === "off") { console.log("  NOT RUN plant:" + tag + " (ETIUDA_PLANTS=off)"); continue; }
+  const src = readFileSync(join(HERE, file), "utf8");
+  const lifted = src.split(/\r?\n/).map(s => s.includes("/* plant:" + tag + " */") ? line : s).join("\n")
+    .replace(/from "\.\/([a-z0-9-]+\.mjs)"/g, (_, f) => "from " + JSON.stringify(pathToFileURL(join(HERE, f)).href));
+  const P = await import("data:text/javascript," + encodeURIComponent(lifted));
+  const verdicts = scenarioRoundTripChecks(P.toV2, P.toV1);
+  check("lifting plant:" + tag + " turns \"" + verdicts[leg][0] + "\" red", !verdicts[leg][1]);
 }
 
 console.log('  ' + pass + '/' + (pass + fail) + ' checks passed' + (fail ? '  - ' + fail + ' FAILED' : ''));

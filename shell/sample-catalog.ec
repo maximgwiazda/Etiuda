@@ -1733,8 +1733,8 @@
     "pl": "Pożegnanie, podziękowanie za sprawę"
    },
    "body": {
-    "en": "Thank you for writing to us about {INTENT}, {NAME_VOCATIVE}. I hope it's all settled now, and that the next cup of tea tastes all the better for it.",
-    "pl": "Dziękuję za wiadomość w związku {Z} {INTENT}, {NAME_VOCATIVE}. Mam nadzieję, że wszystko jest już na swoim miejscu, a następna herbata będzie przez to smakować jeszcze lepiej."
+    "en": "Thank you for writing to us about {SCENARIO_INSTRUMENTAL}, {NAME_VOCATIVE}. I hope it's all settled now, and that the next cup of tea tastes all the better for it.",
+    "pl": "Dziękuję za wiadomość w związku z {SCENARIO_INSTRUMENTAL}, {NAME_VOCATIVE}. Mam nadzieję, że wszystko jest już na swoim miejscu, a następna herbata będzie przez to smakować jeszcze lepiej."
    },
    "k": "dziękuję thanks sprawa matter herbata tea",
    "bodyShape": "plain"
@@ -1765,8 +1765,8 @@
     "pl": "Pożegnanie, podsumowanie mailem"
    },
    "body": {
-    "en": "Subject: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. As promised in our chat, here is everything in writing. What's been done: {ACTION}.\n\nIf anything more comes up about {INTENT}, a reply to this email reaches me directly.\n\nKind regards,\n{AGENT}\nMirabelka",
-    "pl": "Temat: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. Zgodnie z obietnicą z czatu, wszystko na piśmie. Co zostało zrobione: {ACTION}.\n\nGdyby w związku {Z} {INTENT} pojawiło się jeszcze jakieś pytanie, wystarczy odpowiedzieć na tę wiadomość, a odpowiedź trafi prosto do mnie.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
+    "en": "Subject: {SCENARIO_NOMINATIVE}\n\n{GREET}, {NAME_VOCATIVE}. As promised in our chat, here is everything in writing. What's been done: {ACTION}.\n\nIf anything more comes up about {SCENARIO_INSTRUMENTAL}, a reply to this email reaches me directly.\n\nKind regards,\n{AGENT}\nMirabelka",
+    "pl": "Temat: {SCENARIO_NOMINATIVE}\n\n{GREET}, {NAME_VOCATIVE}. Zgodnie z obietnicą z czatu, wszystko na piśmie. Co zostało zrobione: {ACTION}.\n\nGdyby w związku z {SCENARIO_INSTRUMENTAL} pojawiło się jeszcze jakieś pytanie, wystarczy odpowiedzieć na tę wiadomość, a odpowiedź trafi prosto do mnie.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
    },
    "k": "mail email podsumowanie summary temat subject piśmie writing",
    "bodyShape": "plain"
@@ -1849,8 +1849,8 @@
     "pl": "Notatka do zamówienia"
    },
    "body": {
-    "en": "Subject: {TOPIC}. Done: {ACTION}. {INIT}, {DAYPART:morning|afternoon|evening}.",
-    "pl": "Temat: {TOPIC}. Działania: {ACTION}. {INIT}, {DAYPART:rano|po południu|wieczorem}."
+    "en": "Subject: {SCENARIO_NOMINATIVE}. Done: {ACTION}. {INIT}, {DAYPART:morning|afternoon|evening}.",
+    "pl": "Temat: {SCENARIO_NOMINATIVE}. Działania: {ACTION}. {INIT}, {DAYPART:rano|po południu|wieczorem}."
    },
    "note": {
     "en": "For the order record, not the chat: it pastes in Polish whatever the chat's language.",
@@ -5689,5 +5689,6 @@
    "bodyShape": "plain"
   }
  ],
- "minEngine": "2.0.0"
+ "minEngine": "2.2.0",
+  "hash": "djb2:4033a186"
 }
