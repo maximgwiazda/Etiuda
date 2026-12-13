@@ -333,9 +333,9 @@ function payDay(at){ return new Date(at).toLocaleDateString(uiLang()==="pl" ? "p
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
   return p.portal
-    ? row("buy","forward",t("Licence for one person"),t("This account already has a paid licence, so this opens its subscription at {PROVIDER}. Seats are added there.").split("{PROVIDER}").join(who), /* words: the copywriter's */
+    ? row("buy","forward",t("This account's licence"),t("This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.").split("{PROVIDER}").join(who), /* words: the copywriter's */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')
-    : row("buy","forward",t("Licence for one person"),t("This account already pays for its licence, and a licence holds one subscription, so no second order is taken."),"");
+    : row("buy","forward",t("This account's licence"),t("This account already pays for a licence, so a second one cannot be bought."),"");
 }
 /* A payment the service holds naming the account, newest, one line by its kind. The title is a placeholder (the copywriter gave the lines only). */
 const PAY_HELD_LINES={
@@ -351,7 +351,7 @@ function payHeldRow(h){
 }
 function buyRow(v){
   if(buyPays(v)) return buyPaysRow(v);
-  return row("buy","forward",t("Licence for one person"),v.signedIn ? t("The order page opens in the browser, and the licence bought there is this account's.")
+  return row("buy","forward",t("This account's licence"),v.signedIn ? t("The order page opens in the browser, and the licence bought there is this account's.")
     : t("A licence is bought for the signed-in account. Sign in first."),
     '<button type="button" class="btn" data-e-open="buy">'+esc(t("Buy"))+'</button>');
 }
@@ -414,9 +414,9 @@ function accountGroups(){
     && !v.licenceManaged; /* plant:account-buy-managed */
   /* A managed tenant's account on a computer of its own: nothing to buy, and who holds the licence instead (the copywriter's placeholder words).
      A managed computer draws no Buying at all. */
-  const held=!stranded && v.licenceManaged && !signinManaged(v) ? row("buy","forward",t("Licence for one person"),t("The organisation holds the Etiuda licence for this account."),"") : null;
+  const held=!stranded && v.licenceManaged && !signinManaged(v) ? row("buy","forward",t("This account's licence"),t("The organisation holds the Etiuda licence for this account."),"") : null;
   const cause=v.cause==="own-licence" ? t("Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.")
-    : v.cause==="assigned" ? t("The organisation has given this account a role, so it uses the organisation's licence. The licence bought before is not used meanwhile.") : "";
+    : v.cause==="assigned" ? t("The organisation has given this account a role, so it takes a seat on the organisation's licence as soon as one is free. The licence bought before is not used meanwhile.") : "";
   if(!stranded && v.signedIn && !signinChoosingNow()){ /* plant:account-stranded-rows */
     const p=signinParts(v), val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
     const ds=deskDoorState(v);
