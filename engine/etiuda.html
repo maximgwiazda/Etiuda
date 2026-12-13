@@ -21899,6 +21899,16 @@ What is typed here stays in this browser.`;
   var LED_KEY = "CatalogLed";
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+  var trustLeadsSeen = "";
+  function leadsMarkOf(leads) {
+    return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "")).join(",");
+  }
+  function leadsAsked() {
+    return eCatalogLeads().then((leads) => {
+      trustLeadsSeen = leadsMarkOf(leads);
+      return leads;
+    });
+  }
   function keyPrintOf(pubHex) {
     const subtle = globalThis.crypto && globalThis.crypto.subtle;
     if (!subtle || !/^[0-9a-f]{64}$/.test(String(pubHex || ""))) return Promise.resolve("");
@@ -21928,16 +21938,17 @@ What is typed here stays in this browser.`;
     const doc = catalogDocOf(c);
     if (!doc || !TRUST_OF) return Promise.resolve("");
     const had = TRUST_OF.get(c);
-    if (had) return had.wait;
+    if (had && (!had.done || had.leads === trustLeadsSeen)) return had.wait;
     let snap = null;
     try {
       snap = JSON.parse(JSON.stringify(doc));
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "", led: false };
-    entry.wait = (snap ? eCatalogLeads().then((leads) => {
+    const entry = { done: false, state: "", pub: "", print: "", led: false, leads: trustLeadsSeen };
+    entry.wait = (snap ? leadsAsked().then((leads) => {
       entry.led = leads.length > 0;
+      entry.leads = leadsMarkOf(leads);
       return deskSigState(snap, leads);
     }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
@@ -22024,7 +22035,7 @@ What is typed here stays in this browser.`;
   }
   function settleHeldTrust(found, held) {
     let lowered = false;
-    return eCatalogLeads().then((leads) => {
+    return leadsAsked().then((leads) => {
       const pub = nsGet(SIGNER_PUB_KEY) || "";
       const led = heldCatalogTrust() === V2_SIG_VALID && !!pub && leads.some((l) => l.public === pub);
       if (led) nsSet(LED_KEY, "1");

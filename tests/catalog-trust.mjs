@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
    none, the proxy keys are missing. Without it the shell's guard refuses the read and the policy reader says it could not read. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 28;
+const EXPECTED = 29;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -387,24 +387,45 @@ try {
   {
     const leadsWas = window.E_HOST.catalogLeads;
     const leadA = { keyId: KEY_ID, public: pubHex(pair.publicKey) }, leadB = { keyId: "trust-harness-next", public: pubHex(stranger.publicKey) };
-    let detail = "";
+    /* The scene over a trust module and a catalog module, the tree's or a planted copy's: whether the held answer fell, and what was held. */
+    const pinMoves = async (T, C) => {
+      try {
+        const c = C.parseCatalogFile(JSON.stringify(signed));
+        window.E_HOST.catalogLeads = async () => [leadA];
+        await T.catalogTrust(c);
+        T.recordCatalogTrust(c);
+        const before = T.heldCatalogTrust() + (T.heldLed() ? " led" : "");
+        window.E_HOST.catalogLeads = async () => [leadB];
+        await T.settleHeldTrust(c, c);
+        const after = T.heldCatalogTrust() + (T.heldLed() ? " led" : "");
+        return { ok: before === V2.V2_SIG_VALID + " led" && T.heldCatalogTrust() !== V2.V2_SIG_VALID && !T.heldLed(), detail: "under A " + before + ", under B " + after };
+      } finally {
+        window.E_HOST.catalogLeads = leadsWas;
+        T.recordCatalogTrust({});
+      }
+    };
     try {
-      const c = CAT.parseCatalogFile(JSON.stringify(signed));
-      window.E_HOST.catalogLeads = async () => [leadA];
-      await TR.catalogTrust(c);
-      TR.recordCatalogTrust(c);
-      const before = TR.heldCatalogTrust() + (TR.heldLed() ? " led" : "");
-      window.E_HOST.catalogLeads = async () => [leadB];
-      await TR.settleHeldTrust(c, c);
-      const after = TR.heldCatalogTrust() + (TR.heldLed() ? " led" : "");
-      detail = "under A " + before + ", under B " + after;
-      check(before === V2.V2_SIG_VALID + " led" && TR.heldCatalogTrust() !== V2.V2_SIG_VALID && !TR.heldLed(),
-        "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B and the held answer is settled: " + detail);
+      const got = await pinMoves(TR, CAT);
+      check(got.ok, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B and the held answer is settled: " + got.detail);
     } catch (e) {
       check(false, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B: threw " + String(e && e.message || e));
-    } finally {
-      window.E_HOST.catalogLeads = leadsWas;
-      TR.recordCatalogTrust({});
+    }
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  SKIP  pm2 lifting plant:trust-leads-keyed (ETIUDA_PLANTS=off)"); }
+    else {
+      let got = { ok: true, detail: "plant line absent" };
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-catalog-trust-plant-"));
+      try {
+        fs.cpSync(path.join(ROOT, "src", "modules"), scratch, { recursive: true });
+        const at = path.join(scratch, "catalog-trust.js");
+        const lines = fs.readFileSync(at, "utf8").split("\n"), i = lines.findIndex(l => l.indexOf("plant:trust-leads-keyed") >= 0);
+        if (i >= 0) {
+          lines[i] = "  if(had) return had.wait;";
+          fs.writeFileSync(at, lines.join("\n"));
+          got = await pinMoves(await import(pathToFileURL(at).href), await import(pathToFileURL(path.join(scratch, "catalog.js")).href));
+        }
+      } catch (e) { got = { ok: true, detail: "threw " + String(e && e.message || e).slice(0, 120) }; }
+      finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+      check(!got.ok, "pm2 lifting plant:trust-leads-keyed restores the check cached under lead A (FAIL pm1): " + got.detail);
     }
   }
   /* tl1: a desk admitted to two teams, the catalog in use verified under the second team's lead. The shield's tip names that lead,
