@@ -232,6 +232,9 @@ function mergeOnce(o) {
   /* Another computer's removal taken here while this desk held nothing of the item (state.unseen): an item made here after it is made
      beside that removal, not over it, so the two meet as a conflict and the removal is kept as a version, as one met by an edit is. */
   const unseen = new Set((Array.isArray(st.unseen) ? st.unseen : []).filter(i => typeof i === "string" && has(ledger, i) && ledger[i].h === null && ledger[i].by !== me));
+  /* A change is stamped with the time it was saved here (o.saved, item to ms), not the time it is merged, so a change merged late does
+     not stand over another computer's later one; where none is known, or one past this merge's own time, it is stamped now. */
+  const savedAt = item => { const s = typeof o.saved === "function" ? o.saved(item) : undefined; return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */
   /* This computer's own changes first: an item whose value is not the one its entry names was changed here. */
   for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before) : []))) {
     const was = ledger[item], h = has(local, item) ? sha(local[item]) : null;
@@ -265,7 +268,8 @@ function mergeOnce(o) {
     }
     if (was ? was.h === h : h === null) continue; /* plant:recorded */
     if (!was && (joining || lateHeld) && pristine.indexOf(item) >= 0 && held0(item)) { untouched.push(item); continue; } /* plant:join-pristine */
-    const t = was ? Math.max(now, was.t + 1) : lateHeld ? 0 : !held0(item) ? now : joining ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : now; /* plant:join-older */
+    const at = savedAt(item);
+    const t = was ? Math.max(at, was.t + 1) : lateHeld ? 0 : !held0(item) ? at : joining ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : at; /* plant:join-older */
     ledger[item] = { h, by: me, t, seen: was ? (was.by === me || unseen.has(item) ? Object.assign({}, was.seen) : unionSeen(was)) : {} }; /* plant:unseen-beside */
     unseen.delete(item);
   }
@@ -471,7 +475,7 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
    load() and save(state) this computer's sync state {rt, ledger, kept}; local() its items now (localItems), or null where they could
    not be read, held() those it left out (localItems' `held`), and pristine() its catalog files that are the shipped sample untouched;
    apply(patch, copies) puts the merge's patch in place and keeps each
-   copy for the person, answering the items it could not (unapplied); pubOf and canonBytes; now().
+   copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; pubOf and canonBytes; now().
    WHILE PAUSED nothing is lost: edits go on into the last store's mirror, which is this computer's outbox, and the channel, started
    again at the next look that is on, sends what waited and takes what came. A store the folder now names in place of the one this
    computer had (another computer's replace ended it) is adopted at that look, and this computer's whole place written into it, so
@@ -527,7 +531,7 @@ function createStoreSync(o) {
       const held = typeof o.held === "function" ? o.held() : [], pristine = typeof o.pristine === "function" ? o.pristine() : [];
       /* A fresh state (state.ownTake, set where it adopted a store with nothing synced) reads its own place, written under an earlier state. */
       const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;
-      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc });
+      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved });
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
       state = Object.assign({ rt: state.rt }, r.state);

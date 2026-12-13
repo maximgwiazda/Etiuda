@@ -333,6 +333,10 @@ const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f3", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
+  ["f8", "sync", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
+  ["f8", "main", swap("  if (next) deskSavedAt = savedAtNow(deskKeys || {}, next); /* plant:saved-at-write */\n", ""), "no save time recorded"],
+  ["f8", "main", swap("    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */\n", ""), "the save times not read back from desk.json at a start"],
+  ["f8", "main", swap("    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */\n", ""), "the save times not handed to the sync"],
 ];
 const only = process.argv.slice(2);
 const chosen = name => !only.length || only.indexOf(name.split(" ")[0]) >= 0;
