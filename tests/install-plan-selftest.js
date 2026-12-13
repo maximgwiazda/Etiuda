@@ -957,7 +957,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14b control: main's RMDir /r $INSTDIR put back reads red");
   ok(rmdirStray(T, NSH.replace(/!define ETIUDA_REMOVE_TREE\b/g, "!define ETIUDA_REMOVE_TREE_GONE")).length === 3,
     "14b control: the walk's define gone, the template's three RMDir /r of $APPDATA compile again and read red");
-  ok(rmdirStray(T, NSH.replace(/Push "\$APPDATA\\\$\{APP_FILENAME\}"\r?\n\s*Call un\.etiudaRemoveTree/, "RMDir /r \"$APPDATA\\${APP_FILENAME}\"")).length === 1,
+  /* WAS: the data step's Call un.etiudaRemoveTree. NOW: un.ClearDataFolder, which keeps the catalog files (installer-mends im15). */
+  ok(rmdirStray(T, NSH.replace(/Push "\$APPDATA\\\$\{APP_FILENAME\}"\r?\n\s*Call un\.ClearDataFolder/, "RMDir /r \"$APPDATA\\${APP_FILENAME}\"")).length === 1,
     "14b control: main's RMDir /r of the roaming folder put back in the data step reads red");
 
   /* 14c: the walk reads each entry's attributes before entering it, removes a link as itself, and is what removes. */
@@ -974,7 +975,11 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       && linkArm.includes("RMDir $R0") && linkArm.includes("Delete $R0") && linkArm.includes("Goto etiudaTreeDone") && !linkArm.some(l => /\/r\b|FindFirst/.test(l))
       && recurse.length === 1 && recurse[0] === "Call ${ETIUDA_REMOVE_TREE}" && b.slice(find).includes("RMDir $R0")
       && /Push \$INSTDIR\r?\n\s*Call un\.etiudaRemoveTree/.test(callers)
-      && (callers.match(/Push "\$APPDATA\\\$\{APP_\w+\}"\r?\n\s*Call un\.etiudaRemoveTree/g) || []).length === 3
+      /* WAS: the three data folders handed to the walk whole. NOW: to un.ClearDataFolder, whose every removal is the walk. */
+      && (callers.match(/Push "\$APPDATA\\\$\{APP_\w+\}"\r?\n\s*Call un\.ClearDataFolder/g) || []).length === 3
+      && (() => { const d = code((/Function un\.ClearDataFolder\r?\n([\s\S]*?)FunctionEnd/.exec(nsh) || [])[1] || "");
+        return d.filter(l => /^Call\b/.test(l)).length === 2 && d.filter(l => /^Call\b/.test(l)).every(l => l === "Call un.etiudaRemoveTree")
+          && !d.some(l => /\/r\b|^Delete\b/.test(l)); })()
       && /!define ETIUDA_REMOVE_TREE "un\.etiudaRemoveTree"/.test(nsh);
   };
   ok(walkHolds(NSH), "14c the walk refuses a drive root, reads an entry's attributes before anything else, removes a junction or"
