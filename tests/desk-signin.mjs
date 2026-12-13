@@ -6049,7 +6049,7 @@ CASES.stopInstant = async (s, swap) => {
 /* B-3a2b check 6 (shell side): tellSignin hides a visible picker with hidePicker(false) (focus not forced) when
    signinWorksNow() is false, leaves a hidden picker untouched, and does not touch a visible picker when working. */
 CASES.stopHidePickerShell = (s, swap) => {
-  let text = decl(MAIN, "function tellSignin(") + "\n" + decl(MAIN, "function hidePicker(");
+  let text = decl(MAIN, "function tellSignin(") + "\n" + decl(MAIN, "function hidePicker(") + "\n" + decl(MAIN, "function pickBubbleShut(");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in tellSignin once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -6068,7 +6068,7 @@ CASES.stopHidePickerShell = (s, swap) => {
       webContents: { send: (ch, v) => { sent.push([ch, v]); } },
     };
     const fn = new Function("theWindow", "signinView", "signinWorksNow", "pickWin", "pickTour", "pickTourGo", "askDesk",
-      text + "\ntellSignin();");
+      "let pickBubbleBase = null;\n" + text + "\ntellSignin();");
     fn(theWindow, () => ({ works }), () => works, pickWin, false, "", () => {});
     return { sent, pickCalls, visible: isVis };
   };
