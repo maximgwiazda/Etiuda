@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 52, PLANTS = 64; /* - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 54, PLANTS = 71; /* + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -339,7 +339,9 @@ CASES.seamShape = (pg = P) => {
     online: "boolean", orgLicence: "boolean", seatOn: "string", state: "string", stoppedAt: "number",
     studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string",
     /* Whether a freed seat ended with Sign out everywhere (deskDoorLines says the administrator's line); false in every other state. */
-    out: "boolean"
+    out: "boolean",
+    /* The refusal "trial-full": the licence bought after the person's trial has no seat for them (deskDoorLines says the designer's lines). */
+    trialFull: "boolean"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
@@ -547,6 +549,48 @@ CASES.askedDoor = (pg = P) => {
     if (!(tNone.includes(w.h2) && tNone.includes(bare) && tNoneList.includes(bare))) return false;
   }
   return true;
+};
+
+/* 5c. A trial's ended seat that the licence bought after it had no room for: the refusal "trial-full" is the wait's own state, and the door and
+   the panel say the designer's sentence instead of the request to join; the Account tile says it too; an unknown future refusal is read as before. */
+const TF_LINES = {
+  en: ["The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.",
+    "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer."],
+  pl: ["Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+    "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze."]
+};
+const TF_VIEW = Object.assign({}, VIEWS.waiting, { askLead: false, refused: "trial-full" });
+CASES.trialFullDoor = (pg = P) => {
+  const noTeam = { noTeam: true };
+  const state = pg.deskDoorState(pg.signinRead(TF_VIEW));
+  if (state.state !== "waiting" || state.trialFull !== true) return false;
+  const plain = pg.deskDoorState(pg.signinRead(VIEWS.waiting));
+  if (plain.trialFull !== false || pg.deskDoorState(pg.signinRead(Object.assign({}, TF_VIEW, { refused: "waiting" }))).trialFull !== false) return false;
+  for (const lang of ["en", "pl"]) {
+    const want = TF_LINES[lang].join(" ");
+    const lines = (storage.lsSet("eUiLang", lang), pg.deskDoorLines(state));
+    if (lines.join(" ") !== want) return false;
+    const door = textOf(doorHtml(pg, TF_VIEW, lang, noTeam));
+    if (!door.includes(want) || door.includes(W[lang].h2)) { return false; }
+    const working = Object.assign({}, TF_VIEW, { works: true, holding: undefined });
+    const panel = textOf(panelHtml(pg, working, lang, noTeam));
+    if (!panel.includes(TF_LINES[lang][0]) || !panel.includes(TF_LINES[lang][1])) return false;
+  }
+  storage.lsSet("eUiLang", "en");
+  /* A refusal this build does not know is told as any refusal of a renewal is: the same door as with none, the panel's generic line. */
+  const odd = Object.assign({}, VIEWS.waiting, { refused: "trial-future" });
+  return doorHtml(pg, odd, "en", noTeam) === doorHtml(pg, VIEWS.waiting, "en", noTeam)
+    && textOf(panelHtml(pg, odd, "en", noTeam)).includes("The sign-in service did not accept this account's sign-in.")
+    && !textOf(doorHtml(pg, odd, "en", noTeam)).includes(TF_LINES.en[0]) && !textOf(panelHtml(pg, odd, "en", noTeam)).includes(TF_LINES.en[0]);
+};
+CASES.trialFullAccount = (set = SET) => {
+  const tile = (v, lang) => textOf(acctHtml(set, v, lang));
+  for (const lang of ["en", "pl"]) {
+    const got = tile(TF_VIEW, lang);
+    if (!got.includes(TF_LINES[lang].join(" "))) return false;
+  }
+  const odd = tile(Object.assign({}, VIEWS.waiting, { refused: "trial-future" }), "en");
+  return !odd.includes(TF_LINES.en[0]) && tile(Object.assign({}, VIEWS.waiting, { refused: "waiting" }), "en").includes("Signed in. Access begins automatically when a seat on the licence is free.");
 };
 
 /* 6. State 3 ("trial-over-org") and State 3b ("trial-over"): row 3/3b's heading and line as the one line, Buy a licence filled and Check now
@@ -1011,6 +1055,8 @@ const RUN_LIST = [
   ["dd62", "noBuyDoor", "door (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence in its place where there is no seat, Buy as before where one is set"],
   ["dd63", "noBuyPanel", "panel (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence on the ended panel, Buy as before where one is set"],
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
+  ["dd78", "trialFullDoor", "door and panel (EN & PL): the refusal trial-full is the waiting state with the designer's sentence in place of the request to join, deskDoorState marks it, and a refusal this build does not know is told as before"],
+  ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
@@ -1249,6 +1295,27 @@ if (!PLANTS_OFF) {
   await plant("ddp43", SIGNIN_PATH,
     ["asked: signedIn && Array.isArray(o.asked) ? o.asked.filter(n=>typeof n===\"string\" && n && n.length<=120).slice(0,8) : [], /* plant:read-asked */", "asked: [],"],
     "askedDoor");
+  await plant("ddp70", SIGNIN_PATH,
+    ["trialFull:v.refused===\"trial-full\", /* plant:door-state-trial-full */", "trialFull:false,"],
+    "trialFullDoor");
+  await plant("ddp71", SIGNIN_PATH,
+    ["  if(ds.state===\"waiting\" && ds.trialFull) return signinTrialFullWords(); /* plant:door-lines-trial-full */\n", ""],
+    "trialFullDoor");
+  await plant("ddp72", SIGNIN_PATH,
+    ["    case \"trial-full\": /* plant:trial-full-say */\n      return signinTrialFullWords();\n", ""],
+    "trialFullDoor");
+  await plant("ddp73", SIGNIN_PATH,
+    ["return v.refused===\"waiting\" || v.refused===\"full\" || v.refused===\"trial-full\"; } /* plant:no-seat */", "return v.refused===\"waiting\" || v.refused===\"full\"; } /* plant:no-seat */"],
+    "trialFullDoor");
+  await plant("ddp74", SETTINGS_PATH,
+    ["  if(v.refused===\"trial-full\") return row(\"seat\",\"app\",label,join(signinSay(\"trial-full\", v)),\"\"); /* plant:gives-trial-full */\n", ""],
+    "trialFullAccount");
+  await plant("ddp75", SIGNIN_PATH,
+    ["  return [t(\"The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.\"),", "  return [t(\"The trial this account had a seat on has ended.\"),"],
+    "trialFullDoor");
+  await plant("ddp76", SIGNIN_PATH,
+    ["    t(\"The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.\")];", "    \"\"];"],
+    "trialFullDoor");
   plantText("ddp19", TEMPLATE_PATH,
     [".door-out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */", ".door-out{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */"],
     "css");

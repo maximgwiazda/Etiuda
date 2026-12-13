@@ -10283,6 +10283,8 @@ What is typed here stays in this browser.`;
     "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
     "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
+    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+    "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.": "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
     "This account's one trial covers both Etiuda and Etiuda Studio.": "Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.",
     "Own licence · paid until {ENDS}": "Własna licencja · opłacona do {ENDS}",
     "Own licence": "Własna licencja",
@@ -30935,7 +30937,7 @@ What is typed here stays in this browser.`;
       freedWhy: signedIn && o.freedWhy === "signed-out" ? "signed-out" : "",
       /* plant:read-freed-why */
       /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
-      left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => ({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at })) : [],
+      left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => Object.assign({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at }, x.why === "no-seat" ? { why: "no-seat" } : {})) : [],
       /* plant:read-left */
       holding: signedIn ? signinHoldingRead(o.holding) : null,
       /* The account's computers as the service counted them beside the seat, {held, of}; null where it named none, and Account says the rule. */
@@ -31271,6 +31273,8 @@ What is typed here stays in this browser.`;
         return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.")];
       case "replaced":
         return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
+      case "trial-full":
+        return signinTrialFullWords();
       case "waiting":
       case "full":
         return p && p.team && p.team.lead ? [named(t("{TEAM} has no free seat just now."), "{TEAM}", p.teamName), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."), "{LEAD}", p.team.lead)] : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
@@ -31310,7 +31314,13 @@ What is typed here stays in this browser.`;
     }
   }
   function signinNoSeat(v) {
-    return v.refused === "waiting" || v.refused === "full";
+    return v.refused === "waiting" || v.refused === "full" || v.refused === "trial-full";
+  }
+  function signinTrialFullWords() {
+    return [
+      t("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."),
+      t("The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.")
+    ];
   }
   var SIGNIN_REASON_SAID = ["stale", "no-role", "signin-notallowed", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notassigned", "signin-tenant", "signin-switch-unmade"];
   function signinTold(v) {
@@ -31387,6 +31397,8 @@ What is typed here stays in this browser.`;
       day,
       waitingOnLead,
       askedMany,
+      trialFull: v.refused === "trial-full",
+      /* plant:door-state-trial-full */
       orgLicence,
       online: v.online !== false,
       now: v.now || 0,
@@ -31419,6 +31431,7 @@ What is typed here stays in this browser.`;
       t("Etiuda starts with a sign-in."),
       t("Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.")
     ];
+    if (ds.state === "waiting" && ds.trialFull) return signinTrialFullWords();
     if (ds.state === "waiting" && ds.askedMany) return [
       t("The requests to join are waiting."),
       /* plant:door-asked-head */
@@ -32411,6 +32424,7 @@ What is typed here stays in this browser.`;
   }
   function signinLeftLines(v) {
     return v.left.map((x) => {
+      if (x.why === "no-seat") return signinTrialFullWords().join(" ");
       const l = x.team ? teamLeads().find((y) => y.team === x.team) : null, name = l ? teamNameOf(l) || teamDefaultName(l.lead) : "";
       return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."), "{TEAM}", name) : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
     });
@@ -42840,6 +42854,7 @@ What is typed here stays in this browser.`;
     const val = (x) => '<span class="sgn-val">' + esc(x) + "</span>", day = (at) => at ? doorDay(at, ds.now) : "", join = (pair) => pair.filter(Boolean).join(" ");
     const label2 = t("Etiuda on this computer");
     const managed = signinManaged(v) || v.licenceManaged;
+    if (v.refused === "trial-full") return row("seat", "app", label2, join(signinSay("trial-full", v)), "");
     if (signinNoSeat(v)) return row("seat", "app", label2, managed ? t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.") : t("Signed in. Access begins automatically when a seat on the licence is free."), "");
     if (ds.state === "ended") {
       const r = row("seat", "app", label2, join(deskDoorLines(ds)), "");

@@ -1861,6 +1861,8 @@ UI_STRINGS.pl={
   "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.":"To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
   "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.":"To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
   "Trial, day {N} of 14":"Okres próbny, dzień {N} z 14",
+  "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.":"Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+  "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":"Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
   "This account's one trial covers both Etiuda and Etiuda Studio.":"Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.",
   "Own licence · paid until {ENDS}":"Własna licencja · opłacona do {ENDS}",
   "Own licence":"Własna licencja",
