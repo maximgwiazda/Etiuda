@@ -6849,7 +6849,7 @@ let historyIndex = null, historyIndexDir = "", historySwept = "", historyScoped 
 function historyBase() { return path.join(app.getPath("userData"), "catalog-history"); }
 /* The history is each account's own: with an account seated it lives in catalog-history/<the store's account key>/, signed out in
    catalog-history itself. What sat there before the folders were made goes once to the account recorded as last (the store's own
-   state), or stays there where none is known, and no account sees it. */
+   state), else to the first account seated, as it was made before any account; what a signed-out desk writes after that stays loose. */
 function historyDir() {
   const base = historyBase();
   if (historyWhoBusy) return base;
@@ -6857,15 +6857,15 @@ function historyDir() {
   let who = "";
   try { who = storeWho(signinState().held); } catch { who = ""; } finally { historyWhoBusy = false; }
   if (!who) return base;
-  historyScope(base);
+  historyScope(base, who);
   return path.join(base, who);
 }
-function historyScope(base) {
+function historyScope(base, who) {
   if (historyScoped) return;
   const mark = path.join(base, "scoped.json");
   try {
     if (!fs.existsSync(mark)) {
-      const s = storeState(), owner = s.last || s.who || "";
+      const s = storeState(), owner = s.last || s.who || who;
       const loose = fs.existsSync(base) ? fs.readdirSync(base).filter(n => n === HISTORY_INDEX || /^[0-9a-f]{64}\.gz$/.test(n)) : [];
       if (owner && loose.length) {
         const to = path.join(base, owner);

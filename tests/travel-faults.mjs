@@ -8,7 +8,8 @@
  *   tf2c  THE CONTROL: before B, A's own history lists, opens and may put back the same version
  *   tf2r  A signed back in after B lists and opens A's own earlier versions
  *   tf2m  history kept before the per-account folders goes once to the account recorded as last, which lists it
- *   tf2n  with no account recorded as last it stays loose and no seated account lists it
+ *   tf2n  with no account recorded as last, the first account seated is given it
+ *   tf2o  what a signed-out desk keeps after that stays loose: the signed-out desk lists it, an account does not
  *   tf4   A back after B: A's own edit made while the relay was unreached stays A's, or the set-aside is said on screen
  *   tf4c  THE CONTROL: A signed out and back with nobody between keeps the same edit on the desk
  *   tf4s  THE CONTROL for the page: a sync line the shell hands is put on screen by the same function
@@ -34,7 +35,7 @@ nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { pol
 globalThis.WebSocket = undefined;
 globalThis.fetch = () => Promise.reject(new TypeError("fetch failed"));
 const MAIN = shellText(ROOT);
-const EXPECTED = 8;
+const EXPECTED = 9;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "travel-faults-"));
 
 let asserted = 0, failed = 0;
@@ -263,8 +264,8 @@ async function historyScene(src) {
   };
 }
 
-/* History kept before it was kept per account sat loose in catalog-history. A first start with an account recorded as last gives it to that
-   account; with none recorded it stays loose and no seated account sees it. */
+/* History kept before it was kept per account sat loose in catalog-history. A first start gives it once to the account recorded as last,
+   else to the first account seated, as it was made before any account. */
 const whoKey = sub => crypto.createHash("sha256").update("etiuda-store-who\nmicrosoft\n" + sub, "utf8").digest("hex").slice(0, 32);
 async function looseScene(src, known) {
   const a = await seatedA(src), ask = a.shell.ask;
@@ -291,6 +292,31 @@ async function looseScene(src, known) {
     indexOwn: fs.existsSync(path.join(own, "index.json")), blobsOwn: fs.existsSync(own) ? fs.readdirSync(own).filter(n => /\.gz$/.test(n)).length : 0, listed };
   stopAll(second.T);
   return got;
+}
+
+/* After the scoped move, a signed-out desk keeps a version of its own: it stays in catalog-history and an account does not take it. */
+async function signedOutScene(src) {
+  const a = await seatedA(src), { T, dir } = a, ask = a.shell.ask;
+  const save = async (name, word) => {
+    const text = catalogText(name, word);
+    process.env.ETIUDA_TEST_SAVE_AS = dir;
+    try { await ask("etiuda:choose-catalog-save", "Export", name + ".ec", "Etiuda catalog"); await ask("etiuda:write-catalog-save", text, null); }
+    finally { delete process.env.ETIUDA_TEST_SAVE_AS; }
+    return sha(text);
+  };
+  const own = await save("own-plan", "Kept by the account");
+  const ownBefore = ((await ask("etiuda:history-list")) || []).some(r => r.sha === own);
+  T.signinOutNow();
+  const loose = await save("loose-plan", "Kept signed out");
+  const base = path.join(a.shell.UD, "catalog-history");
+  const looseIndex = fs.existsSync(path.join(base, "index.json"));
+  const listedSignedOut = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
+  T.signinState().held = a.heldA;
+  a.world.file = a.aFile;
+  await lookNow(T);
+  const listedByAccount = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
+  stopAll(T);
+  return { ownBefore, looseIndex, listedSignedOut, listedByAccount };
 }
 
 /* ---- E4: A's own unsent edit, A back after B ---- */
@@ -365,8 +391,11 @@ try {
   check(mv.files > 0 && !mv.indexLoose && mv.blobsLoose === 0 && mv.indexOwn && mv.blobsOwn === mv.files - 1 && mv.listed === true,
     "tf2m history kept before the folders went once to the account recorded as last, and that account lists it (" + brief(mv).slice(0, 400) + ")");
   const nl = await safe(() => looseScene(MAIN, false));
-  check(nl.files > 0 && nl.indexLoose && nl.blobsLoose === nl.files - 1 && !nl.indexOwn && nl.listed === false,
-    "tf2n with no account recorded as last it stays where it was, and no seated account lists it (" + brief(nl).slice(0, 400) + ")");
+  check(nl.files > 0 && !nl.indexLoose && nl.blobsLoose === 0 && nl.indexOwn && nl.blobsOwn === nl.files - 1 && nl.listed === true,
+    "tf2n with no account recorded as last, the first account seated is given it, and lists it (" + brief(nl).slice(0, 400) + ")");
+  const lo = await safe(() => signedOutScene(MAIN));
+  check(lo.ownBefore === true && lo.looseIndex && lo.listedSignedOut === true && lo.listedByAccount === false,
+    "tf2o history kept signed out after the move stays loose: the signed-out desk lists it, the account does not (" + brief(lo).slice(0, 400) + ")");
 
   const same = await safe(() => returnScene(MAIN, false));
   const sg = same.got || {};
