@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
    none, the proxy keys are missing. Without it the shell's guard refuses the read and the policy reader says it could not read. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 26;
+const EXPECTED = 30;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -381,6 +381,110 @@ try {
         check(got === V2.V2_SIG_INVALID || got === V2.V2_SIG_UNKNOWN, "r16j rewriting plant:page-hex-case to lower case only reads the upper-case signature as not the lead's (FAIL r16i): " + got);
       }
     } finally { window.E_HOST.catalogLeads = leadsWas; }
+  }
+  /* pm1: the pin moves from lead A to lead B mid-session. The catalog in use was held valid under A; once B alone is trusted, the
+     held answer is settled again, and the check cached for that catalog under A does not restore "signed by the team leader". */
+  {
+    const leadsWas = window.E_HOST.catalogLeads;
+    const leadA = { keyId: KEY_ID, public: pubHex(pair.publicKey) }, leadB = { keyId: "trust-harness-next", public: pubHex(stranger.publicKey) };
+    /* The scene over a trust module and a catalog module, the tree's or a planted copy's: whether the held answer fell, and what was held. */
+    const pinMoves = async (T, C) => {
+      try {
+        const c = C.parseCatalogFile(JSON.stringify(signed));
+        window.E_HOST.catalogLeads = async () => [leadA];
+        await T.catalogTrust(c);
+        T.recordCatalogTrust(c);
+        const before = T.heldCatalogTrust() + (T.heldLed() ? " led" : "");
+        window.E_HOST.catalogLeads = async () => [leadB];
+        await T.settleHeldTrust(c, c);
+        const after = T.heldCatalogTrust() + (T.heldLed() ? " led" : "");
+        return { ok: before === V2.V2_SIG_VALID + " led" && T.heldCatalogTrust() !== V2.V2_SIG_VALID && !T.heldLed(), detail: "under A " + before + ", under B " + after };
+      } finally {
+        window.E_HOST.catalogLeads = leadsWas;
+        T.recordCatalogTrust({});
+      }
+    };
+    try {
+      const got = await pinMoves(TR, CAT);
+      check(got.ok, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B and the held answer is settled: " + got.detail);
+    } catch (e) {
+      check(false, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B: threw " + String(e && e.message || e));
+    }
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  SKIP  pm2 lifting plant:trust-leads-keyed (ETIUDA_PLANTS=off)"); }
+    else {
+      let got = { ok: true, detail: "plant line absent" };
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-catalog-trust-plant-"));
+      try {
+        fs.cpSync(path.join(ROOT, "src", "modules"), scratch, { recursive: true });
+        const at = path.join(scratch, "catalog-trust.js");
+        const lines = fs.readFileSync(at, "utf8").split("\n"), i = lines.findIndex(l => l.indexOf("plant:trust-leads-keyed") >= 0);
+        if (i >= 0) {
+          lines[i] = "  if(had) return had.wait;";
+          fs.writeFileSync(at, lines.join("\n"));
+          got = await pinMoves(await import(pathToFileURL(at).href), await import(pathToFileURL(path.join(scratch, "catalog.js")).href));
+        }
+      } catch (e) { got = { ok: true, detail: "threw " + String(e && e.message || e).slice(0, 120) }; }
+      finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+      check(!got.ok, "pm2 lifting plant:trust-leads-keyed restores the check cached under lead A (FAIL pm1): " + got.detail);
+    }
+  }
+  /* tl1: a desk admitted to two teams, the catalog in use verified under the second team's lead. The shield's tip names that lead,
+     or no one; never the first team's. */
+  {
+    const hostWas = window.E_HOST, docWas = globalThis.document;
+    const pubA = pubHex(pair.publicKey), pubB = pubHex(stranger.publicKey), leadB = { keyId: "trust-harness-next", public: pubB };
+    /* The scene over the modules in `dir`, the tree's or a planted copy's: what is held and the in-use row's shield tip. */
+    const twoTeams = async dir => {
+      const at = n => pathToFileURL(path.join(dir, n)).href;
+      const HK = await import(at("hooks.js")), CO = await import(at("catalog-offer.js")), TJ = await import(at("team-join.js"));
+      const T = await import(at("catalog-trust.js")), C = await import(at("catalog.js"));
+      const renderWas = HK.hooks.render;
+      HK.hooks.render = () => {};
+      globalThis.document = Object.assign({}, docWas, { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
+      window.E_HOST = { catalogLeads: async () => [leadB] };
+      try {
+        TJ.joinTook({ sealed: null, join: null, leads: [
+          { team: "t-" + "1".repeat(16), print: await T.keyPrintOf(pubA), admitted: true, lead: "Ada North", folder: "", removed: false, policy: false },
+          { team: "t-" + "2".repeat(16), print: await T.keyPrintOf(pubB), admitted: true, lead: "Bea South", folder: "", removed: false, policy: false }] });
+        const c = C.parseCatalogFile(JSON.stringify(sign(fixture, stranger.privateKey, leadB.keyId)));
+        await T.catalogTrust(c);
+        T.recordCatalogTrust(c);
+        /* The in-use row as the Library builds it: the held state and the print of the public it is held under. */
+        const html = CO.ecRowHtml({ name: "board.ec", file: "board.ec", loaded: true, team: true, trust: T.heldCatalogTrust(), print: T.heldCatalogPrint() });
+        const tip = (/data-tip="([^"]*)"/.exec(html) || [])[1] || "";
+        return { held: T.heldCatalogTrust(), tip: tip };
+      } finally {
+        HK.hooks.render = renderWas;
+        try { TJ.joinTook({ sealed: null, join: null, leads: [] }); } catch { /* the next leg starts from no leads either way */ }
+        window.E_HOST = hostWas;
+        globalThis.document = docWas;
+        T.recordCatalogTrust({});
+      }
+    };
+    try {
+      const got = await twoTeams(path.join(ROOT, "src", "modules"));
+      check(got.held === V2.V2_SIG_VALID && got.tip.indexOf("Ada North") < 0,
+        "tl1 on a desk admitted to two teams, the shield of a catalog verified under the second team's lead does not name the first team's lead: held " + got.held + ", tip " + JSON.stringify(got.tip));
+    } catch (e) {
+      check(false, "tl1 on a desk admitted to two teams, the shield names the lead whose key verified the catalog: threw " + String(e && e.message || e));
+    }
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  SKIP  tl2 lifting plant:lead-name-print (ETIUDA_PLANTS=off)"); }
+    else {
+      let got = "plant line absent";
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-catalog-trust-plant-"));
+      try {
+        fs.cpSync(path.join(ROOT, "src", "modules"), scratch, { recursive: true });
+        const at = path.join(scratch, "catalog-offer.js");
+        const lines = fs.readFileSync(at, "utf8").split("\n"), i = lines.findIndex(l => l.indexOf("plant:lead-name-print") >= 0);
+        if (i >= 0) {
+          lines[i] = "  const l=ls[0];";
+          fs.writeFileSync(at, lines.join("\n"));
+          got = (await twoTeams(scratch)).tip;
+        }
+      } catch (e) { got = "threw " + String(e && e.message || e).slice(0, 120); }
+      finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+      check(got.indexOf("Ada North") >= 0, "tl2 lifting plant:lead-name-print names the first team's lead whichever key verified (FAIL tl1): " + JSON.stringify(got));
+    }
   }
 
   /* RETIRED, the folder-held team's removal: st1a, "with this folder's team file gone, only its own lead verifies: the page does not call the other team's signature valid, and an unasked read hands that file back empty while this team's file is handed back", and st1b, "lifting plant:folder-publics-here lets the other team's lead read valid on the page (FAIL st1a)". They held the rule for a team held through a shared folder, which no build makes now, and whose row and notice are gone. */

@@ -21901,6 +21901,7 @@ What is typed here stays in this browser.`;
   var catalog_trust_exports = {};
   __export(catalog_trust_exports, {
     catalogTrust: () => catalogTrust,
+    heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
     heldLed: () => heldLed,
@@ -21924,6 +21925,17 @@ What is typed here stays in this browser.`;
   var LED_KEY = "CatalogLed";
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+  var trustLeadsSeen = "";
+  var heldPrintOf = { pub: "", print: "" };
+  function leadsMarkOf(leads) {
+    return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "")).join(",");
+  }
+  function leadsAsked() {
+    return eCatalogLeads().then((leads) => {
+      trustLeadsSeen = leadsMarkOf(leads);
+      return leads;
+    });
+  }
   function keyPrintOf(pubHex) {
     const subtle = globalThis.crypto && globalThis.crypto.subtle;
     if (!subtle || !/^[0-9a-f]{64}$/.test(String(pubHex || ""))) return Promise.resolve("");
@@ -21953,16 +21965,17 @@ What is typed here stays in this browser.`;
     const doc = catalogDocOf(c);
     if (!doc || !TRUST_OF) return Promise.resolve("");
     const had = TRUST_OF.get(c);
-    if (had) return had.wait;
+    if (had && (!had.done || had.leads === trustLeadsSeen)) return had.wait;
     let snap = null;
     try {
       snap = JSON.parse(JSON.stringify(doc));
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "", led: false };
-    entry.wait = (snap ? eCatalogLeads().then((leads) => {
+    const entry = { done: false, state: "", pub: "", print: "", led: false, leads: trustLeadsSeen };
+    entry.wait = (snap ? leadsAsked().then((leads) => {
       entry.led = leads.length > 0;
+      entry.leads = leadsMarkOf(leads);
       return deskSigState(snap, leads);
     }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
@@ -22015,6 +22028,7 @@ What is typed here stays in this browser.`;
     else nsDel(SIGNER_PUB_KEY);
     if (pub && e.led) nsSet(LED_KEY, "1");
     else nsDel(LED_KEY);
+    if (pub && e.print) heldPrintOf = { pub, print: e.print };
   }
   function recordCatalogTrust(c) {
     holdTrust(c, trustSettled(c));
@@ -22027,6 +22041,15 @@ What is typed here stays in this browser.`;
   }
   function heldLed() {
     return heldCatalogTrust() === V2_SIG_VALID && nsGet(LED_KEY) === "1";
+  }
+  function heldCatalogPrint() {
+    const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
+    if (!pub) return "";
+    if (heldPrintOf.pub === pub) return heldPrintOf.print;
+    keyPrintOf(pub).then((print) => {
+      if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
+    });
+    return "";
   }
   function signedAsHeld(c) {
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
@@ -22049,11 +22072,12 @@ What is typed here stays in this browser.`;
   }
   function settleHeldTrust(found, held) {
     let lowered = false;
-    return eCatalogLeads().then((leads) => {
+    return leadsAsked().then((leads) => {
       const pub = nsGet(SIGNER_PUB_KEY) || "";
       const led = heldCatalogTrust() === V2_SIG_VALID && !!pub && leads.some((l) => l.public === pub);
       if (led) nsSet(LED_KEY, "1");
       else nsDel(LED_KEY);
+      if (led) heldCatalogPrint();
       if (!leads.length || heldCatalogTrust() !== V2_SIG_VALID || led) return;
       const unconfirmed = () => {
         nsSet(TRUST_KEY, V2_SIG_UNKNOWN);
@@ -39343,12 +39367,13 @@ What is typed here stays in this browser.`;
   function ecInUseHtml() {
     return '<span class="ec-inuse">' + ICON_SUCCESS.replace('class="ic"', 'class="ic ec-tick"') + esc(t("In use")) + "</span>";
   }
-  function ecLeadName() {
-    const l = teamLeads().filter((x) => x.admitted && !x.removed)[0];
+  function ecLeadName(print) {
+    const ls = teamLeads().filter((x) => x.admitted && !x.removed);
+    const l = print ? ls.find((x) => x.print === print) : ls.length === 1 ? ls[0] : null;
     return l ? String(l.lead || "").trim() : "";
   }
-  function ecSigHtml(state, team) {
-    const mark = trustMarkHtml(state || "", !!team, ecLeadName());
+  function ecSigHtml(state, team, print) {
+    const mark = trustMarkHtml(state || "", !!team, ecLeadName(print));
     return '<span class="ec-sig' + (mark ? "" : " none") + '" data-trust="' + esc(state || "") + '">' + mark + "</span>";
   }
   function ecFileNameHtml(name, isFile) {
@@ -39356,7 +39381,7 @@ What is typed here stays in this browser.`;
     return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
   }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -39373,9 +39398,10 @@ What is typed here stays in this browser.`;
   function ecFileTrust(f) {
     const at = f.name + "|" + f.mtime + "|" + String(f.bytesSha || "");
     if (!ecTrustOf.has(at)) ecTrustOf.set(at, eReadCatalogFile(f.name).then((got) => {
-      if (!got) return { state: "" };
-      return whenTrusted(parseCatalogFile(got.text)).then((s) => ({ state: s }));
-    }).catch(() => ({ state: "" })));
+      if (!got) return { state: "", print: "" };
+      const c = parseCatalogFile(got.text);
+      return whenTrusted(c).then((s) => ({ state: s, print: trustPrint(c) }));
+    }).catch(() => ({ state: "", print: "" })));
     return ecTrustOf.get(at);
   }
   var ecKeyBub = null;
@@ -39551,6 +39577,7 @@ What is typed here stays in this browser.`;
           copy: copy2 ? '<small class="ec-copyline">' + copy2 + "</small>" : "",
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
+          print: on ? heldCatalogPrint() : "",
           extra: extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
@@ -39566,6 +39593,7 @@ What is typed here stays in this browser.`;
           cnt: loadedMeta("", true)[1],
           team: !!(share && share.team),
           trust: heldCatalogTrust(),
+          print: heldCatalogPrint(),
           extra: mineLine,
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
@@ -39649,7 +39677,7 @@ What is typed here stays in this browser.`;
         const row2 = Array.from(box.querySelectorAll(".ec-row")).find((x) => x.getAttribute("data-ec-file") === f.name);
         const sig = row2 && row2.querySelector(".ec-sig");
         if (!sig) return;
-        sig.insertAdjacentHTML("beforebegin", ecSigHtml(i === onAt ? heldCatalogTrust() : r.state, f.leadSigned === true));
+        sig.insertAdjacentHTML("beforebegin", ecSigHtml(i === onAt ? heldCatalogTrust() : r.state, f.leadSigned === true, i === onAt ? heldCatalogPrint() : r.print));
         sig.remove();
         wireEcKeys(row2);
       }));
