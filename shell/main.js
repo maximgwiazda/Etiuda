@@ -13191,15 +13191,37 @@ function storeSyncLocal() {
   if (!folderAnswers(dir)) return null;
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") return null; }
+  const found = [];
   for (const n of names) {
     if (!L.CATALOG_RE.test(n)) continue;
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
+      if (st.isFile()) found.push(n);
       if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = fs.readFileSync(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
     } catch { return null; }
   }
+  const away = storeSyncAway(dir, found);
+  if (!away) return null;
+  for (const n of away) held.push("f:" + n); /* plant:sync-folder-held */
   return L.localItems(deskKeys, files, held);
+}
+/* A catalog folder changed is never read as its catalogs removed: each catalog the earlier folder held, and the new one lacks, stays held
+   (userData\store\folder.json: the folder last read, its catalog names, and those held) until a file of its name is in the folder read.
+   Null where that record could not be kept, so nothing is merged without it. */
+const STORE_FOLDER_FILE = "folder.json";
+function storeSyncAway(dir, names) {
+  let was = null;
+  try { was = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { was = null; }
+  const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
+  const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
+  let away = ok ? was.away.filter(str) : [];
+  if (ok && path.resolve(was.folder) !== path.resolve(dir)) away = away.concat(was.names.filter(str)); /* plant:sync-folder-away */
+  const next = { folder: dir, names: names.slice().sort(), away: [...new Set(away)].sort() };
+  if (JSON.stringify(next) === JSON.stringify(was)) return next.away;
+  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_FOLDER_FILE), JSON.stringify(next)); }
+  catch (e) { console.error("etiuda: the store's sync could not keep its catalog folder - " + e.message); return null; }
+  return next.away;
 }
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
