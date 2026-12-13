@@ -10535,7 +10535,7 @@ function signinBuyOf(j) {
 }
 /* WHERE THE PERSON'S SEAT LEFT ANOTHER OWNER'S TEAM FOR A LICENCE OF THEIR OWN: "left" beside a certified answer, newest first, at most
    SIGNIN_LEFT_MAX, each the licence's reference, the team its admission named or null, why and when. An entry of any other shape is none. */
-const SIGNIN_LEFT_MAX = 5, SIGNIN_LEFT_WHY = ["own-licence"];
+const SIGNIN_LEFT_MAX = 5, SIGNIN_LEFT_WHY = ["own-licence", "no-seat"];
 function signinLeftOf(v) {
   if (!Array.isArray(v)) return null;
   const out = [];
@@ -10580,7 +10580,7 @@ function signinAnswerBody(res, deskKey, packed) {
     const storeOffer = j.storeOffer === true; /* plant:offer-read */
     const words = Object.assign(signinWordsOf(signinHoldingOf(j.seat), signinTrialsOf(j.trials)), signinAskedWords(signinAskedOf(j.asked)), signinInvitedWords(signinInvitedOf(j.invited))); /* plant:words-read */
     Object.assign(words, signinBuyOf(j)); /* plant:buy-read */
-    if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === "waiting", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */
+    if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === "waiting" || j.reason === "trial-full", trialFull: j.reason === "trial-full", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */
     if (signinCertOk(j.certificate, deskKey) && j.certificate.code === j.code) {
       const doors = signinDoorsOk(j.doors, packed), signed = signinDoorsSigned(doors, j.doorsSig, j.certificate); /* plant:door-signed-read */
       const computers = signinComputersOf(j.computers); /* plant:computers-answer */
@@ -10767,7 +10767,7 @@ function signinViewOf(kept, o) {
   if (signedIn && held && held.freed > 0 && held.freedWhy === "signed-out") view.freedWhy = "signed-out"; /* plant:view-freed-why */
   /* The teams the person's seat left for their own licence and not yet dismissed: the team and when, never the licence; only where any. */
   const left = signedIn && held && held.left ? held.left.filter(x => (held.leftSeen || []).indexOf(x.at) < 0) : []; /* plant:view-left */
-  if (left.length) view.left = left.map(x => ({ team: x.team || "", at: x.at }));
+  if (left.length) view.left = left.map(x => Object.assign({ team: x.team || "", at: x.at }, x.why === "no-seat" ? { why: "no-seat" } : {})); /* plant:view-left-why */
   /* The sign out owed was refused for this computer's clock: only where it was, as `asked`. */
   if (!signedIn && o.outOwed === true && o.outStale === true) view.outStale = true;
   /* Only where machine policy sets any of its six values, so an unmanaged desk's view is the same object as before. */
@@ -10798,7 +10798,7 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     const keep = !ans.cert && !!held && !!held.cert; /* plant:keep-none */
     const ended = ans.cert ? 0 : !keep ? 0 : held.ended > 0 ? held.ended : Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now; /* plant:ended-first */
     const out = Object.assign({}, held, { code: ans.code, cert: ans.cert || (keep ? held.cert : null), doors: ans.cert ? (ans.doors || []) : [], doorsSig: ans.cert ? String(ans.doorsSig || "") : "", at: now, checked: now, reached: true,
-      said: ans.waiting === true ? "waiting" : "", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || "" : "",
+      said: ans.waiting === true ? (ans.trialFull === true ? "trial-full" : "waiting") : "", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || "" : "",
       storeOffer: ans.storeOffer === true }); /* plant:wait-settle */
     delete out.ended; delete out.holding; delete out.trials; delete out.asked; delete out.invited; delete out.joinWait; delete out.buy;
     delete out.computers;

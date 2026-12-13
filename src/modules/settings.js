@@ -362,6 +362,7 @@ function accountGivesTile(v, ds){
   const val=x=>'<span class="sgn-val">'+esc(x)+'</span>', day=at=>at ? doorDay(at, ds.now) : "", join=pair=>pair.filter(Boolean).join(" ");
   const label=t("Etiuda on this computer");
   const managed=signinManaged(v) || v.licenceManaged;
+  if(v.refused==="trial-full") return row("seat","app",label,join(signinSay("trial-full", v)),""); /* plant:gives-trial-full */
   if(signinNoSeat(v)) return row("seat","app",label,managed
     ? t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.")
     : t("Signed in. Access begins automatically when a seat on the licence is free."),"");

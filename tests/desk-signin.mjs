@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 409; /* 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 418; /* 409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 248 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 252 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -517,6 +517,19 @@ CASES.leftWords = (s, swap) => {
     && same(h4.left, h3.left) && h5.left === undefined && h5.leftSeen === undefined && view(h5) === ""
     && !("licence" in s.signinViewOf(h1, viewFacts({})).left[0])
     && !!mine && mine.sub === "sealed:s-1" && same(mine.leftSeen, [8]) && view(mine) === "7" && !!theirs && theirs.leftSeen === undefined && view(theirs) === "8,7";
+};
+/* A trial's person the paid licence had no seat for, beside a certified answer: its entry's why "no-seat" is read with the others', the page is told it
+   as a why and the own-licence entries stay as they were, and a why this desk does not know is no entry. */
+CASES.leftNoSeat = s => {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ref = "a".repeat(32), team = "t-" + "b".repeat(16);
+  const E = (at, o) => Object.assign({ licence: ref, team: null, why: "no-seat", at }, o);
+  const read = left => s.signinAnswer(strayAnswer({ ok: true, certificate: cert(), code: CODE, doors: [], left }), DESK_KEY, true);
+  const got = read([E(5), E(4, { why: "own-licence", team }), E(3, { why: "no-seats" }), E(2, { team })]);
+  const h = s.signinSettle(heldOf({}), got, NOW), v = s.signinViewOf(h, viewFacts({})).left;
+  const seen = s.signinLeftSeen(h, [5]);
+  return same(got.left.map(x => x.why + x.at), ["no-seat5", "own-licence4", "no-seat2"])
+    && same(v, [{ team: "", at: 5, why: "no-seat" }, { team, at: 4 }, { team, at: 2, why: "no-seat" }])
+    && same(s.signinViewOf(seen, viewFacts({})).left.map(x => x.at), [4, 2]) && !("licence" in v[0]);
 };
 CASES.buyWords = s => {
   const stray = o => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [] }, o)), DESK_KEY, true);
@@ -2560,6 +2573,31 @@ CASES.waitRenew = async s => {
     && seated.said === "renewed" && seated.held.said === "" && !!seated.held.cert && seated.held.cert.issued === NOW + 5
     && full.said === "full" && full.held.said === "full" && full.held.refresh === "sealed:rt-2" && full.held.ask === false;
 };
+/* A trial's person the licence bought after it had no seat for: the 200 answer with no certificate and the reason "trial-full" is the wait
+   said as its own, kept as the said reason with the token and nobody asked, and ended by the certificate that follows; the reason it replaces
+   and a reason this desk does not know read as before. These answers are the service's of Studio's branch, not yet in tests/signin-answers.json. */
+CASES.trialFullRead = s => {
+  const a = (o, st) => s.signinAnswer(strayAnswer(o, st), DESK_KEY);
+  const tf = a({ ok: true, certificate: null, code: CODE, reason: "trial-full" }), wait = a({ ok: true, certificate: null, code: CODE, reason: "waiting"});
+  const future = a({ ok: true, certificate: null, code: CODE, reason: "trial-elsewhere" }), none = a({ ok: true, certificate: null, code: CODE });
+  const base = { provider: "microsoft", refresh: "sealed:rt", sub: "sealed:s", seed: SEED, code: "", cert: null, at: 0, checked: NOW, reached: true, said: "", ask: false, doors: [] };
+  const held = s.signinSettle(base, tf, NOW), waited = s.signinSettle(base, wait, NOW), seated = s.signinSettle(held, { ok: true, code: CODE, cert: cert({ issued: NOW + 1 }), doors: [] }, NOW + 1);
+  const view = s.signinViewOf(heldOf({ cert: null, said: "trial-full" }), viewFacts({}));
+  return tf.ok === true && tf.cert === null && tf.code === CODE && tf.waiting === true && tf.trialFull === true
+    && wait.waiting === true && wait.trialFull !== true && future.waiting !== true && future.trialFull !== true && none.waiting !== true
+    && held.said === "trial-full" && held.cert === null && held.refresh === "sealed:rt" && held.ask === false && held.reached === true
+    && waited.said === "waiting" && s.signinSettle(base, future, NOW).said === "" && seated.said === "" && seated.cert.issued === NOW + 1
+    && view.refused === "trial-full";
+};
+/* The quiet renewal while the licence has no seat for the trial's person: told again with its token renewed and nobody asked, and it seats the desk once a seat frees. */
+CASES.trialFullRenew = async s => {
+  const tok = () => answer({ id_token: jwt(msClaims(undefined)), refresh_token: "rt-2" });
+  const again = await s.signinRenewHeld(renewIo(tok(), strayAnswer({ ok: true, certificate: null, code: CODE, reason: "trial-full" })), MS, DESK_KEY, heldOf({ cert: null, said: "waiting" }), () => NOW);
+  const next = cert({ issued: NOW + 5, until: NOW + 5 + 30 * 86400000 });
+  const seated = await s.signinRenewHeld(renewIo(tok(), answer({ ok: true, certificate: next, code: CODE, doors: [] })), MS, DESK_KEY, again.held, () => NOW + 5);
+  return again.held.said === "trial-full" && again.held.cert === null && again.held.refresh === "sealed:rt-2" && again.held.ask === false && again.held.reached === true
+    && seated.said === "renewed" && seated.held.said === "" && !!seated.held.cert && seated.held.cert.issued === NOW + 5;
+};
 /* The page imported again with one line put in another form in memory, for a plant on the page's half. */
 async function pageWith(swap) {
   const dir = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
@@ -2591,6 +2629,31 @@ CASES.waitPage = async (s, page) => {
     /* Account's first tile says the wait in the copywriter's Account words (was: WAIT_EN's two sentences, as the door's moment says them) */
     && (page ? true : acct.indexOf("Signed in. Access begins automatically when a seat on the licence is free.") >= 0 && acct.indexOf("No Etiuda licence has a seat") < 0)
     && !/has no free seat\."|can free a seat or add one/.test(L + PAGE + SETTINGS);
+};
+
+/* The door's moment, Account's sentence and the left bubble for a trial's person the licence bought after it had no seat for, in the designer's words, English and Polish; a refusal this desk does not
+   know is told as before. */
+const TF_EN = ["The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.",
+  "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer."];
+const TF_PL = ["Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+  "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze."];
+CASES.trialFullPage = async (s, page) => {
+  const pg = page || P;
+  if (!pg) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const v = o => pg.signinRead(Object.assign({ offered: ["microsoft"], signedIn: "microsoft", code: CODE }, o));
+  const same = (a, b) => Array.isArray(a) && a.length === 2 && a[0] === b[0] && a[1] === b[1];
+  const door = pg.signinDoor(v({ seat: "none", refused: "trial-full" })), say = pg.signinSay("trial-full", v({ seat: "none", refused: "trial-full" }));
+  const odd = pg.signinSay("trial-future", v({ refused: "trial-future" })), none = pg.signinSay("nonsense", v({}));
+  const left = [{ at: 5, team: "", why: "no-seat" }, { at: 4, team: "" }], lines = () => pg.signinLeftLines(v({ left }));
+  const en = lines();
+  let pl = null, plSay = null;
+  storage.lsSet("eUiLang", "pl");
+  try { pl = lines(); plSay = pg.signinSay("trial-full", v({ refused: "trial-full" })); }
+  finally { storage.lsSet("eUiLang", "en"); }
+  return door.moment === "noseat" && same(door.say, TF_EN) && door.acts[0].act === "check" && same(say, TF_EN) && same(plSay, TF_PL)
+    && en.length === 2 && en[0] === TF_EN.join(" ") && en[1].indexOf("now works on its own licence and has left the team it was on") >= 0 && pl.length === 2 && pl[0] === TF_PL.join(" ")
+    && same(odd, none) && !pg.signinNoSeat(v({ refused: "trial-future" })) && pg.signinNoSeat(v({ refused: "trial-full" }));
 };
 
 /* ---- a refusal is said where the person looks (ds19): what the service refuses at a renewal or Check now, and a sign-in pressed
@@ -6450,6 +6513,10 @@ const LEGS = [
   ["ds21m", "cancelUnsent", "Cancel at a door, and Sign out at a door, take the request back through the relay only where one went up or its reply was lost; where none did the join goes at once and what it changed is put back"],
   ["ds21k", "outOwedView", "the page is told a sign out is owed only while nobody is signed in and none is out"],
   ["ds21l", "outOwedPage", "the page keeps an owed sign out only while signed out, and Account says so under Not signed in in the copywriter's words, Polish too, and nothing otherwise"],
+  ["dstf1", "trialFullRead", "the service's 200 answer with no certificate and the reason \"trial-full\" is read as the wait it replaces and kept as its own said reason, the refresh token kept and nobody asked; waiting, a reason this desk does not know and none read as before; the certificate after it ends the wait"],
+  ["dstf2", "trialFullRenew", "the quiet renewal while the licence has no seat for the trial's person waits again as trial-full with its token renewed, and seats the desk once a seat frees"],
+  ["dstf3", "trialFullPage", "the door's moment, the sentence by the same key and the left bubble say the designer's words for trial-full, English and Polish, Check now first; a refusal this desk does not know is told as before and is no wait"],
+  ["dstf4", "leftNoSeat", "a left entry with why no-seat is read beside a certified answer with the own-licence ones, the page told its why; a why this desk does not know is no entry"],
   ["ds18c", "waitPage", "the door and Account tell the wait in the copywriter's words, the licence form and the team form, English and Polish, Check now first; an older service's \"full\" the same; no licence its own moment; today's words gone"],
   ["ds19a", "toldRenewal", "a renewal or Check now the service refuses is said in the door and Account in the copywriter's words: \"desks\" with Check now, \"token\" or any other kept reason settled by signing in again, the providers under it; Polish too"],
   ["ds19b", "toldPressed", "a sign-in pressed while signed in that fails says the desk stays signed in, then the reason's own heading where it has one, with Try again or Use another account; a cancel or a sign-in done says nothing; the door and Account, Polish too"],
@@ -7133,9 +7200,9 @@ if (!PLANTS_OFF) {
   await plantWire("dtp5", ["trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null, /* plant:trace-wired */", "trace: line => console.error(line),"], "traceDefault");
   await plantWire("dtp6", ["if (!io || typeof io.trace !== \"function\") return; /* plant:trace-off */",
     "if (!io || typeof io.trace !== \"function\") { console.error(signinTraceLine(provider, step, shown, said, hide)); return; }"], "traceDefault");
-  await plant("dsp79", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
+  await plant("dsp79", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
     "if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], askLead, storeOffer }, signinManagedOf(j), words);"], "waitRead");
-  await plant("dsp80", ["said: ans.waiting === true ? \"waiting\" : \"\", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || \"\" : \"\",",
+  await plant("dsp80", ["said: ans.waiting === true ? (ans.trialFull === true ? \"trial-full\" : \"waiting\") : \"\", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || \"\" : \"\",",
     "said: \"\", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || \"\" : \"\","], "waitRead");
   await plant("dsp80b", ["askLead: h.askLead === true, /* plant:file-ask-lead */", "askLead: false,"], "askLeadFile");
   await plant("dsa2", ["signinAskedWords(signinAskedOf(j.asked)), signinInvitedWords(", "signinInvitedWords("], "askedHeld");
@@ -7146,7 +7213,7 @@ if (!PLANTS_OFF) {
   await plant("dsa7", ["!n || n.length > SIGNIN_LEAD_MAX || ", "!n || "], "askedHeld");
   await plant("dsa8", ["\\u007f-\\u009f<>\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/.test(n)", "\\u007f-\\u009f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/.test(n)"], "askedHeld");
   await plant("dsa9", ["if (out.length >= SIGNIN_ASKED_MAX) break;", ""], "askedHeld");
-  await plant("dsa1", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
+  await plant("dsa1", ["if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */",
     "if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === \"waiting\", askLead, storeOffer, asked: j.asked }, signinManagedOf(j), words);"], "askedHeld");
   await plantWire("dsp93", ["  if (Object.keys(teamPins).some(teamPinStands)) return []; /* plant:door-pin-stands */\n", ""], "doorPins");
   await plantWire("dsp94", ["    if (inviteDoor({ lead: { public: d.lead } })) return null; /* plant:door-policy */\n", ""], "doorPolicy");
@@ -7228,7 +7295,7 @@ if (!PLANTS_OFF) {
     check(red2, "dsp5k10 plant the owed sign-out's clock line dropped turns clockStale's Account red");
   }
   await plantPage("dsp5k5", ["  if(r===\"stale\") return {kind:\"renewal\"", "  if(false) return {kind:\"renewal\""], "clockStale");
-  await plantPage("dsp81", ["function signinNoSeat(v){ return v.refused===\"waiting\" || v.refused===\"full\"; } /* plant:no-seat */",
+  await plantPage("dsp81", ["function signinNoSeat(v){ return v.refused===\"waiting\" || v.refused===\"full\" || v.refused===\"trial-full\"; } /* plant:no-seat */",
     "function signinNoSeat(v){ return v.refused===\"full\"; }"], "waitPage");
   await plantPage("dsp99i", ["outOwed: !signedIn && o.outOwed===true,", "outOwed: o.outOwed===true,"], "outOwedPage");
   await plantPage("dsp82", ["case \"waiting\": case \"full\": /* plant:wait-say */", "case \"full\":"], "waitPage");
@@ -7511,6 +7578,16 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep19", ["    freedWhy: signedIn && o.freedWhy===\"signed-out\" ? \"signed-out\" : \"\", /* plant:read-freed-why */", "    freedWhy: \"\","], "signedOutDoor");
   await plantPage("dsfep20", [" out:state===\"freed\" && v.freedWhy===\"signed-out\"}; /* plant:door-state-out */", "};"], "signedOutDoor");
   await plantPage("dsfep21", ["  if(ds.state===\"freed\" && ds.out) return [", "  if(false) return ["], "signedOutDoor");
+  /* A trial's person the licence bought after it had no seat for (dstf1 to dstf4): each line that carries the refusal or the left entry, planted alone. */
+  await plant("dstfp1", ["waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead,", "waiting: j.reason === \"waiting\", trialFull: j.reason === \"trial-full\", askLead,"], "trialFullRead");
+  await plant("dstfp2", ["trialFull: j.reason === \"trial-full\", askLead,", "trialFull: false, askLead,"], "trialFullRead");
+  await plant("dstfp3", ["said: ans.waiting === true ? (ans.trialFull === true ? \"trial-full\" : \"waiting\") : \"\", ask: false,", "said: ans.waiting === true ? \"waiting\" : \"\", ask: false,"], "trialFullRenew");
+  await plant("dstfp4", ["SIGNIN_LEFT_WHY = [\"own-licence\", \"no-seat\"];", "SIGNIN_LEFT_WHY = [\"own-licence\"];"], "leftNoSeat");
+  await plant("dstfp5", ["Object.assign({ team: x.team || \"\", at: x.at }, x.why === \"no-seat\" ? { why: \"no-seat\" } : {})); /* plant:view-left-why */", "({ team: x.team || \"\", at: x.at })); /* plant:view-left-why */"], "leftNoSeat");
+  await plantPage("dstfp6", ["    case \"trial-full\": /* plant:trial-full-say */\n      return signinTrialFullWords();\n", ""], "trialFullPage");
+  await plantPage("dstfp7", ["    if(x.why===\"no-seat\") return signinTrialFullWords().join(\" \"); /* plant:left-no-seat-say */\n", ""], "trialFullPage");
+  await plantPage("dstfp8", [", x.why===\"no-seat\" ? {why:\"no-seat\"} : {})) : [], /* plant:read-left */", ")) : [], /* plant:read-left */"], "trialFullPage");
+  await plantPage("dstfp9", ["v.refused===\"full\" || v.refused===\"trial-full\"; } /* plant:no-seat */", "v.refused===\"full\"; } /* plant:no-seat */"], "trialFullPage");
   const gated = MAIN.replace("function writeBranch(stem, text) {\n", "function writeBranch(stem, text) {\n  if (!signinView().signedIn) return { ok: false };\n");
   check(gated !== MAIN && outsideNames(gated).slice().sort().join() !== expectOutside.slice().sort().join(),
     "dsp14 plant a sign-in gate on the desk file's write turns ds5a red");
