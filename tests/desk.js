@@ -54,6 +54,7 @@ const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
 const { shellText, shellWrite, fileOf } = require("./shell-code.cjs");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* IN THE MERGE GATES SINCE BOARD 820 (2026-09-29), so it keeps the house's two rules for a run that
@@ -211,7 +212,8 @@ function deskOnDisk(file) {
   return JSON.parse(fs.readFileSync(file || DESK, "utf8"));
 }
 
-async function startShell(appDir, ud) {
+/* `seat`, where given, is a seat lab of tests/seat-shell.mjs: its lab file rides in the launch's environment and it hears the shell. */
+async function startShell(appDir, ud, seat) {
   /* OFF SCREEN, board item 385: nothing in this file measures the window, so no launch of it has
      any business taking the screen. E.offscreenEnv() is the one place the flag is set.
 
@@ -223,10 +225,10 @@ async function startShell(appDir, ud) {
      to be remembered at one call site is the shape of the fault board 467 is about. */
   child = E.shellLaunch("tests/desk.js", electronExe(),
     [appDir || APP, "--remote-debugging-port=" + PORT, "--user-data-dir=" + (ud || UD)],
-    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: LABDOCS }) });
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(Object.assign({ ETIUDA_TEST_DOCUMENTS: LABDOCS }, seat ? seat.env : {})) });
   const said = [];
-  child.stdout.on("data", d => said.push(String(d).trim()));
-  child.stderr.on("data", d => said.push(String(d).trim()));
+  child.stdout.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
   const b = await E.connectShell({ port: PORT, child, said });
   const p = (await b.pages())[0];
   lowered("the window", child.pid);
@@ -372,10 +374,12 @@ async function quitCleanly(s) {
   await sleep(1500);
   return alone;
 }
-async function startOn(appDir, ud) {
+async function startOn(appDir, ud, seat) {
   E.pinCatalogFolder(ud, path.join(APP, "catalogs"));
-  return startShell(appDir, ud);
+  return startShell(appDir, ud, seat);
 }
+/* Run E's two seat labs, one sign-in each, closed in the finally. */
+const seats = [];
 
 (async () => {
   migrationTests();
@@ -558,10 +562,18 @@ async function startOn(appDir, ud) {
      Chromium wrote the tabs into Session Storage in the data folder, and a delete there only adds a
      tombstone, so the bytes stayed until a later write reached them. THE CONTROL is a copy of the app
      with the shell's two changes cut out, and it must show the plants where the shipped app shows none:
-     a scan that finds nothing in both proves nothing about the scan. */
+     a scan that finds nothing in both proves nothing about the scan.
+     BOTH ARE SEATED, each on its first launch: an unseated desk's first sign-in door swallows the keys typed into the tabs. So both
+     run on copies of the shell with the browser call stubbed (tests/seat-shell.mjs), and the seat labs live outside the folders scanned. */
   const VERB = "  session: (op, key, value) =>", VERB_OFF = "  sessionOff: (op, key, value) =>";
   const DROP = "dropSessionStorage(); hardenSession();";
+  const TABS_APP = buildApp(path.join(APP, "tabs-app"));
   const TABS_CONTROL = buildApp(path.join(APP, "control-tabs"));
+  for (const d of [TABS_APP, TABS_CONTROL])
+    if (stubShellBrowser(d) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
+  const seatE = await openShellSeat({ dir: path.join(APP, "signin-lab-tabs") });
+  const seatC = await openShellSeat({ dir: path.join(APP, "signin-lab-control") });
+  seats.push(seatE, seatC);
   const cPre = path.join(TABS_CONTROL, "shell", "preload.js"), cMain = path.join(TABS_CONTROL, "shell", "main.js");
   const cPreSrc = fs.readFileSync(cPre, "utf8"), cMainSrc = shellText(cMain);
   const verbCuts = cPreSrc.split(VERB).length - 1, dropCuts = cMainSrc.split(DROP).length - 1;
@@ -584,7 +596,8 @@ async function startOn(appDir, ud) {
 
   const TUD = path.join(APP, "ud-tabs");
   fs.mkdirSync(TUD, { recursive: true });
-  s = await startOn(APP, TUD);
+  s = await startOn(TABS_APP, TUD, seatE);
+  await seatE.seat(s.p);
   await typeTwoTabs(s.p);
   const held = await tabsHeld(s.p);
   const tabId = held && held.tabs && held.tabs[0] && held.tabs[0].id;
@@ -608,13 +621,16 @@ async function startOn(appDir, ud) {
   check(!afterQuit.hits.length && !afterQuit.unread.length,
     "AFTER THE DESK QUITS no file under its data folder holds a tab's name, search or id: " + said_(afterQuit));
 
-  s = await startOn(APP, TUD);
+  s = await startOn(TABS_APP, TUD, seatE);
   const relaunched = await s.p.evaluate(() => ({ pax: document.querySelector("#pax").value,
     intent: document.querySelector("#intent").value, tabs: document.querySelectorAll("#tabsBar .tab").length }));
   check(relaunched.pax === "" && relaunched.intent === "" && relaunched.tabs === 1,
     "a relaunch opens one empty tab, as it did when the tabs were written to the profile: " + relaunched.tabs
     + " tab(s), name " + JSON.stringify(relaunched.pax) + ", search " + JSON.stringify(relaunched.intent));
   await typeTwoTabs(s.p);
+  const typedBeforeCrash = await tabsHeld(s.p);
+  check(!!typedBeforeCrash && typedBeforeCrash.tabs.length === 2,
+    "the two tabs are typed before the crash, so finding nothing after it means something: " + (typedBeforeCrash ? typedBeforeCrash.tabs.length : "none"));
   E.killTree(child.pid);
   await sleep(2000);
   stopShell(s.b);
@@ -628,7 +644,7 @@ async function startOn(appDir, ud) {
   const staleDir = path.join(TUD, "Session Storage");
   fs.mkdirSync(staleDir, { recursive: true });
   fs.writeFileSync(path.join(staleDir, "stale-residue.log"), Buffer.from(STALE_PLANT, "utf16le"));
-  s = await startOn(APP, TUD);
+  s = await startOn(TABS_APP, TUD, seatE);
   const staleRun = scanFolder(TUD, [["stale plant", STALE_PLANT]]);
   check(!staleRun.hits.length && !staleRun.unread.length,
     "AFTER THE NEXT LAUNCH what an earlier build left in Session Storage is gone, and this launch wrote none: "
@@ -640,7 +656,8 @@ async function startOn(appDir, ud) {
   const CUD = path.join(TABS_CONTROL, "userdata");
   fs.mkdirSync(path.join(CUD, "Session Storage"), { recursive: true });
   fs.writeFileSync(path.join(CUD, "Session Storage", "stale-residue.log"), Buffer.from(STALE_PLANT, "utf16le"));
-  s = await startOn(TABS_CONTROL, CUD);
+  s = await startOn(TABS_CONTROL, CUD, seatC);
+  await seatC.seat(s.p);
   await typeTwoTabs(s.p);
   const cHeld = await tabsHeld(s.p);
   const cId = cHeld && cHeld.tabs && cHeld.tabs[0] && cHeld.tabs[0].id;
@@ -716,6 +733,7 @@ async function startOn(appDir, ud) {
   fails++;
 }).finally(() => {
   stopShell();
+  seats.forEach(x => x.close());
   /* The lab holds a Chromium profile, and Windows keeps a handle on one for a moment after the
      process that held it is gone. E.removeLab retries and then says whether the folder is
      actually gone, and that answer is a CHECK: a swallowed catch here is how one of these came

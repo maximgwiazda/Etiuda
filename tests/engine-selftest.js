@@ -1774,7 +1774,7 @@ Module.prototype._compile = function (content, filename) {
     "seat-lab.mjs": "the shared sign-in lab helper required by relay-channel, pick and desk-ipc, not a gate",
     "seat-page.js": "the shared browser-boot seating helper required by page-booting browser legs, not a gate",
     "catalog-host.js": "the shared stand-in for the host's catalog dialogs required by the legs that drive Load and Export on a page with no shell, not a gate",
-    "seat-shell.mjs": "the shared real-shell seating helper (a loopback sign-in lab service) required by tests/links.js, not a gate",
+    "seat-shell.mjs": "the shared real-shell seating helper (a loopback sign-in lab service) required by the window legs that need a working desk, not a gate",
   };
   const CHAIN_SCRIPTS = ["test", "split-guard", "nightly"];
   function reachOf(scripts, releaseSrc, nightlyLegs) {

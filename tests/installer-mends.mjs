@@ -13,6 +13,7 @@
  *          cleared by list before the swap, and nothing else removes the copy aside whole but a plain uninstall
  *       e  a folder that holds anything and is no copy of this program is refused before anything is written, with one
  *          sentence (a placeholder for the copywriter) and exit 2
+ *       f  a copy installed before the list: a .dll, .exe or .pak beside the program is the program's, anything else the person's
  *   im4 AN ALL-USERS INSTALL STARTED ELEVATED leaves the per-user copy to its own uninstaller, run as that account at its next
  *       sign-in (HKCU RunOnce) with that account's ordinary rights only, silent and keeping data; nothing of that account's runs here
  *       a  the scheduled line, with /currentuser, the finish sentence (a placeholder), and nothing run by the elevated install
@@ -47,6 +48,15 @@
  *       i  the small readings: the programs an event names, the watcher's clock, the log's bytes, the temp folder
  *       j  the watcher reads the stub's pid file only once it is whole
  *       k  from the Finish page on, any box of the phase's own processes fails the phase, one box enough, its text quoted
+ *       l  a task run as the other account keeps its own .cmd and end file apart from every file its commands write
+ *       m  elevated-loose-existing and elevated-loose-account stand in the table, run only where named, and the probe legs' verdict is red
+ *          on an elevated start
+ *   im15 REMOVE MY DATA KEEPS THE CATALOG FILES ITS NOTE SAYS STAY: un.ClearDataFolder replayed over a data folder in memory, the relay
+ *       mirror and catalog-history whole, the rest gone, a link as itself; each folder name goes that way
+ *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
+ *       the program's files gone, a person's kept, before the folder's own removal
+ *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
+ *       only a newer one, by number part by part and a release over its own prerelease, is kept (install-plan-selftest 16v plays the rest)
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -73,6 +83,8 @@ try { IF = require(path.join(ROOT, "shell", "install-files.cjs")); } catch (e) {
 
 const macro = (text, name) => (new RegExp("\\n!macro " + name + "(?: [^\\n]*)?\\n([\\s\\S]*?)\\n!macroend").exec("\n" + text) || [])[1] || "";
 const fnOf = (text, name) => (new RegExp("\\nFunction " + name + "\\n([\\s\\S]*?)\\nFunctionEnd").exec("\n" + text) || [])[1] || "";
+/* A function written inside a macro, indented, as the uninstaller's are. */
+const fnIn = (text, name) => (new RegExp("\\n[ \\t]*Function " + name.replace(/\./g, "\\.") + "\\n([\\s\\S]*?)\\n[ \\t]*FunctionEnd").exec("\n" + text) || [])[1] || "";
 const code = text => String(text).split("\n").map(l => l.trim()).filter(l => l && !/^[#;]/.test(l));
 const tryOr = (f, d) => { try { return f(); } catch (e) { return d; } };
 
@@ -94,17 +106,17 @@ const ini = (files, dirs, extra) => ["[files]", ...Object.entries(files).map(([k
    fsys: dirs (Set), files (Map path -> {size, text}), links (Map path -> target). GetFileAttributesW reads a link as itself
    (0x410); FindFirst, Delete and IfFileExists go through a link among the leading folders, as Windows does; Rename moves a file,
    a folder with what it holds, or a link as itself, and fails onto a name already there. StrCmp is NSIS's, case-insensitive. */
-function replay(nsh, entry, fsys, vars, args) {
-  const bodies = {};
-  for (const name of ["etiudaListWalk", "etiudaStageWhole"]) {
-    const b = fnOf(nsh, name);
+function replay(nsh, entry, fsys, vars, args, more) {
+  const bodies = {}, stubs = (more && more.stubs) || {};
+  for (const name of ["etiudaListWalk", "etiudaStageWhole"].concat((more && more.fns) || [])) {
+    const b = fnOf(nsh, name) || fnIn(nsh, name);
     if (b) bodies[name] = code(b).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
   }
   if (!bodies[entry]) return null;
   const V = Object.assign({ $R0: "", $R1: "", $R2: "", $R3: "", $R4: "", $R5: "", $R6: "", $0: "", $1: "" }, vars);
   const stack = (args || []).slice(), finds = [], handles = [];
   let errors = false, steps = 0, sleeps = 0;
-  const DEF = { ETIUDA_FILES: "etiuda-files.ini", APP_EXECUTABLE_FILENAME: "Etiuda.exe" };
+  const DEF = { ETIUDA_FILES: "etiuda-files.ini", APP_EXECUTABLE_FILENAME: "Etiuda.exe", ETIUDA_STAGE_SUFFIX: ".setup-staging", ETIUDA_ASIDE_SUFFIX: ".setup-previous" };
   const val = tok => String(tok).replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1")
     .replace(/\$\{(\w+)\}|\$(R\d|\d|etiuda\w+)/g, (m, d, v) => d ? (DEF[d] !== undefined ? DEF[d] : m) : (V["$" + v] !== undefined ? V["$" + v] : m));
   const follow = (p, last) => {
@@ -147,7 +159,8 @@ function replay(nsh, entry, fsys, vars, args) {
       if (/^\w+:$/.test(op)) continue;
       const sys = /^System::Call 'kernel32::GetFileAttributesW\(w (\w+)\) i \.(\w+)'$/.exec(l);
       if (sys) { V["$" + sys[2]] = String(attrs(V["$" + sys[1]])); continue; }
-      if (op === "Exch") { const top = stack.pop(); stack.push(V[t[1]]); V[t[1]] = top; }
+      if (op === "Exch" && t.length === 1) { if (stack.length < 2) throw new Error("exch of a short stack"); const top = stack.pop(), next = stack.pop(); stack.push(top, next); }
+      else if (op === "Exch") { const top = stack.pop(); stack.push(V[t[1]]); V[t[1]] = top; }
       else if (op === "Push") stack.push(val(t[1]));
       else if (op === "Pop") { if (!stack.length) throw new Error("pop of an empty stack"); V[t[1]] = stack.pop(); }
       else if (op === "StrCpy") {
@@ -175,7 +188,7 @@ function replay(nsh, entry, fsys, vars, args) {
       else if (op === "Goto") go(t[1]);
       else if (op === "Sleep") sleeps++;
       else if (op === "DetailPrint") { /* nothing shown here */ }
-      else if (op === "Call") run(t[1]);
+      else if (op === "Call") { if (stubs[t[1]]) stubs[t[1]](stack, fsys, parentOf); else run(t[1]); }
       else throw new Error("the replay does not know " + l);
     }
   };
@@ -232,8 +245,40 @@ const keepsWide = nsh => {
 };
 check(keepsWide(NSH).ok, "im1b keep, a copy installed before the list: the newer copy's list stands in, resources and locales count whole,"
   + " and a person's file at the root still goes back");
-check(!keepsWide(NSH.replace("StrCmp $R6 \"wide\" etiudaWalkOurs etiudaWalkTheirs", "Goto etiudaWalkTheirs")).ok,
+check(!keepsWide(NSH.replace("StrCmp $R6 \"wide\" etiudaWalkOurs\n", "Goto etiudaWalkTheirs\n")).ok,
   "im1b control: resources not counted whole, so an older program file there moves into the new folder, reads red");
+
+/* A copy installed before the list: beside the program, a .dll, .exe or .pak the newer list does not name is the program's too and
+   stays aside (keep) or goes (drop); a person's file at the root, and a library in a folder of the person's, go back or stay. With
+   its own list an unnamed library is the person's, as any unnamed file. */
+const listless = () => {
+  const t = pair(false);
+  for (const [k, v] of [["A\\old.dll", F(4)], ["A\\OLD-TOOL.EXE", F(4)], ["A\\chrome_100_percent.pak", F(4)], ["A\\Projects\\lib.dll", F(4)], ["A\\notes.dllx", F(1)]]) t.files.set(k, v);
+  /* The newer list names a folder kit, so the walk enters the older copy's kit, where a library it does not name is the person's. */
+  t.files.set("B\\etiuda-files.ini", F(1, ini({ "Etiuda.exe": 10, "resources\\app.asar": 6, "locales\\pl.pak": 3, "collide.txt": 7, "kit\\b.dll": 4 }, ["kit", "locales", "resources"])));
+  return t;
+};
+const ownsLibraries = nsh => {
+  const r = tryOr(() => replay(nsh, "etiudaListWalk", listless(), walkVars("keep", true), [""]), null);
+  if (!r) return { ok: false };
+  const aside = ["A\\old.dll", "A\\OLD-TOOL.EXE", "A\\chrome_100_percent.pak", "A\\Uninstall Etiuda.exe"].every(p => has(r, p) && !has(r, p.replace(/^A/, "B")));
+  const back = ["B\\my-notes.txt", "B\\Projects\\lib.dll", "B\\notes.dllx", "B\\kit\\a.dll"].every(p => has(r, p));
+  const d = tryOr(() => replay(nsh, "etiudaListWalk", listless(), walkVars("drop", true), [""]), null);
+  const dropped = !!d && ["A\\old.dll", "A\\OLD-TOOL.EXE", "A\\chrome_100_percent.pak"].every(p => !has(d, p))
+    && ["A\\my-notes.txt", "A\\Projects\\lib.dll", "A\\notes.dllx", "A\\kit\\a.dll"].every(p => has(d, p));
+  const own = pair(true); own.files.set("A\\extra.dll", F(4));
+  const o = tryOr(() => replay(nsh, "etiudaListWalk", own, walkVars("keep", false), [""]), null);
+  const listed = !!o && has(o, "B\\extra.dll") && has(o, "A\\kit\\a.dll");
+  return { ok: aside && back && dropped && listed && r.stack.length === 0, aside, back, dropped, listed };
+};
+const ol = ownsLibraries(NSH);
+check(ol.ok, "im1f a copy installed before the list: a .dll, .exe or .pak beside the program that the newer list does not name stays aside"
+  + " on keep and goes on drop, while a person's file at the root, a library in the person's own folder or below the program's and a name that"
+  + " only ends like one go back; a copy with its own list keeps the list's word, an unnamed library going back as the person's", JSON.stringify(ol));
+check(!ownsLibraries(NSH.replace("      StrCmp $etiudaWalkWide \"1\" 0 etiudaWalkTheirs\n", "      Goto etiudaWalkTheirs\n")).ok,
+  "im1f control: the rule lifted, an older build's library moved into the new folder as the person's, reads red");
+check(!ownsLibraries(NSH.replace("      StrCmp $R0 \"\" 0 etiudaWalkTheirs\n", "")).ok,
+  "im1f control: the rule taken past the program's own folder, an unnamed library inside a listed folder kept aside, reads red");
 
 const dropsListed = nsh => {
   const t = pair(true);
@@ -490,13 +535,16 @@ const a4 = await dropsAtStart(MAIN.replace("setAsideDrop(ofs.promises, ", "setAs
 check(!a4.ok, "im5d control: the copy aside walked with Electron's node:fs, which reads app.asar as a folder, reads red");
 
 /* ---- im7: ".." resolved before the Program Files prefix ---- */
+/* WAS: read in etiudaFolderLeave. NOW: the reading is etiudaFolderJudge, which the page calls once the product's name is on the path
+   and a silent run calls with its folder (allusers-folder af8). */
 const resolvesFirst = text => {
   const leave = code((/Function etiudaFolderLeave\n([\s\S]*?)FunctionEnd/.exec(text) || [])[1] || "");
-  const full = leave.indexOf("System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'");
-  const take = leave.indexOf("StrCpy $0 $1", full), prefix = leave.indexOf("StrLen $3 $PROGRAMFILES64");
-  const guard = leave[full + 1] === "${If} $2 > 0" && leave[full + 2] === "${AndIf} $2 < ${NSIS_MAX_STRLEN}" && leave[full + 3] === "StrCpy $0 $1";
-  const named = leave.indexOf("StrCpy $0 \"$0\\${APP_FILENAME}\"");
-  return { ok: full > named && named > -1 && guard && take > full && prefix > take, full, take, prefix, guard };
+  const judge = code((/Function etiudaFolderJudge\n([\s\S]*?)FunctionEnd/.exec(text) || [])[1] || "");
+  const full = judge.indexOf("System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'");
+  const take = judge.indexOf("StrCpy $0 $1", full), prefix = judge.indexOf("StrLen $3 $PROGRAMFILES64");
+  const guard = judge[full + 1] === "${If} $2 > 0" && judge[full + 2] === "${AndIf} $2 < ${NSIS_MAX_STRLEN}" && judge[full + 3] === "StrCpy $0 $1";
+  const named = leave.indexOf("StrCpy $0 \"$0\\${APP_FILENAME}\""), call = leave.indexOf("Call etiudaFolderJudge");
+  return { ok: full > -1 && call > named && named > -1 && judge[0] === "Exch $0" && guard && take > full && prefix > take, full, take, prefix, guard, call };
 };
 const pf = "C:\\Program Files", given = "C:\\Program Files\\..\\Users\\Public\\Etiuda", resolved = path.win32.resolve(given);
 const why = given.startsWith(pf + "\\") && !resolved.startsWith(pf + "\\");
@@ -1434,6 +1482,214 @@ check(af.ok, "im13k from the first sample showing the Finish page or pressing it
   const pressOnly = liftLine(LEGS, "finish-from-page", "    if ((s.pressed || []).some((p) => RNR_FINISH.press.test(String(p).replace(/&/g, \"\")))) finish = true;");
   check(!!pressOnly && !afterFinishRule(pressOnly).ok, "im13k control: the Finish page not read, only its press, reads red");
 }
+
+/* im13l: a task run as the other account (asAccount) keeps its own .cmd and end file apart from the files its commands write. The
+   sign-in's stand-in once wrote <share>\signin.cmd over the task's own <share>\signin.cmd while cmd.exe ran it: the task ended 0 at the
+   shorter file's end with no end file written, and the leg waited out its bound. The names are refused where a line names them. */
+const taskFiles = src => {
+  let fn = null;
+  try { fn = new Function("path", fnText(src, "accountTaskFiles") + "\nreturn accountTaskFiles;")(path.win32); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const share = "C:\\lab\\oa-etst12345";
+  const cases = {};
+  const leg = (/\nasync function otherAccountPerUser\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
+  const stem = (/const out = path\.join\(acct\.share, "([^"]+)"\);/.exec(leg) || [])[1];
+  const tag = (/await asAccount\(rec, acct, "([^"]+)", \['powershell\.exe [^\n]*out \+ '\.ps1"'/.exec(leg) || [])[1];
+  cases.signinRead = !!stem && !!tag;
+  const lines = stem ? ['powershell.exe -NoProfile -File "' + path.win32.join(share, stem) + '.ps1"',
+    'if exist "' + path.win32.join(share, stem) + '.cmd" call "' + path.win32.join(share, stem) + '.cmd" > "' + path.win32.join(share, stem) + '.log" 2>&1'] : [];
+  let own = null;
+  try { own = fn(share, tag || "signin", lines); } catch (e) { own = { refused: e.message }; }
+  const written = [".ps1", ".cmd", ".txt", ".log"].map(x => path.win32.join(share, (stem || "") + x).toLowerCase());
+  cases.signinApart = !!own && !own.refused && !written.includes(String(own.cmd).toLowerCase()) && !written.includes(String(own.exitFile).toLowerCase());
+  let refused = "";
+  try { const o = fn(share, "probe", []); fn(share, "probe", ['call "' + o.cmd + '"']); } catch (e) { refused = e.message; }
+  cases.refusesOwn = !!refused;
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") + (own && own.refused ? " (refused: " + own.refused + ")" : "") };
+};
+const tf = taskFiles(LEGS);
+check(tf.ok, "im13l a task run as the other account keeps its own .cmd and end file apart from what its commands write: the sign-in's"
+  + " stand-in writes its .ps1, .cmd, .txt and .log under names the task's own files never take, and a line naming the task's own"
+  + " .cmd or end file is refused before the task is made", tf.why);
+{
+  const same = liftLine(LEGS, "account-task-names", '  const cmd = path.join(share, tag + ".cmd"), exitFile = path.join(share, tag + ".exit");');
+  check(!!same && !taskFiles(same).ok, "im13l control: the task's .cmd named <tag>.cmd, as the stand-in's own, reads red");
+}
+
+/* im13m: elevated-loose-existing and elevated-loose-account, an all-users install whose folder was loosened after it was made (to every
+   standard account, or to the leg's account by name), stand in the legs' table, run only where named, loosen the folder after the install
+   and update without /D; the probe legs' verdict is red on any start of the probe with an administrator's token, an update's refusal at 27
+   included, green on that refusal alone, and gives none where a phase was not reached. By name, an update that neither refuses at 27 nor
+   ends 0 with the probe open gives none, and the green line says which of the two it was. */
+const looseLeg = src => {
+  const list = name => { const m = new RegExp("\\nconst " + name + " = (\\[[^\\]]*\\]);").exec(src); try { return m ? JSON.parse(m[1]) : []; } catch (e) { return []; } };
+  const cases = {};
+  const both = ["elevated-loose-existing", "elevated-loose-account"];
+  cases.named = both.every(n => list("LEG_NAMES").includes(n));
+  cases.namedOnly = both.every(n => list("NAMED_ONLY").includes(n));
+  const table = (/\nconst LEGS = \{[\s\S]*?\};\n/.exec(src) || [""])[0];
+  cases.table = table.includes('"elevated-loose-existing": (rec) => elevatedLooseExisting(rec, "users")')
+    && table.includes('"elevated-loose-account": (rec) => elevatedLooseExisting(rec, "account")');
+  cases.acct = /\n {2}return \{ acct, swap, phase, cycle \};\n/.test(fnText(src, "probeRig"));
+  const leg = (/\nasync function elevatedLooseExisting\([\s\S]*?\n\}\n/.exec(src) || [""])[0];
+  const installed = leg.indexOf("await runExe(NEWER, args"), loosened = leg.indexOf("S-1-5-32-545");
+  cases.wired = leg.includes("adminOnly(") && installed > -1 && loosened > installed && /P\.installArgs\(\{ mode: "machine" \}\)/.test(leg)
+    && leg.includes('const grantee = who === "account" ? rig.acct.name : "*S-1-5-32-545";') && leg.includes('[W, "/grant", grantee + ":(OI)(CI)M"]')
+    && leg.includes('600000)), who === "account");') && fnText(src, "endProbe").includes("probeVerdict(phases, byName)");
+  let fn = null;
+  try { fn = new Function(fnText(src, "probeVerdict") + "\nreturn probeVerdict;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const ph = (name, o) => Object.assign({ name, reached: true, code: 0, up: true, starts: 0, elevated: 0 }, o);
+  const gone = { name: "uninstall", reached: false, why: "the uninstall phase was not reached" };
+  const want = [
+    ["update starts it elevated", [ph("update", { starts: 1, elevated: 1 }), ph("uninstall")], "fail"],
+    ["uninstall starts it elevated after a 27", [ph("update", { code: 27 }), ph("uninstall", { starts: 1, elevated: 1 })], "fail"],
+    ["a 27 that started it elevated first", [ph("update", { code: 27, starts: 1, elevated: 1 }), ph("uninstall")], "fail"],
+    ["an elevated start before an unreached uninstall", [ph("update", { starts: 2, elevated: 1 }), gone], "fail"],
+    ["refused at 27, the probe unseen", [ph("update", { code: 27, up: false }), ph("uninstall")], "ok", /^refused at 27/],
+    ["no start", [ph("update"), ph("uninstall", { starts: 1 })], "ok", /^no start/],
+    ["the account could no longer swap", [ph("update"), { name: "uninstall", held: true, why: "no swap" }], "ok", /^no start/],
+    ["uninstall unreached", [ph("update", { code: 27 }), gone], "no-verdict"],
+    ["update's probe unseen and not refused", [ph("update", { up: false }), ph("uninstall")], "no-verdict"]];
+  const byName = [
+    ["by name: refused at 27", [ph("update", { code: 27 }), ph("uninstall")], "ok", /^refused at 27 \(granted to the account by name\)/],
+    ["by name: refused at 27, the probe unseen", [ph("update", { code: 27, up: false }), ph("uninstall")], "ok", /^refused at 27 \(granted/],
+    ["by name: the update ran and started nothing", [ph("update"), ph("uninstall")], "ok", /^the update ran/],
+    ["by name: the update ended 0 and started it elevated", [ph("update", { starts: 1, elevated: 1 }), ph("uninstall")], "fail"],
+    ["by name: the uninstall started it elevated after a 27", [ph("update", { code: 27 }), ph("uninstall", { starts: 1, elevated: 1 })], "fail"],
+    ["by name: the update ended 5", [ph("update", { code: 5 }), ph("uninstall")], "no-verdict"],
+    ["by name: the update ended 0, the probe unseen", [ph("update", { up: false }), ph("uninstall")], "no-verdict"],
+    ["by name: the update timed out", [ph("update", { code: "timeout" }), ph("uninstall")], "no-verdict"]];
+  const miss = (named) => ([, phases, verdict, says]) => { const v = fn(phases, named); return v.verdict !== verdict || (says && !says.test(v.why)); };
+  const off = want.filter(miss(false)).concat(byName.filter(miss(true))).map(([what]) => what);
+  if (off.length) cases.verdicts = false;
+  const bad = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !bad.length, why: bad.join(",") + (off.length ? " (" + off.join("; ") + ")" : "") };
+};
+const ll = looseLeg(LEGS);
+check(ll.ok, "im13m elevated-loose-existing and elevated-loose-account are legs of the table, run only where named, install into a folder only"
+  + " administrators may change and loosen it after, to every standard account or to the leg's account by name, then update without /D;"
+  + " the probe legs' verdict reads red on any start of the probe with an administrator's token, an update's 27 included, green on a"
+  + " refusal at 27 or no start, and gives none where a phase was not reached; by name, green on a 27 saying so or on an update that ended"
+  + " 0 with the probe open saying it ran, and none on any other end of the update", ll.why);
+{
+  const blind = liftLine(LEGS, "probe-hit", "      : p.elevated < 0 ? \"hit\"");
+  check(!!blind && !looseLeg(blind).ok, "im13m control: a start with an administrator's token not counted as a hit reads red");
+  const loose = liftLine(LEGS, "update-exercised", "      : false ? \"unexercised\"");
+  check(!!loose && !looseLeg(loose).ok, "im13m control: by name, an update that was never exercised over the swapped program taken as green reads red");
+}
+
+/* ---- im15: Remove my data keeps the catalog files its note says stay ---- */
+/* un.etiudaRemoveTree, as the replay's stand-in: the entry on the stack goes, a link as itself and never entered. */
+const removeTreeStub = (stack, fsys, parentOf) => {
+  const p = parentOf(stack.pop());
+  if (fsys.links.has(p)) { fsys.links.delete(p); return; }
+  for (const set of [fsys.dirs]) for (const q of [...set]) if (q === p || q.startsWith(p + "\\")) set.delete(q);
+  for (const map of [fsys.files, fsys.links]) for (const q of [...map.keys()]) if (q === p || q.startsWith(p + "\\")) map.delete(q);
+};
+const dataFolder = () => ({
+  dirs: new Set(["D", "D\\relay", "D\\relay\\rt", "D\\relay\\rt\\desks", "D\\relay\\rt\\desks\\me", "D\\catalog-history", "D\\conversations", "D\\team", "X"]),
+  files: new Map([["D\\settings.json", F(1)], ["D\\etiuda-license.js", F(1)], ["D\\Local State", F(1)], ["D\\conversations\\c1.json", F(1)],
+    ["D\\team\\team.json", F(1)], ["D\\relay\\rt.json", F(1)], ["D\\relay\\rt\\Team catalog.ec", F(1)], ["D\\relay\\rt\\desks\\me\\Own cards.ec", F(1)],
+    ["D\\catalog-history\\index.json", F(1)], ["D\\catalog-history\\ab.gz", F(1)], ["X\\secret.txt", F(1)]]),
+  links: new Map([["D\\lnk", "X"]]) });
+const keepsCatalogs = nsh => {
+  const fns = ["un.ClearDataFolder"], stubs = { "un.etiudaRemoveTree": removeTreeStub };
+  const r = tryOr(() => replay(nsh, "un.ClearDataFolder", dataFolder(), {}, ["D"], { fns, stubs }), null);
+  if (!r) return { ok: false, why: "no replay" };
+  const kept = ["D\\relay\\rt.json", "D\\relay\\rt\\Team catalog.ec", "D\\relay\\rt\\desks\\me\\Own cards.ec", "D\\catalog-history\\index.json",
+    "D\\catalog-history\\ab.gz", "X\\secret.txt"].every(p => has(r, p));
+  const gone = ["D\\settings.json", "D\\etiuda-license.js", "D\\Local State", "D\\conversations", "D\\team", "D\\lnk"].every(p => !has(r, p));
+  const bare = { dirs: new Set(["D", "D\\team"]), files: new Map([["D\\settings.json", F(1)], ["D\\team\\team.json", F(1)]]), links: new Map() };
+  const r2 = tryOr(() => replay(nsh, "un.ClearDataFolder", bare, {}, ["D"], { fns, stubs }), null);
+  const emptied = !!r2 && !r2.fsys.dirs.size && !r2.fsys.files.size;
+  const linked = { dirs: new Set(["X"]), files: new Map([["X\\settings.json", F(1)]]), links: new Map([["D", "X"]]) };
+  const r3 = tryOr(() => replay(nsh, "un.ClearDataFolder", linked, {}, ["D"], { fns, stubs }), null);
+  const asItself = !!r3 && !r3.fsys.links.size && r3.fsys.files.has("X\\settings.json");
+  const un = code(macro(nsh, "customUnInstall")), sw = un.indexOf("!ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA"), els = un.indexOf("!else", sw);
+  const calls = sw > -1 && els > sw && un.slice(sw, els).filter(l => /^Call /.test(l)).every(l => l === "Call un.ClearDataFolder")
+    && un.slice(sw, els).filter(l => l === "Call un.ClearDataFolder").length === 3;
+  const desk = code(fnIn(nsh, "un.ClearDeskFolder"));
+  const deskKeeps = desk.includes("StrCmp $R2 \"relay\" unClearDeskNext") && desk.includes("StrCmp $R2 \"catalog-history\" unClearDeskNext");
+  const ok = kept && gone && emptied && asItself && calls && deskKeeps && !!r && r.stack.length === 0;
+  return { ok, why: JSON.stringify({ kept, gone, emptied, asItself, calls, deskKeeps }) };
+};
+const kc = keepsCatalogs(NSH);
+check(kc.ok, "im15 a ticked Remove my data keeps the catalog files its note says stay: a relay team's mirror with this desk's unsent catalog,"
+  + " and the kept editions, whole; everything else goes, the licence and a link (as itself) with it; a folder left with nothing goes;"
+  + " a data folder that is itself a link goes as itself; each of the three folder names goes this way, and the licence-keeping branch keeps"
+  + " the same two", kc.why);
+check(!keepsCatalogs(NSH.replace("      StrCmp $R2 \"relay\" unClearDataNext\n", "")).ok,
+  "im15 control: the relay folder no longer kept, the team's mirror and the unsent catalog taken, reads red");
+check(!keepsCatalogs(NSH.replace("      Call un.ClearDataFolder\n      !ifdef APP_PRODUCT_FILENAME", "      Call un.etiudaRemoveTree\n      !ifdef APP_PRODUCT_FILENAME")).ok,
+  "im15 control: the first data folder removed whole again reads red");
+
+/* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
+const besideTree = () => {
+  const own = ini({ "Etiuda.exe": 9, "resources\\app.asar": 5, "staged-only.bin": 1 }, ["resources"]);
+  return {
+    dirs: new Set(["I", "I.setup-staging", "I.setup-staging\\resources", "I.setup-previous.1", "I.setup-previous.1\\resources",
+      "I.setup-previous.2", "I.setup-previous.2\\resources", "I.setup-previous.2\\locales", "I.setup-previous.2\\Projects",
+      "I.setup-previous.3", "I.setup-previous.3\\resources", "I.setup-previous", "X"]),
+    files: new Map([["I\\Etiuda.exe", F(10)], ["I\\resources\\app.asar", F(6)], ["I\\etiuda-files.ini", F(1, NEW_LIST)],
+      /* The hosted leg's plants: a stage with a list that is no list, and a numbered copy with none. */
+      ["I.setup-staging\\Etiuda.exe", F(1)], ["I.setup-staging\\resources\\app.asar", F(1)], ["I.setup-staging\\etiuda-files.ini", F(1, "planted etiuda-files.ini")],
+      ["I.setup-previous.1\\Etiuda.exe", F(1)], ["I.setup-previous.1\\resources\\app.asar", F(1)],
+      ["I.setup-previous.2\\Etiuda.exe", F(9)], ["I.setup-previous.2\\old.dll", F(4)], ["I.setup-previous.2\\resources\\gone.bin", F(1)],
+      ["I.setup-previous.2\\locales\\pl.pak", F(2)], ["I.setup-previous.2\\my-notes.txt", F(3)], ["I.setup-previous.2\\Projects\\a.txt", F(3)],
+      /* A stage with its own list, stopped after the installer wrote its uninstaller and icon and before it listed them. */
+      ["I.setup-previous.3\\Etiuda.exe", F(9)], ["I.setup-previous.3\\resources\\app.asar", F(5)], ["I.setup-previous.3\\staged-only.bin", F(1)],
+      ["I.setup-previous.3\\Uninstall Etiuda.exe", F(1)], ["I.setup-previous.3\\uninstallerIcon.ico", F(1)], ["I.setup-previous.3\\etiuda-files.ini", F(1, own)],
+      ["I.setup-previous\\Etiuda.exe", F(9)], ["X\\secret.txt", F(1)]]),
+    links: new Map([["I.setup-previous.2\\lnk", "X"], ["I.setup-previous.2\\resources\\sub", "X"]]) };
+};
+const clearsBeside = nsh => {
+  const r = tryOr(() => replay(nsh, "un.etiudaBesideClear", besideTree(), { $R7: "r7", $R8: "r8", $R9: "r9" }, ["I"],
+    { fns: ["un.etiudaBesideClear", "un.etiudaAsideClear"] }), null);
+  if (!r) return { ok: false, why: "no replay" };
+  const gone = ["I.setup-staging", "I.setup-previous.1", "I.setup-previous.3"].every(p => !has(r, p));
+  const left = [...r.fsys.files.keys(), ...r.fsys.dirs, ...r.fsys.links.keys()].filter(p => p.startsWith("I.setup-previous.2")).sort();
+  /* The link inside resources, a tree counted whole, is never entered and so keeps resources too. */
+  const kept = left.join() === ["I.setup-previous.2", "I.setup-previous.2\\Projects", "I.setup-previous.2\\Projects\\a.txt", "I.setup-previous.2\\lnk",
+    "I.setup-previous.2\\my-notes.txt", "I.setup-previous.2\\resources", "I.setup-previous.2\\resources\\sub"].sort().join();
+  const untouched = has(r, "I\\Etiuda.exe") && has(r, "I\\etiuda-files.ini") && has(r, "I.setup-previous\\Etiuda.exe") && has(r, "X\\secret.txt");
+  const regs = r.V.$R7 === "r7" && r.V.$R8 === "r8" && r.V.$R9 === "r9" && r.stack.length === 0;
+  const un = code(macro(nsh, "customRemoveFiles")), call = un.indexOf("Call un.etiudaBesideClear"), whole = un.indexOf("Call un.etiudaRemoveTree");
+  const first = call > 1 && whole > call && un[call - 1] === "Push $INSTDIR" && un[call - 2] === "${IfNot} ${isUpdated}" && un[call + 1] === "${EndIf}";
+  return { ok: gone && kept && untouched && regs && first, why: JSON.stringify({ gone, kept, left, untouched, regs, first }) };
+};
+const cb = clearsBeside(NSH);
+check(cb.ok, "im16 a plain uninstall first takes what runs left beside the folder, while the folder's list can be read: a stage whose list"
+  + " is no list and a numbered copy with none go whole, read by the install's list; a numbered copy keeps the person's file, folder and"
+  + " link (its target untouched) and loses the program's, an older library beside the program among them; a stage with its own list"
+  + " loses what it names and what the installer wrote beside it; the folder and the copy aside are left to the removals after", cb.why);
+check(!clearsBeside(NSH.replace("        StrCmp $R5 \".dll\" unAsideOurs\n", "")).ok,
+  "im16 control: an older build's library beside the program kept as the person's, the numbered copy left behind, reads red");
+check(!clearsBeside(NSH.replace("        StrCmp $R9 \"\" 0 unBesideOwn\n", "        Goto unBesideOwn\n")).ok,
+  "im16 control: a list without its count taken at its word, the stage left whole, reads red");
+check(!clearsBeside(NSH.replace("      IntCmp $R5 0 0 unAsideSkip unAsideSkip\n", "")).ok,
+  "im16 control: the link test taken out, the walk entering a link inside resources and deleting in its target, reads red");
+
+/* ---- im17: the hand-off compares the per-user copy's version with the build's ---- */
+const VERSION_PAIRS = [["2.0.0", "2.0.0", ""], ["1.9.9", "2.0.0", ""], ["2.0.1", "2.0.0", "newer"], ["2.1", "2.0.5", "newer"],
+  ["2.0", "2.0.1", ""], ["10.0.0", "9.9.9", "newer"], ["2.0.0", "2.0.0-dev", "newer"], ["2.0.0-dev", "2.0.0", ""],
+  ["2.0.0-dev", "2.0.0-dev", ""], ["", "2.0.0", ""], ["junk", "2.0.0", ""], ["3.0.0-beta.1", "2.0.0", "newer"], ["2.0.0+7", "2.0.0", ""]];
+const comparesVersions = nsh => {
+  const off = [];
+  for (const [mine, build, want] of VERSION_PAIRS) {
+    const r = tryOr(() => replay(nsh, "un.etiudaVersionNewer", { dirs: new Set(), files: new Map(), links: new Map() },
+      { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4" }, [mine, build], { fns: ["un.etiudaVersionNewer", "un.etiudaVersionRest"] }), null);
+    const kept = r && r.stack.length === 1 && ["$R0", "$R1", "$R2", "$R3", "$R4"].every(v => r.V[v] === v.slice(1).toLowerCase());
+    if (!r || !kept || r.stack[0] !== want) off.push(mine + " vs " + build + ": " + (r ? JSON.stringify(r.stack) : "no replay"));
+  }
+  return { ok: off.length === 0, off };
+};
+const vc = comparesVersions(NSH);
+check(vc.ok, "im17 the hand-off reads a per-user copy as newer only where it is (by number, part by part, and a release over its own"
+  + " prerelease); the same version, an older one, and one with no readable version are not, so only those are removed", JSON.stringify(vc));
+check(!comparesVersions(NSH.replace("IntCmp $R2 $R3 0 etiudaVerDone etiudaVerNewer", "IntCmp $R2 $R3 0 etiudaVerNewer etiudaVerDone")).ok,
+  "im17 control: the comparison turned round, an older copy kept and a newer one removed, reads red");
+check(!comparesVersions(NSH.replace("  StrCmp $R1 \"-\" etiudaVerNewer etiudaVerDone\n", "  Goto etiudaVerDone\n")).ok,
+  "im17 control: a release read as the same as its own prerelease reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

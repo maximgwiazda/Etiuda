@@ -3643,8 +3643,9 @@ async function main() {
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
   /* Finding 6: an open session the relay stops taking for its seat (403 seat-lapsed) is opened again at once, in the same cycle: an ordinary
-     team gated mid-session with the desk's new certificate in hand reads on, one with none new is told refused at once, and an Entra
-     desk's run-out session past the margin, a renewed certificate in hand, reads on. */
+     team gated mid-session reads on with the certificate its renewal brings, one with none new is told refused at once, and an Entra
+     desk's run-out session past the margin reads on with its renewed certificate. The new one comes by the renewal, not in hand before
+     the cycle: a certificate already replaced drops the session before any call (seatMoved in shell/relay/channel.cjs). */
   async function reopenScene(mod) {
     const rows = {};
     for (const kind of ["gated-renewed", "gated-none", "entra-runout"]) {
@@ -3658,7 +3659,7 @@ async function main() {
       w.R.clock.now += 5 * MIN;
       if (entra) { prove(w, "c", DAY); await sessionAs(w, "c"); }
       else await renew(w, grantAt(w.lead.pub, w.R.clock.now, { licence: w.licence, live: w.R.clock.now }));
-      if (kind !== "gated-none") seat.cert = certFor(a.pub, w.licence, w.R.clock.now, DAY);
+      if (kind !== "gated-none") { const renewed = certFor(a.pub, w.licence, w.R.clock.now, DAY); seat.renew = () => renewed; }
       const mark = c.log.length, before = seat.renewals || 0;
       await kickOf(c);
       const cycle = c.log.slice(mark);
@@ -3873,7 +3874,7 @@ async function main() {
   }
   await leg("d11a", () => waitingSeatScene(), "finding 2: a desk waiting for the lead's answer whose certificate the relay stops taking renews on the channel on the challenge the refusal left and reads the answer, by invitation and at the door, on an ordinary and an Entra team, never said to wait; one whose certificate ended and cannot renew is told refused and never said to wait; one whose ended certificate renews reads the answer");
   await leg("d12a", () => deskWithdrawScene(), "findings 3 and 6: a desk whose certificate ended or was revoked while its request waited takes it back on the session it asks for that alone, holds no session after, and given a current certificate a minute later sends its request again in that cycle on a fresh hello; the door's request is taken back the same way");
-  await leg("d13a", () => reopenScene(), "finding 6: a session the relay stops taking for its seat is opened again in the same cycle: an ordinary team gated mid-session with the new certificate in hand reads on, with none new the desk is told refused at once, and an Entra desk's run-out session past the margin reads on with its renewed certificate");
+  await leg("d13a", () => reopenScene(), "finding 6: a session the relay stops taking for its seat is opened again in the same cycle: an ordinary team gated mid-session reads on with the certificate its renewal brings, with none new the desk is told refused at once, and an Entra desk's run-out session past the margin reads on with its renewed certificate");
   await leg("d14a", () => noneSeatScene(), "finding 5: a desk holding no certificate, refused for it, asks the renewal once and goes again on the same challenge and opens, on an ordinary team and on an Entra team; where the renewal brings none it is told refused after one renewal");
   await leg("d15a", () => doorSeatScene(), "finding 4 and the door's refusal: a certificate ending while the session opens is renewed and the one knock carries the renewed one; a knock refused while its service key is revoked renews once and knocks again, and the request opens; a stranger to the door is turned away once a renewed certificate is refused too, and one whose renewal brings the same certificate is neither turned away nor knocks again with it the next cycle");
   await leg("d15b", () => doorMoveScene(), "a move's join knocks with the move door its invitation carries and opens a request at a door that names no licence; with none it is a stranger there");

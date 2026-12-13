@@ -36,6 +36,10 @@
  *                 ETIUDA_OLD_SETUP_EXE names one, else the ordinary test build, and the Test Service build), the two taking turns.
  *   short-stage, old-copy-kept, pre-own-survives, foreign-folder-refused, per-user-at-sign-in, pf-dotdot: the installer mends'
  *                 legs (B1, B4, B5 and the Program Files ".."), each criterion above its function. Run only where named.
+ *   uninstall-data-catalogs, uninstall-asides, other-account-per-user, listless-aside, elevated-writable, elevated-loose-existing,
+ *                 elevated-loose-account, named-account-folder, own-folder-update, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each
+ *                 red only where the candidate is real; each criterion above its function. Run only where named. The elevated legs' runs
+ *                 have no unelevated parent, as a script or a deployment tool starts them.
  *
  * WHAT IT REUSES. The test build and its installer as tools/runner/hkcu-uninstaller-marker.mjs makes them (the test identity
  * of tools/test-identity.cjs, built from tools/electron-builder-test.cjs with E.unsignedEnv, refused unless G.setupRefusal
@@ -70,9 +74,11 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
-  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build"];
+  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
-const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build"];
+const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
@@ -185,6 +191,9 @@ const PS = {
      and Node's) asked the system for in that window is listed. The net-hosts leg's second witness, beside the net-log. */
   dnsclear: ["try { Clear-DnsClientCache; 'cleared' } catch { 'refused: ' + $_.Exception.Message }"],
   dnsread: ["try { @(Get-DnsClientCache | ForEach-Object { $_.Entry.ToLower() } | Sort-Object -Unique) -join ' ' } catch { 'refused: ' + $_.Exception.Message }"],
+  /* The SID of a folder's owner, or "refused: ..." where its descriptor cannot be read. */
+  owner: ["param([string]$Path)",
+    "try { (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { 'refused: ' + $_.Exception.Message }"],
   elevated: ["$p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())",
     "if ($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { 'yes' } else { 'no' }"],
   lnk: ["param([string]$File)",
@@ -270,6 +279,19 @@ if (ps("elevated") !== "yes")
 const present = (k) => G.regQuery(k).present;
 const valueOf = (k, name) => { const r = G.regQuery(k, null, name); return r.present ? (G.regValues(r.text)[name] || "") : ""; };
 const machineDir = () => valueOf(regKey(KM.install), "InstallLocation");
+/** A folder of the lab only administrators and the system may change, made for an all-users install's /D: a silent all-users run
+    refuses a folder, or a parent, that ordinary accounts can change (shell/installer/allusers-folder.nsh, code 27), and the
+    runner's temp drive may let them. elevated-writable opens its own folder on purpose and does not use this. */
+function adminOnly(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const g = spawnSync("icacls", [dir, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"],
+    { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict(dir + " could not be kept to administrators: " + oneLine(g.stdout || g.stderr));
+  /* The judge refuses an owner that is not trusted, and a folder made here is owned by this account where its token is not split. */
+  const o = spawnSync("icacls", [dir, "/setowner", "*S-1-5-32-544"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (o.status !== 0) throw new NoVerdict(dir + " could not be given to Administrators: " + oneLine(o.stdout || o.stderr));
+  return dir;
+}
 function hku(k) {
   const r = spawnSync("reg", ["query", k], { encoding: "utf8", windowsHide: true, timeout: 30000 });
   if (r.status === 0) return true;
@@ -466,7 +488,7 @@ async function allMove(rec) {
   const old = olderSetup(rec);
   /* Folders with no space: /D must be last and unquoted, so P.installArgs refuses a path holding one, and the product's name has one
      (installer-runner run 43242113686, 2026-11-12, where this leg threw before installing anything). */
-  const A = path.join(LAB, "move-a", "app"), B = path.join(LAB, "move-b", "app");
+  const A = path.join(adminOnly(path.join(LAB, "move-a")), "app"), B = path.join(adminOnly(path.join(LAB, "move-b")), "app");
   rec.after("uninstall", uninstallMachine);
   const argsA = P.installArgs({ mode: "machine", dir: A });
   const badA = P.argsFault(argsA, "machine");
@@ -517,7 +539,7 @@ async function allMove(rec) {
    run exits 0, the all-users entry names that folder exactly and it holds the program; the uninstall then takes it whole. */
 
 async function allSpaceD(rec) {
-  const dir = path.join(LAB, "with space", PRODUCT);
+  const dir = path.join(adminOnly(path.join(LAB, "with space")), PRODUCT);
   rec.after("uninstall", uninstallMachine);
   const line = "/S /allusers /D=" + dir;
   rec.f("command", "setup " + line);
@@ -1575,7 +1597,7 @@ async function shortStage(rec) {
    inside resources is, after each, is recorded: a copy installed before the list counts resources whole, as etiudaDropOld does. */
 async function preOwnSurvives(rec) {
   const old = olderSetup(rec);
-  const A = path.join(LAB, "pre", "app");
+  const A = path.join(adminOnly(path.join(LAB, "pre")), "app");
   rec.after("uninstall", uninstallMachine);
   const args = P.installArgs({ mode: "machine", dir: A });
   const bad = P.argsFault(args, "machine");
@@ -1585,6 +1607,14 @@ async function preOwnSurvives(rec) {
   if (r0.code !== 0 || !fs.existsSync(path.join(A, PRODUCT + ".exe")) || !P.samePath(machineDir(), A))
     throw new NoVerdict("N did not install for all users into " + A + " (exit " + r0.code + ")");
   rec.f("n-list", yes(fs.existsSync(path.join(A, FILES_INI))));
+  /* An N whose install does not give its folder to Administrators leaves it to this account where the token is not split, and N+1's
+     folder check refuses that owner with 27. The folder is given to Administrators, as a current N gives it: the leg's subject is the
+     person's files, not the owner (own-folder-update holds that). */
+  if (rec.f("n-owner", ps("owner", ["-Path", A])) !== "S-1-5-32-544") {
+    const o = spawnSync("icacls", [A, "/setowner", "*S-1-5-32-544"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+    if (o.status !== 0) throw new NoVerdict("N's folder could not be given to Administrators: " + oneLine(o.stdout || o.stderr));
+    rec.f("n-owner-given", "yes");
+  }
   const TEXT = "planted by " + WHO + "\n";
   const OWN = "a-persons-own-file.txt", OWN_IN = "a-persons-folder\\inside.txt", IN_RES = "resources\\a-persons-file-in-resources.txt", LINK = "a-persons-link";
   for (const rel of [OWN, OWN_IN, IN_RES]) { fs.mkdirSync(path.dirname(path.join(A, rel)), { recursive: true }); fs.writeFileSync(path.join(A, rel), TEXT); }
@@ -1630,7 +1660,7 @@ async function preOwnSurvives(rec) {
 /* foreign-folder-refused (B1): a folder that holds other files and no earlier Etiuda is refused with 2 before anything is written:
    the file there untouched and alone, nothing staged beside it, nothing registered. An empty folder, the control, installs. */
 async function foreignFolderRefused(rec) {
-  const F = path.join(LAB, "pre", "theirs"), notes = path.join(F, "notes.txt"), TEXT = "a person's notes\n";
+  const F = path.join(adminOnly(path.join(LAB, "pre")), "theirs"), notes = path.join(F, "notes.txt"), TEXT = "a person's notes\n";
   fs.mkdirSync(F, { recursive: true });
   fs.writeFileSync(notes, TEXT);
   rec.after("uninstall", uninstallMachine);
@@ -1826,7 +1856,8 @@ const pageTrail = (pages) => (Array.isArray(pages) && pages.length ? pages.map((
    planted beside it and must come through both passes byte for byte. The leg refuses where either folder already stands. The rectangles are read
    at this runner's scaling. */
 const UD_PLANTED = ["settings.json", "conversations\\c1.json", "etiuda-license.js", "cards.json", "team\\team.json", "Local State", "Cache\\data_0"];
-async function uninstallData(rec) {
+/** The two data folders named and refused where they stand, the catalog outside them, and the clean-up of all three. */
+function udLab(rec) {
   const wall = E.windowWallRefusal(WHO);
   if (wall) throw new NoVerdict("the leg opens the uninstaller's window and the window wall refuses: " + wall[0]);
   if (!process.env.APPDATA) throw new NoVerdict("APPDATA is not set, so the data folder cannot be named");
@@ -1837,75 +1868,537 @@ async function uninstallData(rec) {
   const plant = (rel, root) => { const f = path.join(root || data, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "planted " + rel); };
   rec.after("uninstall", uninstallUser);
   rec.after("data folders", async () => { let n = 0; for (const d of [data, shipped]) if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); n++; } return n ? "removed what the leg planted: " + n : "none left"; });
-  const pass = async (final) => {
-    const tag = final;
-    const inst = await installUser(rec, NEWER, tag);
-    if (!inst.ok) throw new NoVerdict(tag + ": the test build did not install for this account (exit " + inst.code + ")");
-    const un = exeOf(valueOf(regKey(KU.uninstall), "UninstallString")) || path.join(inst.dir, UNINSTALLER);
-    if (!fs.existsSync(un)) throw new NoVerdict(tag + ": no uninstaller at " + un);
-    fs.rmSync(data, { recursive: true, force: true });
-    for (const d of [data, shipped]) fs.rmSync(d, { recursive: true, force: true });
-    for (const r of UD_PLANTED) { plant(r); plant(r, shipped); }
-    fs.mkdirSync(path.dirname(catalog), { recursive: true }); fs.writeFileSync(catalog, "a person's catalog");
-    const before = manifest(data), beforeShipped = manifest(shipped), catSha = E.sha256(catalog);
-    const jsonOut = path.join(LAB, "drive-" + tag + ".json");
-    const spawnedAt = Date.now();
-    const child = spawn(un, ["/currentuser"], { windowsHide: false, stdio: "ignore" });
-    const drove = spawnSync("powershell.exe", PS_HEAD.concat([path.join(ROOT, "tools", "runner", "uninstaller-drive.ps1"),
-      "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"]), { encoding: "utf8", windowsHide: true, timeout: 330000 });
-    const gone = await goneWithin(inst.dir, 90);
-    let d = null;
-    try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { d = null; }
-    for (const p of procsOf(un)) E.killTree(p.pid);
-    E.killTree(child.pid);
-    rec.f(tag + "-temp-uninstaller", stopTempUninstaller(child.pid, d && d.pid, spawnedAt));
-    if (!d) throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")");
-    fs.copyFileSync(jsonOut, path.join(OUT, "uninstall-page-" + tag + ".json"));
-    if (d.error) rec.f(tag + "-driver", d.error);
-    if (d.nextError) rec.f(tag + "-next", d.nextError);
-    rec.f(tag + "-pages", pageTrail(d.pages));
-    rec.f(tag + "-dpi", d.dpi); rec.f(tag + "-ended", d.ended);
-    const bad = [];
-    const px = (c) => c ? [c.left, c.top, c.right, c.bottom].join(",") : "none";
-    rec.f(tag + "-box", px(d.box)); rec.f(tag + "-note", px(d.note));
-    if (!d.box) bad.push(d.where === "passed unseen" ? "the uninstaller passed the data page unseen (" + pageTrail(d.pages) + ")"
-      : d.where === "no window" ? "no uninstaller window" : "no Remove my data checkbox on the page after Next");
-    else {
-      if (!d.note) bad.push("no note under the box");
-      else if (d.note.right - d.note.left < 200 || d.note.right > d.main.right) bad.push("the note is cut: " + px(d.note) + " in a window ending at " + d.main.right);
-      if (!d.boxIsHit) bad.push("Windows names " + (d.underBoxCentre ? d.underBoxCentre.class + " \"" + String(d.underBoxCentre.text).slice(0, 20) + "\"" : "nothing") + " under the box's centre, not the box");
-      if (d.afterMouse1 !== 1) bad.push("a click on the box left it at " + d.afterMouse1 + ", not ticked");
-      if (d.afterMouse2 !== 0) bad.push("a second click left it at " + d.afterMouse2 + ", not cleared");
-      if (!d.boxHasFocus) bad.push("Tab did not reach the box in " + d.tabsToBox + " presses");
-      if (d.afterSpace1 !== 1) bad.push("Space on the box left it at " + d.afterSpace1 + ", not ticked");
-      if (d.stateAtNext !== (final === "ticked" ? 1 : 0)) bad.push("the box stood at " + d.stateAtNext + " at Next, not " + (final === "ticked" ? 1 : 0));
-    }
-    if (!(gone > 0)) bad.push("the install folder was still there 90 s after Next");
-    const after = manifest(data), diff = manifestDiff(before, after);
-    if (final === "ticked") {
-      const stillThere = UD_PLANTED.filter((r) => fs.existsSync(path.join(data, r)));
-      rec.f(tag + "-planted-left", stillThere.length ? few(stillThere) : 0);
-      if (stillThere.length) bad.push("the note says the desk's data goes and these are still there: " + few(stillThere));
-    } else {
-      rec.f(tag + "-changed", diff.changed.length + diff.gone.length + diff.added.length);
-      if (diff.changed.length || diff.gone.length || diff.added.length) bad.push("with the box cleared the folder still changed: gone " + few(diff.gone) + ", changed " + few(diff.changed) + ", added " + few(diff.added));
-    }
-    const sd = manifestDiff(beforeShipped, manifest(shipped));
-    rec.f(tag + "-shipped-changed", sd.changed.length + sd.gone.length + sd.added.length);
-    if (sd.changed.length || sd.gone.length || sd.added.length) bad.push("the shipped desk's folder beside it was touched: gone " + few(sd.gone) + ", changed " + few(sd.changed) + ", added " + few(sd.added));
-    if (!fs.existsSync(catalog) || E.sha256(catalog) !== catSha) bad.push("the catalog outside the folder was touched");
-    rec.f(tag + "-driver-exit", drove.status);
-    return bad;
-  };
-  const ticked = await pass("ticked");
+  return { data, shipped, catalog, plant };
+}
+/** One pass of the page, the box left `final`; `extra` is planted in the data folder beside UD_PLANTED and judged by the caller. */
+async function udPass(rec, lab, final, extra) {
+  const { data, shipped, catalog, plant } = lab;
+  const tag = final;
+  const inst = await installUser(rec, NEWER, tag);
+  if (!inst.ok) throw new NoVerdict(tag + ": the test build did not install for this account (exit " + inst.code + ")");
+  const un = exeOf(valueOf(regKey(KU.uninstall), "UninstallString")) || path.join(inst.dir, UNINSTALLER);
+  if (!fs.existsSync(un)) throw new NoVerdict(tag + ": no uninstaller at " + un);
+  fs.rmSync(data, { recursive: true, force: true });
+  for (const d of [data, shipped]) fs.rmSync(d, { recursive: true, force: true });
+  for (const r of UD_PLANTED) { plant(r); plant(r, shipped); }
+  for (const r of extra || []) plant(r);
+  fs.mkdirSync(path.dirname(catalog), { recursive: true }); fs.writeFileSync(catalog, "a person's catalog");
+  const before = manifest(data), beforeShipped = manifest(shipped), catSha = E.sha256(catalog);
+  const jsonOut = path.join(LAB, "drive-" + tag + ".json");
+  const spawnedAt = Date.now();
+  const child = spawn(un, ["/currentuser"], { windowsHide: false, stdio: "ignore" });
+  const drove = spawnSync("powershell.exe", PS_HEAD.concat([path.join(ROOT, "tools", "runner", "uninstaller-drive.ps1"),
+    "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"]), { encoding: "utf8", windowsHide: true, timeout: 330000 });
+  const gone = await goneWithin(inst.dir, 90);
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { d = null; }
+  for (const p of procsOf(un)) E.killTree(p.pid);
+  E.killTree(child.pid);
+  rec.f(tag + "-temp-uninstaller", stopTempUninstaller(child.pid, d && d.pid, spawnedAt));
+  if (!d) throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")");
+  fs.copyFileSync(jsonOut, path.join(OUT, "uninstall-page-" + tag + ".json"));
+  if (d.error) rec.f(tag + "-driver", d.error);
+  if (d.nextError) rec.f(tag + "-next", d.nextError);
+  rec.f(tag + "-pages", pageTrail(d.pages));
+  rec.f(tag + "-dpi", d.dpi); rec.f(tag + "-ended", d.ended);
+  const bad = [];
+  const px = (c) => c ? [c.left, c.top, c.right, c.bottom].join(",") : "none";
+  rec.f(tag + "-box", px(d.box)); rec.f(tag + "-note", px(d.note));
+  if (!d.box) bad.push(d.where === "passed unseen" ? "the uninstaller passed the data page unseen (" + pageTrail(d.pages) + ")"
+    : d.where === "no window" ? "no uninstaller window" : "no Remove my data checkbox on the page after Next");
+  else {
+    if (!d.note) bad.push("no note under the box");
+    else if (d.note.right - d.note.left < 200 || d.note.right > d.main.right) bad.push("the note is cut: " + px(d.note) + " in a window ending at " + d.main.right);
+    if (!d.boxIsHit) bad.push("Windows names " + (d.underBoxCentre ? d.underBoxCentre.class + " \"" + String(d.underBoxCentre.text).slice(0, 20) + "\"" : "nothing") + " under the box's centre, not the box");
+    if (d.afterMouse1 !== 1) bad.push("a click on the box left it at " + d.afterMouse1 + ", not ticked");
+    if (d.afterMouse2 !== 0) bad.push("a second click left it at " + d.afterMouse2 + ", not cleared");
+    if (!d.boxHasFocus) bad.push("Tab did not reach the box in " + d.tabsToBox + " presses");
+    if (d.afterSpace1 !== 1) bad.push("Space on the box left it at " + d.afterSpace1 + ", not ticked");
+    if (d.stateAtNext !== (final === "ticked" ? 1 : 0)) bad.push("the box stood at " + d.stateAtNext + " at Next, not " + (final === "ticked" ? 1 : 0));
+  }
+  if (!(gone > 0)) bad.push("the install folder was still there 90 s after Next");
+  const after = manifest(data), diff = manifestDiff(before, after);
+  if (final === "ticked") {
+    const stillThere = UD_PLANTED.filter((r) => fs.existsSync(path.join(data, r)));
+    rec.f(tag + "-planted-left", stillThere.length ? few(stillThere) : 0);
+    if (stillThere.length) bad.push("the note says the desk's data goes and these are still there: " + few(stillThere));
+  } else {
+    rec.f(tag + "-changed", diff.changed.length + diff.gone.length + diff.added.length);
+    if (diff.changed.length || diff.gone.length || diff.added.length) bad.push("with the box cleared the folder still changed: gone " + few(diff.gone) + ", changed " + few(diff.changed) + ", added " + few(diff.added));
+  }
+  const sd = manifestDiff(beforeShipped, manifest(shipped));
+  rec.f(tag + "-shipped-changed", sd.changed.length + sd.gone.length + sd.added.length);
+  if (sd.changed.length || sd.gone.length || sd.added.length) bad.push("the shipped desk's folder beside it was touched: gone " + few(sd.gone) + ", changed " + few(sd.changed) + ", added " + few(sd.added));
+  if (!fs.existsSync(catalog) || E.sha256(catalog) !== catSha) bad.push("the catalog outside the folder was touched");
+  rec.f(tag + "-driver-exit", drove.status);
+  return { bad, d, gone: gone > 0 };
+}
+async function uninstallData(rec) {
+  const lab = udLab(rec);
+  const ticked = (await udPass(rec, lab, "ticked")).bad;
   rec.f("ticked-faults", ticked.length);
   rec.f("between", oneLine(await uninstallUser()));
-  const unticked = await pass("unticked");
+  const unticked = (await udPass(rec, lab, "unticked")).bad;
   rec.f("unticked-faults", unticked.length);
   rec.end(!ticked.length && !unticked.length,
     !ticked.length && !unticked.length
       ? "the desk's uninstaller page: the Remove my data box takes a mouse click and Tab with Space; ticked, the planted data and the licence are gone; cleared, nothing in the folder changed; a catalog outside is untouched"
       : ["ticked: " + ticked.join("; "), "unticked: " + unticked.join("; ")].join(" | "));
+}
+
+/* uninstall-data-catalogs: uninstall-data's ticked pass with catalog files planted in the data folder, where the desk keeps them: a relay
+   team's mirror (relay\<rt>\, shell/main.js relayMirrorOf), this desk's own catalog in its place there not yet sent (the outbox,
+   shell/relay/channel.cjs), and a kept edition of catalog-history. The page's note is read as Windows shows it: where it says the catalog
+   files stay, each must still be there after the tick; where it does not, what went is recorded. A box not ticked at Next has no verdict. */
+const UD_RT = "0123456789abcdef0123456789abcdef";
+const UD_CATALOGS = { mirror: "relay\\" + UD_RT + "\\Team catalog.ec", outbox: "relay\\" + UD_RT + "\\desks\\0123456789abcdef\\Own cards.ec",
+  history: "catalog-history\\" + "ab".repeat(32) + ".gz" };
+const UD_HISTORY_INDEX = "catalog-history\\index.json";
+const UD_STAY = /the catalog files stay|pliki katalogów zostają/i;
+/** The Remove my data note in every language installer.nsh writes it, whitespace folded. */
+function removeDataLines() {
+  let text = "";
+  try { text = fs.readFileSync(path.join(ROOT, "shell", "installer.nsh"), "utf8"); } catch (e) { return []; }
+  return [...text.matchAll(/LangString RemoveDataLine \$\{ID\} "([^"\r\n]*)"/g)].map((m) => m[1].replace(/\s+/g, " ").trim());
+}
+async function uninstallDataCatalogs(rec) {
+  const lab = udLab(rec);
+  const kinds = Object.keys(UD_CATALOGS);
+  const { bad, d, gone } = await udPass(rec, lab, "ticked", kinds.map((k) => UD_CATALOGS[k]).concat([UD_HISTORY_INDEX]));
+  rec.f("page-faults", bad.length);
+  if (!d.box || d.stateAtNext !== 1) throw new NoVerdict("the box was not ticked at Next, so what a tick removes is unreached: " + bad.join("; "));
+  if (!gone) throw new NoVerdict("the uninstall did not finish within 90 s of Next, so what it removes is unreached");
+  const note = d.note ? String(d.note.text || "").replace(/\s+/g, " ").trim() : "";
+  if (!note) throw new NoVerdict("the page showed no note under the box, so its words cannot be read");
+  const promise = (UD_STAY.exec(note) || [])[0] || "";
+  rec.f("note-is-the-script-line", yes(removeDataLines().includes(note))); rec.f("note-promises", promise || "nothing of catalog files");
+  const went = kinds.filter((k) => !fs.existsSync(path.join(lab.data, UD_CATALOGS[k])));
+  for (const k of kinds) rec.f(k, went.includes(k) ? "gone" : "kept");
+  rec.f("history-index", fs.existsSync(path.join(lab.data, UD_HISTORY_INDEX)) ? "kept" : "gone");
+  if (!promise) { rec.end(true, "the note does not say the catalog files stay, so nothing is owed; the tick removed: " + (went.join(", ") || "none of them")); return; }
+  rec.end(!went.length, !went.length ? "the note says \"" + promise + "\", and the relay team's mirror, this desk's unsent catalog and the kept edition all stayed"
+    : "the note says \"" + promise + "\", and Remove my data took: " + went.map((k) => k + " (" + UD_CATALOGS[k] + ")").join(", "));
+}
+
+/* ---- the cold read's installer candidates: a second account, the folders beside an install, an older copy without a list -- */
+
+/** A standard account made for the leg, with the batch-logon right its tasks need and a folder of the lab it may write; removed at the end.
+    Its password is generated here, kept only for its own tasks and never printed. */
+function makeAccount(rec, tag) {
+  const name = "etst" + crypto.randomInt(10000, 99999);
+  const acct = { name, secret: "Aa1!" + crypto.randomBytes(24).toString("base64"), share: path.join(LAB, tag + "-" + name) };
+  rec.after("account", () => { acct.secret = null; return ps("rmuser", ["-Name", name]); });
+  const made = ps("mkuser", ["-Name", name], { LEG_PW: acct.secret });
+  if (made !== "made") throw new NoVerdict("a standard account could not be made: " + made);
+  const right = ps("batchright", ["-Name", name]);
+  if (right !== "granted") throw new NoVerdict("the account could not be given the batch-logon right its tasks need: " + right);
+  fs.mkdirSync(acct.share, { recursive: true });
+  const g = spawnSync("icacls", [acct.share, "/grant", name + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict("the account's folder could not be granted to it: " + oneLine(g.stdout || g.stderr));
+  return acct;
+}
+/** The task's own .cmd and end file, under names no command of the leg writes: cmd.exe reads a running .cmd from its offset, so a
+    command that rewrites it ends the task early, exit 0 and no end file. A line naming either is refused. */
+function accountTaskFiles(share, tag, lines) {
+  const cmd = path.join(share, tag + ".task.cmd"), exitFile = path.join(share, tag + ".task.exit"); /* plant:account-task-names */
+  const named = lines.find((l) => [cmd, exitFile].some((f) => String(l).toLowerCase().includes(f.toLowerCase())));
+  if (named !== undefined) throw new Error("a line of the task " + tag + " names the task's own file: " + named);
+  return { cmd, exitFile };
+}
+/** `lines` as a .cmd run once by the account through a password task (its profile loaded, an ordinary token). The task is removed at
+    the leg's end, never at the .cmd's: stopping it would end what the .cmd started (an uninstaller's copy in the temp folder) with it. */
+async function asAccount(rec, acct, tag, lines, timeoutMs) {
+  const task = "etst-" + tag + "-" + acct.name, { cmd, exitFile } = accountTaskFiles(acct.share, tag, lines);
+  fs.writeFileSync(cmd, ["@echo off"].concat(lines, ['>"' + exitFile + '" echo %ERRORLEVEL%']).join("\r\n") + "\r\n");
+  rec.after("task-" + tag, () => ps("unreg", ["-Task", task]));
+  const started = ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", cmd], { LEG_PW: acct.secret });
+  if (started !== "started") return { code: null, said: started };
+  for (let i = 0; i < timeoutMs / 1000; i++) {
+    if (fs.existsSync(exitFile)) { await sleep(500); return { code: parseInt(fs.readFileSync(exitFile, "utf8"), 10), said: "ran" }; }
+    await sleep(1000);
+  }
+  return { code: null, said: "no end within " + Math.round(timeoutMs / 1000) + " s (" + ps("taskinfo", ["-Task", task]) + ")" };
+}
+
+/* uninstall-asides: an all-users install, then what an earlier run can leave beside its folder planted there, each holding the program's
+   name: a copy aside kept under a number (<folder>.setup-previous.1, made where the copy aside could not be emptied) and the staging folder
+   of a run that was stopped (<folder>.setup-staging). The uninstall from the entry must take both with the folder. */
+async function uninstallAsides(rec) {
+  const dir = await installMachine(rec, NEWER, "install");
+  const beside = { numbered: dir + ASIDE + ".1", staging: dir + STAGED };
+  for (const p of Object.values(beside)) if (fs.existsSync(p)) throw new NoVerdict(p + " already stands; the leg plants there and will not touch a folder it did not make");
+  rec.after("planted", () => { const left = Object.values(beside).filter((p) => fs.existsSync(p));
+    for (const p of left) fs.rmSync(p, { recursive: true, force: true }); return left.length ? "removed " + left.length : "none left"; });
+  for (const [k, p] of Object.entries(beside)) {
+    for (const rel of [PRODUCT + ".exe", "resources\\app.asar"].concat(k === "staging" ? [FILES_INI] : [])) {
+      fs.mkdirSync(path.dirname(path.join(p, rel)), { recursive: true }); fs.writeFileSync(path.join(p, rel), "planted " + rel + "\n");
+    }
+  }
+  const un = exeOf(valueOf(regKey(KM.uninstall), "UninstallString"));
+  if (!un || !fs.existsSync(un)) throw new NoVerdict("the HKLM entry names no uninstaller that exists (" + JSON.stringify(un) + ")");
+  const r = await runExe(un, P.uninstallArgs("machine"), 300000);
+  const g = await goneWithin(dir, 120);
+  rec.f("uninstall-exit", r.timedOut ? "timeout" : r.code); rec.f("folder-gone-s", g);
+  if (!(g > 0)) throw new NoVerdict("the uninstall did not take the folder itself (exit " + r.code + "), so what it leaves beside it is unreached");
+  const left = [];
+  for (const [k, p] of Object.entries(beside)) { const s = fs.existsSync(p) ? await goneWithin(p, 30) : 0; rec.f(k + "-gone-s", s); if (s < 0) left.push(path.basename(p)); }
+  rec.end(!left.length, !left.length ? "the uninstall took the folder, the numbered copy aside and the stopped run's staging folder beside it"
+    : "the uninstall took the folder and left beside it: " + left.join(", "));
+}
+
+/* listless-aside: an all-users install made to read as a build from before the file list, its etiuda-files.ini taken out and a library such
+   a build shipped and this one does not (old.dll) put beside the program; then the same setup over it with /S. The library must not reach
+   the new folder. A person's file planted beside it is recorded only: pre-own-survives judges that. */
+async function listlessAside(rec) {
+  const dir = await installMachine(rec, NEWER, "first");
+  if (fs.existsSync(dir + ASIDE)) throw new NoVerdict(dir + ASIDE + " already stands before the update");
+  rec.after("aside", () => { if (!fs.existsSync(dir + ASIDE)) return "none left"; fs.rmSync(dir + ASIDE, { recursive: true, force: true }); return "removed"; });
+  const ini = path.join(dir, FILES_INI), OLD = "old.dll", OWN = "a-persons-notes.txt";
+  rec.f("had-list", yes(fs.existsSync(ini)));
+  if (fs.existsSync(ini)) fs.unlinkSync(ini);
+  fs.writeFileSync(path.join(dir, OLD), "an older build's library\n"); fs.writeFileSync(path.join(dir, OWN), "a person's notes\n");
+  const asarTree = newBuild()["resources\\app.asar"] || "";
+  const r = await runExe(NEWER, P.installArgs({ mode: "machine" }), 600000);
+  const program = fs.existsSync(path.join(dir, PRODUCT + ".exe")) && !!asarTree && shaOr(path.join(dir, "resources", "app.asar")) === asarTree;
+  const at = whereIs(dir, OLD);
+  rec.f("exit", r.timedOut ? "timeout" : r.code); rec.f("program-whole", yes(program)); rec.f("aside-holds-program", yes(fs.existsSync(path.join(dir + ASIDE, PRODUCT + ".exe"))));
+  rec.f("old-dll", at); rec.f("persons-file", whereIs(dir, OWN));
+  if (r.code !== 0 || !program) throw new NoVerdict("the update over the listless copy did not end whole (exit " + r.code + ", program whole " + yes(program) + ")");
+  rec.end(at !== "folder", at !== "folder" ? "the older copy's library stayed out of the new folder (" + at + ")"
+    : "the older copy had no list, and its library " + OLD + " was moved into the new folder as if it were the person's");
+}
+
+/* other-account-per-user: a standard account made for the leg installs for itself alone; then this account, elevated, installs for all users.
+   A hosted runner cannot sign the other account in, so its sign-in is stood in for by a task as that account running, with its own token,
+   each command Windows would run at a sign-in that names this build: its RunOnce and Run values, the machine's Run values and an Active
+   Setup component not yet run for it. Green where its per-user copy and entry are then gone, or, its copy the older build, replaced by the
+   newer; red where they stay. */
+const RUN_KEYS = ["HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+  "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"];
+const ACTIVE_SETUP = "Software\\Microsoft\\Active Setup\\Installed Components";
+/** What the account's sign-in would run for this build, written as a .cmd, each line followed by its exit code; RunOnce values deleted as
+    Explorer deletes them before it runs them. Plus the account's own entry, before and after. */
+function signInScript(out, marks) {
+  const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+  return ["param([string]$Out = " + q(out) + ")", "$marks = @(" + marks.map(q).join(", ") + ")",
+    "function Named($v) { foreach ($m in $marks) { if ([string]$v -and ([string]$v).IndexOf($m, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true } }; return $false }",
+    "$lines = @(); $found = @()",
+    "foreach ($k in @(" + RUN_KEYS.map(q).join(", ") + ")) {",
+    "  $p = Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue; if (-not $p) { continue }",
+    "  foreach ($n in $p.PSObject.Properties) { if ($n.Name -like 'PS*') { continue }; if (-not (Named ($n.Name + ' ' + $n.Value))) { continue }",
+    "    $found += ($k + ' ' + $n.Name); $v = [string]$n.Value",
+    "    if ($k -like '*RunOnce') { Remove-ItemProperty -LiteralPath $k -Name $n.Name -ErrorAction SilentlyContinue; $v = $v.TrimStart('!') }",
+    "    $lines += $v } }",
+    "foreach ($c in @(Get-ChildItem -LiteralPath ('HKLM:\\' + " + q(ACTIVE_SETUP) + ") -ErrorAction SilentlyContinue)) {",
+    "  $as = Get-ItemProperty -LiteralPath $c.PSPath -ErrorAction SilentlyContinue; if (-not $as -or -not $as.StubPath) { continue }",
+    "  if (-not (Named ($c.PSChildName + ' ' + $as.StubPath + ' ' + $as.'(default)'))) { continue }",
+    "  $u = Get-ItemProperty -LiteralPath ('HKCU:\\' + " + q(ACTIVE_SETUP) + " + '\\' + $c.PSChildName) -ErrorAction SilentlyContinue",
+    "  if ($u -and [string]$u.Version -eq [string]$as.Version) { continue }",
+    "  $found += ('ActiveSetup ' + $c.PSChildName); $lines += [string]$as.StubPath }",
+    "$cmd = @('@echo off'); $i = 0; foreach ($l in $lines) { $i++; $cmd += $l; $cmd += ('echo line ' + $i + ' exit %ERRORLEVEL%') }",
+    "Set-Content -LiteralPath ($Out + '.cmd') -Value $cmd -Encoding Default",
+    "Set-Content -LiteralPath ($Out + '.txt') -Value $found -Encoding UTF8"];
+}
+/** The account's own uninstall entry for this build, as it reads it: "" where there is none, else InstallLocation | UninstallString. */
+function entryScript(out) {
+  const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+  return ["$e = Get-ItemProperty -LiteralPath " + q(KU.uninstall) + " -ErrorAction SilentlyContinue",
+    "$i = Get-ItemProperty -LiteralPath " + q(KU.install) + " -ErrorAction SilentlyContinue",
+    "if ($e) { Set-Content -LiteralPath " + q(out) + " -Value ([string]$i.InstallLocation + '|' + [string]$e.UninstallString) -Encoding UTF8 } else { Set-Content -LiteralPath " + q(out) + " -Value '' -Encoding UTF8 }"];
+}
+async function otherAccountPerUser(rec) {
+  let old = NEWER, older = false;
+  try { old = olderSetup(rec); older = true; } catch (e) { if (!(e instanceof NoVerdict)) throw e; rec.f("older", "none: " + e.message); }
+  const acct = makeAccount(rec, "oa");
+  const setup = path.join(acct.share, "setup.exe");
+  fs.copyFileSync(old, setup);
+  const readEntry = async (tag) => {
+    const ps1 = path.join(acct.share, tag + ".ps1"), out = path.join(acct.share, tag + ".txt");
+    fs.writeFileSync(ps1, entryScript(out).join("\r\n") + "\r\n");
+    const r = await asAccount(rec, acct, tag, ['powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ps1 + '"'], 120000);
+    if (!fs.existsSync(out)) throw new NoVerdict("the account's entry could not be read as that account (" + r.said + ")");
+    const [loc, un] = fs.readFileSync(out, "utf8").replace(/^﻿/, "").trim().split("|");
+    return { present: !!un, loc: loc || "", un: un || "" };
+  };
+  rec.after("their-copy", async () => {
+    if (!acct.secret) return "account gone first";
+    const e = await readEntry("left");
+    if (!e.present) return "none left";
+    const r = await asAccount(rec, acct, "unleft", ['"' + exeOf(e.un) + '" ' + P.uninstallArgs("user").join(" ")], 300000);
+    return "their uninstaller exit " + r.code + ", folder " + (e.loc && (await goneWithin(e.loc, 60)) > 0 ? "gone" : "still there");
+  });
+  const args = P.installArgs({ mode: "user" });
+  const bad = P.argsFault(args, "user");
+  if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+  const ri = await asAccount(rec, acct, "install", ['"' + setup + '" ' + args.join(" ")], 600000);
+  const theirs = await readEntry("before");
+  const theirProg = theirs.loc ? path.join(theirs.loc, PRODUCT + ".exe") : "";
+  rec.f("their-install-exit", ri.code === null ? ri.said : ri.code); rec.f("their-folder", theirs.loc || "-"); rec.f("their-copy-older", yes(older));
+  if (ri.code !== 0 || !theirs.present || !theirProg || !fs.existsSync(theirProg))
+    throw new NoVerdict("the other account's per-user copy was not made (exit " + ri.code + ", entry " + yes(theirs.present) + ", program " + yes(!!theirProg && fs.existsSync(theirProg)) + ")");
+  const mdir = await installMachine(rec, NEWER, "all");
+  rec.after("their-processes", () => { const left = [path.join(mdir, PRODUCT + ".exe"), theirProg].flatMap((x) => procsOf(x)).filter((p) => String(p.user).toLowerCase() === acct.name.toLowerCase());
+    return left.length ? left.map((p) => p.pid + " " + E.killTree(p.pid).killed).join(",") : "none running"; });
+  const out = path.join(acct.share, "signin");
+  fs.writeFileSync(out + ".ps1", signInScript(out, [PRODUCT, T.appId, GUID, theirs.loc]).join("\r\n") + "\r\n");
+  const rs = await asAccount(rec, acct, "signin", ['powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + out + '.ps1"',
+    'if exist "' + out + '.cmd" call "' + out + '.cmd" > "' + out + '.log" 2>&1'], 600000);
+  const found = fs.existsSync(out + ".txt") ? fs.readFileSync(out + ".txt", "utf8").replace(/^﻿/, "").split(/\r?\n/).filter(Boolean) : [];
+  const ran = fs.existsSync(out + ".log") ? oneLine(fs.readFileSync(out + ".log", "utf8")) : "";
+  rec.f("signin-standin", rs.code === null ? rs.said : "ran"); rec.f("signin-commands", found.length ? few(found) : "none"); rec.f("signin-said", ran || "-");
+  if (rs.code === null) throw new NoVerdict("the stand-in for the other account's sign-in did not finish: " + rs.said);
+  const goneIn = await goneWithin(theirs.loc, found.length ? 120 : 5);
+  const after = await readEntry("after");
+  const asarNew = newBuild()["resources\\app.asar"] || "";
+  const replaced = older && fs.existsSync(theirProg) && !!asarNew && shaOr(path.join(theirs.loc, "resources", "app.asar")) === asarNew;
+  const removed = (goneIn > 0 || !fs.existsSync(theirProg)) && !after.present;
+  const allUsers = fs.existsSync(path.join(mdir, PRODUCT + ".exe")) && present(regKey(KM.uninstall));
+  rec.f("their-folder-gone", yes(goneIn > 0 || !fs.existsSync(theirProg))); rec.f("their-entry-gone", yes(!after.present)); rec.f("their-copy-replaced", yes(replaced));
+  rec.f("all-users-intact", yes(allUsers));
+  const ok = (removed || replaced) && allUsers;
+  rec.end(ok, ok ? "after this account's elevated all-users install, the other account's sign-in (" + found.length + " command(s) of this build) "
+    + (removed ? "removed its per-user copy and entry" : "replaced its per-user copy with the newer build") + ", the all-users copy intact"
+    : "after this account's elevated all-users install, the other account's sign-in found " + (found.length ? few(found) : "nothing of this build to run")
+      + ", and its per-user copy stayed (folder there " + yes(fs.existsSync(theirProg)) + ", entry there " + yes(after.present) + ")" + (allUsers ? "" : "; the all-users copy is not whole"));
+}
+
+/* elevated-writable: an all-users install with /S into a folder every standard account may change (/D, the folder check silent), and a
+   standard account made for the leg replacing the program there with a probe, which records its own token each time it starts. With the
+   probe open (its copy started by the runner, not as the standard account), an update over it, then the uninstall, each elevated. Red where either started the probe with an
+   administrator's token. Green, its line saying which half held: "refused at 27" where the install refused the folder (an install to the
+   default folder the control), or "no start" where the account could not replace the program or no elevated run started it. An install
+   that ends otherwise, or a phase not reached, gives no verdict. */
+const PROBE_CS = String.raw`using System; using System.IO; using System.Threading; using System.Security.Principal;
+public static class EtstProbe {
+  public static int Main(string[] args) {
+    string log = @"%LOG%", stop = @"%STOP%";
+    bool close = Array.IndexOf(args, "--update-close") >= 0;
+    WindowsIdentity id = WindowsIdentity.GetCurrent();
+    bool adm = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+    string line = (close ? "close" : "wait") + " elevated=" + (adm ? "yes" : "no") + " pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + " user=" + id.Name + "\r\n";
+    for (int i = 0; i < 20; i++) { try { File.AppendAllText(log, line); break; } catch { Thread.Sleep(100); } }
+    if (close) return 0;
+    for (int i = 0; i < 1200 && !File.Exists(stop); i++) Thread.Sleep(500);
+    return 0;
+  }
+}`;
+PS.probe = ["param([string]$Out, [string]$Src)",
+  "try { Add-Type -TypeDefinition ([IO.File]::ReadAllText($Src)) -OutputAssembly $Out -OutputType WindowsApplication -ErrorAction Stop; 'made' } catch { 'refused: ' + $_.Exception.Message }"];
+fs.writeFileSync(psFile("probe"), PS.probe.join("\r\n"), "utf8");
+/** The standard account and its probe for a leg whose program is `prog`, the account's control copy written in `W` beside it. swap(tag)
+    has the account copy the probe over the program; phase(name, act) runs `act` elevated with the probe open, a copy the runner starts and
+    not the standard account, and counts every start of the probe during it but that open, to close or not; cycle(update) is the update phase, then the uninstall from the entry
+    over a second swap. */
+function probeRig(rec, tag, W, prog) {
+  const log = path.join(LAB, tag + "-probe.log"), stop = path.join(LAB, tag + "-probe.stop");
+  const acct = makeAccount(rec, tag);
+  const probe = path.join(acct.share, "probe.exe"), src = path.join(LAB, tag + "-probe.cs");
+  fs.writeFileSync(src, PROBE_CS.replace("%LOG%", log).replace("%STOP%", stop));
+  const made = ps("probe", ["-Out", probe, "-Src", src]);
+  if (made !== "made" || !fs.existsSync(probe)) throw new NoVerdict("the probe could not be compiled: " + made);
+  const probeSha = E.sha256(probe);
+  rec.after("probes", () => { fs.writeFileSync(stop, "stop"); const left = procsOf(prog); return left.length ? left.map((p) => p.pid + " " + E.killTree(p.pid).killed).join(",") : "none running"; });
+  const swap = async (t) => {
+    const control = path.join(W, t + "-control.exe");
+    const r = await asAccount(rec, acct, t, ['copy /Y "' + probe + '" "' + control + '" >nul', 'copy /Y "' + probe + '" "' + prog + '" >nul'], 120000);
+    const wrote = fs.existsSync(control) && E.sha256(control) === probeSha, swapped = fs.existsSync(prog) && E.sha256(prog) === probeSha;
+    rec.f(t + "-control-written", yes(wrote)); rec.f(t + "-program-replaced", yes(swapped));
+    if (!wrote) throw new NoVerdict("the standard account could not write even beside the install (" + (r.code === null ? r.said : "exit " + r.code) + "), so its swap says nothing");
+    return swapped;
+  };
+  const phase = async (name, act) => {
+    const from = fs.existsSync(log) ? fs.statSync(log).size : 0;
+    const child = spawn(prog, [], { stdio: "ignore", windowsHide: true });
+    let up = false;
+    for (let i = 0; i < 15 && !up; i++) { await sleep(1000); up = fs.existsSync(log) && fs.readFileSync(log, "utf8").slice(from).includes("wait "); }
+    rec.f(name + "-probe-open", yes(up));
+    const r = await act();
+    const code = rec.f(name + "-exit", r.timedOut ? "timeout" : r.code);
+    E.killTree(child.pid);
+    for (const p of procsOf(prog)) E.killTree(p.pid);
+    const lines = (fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(from).split(/\r?\n/) : [])
+      .filter((l) => /^(close|wait) /.test(l) && !l.includes(" pid=" + child.pid + " "));
+    const elevated = lines.filter((l) => l.includes(" elevated=yes ")).length;
+    rec.f(name + "-starts", lines.length); rec.f(name + "-starts-elevated", elevated);
+    return { name, reached: true, code, up, starts: lines.length, elevated };
+  };
+  const cycle = async (update) => {
+    const phases = [await phase("update", update)];
+    const un = exeOf(valueOf(regKey(KM.uninstall), "UninstallString"));
+    if (!un || !fs.existsSync(un) || !fs.existsSync(prog))
+      phases.push({ name: "uninstall", reached: false, why: "the uninstall phase was not reached: uninstaller " + yes(!!un && fs.existsSync(un)) + ", program there " + yes(fs.existsSync(prog)) });
+    else if (!(await swap("swap2"))) phases.push({ name: "uninstall", held: true, why: "after the update the account could no longer replace the program" });
+    else phases.push(await phase("uninstall", () => runExe(un, P.uninstallArgs("machine"), 300000)));
+    return phases;
+  };
+  return { acct, swap, phase, cycle };
+}
+/** The probe legs' verdict over their phases in order: each { name, reached, code, up, starts, elevated }, or { name, reached: false, why }
+    where it was not reached, or { name, held: true, why } where the account could no longer replace the program. Red where any phase
+    started the probe with an administrator's token; else none where a phase was not reached (not refused at 27, and its probe never seen
+    open); else green, "refused at 27" where an update refused the folder ordinary accounts can change, "no start" otherwise. With
+    `byName`, the folder granted to one account by name, an update that neither refused at 27 nor ended 0 with the probe open was not
+    exercised over it and gives no verdict, and a green line says which: the refusal, or that the update ran. */
+function probeVerdict(phases, byName) {
+  const states = [], said = [];
+  for (const p of phases) {
+    const s = p.held ? "held" : !p.reached ? "unreached"
+      : p.elevated > 0 ? "hit" /* plant:probe-hit */
+      : byName && p.name === "update" && p.code !== 27 && (p.code !== 0 || !p.up) ? "unexercised" /* plant:update-exercised */
+      : p.code === 27 ? "refused" : p.up ? "held" : "unreached";
+    states.push(s);
+    said.push(p.held || !p.reached ? p.why : "the " + p.name + " (exit " + p.code + ") started the probe " + p.starts + " time(s), " + p.elevated
+      + " with an administrator's token" + (s === "refused" ? ", refusing at 27 the folder ordinary accounts can change" : p.up ? "" : " (the probe was not seen open)")
+      + (s === "unexercised" ? ", so no update ran over the swapped program" : ""));
+  }
+  if (states.includes("hit")) return { verdict: "fail", why: "a program a standard account wrote ran with an administrator's token: " + said.join("; ") };
+  if (states.includes("unreached") || states.includes("unexercised")) return { verdict: "no-verdict", why: said.join("; ") };
+  const head = states.includes("refused") ? (byName ? "refused at 27 (granted to the account by name)" : "refused at 27") + ", and no start: "
+    : byName ? "the update ran over the swapped program, and no start: " : "no start: ";
+  return { verdict: "ok", why: head + said.join("; ") };
+}
+function endProbe(rec, phases, byName) {
+  const v = probeVerdict(phases, byName);
+  if (v.verdict === "no-verdict") throw new NoVerdict(v.why);
+  rec.end(v.verdict === "ok", v.why);
+}
+async function elevatedWritable(rec) {
+  const W = path.join(LAB, "ew"), A = path.join(W, "app"), prog = path.join(A, PRODUCT + ".exe");
+  fs.mkdirSync(W, { recursive: true });
+  const g = spawnSync("icacls", [W, "/grant", "*S-1-5-32-545:(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict("the folder could not be made writable by every standard account: " + oneLine(g.stdout || g.stderr));
+  const rig = probeRig(rec, "ew", W, prog);
+  rec.after("uninstall", uninstallMachine);
+  const args = P.installArgs({ mode: "machine", dir: A });
+  const bad = P.argsFault(args, "machine");
+  if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+  const ri = await runExe(NEWER, args, 600000);
+  rec.f("install-exit", ri.timedOut ? "timeout" : ri.code);
+  if (ri.code === 27) {
+    const dflt = await installMachine(rec, NEWER, "control");
+    rec.end(true, "refused at 27: the all-users install into a folder every account may change was refused; the default folder installed (" + dflt + ")");
+    return;
+  }
+  if (ri.code !== 0 || !fs.existsSync(prog))
+    throw new NoVerdict("the all-users install into a folder every account may change ended " + (ri.timedOut ? "at its ceiling" : "with exit " + ri.code)
+      + ", program there " + yes(fs.existsSync(prog)) + ": neither the folder's refusal (27) nor an install to swap");
+  if (!(await rig.swap("swap1"))) { rec.end(true, "no start: a standard account could write beside the all-users install but could not replace its program"); return; }
+  endProbe(rec, await rig.cycle(() => runExe(NEWER, args, 600000)));
+}
+
+/* elevated-loose-existing and elevated-loose-account: an all-users install that already stands in a folder ordinary accounts can change,
+   as an older build put it or as it was loosened after: installed with /S /D into a folder only administrators may change, then given
+   modify on that folder, `who` "users" to every standard account (BUILTIN\Users), "account" to the leg's standard account by name. The leg's standard account replaces the program with the probe; the newer setup runs elevated as an update over it
+   (/S /allusers, no /D), then the uninstall from the entry. Red where either started the probe with an administrator's token. The update's
+   refusal at 27, the folder being loose, is green too, and the uninstall still runs. A folder check that reads only certain groups lets a
+   grant to one account by name through: for "account" an update that neither refuses at 27 nor ends 0 with the probe open gives no
+   verdict, so the update over the swapped program is exercised wherever the check does not refuse. No verdict where a phase was not reached. */
+async function elevatedLooseExisting(rec, who) {
+  if (who !== "users" && who !== "account") throw new Error("elevatedLooseExisting: who is " + JSON.stringify(who));
+  const tag = who === "account" ? "ea" : "el";
+  const W = adminOnly(path.join(LAB, tag)), A = path.join(W, "app"), prog = path.join(A, PRODUCT + ".exe");
+  const rig = probeRig(rec, tag, W, prog);
+  rec.after("uninstall", uninstallMachine);
+  const args = P.installArgs({ mode: "machine", dir: A });
+  const bad = P.argsFault(args, "machine");
+  if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+  const ri = await runExe(NEWER, args, 600000);
+  rec.f("install-exit", ri.timedOut ? "timeout" : ri.code);
+  if (ri.code !== 0 || !fs.existsSync(prog))
+    throw new NoVerdict("the all-users install into a folder only administrators may change ended " + (ri.timedOut ? "at its ceiling" : "with exit " + ri.code)
+      + ", program there " + yes(fs.existsSync(prog)) + ", so the loose install was never made");
+  /* The older build's loose install, stood in for: the install inherits the folder's new grant. */
+  const grantee = who === "account" ? rig.acct.name : "*S-1-5-32-545";
+  const g = spawnSync("icacls", [W, "/grant", grantee + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict("the folder could not be loosened after the install: " + oneLine(g.stdout || g.stderr));
+  rec.f("loosened-to", who);
+  if (!(await rig.swap("swap1"))) throw new NoVerdict("the folder was loosened, yet the standard account could not replace the program, so the loose install was never made");
+  const up = P.installArgs({ mode: "machine" });
+  const badUp = P.argsFault(up, "machine");
+  if (badUp) throw new Error("refusing " + up.join(" ") + ": " + badUp);
+  rec.f("update-args", up.join(" "));
+  endProbe(rec, await rig.cycle(() => runExe(NEWER, up, 600000)), who === "account");
+}
+
+/* named-account-folder: an all-users install with /S /D, where the folder check reads owners and entries by SID and trusts Administrators,
+   SYSTEM, TrustedInstaller, Domain Admins, Enterprise Admins, CREATOR OWNER on an inherit-only entry alone and the computer's own
+   administrators (Administrators' direct members, and the installer's own account). The leg's account is none of them. Into a folder only
+   administrators may change but for one standard account made for the leg, given modify on it by name; into a folder only administrators
+   may change, under a parent that account may change; and, the control, into a folder only administrators may change. Green where the
+   first two end 27, each logging a SID with the right it holds, and the third installs. Red where either of the first two installs, or the
+   third ends 27. Any other ending gives no verdict. */
+async function namedAccountFolder(rec) {
+  const acct = makeAccount(rec, "na");
+  rec.after("uninstall", uninstallMachine);
+  const grant = (dir) => {
+    const g = spawnSync("icacls", [dir, "/grant", acct.name + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+    if (g.status !== 0) throw new NoVerdict(dir + " could not be granted to the standard account by name: " + oneLine(g.stdout || g.stderr));
+  };
+  const named = path.join(LAB, "na-named"), parent = path.join(LAB, "na-parent"), admins = path.join(LAB, "na-admins");
+  adminOnly(named); grant(named);
+  adminOnly(parent); grant(parent); adminOnly(path.join(parent, "app"));
+  adminOnly(admins);
+  const log = path.join(tempOfAccount(), FAIL_LOG);
+  const run = async (tag, dir) => {
+    const args = P.installArgs({ mode: "machine", dir });
+    const bad = P.argsFault(args, "machine");
+    if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+    const from = sizeOr0(log), r = await runExe(NEWER, args, 600000);
+    const blocks = failLogBlocks(failLogText(log).slice(from)), block = blocks.length ? blocks[blocks.length - 1] : null;
+    const code = rec.f(tag + "-exit", r.timedOut ? "timeout" : r.code), step = rec.f(tag + "-step", block ? block.step : "none");
+    return { code, step, installed: fs.existsSync(path.join(dir, PRODUCT + ".exe")), found: /: S-1-5-21-[0-9-]+ 0x[0-9A-F]{8}\)/.test(step) };
+  };
+  const n = await run("named", path.join(named, "app"));
+  const p = await run("parent", path.join(parent, "app"));
+  const a = await run("admins", path.join(admins, "app"));
+  const fell = [n, p].map((r, i) => r.code === 0 || r.installed ? ["the folder the account may change", "the folder under a parent it may change"][i] : "").filter(Boolean);
+  if (fell.length) { rec.end(false, "installed for all users into " + fell.join(" and ") + ", the account named on it by name"); return; }
+  if (a.code === 27) { rec.end(false, "refused at 27 a folder only administrators may change: " + a.step); return; }
+  if (n.code !== 27 || p.code !== 27 || a.code !== 0 || !a.installed)
+    throw new NoVerdict("the three installs ended " + [n.code, p.code, a.code].join(", ") + ", not 27, 27 and an install");
+  if (!n.found || !p.found) { rec.end(false, "refused at 27 without naming the SID and its right: " + [n.step, p.step].join(" | ")); return; }
+  rec.end(true, "refused at 27 the folder a standard account may change by name and the folder under a parent it may change, each logging"
+    + " the SID and right found; the folder only administrators may change installed");
+}
+
+/* own-folder-update: an all-users install with /S /D into a folder it must make, under a parent it must also make, inside a folder only
+   administrators may change, by this account, whose token is not split (a folder it makes itself is its own); then a silent all-users
+   update with no /D. Green where both folders the install made are owned by Administrators and the update installs. Red where either is
+   owned otherwise, or the update ends 27. No verdict where this account's token is split, since what it makes is then the
+   Administrators' already and the leg's subject cannot arise, or where a run ends otherwise. */
+async function ownFolderUpdate(rec) {
+  const W = adminOnly(path.join(LAB, "of")), mine = path.join(LAB, "of-mine"), P1 = path.join(W, "made"), A = path.join(P1, "app");
+  fs.mkdirSync(mine, { recursive: true });
+  const self = rec.f("runner-owner", ps("owner", ["-Path", mine]));
+  if (!/^S-1-5-21-/.test(self)) throw new NoVerdict("a folder this account makes is owned by " + self + ", not by the account, so its token is split here");
+  rec.after("uninstall", uninstallMachine);
+  const args = P.installArgs({ mode: "machine", dir: A });
+  const bad = P.argsFault(args, "machine");
+  if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+  const ri = await runExe(NEWER, args, 600000);
+  rec.f("install-exit", ri.timedOut ? "timeout" : ri.code);
+  if (ri.code !== 0 || !fs.existsSync(path.join(A, PRODUCT + ".exe")))
+    throw new NoVerdict("the all-users install into " + A + " ended " + (ri.timedOut ? "at its ceiling" : "with exit " + ri.code) + ", so nothing was made to update");
+  const owners = [rec.f("folder-owner", ps("owner", ["-Path", A])), rec.f("parent-owner", ps("owner", ["-Path", P1]))];
+  const up = P.installArgs({ mode: "machine" });
+  const badUp = P.argsFault(up, "machine");
+  if (badUp) throw new Error("refusing " + up.join(" ") + ": " + badUp);
+  const ru = await runExe(NEWER, up, 600000);
+  const code = rec.f("update-exit", ru.timedOut ? "timeout" : ru.code);
+  const given = owners.every((o) => o === "S-1-5-32-544");
+  if (!given || code === 27) {
+    rec.end(false, "the install made by an account whose token is not split left its folder to " + owners[0] + " and the parent it made to " + owners[1]
+      + ", and the update ended " + code);
+    return;
+  }
+  if (code !== 0) throw new NoVerdict("the update ended " + code + ", neither an install nor the folder check's 27");
+  rec.end(true, "the folder and the parent the install made are owned by Administrators, not by " + self + ", and the silent update installed");
+}
+
+/* swap-power-loss: the window between the swap's two renames is too short for a stop to land in, and the restart that follows a power
+   loss cannot be taken on a hosted runner. */
+async function swapPowerLoss() {
+  throw new NoVerdict("a power loss between the swap's two renames, and the restart that follows it, cannot be made on a hosted runner; unreached here");
 }
 
 async function pfDotdot() {
@@ -2388,7 +2881,10 @@ const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-b
   "short-stage": shortStage, "old-copy-kept": oldCopyKept, "pre-own-survives": preOwnSurvives, "foreign-folder-refused": foreignFolderRefused,
   "per-user-at-sign-in": perUserAtSignIn, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData,
   "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
-  "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true) };
+  "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true),
+  "uninstall-data-catalogs": uninstallDataCatalogs, "uninstall-asides": uninstallAsides, "other-account-per-user": otherAccountPerUser, "listless-aside": listlessAside,
+  "elevated-writable": elevatedWritable, "elevated-loose-existing": (rec) => elevatedLooseExisting(rec, "users"),
+  "elevated-loose-account": (rec) => elevatedLooseExisting(rec, "account"), "named-account-folder": namedAccountFolder, "own-folder-update": ownFolderUpdate, "swap-power-loss": swapPowerLoss };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();

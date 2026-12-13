@@ -6845,8 +6845,89 @@ const HISTORY_DAY_MS = 24 * 60 * 60 * 1000, HISTORY_DAYS = 30, HISTORY_CAP = 100
 // A version seen again within this long is not written down again.
 const HISTORY_SEEN_MS = 60 * 60 * 1000;
 const HISTORY_SHA_RE = /^[0-9a-f]{64}$/;
-let historyIndex = null, historySwept = false;
-function historyDir() { return path.join(app.getPath("userData"), "catalog-history"); }
+let historyIndex = null, historyIndexDir = "", historySwept = "", historyWhoBusy = false;
+function historyBase() { return path.join(app.getPath("userData"), "catalog-history"); }
+/* The history is each account's own: with an account seated it lives in catalog-history/<the store's account key>/, signed out in
+   catalog-history itself (loose). Loose history goes to an account at its sign-in, once it is that account's: the first account seated
+   takes what was made before any account (or what the account recorded as last had), and after that scoped.json names the account
+   whose a signed-out desk's versions are (the one recorded as last when they were kept); another account never takes them. */
+let historyClaimed = "", historyMark;
+function historyDir() {
+  const base = historyBase();
+  if (historyWhoBusy) return base;
+  historyWhoBusy = true;
+  let who = "";
+  try { who = storeSeatedWho(); } catch { who = ""; } finally { historyWhoBusy = false; }
+  if (!who) { historyClaimed = ""; historyLooseOwner(base); return base; }
+  if (historyClaimed !== who) historyClaim(base, who);
+  return path.join(base, who);
+}
+function historyMarkRead(base) {
+  if (historyMark !== undefined) return historyMark;
+  try { historyMark = JSON.parse(fs.readFileSync(path.join(base, "scoped.json"), "utf8")); } catch { historyMark = null; }
+  if (!historyMark || typeof historyMark !== "object") historyMark = null;
+  return historyMark;
+}
+function historyMarkWrite(base, loose) {
+  fs.mkdirSync(base, { recursive: true });
+  const m = loose ? { format: 1, loose: loose } : { format: 1 };
+  writeReplacing(path.join(base, "scoped.json"), JSON.stringify(m) + "\n");
+  historyMark = m;
+}
+/* Signed out, kept versions are the recorded last account's: noted in scoped.json while none are loose, and fixed once some are, until
+   they merge (a later account becoming last does not take them). */
+function historyLooseHeld(base) {
+  const file = path.join(base, HISTORY_INDEX);
+  if (!fs.existsSync(file)) return false;
+  try { const doc = JSON.parse(fs.readFileSync(file, "utf8")); return !(doc && Array.isArray(doc.versions) && doc.versions.length === 0); } catch { return true; }
+}
+function historyLooseOwner(base) {
+  try {
+    const m = historyMarkRead(base);
+    if (!m || historyLooseHeld(base)) return;
+    const s = storeState(), owner = s.last || s.who || "";
+    if (owner && m.loose !== owner) historyMarkWrite(base, owner);
+  } catch (e) { console.error("etiuda: the catalog history's loose owner could not be kept - " + e.message); }
+}
+/* The loose index's versions and blobs go into `who`'s folder: blobs first, then the merged index, then the loose index is gone. */
+function historyMerge(base, who) {
+  const looseIdx = path.join(base, HISTORY_INDEX);
+  if (!fs.existsSync(looseIdx)) return;
+  const to = path.join(base, who), ownIdx = path.join(to, HISTORY_INDEX);
+  const readIdx = file => {
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!doc || doc.kind !== HISTORY_KIND || !Array.isArray(doc.versions)) throw new Error("not a history index");
+    return doc.versions.filter(historyEntryOk);
+  };
+  const loose = readIdx(looseIdx);
+  let own = [];
+  if (fs.existsSync(ownIdx)) own = readIdx(ownIdx);
+  fs.mkdirSync(to, { recursive: true });
+  for (const n of fs.readdirSync(base)) {
+    if (!/^[0-9a-f]{64}\.gz$/.test(n)) continue;
+    if (fs.existsSync(path.join(to, n))) fs.unlinkSync(path.join(base, n)); else storeMoveFile(path.join(base, n), path.join(to, n));
+  }
+  for (const v of loose) {
+    const e = own.find(x => x.sha === v.sha && x.path === v.path);
+    if (!e) own.push(v);
+    else { e.wrote = e.wrote || v.wrote; e.first = Math.min(e.first, v.first); e.last = Math.max(e.last, v.last); }
+  }
+  writeReplacing(ownIdx, JSON.stringify({ format: 1, kind: HISTORY_KIND, versions: own }));
+  fs.unlinkSync(looseIdx);
+  historyIndex = null;
+}
+function historyClaim(base, who) {
+  try {
+    const m = historyMarkRead(base);
+    if (!m) {
+      const s = storeState(), owner = s.last || s.who || who;
+      const old = fs.existsSync(base) ? fs.readdirSync(base).filter(n => n === HISTORY_INDEX || /^[0-9a-f]{64}\.gz$/.test(n)) : [];
+      if (old.length) { fs.mkdirSync(path.join(base, owner), { recursive: true }); for (const n of old) storeMoveFile(path.join(base, n), path.join(base, owner, n)); }
+      historyMarkWrite(base, "");
+    } else if (m.loose === who) { historyMerge(base, who); historyMarkWrite(base, ""); }
+    historyClaimed = who;
+  } catch (e) { console.error("etiuda: the catalog history could not be given to its account - " + e.message); }
+}
 function historyBlob(sha) { return path.join(historyDir(), sha + ".gz"); }
 function sha256Hex(buf) { return crypto.createHash("sha256").update(buf).digest("hex"); }
 /* What a version says about itself, read once as it is kept; -1 cards for bytes that are not a catalog. `signed` is
@@ -6901,9 +6982,11 @@ function historyRebuilt() {
   return out;
 }
 function historyRead() {
-  if (historyIndex) return historyIndex;
+  const dir = historyDir();
+  if (historyIndex && historyIndexDir === dir) return historyIndex;
   let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(path.join(historyDir(), HISTORY_INDEX), "utf8")); } catch { doc = null; }
+  try { doc = JSON.parse(fs.readFileSync(path.join(dir, HISTORY_INDEX), "utf8")); } catch { doc = null; }
+  historyIndexDir = dir;
   historyIndex = { versions: doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions)
     ? doc.versions.filter(historyEntryOk) : historyRebuilt() };
   return historyIndex;
@@ -6941,8 +7024,8 @@ function historySave(idx, now) {
   idx.versions = kept;
   fs.mkdirSync(historyDir(), { recursive: true });
   writeReplacing(path.join(historyDir(), HISTORY_INDEX), JSON.stringify({ format: 1, kind: HISTORY_KIND, versions: kept }));
-  if (historySwept && !dropped) return;
-  historySwept = true;
+  if (historySwept === historyDir() && !dropped) return;
+  historySwept = historyDir();
   const live = new Set(kept.map(v => v.sha));
   let names = [];
   try { names = fs.readdirSync(historyDir()); } catch { return; }
@@ -7120,6 +7203,8 @@ const deskRefusedSeen = new Set();
 let deskUnkept = "";                           // a live desk.json that could not even be read
 let deskRestored = "";                         // when the backup this run opened was saved
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
+/* The keys a backup gave this run, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack). */
+let deskFromBackup = null;
 /* A DESK FILE A LATER ETIUDA WROTE stops the read: an older backup is not opened in its place, nothing is written over
    it and no key is made, so installing that version again finds the desk as it was. {app, schema}, app "" where the
    file names no release. */
@@ -7180,6 +7265,7 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
+    if (file !== tried[0] && !deskFromBackup) deskFromBackup = Object.assign({}, keys);
     settleRefused(refused, unread, tried[0], doc);
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
     /* answered and held were the old request file's bookmarks. A desk that still has them opens;
@@ -7545,12 +7631,13 @@ function patchDesk(text, page) {
   let keys = Object.keys(patch);
   /* A key the page writes from a copy that never took a tell since: what the sync took is taken again by the next merge (sync.cjs
      untake), never read as this computer's removal; a key the sync cleared whole stays cleared, and the page is told again. */
-  let rewind = {};
+  let rewind = {}, taken = () => {};
   if (page) {
     let took = {};
     try { took = JSON.parse(page.took || "{}"); } catch { /* none taken */ }
-    const w = deskBridge().write(page.from, keys, took);
-    rewind = w.rewind;
+    /* What the page's copy is judged against is used up only once the desk has the write, so a refused one is judged the same again. */
+    const w = deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */
+    rewind = w.rewind; taken = w.take;
     for (const k of w.dropped) delete patch[k];
     keys = Object.keys(patch);
     if (w.dropped.length) setImmediate(() => deskSyncedTell(Object.fromEntries(w.dropped.map(k => [k, Object.prototype.hasOwnProperty.call(deskKeys, k) ? deskKeys[k] : null]))));
@@ -7562,13 +7649,14 @@ function patchDesk(text, page) {
   const has = (k) => Object.prototype.hasOwnProperty.call(deskKeys, k);
   const unchanged = keys.every(k => (patch[k] === null ? !has(k) : deskKeys[k] === patch[k]));
   if (folderRefused && (unchanged || keys.length === 0)) return false;
-  if (deskWritten && unchanged) return true;
+  if (deskWritten && unchanged) { taken(); return true; }
   const merged = Object.assign({}, deskKeys);
   keys.forEach(k => { if (patch[k] === null) delete merged[k]; else merged[k] = patch[k]; });
   try {
     saveDeskFile(deskText(merged));
     deskKeys = merged;
     deskWritten = true;
+    taken();
     if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */
     catalogFolderChanged();
     applyThemeSource();
@@ -10353,7 +10441,7 @@ function signinComputersOf(v) {
   return v.held >= 0 && v.of >= 1 && v.of <= SIGNIN_COMPUTERS_MAX && v.held <= v.of ? { held: v.held, of: v.of } : null; /* plant:computers-read */
 }
 /* WHAT THE SERVICE SAYS OF THE PERSON'S PAYMENTS (board 1020), beside a seating answer and only where it holds something: "pays", of which the
-   desk reads `deskOnly` alone (a licence of the person's own that a subscription pays; `team` on a member's desk changes nothing here), its
+   desk reads `team` alone (the licence of the person's own that a subscription pays; any other key changes nothing here), its
    provider and the provider's portal where the address is Stripe's own login link; and "held", newest first, of which the desk keeps the
    first entry it can read, its kind, provider and day. Kept as `buy`: {pays?: {provider, portal?}, held?: {kind, provider, at}}. */
 const SIGNIN_PAY_PROVIDERS = ["stripe", "paddle"];
@@ -10372,10 +10460,34 @@ function signinBuyKept(pays, held) {
   return p || h ? Object.assign({}, p ? { pays: p } : {}, h ? { held: h } : {}) : null;
 }
 function signinBuyOf(j) {
-  const p = j && j.pays && typeof j.pays === "object" && !Array.isArray(j.pays) ? j.pays.deskOnly : null; /* plant:pays-read */
+  const p = j && j.pays && typeof j.pays === "object" && !Array.isArray(j.pays) ? j.pays.team : null; /* plant:pays-read */
   const h = Array.isArray(j && j.held) ? j.held.map(signinHeldOk).find(x => x) : null;
   const b = signinBuyKept(p, h);
   return b ? { buy: b } : {};
+}
+/* WHERE THE PERSON'S SEAT LEFT ANOTHER OWNER'S TEAM FOR A LICENCE OF THEIR OWN: "left" beside a certified answer, newest first, at most
+   SIGNIN_LEFT_MAX, each the licence's reference, the team its admission named or null, why and when. An entry of any other shape is none. */
+const SIGNIN_LEFT_MAX = 5, SIGNIN_LEFT_WHY = ["own-licence"];
+function signinLeftOf(v) {
+  if (!Array.isArray(v)) return null;
+  const out = [];
+  for (const e of v) {
+    if (out.length >= SIGNIN_LEFT_MAX) break;
+    if (!e || typeof e !== "object" || !/^[0-9a-f]{32}$/.test(String(e.licence)) || SIGNIN_LEFT_WHY.indexOf(e.why) < 0) continue; /* plant:left-shape */
+    if (e.team !== null && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
+    if (Number.isSafeInteger(e.at) && e.at > 0) out.push({ licence: e.licence, team: e.team, why: e.why, at: e.at });
+  }
+  return out.length ? out.sort((a, b) => b.at - a.at) : null;
+}
+/* The entries the person dismissed, by when each left, kept only while the entry is still said. */
+function signinLeftSeenOf(seen, left) {
+  return Array.isArray(seen) && left ? seen.filter((at, i) => seen.indexOf(at) === i && left.some(x => x.at === at)) : [];
+}
+/* The page's Dismiss on the left teams it showed, by when each left: kept in signin.json until the service stops saying them. */
+function signinLeftSeen(held, ats) {
+  if (!held || !held.left || !Array.isArray(ats)) return held;
+  const seen = signinLeftSeenOf((held.leftSeen || []).concat(ats), held.left); /* plant:left-seen */
+  return Object.assign({}, held, seen.length ? { leftSeen: seen } : {});
 }
 /* The service's answer read: {ok, code, cert, doors, doorsSig, askLead, holding?, trials?, confirmed?} (the doors only under signinDoorsSigned; cert null where no
    licence admits the person yet, and then no doors; `waiting` where a licence admits them and has no free seat, so a quiet renewal seats
@@ -10407,7 +10519,8 @@ function signinAnswerBody(res, deskKey, packed) {
       const confirmed = signinConfirmedOf(j.confirmed, j.certificate);
       if (confirmed) words.confirmed = confirmed; /* plant:confirmed-read */
       const move = signinMoveOk(j.move, j.certificate) && signinDoorAddressOk(j.move, packed) ? { move: j.move } : {}; /* plant:move-read */
-      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move); /* plant:door-read */
+      const left = signinLeftOf(j.left); /* plant:left-read */
+      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
   }
@@ -10532,6 +10645,8 @@ function signinClockText(text, clock, sign) {
   const mark = String(sign(signinClockBytes(c)) || "");
   return /^[0-9a-f]{128}$/.test(mark) ? JSON.stringify(Object.assign(d, { clock: c, clockMark: mark }), null, 1) + "\n" : text; /* plant:clock-apart */
 }
+/* The person's one trial is the seat held, begun at the desk or taken on by Studio's sign-in. */
+function signinTrialSeat(held) { return !!held.holding && (held.holding.on === "trial" || held.holding.on === "studio-trial"); } /* plant:view-one-trial */
 /* What the page is told, from `held` and what signinView gathers: no token and nothing from the provider; who is signed in, the code,
    the seat and its doors as the service last said them (signinSaidOf), the sign-in that waits, and whether the system keeps one; then,
    on the desk's own clock, whether it works, that clock, the held certificate's end, the day it stopped, the network, when the service
@@ -10548,7 +10663,7 @@ function signinViewOf(kept, o) {
     seat: !signedIn ? "" : held.cert ? (signinLapsed(held, now) ? "lapsed" : "held") : "none",
     /* Ask your lead, and the person's own trial's end where its certificate is the one held (a team is its lead's own). */
     askLead: !!signedIn && held.askLead === true, /* plant:view-ask-lead */
-    trialUntil: !!signedIn && held.askLead === true && !!held.cert && held.cert.deskOnly === true ? Number(held.cert.until) || 0 : 0,
+    trialUntil: !!signedIn && held.askLead === true && !!held.cert && (held.cert.deskOnly === true || signinTrialSeat(held)) ? Number(held.cert.until) || 0 : 0,
     licenceManaged: signedIn ? held.managed === true : o.licenceManaged === true, cause: signedIn && held.managed === true ? held.cause || "" : "", /* plant:view-licence-managed */
     at: signedIn ? held.at : 0, reached: !signedIn || held.reached !== false, ask: !!signedIn && held.ask === true,
     refused: signedIn ? held.said : "", busy: busy ? busy.provider : "", said: o.said,
@@ -10577,6 +10692,9 @@ function signinViewOf(kept, o) {
   if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
+  /* The teams the person's seat left for their own licence and not yet dismissed: the team and when, never the licence; only where any. */
+  const left = signedIn && held && held.left ? held.left.filter(x => (held.leftSeen || []).indexOf(x.at) < 0) : []; /* plant:view-left */
+  if (left.length) view.left = left.map(x => ({ team: x.team || "", at: x.at }));
   /* The sign out owed was refused for this computer's clock: only where it was, as `asked`. */
   if (!signedIn && o.outOwed === true && o.outStale === true) view.outStale = true;
   /* Only where machine policy sets any of its six values, so an unmanaged desk's view is the same object as before. */
@@ -10620,6 +10738,9 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     delete out.freed; /* plant:freed-clear */
     const joinWait = signinJoinWaitKept(held, ans);
     if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */
+    /* Said afresh by each seating answer, as `buy`; what the person dismissed stays dismissed while the entry is said. */
+    delete out.left; delete out.leftSeen;
+    if (ans.left) { out.left = ans.left; const seen = signinLeftSeenOf(held && held.leftSeen, ans.left); if (seen.length) out.leftSeen = seen; } /* plant:left-settle */
     if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */
     if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */
     return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */
@@ -10721,6 +10842,9 @@ function signinFileRead(text, packed) {
   if (out.held) Object.assign(out.held, signinWordsOf(out.held.cert ? signinHoldingOf(h.holding) : null, signinTrialsOf(h.trials))); /* plant:words-file */
   if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
+  const left = out.held ? signinLeftOf(h.left) : null, leftSeen = left ? signinLeftSeenOf(h.leftSeen, left) : []; /* plant:left-file */
+  if (left) out.held.left = left;
+  if (leftSeen.length) out.held.leftSeen = leftSeen;
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
   if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */
@@ -11620,6 +11744,8 @@ function signinTake(provider, got, ans, now, access) {
   base.revoked = s.revoked || null; /* plant:revoked-survives */
   if (access === true) base.access = true;
   if (was && was.seated === true && sameAccount()) base.seated = true; /* plant:seated-same */
+  /* What the same account dismissed of the teams it left stays dismissed; signinSettle keeps those still said. */
+  if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */
   /* The same account signed in again keeps the certificate it holds, its words and its `ended`, as a renewal does (signinSettle). */
   if (was && (was.cert || was.trials) && sameAccount()) {
     if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}, was.computers ? { computers: was.computers } : {}); /* plant:take-keeps-cert */
@@ -11746,6 +11872,14 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   return signinView();
 });
 /* Open the browser again: the same provider page, while that sign-in still waits for it, and no other address. */
+ipcMain.on("etiuda:signin-left-seen", (e, ats) => {
+  e.returnValue = null;
+  if (!fromEngine(e)) return;
+  const s = signinState();
+  if (!s.held || !s.held.left) return;
+  s.held = signinLeftSeen(s.held, ats);
+  signinSave();
+});
 ipcMain.handle("etiuda:signin-again", (e) => {
   if (!fromEngine(e)) return false;
   const run = signinBusy;
@@ -12190,7 +12324,7 @@ function storeMine() {
   if (!who) return false;
   if (storeHeld()) {
     if (storeStarting) return false;
-    if (s.keys || s.leave || s.ask !== who || s.last !== who) { s.keys = ""; s.leave = ""; s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */
+    if (s.keys || s.leave) { s.keys = ""; s.leave = ""; storeSave(); }
     storeLeaveHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
     storeSyncStop(); storeSyncCalm();
     storeAgainStop();
@@ -12242,6 +12376,8 @@ function storeOn() { return storePolicyNow().on === true; }
 /* Whether the licence service offers this account a store (signinAnswerBody's storeOffer, kept with the seat): without it sync asks the
    provider nothing, looks at nothing and says nothing, whatever policy allows. */
 function storeOffered() { const h = signinState().held; return !!h && h.storeOffer === true; }
+/* The store account key of the account seated now, "" signed out: what catalog history reads to pick its folder (historyDir), which gates nothing. */
+function storeSeatedWho() { return storeWho(signinState().held); }
 /* Whether this desk last heard the service offer a store: the held account's answer, else the last one before a sign out. The offer is
    the service's own, the same for every account, so a sign-in may ask Google's folder with it (io.folderFirst). */
 function signinStoreHeard(s) { return s && s.held ? s.held.storeOffer === true : !!s && s.storeHeard === true; }
@@ -12717,9 +12853,9 @@ function storeMoveFile(from, to) {
     try { fs.unlinkSync(from); } catch (e2) { try { fs.unlinkSync(to); } catch {} throw e2; }
   }
 }
-/* {folder, kept}: the dated folder, or "" where nothing was set aside; `kept` where a set-aside failed and what could not be put back
-   is still in that folder. */
-function storeSetAside() {
+/* `begun`, if given, is called once the state files are copied and before anything moves. {folder, kept}: the dated folder, or "" where
+   nothing was set aside; `kept` where a set-aside failed and what could not be put back is still in that folder. */
+function storeSetAside(begun) {
   const ud = app.getPath("userData");
   let aside = "", movedStore = null;
   const movedFiles = [];
@@ -12729,6 +12865,7 @@ function storeSetAside() {
       const src = path.join(ud, name);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(aside, name));
     }
+    if (begun) begun();
     const sDir = storeSyncDir(), sDest = path.join(aside, "store");
     if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */
     const catDir = storeSyncFolder(), L = SyncLib();
@@ -12791,7 +12928,12 @@ async function storeStartNow() {
     storeSyncStop(); storeSyncCalm(); storeAgainStop();
     if (ch) await ch.stop().catch(() => {});
     if (storeWho(signinState().held) !== who || !storeHeld()) return false;
-    const s = storeState(), set = storeSetAside();
+    const s = storeState();
+    const set = storeSetAside(() => {
+      /* This account is named the one last seated, and owing its start, only as its set-aside begins (after the copies of the earlier
+         account's state, before the first move): one that never began leaves the earlier account's content that account's own. */
+      if (s.ask !== who || s.last !== who) { s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */
+    });
     if (set.folder) { s.aside = path.basename(set.folder); storeSave(); }
     if (set.kept) storeAsideSay = "kept";
     if (!set.folder || set.kept) return false;
@@ -13029,6 +13171,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
+    restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;

@@ -6,7 +6,8 @@
  * rode the cards in the desk (the dotted background was no longer static: it
  * scrolled along with the cards), and the browser legs of tests/smoke.js cannot see what a window does. This
  * starts the real shell unpackaged on a throwaway app, with the tree's own sample catalog loaded through
- * the offer, so the list is the one a person scrolls. Its user-data and catalog folders are its own.
+ * the offer, so the list is the one a person scrolls. Its user-data and catalog folders are its own. An unseated
+ * desk holds the offer behind the first sign-in door, so the desk is seated first (tests/seat-shell.mjs).
  *
  * THE WINDOW IS SHOWN WITHOUT FOCUS AND STANDS ON NO DISPLAY (ETIUDA_TEST_OFFSCREEN=2). The first value of
  * the flag never shows it, and a window nobody showed cannot be photographed. Check 9df1 reads the machine, not
@@ -37,6 +38,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (process.platform !== "win32") E.refuse("tests/dot-field-desk.js reads the window's own pixels and where it stands, so it runs on Windows only");
@@ -50,7 +52,7 @@ const LEASED = E.takeLeases(["ports:" + PORT], 10, "tests/dot-field-desk.js");
 console.log("       debugging port " + PORT + "; leases: " + LEASED.said);
 
 const EXPECTED = 7;
-let child; let fails = 0; let checks = 0; let reachedEnd = false;
+let child; let seat = null; let fails = 0; let checks = 0; let reachedEnd = false;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const APP = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-dot-field-"));
 
@@ -64,6 +66,7 @@ function electronExe() {
 function buildApp() {
   for (const d of ["shell", "engine", "userdata", "documents"]) fs.mkdirSync(path.join(APP, d), { recursive: true });
   E.copyShellApp(APP); /* the release's shell, as tools/release.mjs lists it */
+  if (stubShellBrowser(APP) !== 1) throw new Error("the shell's browser call could not be stubbed once, so the seat's press could reach this machine's browser");
   fs.writeFileSync(path.join(APP, "package.json"),
     JSON.stringify({ name: "etiuda-dot-field-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
   E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
@@ -93,17 +96,19 @@ const ROWS_OF = async (d, strip) => {
 
 (async () => {
   const UD = buildApp();
+  seat = await openShellSeat({ dir: path.join(APP, "signin-lab") });
   child = E.shellLaunch("tests/dot-field-desk.js", electronExe(),
     [APP, "--remote-debugging-port=" + PORT, "--user-data-dir=" + UD],
     { stdio: ["ignore", "pipe", "pipe"],
-      env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: path.join(APP, "documents"), [E.OFFSCREEN_KEY]: "2" }) });
-  child.stdout.on("data", () => {}); child.stderr.on("data", () => {});
+      env: E.offscreenEnv(Object.assign({ ETIUDA_TEST_DOCUMENTS: path.join(APP, "documents"), [E.OFFSCREEN_KEY]: "2" }, seat.env)) });
+  child.stdout.on("data", d => seat.hear(String(d))); child.stderr.on("data", d => seat.hear(String(d)));
   const b = await E.connectShell({ port: PORT, child });
   const p = (await b.pages())[0];
   const t = E.lowerTree(child.pid);
   console.log("       the window: " + (t.asked ? t.below + " of " + t.n + " Electron process(es) at below-normal priority" : "priority not lowered"));
   await p.waitForFunction(() => typeof window.E_VERSION === "string" && !!document.body, { timeout: 20000 });
   await require("./launch-wait.js").waitLaunchGone(p, { who: "tests/dot-field-desk.js" });
+  await seat.seat(p);
   await p.waitForSelector("#ecYes", { timeout: 15000 });
   await p.click("#ecYes");
   await p.waitForFunction(() => document.querySelectorAll("#list .card").length > 0, { timeout: 15000 });
@@ -245,6 +250,7 @@ const ROWS_OF = async (d, strip) => {
   fails++;
 }).finally(() => {
   E.killTree(child && child.pid);
+  if (seat) seat.close();
   try { if (child) child.kill(); } catch (x) {}
   check(E.removeLab(APP), "9df7 the throwaway app is gone from the temp folder: " + APP);
   console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);

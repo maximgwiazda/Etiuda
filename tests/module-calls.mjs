@@ -38,6 +38,25 @@ import { createRequire } from "node:module";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODDIR = resolve(join(HERE, "..", "src", "modules"));
 const MOD = n => pathToFileURL(join(MODDIR, n)).href;
+/* A leg that opens an editor on a stand-in document awaits this before it puts the document back: the editor
+   focuses its field again 30 ms later, and a timer that fires into no document throws uncaught and ends the run. */
+const settleTimers = () => new Promise(r => setTimeout(r, 60));
+/* A timer a leg leaves behind (a debounced save, a late focus) can fire after the leg has put its stand-in document back,
+   and node has no document to give it: that ReferenceError belongs to the stand-in's world and is dropped; any other throw
+   from a timer stays fatal. Each drop is recorded by its first frame inside src/modules, and the list is printed before #counts. */
+const timerDrops = [];
+{
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => (typeof fn !== "function" ? realSetTimeout(fn, ms, ...rest)
+    : realSetTimeout(function () {
+      try { return fn.apply(this, arguments); }
+      catch (e) {
+        if (!(e instanceof ReferenceError && /^document is not defined/.test(e.message) && typeof document === "undefined")) throw e;
+        const at = String(e.stack || "").split("\n").map(l => (l.match(/[\\/]src[\\/]modules[\\/]([^\\/\s)]+:\d+):\d+/) || [])[1]).find(Boolean);
+        timerDrops.push(at || "none");
+      }
+    }, ms, ...rest));
+}
 const ASIDE_D6 = createRequire(import.meta.url)("./off-windows.cjs").offWindows("D6",
   "Settings draws the Start with Windows row on Windows alone, so there is no row to read and reset off Windows");
 
@@ -3931,6 +3950,42 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ the harness, a timer left behind by a leg
+   A timer that touches document and fires once the stand-in is gone ends the run, whoever scheduled it; the harness drops
+   that one error and runs the timer to its end. Without the guard this leg is the uncaught throw itself. */
+{
+  const hadDoc = globalThis.document;
+  delete globalThis.document;
+  let reached = "never";
+  try {
+    setTimeout(() => { reached = "ran"; document.querySelector("#late"); reached = "past"; }, 0);
+    await new Promise(r => setTimeout(r, 40));
+  } finally { if (hadDoc !== undefined) globalThis.document = hadDoc; }
+  check("harness", "814st0 a timer that reaches for a document no longer there ends in that one error, which the harness drops, and the run goes on",
+    () => eq(reached, "ran"));
+}
+
+/* The guard drops one error in one state and nothing else: a timer's TypeError with no document, and the same
+   "document is not defined" while a stand-in document is installed, both still reach the process. */
+{
+  const heard = [], hadDoc = globalThis.document, drops0 = timerDrops.length;
+  const listener = e => heard.push(e instanceof TypeError ? "TypeError" : e instanceof ReferenceError ? "ReferenceError" : String(e));
+  process.on("uncaughtException", listener);
+  try {
+    delete globalThis.document;
+    setTimeout(() => { null.x; }, 0);
+    await new Promise(r => setTimeout(r, 40));
+    globalThis.document = { querySelector: () => null };
+    setTimeout(() => { throw new ReferenceError("document is not defined"); }, 0);
+    await new Promise(r => setTimeout(r, 40));
+  } finally {
+    process.removeListener("uncaughtException", listener);
+    if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+  }
+  check("harness", "814st0c a timer's TypeError with no document, and 'document is not defined' with a stand-in document installed, are not dropped by the harness",
+    () => eq(heard.join(",") + "|" + (timerDrops.length - drops0), "TypeError,ReferenceError|0"));
+}
+
 /* ------------------------------------------------------------------ card-editor.js, the title the browser oracle types into
    tests/smoke.js reaches the card editor's title by a selector and types into it, for the walk-away Undo and for a
    saved edit (data-2). The editor's markup comes from the real openCardEditor on a stand-in document that keeps it;
@@ -3947,8 +4002,9 @@ const CARD_B = {
   const stub = () => ({ hidden: true, style: {}, classList: quiet, dataset: {}, setAttribute() {}, getAttribute() { return null; },
     removeAttribute() {}, addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }, contains() { return false; },
     getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }, appendChild() {}, focus() {}, getContext() { return {}; } });
-  let drawn = "";
+  let drawn = "", titleFocuses = 0;
   const els = { "#modalCard": Object.defineProperty(stub(), "innerHTML", { get() { return drawn; }, set(v) { drawn = String(v); } }) };
+  els["#me_t_" + CM.CONTENT_LANGS[0]] = Object.assign(stub(), { focus() { titleFocuses++; }, select() {} });
   const smoke = fs.readFileSync(join(HERE, "smoke.js"), "utf8");
   /* Read in any quoting (double, single, none) and through a descendant step ('#modalCard .mf input[...]'), within one
      string literal; a qualifier such as .mf is treated as absent, which errs towards red. Comments are read too. */
@@ -3960,12 +4016,16 @@ const CARD_B = {
     Dom.grabDom();
     AS.setCards([{ id: "c-ti-a", c: "gen", t: "Invented title", en: "Invented body" }, { id: "c-ti-b", c: "gen", t: "Second", en: "Two" }]);
     CE.openCardEditor("c-ti-a");
+    const focusedAtOpen = titleFocuses;
+    await settleTimers();
     const inputs = [...drawn.matchAll(/<input\b[^>]*>/g)].map(m => m[0]);
     const idOf = tag => (tag.match(/\bid="([^"]*)"/) || [])[1] || "";
     const reach = p => { const tag = inputs.find(x => idOf(x).indexOf(p) === 0) || "";
       return idOf(tag) + (/\btype="(?!text")/.test(tag) || /\shidden\b/.test(tag) ? " not a text field" : ""); };
     check("card-editor.js", "814st1 every selector by which tests/smoke.js types into the card editor reaches the first language's title, a visible text field, before any other input",
       () => eq([sites.length >= 3, [...new Set(sites.map(reach))].join(",")].join("|"), "true|me_t_" + CM.CONTENT_LANGS[0]));
+    check("card-editor.js", "814st2 the card editor focuses its title on opening and again 30 ms later, and the harness waits that second focus out before it puts the document back",
+      () => eq(focusedAtOpen + "," + titleFocuses, "1,2"));
   } finally {
     AS.setCards(hadCards);
     if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
@@ -4026,6 +4086,7 @@ const CARD_B = {
     check("card-editor.js", "983z4 an open card editor's category chips follow a category renamed, the card's own kept on and its fold's summary renamed; nothing is drawn where nothing differs, and a category being named in it is left as it is",
       () => eq(err || got, "0|true,true,true|0|false"));
   } finally {
+    await settleTimers();
     DL.closeAllDialogs && (() => { try { DL.closeAllDialogs(); } catch (e) { /* the stand-in ends here */ } })();
     if (hadCat === undefined) delete CM.CATS["k-harbour"]; else CM.CATS["k-harbour"] = hadCat;
     AS.setCards(hadCards);
@@ -4101,6 +4162,7 @@ const CARD_B = {
         const o = MD.overrideAgainstBase(base, Object.assign({}, base, { en: "Hi, {PAX}." }));
         return eq([o.en, JSON.stringify(Object.keys(NAMED).map(k => o[k]))].join(" | "), "Hi, {PAX}. | " + JSON.stringify(Object.keys(NAMED).map(() => undefined))); });
   } finally {
+    await settleTimers();
     PK.pack.custom = hadCustom; PK.pack.overrides = hadOver;
     if (hadCat === undefined) delete CM.CATS["k-name"]; else CM.CATS["k-name"] = hadCat;
     AS.setCards(hadCards);
@@ -9889,6 +9951,7 @@ const FLOOR = 50;   /* raised from 20 on 2026-09-21 (e) with the second tranche:
 /* `ok`, `fail` and `exitCode` are the runner's own reserved names - a gate declaring one
    clashes with the value tools/gate-run.mjs reads out of its own tally - so the tally here is
    spelled passed/failed. */
+console.log("#timer-drops n=" + timerDrops.length + (timerDrops.length ? " " + timerDrops.join(";") : ""));
 console.log("#counts modules=" + touched.size + " checks=" + (pass + fail)
   + " passed=" + pass + " failed=" + fail + " skipped=" + skipped + " floor=" + FLOOR);
 if (touched.size < FLOOR) {
