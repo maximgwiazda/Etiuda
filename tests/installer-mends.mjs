@@ -54,6 +54,8 @@
  *       mirror and catalog-history whole, the rest gone, a link as itself; each folder name goes that way
  *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
  *       the program's files gone, a person's kept, before the folder's own removal
+ *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
+ *       only a newer one, by number part by part and a release over its own prerelease, is kept (install-plan-selftest 16v plays the rest)
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -156,7 +158,8 @@ function replay(nsh, entry, fsys, vars, args, more) {
       if (/^\w+:$/.test(op)) continue;
       const sys = /^System::Call 'kernel32::GetFileAttributesW\(w (\w+)\) i \.(\w+)'$/.exec(l);
       if (sys) { V["$" + sys[2]] = String(attrs(V["$" + sys[1]])); continue; }
-      if (op === "Exch") { const top = stack.pop(); stack.push(V[t[1]]); V[t[1]] = top; }
+      if (op === "Exch" && t.length === 1) { if (stack.length < 2) throw new Error("exch of a short stack"); const top = stack.pop(), next = stack.pop(); stack.push(top, next); }
+      else if (op === "Exch") { const top = stack.pop(); stack.push(V[t[1]]); V[t[1]] = top; }
       else if (op === "Push") stack.push(val(t[1]));
       else if (op === "Pop") { if (!stack.length) throw new Error("pop of an empty stack"); V[t[1]] = stack.pop(); }
       else if (op === "StrCpy") {
@@ -1644,6 +1647,28 @@ check(!clearsBeside(NSH.replace("        StrCmp $R9 \"\" 0 unBesideOwn\n", "    
   "im16 control: a list without its count taken at its word, the stage left whole, reads red");
 check(!clearsBeside(NSH.replace("      IntCmp $R5 0 0 unAsideSkip unAsideSkip\n", "")).ok,
   "im16 control: the link test taken out, the walk entering a link inside resources and deleting in its target, reads red");
+
+/* ---- im17: the hand-off compares the per-user copy's version with the build's ---- */
+const VERSION_PAIRS = [["2.0.0", "2.0.0", ""], ["1.9.9", "2.0.0", ""], ["2.0.1", "2.0.0", "newer"], ["2.1", "2.0.5", "newer"],
+  ["2.0", "2.0.1", ""], ["10.0.0", "9.9.9", "newer"], ["2.0.0", "2.0.0-dev", "newer"], ["2.0.0-dev", "2.0.0", ""],
+  ["2.0.0-dev", "2.0.0-dev", ""], ["", "2.0.0", ""], ["junk", "2.0.0", ""], ["3.0.0-beta.1", "2.0.0", "newer"], ["2.0.0+7", "2.0.0", ""]];
+const comparesVersions = nsh => {
+  const off = [];
+  for (const [mine, build, want] of VERSION_PAIRS) {
+    const r = tryOr(() => replay(nsh, "un.etiudaVersionNewer", { dirs: new Set(), files: new Map(), links: new Map() },
+      { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4" }, [mine, build], { fns: ["un.etiudaVersionNewer", "un.etiudaVersionRest"] }), null);
+    const kept = r && r.stack.length === 1 && ["$R0", "$R1", "$R2", "$R3", "$R4"].every(v => r.V[v] === v.slice(1).toLowerCase());
+    if (!r || !kept || r.stack[0] !== want) off.push(mine + " vs " + build + ": " + (r ? JSON.stringify(r.stack) : "no replay"));
+  }
+  return { ok: off.length === 0, off };
+};
+const vc = comparesVersions(NSH);
+check(vc.ok, "im17 the hand-off reads a per-user copy as newer only where it is (by number, part by part, and a release over its own"
+  + " prerelease); the same version, an older one, and one with no readable version are not, so only those are removed", JSON.stringify(vc));
+check(!comparesVersions(NSH.replace("IntCmp $R2 $R3 0 etiudaVerDone etiudaVerNewer", "IntCmp $R2 $R3 0 etiudaVerNewer etiudaVerDone")).ok,
+  "im17 control: the comparison turned round, an older copy kept and a newer one removed, reads red");
+check(!comparesVersions(NSH.replace("  StrCmp $R1 \"-\" etiudaVerNewer etiudaVerDone\n", "  Goto etiudaVerDone\n")).ok,
+  "im17 control: a release read as the same as its own prerelease reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

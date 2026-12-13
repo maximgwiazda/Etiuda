@@ -589,6 +589,75 @@
   FunctionEnd
   !endif
 
+  # The hand-off's version test (etiudaHandoffRun): on the stack a per-user copy's version, then the build's; it leaves "newer"
+  # where the first is, by number part by part and a release over its own prerelease, else "". Unreadable reads older.
+  !ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH
+  Function un.etiudaVersionNewer
+    Exch $R1
+    Exch
+    Exch $R0
+    Push $R2
+    Push $R3
+    Push $R4
+    StrCpy $R4 ""
+  etiudaVerPart:
+    IntOp $R2 $R0 + 0
+    IntOp $R3 $R1 + 0
+    IntCmp $R2 $R3 0 etiudaVerDone etiudaVerNewer
+    Push $R0
+    Call un.etiudaVersionRest
+    Pop $R0
+    Push $R1
+    Call un.etiudaVersionRest
+    Pop $R1
+    StrCmp $R0 "" etiudaVerLastA
+    StrCmp $R0 "-" etiudaVerLastA etiudaVerPart
+  etiudaVerLastA:
+    StrCmp $R1 "" etiudaVerEnds
+    StrCmp $R1 "-" etiudaVerEnds etiudaVerPart
+  etiudaVerEnds:
+    StrCmp $R0 "" 0 etiudaVerDone
+    StrCmp $R1 "-" etiudaVerNewer etiudaVerDone
+  etiudaVerNewer:
+    StrCpy $R4 "newer"
+  etiudaVerDone:
+    StrCpy $R0 $R4
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Exch $R0
+    Exch
+    Pop $R1
+  FunctionEnd
+  # What follows a version's first number: the rest after its dot, "-" where a prerelease follows, else "".
+  Function un.etiudaVersionRest
+    Exch $R0
+    Push $R2
+    Push $R3
+  etiudaVerRestDigit:
+    StrCpy $R2 $R0 1
+    StrCmp $R2 "" etiudaVerRestEnd
+    IntOp $R3 $R2 + 0
+    StrCmp $R3 $R2 0 etiudaVerRestSep
+    StrCpy $R0 $R0 "" 1
+    Goto etiudaVerRestDigit
+  etiudaVerRestSep:
+    StrCmp $R2 "." 0 etiudaVerRestPre
+    StrCpy $R0 $R0 "" 1
+    Goto etiudaVerRestEnd
+  etiudaVerRestPre:
+    StrCmp $R2 "-" 0 etiudaVerRestNone
+    StrCpy $R0 "-"
+    Goto etiudaVerRestEnd
+  etiudaVerRestNone:
+    StrCpy $R0 ""
+  etiudaVerRestEnd:
+    Pop $R3
+    Pop $R2
+    Exch $R0
+  FunctionEnd
+  !endif
+
   # The swap's walks (etiudaDropOldFiles, etiudaListWalk) and the stage's judge (etiudaStageWhole), in the installer
   # only: here, after electron-builder's !addplugindir, because its System::Call compiled where this file is read breaks makensis 3.12's every later one.
   !ifndef BUILD_UNINSTALLER
@@ -1982,7 +2051,7 @@ FunctionEnd
 !macro etiudaHandoffSet
   ${If} $installMode == "all"
     WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "" "${PRODUCT_NAME}"
-    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "StubPath" `"$INSTDIR\${UNINSTALL_FILENAME}" /S ${ETIUDA_HANDOFF_SWITCH}`
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "StubPath" `"$INSTDIR\${UNINSTALL_FILENAME}" /S ${ETIUDA_HANDOFF_SWITCH}=${VERSION}`
     WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "Version" "${ETIUDA_HANDOFF_VERSION}"
     WriteRegDWORD HKLM "${ETIUDA_HANDOFF_KEY}" "IsInstalled" "1"
   ${EndIf}
@@ -1994,22 +2063,32 @@ FunctionEnd
   ${EndIf}
 !macroend
 # The component's command: the uninstaller reaches this first, silent, before initMultiUser could ask to elevate. It runs the
-# account's own per-user uninstaller as etiudaOldUserCopy schedules it, never with administrator rights (HKCU is writable
-# without them), clears that schedule, and quits 0; without the switch it passes.
+# account's own per-user uninstaller as etiudaOldUserCopy schedules it, unless that copy is newer than the build the switch names,
+# never with administrator rights (HKCU is writable without them), clears that schedule, and quits 0; without the switch it passes.
 !macro etiudaHandoffRun
   Push $R0
   Push $R1
+  Push $R2
   ${GetParameters} $R0
   ClearErrors
-  ${GetOptions} $R0 "${ETIUDA_HANDOFF_SWITCH}" $R1
+  ${GetOptions} $R0 "${ETIUDA_HANDOFF_SWITCH}=" $R1
   ${IfNot} ${Errors}
     ReadRegStr $R0 HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    ReadRegStr $R2 HKCU "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
     !ifdef UNINSTALL_REGISTRY_KEY_2
       ${If} $R0 == ""
         ReadRegStr $R0 HKCU "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+        ReadRegStr $R2 HKCU "${UNINSTALL_REGISTRY_KEY_2}" DisplayVersion
       ${EndIf}
     !endif
     ${If} $R0 != ""
+      Push $R2
+      Push $R1
+      Call un.etiudaVersionNewer
+      Pop $R2
+    ${EndIf}
+    ${If} $R0 != ""
+    ${AndIf} $R2 != "newer"
     ${AndIfNot} ${UAC_IsAdmin}
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "${APP_ID}.per-user-copy"
       Exec `$R0 /currentuser /S /KEEP_APP_DATA`
@@ -2017,6 +2096,7 @@ FunctionEnd
     SetErrorLevel 0
     Quit
   ${EndIf}
+  Pop $R2
   Pop $R1
   Pop $R0
 !macroend

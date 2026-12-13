@@ -1579,7 +1579,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      whether it ran as the person. etiudaRemoveTree removes the folder (this reader holds no links; 16q's replay does). Like the
      walk's replay it cannot show NSIS's string handling, Windows' locks or attributes; the spare-machine check covers those.
      For 16v it also reads w.defs for ${NAME}, a registry in memory (w.registry, "ROOT\\key" to its values), the run's
-     parameters (w.params) for ${GetParameters} and ${GetOptions}, the error flag, and Exec, recorded with exec: true. */
+     parameters (w.params) for ${GetParameters} and ${GetOptions}, the error flag, Exec, recorded with exec: true, and a Call
+     w.calls answers over the stack. */
   const runLL = (text, w) => {
     const fsys = { dirs: new Set(w.dirs || []), files: new Set(w.files || []) };
     const V = Object.assign({}, w.V), locks = Object.assign({}, w.locks || {}), out = { exec: [], runs: [], drops: [], level: null, quit: false, V, fsys };
@@ -1646,7 +1647,11 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       else if (op === "DeleteRegValue") { const k = keyOf(t[1], t[2]); if (reg[k]) delete reg[k][val(t[3])]; }
       else if (op === "DeleteRegKey") { const k = keyOf(t[1], t[2]); Object.keys(reg).filter(q => q === k || q.startsWith(k + "\\")).forEach(q => delete reg[q]); }
       else if (op === "${GetParameters}") V[t[1]] = w.params || "";
-      else if (op === "${GetOptions}") { const o = val(t[2]).toLowerCase(), p = " " + val(t[1]).toLowerCase() + " "; errors = p.indexOf(" " + o + " ") < 0 && p.indexOf(" " + o + "=") < 0; V[t[3]] = ""; }
+      else if (op === "${GetOptions}") {
+        const o = val(t[2]).toLowerCase(), hit = val(t[1]).split(/\s+/).find(x => o.endsWith("=") ? x.toLowerCase().startsWith(o) : x.toLowerCase() === o);
+        errors = hit === undefined; V[t[3]] = hit === undefined ? "" : hit.slice(o.length);
+      }
+      else if (op === "Call" && w.calls && w.calls[t[1]]) w.calls[t[1]](stack);
       else if (op === "ClearErrors") errors = false;
       else if (op === "Exec") { const c = val(t[t.length - 1]); out.runs.push({ cmd: c, asUser: asUser > 0, exec: true }); }
       else if (op === "!insertmacro" && t[1] === "etiudaTrimSlashes") V[t[2]] = V[t[2]].replace(/[\\/]+$/, "");
@@ -2108,7 +2113,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      Played here: the install, the sign-in as Windows reads the component, and the uninstall, over a registry in memory. */
   const handsOff = (nsh, un) => {
     const defOf = n => (new RegExp("\\n!define " + n + " \"([^\"\\n]*)\"").exec("\n" + nsh) || [])[1];
-    const defs = { APP_ID: "app.id", PRODUCT_NAME: "Etiuda", UNINSTALL_FILENAME: "Uninstall Etiuda.exe", UNINSTALL_REGISTRY_KEY: "UNKEY",
+    const defs = { APP_ID: "app.id", PRODUCT_NAME: "Etiuda", UNINSTALL_FILENAME: "Uninstall Etiuda.exe", UNINSTALL_REGISTRY_KEY: "UNKEY", VERSION: "2.0.0",
       ETIUDA_HANDOFF_VERSION: "2026,11213,10455,107" };
     for (const n of ["ETIUDA_HANDOFF_KEY", "ETIUDA_HANDOFF_SWITCH"]) {
       const d = defOf(n);
@@ -2127,7 +2132,16 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     /* After the six registers are kept, before anything is read or run. */
     const first = check.slice(0, 9).join("\n") === "Push $R5\nPush $R6\nPush $R7\nPush $R8\nPush $R9\nPush $R4\n"
       + "!ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH\n!insertmacro etiudaHandoffRun\n!endif";
-    const w = o => Object.assign({ nsh, defs, expand: ["etiudaHandoffRun"], macros: ["etiudaHandoffSet", "etiudaHandoffRun"] }, o);
+    /* un.etiudaVersionNewer as installer-mends im17 holds it: "newer" where the per-user version is, by number part by part and a
+       release over its own prerelease; anything unreadable reads older. */
+    const parts = v => { const m = /^([0-9.]*)(-?)/.exec(String(v)); return { n: m[1].split(".").map(x => parseInt(x, 10) || 0), pre: m[2] === "-" }; };
+    const newer = (a, b) => {
+      const x = parts(a), y = parts(b);
+      for (let i = 0; i < Math.max(x.n.length, y.n.length); i++) { const p = x.n[i] || 0, q = y.n[i] || 0; if (p !== q) return p > q; }
+      return !x.pre && y.pre;
+    };
+    const calls = { "un.etiudaVersionNewer": st => { const b = st.pop(), a = st.pop(); st.push(newer(a, b) ? "newer" : ""); } };
+    const w = o => Object.assign({ nsh, defs, calls, expand: ["etiudaHandoffRun"], macros: ["etiudaHandoffSet", "etiudaHandoffRun"] }, o);
     let r = {};
     try {
       const registry = {};
@@ -2139,17 +2153,22 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       const args = String(stub[2] || "").split(/\s+/);
       /* The sign-in: the command Windows runs, through customCheckAppRunning as the silent uninstaller reaches it. */
       const signIn = (hkcu, params, admin) => {
-        const registry2 = Object.assign({}, hkcu), V = { $R0: "p", $R1: "q", $R4: "", $R5: "", $R6: "", $R7: "", $R8: "", $R9: "" };
+        const registry2 = JSON.parse(JSON.stringify(hkcu)), V = { $R0: "p", $R1: "q", $R2: "s", $R4: "", $R5: "", $R6: "", $R7: "", $R8: "", $R9: "" };
         const o = runLL(macro(nsh, "customCheckAppRunning"), w({ V, admin, defines: ["BUILD_UNINSTALLER", "ETIUDA_HANDOFF_SWITCH"], params, registry: registry2 }));
         return { o, registry2 };
       };
-      const theirs = { "HKCU\\UNKEY": { UninstallString: "\"U\\Etiuda\\Uninstall Etiuda.exe\" /currentuser" }, [RUNONCE]: { "app.id.per-user-copy": "x" } };
+      const copy = version => Object.assign({ UninstallString: "\"U\\Etiuda\\Uninstall Etiuda.exe\" /currentuser" }, version === undefined ? {} : { DisplayVersion: version });
+      const theirs = { "HKCU\\UNKEY": copy("2.0.0"), [RUNONCE]: { "app.id.per-user-copy": "x" } };
       const met = signIn(theirs, stub[2] || "");
+      /* Older, or with no version to read, it goes; newer, it stays, and so does its sign-in line. */
+      const older = signIn(Object.assign({}, theirs, { "HKCU\\UNKEY": copy("1.9.0") }), stub[2] || "");
+      const unread = signIn(Object.assign({}, theirs, { "HKCU\\UNKEY": copy(undefined) }), stub[2] || "");
+      const newerKept = signIn(Object.assign({}, theirs, { "HKCU\\UNKEY": copy("2.1.0") }), stub[2] || "");
       const none = signIn({}, stub[2] || "");
       /* Run with administrator rights, the program HKCU names is not run: HKCU is writable without them. */
       const elevated = signIn(theirs, stub[2] || "", true);
       /* Without the switch the hand-off is passed over, its registers as they were. */
-      const plain = runLL(macro(nsh, "etiudaHandoffRun"), w({ V: { $R0: "p", $R1: "q" }, params: "/S /currentuser", registry: Object.assign({}, theirs) }));
+      const plain = runLL(macro(nsh, "etiudaHandoffRun"), w({ V: { $R0: "p", $R1: "q", $R2: "s" }, params: "/S /currentuser", registry: Object.assign({}, theirs) }));
       /* The uninstall: the all-users one removes the component, a per-user one leaves it. */
       const unBlock = /\n\s*!ifmacrodef etiudaHandoffClear\n\s*!insertmacro etiudaHandoffClear\n\s*!endif/.test("\n" + code(macro(nsh, "customUnInstall")))
         ? macro(nsh, "etiudaHandoffClear") : "";
@@ -2158,23 +2177,26 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       runLL(unBlock, w({ V: { $installMode: "CurrentUser" }, registry: afterUser }));
       r = {
         written: comp[""] === "Etiuda" && comp.Version === defs.ETIUDA_HANDOFF_VERSION && String(comp.IsInstalled) === "1"
-          && stub[1] === "P\\Etiuda\\Uninstall Etiuda.exe" && args.includes("/S") && args.includes(defs.ETIUDA_HANDOFF_SWITCH),
+          && stub[1] === "P\\Etiuda\\Uninstall Etiuda.exe" && args.includes("/S") && args.includes(defs.ETIUDA_HANDOFF_SWITCH + "=2.0.0"),
         perUserNone: Object.keys(perUserReg).length === 0,
         ran: met.o.quit && met.o.level === "0" && met.o.runs.length === 1 && met.o.runs[0].exec
           && met.o.runs[0].cmd === "\"U\\Etiuda\\Uninstall Etiuda.exe\" /currentuser /currentuser /S /KEEP_APP_DATA"
           && !("app.id.per-user-copy" in (met.registry2[RUNONCE] || {})),
         noneRan: none.o.quit && none.o.level === "0" && none.o.runs.length === 0,
+        olderRan: older.o.runs.length === 1 && unread.o.runs.length === 1,
+        newerKept: newerKept.o.quit && newerKept.o.level === "0" && newerKept.o.runs.length === 0 && "app.id.per-user-copy" in (newerKept.registry2[RUNONCE] || {}),
         notElevated: elevated.o.quit && elevated.o.runs.length === 0,
-        passed: !plain.quit && plain.runs.length === 0 && plain.V.$R0 === "p" && plain.V.$R1 === "q",
+        passed: !plain.quit && plain.runs.length === 0 && plain.V.$R0 === "p" && plain.V.$R1 === "q" && plain.V.$R2 === "s",
         unAll: !afterAll[KEY], unUser: !!afterUser[KEY],
       };
     } catch (e) { return { ok: false, error: e.message }; }
-    return Object.assign({ ok: stamped && set && order && first && Object.values(r).every(Boolean) && Object.keys(r).length === 8, stamped, set, order, first }, r);
+    return Object.assign({ ok: stamped && set && order && first && Object.values(r).every(Boolean) && Object.keys(r).length === 10, stamped, set, order, first }, r);
   };
   const ho = handsOff(NSH, U);
   ok(ho.ok, "16v an all-users install leaves an Active Setup component, one version per build, whose command is its own uninstaller with"
     + " /S and the hand-off switch; at another account's sign-in that runs, before anything could ask to elevate, the account's own"
-    + " per-user uninstaller silent and keeping data, never with administrator rights, clears its own sign-in line, and quits 0;"
+    + " per-user uninstaller silent and keeping data where that copy is not newer than the build, never with administrator rights,"
+    + " clears its own sign-in line, and quits 0;"
     + " without the switch nothing happens;"
     + " a per-user install writes none; the all-users uninstall removes it: " + JSON.stringify(ho));
   ok(!handsOff(NSH.replace(/(StubPath" `"\$INSTDIR\\\$\{UNINSTALL_FILENAME\}") \/S /, "$1 "), U).ok,
@@ -2185,6 +2207,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16v control: the all-users uninstall leaving the component behind reads red");
   ok(!handsOff(NSH.replace("    ${AndIfNot} ${UAC_IsAdmin}\n      DeleteRegValue HKCU", "      DeleteRegValue HKCU"), U).ok,
     "16v control: the program HKCU names run with administrator rights reads red");
+  ok(!handsOff(NSH.replace("    ${AndIf} $R2 != \"newer\"\n", ""), U).ok,
+    "16v control: a per-user copy newer than the build removed all the same, a person downgraded, reads red");
 
 }
 
