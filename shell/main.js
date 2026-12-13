@@ -14019,7 +14019,7 @@ const {
   deskAiFetch, deskAiSendConfig, deskReword, EMBED_BUDGET_MS, EMBED_WARM_DELAY_MS, embedSuggest, holdHotkey, HOTKEY_DEFAULT, HOTKEY_KEY,
   hotkeyRefusal, orgSuggestRows, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
   PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
-  readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
+  readSelectionFact, REWORD_SIZE, REWORD_TALL, pickerBubblePlan, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
   warmSuggestSoon
 } = require(path.join(__dirname, "picker-host.cjs"))({
   app, askDesk, crypto, deskAi, deskAiConfig: (...a) => deskAiConfig(...a), deskFetch, embedLib, fromEngine, fromPicker, fs, globalShortcut,
@@ -14187,6 +14187,7 @@ function ensurePicker() {
    agent going somewhere else already, and that is left alone. */
 function hidePicker(handBack) {
   if (!pickWin || pickWin.isDestroyed() || !pickWin.isVisible()) return;
+  pickBubbleShut();
   if (handBack) pickWin.blur();
   pickWin.hide();
   if (pickTour) { const go = pickTourGo || "next"; pickTour = false; pickTourGo = ""; askDesk("tour", { go: go }); }
@@ -14266,6 +14267,29 @@ ipcMain.handle("etiuda:pick-put", (e) => {
     if (same) caretPaste(target, showPickNote); else showPickNote(false);
     return same;
   });
+});
+/* A BUBBLE OF THE ROW IN THE PICKER'S OWN WINDOW: while it stands the window is taller by what it needs, under the row or above it
+   (shell/picker-host.cjs pickerBubblePlan), and back to the bounds it had when it closes or the picker hides. The page's measures arrive
+   in its own pixels; focus and the paste back are not touched. */
+let pickBubbleBase = null;
+function pickBubbleShut() {
+  const was = pickBubbleBase;
+  pickBubbleBase = null;
+  if (was && pickWin && !pickWin.isDestroyed()) pickWin.setBounds(was); /* plant:pick-bubble-restore */
+}
+ipcMain.handle("etiuda:pick-bubble", (e, a) => {
+  if (!fromPicker(e) || !pickerWorks() || !pickWin.isVisible()) return null;
+  const o = a && typeof a === "object" ? a : {};
+  if (o.op === "close") { pickBubbleShut(); return { ok: true }; }
+  if (o.op !== "open") return null;
+  const k = sizeNow() / 100, px = v => Math.max(0, Math.min(4000, Number(v) || 0)) * k;
+  const base = pickBubbleBase || pickWin.getBounds();
+  let displays = [];
+  try { displays = screen.getAllDisplays().map(d => ({ workArea: d.workArea, scaleFactor: d.scaleFactor || 1 })); } catch { displays = []; }
+  const plan = pickerBubblePlan(base, displays, { rowTop: px(o.rowTop), rowBottom: px(o.rowBottom), h: px(o.h), gap: Math.round(9 * k), edge: Math.round(8 * k) });
+  pickBubbleBase = Object.assign({}, base);
+  pickWin.setBounds(plan.bounds);
+  return { side: plan.side, shift: plan.shift / k, extra: plan.extra / k };
 });
 /* The reworder alone grows once its result stands, its top kept and its foot inside the work area. */
 ipcMain.on("etiuda:pick-grow", (e) => {

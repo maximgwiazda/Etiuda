@@ -55,7 +55,7 @@ function holdHotkey(accel) {
    has no room below, and wholly inside that work area. Pure. */
 const PICK_SIZE = { width: 600, height: 424 };
 /* The reworder alone, on words that can be edited: no list to hold, so a smaller window, taller once a result stands. */
-const REWORD_SIZE = { width: 600, height: 304 }, REWORD_TALL = 336;
+const REWORD_SIZE = { width: 600, height: 264 }, REWORD_TALL = 336;
 function pickerPlace(pt, area, size) {
   const w = Math.min(size.width, area.width), h = Math.min(size.height, area.height);
   let x = pt.x - 40, y = pt.y + 18;
@@ -70,6 +70,28 @@ const PICK_TOUR_MAX = 400;
 function pickerGrow(at, add, area) {
   const h = Math.min(at.height + add, area.height);
   return { x: at.x, y: Math.max(area.y, at.y + at.height - h), width: at.width, height: h };
+}
+/* WHERE A BUBBLE OF THE ROW GOES, and how far the window grows for it. `base` is the picker's bounds, `displays` the screen's
+   [{workArea, scaleFactor}] in the same units as the bounds, and `g` the page's measures from the window's top, in those units: the row's top and
+   bottom, the bubble's height, the gap between button and pointer and the margin kept at the bubble's far edge. The display is the one holding
+   most of the window. Under the row if the window can grow down inside that display's work area, else above it, the window grown up by what
+   the room above the row lacks, never past the work area's top. Whole units, so the bounds restored are the bounds taken. Pure. */
+function pickerBubblePlan(base, displays, g) {
+  let best = null, most = -1;
+  (Array.isArray(displays) ? displays : []).forEach(d => {
+    const a = d && d.workArea;
+    if (!a) return;
+    const w = Math.min(base.x + base.width, a.x + a.width) - Math.max(base.x, a.x), h = Math.min(base.y + base.height, a.y + a.height) - Math.max(base.y, a.y);
+    const got = w > 0 && h > 0 ? w * h : 0;
+    if (got > most) { best = d; most = got; }
+  });
+  const area = best ? best.workArea : null;
+  const down = Math.max(0, Math.ceil(g.rowBottom + g.gap + g.h + g.edge - base.height));
+  if (!area || base.y + base.height + down <= area.y + area.height) { /* plant:bubble-plan-below */
+    return { side: "below", shift: 0, extra: down, bounds: { x: base.x, y: base.y, width: base.width, height: base.height + down } };
+  }
+  const want = Math.max(0, Math.ceil(g.h + g.gap + g.edge - g.rowTop)), up = Math.max(0, Math.min(want, base.y - area.y));
+  return { side: "above", shift: up, extra: up, bounds: { x: base.x, y: base.y - up, width: base.width, height: base.height + up } };
 }
 /* On Windows the page's own copy puts CRLF on the clipboard (Chromium turns each line feed into
    the platform's pair as it writes), so the picker's copy does the same and the two paste alike. */
@@ -100,7 +122,7 @@ function pickPage() {
      cannot tell, or nothing was selected, it is the foot under the replies ("foot"). A press of an act is the one thing that
      sends; a later press, or Esc, drops an answer still on its way. */
   const rwFoot = document.getElementById("rw"), rwOnly = document.getElementById("rwo"), rwRes = document.getElementById("rwr");
-  let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null;
+  let reword = null, rwMode = "", rwAt = 0, rwN = 0, rwOn = null, rwWords = "", rwOut = "", rwSaid = "", rwLang = "", rwTo = "", rwBub = "", rwFrom = null, rwBubN = 0, rwAsked = false;
   const rwBubP = document.getElementById("rwp"), rwBubL = document.getElementById("rwl");
   const blank = () => !q.value.trim() || (!!chosen && q.value === chosen); /* plant:pick-selected-rest */
   /* THE KEYSTROKE FILTERS HERE, on the rows the open handed over. The order is the desk's
@@ -515,13 +537,14 @@ function pickPage() {
     const host = rwMode === "only" ? rwOnly : rwFoot;
     return host && host.querySelector ? host.querySelector('.rw-acts button[data-kind="' + kind + '"]') : null;
   };
-  /* THE BUBBLE of Paraphrase or Translate, the family's blue bubble from its button: above it, below where the window has no room
-     above, its pointer on the button's centre. Opening focuses its first choice; the bubble closes on a choice, on Esc (focus back
-     on the button) and on anything that takes the focus elsewhere. */
-  function rwPlace(el, opener) {
+  /* THE BUBBLE of Paraphrase or Translate, the family's blue bubble from its button, its pointer on the button's centre. The shell grows
+     the window for it (P.bubble) and says on which side: under the row, or above it where the screen has no room below. Without that
+     answer it stands above the button inside the window, below where there is no room above. Opening focuses its first choice; it
+     closes on a choice, on Esc (focus back on the button) and on anything that takes the focus elsewhere. */
+  function rwPlace(el, opener, plan) {
     const GAP = 9, EDGE = 8, r = opener.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, cx = r.left + r.width / 2;
     const left = Math.max(EDGE, Math.min(cx - w / 2, document.documentElement.clientWidth - w - EDGE));
-    const above = r.top - GAP - h >= EDGE;
+    const above = plan ? plan.side === "above" : r.top - GAP - h >= EDGE;
     el.setAttribute("data-side", above ? "above" : "below");
     el.style.left = left + "px";
     el.style.top = (above ? r.top - GAP - h : r.bottom + GAP) + "px";
@@ -542,18 +565,47 @@ function pickPage() {
     g.innerHTML = list.map(a => '<button type="button" data-act="' + esc(a[0]) + '" data-to="' + esc(a[2]) + '">' + esc(a[1]) + '</button>').join("");
     rwBub = kind;
     el.setAttribute("aria-label", (kind === "paraphrase" ? words.rwParaphrase : words.rwTranslate) || "");
+    el.style.visibility = "hidden";
     el.hidden = false;
     paintRw();
-    rwPlace(el, rwOpener(kind));
-    const first = g.querySelector("button");
-    if (first) first.focus();
+    const mine = ++rwBubN, first = g.querySelector("button"), opener = rwOpener(kind);
+    const stand = plan => {
+      if (mine !== rwBubN || rwBub !== kind) return;
+      rwPlace(el, rwOpener(kind), plan);
+      el.style.visibility = "";
+      if (first) first.focus();
+    };
+    if (typeof P.bubble !== "function") { stand(null); return; }
+    const base = window.innerHeight, row = opener.parentNode.getBoundingClientRect();
+    rwAsked = true;
+    Promise.resolve(P.bubble({ op: "open", rowTop: row.top, rowBottom: row.bottom, h: el.offsetHeight })).then(plan => {
+      if (mine !== rwBubN || rwBub !== kind) return;
+      if (!plan || !(plan.extra || plan.shift)) { stand(plan && plan.side ? plan : null); return; }
+      document.body.style.height = base + "px";
+      document.body.style.marginTop = (plan.shift || 0) + "px";
+      document.documentElement.classList.add("grown");
+      const grown = () => window.innerHeight >= base + plan.extra - 1;
+      if (grown()) { stand(plan); return; }
+      const onSize = () => { if (grown()) done(); };
+      const done = () => { window.removeEventListener("resize", onSize); clearTimeout(late); stand(plan); };
+      const late = setTimeout(done, 150);
+      window.addEventListener("resize", onSize);
+    }, () => stand(null));
+  }
+  /* The window back to the size it had: the page's own pin on the content goes, and the shell restores its bounds. */
+  function rwUngrow() {
+    rwBubN++;
+    if (document.body) { document.body.style.height = ""; document.body.style.marginTop = ""; }
+    document.documentElement.classList.remove("grown");
+    if (rwAsked && typeof P.bubble === "function") { rwAsked = false; P.bubble({ op: "close" }); } /* plant:pick-bubble-close */
   }
   /* Closes the bubble; `to` says where the focus goes: "opener" its button, "from" where it stood before the bubble opened. */
   function rwShut(to) {
     if (!rwBub) return;
     const kind = rwBub, el = kind === "paraphrase" ? rwBubP : rwBubL;
     rwBub = "";
-    if (el) el.hidden = true;
+    if (el) { el.hidden = true; el.style.visibility = ""; }
+    rwUngrow();
     paintRw();
     const back = to === "opener" ? { kind: kind } : to === "from" ? rwFrom : null;
     if (!back) return;
@@ -564,7 +616,7 @@ function pickPage() {
   function paintRw() {
     const on = !!reword && !!rwMode, showing = on && rwShowing();
     const top = document.getElementById("top"), sg = document.getElementById("sg");
-    if (rwBub && !on) { rwBub = ""; [rwBubP, rwBubL].forEach(b => { if (b) b.hidden = true; }); }
+    if (rwBub && !on) { rwBub = ""; [rwBubP, rwBubL].forEach(b => { if (b) b.hidden = true; }); rwUngrow(); }
     if (rwFoot) rwFoot.hidden = !on || rwMode !== "foot";
     if (rwOnly) rwOnly.hidden = !on || rwMode !== "only";
     if (top) top.hidden = rwMode === "only";
@@ -1114,6 +1166,7 @@ function pickerDoc() {
     + 'html,body{margin:0;height:100%;overflow:hidden;background:var(--panel-raised)}\n'
     + ':root.glass,:root.glass body{background:transparent}\n'
     + ':root.glass body{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n'
+    + ':root.grown{background:var(--panel-raised)}\n:root.glass.grown{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n:root.glass.grown body{background:transparent}\n'
     + 'body{box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:6px;color:var(--ink);'
     + 'font:14px/1.35 var(--sans);cursor:default;user-select:none;-webkit-user-select:none}\n'
     + 'input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,.rw-text{user-select:text;-webkit-user-select:text}\n'
@@ -1516,7 +1569,7 @@ ipcMain.on("etiuda:hotkey-hold", (e, on) => {
 return {
   deskAiFetch, deskAiSendConfig, deskReword, EMBED_BUDGET_MS, EMBED_WARM_DELAY_MS, embedSuggest, holdHotkey, HOTKEY_DEFAULT, HOTKEY_KEY,
   hotkeyRefusal, orgSuggestRows, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
-  PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
+  PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerBubblePlan, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
   readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
   warmSuggestSoon
 };
