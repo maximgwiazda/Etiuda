@@ -1145,18 +1145,18 @@ if (!PLANTS_OFF) {
   await plant("ddp15", SIGNIN_PATH,
     ["if(d.getFullYear()!==new Date(now>0?now:Date.now()).getFullYear()) opt.year=\"numeric\"; /* plant:door-day-year */", "if(false) opt.year=\"numeric\"; /* plant:door-day-year */"],
     "doorDates");
-  await plant("ddp24", SIGNIN_PATH,
+  await plant("ddp24n", SIGNIN_PATH,
     ["const opt={day:\"numeric\", month:\"long\"};", "const opt={day:\"numeric\", month:\"short\"};"],
     "doorDates");
   /* The no-name forms: each ternary on the lead's name, put back to the named sentence alone. The named sentences end in
      ": {LEAD}.", so a named sentence drawn with no name shows as "...: ." and the checks look for the colon. */
-  await plant("ddp20", SIGNIN_PATH,
+  await plant("ddp20n", SIGNIN_PATH,
     ["if(on===\"team\") return lead ? named(", "if(on===\"team\") return true ? named("],
     "noName");
   await plant("ddp21n", SIGNIN_PATH,
     ["    lead ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
     "noName");
-  await plant("ddp22", SIGNIN_PATH,
+  await plant("ddp22n", SIGNIN_PATH,
     ["return [\"\", teamName ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")", "return [\"\", true ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")"],
     "noName");
   await plant("ddp23n", SIGNIN_PATH,
