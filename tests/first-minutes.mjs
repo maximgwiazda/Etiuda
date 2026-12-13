@@ -517,7 +517,7 @@ try {
       /* First copy triggers first-copy toast */
       await p.click("#list .card");
       await sleep(100);
-      /* Saving an edited card triggers a short toast ("Card saved") testing the 1700 ms floor */
+      /* Saving an edited card triggers a short toast ("Reply saved") testing the 1700 ms floor */
       await p.evaluate(() => {
         const el = document.getElementById("toast");
         if (el) el.classList.remove("show");
@@ -928,7 +928,7 @@ try {
     const libPl = await readStep("pl", "libraryRail");
     check(
       norm(libEn.bodyHtml) === "Its parts are on the left: <b>Categories &amp; cards</b>, <b>Intents</b>, <b>ROLE suggestions</b> and <b>Catalog &amp; data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording." &&
-      norm(libPl.bodyHtml) === "Jej cz\u0119\u015bci s\u0105 po lewej: <b>Kategorie i karty</b>, <b>Intencje</b>, <b>Podpowiedzi ROLE</b> oraz <b>Katalog i dane</b>, gdzie wczytuje si\u0119 katalog i sk\u0105d wysy\u0142a si\u0119 w\u0142asne poprawki, jako plik dla osoby, kt\u00f3ra dba o tre\u015b\u0107.",
+      norm(libPl.bodyHtml) === "Jej cz\u0119\u015bci s\u0105 po lewej: <b>Kategorie i odpowiedzi</b>, <b>Intencje</b>, <b>Podpowiedzi ROLE</b> oraz <b>Katalog i dane</b>, gdzie wczytuje si\u0119 katalog i sk\u0105d wysy\u0142a si\u0119 w\u0142asne poprawki, jako plik dla osoby, kt\u00f3ra dba o tre\u015b\u0107.",
       "6.6b (en/pl) libraryRail names exact four parts in bold",
       { libEn, libPl }
     );
@@ -949,9 +949,9 @@ try {
       "6.7a (pl) rail step dashed token reads INTENCJA",
       railPl
     );
-    const tipKey = "Hide the intent panel; its chips then appear on the first card that uses {INTENT}";
-    const tipPlMatch = rawHtml.includes('"Ukryj panel intencji; przyciski intencji pojawi\\u0105 si\\u0119 wtedy na pierwszej karcie, kt\\u00f3ra u\\u017cywa INTENCJA"') ||
-      rawHtml.includes('"Ukryj panel intencji; przyciski intencji pojawi\u0105 si\u0119 wtedy na pierwszej karcie, kt\u00f3ra u\u017cywa INTENCJA"');
+    const tipKey = "Hide the scenario panel; its chips then appear on the first reply that uses {INTENT}";
+    const tipPlMatch = rawHtml.includes('"Ukryj panel sytuacji; przyciski intencji pojawi\\u0105 si\\u0119 wtedy na pierwszej karcie, kt\\u00f3ra u\\u017cywa INTENCJA"') ||
+      rawHtml.includes('"Ukryj panel sytuacji; przyciski intencji pojawi\u0105 si\u0119 wtedy na pierwszej karcie, kt\u00f3ra u\u017cywa INTENCJA"');
     const tipOldMatch = rawHtml.includes("na pierwszej karcie, kt\\u00f3ra u\\u017cywa {INTENT}") ||
       rawHtml.includes("na pierwszej karcie, kt\u00f3ra u\u017cywa {INTENT}");
     check(
@@ -970,7 +970,7 @@ try {
     const edEn = await readStep("en", "editor");
     const edPl = await readStep("pl", "editor");
     check(
-      norm(edEn.bodyHtml).startsWith('<span class="t-sec">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked intents, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.'),
+      norm(edEn.bodyHtml).startsWith('<span class="t-sec">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.'),
       "6.10a (en) editor step names exact folds including the next replies and the advanced settings",
       edEn
     );

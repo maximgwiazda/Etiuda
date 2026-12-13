@@ -11,7 +11,7 @@
  *   t4 at width where columns stand aside, card hover lists one line per hidden column in order, none for shown
  *   t5 node: 1d, 29d, 31d ago count 2 in Sent 30d, 1 in default 28d; page category shows sum, card with none empty
  *   t6 added card reads 'yours', edited 'changed here', untouched and only moved 'catalog'
- *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N / every intent;
+ *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N / every scenario;
  *      Opens with no brace, bare token name in mono face, skips leading greet+pax; Sent hover lifetime count; no mod/Nx badge
  *   t8 click on Sent sorts inside category most first, second least first, third catalog order; pack.cardOrder byte-equal;
  *      while sorted drag moves nothing and copywriter line shows; third click dragging works again
@@ -21,7 +21,7 @@
  *   t12 in Polish under 420 px of box every category name shows its words whole
  *   t13 in Polish every heading shown holds its words in its column; Sent is 124 px wherever shown
  *   t14 with a card put away, each category's number is the count of card rows drawn under it, and its hover and
- *       accessible name read "Cards in this category: {N}"
+ *       accessible name read "Replies in this category: {N}"
  *   t15 while a sort is on, every card's hover opens with "Dragging waits for the catalog's order..."; cleared, with "Drag to reorder"
  *   t16 in Polish a search matching nothing reads the Polish line, and the new category field's placeholder and label are Polish
  */
@@ -561,7 +561,7 @@ try {
 
     // 6. Intents formatting
     const intCells = [...document.querySelectorAll(".mg-card .lw-c-in, .mg-card .lw-c.in")];
-    const intOk = intCells.some(c => c.textContent.trim() === "" || /every intent|wszystkie intencje|\+\d+/i.test(c.textContent));
+    const intOk = intCells.some(c => c.textContent.trim() === "" || /every scenario|wszystkie sytuacje|\+\d+/i.test(c.textContent));
 
     return {
       ok: !hasBrace && (!opCells.length || foundTok ? tokInMono : true) && sentHoverOk && langOk && repOk && intOk,
@@ -824,7 +824,7 @@ try {
     }
     return { ok: cats > 0 && withPutAway > 0 && !bad.length, cats, withPutAway, bad: bad.slice(0, 3) };
   });
-  check(t14Res && t14Res.ok, "t14 with a card put away, each category's number is its card rows drawn, hover and accessible name read 'Cards in this category: {N}'", t14Res);
+  check(t14Res && t14Res.ok, "t14 with a card put away, each category's number is its card rows drawn, hover and accessible name read 'Replies in this category: {N}'", t14Res);
   const t15Res = await en.evaluate(async () => {
     const pause = () => new Promise(r => setTimeout(r, 60));
     const clickSent = () => { const h = document.querySelector(".lw-head .lw-h-us"); if (h) h.click(); };

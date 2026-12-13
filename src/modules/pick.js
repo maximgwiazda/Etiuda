@@ -17,7 +17,7 @@ import { bumpUseCount, copiedToastMsg } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
 import { wantsAgentName, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
-import { counted, t, tc, uiLang } from "./ui-lang.js";
+import { t, uiLang } from "./ui-lang.js";
 import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js";
 import { intentIdAt, intentIdxOfId, isIntentHiddenIdx } from "./intent-id.js";
 import { pickIntent } from "./intent-pick.js";
@@ -141,11 +141,12 @@ function pickList(q){
   return {rows:rows, total:total};
 }
 function pickRows(q){ return pickList(q).rows; }
-/* The count under the list, in replies as the desk counts them: all of them, or how many of them the list holds. */
+/* The count under the list, in texts as the desk counts them: all of them, or how many of them the list holds.
+   Bare numbers after a colon, so no number has to agree with a noun. */
 function pickCount(shown,total){
   if(!total) return "";
-  const all=counted(total,"{N} reply","{N} replies");
-  return shown<total ? t("{SHOWN} of {COUNT}").split("{SHOWN}").join(String(shown)).split("{COUNT}").join(all) : all;
+  const n=String(total);
+  return shown<total ? t("Texts: {SHOWN} of {N}").split("{SHOWN}").join(String(shown)).split("{N}").join(n) : t("Texts: {N}").split("{N}").join(n);
 }
 function pickFound(q){
   const f=pickList(q);
@@ -155,7 +156,7 @@ function pickFound(q){
    the desk's own search in plain data, rebuilt when the name, the language or the intents
    change, which is what a later keystroke must still agree with. */
 function pickTally(){
-  return {one:t("{N} reply"), many:t("{N} replies"), few:tc("few","{N} replies"), shown:t("{SHOWN} of {COUNT}")};
+  return {all:t("Texts: {N}"), shown:t("Texts: {SHOWN} of {N}")};
 }
 function pickIndex(){
   ensureCardOrder();
@@ -230,7 +231,7 @@ function pickWords(){
           keyCopy:t("{KEY} takes it"), keyOther:other ? t("{KEY}: {LANG}").split("{LANG}").join(other) : "",
           keyClose:t("{KEY} closes"), pasted:t("Pasted"), copied:t("Copied, press Ctrl+V"),
           selected:t("The words you selected. Type to change them."),
-          suggestKeys:t("Alt+1 to Alt+5 show an intent's replies"), keyNumbers:t("{KEY}: numbers"),
+          suggestKeys:t("Alt+1 to Alt+5 show a scenario's replies"), keyNumbers:t("{KEY}: numbers"),
           /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
           rwHead:t("Your own words?"), rwSpelling:t("Fix spelling"), rwParaphrase:t("Paraphrase"), rwTranslate:t("Translate"), rwShorter:t("Shorter"), rwFriendlier:t("Friendlier"),
           rwNatural:t("More natural"), rwCompassionate:t("More compassionate"), rwHow:t("Or say how, then Enter"), rwFormal:t("More formal"), rwLangs:CONTENT_LANGS.slice(),
@@ -371,8 +372,8 @@ function suggestModel(){
   if(typeof eSuggestStandIn === "function") eSuggestStandIn();
   cachedModelKey = key;
   cachedModel = buildSuggestModel(suggestCatalog(), {
-    suggest:t("Suggested intents"),
-    suggestTip:t("Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.")
+    suggest:t("Suggested scenarios"),
+    suggestTip:t("Scenarios suggested from the text selected before Quick replies opened. None is chosen until one is clicked.")
   });
   return cachedModel;
 }

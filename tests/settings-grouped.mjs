@@ -98,7 +98,7 @@ try {
   const listHtml = () => SL.shortcutsListHtml("");
   const heads = html => [...html.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]);
   const rowsOf = html => [...html.matchAll(/data-sc="(\w+)"/g)].map(m => m[1]);
-  const HEADS = ["Every day", "Tabs and the customer", "Finding a card", "Editing the catalog", "Panels and size"];
+  const HEADS = ["Every day", "Tabs and the customer", "Finding a reply", "Editing the catalog", "Panels and size"];
   const html = listHtml();
   const byGroup = html.split('<div class="sc-group"').slice(1).map(g => ({ head: (/<h3>([^<]*)<\/h3>/.exec(g) || [0, ""])[1], rows: rowsOf(g.split("sc-sep")[0]) }));
   check(heads(html).join("|") === HEADS.join("|") && byGroup.length === 5 && byGroup.every((g, i) => g.rows.join(",") === groups[i].ids.join(","))

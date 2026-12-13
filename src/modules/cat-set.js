@@ -61,7 +61,7 @@ function removeCategory(k, from){
   if(!k) return false;
   from=from||originAmong([['[data-delcat="'+cssEsc(k)+'"]'], ['#pills [data-k="'+cssEsc(k)+'"]', "#pills [data-k]"]],
     ()=>document.getElementById("pills"));   /* as removeCard reads it (favourites.js) */
-  if(cardCounts[k]){ toast("Move or delete the cards in this category first"); return false; }
+  if(cardCounts[k]){ toast("Move or delete the replies in this category first"); return false; }
   const was=packSnapshot(), wasOrder=catOrder.slice();
   if(pack.customCats && pack.customCats[k]) delete pack.customCats[k];
   else {

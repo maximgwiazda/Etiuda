@@ -152,7 +152,7 @@ function mgCardRepliesHtml(m){
 }
 
 function mgCardIntentsText(m){
-  if(m.allIntents) return t("every intent");
+  if(m.allIntents) return t("every scenario");
   const links = normalizeCardIntents(m);
   if(!links.length) return "";
   const firstIdx = intentIdxFromId(links[0]);
@@ -163,7 +163,7 @@ function mgCardIntentsText(m){
 }
 
 function mgCardIntentsHtml(m){
-  if(m.allIntents) return '<i class="lw-src">' + esc(t("every intent")) + '</i>';
+  if(m.allIntents) return '<i class="lw-src">' + esc(t("every scenario")) + '</i>';
   const links = normalizeCardIntents(m);
   if(!links.length) return "";
   const firstIdx = intentIdxFromId(links[0]);
@@ -206,8 +206,8 @@ function mgCardRow(m, maxSent){
   const hid = !!m._hidden, fav = isFavourite(m.id);
   const favTip = fav ? "Remove from Favourites" : "Add to Favourites";
   const hideShow = hid
-    ? '<button type="button" data-show-card="'+esc(m.id)+'" title="Show this card again" aria-label="Show this card again">'+ICON_EYE_SHUT+'</button>'
-    : '<button type="button" data-hide-card="'+esc(m.id)+'" title="Put this card away: it greys out at the foot of this category" aria-label="Put this card away">'+ICON_EYE_OPEN+'</button>';
+    ? '<button type="button" data-show-card="'+esc(m.id)+'" title="Show this reply again" aria-label="Show this reply again">'+ICON_EYE_SHUT+'</button>'
+    : '<button type="button" data-hide-card="'+esc(m.id)+'" title="Put this reply away: it greys out at the foot of this category" aria-label="Put this reply away">'+ICON_EYE_OPEN+'</button>';
 
   const openHtml = mgCardOpensWithHtml(m);
   const langsHtml = mgCardLangsHtml(m);
@@ -232,9 +232,9 @@ function mgCardRow(m, maxSent){
     '<span class="lw-c sr lw-h-sr">' + src.html + '</span>' +
     (mgDatesOn ? '<span class="lw-c dt lw-h-dt" data-i18n-skip>' + esc(mgDay(mgCardAt(m))) + '</span>' : '') +
     '<span class="cacts">' +
-      '<button type="button" data-edit-card="' + esc(m.id) + '" title="Open the full editor" aria-label="Edit card">'+ICON_EDIT+'</button>' +
+      '<button type="button" data-edit-card="' + esc(m.id) + '" title="Open the full editor" aria-label="Edit reply">'+ICON_EDIT+'</button>' +
       hideShow +
-      '<button type="button" class="danger mg-trash" data-remove-card="' + esc(m.id) + '" title="Delete this card" aria-label="Delete card">'+ICON_TRASH+'</button>' +
+      '<button type="button" class="danger mg-trash" data-remove-card="' + esc(m.id) + '" title="Delete this reply" aria-label="Delete reply">'+ICON_TRASH+'</button>' +
       '<button type="button" class="star-btn' + (fav ? " on" : "") + '" data-fav-card="' + esc(m.id) + '" title="' + esc(favTip) + '" aria-label="' + esc(favTip) + '" aria-pressed="' + (fav ? "true" : "false") + '">'+(fav ? ICON_STAR_ON : ICON_STAR_OFF)+'</button>' +
     '</span></div>';
 }
@@ -301,13 +301,13 @@ function mgSortClick(col){
 }
 
 function mgTreeHeadHtml(){
-  const sortTip = esc(t("Sorts the cards inside each category by this column"));
+  const sortTip = esc(t("Sorts the replies inside each category by this column"));
   const sortColName = {
     nm: t("Name"),
     op: t("Opens with"),
     lg: t("Languages"),
-    st: t("Replies"),
-    in: t("Intents"),
+    st: t("Texts"),
+    in: t("Scenarios"),
     us: t("Sent, 30 days"),
     sr: t("Source"),
     dt: t("Date modified")
@@ -329,8 +329,8 @@ function mgTreeHeadHtml(){
     hBtn("nm", "lw-nm lw-h-nm", t("Name")) +
     hBtn("op", "lw-c op lw-h-op", t("Opens with")) +
     hBtn("lg", "lw-c lg lw-h-lg", t("Languages")) +
-    hBtn("st", "lw-c st lw-h-st", t("Replies")) +
-    hBtn("in", "lw-c in lw-h-in", t("Intents")) +
+    hBtn("st", "lw-c st lw-h-st", t("Texts")) +
+    hBtn("in", "lw-c in lw-h-in", t("Scenarios")) +
     hBtn("us", "lw-c us lw-h-us", t("Sent, 30 days")) +
     hBtn("sr", "lw-c sr lw-h-sr", t("Source")) +
     (mgDatesOn ? hBtn("dt", "lw-c dt lw-h-dt", t("Date modified")) : '') +
@@ -404,11 +404,11 @@ function updateTreeHoverTitles(root, scope){
     }
     if(hiddenCols.st){
       const st = mgCardRepliesText(m);
-      if(st) lines.push(t("Replies") + ": " + st);
+      if(st) lines.push(t("Texts") + ": " + st);
     }
     if(hiddenCols.in){
       const ins = mgCardIntentsText(m);
-      if(ins) lines.push(t("Intents") + ": " + ins);
+      if(ins) lines.push(t("Scenarios") + ": " + ins);
     }
     if(hiddenCols.us){
       const us = mgSent30Map ? (mgSent30Map.get(m.id) || 0) : 0;
@@ -470,7 +470,7 @@ function mgCatTree(){
     /* The rows drawn under the name, put-away cards included: the number beside the name, and the
        guard on the delete x below. */
     const n=rows.length;
-    const nTip=esc(t("Cards in this category: {N}").replace("{N}",n));
+    const nTip=esc(t("Replies in this category: {N}").replace("{N}",n));
     const key="cat:"+k;
     const op=mgOpen.has(key);
     /* In the Library a category row's name field takes focus on F2, and inline renaming
@@ -483,7 +483,7 @@ function mgCatTree(){
     const x=(!n && k!=="__orphan")
       ?'<button type="button" class="mg-cat-x2 icbtn" data-delcat="'+esc(k)+'" title="Delete this empty category" aria-label="Delete category">'+ICON_TRASH+'</button>':"";
     const add=k==="__orphan" ? ""
-      :(function(){ const tip=esc(t("Add a card to {CAT}").replace("{CAT}",label));
+      :(function(){ const tip=esc(t("Add a reply to {CAT}").replace("{CAT}",label));
          return '<button type="button" class="mg-cat-add2 icbtn" data-add-card="'+esc(k)+'" title="'+tip+'" aria-label="'+tip+'">'+ICON_PLUS+'</button>'; })();
     /* The pencil opens the whole category - name, icon, colour - the way the card rows do.
        The inline name field beside it stays: a rename is one keystroke away and a dialog for
@@ -498,8 +498,8 @@ function mgCatTree(){
     const roles=k==="__orphan" ? "" :
       '<button type="button" class="mg-role'+(alwaysOn?" on":"")+'" data-role-always="'+esc(k)+'" aria-pressed="'+(alwaysOn?"true":"false")+'" '+
         'title="'+(alwaysOn
-          ? t("Supporting category, relevant regardless of the intent")
-          : t("Make this a supporting category, relevant regardless of the intent"))+'" aria-label="'+esc(t("Supporting category"))+'">'+ICON_ROLE_ALWAYS+'</button>';
+          ? t("Supporting category, relevant regardless of the scenario")
+          : t("Make this a supporting category, relevant regardless of the scenario"))+'" aria-label="'+esc(t("Supporting category"))+'">'+ICON_ROLE_ALWAYS+'</button>';
 
     const catSent = rows.reduce((acc, row) => acc + (mgSent30Map.get(row.m.id) || 0), 0);
     let catSentTip = "";
@@ -520,7 +520,7 @@ function mgCatTree(){
         '<span class="lw-c op lw-h-op"></span>'+
         '<span class="lw-c lg lw-h-lg"></span>'+
         '<span class="lw-c st lw-h-st"></span>'+
-        '<span class="lw-c in lw-h-in">' + (alwaysOn ? '<i class="lw-src">' + esc(t("every intent")) + '</i>' : '') + '</span>'+
+        '<span class="lw-c in lw-h-in">' + (alwaysOn ? '<i class="lw-src">' + esc(t("every scenario")) + '</i>' : '') + '</span>'+
         '<span class="lw-c us lw-h-us"' + catSentTip + '>' + catSentBar + (catSent ? catSent : '') + '</span>'+
         '<span class="lw-c sr lw-h-sr"></span>'+
         (mgDatesOn ? '<span class="lw-c dt lw-h-dt" data-i18n-skip>'+esc(mgDay(mgCatAt(k,rows)))+'</span>' : '')+
@@ -918,7 +918,7 @@ function startMgCatAdd(){
  *  that would otherwise send you hunting through the list for something that is not there. */
 function tipShowHidden(kind,n){
   if(!n) return t("Nothing is hidden");
-  return kind==="cards" ? t("Un-hide every hidden card") : t("Un-hide every hidden intent");
+  return kind==="cards" ? t("Un-hide every hidden reply") : t("Un-hide every hidden scenario");
 }
 function mgShowHiddenBtn(kind,n){
   return '<button type="button" class="btn" data-show-hidden="'+esc(kind)+'"'+(n?"":" disabled")+
@@ -961,7 +961,7 @@ function mgIntentCardsMap(){
 
 /* AN INTENT IN THE RAIL'S FORM: its one dominant category's mark at the head, the name on one line
    fading where it runs out, beside it the number of cards linked to it (hover reads Linked cards: {N}),
-   then the linked cards as quiet chips fading at the right (or "no cards yet" when none), and the buttons.
+   then the linked cards as quiet chips fading at the right (or "no replies yet" when none), and the buttons.
    `catOf`, `linked` and `intentCardsMap` are taken once a list. */
 function mgIntentRow(i,catOf,linked,intentCardsMap){
   const iid=intentIdAt(i);
@@ -972,22 +972,22 @@ function mgIntentRow(i,catOf,linked,intentCardsMap){
   /* Hide toggles; delete is separate and lives only here. Both built-in and custom intents
      can be deleted; a built-in goes to pack.intentRemoved (removeIntent in favourites.js). */
   const hideShow=hid
-    ?'<button type="button" data-show-intent="'+esc(iid)+'" title="Show this intent again" aria-label="Show this intent again">'+ICON_EYE_SHUT+'</button>'
-    :'<button type="button" data-hide-intent="'+esc(iid)+'" title="Hide this intent: it greys out and drops to the bottom" aria-label="Hide this intent">'+ICON_EYE_OPEN+'</button>';
-  const trash='<button type="button" class="danger mg-trash" data-remove-intent="'+esc(iid)+'" title="Delete this intent" aria-label="Delete this intent">'+ICON_TRASH+'</button>';
+    ?'<button type="button" data-show-intent="'+esc(iid)+'" title="Show this scenario again" aria-label="Show this scenario again">'+ICON_EYE_SHUT+'</button>'
+    :'<button type="button" data-hide-intent="'+esc(iid)+'" title="Hide this scenario: it greys out and drops to the bottom" aria-label="Hide this scenario">'+ICON_EYE_OPEN+'</button>';
+  const trash='<button type="button" class="danger mg-trash" data-remove-intent="'+esc(iid)+'" title="Delete this scenario" aria-label="Delete this scenario">'+ICON_TRASH+'</button>';
 
   const count=linked.get(iid)||0;
-  const countHover=t("Linked cards: {N}").replace("{N}", count);
+  const countHover=t("Linked replies: {N}").replace("{N}", count);
 
   const cardMap=intentCardsMap || (typeof mgIntentCardsCache!=="undefined"?mgIntentCardsCache:null) || (typeof mgIntentCardsMap==="function"?mgIntentCardsMap():null);
   const cardList=(cardMap && cardMap.get(iid))||[];
   let chipsHtml="";
   if(cardList.length===0){
-    chipsHtml='<span class="lw-empty-chips">'+esc(t("no cards yet"))+'</span>';
+    chipsHtml='<span class="lw-empty-chips">'+esc(t("no replies yet"))+'</span>';
   } else {
     chipsHtml=cardList.map(o=>{
       const title=(typeof cardTitle==="function"?cardTitle(o.m):"")||"";
-      return '<button type="button" class="lw-chip" data-card-id="'+esc(o.m.id)+'" title="'+esc(t("Opens this card's editor"))+'" aria-label="'+esc(title)+' · '+esc(t("Opens this card's editor"))+'"><span data-i18n-skip>'+esc(title)+'</span></button>';
+      return '<button type="button" class="lw-chip" data-card-id="'+esc(o.m.id)+'" title="'+esc(t("Opens this reply's editor"))+'" aria-label="'+esc(title)+' · '+esc(t("Opens this reply's editor"))+'"><span data-i18n-skip>'+esc(title)+'</span></button>';
     }).join("");
   }
 
@@ -1010,7 +1010,7 @@ function mgIntentRow(i,catOf,linked,intentCardsMap){
       ' aria-label="'+esc(t("Expand"))+' '+esc(intentNavName(i)||"")+'">'+ICON_CHEVRON_R+'</button>':"")+
     (datesOn?'<span class="lw-date" data-i18n-skip>'+esc(day)+'</span>':'')+
     '<span class="cacts">'+
-      '<button type="button" data-edit-intent-mg="'+i+'" title="Edit intent" aria-label="Edit intent">'+ICON_EDIT+'</button>'+
+      '<button type="button" data-edit-intent-mg="'+i+'" title="Edit scenario" aria-label="Edit scenario">'+ICON_EDIT+'</button>'+
       hideShow+
       trash+
       '<button type="button" class="star-btn'+(fav?" on":"")+'" data-fav-intent-mg="'+esc(iid)+'" title="'+esc(favTip)+'" aria-label="'+esc(favTip)+'" aria-pressed="'+(fav?"true":"false")+'">'+(fav?ICON_STAR_ON:ICON_STAR_OFF)+'</button>'+
@@ -1050,8 +1050,8 @@ const libSections=()=>{
   return [
   noCat ? data : all,
   noCat ? all : data,
-  {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent."), off:noCat},
-  {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it."), off:noCat},
+  {key:"catmac", icon:"categories", name:t("Categories & replies"), lede:t("Each category with its replies, its place in the order, and whether it supports every scenario."), off:noCat},
+  {key:"intents", icon:"intents", name:t("Scenarios"), lede:t("Favourites first, hidden scenarios at the foot.")+" "+t("Beside each, the replies linked to it."), off:noCat},
   {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off:noCat}
   ];
 };
@@ -1191,8 +1191,8 @@ function applyLibView(page){
     const n=countEl&&countEl.textContent?countEl.textContent.trim():"";
     /* Cards linked to every intent are said once here, not on each row, and only when there are any. */
     const every=sec&&sec.key==="intents"?allIntentCardCount():0;
-    const everyLine=every?t("Cards linked to every intent: {N}.").replace("{N}",every)+" ":"";
-    lede.textContent=!sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Intents: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede;
+    const everyLine=every?t("Replies linked to every scenario: {N}.").replace("{N}",every)+" ":"";
+    lede.textContent=!sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede;
   }
   hugDottedGround(page.querySelector("#libPage") || page);
 }
@@ -1359,14 +1359,14 @@ function mgWhoSideHtml(names, markedName){
   const uses = roleUsesCards();
   const wheel = roleWheelHtml(names, markedName);
   const countStr = uses.length > 0
-    ? t("Cards that say the ROLE: {N}").replace("{N}", uses.length)
-    : t("No card says the ROLE yet.");
+    ? t("Replies that say the ROLE: {N}").replace("{N}", uses.length)
+    : t("No reply says the ROLE yet.");
 
   const reads = '<div class="lw-reads">'+
     uses.map(m => {
       const title = cardTitle(m);
       const filled = fillCardReply(m, markedName);
-      return '<div class="lw-ct" role="button" tabindex="0" data-card-id="'+esc(m.id)+'" title="'+esc(t("Opens this card's editor"))+'" aria-label="'+esc(t("Opens this card's editor"))+'">'+
+      return '<div class="lw-ct" role="button" tabindex="0" data-card-id="'+esc(m.id)+'" title="'+esc(t("Opens this reply's editor"))+'" aria-label="'+esc(t("Opens this reply's editor"))+'">'+
         '<div class="t" data-i18n-skip>'+esc(title)+'</div>'+
         '<div class="r" data-i18n-skip>'+filled+'</div>'+
       '</div>';
@@ -1541,12 +1541,12 @@ function openManage(justHtml){
   mgIntentCardsCache=mgIntentCardsMap();
   mgIntentDatesOn=mgIntentIdxs.some(i=>mgIntentAt(i)!=null);
   const intentListRows=mgIntentIdxs.map(i=>mgIntentRow(i,catOf,linked)).join("")
-    ||'<div class="manage-empty">'+esc(t("No intents."))+'</div>';
+    ||'<div class="manage-empty">'+esc(t("No scenarios."))+'</div>';
   mgIntentCardsCache=null;
 
   const headingRow='<div class="lw-ihead" aria-hidden="true">'+
-    '<span class="lw-ih-int">'+esc(t("Intent"))+'</span>'+
-    '<span class="lw-ih-cards">'+esc(t("Linked cards"))+'</span>'+
+    '<span class="lw-ih-int">'+esc(t("Scenario"))+'</span>'+
+    '<span class="lw-ih-cards">'+esc(t("Linked replies"))+'</span>'+
     (mgIntentDatesOn?'<span class="lw-ih-date">'+esc(t("Date modified"))+'</span>':'')+
     '<span class="lw-ih-acts"></span>'+
     '</div>';
@@ -1569,17 +1569,17 @@ function openManage(justHtml){
 
   const hasCat=libHasCatalog();
   const mgContent=hasCat
-    ? mgSec("catmac","Categories & cards",
+    ? mgSec("catmac","Categories & replies",
         mgCatTree()+
         '<div class="cat-new" style="margin-top:8px">'+
           '<button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>'+
           mgShowHiddenBtn("cards",hiddenCardCount)+'</div>',
         catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}",
           (cards||[]).length, totalMacroCount(), 0, catCount))+
-      mgSec("intents","Intents",
+      mgSec("intents","Scenarios",
         '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
         '<div class="cat-new" style="margin-top:8px">'+
-          '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New intent…</button>'+
+          '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New scenario…</button>'+
           mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
         mgIntentIdxs.length)+
       /* Its own section, between the two lists it belongs with and the library-wide operations
@@ -1588,7 +1588,7 @@ function openManage(justHtml){
       mgSec("who","ROLE suggestions",
         mgWhoSectionHtml(),
         whoOptions().length)
-    : mgOffSec("catmac","Categories & cards")+mgOffSec("intents","Intents")+mgOffSec("who","ROLE suggestions");
+    : mgOffSec("catmac","Categories & replies")+mgOffSec("intents","Scenarios")+mgOffSec("who","ROLE suggestions");
   const mgBody=
     /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
@@ -2038,14 +2038,14 @@ function wireLibrary(page){
         const ids=(cards||[]).filter(m=>m&&m._hidden).map(m=>m.id);
         if(!ids.length) return;
         ids.forEach(id=>hideCard(id));            // a toggle, and every one of these IS hidden
-        toast(ids.length===1?t("1 card shown again")
-                    :t("{N} cards shown again").replace("{N}",ids.length));
+        toast(ids.length===1?t("1 reply shown again")
+                    :t("{N} replies shown again").replace("{N}",ids.length));
       }else{
         const ids=(pack.intentHidden||[]).slice();
         if(!ids.length) return;
         ids.forEach(id=>setIntentHidden(id,false));
-        toast(ids.length===1?t("1 intent shown again")
-                    :t("{N} intents shown again").replace("{N}",ids.length));
+        toast(ids.length===1?t("1 scenario shown again")
+                    :t("{N} scenarios shown again").replace("{N}",ids.length));
       }
       paintLibrary();
     };
@@ -2087,7 +2087,7 @@ function wireLibrary(page){
     btn.onclick=e=>{
       e.preventDefault(); e.stopPropagation();
       const k=btn.getAttribute("data-delcat");
-      if(cardCounts[k]){ toast("Move or delete cards in this category first"); return; }
+      if(cardCounts[k]){ toast("Move or delete replies in this category first"); return; }
       if(removeCategory(k)){ mgOpen.delete("cat:"+k); drawPills(); render(); paintLibrary(); }
     };
   });

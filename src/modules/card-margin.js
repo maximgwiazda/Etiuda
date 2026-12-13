@@ -123,9 +123,9 @@ function marginWhat(name,known){
     case "AGENT": return t("the name customers see");
     case "INIT": return t("the initials of the name customers see");
     case "ROLE": return t("who is on the chat");
-    case "INTENT": return t("the intent chosen in this conversation");
+    case "INTENT": return t("the chosen scenario in the instrumental");
     case "ACTION": return t("what was done, for internal comments");
-    case "TOPIC": return t("the topic of the chosen intent");
+    case "TOPIC": return t("the chosen scenario in the nominative");
     case "Z": return t("z or ze, to suit the word after it");
     case "DAYPART": return t("words chosen by the time of day");
   }
@@ -140,7 +140,7 @@ function marginHeading(f,known){
   return t("{TOKEN} goes out exactly as typed").replace("{TOKEN}",()=>f.raw);
 }
 function marginLine(f){
-  if(f.kind==="lang") return t("Copied in that language, the card goes out as it was before this edit.");
+  if(f.kind==="lang") return t("Copied in that language, the reply goes out as it was before this edit.");
   if(f.sug) return t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.")
     .replace("{TOKEN}",()=>f.raw);
   return t("This catalog fills no variable by that name.");

@@ -36,8 +36,8 @@ const WORDS = {
   en: {
     tip: "Share with a team member…",
     menu: "Share with…",
-    heading: "Share this card",
-    sub: "Each person chosen gets a copy to keep or decline; this card stays as it is.",
+    heading: "Share this reply",
+    sub: "Each person chosen gets a copy to keep or decline; this reply stays as it is.",
     find: "Find a team member",
     noteHint: "Add a line for them (optional)",
     cancel: "Cancel",
@@ -46,12 +46,12 @@ const WORDS = {
     rowHead: "Shared with you",
     show: "Show",
     arriving: "Ewa Nowak shared a card with you",
-    keepLine: "Keep adds it to this desk as a card of its own: a copy that stays as it is, whatever happens to the original.",
+    keepLine: "Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original.",
     later: "Later",
     decline: "Decline",
     keep: "Keep",
     fromMark: "from Ewa Nowak",
-    tooLarge: "This card is too large to share, so nothing was sent.",
+    tooLarge: "This reply is too large to share, so nothing was sent.",
     seatLapsed: "This desk has no current seat, so nothing was sent; sharing works again once it has one.",
     sentTo: "Sent to Ewa Nowak",
     notOnTeamTag: "not on the team",
@@ -64,8 +64,8 @@ const WORDS = {
   pl: {
     tip: "Udostępnij osobie z zespołu…",
     menu: "Udostępnij…",
-    heading: "Udostępnij tę kartę",
-    sub: "Każda wybrana osoba dostaje kopię do zachowania albo odrzucenia; ta karta zostaje bez zmian.",
+    heading: "Udostępnij tę odpowiedź",
+    sub: "Każda wybrana osoba dostaje kopię do zachowania albo odrzucenia; ta odpowiedź zostaje bez zmian.",
     find: "Znajdź osobę z zespołu",
     noteHint: "Dodaj krótką wiadomość (opcjonalnie)",
     cancel: "Anuluj",
@@ -74,12 +74,12 @@ const WORDS = {
     rowHead: "Udostępnione",
     show: "Pokaż",
     arriving: "Ewa Nowak udostępnia kartę",
-    keepLine: "Zachowaj dodaje ją do tego stanowiska jako własną kartę: kopię, która zostaje bez zmian, cokolwiek stanie się z oryginałem.",
+    keepLine: "Zachowaj dodaje ją do tego stanowiska jako własną odpowiedź: kopię, która zostaje bez zmian, cokolwiek stanie się z oryginałem.",
     later: "Później",
     decline: "Odrzuć",
     keep: "Zachowaj",
     fromMark: "nadawca: Ewa Nowak",
-    tooLarge: "Ta karta jest za duża, by ją udostępnić, więc nic nie wysłano.",
+    tooLarge: "Ta odpowiedź jest za duża, by ją udostępnić, więc nic nie wysłano.",
     seatLapsed: "To stanowisko nie ma teraz ważnego miejsca w licencji, więc nic nie wysłano; udostępnianie zadziała ponownie, gdy je odzyska.",
     sentTo: "Wysłano: Ewa Nowak",
     notOnTeamTag: "poza zespołem",
@@ -161,7 +161,7 @@ async function boot(pageUrl, { lang = "en", theme = "light", onTeam = true, inbo
         }
         if (op === "share-inbox") return Promise.resolve({ ok: true, items: window.__inbox.slice() });
         if (op === "share-keep") {
-          if (window.__keepMode === "refuse") return Promise.resolve({ ok: false, reason: "card: its shelf is not one this catalog has, so it has nowhere to sit" });
+          if (window.__keepMode === "refuse") return Promise.resolve({ ok: false, reason: "reply: its category is not one this catalog has, so it has nowhere to sit" });
           const parsed = JSON.parse(a);
           const card = JSON.parse(parsed.card);
           const mine = Object.assign({}, card, { id: card.id + "-kept", from: { desk: parsed.from, card: card.id } });

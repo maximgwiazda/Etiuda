@@ -350,7 +350,7 @@ try {
     const modal = document.querySelector("#modal:not([hidden])");
     const titleEl = modal ? modal.querySelector("h2, .modal-title, .screen-head h2") : null;
     const title = titleEl ? titleEl.textContent : "";
-    const editorOpen = !!modal && /Edit card|New card/.test(title);
+    const editorOpen = !!modal && /Edit reply|New reply/.test(title);
 
     // Close dialog
     const closeBtn = document.querySelector("#modal .close, #modal .cancel, #btnCancel, #meClose");

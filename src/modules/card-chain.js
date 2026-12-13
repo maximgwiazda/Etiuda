@@ -130,7 +130,7 @@ function nextReplies(card,base,ov){
         +esc(t("Replaces the catalog's on this desk, and travels in your exports."))+'</span>'
         +'<button type="button" class="btn nx-back">'+esc(t("Back to the catalog's"))+'</button>'
       : '<span class="nx-who">'+esc(t("The catalog's list"))+'</span><span class="nx-say">'
-        +esc(t("Change anything and this card follows your own list instead."))+'</span>';
+        +esc(t("Change anything and this reply follows your own list instead."))+'</span>';
   }
   function wasText(){
     if(!own()) return "";
@@ -148,7 +148,7 @@ function nextReplies(card,base,ov){
         +'<span>'+esc(t("Add a reply"))+'</span></button></div>'
       +'<div class="nx-find" id="meNextFindBox" hidden><input type="text" id="meNextFind" autocomplete="off"'
         +' spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="meNextHits"'
-        +' aria-label="'+esc(t("Find a card to add"))+'" placeholder="'+esc(t("a card's title"))+'">'
+        +' aria-label="'+esc(t("Find a reply to add"))+'" placeholder="'+esc(t("a reply's title"))+'">'
         +'<div class="nx-hits" id="meNextHits" role="listbox"></div></div>'
       +(catalog ? '<p class="nx-was" id="meNextWas" hidden>'+esc(wasText())+'</p>' : "")
       +'</div>';
@@ -337,8 +337,8 @@ function stampToggleHtml(on){
 function stampNoteHtml(on,base){
   if(!base || on===cardCommits(base)) return "";
   return on
-    ? "<b>"+esc(t("Yours, not the catalog's."))+"</b> "+esc(t("The catalog does not stamp this card; your desk and your exports will."))
-    : "<b>"+esc(t("The catalog stamps this card."))+"</b> "+esc(t("The stamp is hidden on this desk. Reset shows it again."));
+    ? "<b>"+esc(t("Yours, not the catalog's."))+"</b> "+esc(t("The catalog does not stamp this reply; your desk and your exports will."))
+    : "<b>"+esc(t("The catalog stamps this reply."))+"</b> "+esc(t("The stamp is hidden on this desk. Reset shows it again."));
 }
 function wireStampToggle(base){
   const box=modalCard && modalCard.querySelector("#meCommits");

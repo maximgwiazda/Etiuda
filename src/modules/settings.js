@@ -547,7 +547,7 @@ function wireAccountRows(box){
 }
 function generalGroups(){
   const langSel='<select id="setUiLang" aria-label="'+esc(t("Interface language"))+'"'+
-    ' title="'+esc(t("Changes every label in Etiuda, never the cards themselves"))+'">'+
+    ' title="'+esc(t("Changes every label in Etiuda, never the replies themselves"))+'">'+
     UI_LANGS.map(l=>'<option value="'+esc(l.code)+'"'+(l.code===uiLang()?" selected":"")+'>'+esc(l.label)+'</option>').join("")+
     '</select>';
   const groups=[{rows:[
@@ -596,7 +596,7 @@ function appearanceGroups(){
         t("Panels are flat and opaque, and a dialog only darkens what is behind it"))),
     /* Reads as what it GIVES; the stored key still reads as what it takes away, so an existing choice survives. */
     row("motion","refresh",t("Animations"),
-      t("Transitions, slides, and the cards re-sorting themselves. Switches itself off when your system asks for reduced motion."),
+      t("Transitions, slides, and the replies re-sorting themselves. Switches itself off when your system asks for reduced motion."),
       onoff("motion", lsGet("eMotionOff")!=="1",
         t("All animations"),
         t("Every change appears at once, without animation")))
@@ -605,7 +605,7 @@ function appearanceGroups(){
 function layoutGroups(){
   return [
     {head:t("Columns"), rows:[
-      row("cols","layout",t("Columns"),t("How many columns of cards to show. Auto fits as many as the window has room for."),
+      row("cols","layout",t("Columns"),t("How many columns of replies to show. Auto fits as many as the window has room for."),
         seg("cols",[{v:"1",t:t("1"),tip:t("Always a single column")},
                     {v:"2",t:t("2"),tip:t("Always two columns, however wide the window is")},
                     {v:"auto",t:t("Auto"),tip:t("As many as fit without making a column too narrow to read")}], colMode())),
@@ -617,7 +617,7 @@ function layoutGroups(){
           '<output id="setColFloorOut">'+Math.round(colFloor()*remPx())+'px</output></div>')
     ]},
     {head:t("What stays docked"), rows:[
-      row("raillock","intents",t("Lock the intent panel"),
+      row("raillock","intents",t("Lock the scenario panel"),
         t("Keep it docked even when the window is narrow, instead of letting it hide itself."),
         onoff("raillock", railLocked(),
           t("The panel is docked at any window width"),
@@ -628,17 +628,17 @@ function layoutGroups(){
           t("Every category row is visible"),
           t("The bar keeps two rows, and Ctrl shows the others")))
     ]},
-    {head:t("Cards"), rows:[
+    {head:t("Replies"), rows:[
       row("notehover","note",t("Notes on hover"),
-        t("Open a card's internal note when the pointer rests on the card."),
+        t("Open a reply's internal note when the pointer rests on the reply."),
         onoff("notehover", document.body.classList.contains("note-hover"),
-          t("The note opens automatically, and the card shows no i"),
-          t("The i on the card opens the note"))),
-      row("deck","cards",t("Stack a card's replies"),
-        t("A card holding several replies shows the first, with the others behind it until the pointer rests on the card or the arrow keys reach it."),
+          t("The note opens automatically, and the reply shows no i"),
+          t("The i on the reply opens the note"))),
+      row("deck","cards",t("Stack a reply's alternatives and steps"),
+        t("A reply with several alternatives or steps shows the first, with the others behind it until the pointer rests on the reply or the arrow keys reach it."),
         onoff("deck", deckOn(),
-          t("The first reply in front, the others laid out under the pointer"),
-          t("Every reply laid out on the card, one below the other")))
+          t("The first alternative or step in front, the others laid out under the pointer"),
+          t("Every alternative and step laid out on the reply, one below the other")))
     ]}
   ];
 }
@@ -671,7 +671,7 @@ function aiWords(st, builtin, organisation){
 function aiLede(){
   const st=orgModel();
   if(orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host||""));
-  return eAiModel() ? t("The model that suggests intents and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
+  return eAiModel() ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
 }
 /* After either switch moves: the lede, the model row and its note on the selected text, on the page already drawn, say what is sent now. */
 function syncAiWords(){
@@ -740,15 +740,15 @@ function aiGroups(){
   if(card || choice.length) groups.push({head:t("Model"), cls:"ai-card", rows:(card ? [{key:"aimodel", html:card}] : []).concat(choice)});
   if(!eAiModel() && !orgRanks(st)) return groups;
   return groups.concat([{head:t("Uses"), rows:[
-    row("aisuggest","ai",t("Suggest intents"),
-      aiWords(st,t("Reads the selected message on this computer and suggests the intents it is closest to. Off, suggestions come from matching words."),
-        t("Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.")),
+    row("aisuggest","ai",t("Suggest scenarios"),
+      aiWords(st,t("Reads the selected message on this computer and suggests the scenarios it is closest to. Off, suggestions come from matching words."),
+        t("Sends the selected message, with up to 12 short pieces of the replies being ranked, to the organisation's model at {HOST} and suggests the scenarios it is closest to. Off, suggestions come from matching words.")),
       onoff("aisuggest", eAiOn(),
-        aiWords(st,t("The model ranks the suggestions on this computer"),t("The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
+        aiWords(st,t("The model ranks the suggestions on this computer"),t("The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the replies are sent to {HOST}.")),
         t("Suggestions come from matching words, without the model"))),
     row("aisearch","ai",t("Search by meaning"),
-      aiWords(st,t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
-        t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the cards being ranked. Off, it matches words only.")),
+      aiWords(st,t("From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
+        t("From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the replies being ranked. Off, it matches words only.")),
       onoff("aisearch", eSearchOn(),
         aiSearchOnLine(st),
         t("Off, it matches words only.")))
@@ -762,19 +762,19 @@ function aiGroups(){
 }
 function aiSearchOnLine(st){
   return aiWords(st, t("The model ranks the search beside word matches, on this computer"),
-    t("The organisation's model ranks the search beside word matches. The search text and up to 12 short pieces of the cards are sent to {HOST}."));
+    t("The organisation's model ranks the search beside word matches. The search text and up to 12 short pieces of the replies are sent to {HOST}."));
 }
 /* THE MODEL THAT RANKS SEARCH AND SUGGESTIONS, where the host can say: built-in, or the organisation's own service, whose
    fields open under the row. What machine policy set is shown as set and takes no change. The key is never drawn back. */
 function orgModelSentLine(st){
-  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
+  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
 }
 /* What becomes of the text selected for Quick replies, said beside the model it may go to, where the host holds the hotkey:
    while the organisation's model ranks the suggestions, it goes to that model at {HOST}. */
 function suggestNoteText(st){
   return orgRanks(st) && eAiOn()
-    ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host||""))
-    : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
+    ? t("Suggests up to five scenarios from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the replies, and not kept here.").split("{HOST}").join(String(st.host||""))
+    : t("Suggests up to five scenarios from text selected in another program. The text is not kept or sent.");
 }
 function orgModelRows(){
   const st=orgModel();
@@ -1289,7 +1289,7 @@ function wirePage(box){
         else if(seg==="deck"){
           if(on) lsDel("eDeckOff"); else lsSet("eDeckOff","1");
           syncDeck();
-          toast(on?t("Replies stack behind the first"):t("Replies laid out one below the other"));
+          toast(on?t("Alternatives and steps stack behind the first"):t("Alternatives and steps laid out one below the other"));
         }
         else if(seg==="aisuggest"){
           if(on) lsDel(E_AI_OFF_KEY); else lsSet(E_AI_OFF_KEY,"1");

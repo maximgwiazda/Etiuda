@@ -92,7 +92,7 @@ function removeCard(id, from){
   hooks.cardOrderTouched();
   savePack(); rebuildCards();
   const back=packUndoFor(was);
-  offerUndo("Card deleted", ()=>{
+  offerUndo("Reply deleted", ()=>{
     back(); hooks.cardOrderTouched(); rebuildCards(); hooks.render(); drawPills();
     if(document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
   }, null, from);
@@ -138,7 +138,7 @@ function removeIntent(id, from){
   savePack();
   refreshAfterIntents();
   const back=packUndoFor(was);
-  offerUndo("Intent deleted", ()=>{
+  offerUndo("Scenario deleted", ()=>{
     back();
     if(isCustom){
       const unshift=(now,then)=>{
@@ -180,7 +180,7 @@ function setIntentHidden(id, hidden){
   // The rail's hide button flips around this call - the redraw must land inside it.
   drawIntentRail();
   if(intentIdxs.join(",")!==selBefore) hooks.render();
-  toast(hidden ? "Intent hidden - greyed and moved to the bottom" : "Intent shown again");
+  toast(hidden ? "Scenario hidden - greyed and moved to the bottom" : "Scenario shown again");
 }
 /* Starring and unstarring touch nothing but pack.intentFavourites. Because favourites are a
    display band, an unstarred intent simply stops being lifted and reappears exactly where it

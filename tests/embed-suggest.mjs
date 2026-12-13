@@ -361,7 +361,7 @@ try {
            { kind: "request", id: "t:tea", topic: { en: "Brewing tea" }, clause: { en: "how the kettle brews" } }] };
   const other = JSON.parse(JSON.stringify(cat));
   other.cards[0].title.en = "Lamp care, revised";
-  other.cards.push({ id: "c2", title: { en: "A new card" }, body: { en: "Anything at all." }, requests: ["t:tea"] });
+  other.cards.push({ id: "c2", title: { en: "A new reply" }, body: { en: "Anything at all." }, requests: ["t:tea"] });
   const reworded = JSON.parse(JSON.stringify(cat));
   reworded.tags[1].clause.en = "how the kettle brews a pot";
   const keyOf = c => core.passagesKey(buildSuggestModel(c, {}).passages);

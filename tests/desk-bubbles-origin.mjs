@@ -245,14 +245,14 @@ const TAB_CLOSES = [
 /* EVERY UNDO. Where the act takes its control away, the control expected is the one of its kind now at the same place,
    counted among those on screen before the act (ctlAt), else the last of them. */
 const UNDOS = [
-  ["Card deleted in its editor, on the desk", () => {
+  ["Reply deleted in its editor, on the desk", () => {
     const cardsNow = [...document.querySelectorAll("#list .card[data-id]")].filter(e => e.getClientRects().length);
     const at = 1, id = cardsNow[at].dataset.id;
     openCardEditor(id);
     document.getElementById("meDelete").click();
     return { name: "card-deleted-desk", bub: "#eUndo", ctl: "#list .card[data-id]", ctlAt: at };
   }],
-  ["Card deleted, from its row in the Library", async () => {
+  ["Reply deleted, from its row in the Library", async () => {
     openManage();
     const seen = () => [...document.querySelectorAll("[data-remove-card]")].filter(e => e.getClientRects().length);
     const sec = document.querySelector('.sx-sec[data-lm="catmac"], button[data-lm="catmac"]'); if (sec) sec.click();
@@ -267,7 +267,7 @@ const UNDOS = [
     rows[at].click();
     return { name: "card-deleted-library", bub: "#eUndo", ctl: "[data-remove-card]", ctlAt: at };
   }],
-  ["Intent deleted, from its row in the Library", async () => {
+  ["Scenario deleted, from its row in the Library", async () => {
     openManage();
     const sec = document.querySelector('button[data-lm="intents"]'); if (sec) sec.click();
     await new Promise(r => setTimeout(r, 300));
@@ -289,7 +289,7 @@ const UNDOS = [
     rows[at].click();
     return { name: "wheel-name", bub: "#eUndo", ctl: ".lw-del", ctlAt: at };
   }],
-  ["Intent deleted, from the panel's row", () => {
+  ["Scenario deleted, from the panel's row", () => {
     const rows = [...document.querySelectorAll("#intentRail [data-si]")].filter(e => e.getClientRects().length);
     if (rows.length < 3) return { why: "the panel shows " + rows.length + " rows" };
     const at = 1;
@@ -427,7 +427,7 @@ async function runBeside(page, label) {
 }
 /* Which Undos b10 puts away by the close control; every other by Escape. Named, so a case moved in or out moves no other
    case's path. Settings reset takes Escape: a section's own Escape must not take the key from the toast. */
-const VIA_X = ["Intent deleted, from its row in the Library", "Intent deleted, from the panel's row",
+const VIA_X = ["Scenario deleted, from its row in the Library", "Scenario deleted, from the panel's row",
   "Moved on without saving, by the editor's arrow", "Local changes cleared"];
 async function runUndoClose(page, label) {
   const bad = VIA_X.filter(w => !UNDOS.some(u => u[0] === w)).map(w => ({ what: w, why: "named for the close control, not an Undo case" }));
@@ -447,7 +447,7 @@ async function runUndoClose(page, label) {
     const before = await page.evaluate(() => document.querySelectorAll("#list .card[data-id]").length);
     /* Escape: from the bubble's own button where the desk has a dialog or screen open (that is where its Escape goes), and
        from the bare page where the desk is quiet (the panel's row). */
-    const quiet = what.indexOf("Card deleted in its editor") === 0, viaX = !quiet && VIA_X.indexOf(what) >= 0;
+    const quiet = what.indexOf("Reply deleted in its editor") === 0, viaX = !quiet && VIA_X.indexOf(what) >= 0;
     if (viaX) await page.click("#eUndoX");
     else {
       if (quiet) await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
@@ -457,7 +457,7 @@ async function runUndoClose(page, label) {
     await sleep(500);
     const after = await page.evaluate(() => ({ bub: !!document.getElementById("eUndo"), cards: document.querySelectorAll("#list .card[data-id]").length }));
     if (after.bub) bad.push({ what, why: "the bubble stands after " + (viaX ? "its close control" : "Escape") });
-    if (what.indexOf("Card deleted in its editor") === 0 && after.cards !== before) bad.push({ what, why: "putting it away undid the delete", before, cards: after.cards });
+    if (what.indexOf("Reply deleted in its editor") === 0 && after.cards !== before) bad.push({ what, why: "putting it away undid the delete", before, cards: after.cards });
     await tidy(page);
     await sleep(60);
   }
@@ -754,7 +754,7 @@ try {
     await runQuestions(p, "b5 " + lang + " " + theme + ": the questions hang from their controls (" + QUESTIONS.length + ")");
     await p.close();
     const q = await boot({ lang, theme });
-    await runUndos(q, "b5 " + lang + " " + theme + ": three Undos ({N})", ["Card deleted in its editor, on the desk", "Settings reset", "Intent deleted, from the panel's row"]);
+    await runUndos(q, "b5 " + lang + " " + theme + ": three Undos ({N})", ["Reply deleted in its editor, on the desk", "Settings reset", "Scenario deleted, from the panel's row"]);
     await q.close();
   }
   const shapeBad = [];

@@ -245,7 +245,7 @@ function saveCatalogFile(name, build, from){
    the shape every reader parses as it stands. Resolves to the saved file's name, or null where
    nothing was saved. */
 function exportCatalog(){
-  if(!(cards||[]).length){ toast("Export is ready once the catalog holds a card."); return Promise.resolve(null); }
+  if(!(cards||[]).length){ toast("Export is ready once the catalog holds a reply."); return Promise.resolve(null); }
   let c=null;
   const build=()=>{
     c=currentCatalog();
@@ -484,7 +484,7 @@ function askLoose(go){
   el.id="eLoose";
   el.setAttribute("role","alertdialog");
   el.setAttribute("data-side","none");
-  el.innerHTML='<p>'+esc(t("Loading a catalog file erases the cards you made with no catalog loaded. Export them as a catalog file of their own first?"))+'</p>'
+  el.innerHTML='<p>'+esc(t("Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?"))+'</p>'
     +'<div class="tour-actions">'
     +'<button type="button" class="btn" id="eLooseLoad">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eLooseExport">'+esc(t("Export…"))+'</button></div>';
@@ -984,7 +984,7 @@ function ensurePrimaryText(cardsList, codes){
     if(!c.c) c.c="gen";
     if(!String(c[tKey]||"").trim()){
       const altTitle=codes.map(k=>String(c[cardFieldKey("title",k)]||"").trim()).find(Boolean);
-      c[tKey]=altTitle || String(c.t || c.tPl || c.id || "Card");
+      c[tKey]=altTitle || String(c.t || c.tPl || c.id || "Reply");
     }
     if(!String(c[bKey]||"").trim()){
       const altBody=codes.map(k=>String(c[cardFieldKey("body",k)]||"").trim()).find(Boolean);
@@ -1003,7 +1003,7 @@ function formatOwnFlagsFile(ns, cardsLookup){
     const tKey=cardFieldKey("title", langCode);
     const title=(card && (card[tKey] || card.t || card.tPl || (card.title && (card.title[langCode] || card.title.en)))) || fl.card;
     const words=(fl.note && String(fl.note).trim()) ? String(fl.note).trim() : "(no note)";
-    const block=["Card: "+title+" ("+fl.card+")", "Language: "+langCode, "Flag: "+words];
+    const block=["Reply: "+title+" ("+fl.card+")", "Language: "+langCode, "Flag: "+words];
     if(fl.at || fl.date) block.push("Date: "+String(fl.at || fl.date));
     lines.push(block.join("\n"));
   });
@@ -1152,7 +1152,7 @@ function ownWorkFiles(){
 async function saveOwnWork(){
   const files=ownWorkFiles();
   if(!files.length){
-    toast(t("There is nothing of yours here to save: no cards of your own, no edits and no flags."));
+    toast(t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
     return { ok:true, count:0, files:[] };
   }
   if(!eHasOwnSaver()){

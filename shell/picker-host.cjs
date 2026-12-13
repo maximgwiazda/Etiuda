@@ -303,14 +303,8 @@ function pickPage() {
   };
   const pickCountText = (shown, total) => {
     if (!total || !tally) return "";
-    const phrase = n => {
-      if (n === 1) return String(tally.one).replace("{N}", n);
-      const ten = n % 10, hundred = n % 100;
-      const few = ten >= 2 && ten <= 4 && !(hundred >= 12 && hundred <= 14);
-      return String(few ? tally.few : tally.many).replace("{N}", n);
-    };
-    const all = phrase(total);
-    return shown < total ? String(tally.shown).split("{SHOWN}").join(String(shown)).split("{COUNT}").join(all) : all;
+    const n = String(total);
+    return shown < total ? String(tally.shown).split("{SHOWN}").join(String(shown)).split("{N}").join(n) : String(tally.all).split("{N}").join(n);
   };
   const pickQueryRows = q => {
     const terms = termsOf(q);

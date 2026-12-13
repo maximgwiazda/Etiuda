@@ -10,7 +10,7 @@ const SC_DEFS=[
   /* One toggle, not an Alt+1/Alt+2 pair. No inField: in a typing field, empty or not, the slash
      types a slash, and anywhere else it switches the language. Stored
      overrides for the retired pair drop via loadShortcuts' unknown-id check. */
-  {id:"langToggle",label:"Toggle language",hint:"Switch the cards between English and Polish",
+  {id:"langToggle",label:"Toggle language",hint:"Switch the replies between English and Polish",
     def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0},
     def2:{code:"Backquote",key:"`",ctrl:0,alt:0,shift:0,meta:0}},
   /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
@@ -33,7 +33,7 @@ const SC_DEFS=[
     def:{code:"KeyP",key:"p",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   {id:"focusRole",label:"Focus ROLE",hint:"Edit the comment actor",
     def:{code:"KeyR",key:"r",ctrl:0,alt:1,shift:0,meta:0},inField:1},
-  {id:"toggleRail",label:"Toggle intent panel",hint:"Show or hide the left intent list",
+  {id:"toggleRail",label:"Toggle scenario panel",hint:"Show or hide the left scenario list",
     def:{code:"KeyI",key:"i",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   {id:"togglePills",label:"Toggle category pills",hint:"Show or hide the category bar",
     def:{code:"KeyC",key:"c",ctrl:0,alt:1,shift:0,meta:0},inField:1},
@@ -52,11 +52,11 @@ const SC_DEFS=[
   {id:"edNextLang",label:"Editor: next language",hint:"In an editor: the language tab after this one",
     def:{code:"ArrowRight",key:"ArrowRight",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   /* F6 moves between panes on Windows. inField, since both sides hold a caret. */
-  {id:"edSwitch",label:"Switch between the desk and the editor",hint:"Moves the keyboard between the cards and an open editor",
+  {id:"edSwitch",label:"Switch between the desk and the editor",hint:"Moves the keyboard between the replies and an open editor",
     def:{code:"F6",key:"F6",ctrl:0,alt:0,shift:0,meta:0},inField:1},
-  {id:"newCard",label:"New card",hint:"Open the editor for a new card, in the chosen category",
+  {id:"newCard",label:"New reply",hint:"Open the editor for a new reply, in the chosen category",
     def:{code:"KeyN",key:"n",ctrl:0,alt:1,shift:0,meta:0},inField:1},
-  {id:"clearIntent",label:"Clear intent",hint:"Deselect every chosen intent",
+  {id:"clearIntent",label:"Clear scenario",hint:"Deselect every chosen scenario",
     def:{code:"KeyX",key:"x",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   {id:"allCats",label:"All categories",hint:"Clear the category filter",
     def:{code:"KeyA",key:"a",ctrl:0,alt:1,shift:0,meta:0},inField:1},
@@ -73,7 +73,7 @@ const SC_DEFS=[
   /* inField so an empty search box still switches. Space is the lanes' key where no typing
      field, dialog, bubble, menu or ringed control holds the focus; a control wearing the
      keyboard's focus ring keeps Space for itself (lanesKeyFree). */
-  {id:"lanes",label:"Cards or the timeline",hint:"Switch between the cards and the timeline while nothing is being typed",
+  {id:"lanes",label:"Replies or the timeline",hint:"Switch between the replies and the timeline while nothing is being typed",
     def:{code:"Space",key:" ",ctrl:0,alt:0,shift:0,meta:0},inField:1},
   {id:"expandPills",label:"Reveal / expand categories",
     hint:"Hold Ctrl (Cmd on Mac): show the pills when hidden, or expand them past two rows",
@@ -84,7 +84,7 @@ const SC_DEFS=[
   {id:"maintenance",label:"Maintenance panel",hint:"Readings about this machine, and rescue switches",
     def:{code:"KeyM",key:"m",ctrl:1,alt:0,shift:1,meta:0},inField:1,newKey:1},
   /* F2: renames the focused card, intent or category, and in the Library a category row's name field (board 965). */
-  {id:"rename",label:"Rename",hint:"Rename the focused card, intent or category",
+  {id:"rename",label:"Rename",hint:"Rename the focused reply, scenario or category",
     def:{code:"F2",key:"F2",ctrl:0,alt:0,shift:0,meta:0},inField:0,newKey:1},
   /* Ctrl+A reaches the search box without the caret being in it - after a pick the box
      is deliberately blurred, and the natural way to replace a query is Ctrl+A and type.
@@ -92,9 +92,9 @@ const SC_DEFS=[
   {id:"selectSearch",label:"Select search text",
     hint:"Select everything in the search box, without clicking into it first",
     def:{code:"KeyA",key:"a",ctrl:1,alt:0,shift:0,meta:0},inField:0},
-  {id:"navUp",label:"Previous card",hint:"Move focus to the previous reply to copy (alternative, step or single)",
+  {id:"navUp",label:"Previous reply",hint:"Move focus to the previous alternative, step or reply",
     def:{code:"ArrowUp",key:"ArrowUp",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"navDown",label:"Next card",hint:"Move focus to the next reply to copy (alternative, step or single)",
+  {id:"navDown",label:"Next reply",hint:"Move focus to the next alternative, step or reply",
     def:{code:"ArrowDown",key:"ArrowDown",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
   {id:"markTop",label:"Top of the list",
     hint:"Move the mark to the top of its list, then across to the other one",
@@ -112,16 +112,16 @@ const SC_DEFS=[
   {id:"navPillLast",label:"Last category",
     hint:"Select the last category, skipping any the search has emptied",
     def:{code:"ArrowRight",key:"ArrowRight",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
-  {id:"copy",label:"Copy focused card",hint:"Copy the focused reply in the active language",
+  {id:"copy",label:"Copy focused reply",hint:"Copy the focused text in the active language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"copyOther",label:"Copy other language",hint:"Copy the focused reply in the other language",
+  {id:"copyOther",label:"Copy other language",hint:"Copy the focused text in the other language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   /* The platform's own undo, so fixed: the Undo bubble's while one stands (keydown.js), a field's own otherwise.
      The bubble's button names it as ui-lang.js UNDO_KEY. */
   {id:"undo",label:"Undo",hint:"Take back what was just done, while its Undo button is on screen",
     def:{code:"KeyZ",key:"z",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
   {id:"escape",label:"Escape / clear",
-    hint:"Closes or clears one thing per press: panels, then search, then intents, then all tabs",
+    hint:"Closes or clears one thing per press: panels, then search, then scenarios, then all tabs",
     def:{code:"Escape",key:"Escape",ctrl:0,alt:0,shift:0,meta:0},inField:1,fixed:1},
   /* The size keys are the shell's (or the browser's), taken before the page sees them, so fixed: listed, never matched here.
      By the character typed and no code, as the shell reads them, so the keypad's match too; def2 is the unshifted plus key. */
@@ -328,7 +328,7 @@ function syncShortcutTitles(){
   const enB=$("#seg")&&$("#seg").querySelector('[data-l="en"]');
   const plB=$("#seg")&&$("#seg").querySelector('[data-l="pl"]');
   /* Folded, the visible button is the language you are IN and pressing it leaves for the other
-     one, so it must not keep advertising "Show English cards" while showing English. */
+     one, so it must not keep advertising "Show English replies" while showing English. */
   const folded=hooks.segFolded();
   const langKey=formatActionChord("langToggle");
   /* At one declared language the control does not act, so it must not go on advertising a
@@ -337,13 +337,13 @@ function syncShortcutTitles(){
   const pair=CONTENT_LANGS.length===2 && enB && plB;
   if(enB && pair){
     enB.title=folded
-      ? t("Showing English cards; click or press {KEY} for Polish").replace("{KEY}",langKey)
-      : t("Show English cards")+" ("+langKey+" "+t("toggles")+")";
+      ? t("Showing English replies; click or press {KEY} for Polish").replace("{KEY}",langKey)
+      : t("Show English replies")+" ("+langKey+" "+t("toggles")+")";
   }
   if(plB && pair){
     plB.title=folded
-      ? t("Showing Polish cards; click or press {KEY} for English").replace("{KEY}",langKey)
-      : t("Show Polish cards")+" ("+langKey+" "+t("toggles")+")";
+      ? t("Showing Polish replies; click or press {KEY} for English").replace("{KEY}",langKey)
+      : t("Show Polish replies")+" ("+langKey+" "+t("toggles")+")";
   }
   /* ANY OTHER DECLARED SET IS NAMED BY ITS CODES, which no language inflects; the English and
      Polish pair keeps the words it has always had. */
@@ -351,19 +351,19 @@ function syncShortcutTitles(){
     const l=String(b.dataset.l||"").toUpperCase(), n=String(nextContentLang(b.dataset.l)).toUpperCase();
     if(!acts) b.removeAttribute("title");
     else b.title=folded
-      ? t("Showing {LANG} cards; click or press {KEY} for {NEXT}").replace("{LANG}",l)
+      ? t("Showing {LANG} replies; click or press {KEY} for {NEXT}").replace("{LANG}",l)
           .replace("{KEY}",langKey).replace("{NEXT}",n)
-      : t("Show {LANG} cards").replace("{LANG}",l)+" ("+langKey+" "+t("toggles")+")";
+      : t("Show {LANG} replies").replace("{LANG}",l)+" ("+langKey+" "+t("toggles")+")";
   });
   const fb=$("#factsBtn");
   if(fb) fb.title=t("Fees, deadlines and limits")+" ("+formatActionChord("quickFacts")+")";
   const ta=$(".tab-add");
   if(ta) ta.title=tabAddTitle();
-  if(intentEl) intentEl.title=t("One search: intents rank in the panel, cards filter below");
+  if(intentEl) intentEl.title=t("One search: scenarios rank in the panel, replies filter below");
   const pillsEl=$("#pills");
   /* The live one, so a rebind reaches it; the bar's own behaviour past two rows is the tour's
      to teach. */
-  if(pillsEl) pillsEl.title=t("Filter by category; a green ring marks one that relates to the chosen intent, and {KEY} shows every row")
+  if(pillsEl) pillsEl.title=t("Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row")
     .replace("{KEY}",formatActionChord("expandPills"));
   /* The placeholder and the label title name the key too, and every <kbd data-sc> in static
      markup takes the live binding here, so a rebind reaches prose that was authored as HTML. */

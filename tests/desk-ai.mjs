@@ -760,7 +760,7 @@ await block(async () => {
     + off.shortlists + " shortlist(s); on " + on.search);
   const poff = await switchDrive({ suggest: false }), pon = await switchDrive({ suggest: true });
   check(poff.pick === 0 && pon.pick >= 1,
-    "da11b \"Suggest intents\" off, the organisation's model is not asked for the suggestions either: off " + poff.pick + ", on " + pon.pick);
+    "da11b \"Suggest scenarios\" off, the organisation's model is not asked for the suggestions either: off " + poff.pick + ", on " + pon.pick);
   const noSearchGate = edited(edited(MAIN_SRC, "if (!orgSearchOn || !deskAiConfig())", "if (!deskAiConfig())"),
     "if (!orgSearchOn || !deskReorder.active()", "if (!deskReorder.active()");
   const noSuggestGate = edited(MAIN_SRC, "org && showed && aiOn ? orgSuggestRows", "org && showed ? orgSuggestRows");

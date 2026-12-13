@@ -194,7 +194,7 @@ try {
   for (let i = 0; i < 12; i++) many.push({ id: "c-m" + i, c: "orders", t: "Brass note " + i, en: "Brass note " + i + "." });
   AS.setCards(CARDS.map(c => Object.assign({}, c)).concat(many));
   const brass = pickAnswer("find", { q: "brass" });
-  check(brass.rows.length === 13 && brass.count === "13 replies",
+  check(brass.rows.length === 13 && brass.count === "Texts: 13",
     "1l the list holds every reply found, past the nine number keys, and says how many: " + brass.rows.length + " row(s), \"" + brass.count + "\"");
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
 
@@ -1801,7 +1801,7 @@ try {
   pOpen(JSON.stringify({ rows: [R("brass"), R("linen")], words: { again: "again" }, cap: 50,
     bank: [bankCard("brass", "brass", 0), bankCard("linen", "linen", 1)],
     vocab: [["brass", 1], ["linen", 1]],
-    tally: { one: "{N} reply", many: "{N} replies", few: "{N} replies", shown: "{SHOWN} of {COUNT}" } }));
+    tally: { all: "Texts: {N}", shown: "Texts: {SHOWN} of {N}" } }));
   findCalls = 0;
   qEl.value = "br";
   pageL["q:input"]();
@@ -1910,7 +1910,7 @@ try {
       const key = (k, code, mods) => { let prevented = false;
         L.keydown(Object.assign({ key: k, code: code, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() { prevented = true; } }, mods || {}));
         return prevented; };
-      onOpen(JSON.stringify({ rows: pRows, suggest: CHIPS.slice(0, 5), words: { suggest: "Suggested intents", suggestTip: "tip", suggestKeys: "Alt keys" } }));
+      onOpen(JSON.stringify({ rows: pRows, suggest: CHIPS.slice(0, 5), words: { suggest: "Suggested scenarios", suggestTip: "tip", suggestKeys: "Alt keys" } }));
       await tick(5);
       const chips = () => host.el ? host.el.children.filter(c => c.tagName === "button") : [];
       const alt = [];
@@ -1936,7 +1936,7 @@ try {
     const chipsOn = await chipRun(script);
     const wantAlt = [[1, "take t:post", true], [2, "take t:lamp", true], [3, "take t:wick", true], [4, "take t:glass", true], [5, "take t:oil", true], [6, "", false]];
     check(J4c(chipsOn.alt) === J4c(wantAlt) && J4c(chipsOn.keys) === J4c(["Alt+1", "Alt+2", "Alt+3", "Alt+4", "Alt+5"])
-      && J4c(chipsOn.names) === J4c(["Post", "Lamps", "Wicks", "Glass", "Lamp oil"]) && chipsOn.label === "Suggested intents" && chipsOn.hint === "Alt keys",
+      && J4c(chipsOn.names) === J4c(["Post", "Lamps", "Wicks", "Glass", "Lamp oil"]) && chipsOn.label === "Suggested scenarios" && chipsOn.hint === "Alt keys",
       "4chips1 five suggestions under the label (the desk's words, in a span beside the spark, and its one line of keys), and Alt+1 to Alt+5 take 1 to 5"
       + " as the key's own act, Alt+6 taking nothing (was: label \"Suggested\" in the label's own text, no line of keys): " + J4c(chipsOn));
     check(chipsOn.ignored.length === 0 && J4c(chipsOn.clicked) === J4c(["take t:lamp"]) && chipsOn.afterRight0 === "falsefalsefalsefalsefalse"
@@ -2004,11 +2004,11 @@ try {
     const wordsOf = pl => { document.getElementById("pax").value = ""; SYSTEM[0] = pl ? "pl-PL" : "en-US"; const o = pickAnswer("open", { profiles: 1 }); SYSTEM[0] = "en-US";
       return { label: o.profiles && o.profiles.labels && o.profiles.labels.suggest, keys: o.words && o.words.suggestKeys, nums: o.words && o.words.keyNumbers, copy: o.words && o.words.keyCopy }; };
     const wEn = wordsOf(false), wPl = wordsOf(true);
-    check(wEn.label === "Suggested intents" && wEn.keys === "Alt+1 to Alt+5 show an intent's replies"
-      && wPl.label === "Proponowane intencje" && wPl.keys === "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji"
+    check(wEn.label === "Suggested scenarios" && wEn.keys === "Alt+1 to Alt+5 show a scenario's replies"
+      && wPl.label === "Proponowane sytuacje" && wPl.keys === "Alt+1 do Alt+5 pokazują odpowiedzi danej sytuacji"
       && wEn.nums === "{KEY}: numbers" && wPl.nums === "{KEY}: numery" /* was: {KEY} shows numbers / {KEY} pokazuje numery */
       && wEn.copy === "{KEY} takes it" && wPl.copy === "{KEY} wybiera", /* was: {KEY} copies or pastes / {KEY} kopiuje lub wkleja */
-      "4col4 the column's heading says what it shows, \"Suggested intents\" (was \"Suggested\"), its one line of keys, and the foot's hints for the numbers and for Enter (was: copies, and pastes where it can), in both languages (placeholders for the copywriter): " + J4c({ wEn, wPl }));
+      "4col4 the column's heading says what it shows, \"Suggested scenarios\" (was \"Suggested\"), its one line of keys, and the foot's hints for the numbers and for Enter (was: copies, and pastes where it can), in both languages (placeholders for the copywriter): " + J4c({ wEn, wPl }));
     const legendRun = async (scriptText, wordsIn) => {
       const keysEl = { innerHTML: "", textContent: "" };
       let onOpen = null;
@@ -2668,7 +2668,7 @@ try {
     "6fav1 with nothing chosen and nothing typed the picker at rest lists the favourited cards, in the desk's order, a put-away one left out: " + favRest);
   const favOpen = pickAnswer("open");
   const favTyped = pickAnswer("who", { name: "Anna Nowak", q: "alpha" });
-  check(ids(favOpen.rows) === "c-a/0 c-b/0" && favOpen.count === "2 replies" && ids(favTyped.rest) === "c-a/0 c-b/0",
+  check(ids(favOpen.rows) === "c-a/0 c-b/0" && favOpen.count === "Texts: 2" && ids(favTyped.rest) === "c-a/0 c-b/0",
     "6fav2 the opening's rows, its count and the rows a cleared box returns to are the favourites alone: " + ids(favOpen.rows) + " | " + favOpen.count + " | " + ids(favTyped.rest));
   deskOf([A, B, TWO, GONE]); favs(["c-two", "c-a"]);
   check(rest() === "c-a/0 c-two/0 c-two/1",
@@ -2740,8 +2740,8 @@ try {
   AS.setCards(Array.from({ length: 60 }, (_, i) => ({ id: "c-k" + i, c: "orders", t: "Kettle " + i, en: "Kettle reply " + i + "." })));
   plCounts.push(pickAnswer("find", { q: "kettle" }).count);
   ST.lsDel("eUiLang");
-  check(capped.rows.length === 50 && capped.count === "50 of 60 replies" && resting.rows.length === 50 && resting.count === "50 of 60 replies"
-    && solo === "1 reply" && trio === "3 replies" && nothing === "" && plCounts.join("|") === "1 odpowiedź|3 odpowiedzi|50 z 60 odpowiedzi",
+  check(capped.rows.length === 50 && capped.count === "Texts: 50 of 60" && resting.rows.length === 50 && resting.count === "Texts: 50 of 60"
+    && solo === "Texts: 1" && trio === "Texts: 3" && nothing === "" && plCounts.join("|") === "Teksty: 1|Teksty: 3|Teksty: 50 z 60",
     "7a the list carries every reply up to fifty, past the nine number keys, and its count says how many of how many, in Polish too: "
     + JSON.stringify([capped.rows.length, capped.count, solo, trio, nothing, plCounts]));
 
@@ -3173,7 +3173,7 @@ try {
   openNow();
   trackFind("cap", "kettle");
   const capDesk = pickAnswer("find", { q: "kettle" });
-  if (capDesk.rows.length !== 50 || capDesk.count !== "50 of 60 replies") mismatches.push("cap desk " + capDesk.rows.length + " " + capDesk.count);
+  if (capDesk.rows.length !== 50 || capDesk.count !== "Texts: 50 of 60") mismatches.push("cap desk " + capDesk.rows.length + " " + capDesk.count);
   ST.lsSet("eUiLang", "pl");
   openNow();
   trackFind("pl", "kettle");

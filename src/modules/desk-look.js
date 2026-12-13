@@ -312,7 +312,7 @@ function openDeskLook(f,base,name,back){
       return false;
     }
     const inUse=!!(base && base.held), changes=editionChanges(s.team,s.hers,inUse?pack:null,true);
-    if(!changes.items.length){ toast(t("That team member's cards match the team's revision.")); return false; }
+    if(!changes.items.length){ toast(t("That team member's replies match the team's revision.")); return false; }
     const who=deskName(f);
     lkPick=null;
     openEditionPanel({c:s.hers, held:s.team, changes:changes, name:name, keep:back, back:back, taken:()=>{},

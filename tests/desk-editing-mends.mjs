@@ -259,8 +259,8 @@ async function main() {
   {
     const found = resetPromisers();
     check(found.length === 0, "delete-restores no Delete control says Reset brings the card or intent back, in English or Polish", found);
-    check(PROMISES_RESET.test('title="Delete this card: a built-in one returns on Reset, one you made does not"')
-      && PROMISES_RESET.test("Usuń tę intencję: wbudowana wróci po zresetowaniu, własna nie"),
+    check(PROMISES_RESET.test('title="Delete this reply: a built-in one returns on Reset, one you made does not"')
+      && PROMISES_RESET.test("Usuń tę sytuację: wbudowana wróci po zresetowaniu, własna nie"),
       "delete-restores control: the scan finds the old tooltip in each language");
   }
   {

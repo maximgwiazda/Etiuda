@@ -307,15 +307,15 @@ const TOUR_STEPS=[
     sel:"#intentComboWrap",
     tab:"chat",
     title:"Search",
-    body:"A word near what the customer means, such as 'refund', is enough: the intents on the left rank themselves and the cards narrow to match, in both languages. <kbd>Enter</kbd> picks the marked intent, and <kbd>Esc</kbd> clears the box.",
+    body:"A word near what the customer means, such as 'refund', is enough: the scenarios on the left rank themselves and the replies narrow to match, in both languages. <kbd>Enter</kbd> picks the marked scenario, and <kbd>Esc</kbd> clears the box.",
     pad:6
   },
   {
     id:"rail",
     sel:"#intentRail",
     tab:"chat",
-    title:"Intent panel",
-    body:"An intent names what the customer has come about. A click on one brings its replies forward, ringed <b class=\"t-go\">green</b>, with its phrase filling <span class=\"fillmiss\">INTENT</span> wherever a reply uses it. <kbd>Ctrl</kbd>+click picks several, and the star keeps the ones used most at the top.",
+    title:"Scenario panel",
+    body:"A scenario names what the customer has come about. A click on one brings its replies forward, ringed <b class=\"t-go\">green</b>, with its words filling <span class=\"fillmiss\">SCENARIO</span> wherever a reply uses it. <kbd>Ctrl</kbd>+click picks several, and the star keeps the ones used most at the top.",
     pad:8,
     prep:tourEnsureRail
   },
@@ -323,9 +323,9 @@ const TOUR_STEPS=[
     id:"cards",
     sel:()=>tourPickFirstCard()||$("#list"),
     tab:"chat",
-    title:"Cards",
+    title:"Replies",
     body:()=>{
-      const base=t("A click on a reply copies the whole of it, greeting, name and signature filled in, ready to paste into the chat. A card marked <b>1/2</b> or <b>STEP 1/3</b> holds several, each copied on its own. <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd> do the same from the keyboard.");
+      const base=t("A click on a reply copies the whole of it, greeting, name and signature filled in, ready to paste into the chat. A reply marked <b>1/2</b> or <b>STEP 1/3</b> holds several alternatives or steps, each copied on its own. <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd> do the same from the keyboard.");
       return sampleLoaded()
         ? base+" "+t("These replies are examples to practise with, not for a live chat.")
         : base;
@@ -338,7 +338,7 @@ const TOUR_STEPS=[
     sel:"#pills",
     tab:"chat",
     title:"The category bar",
-    body:"A click on a category shows only its cards, and <kbd>Ctrl</kbd>+click keeps several. A <b class=\"t-go\">green</b> ring marks one holding a card for the chosen intent, and a <b class=\"t-acc\">blue</b> one a supporting category, useful for any question.",
+    body:"A click on a category shows only its replies, and <kbd>Ctrl</kbd>+click keeps several. A <b class=\"t-go\">green</b> ring marks one holding a reply for the chosen scenario, and a <b class=\"t-acc\">blue</b> one a supporting category, useful for any question.",
     pad:8,
     prep:tourEnsurePills
   },
@@ -346,7 +346,7 @@ const TOUR_STEPS=[
     id:"tabs",
     sel:"#tabsWrap",
     title:"Conversations",
-    body:()=>t("Each customer on the chat gets a tab of their own here, with their name, intent and language, so a reply never carries the wrong name. <b>+</b> or {NEW} opens another conversation, {KEY} moves to the next and {PREV} to the one before.")
+    body:()=>t("Each customer on the chat gets a tab of their own here, with their name, scenario and language, so a reply never carries the wrong name. <b>+</b> or {NEW} opens another conversation, {KEY} moves to the next and {PREV} to the one before.")
             .replace("{KEY}",chordChips("tabNext")).replace("{NEW}",chordChips("tabNew")).replace("{PREV}",chordChips("tabPrev")),
     pad:6
   },
@@ -368,8 +368,8 @@ const TOUR_STEPS=[
     sel:()=>cardBtn(".cacts"),
     tab:"chat",
     prep:tourRevealCardActions,
-    title:"A card's buttons",
-    body:"The star lifts a card to the top of its category, and under <span class=\"t-pill\"><span data-icon=\"all\"></span>All</span> into <b class=\"t-fav\"><span data-icon=\"star\"></span>Favourites</b>.<br>The chevron folds it to its title and unfolds it again.<br>The pencil opens it for editing, and <b>Reset</b> in the editor brings back the catalog's own words.<br>Click the pencil on this card.",
+    title:"A reply's buttons",
+    body:"The star lifts a reply to the top of its category, and under <span class=\"t-pill\"><span data-icon=\"all\"></span>All</span> into <b class=\"t-fav\"><span data-icon=\"star\"></span>Favourites</b>.<br>The chevron folds it to its title and unfolds it again.<br>The pencil opens it for editing, and <b>Reset</b> in the editor brings back the catalog's own words.<br>Click the pencil on this reply.",
     opens:"editor",
     open:()=>tourPress(cardBtn('[data-act="edit"]'), '[data-act="edit"]'),
     pad:8
@@ -381,8 +381,8 @@ const TOUR_STEPS=[
     inside:true,
     when:cardEditorOpen,
     pad:4,
-    title:"The card editor",
-    body:()=>t("<span class=\"t-sec\">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked intents, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.")
+    title:"The reply editor",
+    body:()=>t("<span class=\"t-sec\">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.")
       +" "+t("The tour carries on once this window is closed.")
   },
   /* AFTER the editor, not before it: the step above acts on a card that already exists, and this
@@ -391,8 +391,8 @@ const TOUR_STEPS=[
     id:"add",
     sel:"#addCardFab",
     tab:"chat",
-    title:"A card of your own",
-    body:()=>t("Click <b>+</b> to write a card of your own, in the category open now or in any other chosen in the editor.")
+    title:"A reply of your own",
+    body:()=>t("Click <b>+</b> to write a reply of your own, in the category open now or in any other chosen in the editor.")
       +" "+t("Once the window is open, the tour goes inside with it."),
     opens:"addIn",
     open:()=>tourPress($("#addCardFab"), "#addCardFab"),
@@ -405,8 +405,8 @@ const TOUR_STEPS=[
     inside:true,
     when:cardEditorOpen,
     pad:4,
-    title:"A new card",
-    body:()=>t("A blank card: the reply in both languages, a title and a category. <b>Save</b> keeps it, and <b>Cancel</b> leaves nothing behind.")
+    title:"A new reply",
+    body:()=>t("A blank reply: the text in both languages, a title and a category. <b>Save</b> keeps it, and <b>Cancel</b> leaves nothing behind.")
       +" "+t("The tour carries on once this window is closed.")
   },
   {
@@ -476,7 +476,7 @@ const TOUR_STEPS=[
     sel:()=>menuTarget("manage"),
     side:menuSide,
     title:"Library",
-    body:()=>t("Everything that is not a card: the Library, Settings, the panels' switches, and this tour again under <b>Show tour…</b>.")
+    body:()=>t("Everything that is not a reply: the Library, Settings, the panels' switches, and this tour again under <b>Show tour…</b>.")
       +" "+t("Click <b>Library</b> in the Menu: the whole catalog is there.")
       +" "+t("It opens in a tab of its own, and the tour goes there with it."),
     opens:"libraryIn",
@@ -502,7 +502,7 @@ const TOUR_STEPS=[
     side:"right",
     pad:6,
     title:"Library",
-    body:"Its parts are on the left: <b>Categories & cards</b>, <b>Intents</b>, <b>ROLE suggestions</b> and <b>Catalog & data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording."
+    body:"Its parts are on the left: <b>Categories & replies</b>, <b>Scenarios</b>, <b>ROLE suggestions</b> and <b>Catalog & data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording."
   },
   {
     id:"libraryList",
@@ -532,7 +532,7 @@ const TOUR_STEPS=[
     inside:true,
     pad:4,
     title:"Settings",
-    body:"Settings has a tab of its own too. Nothing here touches a card."
+    body:"Settings has a tab of its own too. Nothing here touches a reply."
   },
   {
     id:"settingsRail",

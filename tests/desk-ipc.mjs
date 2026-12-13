@@ -3173,7 +3173,7 @@ try {
     // 83g: EN & PL UI strings
     const enStrings = [
       "Save your own work as files\u2026",
-      "There is nothing of yours here to save: no cards of your own, no edits and no flags.",
+      "There is nothing of yours here to save: no replies of your own, no edits and no flags.",
       "Saving to files works only in the desktop app.",
       "Files saved in {FOLDER}: {N}.",
     ];

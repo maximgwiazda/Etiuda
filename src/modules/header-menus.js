@@ -329,12 +329,12 @@ function syncSettingsMenu(){
       : t("Show the category bar under the header.");
   }
   if(railBtn){
-    menuLabel(railBtn, railWanted() ? t("Hide intent panel") : t("Show intent panel"));
+    menuLabel(railBtn, railWanted() ? t("Hide scenario panel") : t("Show scenario panel"));
     railBtn.title = t(railWanted()
       ? (railLocked()
         ? "Panel is locked open (always docked). Hide turns it off entirely."
-        : "Show the intent panel on wide windows. On narrow windows it stays hidden until the pointer reaches the left edge or Ctrl is held. The lock at the top of the panel keeps it open.")
-      : "Intent panel off. Hold Ctrl to show the intent list as an overlay.");
+        : "Show the scenario panel on wide windows. On narrow windows it stays hidden until the pointer reaches the left edge or Ctrl is held. The lock at the top of the panel keeps it open.")
+      : "Scenario panel off. Hold Ctrl to show the scenario list as an overlay.");
   }
   syncRailPinBtn();
 }
@@ -362,9 +362,9 @@ function syncMoreBtn(){
     const cur=on ? String(on.dataset.l||"") : CONTENT_LANGS[0], next=nextContentLang(cur);
     const badge=$("#moreLangBadge");
     if(badge) badge.textContent=cur.toUpperCase();
-    lRow.title=cur==="pl" && next==="en" ? t("Polish cards - switch to English")
-      : cur==="en" && next==="pl" ? t("English cards - switch to Polish")
-      : t("{LANG} cards - switch to {NEXT}").replace("{LANG}",cur.toUpperCase())
+    lRow.title=cur==="pl" && next==="en" ? t("Polish replies - switch to English")
+      : cur==="en" && next==="pl" ? t("English replies - switch to Polish")
+      : t("{LANG} replies - switch to {NEXT}").replace("{LANG}",cur.toUpperCase())
           .replace("{NEXT}",String(next).toUpperCase());
   }
   const any=factsGone||themeGone||langGone;

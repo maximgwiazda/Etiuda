@@ -518,7 +518,7 @@ try {
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
     /* The AI page's lede was "The model built into Etiuda, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
     const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions on this computer",
-      "The model that suggests intents and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
+      "The model that suggests scenarios and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
       "The model ranks the search beside word matches, on this computer"];
     /* True whenever they are drawn, and not drawn while the organisation's model ranks with both switches on: the built-in
        choice's hint, the pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line,
@@ -611,7 +611,7 @@ try {
       if (got.text.indexOf(w) < 0) problems.push("the card lacks " + w);
     for (const w of [Math.round(FACTS.bytes / 1e6) + " MB", "100+ languages", FACTS.licence]) if (got.facts.indexOf(w) < 0) problems.push("the facts lack " + w);
     if (!got.inCard) problems.push("the model choice is not in the card");
-    if (got.uses.join("|") !== "aisuggest:Suggest intents|aisearch:Search by meaning") problems.push("uses " + got.uses.join("|"));
+    if (got.uses.join("|") !== "aisuggest:Suggest scenarios|aisearch:Search by meaning") problems.push("uses " + got.uses.join("|"));
     if (got.reset) problems.push("Reset defaults is still on the AI page");
     await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(200);
     const rs = await page.evaluate(() => {
@@ -625,7 +625,7 @@ try {
   {
     const problems = await runAi10b();
     check(!problems.length, "ai10b Settings lists AI beside Notifications and Reset defaults above About, with Data and defaults gone; the AI page opens on the model's card "
-      + "(name, maker, licence, width, parameters, size, date, state) with the model choice inside it and Suggest intents and Search by meaning under Uses; Reset defaults is a page "
+      + "(name, maker, licence, width, parameters, size, date, state) with the model choice inside it and Suggest scenarios and Search by meaning under Uses; Reset defaults is a page "
       + "of its own and \"data\" still opens it: " + (problems.join("; ") || "rail, card, uses, reset page"));
   }
 
