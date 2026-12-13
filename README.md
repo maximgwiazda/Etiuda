@@ -58,12 +58,13 @@ Which command to use depends on the account the deployment tool runs as:
 the `.ec` type and the `etiuda:` link, all under HKLM, and its uninstall takes them away; a per-user install keeps
 all three in that account's HKCU.
 
-Install for all users into Program Files, or into a folder that only Administrators, SYSTEM, TrustedInstaller, Domain
-Admins and Enterprise Admins can change (S-1-5-32-544, S-1-5-18, TrustedInstaller's service SID, and any domain's SIDs
-ending -512 and -519), whose parent folder only they can change too, and both of which one of them owns. The installer
-refuses any other folder, whether a group or a single account could change it, and a folder whose permissions it cannot
-read. A silent install then ends with exit code 27 before anything is copied, and its failure log names the account and
-the right it holds.
+Install for all users into Program Files, or into a folder that only this computer's administrators can change: the
+members of its Administrators group (S-1-5-32-544), a domain group among them included, the administrator who installs,
+SYSTEM (S-1-5-18), TrustedInstaller (its service SID), and Domain Admins and Enterprise Admins (any domain's SIDs ending
+-512 and -519). Its parent folder must be the same, and one of them must own both. The installer refuses any other
+folder, whether a group or a single account could change it, and a folder whose permissions it cannot read. A silent
+install then ends with exit code 27 before anything is copied, and its failure log names the account and the right it
+holds.
 
 The uninstaller takes `/S` the same way, as the `QuietUninstallString` the installer registers, and keeps each
 person's data. For an all-users install that is `"C:\Program Files\Etiuda\Uninstall Etiuda.exe" /allusers /S`,
