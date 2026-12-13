@@ -387,5 +387,13 @@ export function customerReleaseProfileVerdict({ root, tree, runsDir, summaries: 
       + ' (rule 4: a customer build needs a green release profile on its own tree).';
   }
 
+  /* Green only where the run compared the registry keys the product owns and found them unchanged; not compared is not green. */
+  if (latest.registry !== 'unchanged') {
+    return 'release profile for tree ' + tree + ' did not show the registry unchanged: '
+      + (typeof latest.registry === 'string' ? latest.registry : 'no registry comparison recorded')
+      + '. Run \'node tools/gate-run.mjs release\' on Windows, outside any stand-in, to compare it'
+      + ' (rule 4: a customer build needs a green release profile on its own tree).';
+  }
+
   return true;
 }

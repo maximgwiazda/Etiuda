@@ -248,12 +248,12 @@ export function standInRegistryReader(file) {
 }
 
 /* The real registry is read only on Windows, and never by a run whose real profile is a stand-in: that run is a test's. */
-export function registryReader(env) {
+export function registryReader(env, exec) {
   const e = env || process.env;
   if (e.ETIUDA_REGISTRY_STAND_IN) return standInRegistryReader(e.ETIUDA_REGISTRY_STAND_IN);
   if (e.ETIUDA_REAL_PROFILE_OVERRIDE) return { why: "the real profile is a stand-in, so the real registry is not read" };
   if (process.platform !== "win32") return { why: "this is not Windows" };
-  return regQueryReader();
+  return regQueryReader(exec);
 }
 
 export function takeRegistrySnapshot(read) {
@@ -2108,6 +2108,7 @@ async function main() {
     const view = appDataView();
     console.log(appDataViewLine(view, getRealProfileSnapshotFolders())); /* plant:view-said */
     registryRead = registryReader();
+    if (process.env.ETIUDA_REGISTRY_STAND_IN) console.log("gate-run: the registry read is a stand-in (ETIUDA_REGISTRY_STAND_IN), not this machine's");
     registryBefore = takeRegistrySnapshot(registryRead);
     if (registryBefore.ok) {
       console.log("gate-run: the registry keys this product owns in HKCU are read before the run (" + Object.keys(registryBefore.keys).length + " key(s)), and again after it");
@@ -2550,6 +2551,8 @@ async function main() {
         warns,
       },
       holds,
+      /* "unchanged" alone lets tools/sellable.mjs read the profile green. */
+      registry: registryVerdict || "not compared: it was not read",
       inherits: inherits || "",
       start: runStart,
       end: runEnd,
@@ -2562,13 +2565,20 @@ async function main() {
 
   if (isHeavy) releaseLock();
 
-  const allHygiene = warns.every(w => !w.cause || !w.cause.startsWith("the real profile changed"));
+  /* A warn of the real profile or the registry, changed while the installed app ran, is no hygiene leg's: said and counted apart. */
+  const floorWarn = w => /^the real (profile|registry) changed/.test(String(w.cause || ""));
+  const hygieneWarns = warns.filter(w => !floorWarn(w)).length, floorWarns = warns.length - hygieneWarns;
+  const warnsSaid = [hygieneWarns ? hygieneWarns + " HYGIENE warn(s)" : "", floorWarns ? floorWarns + " unattributed real profile or registry warn(s)" : ""]
+    .filter(Boolean).join(", ");
+  /* A run that compared nothing of the registry is never "all green". */
+  const greenSaid = registryVerdict === undefined || registryVerdict === "unchanged" ? ", all green" : ", gates green";
+  const registrySaid = registryVerdict === undefined ? "" : "; registry " + registryVerdict.replace(/:.*$/, "");
   /* The local area's summary names every red (gate, exit) and the stop if one fired (THE LOCAL AREA GOES ON PAST A RED). */
   const holdReds = redsList.filter(r => r.class !== "warn");
   const pastSaid = !pastRed ? "" : (stop ? ", STOPPED after " + stop.gate + ": " + stop.why : ", ran to its end")
     + (holdReds.length ? "; " + holdReds.length + " red(s), the exit the first's: "
         + holdReds.map(r => r.gate + " (exit " + r.exit + (r.refused ? ", REFUSED by the " + r.refused : "") + ")").join(", ")
-      : warns.length ? "; " + warns.length + " warn(s), nothing held" : stop ? "" : ", all green");
+      : warns.length ? "; " + warnsSaid + ", nothing held" : stop ? "" : greenSaid);
   console.log("\ngate-run: " + written + " of " + steps.length + " gate(s) run from "
               + asked.length + " npm script(s), " + written + " line(s) in " + RUNS
               + ", tree " + before.hash + ", git tree " + tree
@@ -2579,12 +2589,13 @@ async function main() {
                  : worst === NO_VERDICT ? ", stopped at a gate exiting " + worst + ", its own NO VERDICT: it"
                    + " refused, did not finish, or left a leg not run"
                  : worst ? ", stopped at a gate exiting " + worst
-                 : warns.length ? ", " + warns.length + (allHygiene ? " HYGIENE warn(s)" : " warn(s)") + ", nothing held" : ", all green")
+                 : warns.length ? ", " + warnsSaid + ", nothing held" : greenSaid)
+              + registrySaid
               + (flakesList.length ? "; " + flakesList.map(f => "FLAKE " + f.gate + " (exit " + f.exit + ", green at its one rerun)").join(", ")
                 + ", named and not counted" : ""));
 
   for (const w of warns) {
-    if (w.cause && w.cause.startsWith("the real profile changed")) {
+    if (floorWarn(w)) {
       console.log("WARN " + w.gate + ": " + w.cause);
     } else {
       console.log("WARN " + w.gate + " (exit " + w.exit + "): a HYGIENE leg, red in the " + gateLabel + " profile; it holds nothing and is fixed at the next merge");

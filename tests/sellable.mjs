@@ -41,7 +41,7 @@ import { customerVersion, versionProblems, placeholders, licencePages, licencePr
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 58;
+const EXPECTED = 59;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -425,6 +425,7 @@ try {
         },
         reds: { holds: [], warns: [] },
         holds: false,
+        registry: 'unchanged',
         inherits: '',
         start: new Date().toISOString(),
         end: new Date().toISOString(),
@@ -493,6 +494,7 @@ try {
       reds: opts.reds || { holds: [], warns: [] },
       holds: opts.holds != null ? opts.holds : ((opts.reds && opts.reds.holds && opts.reds.holds.length > 0) || false),
       inherits: opts.inherits || '',
+      registry: 'registry' in opts ? opts.registry : 'unchanged',
       start: new Date().toISOString(),
       end: new Date().toISOString(),
       time: opts.time || new Date().toISOString(),
@@ -556,6 +558,20 @@ try {
   const r6 = release(l6, [], 'C:/nowhere/etiuda.pfx');
   check(!stopped2(r6) && past2(r6),
     '7f lifting plant:customer-release-profile turns leg 1 red: customer build with no summary passes gate 2, exit ' + r6.status);
+  /* 7g: a release profile whose registry comparison was not made, or found a change, or was never recorded, is not green. */
+  {
+    const tree7g = '89abcdef0123456789abcdef0123456789abcdef';
+    const one = registry => {
+      const s = { kind: 'profile-summary', profile: 'release', gitTree: tree7g, gates: { profile: ['unit'], ran: ['unit'] }, reds: { holds: [], warns: [] },
+        holds: false, inherits: '', time: new Date().toISOString() };
+      if (registry !== undefined) s.registry = registry;
+      return customerReleaseProfileVerdict({ tree: tree7g, summaries: [s] });
+    };
+    const v = ['unchanged', 'not compared: this is not Windows', 'changed', undefined].map(one);
+    check(v[0] === true && [1, 2, 3].every(i => typeof v[i] === 'string' && /registry/.test(v[i])),
+      '7g a release profile is green only where the registry was compared and unchanged: not compared, changed and unrecorded are each refused: '
+      + JSON.stringify(v.map(x => x === true ? true : String(x).slice(0, 90))));
+  }
   /* ---- 9. the test service build is never released ------------------------------------------------------------------ */
   /* A lab file the desk's reader takes, so with the refusal lifted the config packs it and the release goes on (9b). */
   fs.writeFileSync(path.join(TMP, 'any-lab.json'), JSON.stringify({ service: 'https://etiuda.dev/licence-staging/v1/', clientIds: { microsoft: '11111111-2222-3333-4444-555555555555' } }));
