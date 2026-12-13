@@ -11678,7 +11678,11 @@ function signinTick() {
   const c = signinClockNow();
   if (c.desk > 0 && (!signinClockKept || c.desk - signinClockKept >= SIGNIN_CLOCK_KEEP_MS)) signinSave(); /* plant:clock-keep */
   const online = signinOnlineNow();
+  /* The network back after the system reported none: a quiet renewal then (its five-minute gap and the wake's skip hold), so a desk with
+     no relay channel hears of Sign out everywhere at its reconnection, not at the next hourly timer. */
+  const back = online && signinOnline === false;
   if (online !== signinOnline) { signinOnline = online; tellSignin(); } /* plant:online-told */
+  if (back) signinResumeRenew(); /* plant:online-renews */
   signinStopArm(); /* plant:stop-tick */
 }
 /* THE STOP: a timer at the held certificate's end on the desk's clock, at most SIGNIN_STOP_MAX_MS ahead, armed again at each tick, each

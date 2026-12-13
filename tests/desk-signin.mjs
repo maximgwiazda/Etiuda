@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 408; /* 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 409; /* 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 247 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 248 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -737,10 +737,10 @@ CASES.renewProviderLost = async s => {
 
 /* ---- the renewal's wiring, evaluated with stand-ins for the shell around it --------------------------------------------- */
 const WIRE_DECLS = ["const SIGNIN_RENEW_MS =", "const SIGNIN_HOURLY_MS =", "function signinRenewDue(", "const SIGNIN_FIRST_MS =", "const SIGNIN_RESUME_GAP_MS =", "function signinResumeRenew(", "async function signinRenewNow(", "function armSigninRenew(", "function signinOutNow(",
-  "function signinOutSend(", "function signinOutAgain(", "function signinLeave(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOutWanted("];
+  "function signinOutSend(", "function signinOutAgain(", "function signinLeave(", "function signinTick(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOutWanted("];
 const WIRE_STANDS = ["harnessLaunch", "PLACED_ASIDE", "signinState", "signinOffered", "branchIdentity", "signinIo", "net", "signinRenewHeld",
   "signinSave", "tellSignin", "setTimeout", "pinnedLead", "signinTeamHere", "fs", "path", "catalogFolder", "SEAT_NAME", "signinView", "signoutAsk", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "unlinkOwn", "stand", "signinRevokedNext",
-  "storeTurn", "storeForget", "storeEndAgain", "storeLeaveNow", "app", "require", "Date", "relayHere"];
+  "storeTurn", "storeForget", "storeEndAgain", "storeLeaveNow", "app", "require", "Date", "relayHere", "signinClockNow", "signinOnlineNow", "signinStopArm", "SIGNIN_CLOCK_KEEP_MS"];
 /* The store's look after a renewal, its forgetting at a sign out, an owed store/end posted again and an owed leave tried again
    (tests/desk-store-shell.mjs holds them): counted, never run here. */
 const WIRE_DEFAULTS = { storeTurn: st => () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeForget: () => () => {},
@@ -748,6 +748,8 @@ const WIRE_DEFAULTS = { storeTurn: st => () => { st.storeTurns = (st.storeTurns 
   storeLeaveNow: st => () => { st.storeLeaves = (st.storeLeaves || 0) + 1; return Promise.resolve(true); },
   app: () => ({ isReady: () => false }), require: () => () => ({}), Date: () => Date,
   /* No relay team unless a leg names one (st.team): the desk with no live channel. */
+  /* The tick's clock and network (signinTick): no desk time kept, the network as the leg sets st.online, the stop armed for nothing. */
+  signinClockNow: () => () => ({ desk: 0 }), signinOnlineNow: st => () => st.online !== false, signinStopArm: () => () => {}, SIGNIN_CLOCK_KEEP_MS: () => 60 * 60 * 1000,
   relayHere: st => () => (st.team ? { team: st.team, rt: "0".repeat(32), url: "wss://relay.invalid", joining: false } : null) };
 function loadWire(st, swap) {
   let text = WIRE_DECLS.map(d => { try { return decl(MAIN, d); } catch { return ""; } }).filter(Boolean).join("\n");
@@ -755,10 +757,11 @@ function loadWire(st, swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
   }
-  const body = "let signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0, signinDailyAt = 0;\n"
+  const body = "let signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0, signinDailyAt = 0, signinOnline = null, signinClockKept = 0;\n"
     + "function signinFlush() { stand.flushes++; return true; }\n" + text
     + "\nreturn { signinRenewNow, armSigninRenew, SIGNIN_RENEW_MS, SIGNIN_FIRST_MS, SIGNIN_HOURLY_MS: typeof SIGNIN_HOURLY_MS === \"undefined\" ? 0 : SIGNIN_HOURLY_MS, SIGNIN_RESUME_GAP_MS: typeof SIGNIN_RESUME_GAP_MS === \"undefined\" ? 0 : SIGNIN_RESUME_GAP_MS,"
     + " signinResumeRenew: typeof signinResumeRenew === \"undefined\" ? undefined : signinResumeRenew,"
+    + " signinTick: typeof signinTick === \"undefined\" ? undefined : signinTick,"
     + " signinOutNow: typeof signinOutNow === \"undefined\" ? undefined : signinOutNow,"
     + " wrote: () => signinWrote, said: () => signinSaid };";
   return new Function(...WIRE_STANDS, body)(...WIRE_STANDS.map(n => n === "stand" ? st : n === "signinRevokedNext" && !st[n] ? S.signinRevokedNext
@@ -846,6 +849,32 @@ CASES.renewSleepWake = async (s, swap) => {
   };
   const a = await wake(false), b = await wake(true);
   return a.before === 1 && a.listeners === 1 && a.woke === 1 && b.before === 1 && b.woke === 1;
+};
+/* THE NETWORK BACK, AWAKE: a desk with no relay channel, offline when its person was signed out everywhere, renews at the reconnection
+   and stops then, not at the next hourly timer; a network that flaps within five minutes makes one renewal. */
+CASES.renewOnline = async (s, swap) => {
+  const out = ANSWER_CASES.find(x => x.case === "signin-everywhere");
+  if (!out) return false;
+  const world = act => {
+    const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
+      () => act() ? answer(out.body, out.status) : answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
+    st.store.held = heldOf();
+    return { st, w: loadWire(st, swap) };
+  };
+  let acted = false;
+  const a = world(() => acted);
+  if (typeof a.w.signinTick !== "function") return false;
+  a.w.signinTick();
+  a.st.online = false; a.w.signinTick(); await tick(5);
+  acted = true;
+  const offlineAsked = a.st.asked;
+  a.st.online = true; a.w.signinTick(); await tick(5);
+  const h = a.st.store.held;
+  const stopped = offlineAsked === 0 && a.st.asked === 1 && a.st.posted === 1 && !!h && h.cert === null && h.freed > 0 && h.freedWhy === "signed-out";
+  const b = world(() => false);
+  b.w.signinTick();
+  for (const on of [false, true, false, true, false, true]) { b.st.online = on; b.w.signinTick(); await tick(5); }
+  return stopped && b.st.asked === 1 && b.st.posted === 1 && !!b.st.store.held.cert;
 };
 /* A DESK ON A RELAY TEAM hears of it through the channel at once (relay-seats d34a), so its timer's hourly wakes ask nothing: one renewal
    at the start, the next a day later. */
@@ -4312,17 +4341,17 @@ function clockWire(s, st, swap) {
      desk's key is st.key where a leg sets it, null for no key yet. */
   const names = ["signinState", "branchIdentity", "Date", "performance", "path", "app", "fs", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinClockRead",
     "signinClockObserve", "signinClockText", "setInterval", "net", "tellSignin", "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console",
-    "signinClockStart", "setTimeout", "signinStopArm"];
+    "signinClockStart", "setTimeout", "signinStopArm", "signinResumeRenew"];
   const vals = [() => ({ held: st.held }), () => (st.key === null ? null : { key: st.key || DESK_KEY }), { now: () => st.wall }, { now: () => st.mono }, path, { getPath: () => "/ud" },
     { statSync: () => { if (st.file === null) throw new Error("ENOENT"); return { size: st.file.length }; }, readFileSync: () => st.file },
     "signin.json", s.SIGNIN_FILE_MAX, s.signinClockRead, s.signinClockObserve, s.signinClockText,
     (fn, ms) => { st.ticks.push({ fn, ms }); return { unref() { st.unrefs++; } }; }, { isOnline: () => st.online }, () => { st.tells++; },
     (f, t) => { st.file = t; st.writes++; }, s.signinFileMarkText, s.signinFileText, signWith(signKey), { error: () => {}, log: () => {} },
-    s.signinClockStart, (fn, ms) => { st.soons.push({ fn, ms }); return { unref() {} }; }, () => { st.arms++; }];
+    s.signinClockStart, (fn, ms) => { st.soons.push({ fn, ms }); return { unref() {} }; }, () => { st.arms++; }, () => { st.resumes++; }];
   return new Function(...names, "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\";\n" + text
     + "\nreturn { signinClockNow, signinTick, signinSave, SIGNIN_TICK_MS, SIGNIN_CLOCK_KEEP_MS };")(...vals);
 }
-const clockStand = over => Object.assign({ held: null, file: null, wall: NOW, mono: 1000, online: true, ticks: [], unrefs: 0, tells: 0, writes: 0, soons: [], arms: 0 }, over);
+const clockStand = over => Object.assign({ held: null, file: null, wall: NOW, mono: 1000, online: true, ticks: [], unrefs: 0, tells: 0, writes: 0, soons: [], arms: 0, resumes: 0 }, over);
 const clockRun = (st, ms) => { st.wall += ms; st.mono += ms; };
 /* The system clock five minutes slow, and ten, at a fresh sign-in: the desk works from the certificate's issue, and runs on. Today's
    calm lapse reads the certificate as lapsed (issued in the future) all the while. */
@@ -4434,7 +4463,8 @@ CASES.clockTick = (s, swap) => {
   st.online = true; tick();
   const bare = clockStand(), wb = clockWire(s, bare, swap);
   wb.signinClockNow(); bare.ticks[0].fn(); clockRun(bare, 2 * HOUR_MS); bare.ticks[0].fn();
-  return armed && first && quiet && hourly && off && st.tells === 2 && bare.writes === 0 && bare.file === null;
+  /* The network's return asks one quiet renewal (signinResumeRenew, ds7i), its going none. */
+  return armed && first && quiet && hourly && off && st.tells === 2 && st.resumes === 1 && bare.writes === 0 && bare.file === null;
 };
 /* The page keeps the five fields, typed and bounded. deskWorks is the one read of works outside signinRead and deskDoorState reads
    the remaining four: no other page module names works or stoppedAt, and the rest of signin.js names none of the five on a view. */
@@ -6337,6 +6367,7 @@ const LEGS = [
   ["ds7e", "renewDaily", "the renewal runs once at each start, soon after the window, then on an hourly wake by named constants, and never from a harness start"],
   ["ds7f", "renewHourly", "a desk with no relay channel renews hourly: Sign out everywhere made just after a check ends its seat at the next, within the hour, with the administrator's line"],
   ["ds7h", "renewSleepWake", "a laptop asleep ten hours makes one renewal at its wake, the system's resume and the hourly timer's late fire in either order, never one each or one per hour missed"],
+  ["ds7i", "renewOnline", "a desk with no relay channel, awake and offline when signed out everywhere, renews when its network comes back and stops then; a network flapping within five minutes makes one renewal"],
   ["ds7g", "renewTeamDaily", "a desk on a relay team does not also renew hourly: its hourly wakes ask nothing, one renewal at the start and the next a day later"],
   ["ds7f", "renewWire", "the wiring keeps and writes a renewed certificate and tells the page; a provider no longer offered is never asked"],
   ["ds8a", "pageNone", "the page draws no door where nothing is offered and nobody is signed in"],
@@ -7021,6 +7052,7 @@ if (!PLANTS_OFF) {
     "    for (let k = Math.max(1, Math.round((now - (signinDailyAt || now)) / SIGNIN_HOURLY_MS)); k > 0; k--) { signinDailyAt = now; signinRenewNow().catch(() => {}); }"], "renewSleepWake");
   await plantWire("dsp25f", [" woke = signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS; /* plant:tick-after-wake */", " woke = false;"], "renewSleepWake");
   await plantWire("dsp25g", ["  if (signinDailyAt && now >= signinDailyAt && now - signinDailyAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */\n", ""], "renewSleepWake");
+  await plantWire("dsp25h", ["  if (back) signinResumeRenew(); /* plant:online-renews */", "  void back;"], "renewOnline");
   await plantWire("dsp25d", ["  return !signinDailyAt || !(now >= signinDailyAt) || now - signinDailyAt >= SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2; /* plant:renew-teamed-daily */", "  return true;"], "renewTeamDaily");
   await plantWire("dsp26", ["if (!p || !me) return \"\"; /* plant:renew-offered */", "if (!me) return \"\";"], "renewWire");
   await plantWire("dsp29", ["const send = () => (signinState().out === key ? signoutAsk(signinIo({ loop: null }), key, Date.now) : Promise.resolve(false)); /* plant:signout-post */", "const send = () => Promise.resolve(false);"], "signoutPost");
