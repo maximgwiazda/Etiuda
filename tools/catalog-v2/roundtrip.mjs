@@ -128,8 +128,9 @@ function roundTrip(v1, opts) {
            diffs, declared: verdict.declared, unexpected: verdict.unexpected };
 }
 
-function scenarioRoundTripChecks(up = toV2, down = toV1) {
-  const one = { categories: { floor: "Floor" }, intents: { en: ["a lamp"], topic: ["Lamp"] },
+function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip) {
+  const one = { format: 1, kind: "playbook-catalog", categories: { floor: "Floor" },
+    intents: { en: ["a lamp"], topic: ["Lamp"], topicPl: ["Lamp"] },
     cards: [{ c: "floor", t: "Light", en: "{INTENT} {TOPIC}", pl: "{Z}{INTENT}", intents: [0] }] };
   const { catalog: two, problems: upProblems } = up(one, { id: "roundtrip-test" });
   const { catalog: back, problems: downProblems } = down(two);
@@ -139,6 +140,7 @@ function scenarioRoundTripChecks(up = toV2, down = toV1) {
   const { catalog: oldNom, problems: oldProblems } = down(nominate);
   const { catalog: newNom, problems: newProblems } = up(oldNom, { id: "roundtrip-test" });
   const row = newNom.tags.find(t => t.kind === "request");
+  const { unexpected, problems } = audit(one, { id: "roundtrip-test" });
   return [
     ["format 1 to 2 renames both tokens and writes the preposition", !upProblems.length
       && two.cards[0].body.en === "{SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE}"
@@ -149,6 +151,8 @@ function scenarioRoundTripChecks(up = toV2, down = toV1) {
     ["a nominative-only scenario writes the format 1 clause and comes back in both forms",
       !oldProblems.length && !newProblems.length && oldNom.intents.en?.[0] === "Lamp"
       && row?.clause?.en === "Lamp" && row?.topic?.en === "Lamp"],
+    ["the format 1 audit accepts the canonical preposition and the populated Polish clause",
+      !problems.length && !unexpected.length],
   ];
 }
 
