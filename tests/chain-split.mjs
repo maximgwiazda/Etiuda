@@ -44,6 +44,7 @@ export const HELPERS = {
   "tests/seat-shell.mjs":"the shared real-shell seating helper (a loopback sign-in lab service) required by tests/links.js, not a gate",
   "tests/storage-keys.js": "a report, as deadcode.js; its scanner is held by tests/text-scan-selftest.js",
   "tests/tour-walk.js": "the tour's walk tests/smoke.js requires and runs",
+  "tests/travel-faults.mjs": "a probe of two faults in catalogs travelling with the account, red while they stand; it joins the chain with their fix",
   "tests/update-install.js": "a machine-window gate, not in either chain",
   "tests/silent-update-desk.js": "a machine-window gate, not in either chain",
   "tests/eject-desk.js": "a machine-window gate, not in either chain",
