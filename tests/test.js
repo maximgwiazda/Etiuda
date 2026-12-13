@@ -3442,6 +3442,7 @@ function markLab(o) {
     sb.paintSigninButton = () => {}; sb.paintFirstSignin = () => {}; sb.signinTell = () => {};
     sb.signinShown = () => false; sb.paintSigninPanel = () => {}; sb.signinOpen = false;
     sb.signinCall = () => {}; sb.$ = () => null;
+    sb.signinLeftSay = () => {}; /* the left-team line is drawn outside what this lab asks */
   }
   require("vm").runInNewContext(mark + "\n" + slices.join("\n") + "\n", sb);
   const timersTo = t => {
