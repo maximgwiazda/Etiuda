@@ -877,9 +877,17 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const viaAsUser = [...new Set((String(nsh).match(/!insertmacro etiudaAsUser (\w+)/g) || []).map(s => s.split(" ").pop()))]
       .filter(n => !new RegExp("!insertmacro " + n + "\\b").test(nsh));
     const asUserLines = macroLines(nsh, viaAsUser);
+    /* Run as the person too: the hand-off's per-user uninstaller (etiudaHandoffRun, 16v), inserted only into the uninstaller's close
+       check, and run there only without administrator rights, at that account's own sign-in. */
+    const ho = code(macro(nsh, "etiudaHandoffRun")).join("\n");
+    const hoHeld = (String(nsh).match(/!insertmacro etiudaHandoffRun\b/g) || []).length === 1
+      && /\n[ \t]*!ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH\r?\n[ \t]*!insertmacro etiudaHandoffRun\r?\n/.test(macro(nsh, "customCheckAppRunning"))
+      && /\$\{AndIfNot\} \$\{UAC_IsAdmin\}\n(?:DeleteRegValue [^\n]*\n)?Exec `\$R0 \/currentuser \/S \/KEEP_APP_DATA`\n/.test(ho)
+      && (ho.match(new RegExp(EXEC.source, "g")) || []).length === 1;
+    const handoffLines = hoHeld ? macroLines(nsh, ["etiudaHandoffRun"]) : new Set();
     for (const { f, i, l } of liveLines({ "shell/installer.nsh": nsh }, "")) {
       if (!EXEC.test(l)) continue;
-      if (asUserLines.has(i)) continue;
+      if (asUserLines.has(i) || handoffLines.has(i)) continue;
       /* $INSTDIR's program, or the one this run has just staged beside it (the swap's etiudaStage). */
       if (/^nsExec::Exec(\s+\/TIMEOUT=\d+)? `"\$(SYSDIR\\[\w.]+\.exe|INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}|etiudaStage\\\$\{APP_EXECUTABLE_FILENAME\})"/.test(l)) continue;
       stray.push(f + ":" + i + " " + l.slice(0, 70));
@@ -945,6 +953,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14a control: a program run from a template line the inventory does not know reads red");
   ok(execStray(T, NSH.replace("    !insertmacro etiudaAsUser etiudaAskCloseRun\n", "    !insertmacro etiudaAskCloseRun\n")).length === 1,
     "14a control: the close request's run (a program HKCU names) inserted straight into the elevated instance reads red");
+  ok(execStray(T, NSH.replace("    ${AndIfNot} ${UAC_IsAdmin}\n      DeleteRegValue HKCU", "      DeleteRegValue HKCU")).length === 1,
+    "14a control: the hand-off's per-user uninstaller run with administrator rights as well reads red");
 
   /* 14b: RMDir /r, which follows a junction, is used only over the installer's own $PLUGINSDIR. */
   const rmdirStray = (tpl, nsh) => liveLines(tpl, nsh).concat(liveLines({ "shell/installer.nsh": nsh }, ""))
@@ -957,7 +967,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14b control: main's RMDir /r $INSTDIR put back reads red");
   ok(rmdirStray(T, NSH.replace(/!define ETIUDA_REMOVE_TREE\b/g, "!define ETIUDA_REMOVE_TREE_GONE")).length === 3,
     "14b control: the walk's define gone, the template's three RMDir /r of $APPDATA compile again and read red");
-  ok(rmdirStray(T, NSH.replace(/Push "\$APPDATA\\\$\{APP_FILENAME\}"\r?\n\s*Call un\.etiudaRemoveTree/, "RMDir /r \"$APPDATA\\${APP_FILENAME}\"")).length === 1,
+  /* WAS: the data step's Call un.etiudaRemoveTree. NOW: un.ClearDataFolder, which keeps the catalog files (installer-mends im15). */
+  ok(rmdirStray(T, NSH.replace(/Push "\$APPDATA\\\$\{APP_FILENAME\}"\r?\n\s*Call un\.ClearDataFolder/, "RMDir /r \"$APPDATA\\${APP_FILENAME}\"")).length === 1,
     "14b control: main's RMDir /r of the roaming folder put back in the data step reads red");
 
   /* 14c: the walk reads each entry's attributes before entering it, removes a link as itself, and is what removes. */
@@ -974,7 +985,11 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       && linkArm.includes("RMDir $R0") && linkArm.includes("Delete $R0") && linkArm.includes("Goto etiudaTreeDone") && !linkArm.some(l => /\/r\b|FindFirst/.test(l))
       && recurse.length === 1 && recurse[0] === "Call ${ETIUDA_REMOVE_TREE}" && b.slice(find).includes("RMDir $R0")
       && /Push \$INSTDIR\r?\n\s*Call un\.etiudaRemoveTree/.test(callers)
-      && (callers.match(/Push "\$APPDATA\\\$\{APP_\w+\}"\r?\n\s*Call un\.etiudaRemoveTree/g) || []).length === 3
+      /* WAS: the three data folders handed to the walk whole. NOW: to un.ClearDataFolder, whose every removal is the walk. */
+      && (callers.match(/Push "\$APPDATA\\\$\{APP_\w+\}"\r?\n\s*Call un\.ClearDataFolder/g) || []).length === 3
+      && (() => { const d = code((/Function un\.ClearDataFolder\r?\n([\s\S]*?)FunctionEnd/.exec(nsh) || [])[1] || "");
+        return d.filter(l => /^Call\b/.test(l)).length === 2 && d.filter(l => /^Call\b/.test(l)).every(l => l === "Call un.etiudaRemoveTree")
+          && !d.some(l => /\/r\b|^Delete\b/.test(l)); })()
       && /!define ETIUDA_REMOVE_TREE "un\.etiudaRemoveTree"/.test(nsh);
   };
   ok(walkHolds(NSH), "14c the walk refuses a drive root, reads an entry's attributes before anything else, removes a junction or"
@@ -1078,7 +1093,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   const patchTool = require(path.join(ROOT, "tools", "patch-nsis.cjs"));
   const lab = fs.mkdtempSync(path.join(osx.tmpdir(), "etiuda-nsis-swap-"));
   const to = path.dirname(patchTool.getPaths(lab).multiUserUi);
-  let S = "", X = "", I = "", T = "", A = "", status = {};
+  let S = "", X = "", I = "", T = "", A = "", U = "", status = {};
   try {
     fs.cpSync(path.dirname(patchTool.getPaths(ROOT).multiUserUi), to, { recursive: true });
     status = patchTool.applyNsisPatches(lab);
@@ -1087,6 +1102,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     X = fs.readFileSync(path.join(to, "include", "extractAppPackage.nsh"), "utf8").replace(/\r\n/g, "\n");
     I = fs.readFileSync(path.join(to, "include", "installer.nsh"), "utf8").replace(/\r\n/g, "\n");
     T = fs.readFileSync(path.join(to, "installer.nsi"), "utf8").replace(/\r\n/g, "\n");
+    U = fs.readFileSync(path.join(to, "uninstaller.nsh"), "utf8").replace(/\r\n/g, "\n");
   } catch (e) { status = { error: e.message }; }
   fs.rmSync(lab, { recursive: true, force: true });
   const NSH = fs.readFileSync(path.join(ROOT, "shell", "installer.nsh"), "utf8").replace(/\r\n/g, "\n");
@@ -1227,7 +1243,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   /* 16f. Where the swap's macros live: the installer compile alone, and after Studio's five hooks, so its cut of this file (src/engine.mjs
      installerHooksFrom) neither carries them nor stops at a macro it does not know. */
   const placed = nsh => {
-    const un = at(nsh, "\n!macro customUnInstall\n"), block = at(nsh, "\n!ifndef BUILD_UNINSTALLER\n!define ETIUDA_STAGE_SUFFIX");
+    /* WAS: the block opened on ETIUDA_STAGE_SUFFIX. NOW: the stage's and the list's names are the uninstaller's too (installer-mends im16). */
+    const un = at(nsh, "\n!macro customUnInstall\n"), block = at(nsh, "\n!ifndef BUILD_UNINSTALLER\nVar etiudaWalkRoot");
     const last = at(nsh, "\n!macro etiudaDropAside\n"), end = last < 0 ? -1 : nsh.indexOf("\n!endif\n", last);
     const fn = at(nsh, "\nFunction etiudaDropOldFiles\n");
     return un > -1 && block > un && end > block && (fn < 0 || (fn > block && fn < end)) && ["etiudaTrimSlashes", "etiudaFailBox", "etiudaStageAbort", "etiudaStageBegin", "etiudaStageEnd",
@@ -1235,7 +1252,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       .every(n => { const i = at(nsh, "\n!macro " + n + "\n") > -1 ? at(nsh, "\n!macro " + n + "\n") : at(nsh, "\n!macro " + n + " "); return i > block && i < end; });
   };
   ok(placed(NSH), "16f the swap's macros are defined for the installer compile alone, after customUnInstall, the last of Studio's five hooks");
-  ok(!placed(NSH.replace("\n!ifndef BUILD_UNINSTALLER\n!define ETIUDA_STAGE_SUFFIX", "\n!define ETIUDA_STAGE_SUFFIX")),
+  ok(!placed(NSH.replace("\n!ifndef BUILD_UNINSTALLER\nVar etiudaWalkRoot", "\nVar etiudaWalkRoot")),
     "16f control: the block compiled into the uninstaller too reads red");
 
   /* 16g. The gate looks where the installer writes, and IT is told what an upgrade now does. */
@@ -1560,13 +1577,20 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      reads red until the reader learns it. w.expand names the macros whose own lines are read in place (from w.nsh); etiudaAsUser's
      RUN is read as the person where w.inner and w.outer (the unelevated instance reached), and every program run is recorded with
      whether it ran as the person. etiudaRemoveTree removes the folder (this reader holds no links; 16q's replay does). Like the
-     walk's replay it cannot show NSIS's string handling, Windows' locks or attributes; the spare-machine check covers those. */
+     walk's replay it cannot show NSIS's string handling, Windows' locks or attributes; the spare-machine check covers those.
+     For 16v it also reads w.defs for ${NAME}, a registry in memory (w.registry, "ROOT\\key" to its values), the run's
+     parameters (w.params) for ${GetParameters} and ${GetOptions}, the error flag, Exec, recorded with exec: true, and a Call
+     w.calls answers over the stack. */
   const runLL = (text, w) => {
     const fsys = { dirs: new Set(w.dirs || []), files: new Set(w.files || []) };
     const V = Object.assign({}, w.V), locks = Object.assign({}, w.locks || {}), out = { exec: [], runs: [], drops: [], level: null, quit: false, V, fsys };
+    const reg = w.registry || {}, defs = w.defs || {};
+    let errors = false;
+    const keyOf = (root, k) => root + "\\" + val(k);
     const lines = code(text).split("\n").map(l => l.trim()).filter(Boolean);
     const val = s => String(s).replace(/^"([\s\S]*)"$|^`([\s\S]*)`$/, (m, a, b) => (a !== undefined ? a : b))
       .replace(/\$\{APP_EXECUTABLE_FILENAME\}/g, "Etiuda.exe").replace(/\$\{APP_FILENAME\}/g, "Etiuda").replace(/\$\{INSTALL_REGISTRY_KEY\}/g, "KEY")
+      .replace(/\$\{(\w+)\}/g, (m, d) => (d in defs ? defs[d] : m))
       .replace(/\$(INSTDIR|appExe|installMode|etiuda[A-Za-z]+|R[0-9]|[0-9])/g, m => { if (!(m in V)) throw new Error("undeclared " + m); return V[m]; });
     const norm = p => p.replace(/\\{2,}/g, "\\").replace(/\\+$/, "");
     const has = p => fsys.files.has(norm(p)) || fsys.dirs.has(norm(p));
@@ -1584,6 +1608,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       if (c[0] === "${Silent}") return !!w.silent;
       if (c[0] === "${UAC_IsInnerInstance}") return !!w.inner;
       if (c[0] === "${UAC_IsAdmin}") return !!w.admin;
+      if (c[0] === "${Errors}") return errors;
       if (c[1] === "==" || c[1] === "!=") return (val(c[0]).toLowerCase() === val(c[2]).toLowerCase()) === (c[1] === "==");
       throw new Error("the reader does not know the test " + c.join(" "));
     };
@@ -1601,6 +1626,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       if (op === "${Else}" || op === "!else") { const f = frames[frames.length - 1]; f.v = f.on && !f.v; continue; }
       if (op === "${EndIf}" || op === "!endif") { frames.pop(); continue; }
       if (op === "!ifmacrodef") { frames.push({ v: t.slice(1).filter(x => x !== "&").every(x => (w.macros || []).includes(x)), on }); continue; }
+      if (op === "!ifdef") { frames.push({ v: t.slice(1).filter(x => x !== "&").every(x => (w.defines || []).includes(x)), on }); continue; }
       if (!on) continue;
       if (op === "!insertmacro" && (w.expand || []).includes(t[1])) {
         if (!(w.macros || []).includes(t[1])) throw new Error("no macro " + t[1]);
@@ -1616,6 +1642,18 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       else if (op === "Pop") V[t[1]] = stack.pop();
       else if (op === "StrCpy" && t.length === 3) V[t[1]] = val(t[2]);
       else if (op === "ReadRegStr" && val(t[3]) === "KEY" && t[4] === "InstallLocation") V[t[1]] = (w.reg || {})[t[2]] || "";
+      else if (op === "ReadRegStr") { const v = (reg[keyOf(t[2], t[3])] || {})[val(t[4])]; errors = v === undefined; V[t[1]] = v === undefined ? "" : v; }
+      else if (op === "WriteRegStr" || op === "WriteRegDWORD") { const k = keyOf(t[1], t[2]); reg[k] = Object.assign(reg[k] || {}, { [val(t[3])]: val(t[4]) }); }
+      else if (op === "DeleteRegValue") { const k = keyOf(t[1], t[2]); if (reg[k]) delete reg[k][val(t[3])]; }
+      else if (op === "DeleteRegKey") { const k = keyOf(t[1], t[2]); Object.keys(reg).filter(q => q === k || q.startsWith(k + "\\")).forEach(q => delete reg[q]); }
+      else if (op === "${GetParameters}") V[t[1]] = w.params || "";
+      else if (op === "${GetOptions}") {
+        const o = val(t[2]).toLowerCase(), hit = val(t[1]).split(/\s+/).find(x => o.endsWith("=") ? x.toLowerCase().startsWith(o) : x.toLowerCase() === o);
+        errors = hit === undefined; V[t[3]] = hit === undefined ? "" : hit.slice(o.length);
+      }
+      else if (op === "Call" && w.calls && w.calls[t[1]]) w.calls[t[1]](stack);
+      else if (op === "ClearErrors") errors = false;
+      else if (op === "Exec") { const c = val(t[t.length - 1]); out.runs.push({ cmd: c, asUser: asUser > 0, exec: true }); }
       else if (op === "!insertmacro" && t[1] === "etiudaTrimSlashes") V[t[2]] = V[t[2]].replace(/[\\/]+$/, "");
       else if (op === "!insertmacro" && t[1] === "etiudaRenameRetry") {
         let moved = false;
@@ -1697,7 +1735,10 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      program in the elevated instance, board 995's class. Now the inner instance of an all-users install asks as the person, from
      the unelevated instance (etiudaAsUser): $INSTDIR's program, else the one that person's HKCU names, read there, else the
      staged one; unreached, nothing is asked. Any other run asks $INSTDIR's program, else the staged one, never HKCU's. Studio's
-     cut and the uninstaller ask $INSTDIR's alone. */
+     cut and the uninstaller ask $INSTDIR's alone.
+     WAS: an installer started elevated, and the uninstaller with administrator rights, asked through $INSTDIR's program, which a
+     standard account could have replaced in a folder it may change (the hosted leg elevated-writable). NOW: either starts no
+     program, and the taskkill after it closes the copy by its process; Studio's cut, which lacks the desk's define, is unchanged. */
   const closeSeg = nsh => {
     const m = code(macro(nsh, "customCheckAppRunning"));
     const own = at(m, "/FI \"USERNAME eq %USERNAME%\" /FI \"IMAGENAME eq");
@@ -1710,6 +1751,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const seg = closeSeg(nsh);
     if (!seg) return false;
     const desk = ["etiudaAskClose", "_UAC_IsInnerInstance", "etiudaStageBegin", "etiudaAsUser"], expand = ["etiudaAskClose"];
+    const deskDefs = ["ETIUDA_ASIDE_SUFFIX", "UAC_IsAdmin"];
     const V = { $INSTDIR: "N", $R4: "", $R8: "", $R9: "msg", $etiudaStage: "N.setup-staging", $0: "" };
     const studioV = { $INSTDIR: "N", $R4: "", $R8: "", $R9: "msg", $0: "" };
     const stage = withApp("N.setup-staging");
@@ -1730,16 +1772,29 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
         emptyKey: asked(run({ V, macros: desk, inner: true, outer: true, reg: {} }, { files: ["\\Etiuda.exe"] })),
         studio: asked(run({ V: studioV, macros: [] }, withApp("N"))),
         studioMoved: asked(run({ V: studioV, macros: [], reg: { HKCU: "U" } }, withApp("U"))),
+        elevated: asked(run({ V, macros: desk, defines: deskDefs, admin: true }, join(withApp("N"), stage))),
+        elevatedMoved: asked(run({ V, macros: desk, defines: deskDefs, admin: true, reg: { HKCU: "U" } }, join(withApp("U"), stage))),
+        innerAdmin: asked(run({ V, macros: desk, defines: deskDefs, admin: true, inner: true, outer: true, reg: { HKCU: "U" } }, join(withApp("N"), withApp("U"), stage))),
+        uninstaller: asked(run({ V: studioV, macros: ["_UAC_IsAdmin"], defines: deskDefs }, withApp("N"))),
+        uninstallerAdmin: asked(run({ V: studioV, macros: ["_UAC_IsAdmin"], defines: deskDefs, admin: true }, withApp("N"))),
+        studioAdmin: asked(run({ V: studioV, macros: ["_UAC_IsAdmin"], defines: ["UAC_IsAdmin"], admin: true }, withApp("N"))),
       };
     } catch (e) { return false; }
     return kept && r.inPlace === "N\\Etiuda.exe" && r.moved === "N.setup-staging\\Etiuda.exe"
       && r.toAllUsers === "U\\Etiuda.exe (as the person)" && r.innerInPlace === "N\\Etiuda.exe (as the person)"
       && r.innerStale === "N.setup-staging\\Etiuda.exe (as the person)" && r.unreached === "" && r.emptyKey === ""
-      && r.studio === "N\\Etiuda.exe" && r.studioMoved === "";
+      && r.studio === "N\\Etiuda.exe" && r.studioMoved === ""
+      && r.elevated === "" && r.elevatedMoved === "" && r.innerAdmin === "N\\Etiuda.exe (as the person)"
+      && r.uninstaller === "N\\Etiuda.exe" && r.uninstallerAdmin === "" && r.studioAdmin === "N\\Etiuda.exe";
   };
   ok(closesThrough(NSH), "16n --update-close goes, in the inner instance of an all-users install, from the unelevated one as the person"
     + " ($INSTDIR's program, else the one that person's HKCU names, else the staged one; nothing where it cannot be reached); in any other"
-    + " run through $INSTDIR's program, else the staged one, never HKCU's; Studio's cut and the uninstaller through $INSTDIR's alone");
+    + " run through $INSTDIR's program, else the staged one, never HKCU's; Studio's cut and the uninstaller through $INSTDIR's alone;"
+    + " an installer started elevated, and the desk's uninstaller with administrator rights, through none");
+  ok(!closesThrough(NSH.replace("  ${Else}\n    ${IfNot} ${UAC_IsAdmin}\n      ${If} $R4 == \"instdir\"", "  ${Else}\n    ${IfNot} 1 = 0\n      ${If} $R4 == \"instdir\"")),
+    "16n control: an installer started elevated asking through $INSTDIR's program again, as the hosted leg elevated-writable found, reads red");
+  ok(!closesThrough(NSH.replace("            ${If} ${UAC_IsAdmin}\n              StrCpy $R4 \"\"\n", "            ${If} 1 = 0\n              StrCpy $R4 \"\"\n")),
+    "16n control: the uninstaller with administrator rights asking through $INSTDIR's program again reads red");
   ok(!closesThrough(NSH.replace("    !insertmacro etiudaAsUser etiudaAskCloseRun\n", "    !insertmacro etiudaAskCloseRun\n")),
     "16n control: the HKCU program run in the elevated instance, as f4cc93fb did (board 995's class), reads red");
   ok(!closesThrough(NSH.replace("        !ifmacrodef etiudaAskClose & _UAC_IsInnerInstance\n          !insertmacro etiudaAskClose\n        !else\n", "        !insertmacro etiudaAskClose\n        !ifmacrodef etiudaAskClose_none\n")),
@@ -2049,6 +2104,111 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     + " refuses every later one); etiudaDropOldFiles compiles from customHeader: " + JSON.stringify(pf));
   ok(pluginAtFileLevel([["shell/installer.nsh", NSH.replace("!macro etiudaDropOldFilesFunction\n", "!macro etiudaDropOldFilesFunction\n!macroend\n")]]).length > 0,
     "16u control: the walk's function back at file level, as at 67c264e6, reads red");
+
+  /* 16v. Another account's per-user copy meets the all-users install at its next sign-in: the install leaves an Active Setup
+     component under HKLM (etiudaHandoffSet), which Windows runs once per account and build, as that account, before its desktop
+     starts. Its command is this build's uninstaller with /S and the hand-off switch: un.onInit calls un.checkAppRunning when silent,
+     before initMultiUser could ask to elevate, and customCheckAppRunning's first act there runs that account's own per-user
+     uninstaller (HKCU's entry, /currentuser /S /KEEP_APP_DATA) and quits 0. The all-users uninstall removes the component.
+     Played here: the install, the sign-in as Windows reads the component, and the uninstall, over a registry in memory. */
+  const handsOff = (nsh, un) => {
+    const defOf = n => (new RegExp("\\n!define " + n + " \"([^\"\\n]*)\"").exec("\n" + nsh) || [])[1];
+    const defs = { APP_ID: "app.id", PRODUCT_NAME: "Etiuda", UNINSTALL_FILENAME: "Uninstall Etiuda.exe", UNINSTALL_REGISTRY_KEY: "UNKEY", VERSION: "2.0.0",
+      ETIUDA_HANDOFF_VERSION: "2026,11213,10455,107" };
+    for (const n of ["ETIUDA_HANDOFF_KEY", "ETIUDA_HANDOFF_SWITCH"]) {
+      const d = defOf(n);
+      if (!d) return { ok: false, missing: n };
+      defs[n] = d.replace(/\$\{(\w+)\}/g, (m, x) => (x in defs ? defs[x] : m));
+    }
+    const stamped = /\n!define \/date ETIUDA_HANDOFF_VERSION "[^"\n]+"\n/.test(nsh);
+    const KEY = "HKLM\\" + defs.ETIUDA_HANDOFF_KEY, RUNONCE = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce";
+    const inst = code(macro(nsh, "customInstall"));
+    const set = /\n\s*!ifmacrodef etiudaHandoffSet\n\s*!insertmacro etiudaHandoffSet\n\s*!endif/.test("\n" + inst);
+    /* The uninstaller: silent with /S, and un.checkAppRunning called while silent before initMultiUser (electron-builder's own). */
+    const ui = (/\nFunction un\.onInit\n([\s\S]*?)\nFunctionEnd/.exec("\n" + un) || [])[1] || "";
+    const order = /\$\{GetOptions\} \$R0 "\/S" \$R1\n\s*\$\{IfNot\} \$\{Errors\}\n\s*SetSilent silent/.test(ui)
+      && /\$\{If\} \$\{Silent\}\n\s*call un\.checkAppRunning/.test(ui) && at(ui, "call un.checkAppRunning") < at(ui, "!insertmacro initMultiUser");
+    const check = code(macro(nsh, "customCheckAppRunning")).split("\n").map(l => l.trim()).filter(Boolean);
+    /* After the six registers are kept, before anything is read or run. */
+    const first = check.slice(0, 9).join("\n") === "Push $R5\nPush $R6\nPush $R7\nPush $R8\nPush $R9\nPush $R4\n"
+      + "!ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH\n!insertmacro etiudaHandoffRun\n!endif";
+    /* un.etiudaVersionNewer as installer-mends im17 holds it: "newer" where the per-user version is, by number part by part and a
+       release over its own prerelease; anything unreadable reads older. */
+    const parts = v => { const m = /^([0-9.]*)(-?)/.exec(String(v)); return { n: m[1].split(".").map(x => parseInt(x, 10) || 0), pre: m[2] === "-" }; };
+    const newer = (a, b) => {
+      const x = parts(a), y = parts(b);
+      for (let i = 0; i < Math.max(x.n.length, y.n.length); i++) { const p = x.n[i] || 0, q = y.n[i] || 0; if (p !== q) return p > q; }
+      return !x.pre && y.pre;
+    };
+    const calls = { "un.etiudaVersionNewer": st => { const b = st.pop(), a = st.pop(); st.push(newer(a, b) ? "newer" : ""); } };
+    const w = o => Object.assign({ nsh, defs, calls, expand: ["etiudaHandoffRun"], macros: ["etiudaHandoffSet", "etiudaHandoffRun"] }, o);
+    let r = {};
+    try {
+      const registry = {};
+      runLL(macro(nsh, "etiudaHandoffSet"), w({ V: { $installMode: "all", $INSTDIR: "P\\Etiuda" }, registry }));
+      const comp = registry[KEY] || {};
+      const perUserReg = {};
+      runLL(macro(nsh, "etiudaHandoffSet"), w({ V: { $installMode: "CurrentUser", $INSTDIR: "U\\Etiuda" }, registry: perUserReg }));
+      const stub = /^"([^"]+)" (.*)$/.exec(comp.StubPath || "") || [];
+      const args = String(stub[2] || "").split(/\s+/);
+      /* The sign-in: the command Windows runs, through customCheckAppRunning as the silent uninstaller reaches it. */
+      const signIn = (hkcu, params, admin) => {
+        const registry2 = JSON.parse(JSON.stringify(hkcu)), V = { $R0: "p", $R1: "q", $R2: "s", $R4: "", $R5: "", $R6: "", $R7: "", $R8: "", $R9: "" };
+        const o = runLL(macro(nsh, "customCheckAppRunning"), w({ V, admin, defines: ["BUILD_UNINSTALLER", "ETIUDA_HANDOFF_SWITCH"], params, registry: registry2 }));
+        return { o, registry2 };
+      };
+      const copy = version => Object.assign({ UninstallString: "\"U\\Etiuda\\Uninstall Etiuda.exe\" /currentuser" }, version === undefined ? {} : { DisplayVersion: version });
+      const theirs = { "HKCU\\UNKEY": copy("2.0.0"), [RUNONCE]: { "app.id.per-user-copy": "x" } };
+      const met = signIn(theirs, stub[2] || "");
+      /* Older, or with no version to read, it goes; newer, it stays, and so does its sign-in line. */
+      const older = signIn(Object.assign({}, theirs, { "HKCU\\UNKEY": copy("1.9.0") }), stub[2] || "");
+      const unread = signIn(Object.assign({}, theirs, { "HKCU\\UNKEY": copy(undefined) }), stub[2] || "");
+      const newerKept = signIn(Object.assign({}, theirs, { "HKCU\\UNKEY": copy("2.1.0") }), stub[2] || "");
+      const none = signIn({}, stub[2] || "");
+      /* Run with administrator rights, the program HKCU names is not run: HKCU is writable without them. */
+      const elevated = signIn(theirs, stub[2] || "", true);
+      /* Without the switch the hand-off is passed over, its registers as they were. */
+      const plain = runLL(macro(nsh, "etiudaHandoffRun"), w({ V: { $R0: "p", $R1: "q", $R2: "s" }, params: "/S /currentuser", registry: Object.assign({}, theirs) }));
+      /* The uninstall: the all-users one removes the component, a per-user one leaves it. */
+      const unBlock = /\n\s*!ifmacrodef etiudaHandoffClear\n\s*!insertmacro etiudaHandoffClear\n\s*!endif/.test("\n" + code(macro(nsh, "customUnInstall")))
+        ? macro(nsh, "etiudaHandoffClear") : "";
+      const afterAll = Object.assign({}, registry), afterUser = Object.assign({}, registry);
+      runLL(unBlock, w({ V: { $installMode: "all" }, registry: afterAll }));
+      runLL(unBlock, w({ V: { $installMode: "CurrentUser" }, registry: afterUser }));
+      r = {
+        written: comp[""] === "Etiuda" && comp.Version === defs.ETIUDA_HANDOFF_VERSION && String(comp.IsInstalled) === "1"
+          && stub[1] === "P\\Etiuda\\Uninstall Etiuda.exe" && args.includes("/S") && args.includes(defs.ETIUDA_HANDOFF_SWITCH + "=2.0.0"),
+        perUserNone: Object.keys(perUserReg).length === 0,
+        ran: met.o.quit && met.o.level === "0" && met.o.runs.length === 1 && met.o.runs[0].exec
+          && met.o.runs[0].cmd === "\"U\\Etiuda\\Uninstall Etiuda.exe\" /currentuser /currentuser /S /KEEP_APP_DATA"
+          && !("app.id.per-user-copy" in (met.registry2[RUNONCE] || {})),
+        noneRan: none.o.quit && none.o.level === "0" && none.o.runs.length === 0,
+        olderRan: older.o.runs.length === 1 && unread.o.runs.length === 1,
+        newerKept: newerKept.o.quit && newerKept.o.level === "0" && newerKept.o.runs.length === 0 && "app.id.per-user-copy" in (newerKept.registry2[RUNONCE] || {}),
+        notElevated: elevated.o.quit && elevated.o.runs.length === 0,
+        passed: !plain.quit && plain.runs.length === 0 && plain.V.$R0 === "p" && plain.V.$R1 === "q" && plain.V.$R2 === "s",
+        unAll: !afterAll[KEY], unUser: !!afterUser[KEY],
+      };
+    } catch (e) { return { ok: false, error: e.message }; }
+    return Object.assign({ ok: stamped && set && order && first && Object.values(r).every(Boolean) && Object.keys(r).length === 10, stamped, set, order, first }, r);
+  };
+  const ho = handsOff(NSH, U);
+  ok(ho.ok, "16v an all-users install leaves an Active Setup component, one version per build, whose command is its own uninstaller with"
+    + " /S and the hand-off switch; at another account's sign-in that runs, before anything could ask to elevate, the account's own"
+    + " per-user uninstaller silent and keeping data where that copy is not newer than the build, never with administrator rights,"
+    + " clears its own sign-in line, and quits 0;"
+    + " without the switch nothing happens;"
+    + " a per-user install writes none; the all-users uninstall removes it: " + JSON.stringify(ho));
+  ok(!handsOff(NSH.replace(/(StubPath" `"\$INSTDIR\\\$\{UNINSTALL_FILENAME\}") \/S /, "$1 "), U).ok,
+    "16v control: the component's command without /S, which reaches initMultiUser and asks to elevate at a sign-in, reads red");
+  ok(!handsOff(NSH.replace("Exec `$R0 /currentuser /S /KEEP_APP_DATA`", "Exec `$R0 /S /KEEP_APP_DATA`"), U).ok,
+    "16v control: the per-user uninstaller run without /currentuser, which beside the all-users copy takes the all-users branch, reads red");
+  ok(!handsOff(NSH.replace("    DeleteRegKey HKLM \"${ETIUDA_HANDOFF_KEY}\"\n", ""), U).ok,
+    "16v control: the all-users uninstall leaving the component behind reads red");
+  ok(!handsOff(NSH.replace("    ${AndIfNot} ${UAC_IsAdmin}\n      DeleteRegValue HKCU", "      DeleteRegValue HKCU"), U).ok,
+    "16v control: the program HKCU names run with administrator rights reads red");
+  ok(!handsOff(NSH.replace("    ${AndIf} $R2 != \"newer\"\n", ""), U).ok,
+    "16v control: a per-user copy newer than the build removed all the same, a person downgraded, reads red");
 
 }
 

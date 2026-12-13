@@ -468,6 +468,196 @@
   FunctionEnd
   !endif
 
+  # WHAT A RUN LEFT BESIDE THE INSTALL (the folder on the stack): a stopped run's stage, and the copies aside kept under a number
+  # (etiudaSwap). Each is read by its own list where that list has its count, else by the install's, which then stands in as an
+  # update reads a copy installed before the list; the folder's own list goes last. Uninstaller only, where the list is defined.
+  !ifdef BUILD_UNINSTALLER & ETIUDA_FILES
+  Function un.etiudaBesideClear
+    Exch $R0
+    Push $R1
+    Push $R7
+    Push $R8
+    Push $R9
+    StrCpy $R1 0
+    unBesideNext:
+      StrCmp $R1 0 0 unBesideNumbered
+        StrCpy $R7 "$R0${ETIUDA_STAGE_SUFFIX}"
+        Goto unBesideOne
+      unBesideNumbered:
+        StrCpy $R7 "$R0${ETIUDA_ASIDE_SUFFIX}.$R1"
+      unBesideOne:
+      IfFileExists "$R7\*.*" 0 unBesideOn
+        StrCpy $R8 "$R7\${ETIUDA_FILES}"
+        ReadINIStr $R9 $R8 "end" "count"
+        StrCmp $R9 "" 0 unBesideOwn
+          StrCpy $R8 "$R0\${ETIUDA_FILES}"
+          StrCpy $R9 "1"
+          Goto unBesideWalk
+        unBesideOwn:
+          StrCpy $R9 "0"
+        unBesideWalk:
+        Push ""
+        Call un.etiudaAsideClear
+        Delete "$R7\${ETIUDA_FILES}"
+        RMDir "$R7"
+      unBesideOn:
+      IntOp $R1 $R1 + 1
+      IntCmp $R1 9 unBesideNext unBesideNext
+    ClearErrors
+    Pop $R9
+    Pop $R8
+    Pop $R7
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+
+  # ONE FOLDER LEFT BESIDE THE INSTALL ($R7) loses only the program's files and the folders they empty: what its list ($R8) names, with
+  # $R9 "1" (the install's list standing in) resources and locales whole, and beside the program the uninstaller's icon and any .dll,
+  # .exe or .pak (etiudaListWalk's rule). The list is read to the end and left to the caller. No link is entered; plain jumps (im16).
+  Function un.etiudaAsideClear
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    StrCmp $R0 "" 0 unAsideList
+      System::Call 'kernel32::GetFileAttributesW(w R7) i .R3'
+      IntCmp $R3 -1 unAsideOut
+      IntOp $R3 $R3 & 0x410
+      IntCmp $R3 0x10 0 unAsideOut unAsideOut
+    unAsideList:
+    FindFirst $R1 $R2 "$R7$R0\*.*"
+    unAsideNext:
+      StrCmp $R2 "" unAsideDone
+      StrCmp $R2 "." unAsideSkip
+      StrCmp $R2 ".." unAsideSkip
+      StrCpy $R3 "$R7$R0\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R3) i .R3'
+      IntCmp $R3 -1 unAsideSkip
+      IntOp $R5 $R3 & 0x400
+      IntCmp $R5 0 0 unAsideSkip unAsideSkip
+      StrCpy $R4 "$R0\$R2" "" 1
+      StrCpy $R6 ""
+      StrCmp $R9 "1" 0 unAsideKind
+        StrCmp $R4 "resources" unAsideWide
+        StrCmp $R4 "locales" unAsideWide
+        StrCpy $R5 $R4 10
+        StrCmp $R5 "resources\" unAsideWide
+        StrCpy $R5 $R4 8
+        StrCmp $R5 "locales\" unAsideWide unAsideKind
+      unAsideWide:
+        StrCpy $R6 "wide"
+      unAsideKind:
+      IntOp $R5 $R3 & 0x10
+      IntCmp $R5 0 unAsideFile
+        ReadINIStr $R5 $R8 "dirs" $R4
+        StrCmp $R5 "" 0 unAsideInto
+        StrCmp $R6 "wide" unAsideInto unAsideSkip
+      unAsideInto:
+        Push "$R0\$R2"
+        Call un.etiudaAsideClear
+        RMDir "$R7$R0\$R2"
+        Goto unAsideSkip
+      unAsideFile:
+        ReadINIStr $R5 $R8 "files" $R4
+        StrCmp $R5 "" 0 unAsideOurs
+        StrCmp $R6 "wide" unAsideOurs
+        StrCmp $R0 "" 0 unAsideSkip
+        StrCmp $R2 "uninstallerIcon.ico" unAsideOurs
+        StrCpy $R5 $R2 "" -4
+        StrCmp $R5 ".dll" unAsideOurs
+        StrCmp $R5 ".exe" unAsideOurs
+        StrCmp $R5 ".pak" unAsideOurs unAsideSkip
+      unAsideOurs:
+        Delete "$R7$R0\$R2"
+      unAsideSkip:
+        FindNext $R1 $R2
+        Goto unAsideNext
+    unAsideDone:
+    FindClose $R1
+    unAsideOut:
+    ClearErrors
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+  !endif
+
+  # The hand-off's version test (etiudaHandoffRun): on the stack a per-user copy's version, then the build's; it leaves "newer"
+  # where the first is, by number part by part and a release over its own prerelease, else "". Unreadable reads older.
+  !ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH
+  Function un.etiudaVersionNewer
+    Exch $R1
+    Exch
+    Exch $R0
+    Push $R2
+    Push $R3
+    Push $R4
+    StrCpy $R4 ""
+  etiudaVerPart:
+    IntOp $R2 $R0 + 0
+    IntOp $R3 $R1 + 0
+    IntCmp $R2 $R3 0 etiudaVerDone etiudaVerNewer
+    Push $R0
+    Call un.etiudaVersionRest
+    Pop $R0
+    Push $R1
+    Call un.etiudaVersionRest
+    Pop $R1
+    StrCmp $R0 "" etiudaVerLastA
+    StrCmp $R0 "-" etiudaVerLastA etiudaVerPart
+  etiudaVerLastA:
+    StrCmp $R1 "" etiudaVerEnds
+    StrCmp $R1 "-" etiudaVerEnds etiudaVerPart
+  etiudaVerEnds:
+    StrCmp $R0 "" 0 etiudaVerDone
+    StrCmp $R1 "-" etiudaVerNewer etiudaVerDone
+  etiudaVerNewer:
+    StrCpy $R4 "newer"
+  etiudaVerDone:
+    StrCpy $R0 $R4
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Exch $R0
+    Exch
+    Pop $R1
+  FunctionEnd
+  # What follows a version's first number: the rest after its dot, "-" where a prerelease follows, else "".
+  Function un.etiudaVersionRest
+    Exch $R0
+    Push $R2
+    Push $R3
+  etiudaVerRestDigit:
+    StrCpy $R2 $R0 1
+    StrCmp $R2 "" etiudaVerRestEnd
+    IntOp $R3 $R2 + 0
+    StrCmp $R3 $R2 0 etiudaVerRestSep
+    StrCpy $R0 $R0 "" 1
+    Goto etiudaVerRestDigit
+  etiudaVerRestSep:
+    StrCmp $R2 "." 0 etiudaVerRestPre
+    StrCpy $R0 $R0 "" 1
+    Goto etiudaVerRestEnd
+  etiudaVerRestPre:
+    StrCmp $R2 "-" 0 etiudaVerRestNone
+    StrCpy $R0 "-"
+    Goto etiudaVerRestEnd
+  etiudaVerRestNone:
+    StrCpy $R0 ""
+  etiudaVerRestEnd:
+    Pop $R3
+    Pop $R2
+    Exch $R0
+  FunctionEnd
+  !endif
+
   # The swap's walks (etiudaDropOldFiles, etiudaListWalk) and the stage's judge (etiudaStageWhole), in the installer
   # only: here, after electron-builder's !addplugindir, because its System::Call compiled where this file is read breaks makensis 3.12's every later one.
   !ifndef BUILD_UNINSTALLER
@@ -522,6 +712,11 @@
   ${EndIf}
   !endif
 
+  # Another account's per-user copy is handed off at its next sign-in (etiudaHandoffSet). Studio's cut stops before the macro.
+  !ifmacrodef etiudaHandoffSet
+    !insertmacro etiudaHandoffSet
+  !endif
+
   # THE UPDATER'S CACHE, which nothing here will ever spend: installApplicationFiles copies the
   # whole setup.exe into LOCALAPPDATA for electron-updater, this product has no auto-update, and
   # electron-builder offers no switch to stop the copy. So it is taken back at install rather than
@@ -548,6 +743,10 @@
   Push $R8
   Push $R9
   Push $R4
+  # Run by another account's sign-in, the uninstaller hands off that account's per-user copy and quits here (etiudaHandoffRun).
+  !ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH
+  !insertmacro etiudaHandoffRun
+  !endif
   ${If} $LANGUAGE == 1045
     StrCpy $R6 "Program ${PRODUCT_NAME} jest uruchomiony; instalator zamknie go przed kontynuacją."
     StrCpy $R9 "Program ${PRODUCT_NAME} jest uruchomiony. Należy go zamknąć i wybrać Ponów."
@@ -596,11 +795,18 @@
         ${EndIf}
         # The desk's installer asks through etiudaAskClose (below): an install into another folder, or all-users over a
         # per-user copy, has no program in $INSTDIR yet, and no program a non-administrator can write runs elevated.
-        # Studio's cut of this hook and the uninstaller ask through $INSTDIR's program alone, as before, and so does a script
-        # that has not read UAC.nsh (tests/test.js 1152e preprocesses this hook alone).
+        # Studio's cut of this hook and the uninstaller ask through $INSTDIR's program alone, the desk's uninstaller only without
+        # administrator rights, and so does a script that has not read UAC.nsh (tests/test.js 1152e preprocesses this hook alone).
         !ifmacrodef etiudaAskClose & _UAC_IsInnerInstance
           !insertmacro etiudaAskClose
         !else
+          # With administrator rights the desk's uninstaller starts no program a non-administrator may have written: the close
+          # below reaches the copy by its process. Studio's cut stops before the define.
+          !ifdef ETIUDA_ASIDE_SUFFIX & UAC_IsAdmin
+            ${If} ${UAC_IsAdmin}
+              StrCpy $R4 ""
+            ${EndIf}
+          !endif
           ${If} $R4 == "instdir"
             nsExec::Exec /TIMEOUT=3000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --update-close`
             Pop $R8
@@ -645,6 +851,14 @@
 # deletes from it only its own files (etiudaDropOld). A plain uninstall removes the folder, as electron-builder's does,
 # without entering a link (un.etiudaRemoveTree).
 !macro customRemoveFiles
+  # What a run left beside the folder loses the program's files first, while the folder's own list can still be read
+  # (un.etiudaBesideClear); anything else there is a person's and stays. Studio's cut stops before the list's define.
+  !ifdef ETIUDA_FILES
+  ${IfNot} ${isUpdated}
+    Push $INSTDIR
+    Call un.etiudaBesideClear
+  ${EndIf}
+  !endif
   ${IfNot} ${isUpdated} ; plant:update-keeps-files
     SetOutPath $TEMP
     Push $INSTDIR
@@ -683,6 +897,11 @@
     Delete "$SMPROGRAMS\${SHORTCUT_NAME}.lnk" # plant:own-links-menu
     Delete "$DESKTOP\${SHORTCUT_NAME}.lnk" # plant:own-links-desktop
   ${EndIf}
+
+  # The all-users copy's hand-off to other accounts goes with it (etiudaHandoffClear). Studio's cut stops before the macro.
+  !ifmacrodef etiudaHandoffClear
+    !insertmacro etiudaHandoffClear
+  !endif
 
   !ifndef INSTALL_CHECKS_OWN_COPY
   ${IfNot} ${isKeepShortcuts}
@@ -836,16 +1055,16 @@
       SetShellVarContext current
     ${EndIf}
     !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
-      # Three folder names, licence included. Reset's keep list is the other one, on purpose.
+      # Three folder names, licence included, the catalog files kept (un.ClearDataFolder). Reset's keep list is the other one, on purpose.
       Push "$APPDATA\${APP_FILENAME}"
-      Call un.etiudaRemoveTree
+      Call un.ClearDataFolder
       !ifdef APP_PRODUCT_FILENAME
         Push "$APPDATA\${APP_PRODUCT_FILENAME}"
-        Call un.etiudaRemoveTree
+        Call un.ClearDataFolder
       !endif
       !ifdef APP_PACKAGE_NAME
         Push "$APPDATA\${APP_PACKAGE_NAME}"
-        Call un.etiudaRemoveTree
+        Call un.ClearDataFolder
       !endif
     !else
       Push "$APPDATA\${APP_FILENAME}"
@@ -871,18 +1090,25 @@
 # startable; only then is the app closed and the folder swapped by two renames, the older copy aside to
 # "<folder>.setup-previous" and back if the second rename will not go. A copy in that folder keeps its registration until
 # it is written over; the copy aside stays until the new one has started. Installer only, and after Studio's five hooks.
-# The copy set aside is also the uninstaller's to remove (customRemoveFiles), so its name is defined for both passes.
+# What a run leaves beside the folder, and the list it is read by, are also the uninstaller's (customRemoveFiles), so these three
+# names are defined for both passes.
 !define ETIUDA_ASIDE_SUFFIX ".setup-previous"
-!ifndef BUILD_UNINSTALLER
 !define ETIUDA_STAGE_SUFFIX ".setup-staging"
 # The install's own list (shell/install-files.cjs), written into the package by electron-builder.js once it is signed.
 !define ETIUDA_FILES "etiuda-files.ini"
+# The all-users install's hand-off to every other account (etiudaHandoffSet): its Active Setup component, the switch its command
+# carries, and its version, one per build, each number under 65536 and with no leading zero, as Active Setup compares them.
+!define ETIUDA_HANDOFF_KEY "Software\Microsoft\Active Setup\Installed Components\${APP_ID}.per-user-copy"
+!define ETIUDA_HANDOFF_SWITCH "/PER_USER_COPY"
+!define /date ETIUDA_HANDOFF_VERSION "%Y,1%m%d,1%H%M,1%S"
+!ifndef BUILD_UNINSTALLER
 Var etiudaWalkRoot
 Var etiudaWalkIni
 Var etiudaWalkWide
 Var etiudaWalkMode
 Var etiudaBase
 Var etiudaStage
+Var etiudaParentMade
 Var etiudaAside
 Var etiudaAsideMade
 Var etiudaRunOld
@@ -906,8 +1132,8 @@ Var etiudaWholeWhy
 # unelevated instance that started it, as the person whose copy is open (etiudaAsUser): $INSTDIR's program, else the
 # copy that person's HKCU names, read there, else the staged one; the copy that runs speaks its own single-instance
 # handshake, and the staged one, this build, leaves at once as a first instance (tests/silent-update-desk.js 1152n).
-# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 1618 follow. Any other run is the person's own or
-# an installer started elevated: $INSTDIR's program as before, else the staged one, never HKCU's.
+# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 1618 follow. A run started elevated starts no program
+# and leaves the close to that taskkill; the person's own run asks $INSTDIR's program, else the staged one, never HKCU's.
 !macro etiudaAskCloseRun
   ${If} $R4 == ""
     ReadRegStr $R9 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -939,14 +1165,16 @@ Var etiudaWholeWhy
     !insertmacro etiudaAsUser etiudaAskCloseRun
     Pop $R9
   ${Else}
-    ${If} $R4 == "instdir"
-      nsExec::Exec /TIMEOUT=3000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --update-close`
-      Pop $R8
-    ${Else}
-      ${If} $etiudaStage != ""
-      ${AndIf} ${FileExists} "$etiudaStage\${APP_EXECUTABLE_FILENAME}"
-        nsExec::Exec /TIMEOUT=3000 `"$etiudaStage\${APP_EXECUTABLE_FILENAME}" --update-close`
+    ${IfNot} ${UAC_IsAdmin}
+      ${If} $R4 == "instdir"
+        nsExec::Exec /TIMEOUT=3000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --update-close`
         Pop $R8
+      ${Else}
+        ${If} $etiudaStage != ""
+        ${AndIf} ${FileExists} "$etiudaStage\${APP_EXECUTABLE_FILENAME}"
+          nsExec::Exec /TIMEOUT=3000 `"$etiudaStage\${APP_EXECUTABLE_FILENAME}" --update-close`
+          Pop $R8
+        ${EndIf}
       ${EndIf}
     ${EndIf}
   ${EndIf}
@@ -1090,7 +1318,27 @@ Var etiudaWholeWhy
     SetErrorLevel 20 # plant:code-drive-root
     Quit
   ${EndIf}
+  # A SILENT ALL-USERS RUN NEVER INSTALLS WHERE ORDINARY USERS CAN CHANGE THE FOLDER OR ITS PARENT, or where that cannot be told: the
+  # folder page asks a person (shell/installer/allusers-folder.nsh), and a silent run, with nobody to ask, ends 27 before anything moves.
+  !ifndef ETIUDA_FOLDER_JUDGE
+    !error "etiudaStageBegin needs etiudaFolderJudge: tools/patch-nsis.cjs fix 5b did not insert etiudaFolderCheck before the folder page"
+  !endif
+  ${If} ${Silent}
+  ${AndIf} $installMode == "all"
+    Push $etiudaBase
+    Call etiudaFolderJudge
+    ${If} $etiudaFolderSaid != "0"
+      !insertmacro etiudaFailLog 27 "$etiudaBase can be changed by accounts that are not administrators, or its permissions could not be read ($etiudaFolderSaid $etiudaFolderWho$etiudaFolderNote)" "none"
+      DetailPrint `Not installing for all users into "$etiudaBase", which accounts that are not administrators can change.`
+      SetErrorLevel 27
+      Quit
+    ${EndIf}
+  ${EndIf}
   StrCpy $etiudaStage "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
+  # A parent this run made, or will make, given to Administrators with the stage once made (etiudaOwnAdmins below). .onInit's
+  # SetOutPath $INSTDIR makes it before any hook, so it is told by its creation time, never by whether it exists now.
+  ${GetParent} $etiudaBase $etiudaParentMade
+  !insertmacro etiudaMadeThisRun $etiudaParentMade
   # Out of the install folder before anything beside it moves: .onInit made it this process's working folder.
   SetOutPath $PLUGINSDIR
   # A swap cut short between its two renames left the older copy aside and no program in its place: it goes back first,
@@ -1187,8 +1435,57 @@ Var etiudaWholeWhy
     DetailPrint `Cannot write "$etiudaStage" yet; trying again.`
     Sleep 2000 # plant:stage-make-waits
   ${Loop}
+  # AN ALL-USERS INSTALL'S OWN FOLDERS BELONG TO ADMINISTRATORS: an account whose token is not split owns what it makes, and the next
+  # update's folder check refuses that owner (allusers-folder.nsh). The stage becomes the install folder; a folder that was there keeps its owner.
+  ${If} $installMode == "all"
+    !insertmacro etiudaOwnAdmins "$etiudaStage"
+    ${If} $etiudaParentMade != ""
+      !insertmacro etiudaOwnAdmins "$etiudaParentMade"
+    ${EndIf}
+  ${EndIf}
   Pop $0
   SetOutPath "$etiudaStage"
+!macroend
+# VAR, a folder, emptied where it was there before this process started, or its age cannot be read; kept where it is younger or absent.
+!macro etiudaMadeThisRun VAR
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  ${If} ${FileExists} "${VAR}\*.*"
+    System::Call 'kernel32::GetProcessTimes(p -1, *l .R0, *l .R1, *l .R1, *l .R1) i .R2'
+    System::Alloc 36
+    Pop $R1
+    System::Call 'kernel32::GetFileAttributesExW(w "${VAR}", i 0, p R1) i .R3'
+    ${If} $R2 <> 0
+    ${AndIf} $R3 <> 0
+      # WIN32_FILE_ATTRIBUTE_DATA: the attributes, then the creation time.
+      System::Call '*$R1(i, l .R3)'
+      System::Int64Op $R3 < $R0
+      Pop $R3
+    ${Else}
+      StrCpy $R3 1
+    ${EndIf}
+    System::Free $R1
+    ${If} $R3 <> 0
+      StrCpy ${VAR} ""
+    ${EndIf}
+  ${EndIf}
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+!macro etiudaOwnAdmins PATH
+  Push $R0
+  Push $R1
+  System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-5-32-544", *p .R0) i .R1'
+  ${If} $R1 <> 0
+    System::Call 'advapi32::SetNamedSecurityInfoW(w "${PATH}", i 1, i 1, p R0, p 0, p 0, p 0) i .R1'
+    System::Call 'kernel32::LocalFree(p R0)'
+  ${EndIf}
+  Pop $R1
+  Pop $R0
 !macroend
 
 # Nsis7z answers nothing, so the stage counts as whole only with the program, its uninstaller, and every file the package's
@@ -1532,7 +1829,15 @@ Function etiudaListWalk
     etiudaWalkFile:
       ReadINIStr $R5 $etiudaWalkIni "files" $R4
       StrCmp $R5 "" 0 etiudaWalkOurs
-      StrCmp $R6 "wide" etiudaWalkOurs etiudaWalkTheirs
+      StrCmp $R6 "wide" etiudaWalkOurs
+      # A copy installed before the list also counts as the program's a .dll, .exe or .pak beside the program, which an older
+      # build shipped and the newer list may not name; anything else there is the person's.
+      StrCmp $etiudaWalkWide "1" 0 etiudaWalkTheirs
+      StrCmp $R0 "" 0 etiudaWalkTheirs
+      StrCpy $R5 $R2 "" -4
+      StrCmp $R5 ".dll" etiudaWalkOurs
+      StrCmp $R5 ".exe" etiudaWalkOurs
+      StrCmp $R5 ".pak" etiudaWalkOurs etiudaWalkTheirs
     etiudaWalkOurs:
       StrCmp $etiudaWalkMode "drop" 0 etiudaWalkSkip
       StrCmp $R4 "${ETIUDA_FILES}" etiudaWalkSkip
@@ -1793,6 +2098,61 @@ FunctionEnd
     ${EndIf}
     Pop $R9
   ${EndIf}
+!macroend
+
+# EVERY OTHER ACCOUNT'S PER-USER COPY is the all-users install's to hand off too, and no elevated run may reach it. Active Setup
+# runs this component once per account and build, as that account, before its desktop starts; its HKLM key is the administrator's.
+!macro etiudaHandoffSet
+  ${If} $installMode == "all"
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "" "${PRODUCT_NAME}"
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "StubPath" `"$INSTDIR\${UNINSTALL_FILENAME}" /S ${ETIUDA_HANDOFF_SWITCH}=${VERSION}`
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "Version" "${ETIUDA_HANDOFF_VERSION}"
+    WriteRegDWORD HKLM "${ETIUDA_HANDOFF_KEY}" "IsInstalled" "1"
+  ${EndIf}
+!macroend
+# The all-users uninstall takes the component; an update's install writes its own again after this.
+!macro etiudaHandoffClear
+  ${If} $installMode == "all"
+    DeleteRegKey HKLM "${ETIUDA_HANDOFF_KEY}"
+  ${EndIf}
+!macroend
+# The component's command: the uninstaller reaches this first, silent, before initMultiUser could ask to elevate. It runs the
+# account's own per-user uninstaller as etiudaOldUserCopy schedules it, unless that copy is newer than the build the switch names,
+# never with administrator rights (HKCU is writable without them), clears that schedule, and quits 0; without the switch it passes.
+!macro etiudaHandoffRun
+  Push $R0
+  Push $R1
+  Push $R2
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "${ETIUDA_HANDOFF_SWITCH}=" $R1
+  ${IfNot} ${Errors}
+    ReadRegStr $R0 HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    ReadRegStr $R2 HKCU "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+    !ifdef UNINSTALL_REGISTRY_KEY_2
+      ${If} $R0 == ""
+        ReadRegStr $R0 HKCU "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+        ReadRegStr $R2 HKCU "${UNINSTALL_REGISTRY_KEY_2}" DisplayVersion
+      ${EndIf}
+    !endif
+    ${If} $R0 != ""
+      Push $R2
+      Push $R1
+      Call un.etiudaVersionNewer
+      Pop $R2
+    ${EndIf}
+    ${If} $R0 != ""
+    ${AndIf} $R2 != "newer"
+    ${AndIfNot} ${UAC_IsAdmin}
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "${APP_ID}.per-user-copy"
+      Exec `$R0 /currentuser /S /KEEP_APP_DATA`
+    ${EndIf}
+    SetErrorLevel 0
+    Quit
+  ${EndIf}
+  Pop $R2
+  Pop $R1
+  Pop $R0
 !macroend
 
 # THE TURNING SIDEBAR AND HEADER. Looping frames, one every ${TURN_INTERVAL} ms. Frame 0 is the still
@@ -2227,6 +2587,9 @@ Var RemoveDataBox
       StrCmp $R2 ".." unClearDeskNext
       StrCmp $R2 "etiuda-license.js" unClearDeskNext
       StrCmp $R2 "etiuda-revoked.json" unClearDeskNext
+      # The catalog files stay (un.ClearDataFolder).
+      StrCmp $R2 "relay" unClearDeskNext
+      StrCmp $R2 "catalog-history" unClearDeskNext
       Push "$R0\$R2"
       Call un.etiudaRemoveTree
       unClearDeskNext:
@@ -2235,6 +2598,43 @@ Var RemoveDataBox
     unClearDeskClose:
       FindClose $R1
     unClearDeskDone:
+      Pop $R2
+      Pop $R1
+      Pop $R0
+  FunctionEnd
+  !endif
+  # THE CATALOG FILES STAY, as the Remove my data note says: a relay team's mirror with this desk's catalog not yet sent (relay),
+  # and the editions kept (catalog-history). Everything else goes, the licence with it, and the folder once empty. A data folder
+  # that is itself a link goes as itself (un.etiudaRemoveTree). Compiled only where the licence switch calls it, as above.
+  !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
+  Function un.ClearDataFolder
+    Exch $R0
+    Push $R1
+    Push $R2
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unClearDataDone
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 unClearDataWalk
+      Push $R0
+      Call un.etiudaRemoveTree
+      Goto unClearDataDone
+    unClearDataWalk:
+    FindFirst $R1 $R2 "$R0\*.*"
+    unClearDataLoop:
+      StrCmp $R2 "" unClearDataClose
+      StrCmp $R2 "." unClearDataNext
+      StrCmp $R2 ".." unClearDataNext
+      StrCmp $R2 "relay" unClearDataNext
+      StrCmp $R2 "catalog-history" unClearDataNext
+      Push "$R0\$R2"
+      Call un.etiudaRemoveTree
+      unClearDataNext:
+        FindNext $R1 $R2
+        Goto unClearDataLoop
+    unClearDataClose:
+      FindClose $R1
+      RMDir $R0
+    unClearDataDone:
       Pop $R2
       Pop $R1
       Pop $R0
