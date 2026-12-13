@@ -779,7 +779,7 @@ await checkAsync("L16 every Library page holds its content when reached from ano
     catmac: d => d.querySelectorAll(".mg-cat").length >= 2,
     intents: d => d.querySelectorAll(".manage-row.mg-int").length === 2,
     who: d => /Concierge[\s\S]*Porter/.test(d.textContent),
-    data: d => /3\scards[\s\S]*2\sintents/.test((d.querySelector("#mgCatList .ec-row.is-loaded") || {}).textContent || ""),
+    data: d => /3\sreplies[\s\S]*2\sscenarios/.test((d.querySelector("#mgCatList .ec-row.is-loaded") || {}).textContent || ""),
   };
   const seen = [];
   let all = true;
@@ -1651,7 +1651,7 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
 
 /* The rail as the desk drew it: each button's section, read from its name by the string table's own word for each section,
    whether it is greyed and inaccessible, and which one is the page. */
-const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & replies", intents: "Intents", who: "ROLE suggestions" };
+const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & replies", intents: "Scenarios", who: "ROLE suggestions" };
 async function libRail() {
   const UL = await import(MOD("ui-lang.js"));
   const byName = new Map(Object.entries(LIB_SECS).map(([k, w]) => [UL.t(w), k]));
