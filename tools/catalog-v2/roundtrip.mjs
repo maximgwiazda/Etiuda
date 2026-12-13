@@ -6,7 +6,7 @@
 
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { toV2 } from "./v1-to-v2.mjs";
+import { CARD_MAP, REQUEST_MAP, toV2 } from "./v1-to-v2.mjs";
 import { toV1 } from "./v2-to-v1.mjs";
 import { idOk } from "./format.mjs";
 
@@ -51,6 +51,21 @@ function walk(a, b, path, out) {
   if (String(a) !== String(b)) out.push({ path, kind: "value" });
 }
 
+/* Match the legacy spelling written when format 2 supplies its own preposition. */
+function v1PrepositionNorm(text, code) {
+  return text.replace(/\{Z\}(?![^\S\r\n]*\{INTENT\})([^\S\r\n]*)/g, (_, space) => code === "pl" ? "z" + space : "")
+    .replace(/(?:\{Z\}[^\S\r\n]*|(?<![\p{L}\p{M}\p{N}_])[zZ][eE]?[^\S\r\n]+)(?=\{INTENT\})/gu, "{Z} ");
+}
+
+function v1ClauseBorrowed(before, after, code) {
+  const prior = before.intents || {}, key = REQUEST_MAP.clause[code];
+  const clauses = prior[key] || [], topics = prior[REQUEST_MAP.topic[code]] || [];
+  const written = (after.intents || {})[key] || [];
+  const own = i => String(clauses[i] || "");
+  return written.length >= clauses.length && written.some((v, i) => v && !own(i).trim())
+    && written.every((v, i) => v === (own(i).trim() ? own(i) : String(topics[i] || "").trim()));
+}
+
 /* Three losses are the format's own decisions rather than faults, and each is counted so that
    a fourth cannot hide among them. */
 function classify(diffs, before, after) {
@@ -61,7 +76,9 @@ function classify(diffs, before, after) {
                      "block whitespace inside a body with alternatives": 0,
                      "roles.always came back in the shelf order, same members": 0,
                      "roles.opener dropped, that role no longer exists": 0,
-                     "name dropped, a format 2 catalog is named by its file": 0 };
+                     "name dropped, a format 2 catalog is named by its file": 0,
+                     "preposition written in the format 1 spelling": 0,
+                     "missing clause written from the nominative": 0 };
   const unexpected = [];
   /* `always` is a set the engine resolves against the categories that exist, so the order it
      is written in decides nothing. Declared only where the MEMBERS are the same: a lost role
@@ -85,6 +102,8 @@ function classify(diffs, before, after) {
       declared["intents.cat dropped, it decided nothing after 1.6.0"]++;
       continue;
     }
+    const clause = d.path.match(/^intents\.(en|pl)(?:\[\d+\]|\.length)?$/);
+    if (clause && v1ClauseBorrowed(before, after, clause[1])) { declared["missing clause written from the nominative"]++; continue; } /* plant:roundtrip-scenario-clause */
     const card = d.path.match(/^cards\[(\d+)\]\.(\w+)$/);
     /* An id format 2 can carry must come back exactly as it went, so only the FIRST minting is
        a declared loss: a file with no id, or one shaped in a way format 2 cannot hold, had no
@@ -92,6 +111,14 @@ function classify(diffs, before, after) {
     if (card && card[2] === "id") {
       const was = String(((before.cards || [])[+card[1]] || {}).id || "").trim();
       if (!idOk(was)) { declared["card id assigned at conversion, the file carried none it could keep"]++; continue; }
+    }
+    if (card) {
+      const [, index, key] = card;
+      const code = ["en", "pl"].find(l => Object.values(CARD_MAP).some(fields => fields[l] === key));
+      const was = String(((before.cards || [])[index] || {})[key] || "");
+      const now = String(((after.cards || [])[index] || {})[key] || "");
+      const normal = code ? v1PrepositionNorm(was, code) : was;
+      if (normal !== was && normal === now) { declared["preposition written in the format 1 spelling"]++; continue; } /* plant:roundtrip-scenario-preposition */
     }
     if (card && (card[2] === "en" || card[2] === "pl")) {
       const i = +card[1];
@@ -156,7 +183,7 @@ function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip) {
   ];
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && import.meta.url.startsWith("file:") && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const checks = scenarioRoundTripChecks();
   const passed = checks.filter(([,ok]) => ok).length;
   for (const [label, ok] of checks) console.log("  " + (ok ? "ok   " : "FAIL ") + label);

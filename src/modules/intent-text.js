@@ -27,10 +27,12 @@ function joinIntents(list,lg){
 }
 
 function scenarioForm(field,read,l,comment){
-  const own=read(field,l);
-  if(own || field==="cmt") return own || read(field,comment);
-  if(field==="clause") return read("topic",l); /* plant:fc-instrumental-sibling */
-  return read("clause",l) || read("topic",comment); /* plant:fc-nominative-sibling */
+  if(field==="cmt") return read(field,l) || read(field,comment);
+  const words=(f,lg)=>{ const value=read(f,lg); return String(value).trim() ? value : ""; };
+  const own=words(field,l);
+  if(own) return own;
+  if(field==="clause") return words("topic",l); /* plant:fc-instrumental-sibling */
+  return words("clause",l) || words("topic",comment); /* plant:fc-nominative-sibling */
 }
 function intentValueAt(i,field,l){
   const values=intentArr(field,l);

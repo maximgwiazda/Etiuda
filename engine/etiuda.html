@@ -16373,10 +16373,15 @@ What is typed here stays in this browser.`;
     return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
   }
   function scenarioForm(field, read, l, comment) {
-    const own = read(field, l);
-    if (own || field === "cmt") return own || read(field, comment);
-    if (field === "clause") return read("topic", l);
-    return read("clause", l) || read("topic", comment);
+    if (field === "cmt") return read(field, l) || read(field, comment);
+    const words = (f, lg) => {
+      const value = read(f, lg);
+      return String(value).trim() ? value : "";
+    };
+    const own = words(field, l);
+    if (own) return own;
+    if (field === "clause") return words("topic", l);
+    return words("clause", l) || words("topic", comment);
   }
   function intentValueAt(i, field, l) {
     const values = intentArr(field, l);

@@ -447,6 +447,8 @@ const scenarioPlants = [
   ["v1-scenario-instrumental", "v2-to-v1.mjs", 1, ""],
   ["v1-scenario-nominative", "v2-to-v1.mjs", 1, "    ;"],
   ["v1-scenario-clause", "v2-to-v1.mjs", 2, "      const col = requests.map(t => str((t[f] || {})[code]));"],
+  ["roundtrip-scenario-clause", "roundtrip.mjs", 3, ""],
+  ["roundtrip-scenario-preposition", "roundtrip.mjs", 3, ""],
 ];
 for (const [tag, file, leg, line] of scenarioPlants) {
   if (process.env.ETIUDA_PLANTS === "off") { console.log("  NOT RUN plant:" + tag + " (ETIUDA_PLANTS=off)"); continue; }
@@ -454,7 +456,7 @@ for (const [tag, file, leg, line] of scenarioPlants) {
   const lifted = src.split(/\r?\n/).map(s => s.includes("/* plant:" + tag + " */") ? line : s).join("\n")
     .replace(/from "\.\/([a-z0-9-]+\.mjs)"/g, (_, f) => "from " + JSON.stringify(pathToFileURL(join(HERE, f)).href));
   const P = await import("data:text/javascript," + encodeURIComponent(lifted));
-  const verdicts = scenarioRoundTripChecks(P.toV2, P.toV1);
+  const verdicts = scenarioRoundTripChecks(P.toV2, P.toV1, P.roundTrip);
   check("lifting plant:" + tag + " turns \"" + verdicts[leg][0] + "\" red", !verdicts[leg][1]);
 }
 

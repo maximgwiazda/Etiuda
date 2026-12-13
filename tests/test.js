@@ -7587,15 +7587,6 @@ function libraryAwaitingTests() {
   eq("the Library's awaiting count is the linter's, over every card the row counts",
      [live(["en", "pl"], key, cards), lintCatalog({ langs: [{ code: "en" }, { code: "pl" }], cards: cards }).awaiting],
      [[{ code: "pl", n: 2 }], ["pl: 2 card(s) lacking text"]]);
-  file.tags.push({ id: "t-lamp", kind: "request", topic: { en: "Lamp" } });
-  eq("the library counts a scenario with a nominative only", ecCounts(file).intents, 1);
-  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:count-nominative hides a nominative-only scenario");
-  else {
-    const lifted = extractDecl(shellSrc, "function ecCounts(").split("\n")
-      .filter(line => !line.includes("/* plant:count-nominative */")).join("\n");
-    const counts = new Function("ecBlocks", lifted + "\nreturn ecCounts;")(() => 0);
-    eq("lifting count-nominative drops the scenario count", counts(file).intents, undefined);
-  }
   eq("and a catalog declaring one language leaves the row nothing to say",
      [live(["en"], key, cards), lintCatalog({ langs: [{ code: "en" }], cards: cards }).awaiting],
      [[], []]);
@@ -7622,6 +7613,15 @@ function libraryAwaitingTests() {
   eq("the shell counts the same class off a file as the page counts off the desk",
      [ecCounts(file).awaiting, lintCatalog(file).awaiting],
      [[{ code: "pl", n: 2 }], ["pl: 2 card(s) lacking text"]]);
+  file.tags.push({ id: "t-lamp", kind: "request", topic: { en: "Lamp" } });
+  eq("the library counts a scenario with a nominative only", ecCounts(file).intents, 1);
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:count-nominative hides a nominative-only scenario");
+  else {
+    const lifted = extractDecl(shellSrc, "function ecCounts(").split("\n")
+      .filter(line => !line.includes("/* plant:count-nominative */")).join("\n");
+    const counts = new Function("ecBlocks", lifted + "\nreturn ecCounts;")(() => 0);
+    eq("lifting count-nominative drops the scenario count", counts(file).intents, undefined);
+  }
 }
 
 /* ---- catalog linter ----------------------------------------------------------------------- */
