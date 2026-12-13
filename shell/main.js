@@ -12117,6 +12117,8 @@ function signinResumeRenew() {
   if (!held || !held.refresh || signinBusy || signinRenewing) return;
   const now = Date.now();
   if (signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS) return; /* plant:resume-gap */
+  /* A wake whose late hourly timer has just renewed asks nothing more: one renewal a wake (armSigninRenew). */
+  if (signinDailyAt && now >= signinDailyAt && now - signinDailyAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */
   signinResumeAt = now;
   signinRenewNow().catch(() => {}); /* plant:resume-renew */
 }
@@ -12145,8 +12147,9 @@ function relayLapseTold(v) {
 function armSigninRenew() {
   if (PLACED_ASIDE || harnessLaunch() || signinTimer || !net || typeof net.fetch !== "function") return; /* plant:renew-harness */
   const next = () => {
-    const now = Date.now();
-    if (signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); }
+    /* The timer fires once however long the computer slept; a resume that has just renewed, or a renewal still out, counts for it. */
+    const now = Date.now(), woke = signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS; /* plant:tick-after-wake */
+    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */
     signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */
     if (signinTimer.unref) signinTimer.unref();
   };
