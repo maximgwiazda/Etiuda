@@ -1075,7 +1075,15 @@ function takeBuildLock(waitMs) {
       fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }));
       fs.closeSync(fd);
       return true;
-    } catch (e) { if (!e || e.code !== "EEXIST") throw e; }
+    } catch (e) {
+      /* On Windows a lock file another process is deleting refuses its open with EPERM until the delete completes: wait, as when held. */
+      if (e && (e.code === "EPERM" || e.code === "EBUSY") && process.platform === "win32") {
+        if (Date.now() > deadline) return false;
+        napMs(50);
+        continue;
+      }
+      if (!e || e.code !== "EEXIST") throw e;
+    }
     let held = null, age = 0;
     try { held = JSON.parse(fs.readFileSync(BUILD_LOCK, "utf8")); } catch (e) { held = null; }
     try { age = Date.now() - fs.statSync(BUILD_LOCK).mtimeMs; } catch (e) { continue; }
