@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 276; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
+const EXPECTED = 278; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -844,6 +844,29 @@ async function endedOrderScene(src) {
   const after = { file: fileEnded(), flag: T.storeState().ended === true, asides: asides(), ledger: Object.keys(sync.state().ledger).length };
   const ok = endedFile === true && stopped > 0 && mid.file === true && mid.flag && mid.asides === 0 && after.file !== true && !after.flag && after.asides === 1;
   return { ok, detail: brief({ endedFile, stopped, mid, after }) };
+}
+
+/* (lw) THE ENDED MARK SURVIVES THE ACCOUNT TAKING THE STORE'S STATE: after Off everywhere, store.json named for no account (as one kept before
+   accounts were named), an account seated takes it; the mark stays until that account's store is adopted, so the ended store's ledger is set
+   aside then, as On again does, and a Clear made meanwhile goes into no store. */
+async function endedWhoScene(src) {
+  const r = await renewScene(src), T = r.shell.T, UD = r.shell.UD;
+  const sync = T.get().storeSyncing, idle = async () => { const c = sync && sync.channel(); if (c) { c.kick(); await c.idle(); } };
+  if (!sync) return { ok: false, detail: "no sync" };
+  if (sync.channel()) await sync.channel().idle();
+  T.patchDesk(JSON.stringify({ eAgent: "Ada", eTheme: "dark" }));
+  sync.merge();
+  await idle();
+  const asideDir = path.join(UD, "store", "ended"), asides = () => (fs.existsSync(asideDir) ? fs.readdirSync(asideDir).filter(n => /\.json$/.test(n)).length : 0);
+  await T.storeSetNow("everywhere");
+  const ended = T.storeState().ended === true, ledger = Object.keys(sync.state().ledger).length;
+  const st = T.storeState();
+  st.who = ""; st.last = "";
+  await T.storeSetNow("on");
+  const flight = T.get().storeFlight; if (flight) await flight;
+  const after = { who: !!T.storeState().who, flag: T.storeState().ended === true, asides: asides(), ledger: Object.keys(sync.state().ledger).length, on: T.storeView().line };
+  const ok = ended && ledger > 0 && after.who && !after.flag && after.asides === 1 && after.ledger === 0 && after.on === "on";
+  return { ok, detail: brief({ ended, ledger, after }) };
 }
 
 /* (t12) A START OFFLINE: a desk that synced, its sync state holding a kept version, starts again with its certificate standing and the
@@ -3432,6 +3455,7 @@ const LEGS = [
   ["g6h", heldUngivenScene, "policy holding sync on and the folder never allowed, the row says so and its button asks the provider only for the person's trusted click, once, then the look turns sync on, still held"],
   ["e7", anewScene, "turned off everywhere from another computer, policy holding sync on: a new store from what is on this computer, the row saying so; nothing on the desk lost, nothing asked of the ended store, its mirror as it was; with nothing holding the switch, off as before"],
   ["lg", ledgeredScene, "the row tells the page whether this account's sync state holds a ledger that will merge: false before a first merge, true after"],
+  ["lw", endedWhoScene, "after Off everywhere, an account taking store.json that named none keeps the ended mark until its store is adopted, and the ended store's ledger is set aside then"],
   ["le", endedOrderScene, "On again after Off everywhere, the sync's turn stopped before it sets the ended store's ledger aside: the ended mark stays in store.json, and the next look sets the ledger aside and lets the mark go"],
   ["t12", offlineStartScene, "a desk starting with its certificate standing and neither the provider nor the service reached loads its sync with what it keeps, the row saying the folder is not reached and the look tried again by itself, which it is; the address back, the next try turns the store on and the sync runs"],
   ["g1b", consentBusyScene, "while the switch's request for the folder waits on the browser the desk is busy to the page, and an answer after another account took the seat is neither taken for it nor looked with"],
@@ -3683,6 +3707,7 @@ const PLANTS = [
   ["lg", swap("    aside: s => storeSyncAside(s),\n", ""), "an adopted store takes the ended store's ledger along, so the Clear made meanwhile is published into it"],
   ["lg", swap("  if (keys) s.ended = true; /* plant:store-ended-set */\n", ""), "Off everywhere does not mark the store ended"],
   ["lg", swap("  if (sync && look.state === \"on\" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */\n", ""), "a store adopted again leaves the ended mark standing"],
+  ["lw", swap(" s.full = false; /* plant:store-mine-ended */", " s.full = false; s.ended = false; /* plant:store-mine-ended */"), "an account taking store.json lets the ended mark go, so the ended store's ledger is carried into its store"],
   ["le", swap("  if (look.state === \"on\") storeFresh = false;\n", "  if (look.state === \"on\") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } }\n"), "the ended mark let go before the sync's turn, so a stop between the two carries the ended store's ledger into the new one"],
   ["z2", swap("    for (const k of w.dropped) delete patch[k];\n", ""), "a key the shell cleared whole is written back by the page's write from a copy that still held it"],
 ];

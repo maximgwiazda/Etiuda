@@ -12459,7 +12459,8 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; s.ended = false;
+  /* The ended mark stays: the account's first store adopted sets the ended store's ledger aside (storeSettle), as On again does. */
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; /* plant:store-mine-ended */
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
