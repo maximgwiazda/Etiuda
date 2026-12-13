@@ -26,13 +26,10 @@
  *        changes takes it (ds16c, the layer once listed as opening its catalog lists it, its control)
  *   ds17 a layer the sync wrote into the desk while no page was open, for a catalog never opened here, never taken live: listed at
  *        boot, the export of own work carries it and Clear local changes takes it
- *   An edit from another computer to a card this edition lacks is kept here as an own card that never travels: the edit, its base and
- *   its star stay in the layer's Pack as they came, the own card lives under the layer's Kept, which no sync follows, and shows starred
- *   ds18 taken live (the page half of the R4 attack)
  * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the sign-in press before the writes owed (ds11 red); the screen in front not drawn
  * again (ds6 red); the selection not found again by id (ds14 red); the edit to a card this edition lacks not kept as an own card
  * (ds15 red); a layer taken not noted (ds16 red); the desk's
- * layers not noted at boot (ds17 red); a kept own card written into Pack (ds18 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's sha unchanged.
+ * layers not noted at boot (ds17 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's sha unchanged.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -57,7 +54,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 34;
+const EXPECTED = 32;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
 /* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
@@ -236,119 +233,6 @@ async function bootLayerReached(name = "etiuda.html") {
       return { listed, exported, cleared };
     }, ns);
     return r.listed === true && r.exported === true && r.cleared === true ? "" : JSON.stringify(r);
-  } finally { await page.close(); }
-}
-
-/* ds18 to ds22: a card edited on another computer that this edition lacks. Each scene names cards of its own, as ds16 does. */
-let goneSeen = 0;
-const goneId = what => "gone-" + what + "-" + (++goneSeen);
-const SEED = JSON.parse(SEED_CATALOG);
-const editionText = cards => JSON.stringify(Object.assign({}, SEED, { cards }));
-/* The layer in view's Pack with `id` edited to `title`, its base (the card itself where this edition has it, else a copy of the first
-   card under that id) and a star on it, as text with its key. */
-const packEditing = (page, id, title) => page.evaluate((id, title) => {
-  const key = window.eLayer() + "Pack";
-  let p = {};
-  try { p = JSON.parse(window.lsGet(key) || "{}") || {}; } catch (e) {}
-  const base = {}, m = window.BASE_M.find(x => x.id === id) || window.BASE_M[0];
-  Object.keys(m).forEach(k => { if (k.charAt(0) !== "_") base[k] = m[k]; });
-  base.id = id;
-  p.overrides = Object.assign({}, p.overrides, { [id]: { t: title } });
-  p.editBases = Object.assign({}, p.editBases, { [id]: base });
-  p.favourites = (p.favourites || []).filter(x => x !== id).concat([id]);
-  return { key, text: JSON.stringify(p) };
-}, id, title);
-/* What the page left on the desk for `id`, and what it lists. */
-const deskFor = (page, key, id, title) => page.evaluate((key, id, title) => {
-  const d = window.__desk.get(), ns = key.slice(0, -4);
-  let p = {}, k = {};
-  try { p = JSON.parse(d[key] || "{}") || {}; } catch (e) {}
-  try { k = JSON.parse(d[ns + "Kept"] || "{}") || {}; } catch (e) {}
-  const o = (p.overrides || {})[id];
-  return { edit: o ? o.t : null, base: !!(p.editBases || {})[id], star: (p.favourites || []).indexOf(id) > -1,
-    ownInPack: (p.custom || []).some(c => c && (c.id === id || c.t === title)), kept: (k.cards || []).some(c => c && c.id === id),
-    gone: (k.gone || []).indexOf(id) > -1, listed: [...document.querySelectorAll("#list .card")].filter(c => c.textContent.indexOf(title) >= 0).length,
-    starredOwn: (window.cards || []).some(c => c && c.id === id && c._custom) && (window.pack.favourites || []).indexOf(id) > -1 };
-}, key, id, title);
-const keptHere = (r, title) => r.edit === title && r.base && r.star && !r.ownInPack && r.kept && r.listed === 1 && r.starredOwn;
-const settled = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 200)))));
-/* An edition of the shipped sample put down in place, as a load of its file does. */
-const putEdition = async (page, cards) => {
-  await page.evaluate(text => { window.activateCatalog(window.parseCatalogFile(text), { from: window.catalogFileName() }); }, editionText(cards));
-  await settled(page);
-};
-
-async function keptLive(name = "etiuda.html") {
-  const page = await boot(name);
-  try {
-    const id = goneId("live"), title = "Edited on A " + id;
-    const p = await packEditing(page, id, title);
-    await arrive(page, { [p.key]: p.text });
-    await settled(page);
-    const r = await deskFor(page, p.key, id, title);
-    return keptHere(r, title) ? "" : JSON.stringify(r);
-  } finally { await page.close(); }
-}
-async function keptAtStart(name = "etiuda.html") {
-  const page = await boot(name);
-  try {
-    const id = goneId("start"), title = "Edited elsewhere " + id;
-    const p = await packEditing(page, id, title);
-    await page.evaluate((k, t) => { const d = window.__desk.get(); d[k] = t; localStorage.setItem("__deskStand", JSON.stringify(d)); }, p.key, p.text);
-    await page.reload({ waitUntil: "load", timeout: 60000 });
-    await page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
-    await settled(page);
-    const r = await deskFor(page, p.key, id, title);
-    return keptHere(r, title) ? "" : JSON.stringify(r);
-  } finally { await page.close(); }
-}
-/* ds20 and ds21 put down an edition lacking two of the sample's cards, and put the sample back before they close. */
-async function keptAtLoad(name = "etiuda.html") {
-  const page = await boot(name);
-  try {
-    const n = ++goneSeen, z = SEED.cards[200 + 2 * (n % 20)].id, w = SEED.cards[201 + 2 * (n % 20)].id, title = "Edited before the load " + n;
-    const p = await packEditing(page, z, title);
-    const starred = JSON.parse(p.text);
-    starred.favourites = starred.favourites.concat([w]);
-    await arrive(page, { [p.key]: JSON.stringify(starred) });
-    await putEdition(page, SEED.cards.filter(c => c.id !== z && c.id !== w));
-    const r = await deskFor(page, p.key, z, title);
-    r.otherStar = await page.evaluate((key, w) => { try { return JSON.parse(window.__desk.get()[key]).favourites.indexOf(w) > -1; } catch (e) { return false; } }, p.key, w);
-    await putEdition(page, SEED.cards);
-    return keptHere(r, title) && r.otherStar ? "" : JSON.stringify(r);
-  } finally { await page.close(); }
-}
-async function keptFolds(name = "etiuda.html") {
-  const page = await boot(name);
-  try {
-    const n = ++goneSeen, z = SEED.cards[202 + 2 * (n % 20)].id, title = "Edited before the fold " + n, mine = "Changed here " + n;
-    const p = await packEditing(page, z, title);
-    await arrive(page, { [p.key]: p.text });
-    await putEdition(page, SEED.cards.filter(c => c.id !== z));
-    await page.evaluate((z, mine) => { const m = (window.pack.custom || []).find(c => c && c.id === z); if (m) { m.t = mine; window.savePack(); window.rebuildCards(); } }, z, mine);
-    await putEdition(page, SEED.cards);
-    const r = await deskFor(page, p.key, z, mine);
-    r.cardsOfId = await page.evaluate(z => (window.cards || []).filter(c => c && c.id === z).length, z);
-    const ok = r.edit === mine && !r.kept && !r.ownInPack && r.listed === 1 && r.cardsOfId === 1;
-    return ok ? "" : JSON.stringify(r);
-  } finally { await page.close(); }
-}
-async function keptDeleted(name = "etiuda.html") {
-  const page = await boot(name);
-  try {
-    const id = goneId("delete"), title = "Edited and deleted " + id;
-    const p = await packEditing(page, id, title);
-    await arrive(page, { [p.key]: p.text });
-    await settled(page);
-    const before = await deskFor(page, p.key, id, title);
-    await page.evaluate(id => { window.removeCard(id); }, id);
-    await settled(page);
-    const r = await deskFor(page, p.key, id, title);
-    await page.evaluate(() => window.restartDesk());
-    await settled(page);
-    r.afterStart = (await deskFor(page, p.key, id, title)).listed;
-    const ok = before.listed === 1 && r.edit === title && r.base && r.star && r.gone && !r.kept && r.listed === 0 && r.afterStart === 0;
-    return ok ? "" : JSON.stringify({ before: before.listed, r });
   } finally { await page.close(); }
 }
 
@@ -590,9 +474,6 @@ async function main() {
   const ds17 = await bootLayerReached();
   check(!ds17, "ds17 a layer put in the desk while no page was open, for a catalog never opened here: listed at boot, exported and cleared", ds17 || undefined);
 
-  const ds18 = await keptLive();
-  check(!ds18, "ds18 an edit taken live to a card this edition lacks: kept here as an own card, starred, while the edit, its base and star stay in Pack", ds18 || undefined);
-
   const ds6 = await screenDrawn("etiuda.html");
   check(!ds6, "ds6 Settings in front is drawn again with what arrived, not while its name field holds typing, and once the field lets go", ds6 || undefined);
 
@@ -694,8 +575,6 @@ async function main() {
     "p ds16 a layer taken from another computer not noted turns ds16 red");
   await pagePlant("boot-noted", "Object.keys(E_DESK.map).forEach(noteLayerOf);", "void 0;", bootLayerReached, r => !!r,
     "p ds17 the desk's layers not noted at boot turns ds17 red");
-  await pagePlant("kept-off-pack", "layer.custom = (pack.custom || []).filter((m) => !(m && keptIds.has(m.id)));", "layer.custom = pack.custom;", keptLive, r => !!r,
-    "p ds18 a kept own card written into the Pack that travels turns ds18 red");
   await pagePlant("screen", 'if (screenOn === "settings") repaintScreen();', 'if (screenOn === "settings") void 0;', screenDrawn, r => !!r,
     "p ds6 the screen in front not drawn again turns ds6 red");
   {

@@ -1,6 +1,7 @@
 import { BASE_M, BASE_CATS, catalogCardId, pack, rebuildBaseCards, savePack } from "./pack.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
+import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, toast } from "./ui-lang.js";
 import { CAT_LABELS_PL } from "./icons.js";
@@ -181,20 +182,17 @@ function carryIntentLayer(find){
   try{ lySet(REQUESTS_ASIDE,JSON.stringify((Array.isArray(rec)?rec:[]).concat(add))); }catch(e){}
 }
 /* The card an edit was written against: BASE_M while the catalog being put down is still in it,
-   else the copy the desk's own save kept (pack.js keepEditBases). One with neither stays dormant.
-   NOTHING THAT TRAVELS IS DELETED OR RENAMED because this edition lacks the card: the edit, its base and
-   its star stay in Pack for the computers whose edition has it, and the own card is kept here alone
-   under the card's own id (pack.js takeKept) until an edition holds the card again (settleEdits). */
-function rescueEdits(alive,pin){
-  const ov=pack.overrides||{}, removed=new Set(pack.removed||[]), bases=pack.editBases||{}, kept=pack.kept;
-  let n=0;
+   else the copy the desk's own save kept (pack.js keepEditBases). One with neither stays dormant. */
+function rescueEdits(alive,pin,lost){
+  const ov=pack.overrides||{}, removed=new Set(pack.removed||[]), bases=pack.editBases||{};
+  let kept=0;
   Object.keys(ov).forEach(id=>{
-    if(alive.has(id) || removed.has(id) || kept.gone.indexOf(id)>-1) return;
+    if(alive.has(id) || removed.has(id)) return;
     const base=BASE_M.find(m=>m.id===id) || bases[id];
     if(!base) return;
     const full=Object.assign({},base,ov[id]), own={};
     Object.keys(full).forEach(k=>{ if(k.charAt(0)!=="_") own[k]=full[k]; });
-    own.id=id;
+    own.id=uid("u:");
     delete own.retired;   // the base may have slept; an own card is never born asleep
     delete own.nextWas;   // an own card has no catalog list to have replaced
     // A link kept names a card that lives on; the card it came from and the ones gone with it do not.
@@ -202,13 +200,16 @@ function rescueEdits(alive,pin){
       own.next=own.next.filter(e=>e && alive.has(e.to));
       if(!own.next.length) delete own.next;
     }
+    if(lost[id]){ lost[own.id]=lost[id]; delete lost[id]; }
     if(own.intents) own.intents=pin(own.id,own.intents);
     pack.custom.push(own);
-    if(kept.ids.indexOf(id)<0) kept.ids.push(id);
-    alive.add(id);
-    n++;
+    delete ov[id];
+    delete bases[id];
+    renameCard(id,own.id);
+    alive.add(own.id);
+    kept++;
   });
-  return n;
+  return kept;
 }
 /* An own card needs a shelf to stand on, so one the new catalog lacks comes along as an own
    category under the name it had. */
@@ -286,7 +287,7 @@ function carryCardLayer(c){
     const o=pack.overrides[id];
     if(o&&o.intents) o.intents=pin(id,o.intents);
   });
-  const kept=rescueEdits(alive,pin);
+  const kept=rescueEdits(alive,pin,lost);
   setLinksAside(lost);
   carryIntentLayer(find);
   keepOwnShelves((c&&c.categories)||{});
@@ -306,7 +307,7 @@ function carryAtBoot(){
     // The edition this build replaced is not here to read, so no own card counts as one it already held.
     const settled=settleEdits(null,BASE_M,[]);
     // No catalog is put down here, so the links stay as written: the boot re-pins nothing.
-    bootKept=rescueEdits(alive,(id,l)=>l);
+    bootKept=rescueEdits(alive,(id,l)=>l,{});
     if(bootKept) keepOwnShelves(BASE_CATS);
     if(moved+bootKept || settled) savePack();
     bootStars=(pack.favourites||[]).filter(id=>!alive.has(id)).length;
@@ -319,7 +320,7 @@ function rescueSynced(){
   if(!BASE_M.length) return false;
   const alive=new Set(BASE_M.map(m=>m.id));
   (pack.custom||[]).forEach(m=>{ if(m&&m.id) alive.add(m.id); });
-  const kept=rescueEdits(alive,(id,l)=>l); /* plant:synced-rescue */
+  const kept=rescueEdits(alive,(id,l)=>l,{}); /* plant:synced-rescue */
   if(!kept) return false;
   keepOwnShelves(BASE_CATS);
   savePack();

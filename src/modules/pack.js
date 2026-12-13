@@ -1,6 +1,6 @@
 import { CATS } from "./content-model.js";
 import { M, WHO_BASE, normWhoList } from "./stock.js";
-import { lyGet, lySet, lyDel,
+import { lyGet, lySet,
   eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome } from "./storage.js";
 import { t, toast, fileStamp } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
@@ -45,7 +45,7 @@ function emptyPack(){
     catRoles:{},catIcons:{},catColors:{},useCounts:{},useAt:{},intentCounts:{},searchMisses:0,langs:{en:0,pl:0},
     days:{},dayIds:[],daysSince:"",favourites:[],intentFavourites:[],cardOrder:[],facts:null,intentHidden:[],intentRemoved:[],
     intentOverrides:{},intentCustom:[],
-    baseCards:null,editBases:{},kept:{ids:[],gone:[]}};
+    baseCards:null,editBases:{}};
 }
 let pack=emptyPack();
 // Nothing of the layer put down stays in memory before the next is read.
@@ -215,34 +215,6 @@ function loadPack(){
   if(Array.isArray(pack.baseCards)&&!pack.baseCards.length) pack.baseCards=null;
   if(!pack.editBases||typeof pack.editBases!=="object"||Array.isArray(pack.editBases)) pack.editBases={};
   else Object.keys(pack.editBases).forEach(k=>{ if(!pack.editBases[k]||typeof pack.editBases[k]!=="object"||Array.isArray(pack.editBases[k])) delete pack.editBases[k]; });
-  let kept=null;
-  try{ const raw=lyGet("Kept"); if(raw) kept=JSON.parse(raw); }catch(e){}
-  takeKept(pack,kept);
-}
-/* AN OWN CARD KEPT FROM AN EDIT TO A CARD THIS EDITION LACKS stays on this computer (card-carry.js rescueEdits). It is listed in
-   pack.custom under the card's own id, while the edit, its base and its star travel untouched in Pack; writePack files it under
-   the layer's Kept, which no sync follows. `gone` names such cards deleted here, which no rescue makes again. */
-function takeKept(p,k){
-  const ids=[], gone=[];
-  if(k && typeof k==="object"){
-    (Array.isArray(k.cards)?k.cards:[]).forEach(m=>{
-      if(!m || typeof m!=="object" || typeof m.id!=="string" || p.custom.some(x=>x&&x.id===m.id)) return;
-      p.custom.push(m); ids.push(m.id);
-    });
-    (Array.isArray(k.gone)?k.gone:[]).forEach(id=>{ if(typeof id==="string" && gone.indexOf(id)<0) gone.push(id); });
-  }
-  p.kept={ids,gone};
-  return p;
-}
-/* A stored Pack and Kept read as one, for a reader of a layer not in view: each kept own card in place of the edit it was kept from. */
-function packWithKept(p,k){
-  if(!p || typeof p!=="object" || !k || typeof k!=="object") return p;
-  const own=(Array.isArray(k.cards)?k.cards:[]).filter(m=>m && typeof m.id==="string");
-  if(!own.length) return p;
-  const out=Object.assign({},p), ids=new Set(own.map(m=>m.id));
-  out.custom=(Array.isArray(p.custom)?p.custom:[]).filter(m=>!(m&&ids.has(m.id))).concat(own);
-  if(p.overrides && typeof p.overrides==="object"){ out.overrides=Object.assign({},p.overrides); ids.forEach(id=>{ delete out.overrides[id]; }); }
-  return out;
 }
 
 // Three layers, same shape as roles and facts: engine (nothing) -> catalog -> user edit.
@@ -325,20 +297,13 @@ function writePack(countsOnly){
   let newest="";
   Object.keys(days).forEach(d=>{ if(d>newest) newest=d; });
   Object.keys(days).forEach(d=>{ (d===newest ? open : closed)[d]=days[d]; });
-  Object.keys(pack).forEach(k=>{ if(k!=="days" && k!=="kept") (STATS_FIELDS.indexOf(k)>-1 ? stats : layer)[k]=pack[k]; });
-  const keptIds=new Set(pack.kept && Array.isArray(pack.kept.ids) ? pack.kept.ids : []);
-  const own=(pack.custom||[]).filter(m=>m && keptIds.has(m.id)), gone=pack.kept && Array.isArray(pack.kept.gone) ? pack.kept.gone : [];
-  layer.custom=(pack.custom||[]).filter(m=>!(m && keptIds.has(m.id))); /* plant:kept-off-pack */
+  Object.keys(pack).forEach(k=>{ if(k!=="days") (STATS_FIELDS.indexOf(k)>-1 ? stats : layer)[k]=pack[k]; });
   stats.days=open;
   const older=statsOlderTouched(pack,newest);
   /* A refused write raises the lasting notice from the storage layer; see syncSaveNotice. */
   let ok=true;
   try{
     if(!countsOnly) ok=lySet("Pack",JSON.stringify(layer)) && ok;
-    if(!countsOnly){
-      if(own.length || gone.length) ok=lySet("Kept",JSON.stringify({cards:own,gone})) && ok;
-      else if(lyGet("Kept")!=null) lyDel("Kept");
-    }
     ok=lySet("Stats",JSON.stringify(stats)) && ok;
     if(!countsOnly || older || lyGet("Days")==null) ok=lySet("Days",JSON.stringify(closed)) && ok;
   }catch(e){ ok=false; }
@@ -381,6 +346,6 @@ export {
   savePack, saveStats, flushStats, setStatsFlush,
   packSnapshot,
   packUndoFor,
-  BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack, packWithKept,
+  BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,
   syncSaveNotice, showDeskNotices, eNotice, dropNotice, whoOptions, isFavourite, isIntentFavourite,
 };

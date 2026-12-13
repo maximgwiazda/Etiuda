@@ -7785,7 +7785,7 @@ What is typed here stays in this browser.`;
   function nsDel(name) {
     lsDel(nsKey(name));
   }
-  var LAYER_KEYS = ["Pack", "Kept", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "Flags", "FlagEnds"];
+  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "Flags", "FlagEnds"];
   function layerNsOf(c) {
     const id = c ? String(c.id || "").trim() : "";
     return id ? eNsFor(id) : E_NS;
@@ -10800,7 +10800,6 @@ What is typed here stays in this browser.`;
     pack: () => pack,
     packSnapshot: () => packSnapshot,
     packUndoFor: () => packUndoFor,
-    packWithKept: () => packWithKept,
     rebuildBaseCards: () => rebuildBaseCards,
     resetPack: () => resetPack,
     retiredCards: () => retiredCards,
@@ -11251,8 +11250,7 @@ What is typed here stays in this browser.`;
       intentOverrides: {},
       intentCustom: [],
       baseCards: null,
-      editBases: {},
-      kept: { ids: [], gone: [] }
+      editBases: {}
     };
   }
   var pack = emptyPack();
@@ -11444,42 +11442,6 @@ What is typed here stays in this browser.`;
     else Object.keys(pack.editBases).forEach((k) => {
       if (!pack.editBases[k] || typeof pack.editBases[k] !== "object" || Array.isArray(pack.editBases[k])) delete pack.editBases[k];
     });
-    let kept = null;
-    try {
-      const raw = lyGet("Kept");
-      if (raw) kept = JSON.parse(raw);
-    } catch (e) {
-    }
-    takeKept(pack, kept);
-  }
-  function takeKept(p, k) {
-    const ids = [], gone = [];
-    if (k && typeof k === "object") {
-      (Array.isArray(k.cards) ? k.cards : []).forEach((m) => {
-        if (!m || typeof m !== "object" || typeof m.id !== "string" || p.custom.some((x) => x && x.id === m.id)) return;
-        p.custom.push(m);
-        ids.push(m.id);
-      });
-      (Array.isArray(k.gone) ? k.gone : []).forEach((id) => {
-        if (typeof id === "string" && gone.indexOf(id) < 0) gone.push(id);
-      });
-    }
-    p.kept = { ids, gone };
-    return p;
-  }
-  function packWithKept(p, k) {
-    if (!p || typeof p !== "object" || !k || typeof k !== "object") return p;
-    const own = (Array.isArray(k.cards) ? k.cards : []).filter((m) => m && typeof m.id === "string");
-    if (!own.length) return p;
-    const out = Object.assign({}, p), ids = new Set(own.map((m) => m.id));
-    out.custom = (Array.isArray(p.custom) ? p.custom : []).filter((m) => !(m && ids.has(m.id))).concat(own);
-    if (p.overrides && typeof p.overrides === "object") {
-      out.overrides = Object.assign({}, p.overrides);
-      ids.forEach((id) => {
-        delete out.overrides[id];
-      });
-    }
-    return out;
   }
   function whoOptions() {
     return Array.isArray(pack && pack.who) ? pack.who : WHO_BASE;
@@ -11566,20 +11528,13 @@ What is typed here stays in this browser.`;
       (d === newest ? open : closed)[d] = days[d];
     });
     Object.keys(pack).forEach((k) => {
-      if (k !== "days" && k !== "kept") (STATS_FIELDS.indexOf(k) > -1 ? stats : layer)[k] = pack[k];
+      if (k !== "days") (STATS_FIELDS.indexOf(k) > -1 ? stats : layer)[k] = pack[k];
     });
-    const keptIds = new Set(pack.kept && Array.isArray(pack.kept.ids) ? pack.kept.ids : []);
-    const own = (pack.custom || []).filter((m) => m && keptIds.has(m.id)), gone = pack.kept && Array.isArray(pack.kept.gone) ? pack.kept.gone : [];
-    layer.custom = (pack.custom || []).filter((m) => !(m && keptIds.has(m.id)));
     stats.days = open;
     const older = statsOlderTouched(pack, newest);
     let ok = true;
     try {
       if (!countsOnly) ok = lySet("Pack", JSON.stringify(layer)) && ok;
-      if (!countsOnly) {
-        if (own.length || gone.length) ok = lySet("Kept", JSON.stringify({ cards: own, gone })) && ok;
-        else if (lyGet("Kept") != null) lyDel("Kept");
-      }
       ok = lySet("Stats", JSON.stringify(stats)) && ok;
       if (!countsOnly || older || lyGet("Days") == null) ok = lySet("Days", JSON.stringify(closed)) && ok;
     } catch (e) {
@@ -34638,31 +34593,37 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function rescueEdits(alive, pin) {
-    const ov = pack.overrides || {}, removed = new Set(pack.removed || []), bases = pack.editBases || {}, kept = pack.kept;
-    let n = 0;
+  function rescueEdits(alive, pin, lost) {
+    const ov = pack.overrides || {}, removed = new Set(pack.removed || []), bases = pack.editBases || {};
+    let kept = 0;
     Object.keys(ov).forEach((id) => {
-      if (alive.has(id) || removed.has(id) || kept.gone.indexOf(id) > -1) return;
+      if (alive.has(id) || removed.has(id)) return;
       const base = BASE_M.find((m) => m.id === id) || bases[id];
       if (!base) return;
       const full = Object.assign({}, base, ov[id]), own = {};
       Object.keys(full).forEach((k) => {
         if (k.charAt(0) !== "_") own[k] = full[k];
       });
-      own.id = id;
+      own.id = uid("u:");
       delete own.retired;
       delete own.nextWas;
       if (Array.isArray(own.next)) {
         own.next = own.next.filter((e) => e && alive.has(e.to));
         if (!own.next.length) delete own.next;
       }
+      if (lost[id]) {
+        lost[own.id] = lost[id];
+        delete lost[id];
+      }
       if (own.intents) own.intents = pin(own.id, own.intents);
       pack.custom.push(own);
-      if (kept.ids.indexOf(id) < 0) kept.ids.push(id);
-      alive.add(id);
-      n++;
+      delete ov[id];
+      delete bases[id];
+      renameCard(id, own.id);
+      alive.add(own.id);
+      kept++;
     });
-    return n;
+    return kept;
   }
   function keepOwnShelves(cats2) {
     (pack.custom || []).forEach((m) => {
@@ -34750,7 +34711,7 @@ What is typed here stays in this browser.`;
       const o = pack.overrides[id];
       if (o && o.intents) o.intents = pin(id, o.intents);
     });
-    const kept = rescueEdits(alive, pin);
+    const kept = rescueEdits(alive, pin, lost);
     setLinksAside(lost);
     carryIntentLayer(find);
     keepOwnShelves(c && c.categories || {});
@@ -34772,7 +34733,7 @@ What is typed here stays in this browser.`;
       });
       const moved = rekeyOldCards(BASE_M, alive) + rekeyOldShelves(BASE_CATS);
       const settled = settleEdits(null, BASE_M, []);
-      bootKept = rescueEdits(alive, (id, l) => l);
+      bootKept = rescueEdits(alive, (id, l) => l, {});
       if (bootKept) keepOwnShelves(BASE_CATS);
       if (moved + bootKept || settled) savePack();
       bootStars = (pack.favourites || []).filter((id) => !alive.has(id)).length;
@@ -34785,7 +34746,7 @@ What is typed here stays in this browser.`;
     (pack.custom || []).forEach((m) => {
       if (m && m.id) alive.add(m.id);
     });
-    const kept = rescueEdits(alive, (id, l) => l);
+    const kept = rescueEdits(alive, (id, l) => l, {});
     if (!kept) return false;
     keepOwnShelves(BASE_CATS);
     savePack();
@@ -35971,7 +35932,7 @@ What is typed here stays in this browser.`;
     layers.forEach((ns) => {
       const isLoose = ns === E_NS;
       const isActive = !isLoose && !!activeNs && ns === activeNs;
-      const p = packWithKept(readLayerJson(ns, "Pack"), readLayerJson(ns, "Kept"));
+      const p = readLayerJson(ns, "Pack");
       const baseById = /* @__PURE__ */ new Map();
       if (isActive && active && Array.isArray(active.cards)) {
         active.cards.forEach((c) => {
