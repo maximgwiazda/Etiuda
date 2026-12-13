@@ -39,6 +39,10 @@
  *   af9 an all-users install gives the folder it makes (the stage the swap renames to the install folder), and a parent it had
  *       to make, to Administrators, so an account whose token is not split, which owns what it makes, does not leave the next
  *       silent update a folder the judge refuses; a folder that was there keeps its owner
+ *   af10 the computer's own administrators are trusted as owner or entry: the direct members of Administrators, a domain group
+ *       among them, and the installer's own account where its token holds Administrators enabled; where the members cannot be
+ *       read, that account and the local Administrator (RID 500) alone, noted for the log. A standard account stays refused,
+ *       owner or entry, inherited or not
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -66,6 +70,25 @@ const functionOf = (text, name) => {
   const m = new RegExp("^[ \\t]*Function " + name.replace(/\./g, "\\.") + "\\r?\\n([\\s\\S]*?)^[ \\t]*FunctionEnd", "m").exec(text);
   return m ? m[1] : "";
 };
+/* etiudaFolderAdminsRead, read once a judgement: the SIDs trusted as this computer's administrators, "|SID|SID|", and what trusts them. */
+function adminsFrom(macro, trust) {
+  const read = functionOf(macro, "etiudaFolderAdminsRead");
+  const add = v => new RegExp("StrCpy \\$etiudaFolderAdmins \"\\$etiudaFolderAdmins" + v + "\\|\"").test(read);
+  return {
+    /* Each SID in the list is trusted, as owner or entry. */
+    listed: /\$\{If\} \$3 == "0"\r?\n\s*\$\{StrContains\} \$4 "\|\$2\|" \$etiudaFolderAdmins\r?\n\s*\$\{If\} \$4 != ""\r?\n\s*StrCpy \$3 "1"\r?\n/.test(trust)
+      && /^\s*Call etiudaFolderAdminsRead\r?\n/m.test(functionOf(macro, "etiudaFolderJudge")),
+    /* The direct members of the group named by S-1-5-32-544, by their SIDs. */
+    members: /LookupAccountSidW\(p 0, p r0, w \.r6, /.test(read) && /NetLocalGroupGetMembers\(p 0, w r6, i 0, \*p \.r3, i -1, \*i \.r4, \*i \.r5, p 0\) i \.r2'/.test(read)
+      && add("\\$9"),
+    /* This process's own account, read from its token, and whether only where that token holds Administrators enabled. */
+    self: /GetTokenInformation\(p r3, i 1, p r4, i 512, \*i \.r5\) i \.r1'/.test(read) && add("\\$5"),
+    selfOnlyAdmin: /CheckTokenMembership\(p 0, p r0, \*i \.r2\) i \.r1'\r?\n\s*\$\{If\} \$1 <> 0\r?\n\s*\$\{AndIf\} \$2 <> 0\r?\n/.test(read),
+    /* Where the members cannot be read: the local Administrator account, RID 500 of this computer's own domain. */
+    fallback500: /LookupAccountNameW\(p 0, w r6, p r4, \*i 256, w \.r7, \*i \$\{NSIS_MAX_STRLEN\}, \*i \.r8\) i \.r1'/.test(read) && add("\\$5-500"),
+    noted: /StrCpy \$etiudaFolderNote "; [^"]*"/.test(read),
+  };
+}
 function readFrom(text) {
   const def = name => { const m = new RegExp("^!define " + name + " (0x[0-9A-Fa-f]+|\\d+)\\s*$", "m").exec(text); return m ? Number(m[1]) : NaN; };
   const macro = macroOf(text, "etiudaFolderCheck");
@@ -91,7 +114,7 @@ function readFrom(text) {
     /* WAS: read from etiudaFolderLeave. NOW: the reading is etiudaFolderJudge, which the page and a silent run share. */
     noneAbove: /\$\{If\} \$1 == ""\r?\n\s*StrCpy \$2 "\?"/.test(functionOf(macro, "etiudaFolderJudge")) ? "?" : "1",
     types: types ? [Number(types[1]), Number(types[2])] : [],
-    sids: list ? [list[1]].concat([...list[2].matchAll(/"(S-[^"]+)"/g)].map(m => m[1])) : [], inheritOnlySid };
+    sids: list ? [list[1]].concat([...list[2].matchAll(/"(S-[^"]+)"/g)].map(m => m[1])) : [], inheritOnlySid, admins: adminsFrom(macro, trust) };
 }
 const FROM = readFrom(NSH);
 /* What the brief names: the accounts trusted to change what runs, and the rights that let an account change it. */
@@ -134,13 +157,27 @@ function parseSddl(sddl) {
 }
 /* etiudaFolderTrusted: a SID trusted to change what runs, CREATOR OWNER only on an inherit-only entry. */
 const domainAdmin = sid => { const m = /^S-1-5-21-\d+-\d+-\d+-(\d+)$/.exec(sid); return !!m && FROM.domainRids.indexOf(Number(m[1])) > -1; };
-const trustedSid = (sid, inheritOnly) => FROM.sids.indexOf(sid) > -1 || domainAdmin(sid) || (inheritOnly && !!FROM.inheritOnlySid && sid === FROM.inheritOnlySid);
+/* The computer the judge runs on: its own domain, the account the installer runs as and whether its token holds Administrators
+   enabled, and the direct members of Administrators (null where they cannot be read). ME is a standard account of it. */
+const LOCAL = "S-1-5-21-1111111111-2222222222-3333333333";
+const ME = LOCAL + "-1001", ADMIN_ME = LOCAL + "-1002", OTHER_ADMIN = LOCAL + "-1004", ADMINS_GROUP = "S-1-5-21-1000000001-1000000002-1000000003-1105";
+const CTX = { machine: LOCAL, self: ADMIN_ME, selfAdmin: true, members: [LOCAL + "-500", ADMIN_ME, OTHER_ADMIN, ADMINS_GROUP] };
+function adminsOf(ctx, from) {
+  const a = from.admins, out = [];
+  if (a.self && (ctx.selfAdmin || !a.selfOnlyAdmin)) out.push(ctx.self);
+  if (ctx.members && a.members) out.push(...ctx.members);
+  if (!ctx.members && a.fallback500) out.push(ctx.machine + "-500");
+  return a.listed ? out : [];
+}
+const trustedSid = (sid, inheritOnly, ctx, from) => (from || FROM).sids.indexOf(sid) > -1 || domainAdmin(sid)
+  || (inheritOnly && !!(from || FROM).inheritOnlySid && sid === (from || FROM).inheritOnlySid)
+  || adminsOf(ctx || CTX, from || FROM).indexOf(sid) > -1;
 /* etiudaFolderOpen: "1" where the owner is not trusted, or an allowed entry that applies holds a right in the mask for a SID that is not. */
-function openBySid(sddl, mode) {
-  const sd = parseSddl(sddl);
-  if (FROM.owner && !trustedSid(sd.owner, false)) return "1";
-  return sd.entries.some(a => FROM.types.indexOf(a.type) > -1 && (mode === "any" || !(a.flags & FROM.inheritOnly))
-    && (a.mask & FROM.mask) && !trustedSid(a.sid, !!(a.flags & FROM.inheritOnly))) ? "1" : "0";
+function openBySid(sddl, mode, ctx, from) {
+  const sd = parseSddl(sddl), f = from || FROM;
+  if (f.owner && !trustedSid(sd.owner, false, ctx, f)) return "1";
+  return sd.entries.some(a => f.types.indexOf(a.type) > -1 && (mode === "any" || !(a.flags & f.inheritOnly))
+    && (a.mask & f.mask) && !trustedSid(a.sid, !!(a.flags & f.inheritOnly), ctx, f)) ? "1" : "0";
 }
 /* The same decision made from icacls's printed lines and the owner by the accounts' English names. */
 const NAMES = ["BUILTIN\\Administrators", "NT AUTHORITY\\SYSTEM", "NT SERVICE\\TrustedInstaller"];
@@ -190,7 +227,6 @@ function leave(c, reader) {
 }
 
 /* ---- the recordings ---- */
-const ME = "S-1-5-21-1111111111-2222222222-3333333333-1001";
 const PL = { SY: "ZARZĄDZANIE NT\\SYSTEM", BA: "BUILTIN\\Administratorzy", BU: "BUILTIN\\Użytkownicy", CO: "TWÓRCA-WŁAŚCICIEL",
   TI: "NT SERVICE\\TrustedInstaller", ME: "DESK\\person" };
 /* A folder only the trusted accounts can change, as icacls lists it, with (I) where its entries are inherited. */
@@ -327,7 +363,8 @@ const CASES = [
     tree: { "D:\\Kept": R.deleteChild, "D:\\Kept\\Etiuda": R.unread } }, "ask"],
   ["a path with nothing readable above it", { mode: "all", instdir: "Q:\\Gone\\Etiuda", tree: {} }, "unread"],
 ];
-const bySid = r => mode => (r.unreadable ? FROM.unread : openBySid(r.sddl, mode));
+const bySidIn = (ctx, from) => r => mode => (r.unreadable ? FROM.unread : openBySid(r.sddl, mode, ctx, from));
+const bySid = bySidIn(CTX);
 const byName = lang => r => mode => (r.unreadable ? "?" : openByName(lang === "en" ? r.ownEn : r.own, r[lang], mode));
 const decide = reader => CASES.map(([name, c]) => [name, leave(c, reader)]);
 const misses = got => got.filter(([name, d], i) => d !== CASES[i][2]).map(([name, d]) => name + " read " + d);
@@ -539,7 +576,7 @@ function silentRefuses(nsh, folder, readme) {
     const stop = lines.slice(gate + seq.length, gate + seq.length + 5);
     if (!stop.some(l => /^!insertmacro etiudaFailLog 27 /.test(l)) || stop.indexOf("SetErrorLevel 27") < 0 || stop[stop.indexOf("SetErrorLevel 27") + 1] !== "Quit")
       problems.push("the refusal does not log and end with 27");
-    if (!stop.some(l => /^!insertmacro etiudaFailLog 27 "[^"]*\(\$etiudaFolderSaid \$etiudaFolderWho\)"/.test(l)))
+    if (!stop.some(l => /^!insertmacro etiudaFailLog 27 "[^"]*\(\$etiudaFolderSaid \$etiudaFolderWho\$etiudaFolderNote\)"/.test(l)))
       problems.push("the refusal's log line does not name what was found ($etiudaFolderWho)");
   }
   const first = lines.findIndex(l => /^(Rename|RMDir|CreateDirectory|!insertmacro etiudaRenameRetry|!insertmacro etiudaRemoveTree|SetOutPath "\$etiudaStage")/.test(l));
@@ -582,8 +619,9 @@ function givesToAdmins(nsh) {
     && lines[gate + 3] === "!insertmacro etiudaOwnAdmins \"$etiudaParentMade\"" && gate + 3 < out;
   return { stage, parent };
 }
-/* An administrator's own account, whose token is not split: what it makes is its own. */
-const ADMIN_ME = "S-1-5-21-1111111111-2222222222-3333333333-1002";
+/* Installed by one administrator whose token is not split, so what it makes is its own, and updated by another, on a computer whose
+   Administrators members cannot be read: there only the updating account and the local Administrator are trusted besides the list. */
+const CTX9 = { machine: LOCAL, self: OTHER_ADMIN, selfAdmin: true, members: null };
 function updateAfterInstall(nsh) {
   const g = givesToAdmins(nsh), owner = given => (given ? "BA" : ADMIN_ME);
   const fromApps = "D:AI(A;OICIIOID;GA;;;CO)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;0x1200a9;;;BU)";
@@ -599,14 +637,15 @@ function updateAfterInstall(nsh) {
   /* The install itself was admitted: the judge read the folder above, which the account did not make. */
   const first = [leave({ mode: "all", instdir: "D:\\Apps\\Etiuda", tree: APPS }, bySid),
     leave({ mode: "all", instdir: "\\\\files\\admin\\New\\Etiuda", tree: { "\\\\files\\admin": R.domainAdmins } }, bySid)];
-  return cases.map(([name, c], i) => [name, first[i], leave(c, bySid)]);
+  return cases.map(([name, c], i) => [name, first[i], leave(c, bySidIn(CTX9))]);
 }
 {
   let got, problems;
   try { got = updateAfterInstall(INSTALLER); problems = got.filter(([, f, u]) => f !== "go" || u !== "go").map(([n, f, u]) => n + ": install " + f + ", update " + u); }
   catch (e) { problems = ["the model threw: " + e.message]; }
   check(problems.length === 0, "af9 an all-users install by an account whose token is not split gives the folder it makes, and a parent it had to"
-    + " make, to Administrators, so a silent all-users update into it is admitted: " + (got || []).map(([n]) => n).join("; "), problems.join("; "));
+    + " make, to Administrators, so a silent all-users update into it by another administrator, where the group's members cannot be read,"
+    + " is admitted: " + (got || []).map(([n]) => n).join("; "), problems.join("; "));
   const lifts = [
     ["the stage left to the account", INSTALLER.replace("    !insertmacro etiudaOwnAdmins \"$etiudaStage\"\n", "")],
     ["the parent left to the account", INSTALLER.replace("      !insertmacro etiudaOwnAdmins \"$etiudaParentMade\"\n", "")],
@@ -616,7 +655,56 @@ function updateAfterInstall(nsh) {
   check(!stay.length, "af9 control: the stage or the parent left to the account, or another SID given, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
 }
 
-const EXPECTED = 11;
+/* af10: the computer's own administrators, as owner or entry: the direct members of Administrators (a domain group among them by its
+   SID), and the installer's own account where its token holds Administrators enabled; where the members cannot be read, that account
+   and the local Administrator alone. A standard account stays refused, its entries inherited or not. */
+const SEALED = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+const ownedBy = sid => ({ sddl: "O:" + sid + SEALED });
+const granted = (sid, inherited) => ({ sddl: "O:BA" + SEALED + "(A;OICI" + (inherited ? "ID" : "") + ";0x1301bf;;;" + sid + ")" });
+const UNREAD = { machine: LOCAL, self: ADMIN_ME, selfAdmin: true, members: null };
+const NOT_ADMIN = { machine: LOCAL, self: ME, selfAdmin: false, members: CTX.members };
+const AF10 = [
+  ["a folder owned by the installing administrator's own account", ownedBy(ADMIN_ME), CTX, "go"],
+  ["a folder owned by a standard account", ownedBy(ME), CTX, "ask"],
+  ["the installing administrator's own account granted Modify", granted(ADMIN_ME), CTX, "go"],
+  ["a standard account granted Modify", granted(ME), CTX, "ask"],
+  ["a standard account granted Modify by an inherited entry", granted(ME, true), CTX, "ask"],
+  ["a folder owned by another member of Administrators", ownedBy(OTHER_ADMIN), CTX, "go"],
+  ["a folder owned by a domain group that is a member of Administrators", ownedBy(ADMINS_GROUP), CTX, "go"],
+  ["a folder owned by the local Administrator", ownedBy(LOCAL + "-500"), CTX, "go"],
+  ["a folder owned by the installing account, its token without Administrators enabled", ownedBy(ME), NOT_ADMIN, "ask"],
+  ["members unread: a folder owned by the installing administrator's own account", ownedBy(ADMIN_ME), UNREAD, "go"],
+  ["members unread: a folder owned by the local Administrator", ownedBy(LOCAL + "-500"), UNREAD, "go"],
+  ["members unread: a folder owned by another member of Administrators", ownedBy(OTHER_ADMIN), UNREAD, "ask"],
+  ["members unread: a standard account granted Modify by an inherited entry", granted(ME, true), UNREAD, "ask"],
+];
+const af10 = text => {
+  const from = readFrom(text);
+  return AF10.filter(([, r, ctx, want]) => leave({ mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { ...APPS, "D:\\Apps\\Etiuda": r } },
+    bySidIn(ctx, from)) !== want).map(([n, , , want]) => n + " is not " + want);
+};
+{
+  let problems;
+  try { problems = af10(NSH); } catch (e) { problems = ["the model threw: " + e.message]; }
+  if (!readFrom(NSH).admins.noted) problems.push("where the members cannot be read, nothing is noted for the log");
+  check(problems.length === 0, "af10 the computer's administrators are trusted as owner or entry and a standard account is not: "
+    + AF10.map(([n, , , w]) => n + " " + w).join("; "), problems.join("; "));
+  const plant = (from, to) => { if (NSH.split(from).length !== 2) throw new Error("plant anchor not once: " + from); return NSH.replace(from, to); };
+  let stay = [];
+  try {
+    const lifts = [
+      ["the list not consulted", plant("${StrContains} $4 \"|$2|\" $etiudaFolderAdmins", "StrCpy $4 \"\"")],
+      ["the members not read", plant("StrCpy $etiudaFolderAdmins \"$etiudaFolderAdmins$9|\"", "Nop")],
+      ["the installer's own account trusted without Administrators enabled", plant("    ${AndIf} $2 <> 0\n", "")],
+      ["the local Administrator not trusted where the members cannot be read", plant("StrCpy $etiudaFolderAdmins \"$etiudaFolderAdmins$5-500|\"", "Nop")],
+    ];
+    stay = lifts.filter(([, t]) => !af10(t).length).map(([w]) => w);
+  } catch (e) { stay = [e.message]; }
+  check(!stay.length, "af10 control: the list not consulted, the members not read, the installer's own account trusted without Administrators"
+    + " enabled, or the local Administrator dropped where the members cannot be read, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+}
+
+const EXPECTED = 13;
 if (asserted !== EXPECTED) { failed++; asserted++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + asserted + " failures=" + failed);
 console.log(failed ? "allusers-folder: " + failed + " of " + asserted + " failed" : "allusers-folder: all " + asserted + " passed");

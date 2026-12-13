@@ -15,9 +15,115 @@
   Var etiudaFolderBack
   Var etiudaFolderSaid
   Var etiudaFolderWho
+  Var etiudaFolderAdmins
+  Var etiudaFolderNote
+
+  # [SID] on the stack, its text back, or "unreadable SID".
+  Function etiudaSidText
+    Exch $0
+    Push $1
+    Push $2
+    System::Call 'advapi32::ConvertSidToStringSidW(p r0, *p .r1) i .r2'
+    StrCpy $0 "unreadable SID"
+    ${If} $2 <> 0
+      # Copied up to its end: a fixed-length read runs past the small buffer the call allocates.
+      System::Call 'kernel32::lstrcpynW(w .r0, p r1, i ${NSIS_MAX_STRLEN})'
+      System::Call 'kernel32::LocalFree(p r1)'
+    ${EndIf}
+    Pop $2
+    Pop $1
+    Exch $0
+  FunctionEnd
+
+  # This computer's administrators, in $etiudaFolderAdmins as "|SID|SID|": the direct members of Administrators (a domain group among
+  # them by its own SID) and this process's own account where its token holds Administrators enabled. Where the members cannot be read,
+  # that account and the local Administrator (RID 500 of this computer's own domain) alone, which $etiudaFolderNote says for the log.
+  Function etiudaFolderAdminsRead
+    Push $0
+    Push $1
+    Push $2
+    Push $3
+    Push $4
+    Push $5
+    Push $6
+    Push $7
+    Push $8
+    Push $9
+    StrCpy $etiudaFolderAdmins "|"
+    StrCpy $etiudaFolderNote ""
+    System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-5-32-544", *p .r0)'
+    System::Call 'advapi32::CheckTokenMembership(p 0, p r0, *i .r2) i .r1'
+    ${If} $1 <> 0
+    ${AndIf} $2 <> 0
+      System::Call 'advapi32::OpenProcessToken(p -1, i 8, *p .r3) i .r1'
+      ${If} $1 <> 0
+        System::Alloc 512
+        Pop $4
+        System::Call 'advapi32::GetTokenInformation(p r3, i 1, p r4, i 512, *i .r5) i .r1'
+        ${If} $1 <> 0
+          System::Call '*$4(p .r5)'
+          Push $5
+          Call etiudaSidText
+          Pop $5
+          StrCpy $etiudaFolderAdmins "$etiudaFolderAdmins$5|"
+        ${EndIf}
+        System::Free $4
+        System::Call 'kernel32::CloseHandle(p r3)'
+      ${EndIf}
+    ${EndIf}
+    # The group by its SID's name, which a Polish Windows writes in Polish.
+    StrCpy $2 "its name not found"
+    System::Call 'advapi32::LookupAccountSidW(p 0, p r0, w .r6, *i ${NSIS_MAX_STRLEN}, w .r7, *i ${NSIS_MAX_STRLEN}, *i .r8) i .r1'
+    ${If} $1 <> 0
+      System::Call 'netapi32::NetLocalGroupGetMembers(p 0, w r6, i 0, *p .r3, i -1, *i .r4, *i .r5, p 0) i .r2'
+      ${If} $2 = 0
+        StrCpy $5 0
+        ${DoWhile} $5 < $4
+          IntOp $8 $5 * ${NSIS_PTR_SIZE}
+          IntPtrOp $9 $3 + $8
+          System::Call '*$9(p .r9)'
+          Push $9
+          Call etiudaSidText
+          Pop $9
+          StrCpy $etiudaFolderAdmins "$etiudaFolderAdmins$9|"
+          IntOp $5 $5 + 1
+        ${Loop}
+        System::Call 'netapi32::NetApiBufferFree(p r3)'
+      ${EndIf}
+    ${EndIf}
+    ${If} $2 != 0
+      System::Call 'kernel32::GetComputerNameW(w .r6, *i ${NSIS_MAX_STRLEN}) i .r1'
+      System::Alloc 256
+      Pop $4
+      System::Call 'advapi32::LookupAccountNameW(p 0, w r6, p r4, *i 256, w .r7, *i ${NSIS_MAX_STRLEN}, *i .r8) i .r1'
+      # SidTypeDomain (3): the computer's own account domain, whose RID 500 is the local Administrator.
+      ${If} $1 <> 0
+      ${AndIf} $8 = 3
+        Push $4
+        Call etiudaSidText
+        Pop $5
+        StrCpy $etiudaFolderAdmins "$etiudaFolderAdmins$5-500|"
+      ${EndIf}
+      System::Free $4
+      StrCpy $etiudaFolderNote "; the members of Administrators were not read ($2), so only this account and the local Administrator were trusted besides the fixed list"
+      DetailPrint "The members of Administrators were not read ($2); only this account and the local Administrator are trusted besides the fixed list."
+    ${EndIf}
+    System::Call 'kernel32::LocalFree(p r0)'
+    Pop $9
+    Pop $8
+    Pop $7
+    Pop $6
+    Pop $5
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
+  FunctionEnd
 
   # [SID, inherit-only flag] on the stack, "1" back where the SID is trusted to change what runs, else the SID as text: Administrators,
-  # SYSTEM, TrustedInstaller, a domain's Domain Admins or Enterprise Admins, and CREATOR OWNER on an inherit-only entry alone.
+  # SYSTEM, TrustedInstaller, a domain's Domain Admins or Enterprise Admins, CREATOR OWNER on an inherit-only entry alone, and this
+  # computer's administrators (etiudaFolderAdminsRead).
   Function etiudaFolderTrusted
     Exch $1
     Exch
@@ -27,13 +133,9 @@
     Push $4
     Push $5
     Push $6
-    StrCpy $2 "unreadable SID"
-    System::Call 'advapi32::ConvertSidToStringSidW(p r0, *p .r3) i .r4'
-    ${If} $4 <> 0
-      # Copied up to its end: a fixed-length read runs past the small buffer the call allocates.
-      System::Call 'kernel32::lstrcpynW(w .r2, p r3, i ${NSIS_MAX_STRLEN})'
-      System::Call 'kernel32::LocalFree(p r3)'
-    ${EndIf}
+    Push $0
+    Call etiudaSidText
+    Pop $2
     StrCpy $3 "0"
     ${If} $2 == "S-1-5-32-544"
     ${OrIf} $2 == "S-1-5-18"
@@ -65,6 +167,12 @@
             StrCpy $3 "1"
           ${EndIf}
         ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    ${If} $3 == "0"
+      ${StrContains} $4 "|$2|" $etiudaFolderAdmins
+      ${If} $4 != ""
+        StrCpy $3 "1"
       ${EndIf}
     ${EndIf}
     ${If} $3 == "1"
@@ -186,6 +294,7 @@
     Push $3
     Push $4
     StrCpy $etiudaFolderWho ""
+    Call etiudaFolderAdminsRead
     # Resolved first, as Windows will resolve it: "C:\Program Files\..\Users\Public" is no folder under Program Files.
     System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'
     ${If} $2 > 0

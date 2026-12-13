@@ -2321,7 +2321,8 @@ async function elevatedLooseExisting(rec, who) {
 }
 
 /* named-account-folder: an all-users install with /S /D, where the folder check reads owners and entries by SID and trusts Administrators,
-   SYSTEM, TrustedInstaller, Domain Admins, Enterprise Admins and CREATOR OWNER on an inherit-only entry alone. Into a folder only
+   SYSTEM, TrustedInstaller, Domain Admins, Enterprise Admins, CREATOR OWNER on an inherit-only entry alone and the computer's own
+   administrators (Administrators' direct members, and the installer's own account). The leg's account is none of them. Into a folder only
    administrators may change but for one standard account made for the leg, given modify on it by name; into a folder only administrators
    may change, under a parent that account may change; and, the control, into a folder only administrators may change. Green where the
    first two end 27, each logging a SID with the right it holds, and the third installs. Red where either of the first two installs, or the
