@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 386; /* 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 394; /* 386 + dsfep14 to dsfep21 (signed out everywhere, its door); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 241 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 242 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -6048,6 +6048,38 @@ CASES.freedDoor = async (s, page) => {
     && !!plPair && plPair[0] === FREED_PL[0] && plPair[1] === FREED_PL[1] && plScreen.indexOf(FREED_PL[0]) >= 0 && plScreen.indexOf("Zaloguj się ponownie") >= 0
     && stopped.state === "stopped";
 };
+/* SIGNED OUT EVERYWHERE: the service's "signin" with why "signed-out" (the record's case "signin-everywhere") ends the seat as a freeing
+   does, and the door says the designer's line for it in place of the lead's, EN and PL, screen and panel; the file keeps the mark, a
+   freeing without it says the lead's lines, and the next certificate clears both. */
+const OUT_EN = ["An administrator has signed this account out everywhere.", "Sign in again to continue."];
+const OUT_PL = ["To konto zostało wylogowane wszędzie przez administratora.", "Aby kontynuować, należy zalogować się ponownie."];
+CASES.signedOutDoor = async (s, page) => {
+  const pg = page || P;
+  const c = ANSWER_CASES.find(x => x.case === "signin-everywhere");
+  if (!pg || !c) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const ans = s.signinAnswer({ status: c.status, bytes: Buffer.from(JSON.stringify(c.body)) }, DESK_KEY);
+  const io = Object.assign(renewIo(answer({ id_token: jwt(msClaims(undefined)) }), answer(c.body, c.status)), { deskNow: () => NOW + 9 });
+  const renewed = await s.signinRenewHeld(io, MS, DESK_KEY, heldOf({ seated: true, holding: FREED_TEAM }), () => NOW);
+  const h = renewed.held, back = s.signinFileRead(s.signinFileText({ held: h })).held;
+  const view = s.signinViewOf(back, viewFacts({ last: NOW + 30 * DAY_MS }));
+  const v = pg.signinRead(view), ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds), screen = words(pg.firstSigninHtml(v)), panel = pg.signinDoor(v);
+  storage.lsSet("eUiLang", "pl");
+  let plPair = null, plScreen = "";
+  try { plPair = pg.deskDoorLines(pg.deskDoorState(v)); plScreen = words(pg.firstSigninHtml(v)); } finally { storage.lsSet("eUiLang", "en"); }
+  /* A lead's freeing after a sign-in again: the lead's lines, the mark gone with the certificate that came between. */
+  const again = s.signinSettle(h, { ok: true, code: CODE, cert: cert({ issued: NOW + 10 }), doors: [] }, NOW + 10);
+  const lead = s.signinSettle(again, { ok: false, reason: "signin" }, NOW + 11, NOW + 11);
+  const leadPair = pg.deskDoorLines(pg.deskDoorState(pg.signinRead(s.signinViewOf(lead, viewFacts({ last: NOW + 30 * DAY_MS })))));
+  return c.status === 403 && c.body.reason === "signin" && c.body.why === "signed-out" && ans.ok === false && ans.reason === "signin" && ans.why === "signed-out"
+    && h.cert === null && h.freed === NOW + 9 && h.freedWhy === "signed-out" && back.freedWhy === "signed-out" && view.freedWhy === "signed-out"
+    && ds.state === "freed" && pair[0] === OUT_EN[0] && pair[1] === OUT_EN[1] && screen.indexOf(OUT_EN[0]) >= 0 && screen.indexOf(OUT_EN[1]) >= 0
+    && screen.indexOf(FREED_EN[0]) < 0 && screen.indexOf(FREED_EN[1]) < 0
+    && !!panel && panel.moment === "freed" && panel.heading === OUT_EN[0] && panel.line === OUT_EN[1]
+    && !!plPair && plPair[0] === OUT_PL[0] && plPair[1] === OUT_PL[1] && plScreen.indexOf(OUT_PL[0]) >= 0 && plScreen.indexOf(OUT_PL[1]) >= 0
+    && !("freedWhy" in again) && lead.freed === NOW + 11 && lead.freedWhy !== "signed-out" && leadPair[0] === FREED_EN[0] && leadPair[1] === FREED_EN[1];
+};
 /* Every other refusal, the wait, the service's none (a lapsed payment, `ended` as before) and a provider's refusal keep the certificate,
    the desk working on it, and stamp nothing. */
 CASES.freedOthers = async s => {
@@ -6392,6 +6424,7 @@ const LEGS = [
   ["dsfe1", "freedEnds", "class A, the desk's half: the service's freed answer at a renewal sets the certificate and its doors aside, freed stamped with the desk's time, so the desk stops at once; the view, the file and the next certificate agree"],
   ["dsfe2", "freedKeeps", "a freed renewal keeps the account, its code, its words and the store's offer, writes and removes no file, and neither leaves nor forgets the store"],
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
+  ["dsfe7", "signedOutDoor", "signed out everywhere: the service's signin with why signed-out ends the seat as a freeing does, kept in the file and the view, and the door says the designer's line for it, EN and PL, screen and panel; a lead's freeing after a sign-in says the lead's lines"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
   ["dsfe6", "noRoleDoor", "a seat freed by no-role has the stop's door state and the renewal moment saying the no-role refusal, never the freed state; a lead's freed seat keeps the freed state"],
@@ -6686,7 +6719,8 @@ const DESK_READS = {
   "none": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && !!h.cert && h.ended === NOW && h.said === ""
     && JSON.stringify(h.trials) === JSON.stringify(c.body.trials); },
   "waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && h.said === "waiting" && h.ask === false && h.refresh === "sealed:rt"; },
-  "signin": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW; },
+  "signin": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && !h.freedWhy; },
+  "signin-everywhere": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && r.why === "signed-out" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && h.freedWhy === "signed-out"; },
   "replaced": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "replaced" && h.refresh === "" && h.ask === true && h.cert === null && h.doors.length === 0 && !("freed" in h) && h.said === "replaced"; },
   "token": r => r.ok === false && r.reason === "token",
   "access-token": r => r.ok === false && r.reason === "access-token" && r.managed === true,
@@ -7285,6 +7319,15 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep13", ["    if(!checkFilled && !freed) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\"); /* plant:door-freed-nocheck */", "    if(!checkFilled) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\");"], "freedDoor");
   await plantPage("dsfep11", ["[doorTextPress(freed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
   await plantPage("dsfep12", ["  if(v.freed>0 && deskDoorState(v).state===\"freed\"){", "  if(false){"], "freedDoor");
+  /* Signed out everywhere (dsfe7): each line that carries the why from the answer to the door, planted alone. */
+  await plant("dsfep14", ["  const why = reason === \"signin\" && j.why === \"signed-out\" ? { why: \"signed-out\" } : {}; /* plant:why-read */", "  const why = {};"], "signedOutDoor");
+  await plant("dsfep15", ["  if (ends) aside.freedWhy = ans.why === \"signed-out\" ? \"signed-out\" : \"\"; /* plant:freed-why-settle */", ""], "signedOutDoor");
+  await plant("dsfep16", ["    delete out.freedWhy; /* plant:freed-why-clear */", ""], "signedOutDoor");
+  await plant("dsfep17", ["  if (out.held && out.held.freed > 0 && h.freedWhy === \"signed-out\") out.held.freedWhy = \"signed-out\"; /* plant:freed-why-file */", ""], "signedOutDoor");
+  await plant("dsfep18", ["  if (signedIn && held && held.freed > 0 && held.freedWhy === \"signed-out\") view.freedWhy = \"signed-out\"; /* plant:view-freed-why */", ""], "signedOutDoor");
+  await plantPage("dsfep19", ["    freedWhy: signedIn && o.freedWhy===\"signed-out\" ? \"signed-out\" : \"\", /* plant:read-freed-why */", "    freedWhy: \"\","], "signedOutDoor");
+  await plantPage("dsfep20", [" out:state===\"freed\" && v.freedWhy===\"signed-out\"}; /* plant:door-state-out */", "};"], "signedOutDoor");
+  await plantPage("dsfep21", ["  if(ds.state===\"freed\" && ds.out) return [", "  if(false) return ["], "signedOutDoor");
   const gated = MAIN.replace("function writeBranch(stem, text) {\n", "function writeBranch(stem, text) {\n  if (!signinView().signedIn) return { ok: false };\n");
   check(gated !== MAIN && outsideNames(gated).slice().sort().join() !== expectOutside.slice().sort().join(),
     "dsp14 plant a sign-in gate on the desk file's write turns ds5a red");

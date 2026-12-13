@@ -1828,6 +1828,9 @@ UI_STRINGS.pl={
   "This account's seat has ended; Etiuda stops on {DATE}.":"Miejsce tego konta wygasło; Etiuda zatrzyma się {DATE}.",
   /* A seat taken back: the copywriter's words. */
   "This account's seat on the team has been taken back.":"Miejsce tego konta w zespole zostało odebrane.",
+  /* Signed out everywhere by an administrator: the designer's words. */
+  "An administrator has signed this account out everywhere.":"To konto zostało wylogowane wszędzie przez administratora.",
+  "Sign in again to continue.":"Aby kontynuować, należy zalogować się ponownie.",
   "Signed out by a newer sign-in":"Wylogowano po nowszym logowaniu",
   "This account signed in on another computer. Sign in again to use Etiuda here.":"To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",
   "Ask the team leader for a new invitation to this email address, then sign in again.":"Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
