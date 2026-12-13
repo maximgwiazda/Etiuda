@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 98;
+const EXPECTED = 99;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -386,11 +386,17 @@ try {
     + JSON.stringify(refusals.map(r => r[0])));
   check(C2.v2Problems(Object.assign({}, file, { cards: [Object.assign({}, file.cards[0], { paxOwn: true })] })).length === 0,
     "11c paxOwn is ignored, not validated");
+  const retiredSaid = ["INTENT", "TOPIC", "Z"].map(name => bad({ list: [{ name, rules: [{ when: [], write: {} }] }] })[0]);
+  check(JSON.stringify(retiredSaid) === JSON.stringify([
+    "variables INTENT: {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
+    "variables TOPIC: {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.",
+    "variables Z: {Z} is no longer a token. Write z in its place."]),
+    "11e a retired token's name is refused with the name to write instead: " + JSON.stringify(retiredSaid));
   const vb = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8");
   const fixed = (fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-v2.js"), "utf8").match(/V2_VAR_FIXED=\[([^\]]*)\]/) || [, ""])[1];
-  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).concat(["INTENT", "TOPIC", "Z"]).sort();
+  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).sort();
   check(JSON.stringify((fixed.match(/"[A-Z]+"/g) || []).map(x => x.slice(1, -1)).sort()) === JSON.stringify(notEditable) && vb.length > 0,
-    "11d the reader's list of built-ins not set by rules is variables.js's, with the three retired tokens: " + JSON.stringify(notEditable));
+    "11d the reader's list of built-ins not set by rules is variables.js's: " + JSON.stringify(notEditable));
 
   /* ---- 12. the address choices are the rules they write, and read back ----------------------- */
   const choices = [];
