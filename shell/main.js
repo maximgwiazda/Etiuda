@@ -10614,6 +10614,8 @@ function signinClockText(text, clock, sign) {
   const mark = String(sign(signinClockBytes(c)) || "");
   return /^[0-9a-f]{128}$/.test(mark) ? JSON.stringify(Object.assign(d, { clock: c, clockMark: mark }), null, 1) + "\n" : text; /* plant:clock-apart */
 }
+/* The person's one trial is the seat held, begun at the desk or taken on by Studio's sign-in. */
+function signinTrialSeat(held) { return !!held.holding && (held.holding.on === "trial" || held.holding.on === "studio-trial"); } /* plant:view-one-trial */
 /* What the page is told, from `held` and what signinView gathers: no token and nothing from the provider; who is signed in, the code,
    the seat and its doors as the service last said them (signinSaidOf), the sign-in that waits, and whether the system keeps one; then,
    on the desk's own clock, whether it works, that clock, the held certificate's end, the day it stopped, the network, when the service
@@ -10631,7 +10633,7 @@ function signinViewOf(kept, o) {
     seat: !signedIn ? "" : held.cert ? (signinLapsed(held, now) ? "lapsed" : "held") : "none",
     /* Ask your lead, and the person's own trial's end where its certificate is the one held (a team is its lead's own). */
     askLead: !!signedIn && held.askLead === true, /* plant:view-ask-lead */
-    trialUntil: !!signedIn && held.askLead === true && !!held.cert && held.cert.deskOnly === true ? Number(held.cert.until) || 0 : 0,
+    trialUntil: !!signedIn && held.askLead === true && !!held.cert && (held.cert.deskOnly === true || signinTrialSeat(held)) ? Number(held.cert.until) || 0 : 0,
     licenceManaged: signedIn ? held.managed === true : o.licenceManaged === true, cause: signedIn && held.managed === true ? held.cause || "" : "", /* plant:view-licence-managed */
     at: signedIn ? held.at : 0, reached: !signedIn || held.reached !== false, ask: !!signedIn && held.ask === true,
     refused: signedIn ? held.said : "", busy: busy ? busy.provider : "", said: o.said,

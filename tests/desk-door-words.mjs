@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 54, PLANTS = 64; /* was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 54, PLANTS = 65; /* + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -337,7 +337,7 @@ CASES.seamShape = (pg = P) => {
   const expectedTypes = {
     day: "number", deskEnd: "number", ended: "number", ends: "number", lead: "string", now: "number",
     online: "boolean", orgLicence: "boolean", seatOn: "string", state: "string", stoppedAt: "number",
-    studioEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string"
+    studioEnd: "number", trialEnd: "number", until: "number", waitingOnLead: "boolean", askedMany: "string", why: "string"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
@@ -358,9 +358,13 @@ CASES.seamShape = (pg = P) => {
       && s(Object.assign({}, trialsOnly, { askLead: true })).state === "waiting"
       && s(Object.assign({}, trialsOnly, trialSeat, { askLead: true })).state === "waiting"
       && s(Object.assign({}, trialsOnly, trialSeat)).state === "stopped";
+    /* A person has one trial: named by Studio's key alone, its end is the trial's end, its ending the trial's, its day in the lines. */
+    const oneTrial = Object.assign({}, trialsOnly, { trials: { studio: T_DESK_END } }), oneWait = s(Object.assign({}, oneTrial, { askLead: true }));
+    const oneTrialOk = s(oneTrial).state === "trial-over" && s(oneTrial).trialEnd === T_DESK_END && oneWait.state === "waiting"
+      && pg.deskDoorLines(oneWait)[1].includes(" " + pg.doorDay(T_DESK_END, T_NOW) + ".") && pg.deskDoorLines(s(oneTrial))[1].includes(" " + pg.doorDay(T_DESK_END, T_NOW) + ".");
     const busyRefusedOk = s(Object.assign({}, VIEWS.first, { busy: "microsoft" })).state === "none"
       && s(Object.assign({}, VIEWS.first, { said: "unreached" })).state === "none";
-    return shapesOk && stoppedPlain && noCompoundTeam && noCompoundEnded && trialsEndedOk && busyRefusedOk;
+    return shapesOk && stoppedPlain && noCompoundTeam && noCompoundEnded && trialsEndedOk && oneTrialOk && busyRefusedOk;
   } finally {
     hostOff();
   }
@@ -1086,7 +1090,10 @@ if (!PLANTS_OFF) {
     ["else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && !v.online && !signinWaiting(v) && !signinStranded(v)) state=\"first-offline\"; /* plant:door-first-offline */", "else if(false) state=\"first-offline\";"],
     "seam"); /* was: on state1o_en; the door draws the offline box from the network's absence too, so the state is held where it is read */
   await plant("ddp20", SIGNIN_PATH,
-    ["const trialOver=seatOn===\"trial\" || (!seatOn && deskEnd>0); /* plant:door-trial-over */", "const trialOver=seatOn===\"trial\";"],
+    ["const trialOver=seatOn===\"trial\" || (!seatOn && trialEnd>0); /* plant:door-trial-over */", "const trialOver=seatOn===\"trial\";"],
+    "seamShape");
+  await plant("ddp66", SIGNIN_PATH,
+    ["const trialEnd=deskEnd||studioEnd; /* plant:door-one-trial */", "const trialEnd=deskEnd;"],
     "seamShape");
   await plant("ddp21", SIGNIN_PATH,
     ["else if(!works && v.signedIn && waitingOnLead && (trialOver || (!seatOn && !(v.stoppedAt>0)))) state=\"waiting\"; /* plant:door-state-waiting */\n  else if(!works && v.signedIn && trialOpen && orgLicence) state=\"trial-over-org\";\n  else if(!works && v.signedIn && trialOpen) state=\"trial-over\";\n  else if(!works && v.signedIn) state=\"stopped\"; /* plant:door-state-stopped */",

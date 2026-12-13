@@ -31296,6 +31296,7 @@ What is typed here stays in this browser.`;
     const seat = v.holding, seatOn = seat ? seat.on : "";
     const deskEnd = v.trials && v.trials.desk || seatOn === "trial" && seat && seat.ends || 0;
     const studioEnd = v.trials && v.trials.studio || 0;
+    const trialEnd = deskEnd || studioEnd;
     const ends = seat && seat.ends ? seat.ends : 0;
     const team = signinTeam();
     const asked = Array.isArray(v.asked) ? v.asked : [];
@@ -31303,7 +31304,7 @@ What is typed here stays in this browser.`;
     const askedMany = !(seat && seat.lead) && !(team && team.lead) && asked.length > 1 ? asked.join(", ") : "";
     const waitingOnLead = !!(v.askLead || signinNoSeat(v) || v.joinWait);
     const orgLicence = !!v.licenceManaged;
-    const trialOver = seatOn === "trial" || !seatOn && deskEnd > 0;
+    const trialOver = seatOn === "trial" || !seatOn && trialEnd > 0;
     const trialOpen = trialOver && !(seatOn && v.stoppedAt > 0);
     let day = 0;
     if (seatOn === "trial" && deskEnd && v.now) {
@@ -31326,6 +31327,7 @@ What is typed here stays in this browser.`;
       lead,
       deskEnd,
       studioEnd,
+      trialEnd,
       ended: v.ended || 0,
       until: v.until || 0,
       stoppedAt: v.stoppedAt || 0,
@@ -31359,7 +31361,7 @@ What is typed here stays in this browser.`;
   }
   function deskDoorLines(ds) {
     const lead = ds.lead || "", n = String(ds.day || 0), dayAt = (at) => at ? doorDay(at, ds.now) : "";
-    const desk = dayAt(ds.deskEnd), studio = dayAt(ds.studioEnd);
+    const desk = dayAt(ds.deskEnd), studio = dayAt(ds.studioEnd), trial = dayAt(ds.trialEnd);
     const ends = dayAt(ds.ends), ended = dayAt(ds.ended), until = dayAt(ds.until);
     const stopped = dayAt(ds.stoppedAt);
     const fill2 = (s, map) => Object.keys(map).reduce((a, k) => a.split(k).join(map[k]), s);
@@ -31370,19 +31372,19 @@ What is typed here stays in this browser.`;
     if (ds.state === "waiting" && ds.askedMany) return [
       t("The requests to join are waiting."),
       /* plant:door-asked-head */
-      fill2(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), { "{LEADS}": ds.askedMany, "{DESK_END}": desk })
+      fill2(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), { "{LEADS}": ds.askedMany, "{DESK_END}": trial })
     ];
     if (ds.state === "waiting") return [
       t("The request to join is waiting."),
-      lead ? fill2(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), { "{LEAD}": lead, "{DESK_END}": desk }) : fill2(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), { "{DESK_END}": desk })
+      lead ? fill2(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), { "{LEAD}": lead, "{DESK_END}": trial }) : fill2(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), { "{DESK_END}": trial })
     ];
     if (ds.state === "trial-over-org") return [
       t("Etiuda's trial has ended."),
-      fill2(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), { "{DESK_END}": desk })
+      fill2(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), { "{DESK_END}": trial })
     ];
     if (ds.state === "trial-over") return [
       t("Etiuda's trial has ended."),
-      fill2(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), { "{DESK_END}": desk })
+      fill2(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), { "{DESK_END}": trial })
     ];
     if (ds.state === "ended") return [
       fill2(t("This account's seat ended on {ENDED}."), { "{ENDED}": ended }),

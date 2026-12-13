@@ -441,6 +441,8 @@ function deskDoorState(v){
   const seat=v.holding, seatOn=seat?seat.on:"";
   const deskEnd=(v.trials&&v.trials.desk)||(seatOn==="trial"&&seat&&seat.ends)||0;
   const studioEnd=(v.trials&&v.trials.studio)||0;
+  /* A person has one trial: the answer names it by where it began, so either key is its end. */
+  const trialEnd=deskEnd||studioEnd; /* plant:door-one-trial */
   const ends=seat&&seat.ends?seat.ends:0;
   const team=signinTeam();
   const asked=Array.isArray(v.asked) ? v.asked : [];
@@ -448,7 +450,7 @@ function deskDoorState(v){
   const askedMany=!(seat&&seat.lead) && !(team&&team.lead) && asked.length>1 ? asked.join(", ") : ""; /* plant:door-asked-many */
   const waitingOnLead=!!(v.askLead || signinNoSeat(v) || v.joinWait); /* B-3a feeds this */ /* plant:door-waiting-noseat */
   const orgLicence=!!v.licenceManaged; /* B-3a feeds this */
-  const trialOver=seatOn==="trial" || (!seatOn && deskEnd>0); /* plant:door-trial-over */
+  const trialOver=seatOn==="trial" || (!seatOn && trialEnd>0); /* plant:door-trial-over */
   /* The ask is read before a stop. A trial with no seat held is read before a stop; a trial seat that has stopped is the stop. */
   const trialOpen=trialOver && !(seatOn && v.stoppedAt>0); /* plant:door-trial-open */
   let day=0;
@@ -467,7 +469,7 @@ function deskDoorState(v){
   else if(works && v.signedIn && seatOn) state="working";
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && !v.online && !signinWaiting(v) && !signinStranded(v)) state="first-offline"; /* plant:door-first-offline */
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state="first";
-  return {state:state, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, ended:v.ended||0, until:v.until||0,
+  return {state:state, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
     stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany,
     orgLicence:orgLicence, online:v.online!==false, now:v.now||0};
 }
@@ -493,21 +495,21 @@ function deskSeatShort(ds){
 /* Heading and line for the state the door, the panel and the Seat row all read. */
 function deskDoorLines(ds){
   const lead=ds.lead||"", n=String(ds.day||0), dayAt=(at)=>at?doorDay(at, ds.now):"";
-  const desk=dayAt(ds.deskEnd), studio=dayAt(ds.studioEnd);
+  const desk=dayAt(ds.deskEnd), studio=dayAt(ds.studioEnd), trial=dayAt(ds.trialEnd);
   const ends=dayAt(ds.ends), ended=dayAt(ds.ended), until=dayAt(ds.until);
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
   if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda starts with a sign-in."),
     t("Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.")];
   if(ds.state==="waiting" && ds.askedMany) return [t("The requests to join are waiting."), /* plant:door-asked-head */
-    fill(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), {"{LEADS}":ds.askedMany, "{DESK_END}":desk})];
+    fill(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), {"{LEADS}":ds.askedMany, "{DESK_END}":trial})];
   if(ds.state==="waiting") return [t("The request to join is waiting."),
-    lead ? fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":desk})
-      : fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), {"{DESK_END}":desk})];
+    lead ? fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":trial})
+      : fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), {"{DESK_END}":trial})];
   if(ds.state==="trial-over-org") return [t("Etiuda's trial has ended."),
-    fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":desk})];
+    fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":trial})];
   if(ds.state==="trial-over") return [t("Etiuda's trial has ended."),
-    fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":desk})];
+    fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
     fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */

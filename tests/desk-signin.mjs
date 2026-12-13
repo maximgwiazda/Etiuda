@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 386; /* 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 387; /* 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 241 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 242 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -479,6 +479,15 @@ CASES.storeOffer = s => {
 /* Board 1020: "pays" and "held" beside a seating answer. Of "pays" the desk reads `team` alone (any other key changes nothing here), its provider
    and a portal only where it is Stripe's own login link; of "held" the first entry it can read, newest first. Each seating answer says them
    afresh (a renewal without them ends them); one that does not reach leaves them; signin.json keeps them and reads them typed again. */
+/* A person has one trial: where Studio's sign-in took on the trial begun here, the seat says studio-trial and its certificate carries no
+   deskOnly, and the ask beside it still names the trial's end. */
+CASES.oneTrialAsk = s => {
+  const c = cert(), until = h => s.signinViewOf(heldOf(Object.assign({ cert: c }, h)), viewFacts({})).trialUntil;
+  const seat = on => ({ on, ends: c.until });
+  return until({ askLead: true, holding: seat("studio-trial") }) === c.until && until({ askLead: true, holding: seat("trial") }) === c.until
+    && until({ askLead: true, holding: seat("own") }) === 0 && until({ askLead: true }) === 0 && until({ askLead: false, holding: seat("studio-trial") }) === 0
+    && until({ askLead: true, cert: cert({ deskOnly: true }) }) === cert({ deskOnly: true }).until;
+};
 CASES.buyWords = s => {
   const stray = o => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [] }, o)), DESK_KEY, true);
   const PORTAL = "https://billing.stripe.com/p/login/test_aB3dE5gH7jK9mN1pQ3rS5tU7";
@@ -6174,7 +6183,8 @@ const LEGS = [
   ["ds2e", "flow", "the whole path at the provider with stand-ins: the token's nonce is made again from this desk's key and the seed, no client secret sent"],
   ["ds2f", "notAllowed", "the organisation's refusal at the provider is its own reason, apart from the person's Cancel and any other refusal"],
   ["dso", "storeOffer", "the store offered only by storeOffer true beside a seating answer, absent, null and every other value none; said afresh by each seating answer, kept where one does not reach"],
-  ["dsb", "buyWords", "what the person pays and what is held, beside a seating answer: pays by deskOnly alone, the portal only where Stripe's own link, the first readable held entry; said afresh, kept where an answer does not reach, kept in signin.json and read typed; the page's view carries the portal as a yes or no"],
+  ["dsb", "buyWords", "what the person pays and what is held, beside a seating answer: pays by team alone, the portal only where Stripe's own link, the first readable held entry; said afresh, kept where an answer does not reach, kept in signin.json and read typed; the page's view carries the portal as a yes or no"],
+  ["dsot", "oneTrialAsk", "beside an ask to give a lead the code, the person's one trial's end is the held certificate's, whether the seat is the trial begun here or the one Studio's sign-in took on; any other seat, or no ask, names none"],
   ["ds3a", "deskBody", "signin/desk's body has the interface's names alone, signed by this desk's key over the service's bytes; the seed on a first sign-in only"],
   ["ds3h", "machineId", "the machine id seam reads MachineGuid on Windows through REG_TOOL and regOpts (read only) and /etc/machine-id on Linux, returning null on failure or empty, and signinIo wires it"],
   ["ds3m", "deskMark", "signin/desk sends mark = HMAC-SHA256(sub, machineId) on first sign-in and renewal, omits mark when the seam returns null or empty, and refuses malformed marks"],
@@ -6676,6 +6686,15 @@ const BUY_READ = (r, c, s, wait) => {
   const want = Object.assign({}, d ? { pays: Object.assign({ provider: d.provider }, d.portal ? { portal: d.portal } : {}) } : {}, e ? { held: { kind: e.kind, provider: e.provider, at: e.at } } : {});
   return r.ok === true && JSON.stringify(r.buy) === JSON.stringify(want) && JSON.stringify(h.buy) === JSON.stringify(want) && (!wait || r.waiting === true);
 };
+/* A person has one trial, wherever it began: once its certificate has run out the door says that trial ended, on its own day, whichever
+   key the answer names it by; and an ask to give a lead the code beside it names its end. */
+const ONE_TRIAL_OVER = (h, c, s) => {
+  if (!P || !c.body.trials) return false;
+  const end = c.body.trials.desk || c.body.trials.studio, after = h.cert.until + 1;
+  const ds = P.deskDoorState(P.signinRead(s.signinViewOf(h, viewFacts({ wall: after, deskNow: after })))), day = P.doorDay(end, ds.now);
+  return ds.state === "trial-over" && ds.trialEnd === end && !!day && P.deskDoorLines(ds)[1].indexOf(" " + day + ".") >= 0;
+};
+const ONE_TRIAL_ASK = (h, s) => s.signinViewOf(Object.assign({}, h, { askLead: true }), viewFacts({})).trialUntil;
 const DESK_READS = {
   "pays": (r, c, s) => !!r.cert && !!c.body.pays.team.portal && BUY_READ(r, c, s),
   "held": (r, c, s) => r.cert === null && BUY_READ(r, c, s),
@@ -6711,9 +6730,10 @@ const DESK_READS = {
   "trial": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly === true && r.code === c.body.code
     && h.cert === r.cert && h.said === "" && !h.ended && JSON.stringify(h.holding) === JSON.stringify(c.body.seat) && JSON.stringify(h.trials) === JSON.stringify(c.body.trials); },
   "studio-trial": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly !== true && h.cert === r.cert
-    && h.holding.on === "studio-trial" && h.holding.ends === c.body.seat.ends && h.trials.desk === c.body.trials.desk && h.trials.studio === c.body.trials.studio; },
+    && h.holding.on === "studio-trial" && h.holding.ends === c.body.seat.ends && h.trials.desk === c.body.trials.desk && h.trials.studio === c.body.trials.studio
+    && ONE_TRIAL_ASK(h, s) === r.cert.until; },
   "trials-ended": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && !!h.cert && h.ended === NOW
-    && h.said === "" && !h.holding && JSON.stringify(h.trials) === JSON.stringify(c.body.trials); },
+    && h.said === "" && !h.holding && JSON.stringify(h.trials) === JSON.stringify(c.body.trials) && ONE_TRIAL_OVER(h, c, s); },
   "own": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly !== true && h.cert === r.cert && h.holding.on === "own" && h.holding.ends === c.body.seat.ends; },
   "team": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly !== true && h.cert === r.cert
     && JSON.stringify(h.holding) === JSON.stringify(c.body.seat) && h.holding.lead === c.body.seat.lead; },
@@ -6785,6 +6805,7 @@ if (!PLANTS_OFF) {
   await plant("dspo1", ["const storeOffer = j.storeOffer === true; /* plant:offer-read */", "const storeOffer = !!j.storeOffer;"], "storeOffer");
   await plant("dspo2", ["    storeOffer: ans.storeOffer === true }); /* plant:wait-settle */", "    storeOffer: held.storeOffer === true || ans.storeOffer === true }); /* plant:wait-settle */"], "storeOffer");
   await plant("dspb1", ["? j.pays.team : null; /* plant:pays-read */", "? (j.pays.team || j.pays.deskOnly) : null;"], "buyWords");
+  await plant("dspot1", ["{ return !!held.holding && (held.holding.on === \"trial\" || held.holding.on === \"studio-trial\"); } /* plant:view-one-trial */", "{ return false; }"], "oneTrialAsk");
   await plant("dspb2", ["/^https:\\/\\/billing\\.stripe\\.com\\/p\\/login\\/(?:test_)?[A-Za-z0-9]{8,64}$/; /* plant:portal-shape */", "/^https:\\/\\/\\S+$/;"], "buyWords");
   await plant("dspb3", ["SIGNIN_HELD_KINDS.indexOf(e.kind) < 0 || SIGNIN_PAY_PROVIDERS.indexOf(e.provider) < 0) return null; /* plant:held-kind */", "SIGNIN_PAY_PROVIDERS.indexOf(e.provider) < 0) return null;"], "buyWords");
   await plant("dspb4", ["    Object.assign(words, signinBuyOf(j)); /* plant:buy-read */", ""], "buyWords");
