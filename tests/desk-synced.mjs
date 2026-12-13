@@ -18,8 +18,11 @@
  *   ds12 the catalog taken away behind the page: the desk starts again in place without it
  *   ds10 each send names, per key, the last tell its copy holds (the shell's half is desk-store-shell z2)
  *   ds11 the page sends the writes it owes, and waits for them, before a sign-in press that may seat another account over this desk
+ *   ds14 an own intent selected, and an own intent before it deleted on another computer: the same intent stays selected (ds14c, the
+ *        same deletion made here, its control)
  * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the sign-in press before the writes owed (ds11 red); the screen in front not drawn
- * again (ds6 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's sha unchanged.
+ * again (ds6 red); the selection not found again by id (ds14 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's
+ * sha unchanged.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -44,7 +47,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 22;
+const EXPECTED = 25;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
 /* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
@@ -124,6 +127,35 @@ const cardText = (page, id) => page.evaluate(id => {
   const el = document.querySelector('#list .card[data-id="' + CSS.escape(id) + '"]');
   return el ? el.textContent : null;
 }, id);
+
+/* The layer in view's Pack, changed by `fn` in the page, as text with its key. */
+const packWith = (page, fn) => page.evaluate(src => {
+  const key = window.eLayer() + "Pack";
+  let p = {};
+  try { p = JSON.parse(window.lsGet(key) || "{}") || {}; } catch (e) {}
+  (0, eval)("(" + src + ")")(p);
+  return { key, text: JSON.stringify(p) };
+}, fn.toString());
+
+/* ds14: three own intents arrive, the second is selected, the first is deleted on the other computer and the pack arrives again. The
+   control (here): the first deleted on this desk (favourites.js shiftIntentIdxAfterRemoval). "" where the same intent stays selected. */
+async function intentKept(here, name = "etiuda.html") {
+  const page = await boot(name);
+  try {
+    const clause = await page.evaluate(() => window.intentFieldKey("clause", window.CONTENT_LANGS[0]));
+    const three = await packWith(page, new Function("p", "p.intentCustom=[{id:'ui:first',\"" + clause + "\":'First own clause'},{id:'ui:second',\"" + clause
+      + "\":'Second own clause'},{id:'ui:third',\"" + clause + "\":'Third own clause'}];"));
+    await arrive(page, { [three.key]: three.text });
+    const chosen = await page.evaluate(() => { window.intentIdxs = [window.intentIdxFromId("ui:second")]; return window.intentIdxs.map(i => window.intentIdAt(i)); });
+    if (here) await page.evaluate(() => { window.removeIntent("ui:first"); });
+    else {
+      const two = await packWith(page, p => { p.intentCustom = p.intentCustom.filter(x => x.id !== "ui:first"); });
+      await arrive(page, { [two.key]: two.text });
+    }
+    const after = await page.evaluate(() => window.intentIdxs.map(i => window.intentIdAt(i)));
+    return chosen.join() === "ui:second" && after.join() === "ui:second" ? "" : JSON.stringify({ chosen, after });
+  } finally { await page.close(); }
+}
 
 /* ds1 and ds2 on one page; "" where both held, else what went wrong. */
 async function settingAndEdit(name) {
@@ -347,6 +379,11 @@ async function main() {
   const ds13 = await deskUnread("etiuda.html");
   check(!ds13, "ds13 a desk the host could not read: nothing written to the host or the browser's storage, the session said unsaved", ds13 || undefined);
 
+  const ds14 = await intentKept(false);
+  check(!ds14, "ds14 an own intent selected, an own intent before it deleted on another computer: the same intent stays selected", ds14 || undefined);
+  const ds14c = await intentKept(true);
+  check(!ds14c, "ds14c the control: the same deletion made on this desk keeps the same intent selected", ds14c || undefined);
+
   const ds6 = await screenDrawn("etiuda.html");
   check(!ds6, "ds6 Settings in front is drawn again with what arrived, not while its name field holds typing, and once the field lets go", ds6 || undefined);
 
@@ -440,6 +477,8 @@ async function main() {
     "p ds12 the desk not started again when its catalog is taken away turns ds12 red");
   await pagePlant("unread", "      return { map: /* @__PURE__ */ Object.create(null), save: h.deskSave, write: null, patch: null, host: h, unread: true };", "      return null;", deskUnread, r => !!r,
     "p ds13 a desk not read taken as no host turns ds13 red");
+  await pagePlant("intents", "setIntentIdxs(back(sel));", "void sel;", name => intentKept(false, name), r => !!r,
+    "p ds14 the selection not found again by id when another computer's pack arrives turns ds14 red");
   await pagePlant("screen", 'if (screenOn === "settings") repaintScreen();', 'if (screenOn === "settings") void 0;', screenDrawn, r => !!r,
     "p ds6 the screen in front not drawn again turns ds6 red");
   {

@@ -46496,7 +46496,9 @@ What is typed here stays in this browser.`;
     }
     const layer = eLayer(), mine = (n) => keys.indexOf(layer + n) > -1;
     const packed = mine("Pack"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
+    const heldAgain = packed ? intentsHeldById() : null;
     if (packed) takePack();
+    if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();
     if (packed || ordered || intents) {
@@ -46507,6 +46509,18 @@ What is typed here stays in this browser.`;
     if (keys.some((k) => !LAYER_KEYS.some((n) => k === layer + n))) applyPrefs();
     else render();
     drawScreenSynced();
+  }
+  function intentsHeldById() {
+    const ids = (a) => a.map((i) => intentIdAt(i)), back = (a) => a.map((id) => intentIdxFromId(id)).filter((i) => i >= 0);
+    const sel = ids(intentIdxs), order = ids(intentOrder), perTab = tabs.map((tb) => tb && Array.isArray(tb.intentIdxs) ? ids(tb.intentIdxs) : null);
+    return () => {
+      setIntentIdxs(back(sel));
+      setIntentOrder(back(order));
+      tabs.forEach((tb, n) => {
+        if (perTab[n]) tb.intentIdxs = back(perTab[n]);
+      });
+      saveTabSession();
+    };
   }
   var screenSyncedOwed = false;
   function drawScreenSynced() {

@@ -4,14 +4,14 @@
  *
  *   node tests/store-sync-faults-page.mjs
  *
- *   sfp1 an own intent selected, and an own intent before it deleted on another computer: the same intent stays selected
  *   sfp2 an edit made on another computer to a card this desk's edition no longer has, with the card it was made against: shown at
  *        once as an own card, as the next start would show it
  *   sfp3 a layer taken from another computer for a catalog never opened here: Clear local changes takes it, and the export of own
  *        work carries it
- *   sfp1c, sfp3c their controls, green today: the deletion made on this desk, and the layer once listed
+ *   sfp3c its control, green today: the layer once listed
  *
- * Red while the faults stand, so a helper in tests/chain-split.mjs and on no chain; a leg joins the chain with its fix. */
+ * Red while the faults stand, so a helper in tests/chain-split.mjs and on no chain; a leg joins the chain with its fix (sfp1 and its
+ * control are tests/desk-synced.mjs ds14 and ds14c). */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,7 +21,7 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
-const EXPECTED = 5;
+const EXPECTED = 3;
 let fails = 0, checks = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -87,26 +87,6 @@ const packWith = (page, fn) => page.evaluate(src => {
   return { key, text: JSON.stringify(p) };
 }, fn.toString());
 
-/* sfp1: three own intents arrive; the second is selected; the first is deleted on the other computer and the pack arrives again. */
-/* The control (here): the first deleted on this desk, which shifts the selection (favourites.js shiftIntentIdxAfterRemoval). */
-async function intentScene(here) {
-  const page = await boot();
-  try {
-    const clause = await page.evaluate(() => window.intentFieldKey("clause", window.CONTENT_LANGS[0]));
-    const three = await packWith(page, new Function("p", "p.intentCustom=[{id:'ui:first',\"" + clause + "\":'First own clause'},{id:'ui:second',\"" + clause
-      + "\":'Second own clause'},{id:'ui:third',\"" + clause + "\":'Third own clause'}];"));
-    await arrive(page, { [three.key]: three.text });
-    const chosen = await page.evaluate(() => { window.intentIdxs = [window.intentIdxFromId("ui:second")]; return window.intentIdxs.map(i => window.intentIdAt(i)); });
-    if (here) await page.evaluate(() => { window.removeIntent("ui:first"); });
-    else {
-      const two = await packWith(page, p => { p.intentCustom = p.intentCustom.filter(x => x.id !== "ui:first"); });
-      await arrive(page, { [two.key]: two.text });
-    }
-    const after = await page.evaluate(() => window.intentIdxs.map(i => window.intentIdAt(i)));
-    return { ok: chosen.join() === "ui:second" && after.join() === "ui:second", detail: { chosen, after } };
-  } finally { await page.close(); }
-}
-
 /* sfp2: a pack arrives with an edit to a card this edition lacks, and the card it was made against (editBases, as pack.js keeps it). */
 async function departedScene() {
   const page = await boot();
@@ -155,8 +135,6 @@ async function unopenedScene(listed) {
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const legs = [
-    ["sfp1", () => intentScene(false), "an own intent selected, an own intent before it deleted on another computer: the same intent stays selected"],
-    ["sfp1c", () => intentScene(true), "the control, green today: the same deletion made on this desk keeps the same intent selected"],
     ["sfp2", departedScene, "an edit from another computer to a card this edition lacks, with its base: shown at once as an own card, as the next start shows it"],
     ["sfp3", () => unopenedScene(false), "a layer taken for a catalog never opened here: the export of own work carries it and Clear local changes takes it"],
     ["sfp3c", () => unopenedScene(true), "the control, green today: that layer listed as opening its catalog lists it is exported and cleared"],
