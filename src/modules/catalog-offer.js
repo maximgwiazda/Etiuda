@@ -194,7 +194,7 @@ function ecRowHtml(o){
   return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
     +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!(o.file||o.kept))+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
-        +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team,o.print!=null ? o.print : o.loaded ? heldCatalogPrint() : "")+'</span>'
+        +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team,o.print)+'</span>'
     +(o.copy||'')+(o.extra||'')+'</span>'
     +ecMetaHtml(o)
     +'<span class="ec-whose">'+(o.teamHtml||'')+'</span>'
@@ -469,7 +469,7 @@ function paintCatalogList(){
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
       return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
-        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
+        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's
@@ -479,7 +479,7 @@ function paintCatalogList(){
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
       tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, html:ecRowHtml({ name:shownCatalogName(catalogFileName()),
-        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), extra:mineLine,
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine,
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
     }
     /* A CATALOG KEPT ON THIS DESK, which no folder file holds, is a row like a file's, after the files. */

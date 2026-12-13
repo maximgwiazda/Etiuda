@@ -449,7 +449,8 @@ try {
         const c = C.parseCatalogFile(JSON.stringify(sign(fixture, stranger.privateKey, leadB.keyId)));
         await T.catalogTrust(c);
         T.recordCatalogTrust(c);
-        const html = CO.ecRowHtml({ name: "board.ec", file: "board.ec", loaded: true, team: true, trust: T.heldCatalogTrust() });
+        /* The in-use row as the Library builds it: the held state and the print of the public it is held under. */
+        const html = CO.ecRowHtml({ name: "board.ec", file: "board.ec", loaded: true, team: true, trust: T.heldCatalogTrust(), print: T.heldCatalogPrint() });
         const tip = (/data-tip="([^"]*)"/.exec(html) || [])[1] || "";
         return { held: T.heldCatalogTrust(), tip: tip };
       } finally {
