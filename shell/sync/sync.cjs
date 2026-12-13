@@ -395,7 +395,8 @@ function mergeOnce(o) {
   if (rest.gone && rest.gone.length) rest.goneAt = Object.fromEntries(rest.gone.map(i => [i, goneTime(i)])); /* plant:gone-at-kept */
   if (joinHeld.some(p => held.indexOf(p) >= 0)) rest.joinHeld = joinHeld.filter(p => held.indexOf(p) >= 0);
   if (unseen.size) rest.unseen = [...unseen];
-  const waiting = [...moved].filter(i => !has(patch, i) && has(local, i) && has(ledger, i) && ledger[i].h !== sha(local[i]));
+  /* A moved file held at this merge (half written, f3) still waits, so it is judged once it reads whole. */
+  const waiting = [...moved].filter(i => !has(patch, i) && has(ledger, i) && (has(local, i) ? ledger[i].h !== sha(local[i]) : heldBy(held, i))); /* plant:moved-held-waits */
   if (waiting.length) rest.moved = waiting;
   return { state: Object.assign({ ledger, kept, untouched: untouched.filter(i => !has(ledger, i)) }, rest), patch, copies, own: placeOf(me, ledger, after), after, untouched, moved: [...moved] };
 }

@@ -8,6 +8,8 @@
  *   sf1  a catalog folder changed on one computer, its old folder intact: the other computer's catalog files stay in its folder
  *   sf1o the same, the new folder holding an older copy of a synced catalog: the other computer's newer one is not replaced unkept,
  *        and the older copy is kept as a version where it was found
+ *   D1   sf1o with the older copy still half written at the first merge after the change (held, f3): once whole it is judged as
+ *        sf1o judges it, B's newer version standing or kept on both computers; D1-control the same copy whole at that merge
  *   sf2  an untouched sample removed on a joining computer before any other held it, then a file of that name made later and
  *        edited on the first computer: that file stands, or is kept as a version, on the computer that made it
  *   sf3  two versions kept aside in one merge for two items, written by one computer at one time (both removed): each is kept
@@ -45,7 +47,7 @@ let PN = nodeRequire(PROXY_FILE);
 const ST = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs"));
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "store-sync-faults-"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 23;
+const EXPECTED = 26;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -60,7 +62,7 @@ const sha = s => crypto.createHash("sha256").update(Buffer.from(String(s), "utf8
 const A = "k-" + "a".repeat(16), B = "k-" + "b".repeat(16);
 
 /* ---- the shell, evaluated whole under a stub electron; `world` answers its network ---- */
-const TAIL_NAMES = ["storeSyncLocal", "storeSyncApply", "storeSyncFolder", "patchDesk", "rememberFolder", "storeAsk"];
+const TAIL_NAMES = ["storeSyncLocal", "storeSyncApply", "storeSyncFolder", "patchDesk", "rememberFolder", "storeAsk", "storeSyncMovedTaken"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", held: () => storeSyncHeld, moved: () => (typeof storeSyncMoved === \"undefined\" ? [] : storeSyncMoved) };";
 function boot(world, src = MAIN) {
@@ -142,6 +144,46 @@ async function olderScene(src) {
   return { ok, detail: brief({ aTookV2: aHasV2, onB, keptOnB, keptOnA, aEntry: a3.state.ledger[F] && a3.state.ledger[F].by === Aid ? "A's own write" : "B's" }) };
 }
 let scenes = 0;
+
+/* D1 (sf1o meeting f3): as sf1o, but folder two's older copy (v1) is still half written at the first merge after the pick (a copy of the
+   folder finishing, a cloud folder filling in), so that merge holds it; each merge then lets go of the desk's moved list, as the store's
+   sync does (createStoreSync merge, merged). Once whole, v1 is judged as sf1o judges it: B's v2 stands or is kept on B, and on A it is put
+   in place or kept. The control: the same copy whole at that merge. */
+async function movedHeldScene(src, half) {
+  const { T } = boot(null, src), F = "f:Harbour.ec";
+  const one = path.join(WORK, "held-one-" + (++scenes)), two = path.join(WORK, "held-two-" + scenes);
+  const V = n => JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "harbour", cards: [{ id: "c1", t: "version " + n + " " + "x".repeat(300) }] });
+  fs.mkdirSync(one, { recursive: true }); fs.mkdirSync(two, { recursive: true });
+  fs.writeFileSync(path.join(one, "Harbour.ec"), V(1));
+  fs.writeFileSync(path.join(two, "Harbour.ec"), half ? V(1).slice(0, V(1).length >> 1) : V(1));
+  const pick = dir => { T.rememberFolder(1, dir); return T.patchDesk(JSON.stringify({ eCatalogFolder: dir }), { from: 1, took: "{}" }); };
+  const merge = (now, state, theirs, fileOf) => {
+    const local = T.storeSyncLocal(), moved = T.moved().slice();
+    const r = SY.mergeOnce({ me: A, now, state, local, held: T.held(), moved, theirs, fileOf });
+    T.storeSyncApply(r.patch, r.copies);
+    if (moved.length) T.storeSyncMovedTaken(moved);
+    return r;
+  };
+  pick(one);
+  const a1 = merge(100, { ledger: {}, kept: [] }, []);
+  const files = { [A]: { [F]: V(1) }, [B]: { [F]: V(2) } }, fileOf = (by, item) => (files[by] || {})[item];
+  const b1 = SY.mergeOnce({ me: B, now: 200, state: { ledger: {}, kept: [] }, local: {}, theirs: [fileFrom(A, a1)], fileOf });
+  const b2 = SY.mergeOnce({ me: B, now: 300, state: b1.state, local: { [F]: V(2) }, theirs: [fileFrom(A, a1)], fileOf });
+  const a2 = merge(400, a1.state, [fileFrom(B, b2)], fileOf);
+  const aTook = fs.readFileSync(path.join(one, "Harbour.ec"), "utf8") === V(2);
+  const picked = pick(two) === true && T.storeSyncFolder() === two;
+  const a3 = merge(500, a2.state, [fileFrom(B, b2)], fileOf);
+  const heldFirst = T.held().indexOf(F) >= 0;
+  if (half) fs.writeFileSync(path.join(two, "Harbour.ec"), V(1));
+  const a4 = merge(600, a3.state, [fileFrom(B, b2)], fileOf);
+  const b3 = SY.mergeOnce({ me: B, now: 700, state: b2.state, local: { [F]: V(2) }, theirs: [fileFrom(A, a4)], fileOf });
+  const onB = b3.patch[F] === V(1) ? "v1 put over v2" : b3.patch[F] === undefined ? "v2 stands" : String(b3.patch[F]).slice(0, 30);
+  const keptOnB = b3.copies.some(c => c.item === F && c.value === V(2));
+  const onA = fs.readFileSync(path.join(two, "Harbour.ec"), "utf8") === V(2) ? "v2" : "v1";
+  const keptOnA = a3.copies.concat(a4.copies).some(c => c.item === F && c.value === V(2));
+  const ok = aTook && picked && heldFirst === half && (onB === "v2 stands" || keptOnB) && (onA === "v2" || keptOnA);
+  return { ok, detail: brief({ aTookV2: aTook, picked, heldFirst, onB, keptOnB, onA, keptOnA, aEntry: a4.state.ledger[F] && a4.state.ledger[F].by === A ? "A's own write" : "B's" }) };
+}
 
 async function goneScene() {
   const C = A, D = B, F = "f:Sample.ec";
@@ -290,6 +332,8 @@ async function manualScene(src, proxyNet = PN) {
 const LEGS = [
   ["sf1", folderScene, "a catalog folder changed on one computer, its old folder intact: the other computer's catalog stays in its folder"],
   ["sf1o", olderScene, "a folder setting moved to a folder holding an older copy of a synced catalog: the other computer's newer one stands or is kept there, and the older copy is kept as a version here"],
+  ["D1", src => movedHeldScene(src, true), "sf1o with the older copy half written at the first merge after the change: once whole, B's newer version stands or is kept on both computers"],
+  ["D1-control", src => movedHeldScene(src, false), "control: the same older copy whole at that merge"],
   ["sf2", goneScene, "an untouched sample's removal waiting on a joining computer meets a file of that name made and edited later elsewhere: that file stands, or is kept, where it was made"],
   ["sf3", keptScene, "two versions given way in one merge, by one computer at one time (both removed): each is kept under store/kept"],
   ["sf4", redirectScene, "OneDrive answering the key file's content with a redirect to its download address, as Microsoft documents it: the file is read, the token sent to Graph alone"],
@@ -306,6 +350,7 @@ const PLANTS = [
   ["sf1", "main", lift("sync-folder-held"), "the catalogs left in an earlier folder are not held"],
   ["sf1o", "sync", swap("if (was && h !== null && moved.has(item)) { /* plant:moved-joins */", "if (false) { /* plant:moved-joins */"), "a file found in a folder changed to merged as an edit made now"],
   ["sf1o", "main", lift("sync-folder-moved"), "the files a changed folder holds are not named moved"],
+  ["D1", "sync", swap(" : heldBy(held, i))); /* plant:moved-held-waits */", " : false)); /* plant:moved-held-waits */"), "a moved file held at the first merge is let go unjudged, so once whole it reads as this computer's own edit"],
   ["sf2", "sync", swap("older = there.filter(e => e.t < at); /* plant:gone-older */", "older = there; /* plant:gone-older */"), "a waiting removal made over every entry that comes, a later one included"],
   ["sf2", "sync", lift("gone-at-kept"), "a waiting removal keeps no time of its own, so it takes the time of the merge that meets the later file"],
   ["sf3", "main", swap("const itemTag = crypto.createHash(\"sha256\").update(Buffer.from(String(c.item), \"utf8\")).digest(\"hex\").slice(0, 16); /* plant:kept-item-name */", "const itemTag = \"item\"; /* plant:kept-item-name */"), "a kept version named without its item, so two removals at one time share one name"],
