@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 186 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
+const EXPECTED = 189 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -335,6 +335,7 @@ try {
   const onH = {}, invH = {};
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
   let cursor = { x: 300, y: 200 };
+  let displaysNow = null;
   const electron = {
     app: { getPath: n => (n === "documents" ? DOCS : UD), setPath() {}, requestSingleInstanceLock: () => true, quit() {},
       on() {}, getVersion: () => "0.0.0", whenReady: () => Promise.resolve(), getLocale: () => "en-US",
@@ -346,7 +347,7 @@ try {
     globalShortcut: { register: (a, fn) => { if (taken.has(a)) return false; held.set(a, fn); return true; },
       unregister: a => { held.delete(a); }, unregisterAll: () => held.clear(), setSuspended: v => { suspended = !!v; } },
     screen: { getCursorScreenPoint: () => cursor, getDisplayNearestPoint: () => ({ workArea: area }),
-      getAllDisplays: () => [{ bounds: area, workArea: area }], getPrimaryDisplay: () => ({ workArea: area }) },
+      getAllDisplays: () => displaysNow || [{ bounds: area, workArea: area }], getPrimaryDisplay: () => ({ workArea: area }) },
     shell: seatLab.labShell(), systemPreferences: { on() {}, getAccentColor: () => "" },
     safeStorage: {
       isEncryptionAvailable: () => true,
@@ -1406,7 +1407,7 @@ try {
     const noteSays = w => (/<\/svg>([^<]*)<\/body>/.exec(noteDoc(w)) || [])[1] || "";
     const words = pickAnswer("open").words;
     const RW_SEL = "hi sorry for late reply, we check your order tomorow", RW_OUT = "Hi, sorry for the late reply.\nWe will check it tomorrow.";
-    const putRun = async (atOpen, atPut, result, config) => {
+    const putRun = async (atOpen, atPut, result, config, between) => {
       SH.__rw.config(() => config === undefined ? { provider: "openai", endpoint: "https://api.openai.com/v1/", model: "m", key: "k", managed: {} } : config);
       caret.there = true; caret.front = "4242 " + (process.pid + 1); caret.fail = false; caret.sel = atOpen;
       if (pw.visible) { held.get("Control+Shift+Space")(); await until(() => !pw.visible); }
@@ -1416,17 +1417,25 @@ try {
       const o = opened[opened.length - 1] || {};
       if (result) SH.__rw.result(result);
       caret.sel = atPut;
+      const was = between ? await between() : null;
       const r0 = caret.runs.length, c0 = clip.length;
       const got = await pickerPage.E_PICK.put();
       await tick(30);
       const nw = notes()[0];
-      return { offered: o.reword || null, got, runs: caret.runs.slice(r0).map(r => r.args.join(" ")), clip: clip.slice(c0), hidden: !pw.visible,
+      return { offered: o.reword || null, was, bounds: pw.bounds, got, runs: caret.runs.slice(r0).map(r => r.args.join(" ")), clip: clip.slice(c0), hidden: !pw.visible,
         note: nw && nw.visible ? noteSays(nw) : "" };
     };
+    /* 7rw6 a bubble of the row standing when Enter puts: the window is back to its bounds, and the paste is the one without it. */
+    const base6 = () => { const b = Object.assign({}, pw.self.getBounds()); return pickerPage.E_PICK.bubble({ op: "open", rowTop: 340, rowBottom: 366, h: 190 }).then(() => b); };
+    const bubbled = await putRun(RW_SEL, RW_SEL, RW_OUT, undefined, base6);
     const same = await putRun(RW_SEL, RW_SEL, RW_OUT), moved = await putRun(RW_SEL, "a customer's message", RW_OUT);
     const fromNone = await putRun(null, RW_SEL, RW_OUT), empty = await putRun(RW_SEL, RW_SEL, ""), off = await putRun(RW_SEL, RW_SEL, "", null);
     SH.__rw.config(() => null);
     caret.sel = null;
+    check(bubbled.was && same.got === bubbled.got && JSON.stringify(bubbled.runs) === JSON.stringify(same.runs) && JSON.stringify(bubbled.clip) === JSON.stringify(same.clip)
+      && bubbled.hidden === same.hidden && bubbled.note === same.note && JSON.stringify(bubbled.bounds) === JSON.stringify(bubbled.was),
+      "7rw6 with a bubble of the row standing, Enter's put does what it does without one (the same selection read, the same key pressed, the same clipboard, the picker away) and the window is back to its own bounds: "
+      + JSON.stringify({ bubbled, same }));
     const wantClip = SH.pickClipText(RW_OUT, process.platform);
     if (WIN) {
       check(same.offered && same.offered.host === "api.openai.com" && same.got === true && JSON.stringify(same.runs) === JSON.stringify(["selection", "paste 4242"])
@@ -1483,6 +1492,59 @@ try {
     && high.y === 0 && high.height === 612 && tiny.height === 300 && tiny.y === 0,
     "2p2 while the tour's step stands in it the window grows upwards by the bubble's room, its rows where they opened, inside the work area: "
     + JSON.stringify([grown, high, tiny]));
+
+  /* The bubble of the row grows the picker's own window and gives it back: the shell's plan over the displays it is told of, in the window's
+     own units, the page's measures taken at the size the desk is set to. Focus is not touched. */
+  {
+    const pe = () => ({ sender: pw.webContents, senderFrame: { parent: null, url: "data:text/html" }, returnValue: undefined });
+    const ask = a => invH["etiuda:pick-bubble"](pe(), a);
+    const wasVisible = pw.visible, wasBounds = pw.bounds, focusAt = () => pw.calls.filter(c => c === "focus" || c === "blur").length;
+    pw.visible = true;
+    const at = { x: 300, y: 100, width: 600, height: 424 };
+    pw.bounds = Object.assign({}, at);
+    const f0 = focusAt();
+    const o1 = await ask({ op: "open", rowTop: 340, rowBottom: 366, h: 190 }), g1 = Object.assign({}, pw.bounds);
+    const c1 = await ask({ op: "close" }), b1 = Object.assign({}, pw.bounds);
+    const low = { x: 300, y: 1040 - 264, width: 600, height: 264 };
+    pw.bounds = Object.assign({}, low);
+    const o2 = await ask({ op: "open", rowTop: 62, rowBottom: 88, h: 180 }), g2 = Object.assign({}, pw.bounds);
+    const o3 = await ask({ op: "open", rowTop: 62, rowBottom: 88, h: 100 }), g3 = Object.assign({}, pw.bounds);
+    await ask({ op: "close" });
+    const b2 = Object.assign({}, pw.bounds);
+    const refused = [await ask({ op: "grow" }), await ask(null), await ask({ op: "open", rowTop: "x", rowBottom: NaN, h: -5 })];
+    const b3 = Object.assign({}, pw.bounds);
+    await ask({ op: "close" });
+    check(o1.side === "below" && g1.height === 366 + 9 + 190 + 8 && g1.y === 100 && g1.x === 300 && g1.width === 600 && c1.ok === true && JSON.stringify(b1) === JSON.stringify(at)
+      && o2.side === "above" && g2.y + g2.height === 1040 && g2.y < low.y && g2.height > low.height && JSON.stringify(b2) === JSON.stringify(low)
+      && o3.side === "below" && g3.height === low.height && refused[0] === null && refused[1] === null && JSON.stringify(b3) === JSON.stringify(low) && focusAt() === f0,
+      "7b the picker's own window grows for a bubble of the row, down from where it stands, and is given back to the bounds it had; at the bottom of the work area it grows upward with its bottom edge kept, "
+      + "a second ask is planned from the first bounds, any other ask or odd numbers change nothing, and no focus or blur is made: " + JSON.stringify({ o1, g1, c1, b1, o2, g2, o3, g3, b2, refused, b3 }));
+    /* Two displays and one scaled to 150%: the plan reads the work area of the display holding most of the window. */
+    displaysNow = [{ bounds: area, workArea: area, scaleFactor: 1 }, { bounds: { x: 1920, y: 0, width: 1280, height: 720 }, workArea: { x: 1920, y: 0, width: 1280, height: 680 }, scaleFactor: 1.5 }];
+    pw.bounds = { x: 2000, y: 416, width: 600, height: 264 };
+    const o4 = await ask({ op: "open", rowTop: 62, rowBottom: 88, h: 180 }), g4 = Object.assign({}, pw.bounds);
+    await ask({ op: "close" });
+    pw.bounds = { x: 2000, y: 40, width: 600, height: 264 };
+    const o5 = await ask({ op: "open", rowTop: 62, rowBottom: 88, h: 180 }), g5 = Object.assign({}, pw.bounds);
+    await ask({ op: "close" });
+    displaysNow = null;
+    check(o4.side === "above" && g4.y + g4.height === 680 && g4.y >= 0 && o5.side === "below" && g5.y === 40 && g5.y + g5.height <= 680,
+      "7c with a second display scaled to 150% in the screen's list, a window low on it grows upward inside that display's work area and one with room grows downward: " + JSON.stringify({ o4, g4, o5, g5 }));
+    pw.bounds = wasBounds; pw.visible = wasVisible;
+    if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  7b2 plant:pick-bubble-restore (ETIUDA_PLANTS=off)");
+    else {
+      /* The give-back alone, sliced from shell/main.js and run on a stand-in window, with its restoring line taken out. */
+      const SHUT = fileOf(SRC, "function pickBubbleShut() {");
+      const sAt = SHUT.indexOf("function pickBubbleShut() {"), sEnd = SHUT.indexOf("\n}\n", sAt);
+      const text = sAt < 0 || sEnd < 0 ? "" : SHUT.slice(sAt, sEnd + 3);
+      const run = src => { const set = []; const win = { isDestroyed: () => false, setBounds: b => set.push(b) };
+        new Function("pickBubbleBase", "pickWin", src + "\nreturn pickBubbleShut();")({ x: 1, y: 2, width: 3, height: 4 }, win); return set; };
+      const marks = text.split("\n").filter(l => l.indexOf("plant:pick-bubble-restore") >= 0);
+      const kept = run(text.replace("let pickBubbleBase", "")), planted = run(text.split("\n").map(l => l.indexOf("plant:pick-bubble-restore") >= 0 ? "" : l).join("\n"));
+      check(marks.length === 1 && kept.length === 1 && planted.length === 0,
+        "7b2 with plant:pick-bubble-restore's line taken out, the window is never given back its bounds and 7b would be red: " + JSON.stringify({ marks: marks.length, kept, planted }));
+    }
+  }
 
   /* The folder the shell takes for its app root is the lab's copy, and the checkout's own root is
      never listed, so no file a checkout happens to hold there can reach the boot. */

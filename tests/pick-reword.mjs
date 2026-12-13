@@ -56,7 +56,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.PICK_SHOTS || "";
-const EXPECTED = 34;
+const EXPECTED = 44;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -73,6 +73,9 @@ const deskUrl = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 const MAIN_SRC = shellText(E.ROOT);
 /* The reworder alone opens at the shell's own height, which a bubble under its row has to fit. */
 const ONLY_H = +((/REWORD_SIZE = \{ width: 600, height: (\d+)/.exec(MAIN_SRC) || [])[1] || 0);
+/* The screen as the shell sees it, one display, and the reworder alone placed on it at the height the shell opens it. */
+const D1 = { workArea: { x: 0, y: 0, width: 1920, height: 1040 }, scaleFactor: 1 };
+const onlyModel = (y) => ({ bounds: { x: 100, y: y == null ? 100 : y, width: 600, height: ONLY_H }, displays: [D1] });
 function pickerDocFile(whole, name) {
   const src = fileOf(whole, "function pickPage() {"), doc0 = fileOf(whole, "function pickerDoc() {");
   const a = src.indexOf("function pickPage() {"), z = src.indexOf("\nconst PICK_SCRIPT", a);
@@ -84,6 +87,12 @@ function pickerDocFile(whole, name) {
   return "file:///" + at.replace(/\\/g, "/");
 }
 const HOST = "ai.mirabelka.example";
+const planFrom = src => {
+  const at = src.indexOf("function pickerBubblePlan("), end = src.indexOf("\n}\n", at);
+  if (at < 0 || end < 0) throw new Error("pickerBubblePlan not found in the shell's code");
+  return new Function(src.slice(at, end + 3) + "\nreturn pickerBubblePlan;")();
+};
+const PLAN = planFrom(MAIN_SRC);
 /* The copywriter's lines, section 3 of her file, character for character, {ADDRESS} filled with HOST. */
 const TAIL = { en: "Your words are as you wrote them.", pl: "Zaznaczony tekst pozostał bez zmian." };
 const WORDS = {
@@ -145,8 +154,25 @@ async function win(open, opts) {
         if (a === "hang") return new Promise(done => window.__held.push(done));
         return Promise.resolve(a === "ok" ? { ok: true, text: window.__out || OUT } : { ok: false, why: a }); },
       put: () => { rec("put"); return Promise.resolve(true); }, grow: () => rec("grow"),
+      bubble: a => (window.__bubbleAsk ? window.__bubbleAsk(a) : Promise.resolve(null)),
       close() { rec("close"); }, ready() {}, tour() {}, onOpen(fn) { window.__open = fn; } };
   }, OUT);
+  /* A window of the screen's own, as the shell would size it: pickerBubblePlan from the shell's text over the given displays. */
+  if (o.model) {
+    const m = o.model;
+    page.__model = m; m.calls = []; m.base = null; m.bounds = Object.assign({}, m.bounds);
+    await page.exposeFunction("__bubbleAsk", async a => {
+      m.calls.push(a.op);
+      if (a.op === "close") {
+        if (m.base) { m.bounds = m.base; m.base = null; await page.setViewport({ width: m.bounds.width, height: m.bounds.height, deviceScaleFactor: 1 }); }
+        return { ok: true };
+      }
+      const base = m.base || m.bounds, plan = (m.plan || PLAN)(base, m.displays, { rowTop: a.rowTop, rowBottom: a.rowBottom, h: a.h, gap: 9, edge: 8 });
+      m.base = Object.assign({}, base); m.bounds = plan.bounds; m.asked = a;
+      await page.setViewport({ width: plan.bounds.width, height: plan.bounds.height, deviceScaleFactor: 1 });
+      return { side: plan.side, shift: plan.shift, extra: plan.extra };
+    });
+  }
   await page.goto(o.url || pickerDocFile(MAIN_SRC), { waitUntil: "load" });
   await page.evaluate(text => window.__open(text), JSON.stringify(open));
   await sleep(60);
@@ -239,7 +265,7 @@ try {
   {
     const pro = await win(withRw(EN, { selected: SEL, editable: false }));
     ro = await face(pro); await shot(pro, "q1-customer-message-light"); await pro.close();
-    const pon = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H });
+    const pon = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H, model: onlyModel() });
     only = await face(pon); await shot(pon, "q3-own-draft-before-light"); await pon.close();
     const pun = await win(withRw(EN, { selected: SEL, editable: null }));
     foot = await face(pun); await shot(pun, "q2-cannot-tell-before-light"); await pun.close();
@@ -264,7 +290,7 @@ try {
     await p.keyboard.type(" thanks");
     const b = await p.$("#rw .rw-acts button");
     if (b) await b.hover();
-    const p2 = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H });
+    const p2 = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H, model: onlyModel() });
     await key(p2, "ArrowRight"); await key(p2, "ArrowRight"); await key(p2, "ArrowLeft");
     const r1 = await rewords(p), r2 = await rewords(p2), lit = (await face(p2)).lit;
     check(r1.length === 0 && r2.length === 0 && lit.length === 1 && lit[0].indexOf("Paraphrase") > -1,
@@ -308,9 +334,10 @@ try {
 
   /* pr5 the reworder alone */
   {
-    const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H });
+    const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H, model: onlyModel() });
     await key(p, "Enter");
     await p.setViewport({ width: 600, height: 336, deviceScaleFactor: 1 });
+    p.__model.bounds.height = 336;
     const f1 = await face(p);
     await shot(p, "q6-own-draft-after-light");
     await key(p, "ArrowRight");
@@ -448,7 +475,7 @@ try {
       await tone(pf, i);
       sentFoot.push((await sentOf(pf))[0]);
       await pf.close();
-      const po = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H });
+      const po = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H, model: onlyModel() });
       await key(po, "Digit2", ["Control"]);
       if (i === 1) labelsOnly = (await bubOf(po)).labels;
       await po.click("#rwp .rw-g button:nth-child(" + i + ")");
@@ -472,7 +499,7 @@ try {
   {
     const seen = {};
     for (const [lang, desk, ed] of [["en", EN, null], ["en-only", EN, true], ["pl", Object.assign({}, PL, { lang: "pl" }), null], ["pl-only", Object.assign({}, PL, { lang: "pl" }), true]]) {
-      const p = await win(withRw(desk, { selected: SEL, editable: ed }), { height: ed ? ONLY_H : 424 });
+      const p = await win(withRw(desk, { selected: SEL, editable: ed }), { height: ed ? ONLY_H : 424, model: ed ? onlyModel() : null });
       if (ed) await key(p, "Digit2", ["Control"]); else await openB(p, "paraphrase");
       const h = await howOf(p), b = await bubOf(p);
       seen[lang] = { field: h.field, inRow: h.inRow, bub: b };
@@ -757,6 +784,191 @@ try {
     await p.close();
     return b.labels[1] !== "QX";
   });
+
+  /* pr20 to pr24 the bubble in the window's own growth: under the row, back exactly, above at the bottom edge, on the display it stands on */
+  const geo = p => p.evaluate(() => {
+    const rect = el => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+    const bub = rect(document.getElementById("rwp")) || rect(document.getElementById("rwl"));
+    const keys = document.getElementById("keys");
+    return { hints: getComputedStyle(keys).visibility + ":" + (keys.textContent.trim() ? "text" : "empty"), vh: innerHeight, bodyH: document.body.style.height, grown: document.documentElement.classList.contains("grown"), bub,
+      row: rect([...document.querySelectorAll(".rw-acts")].filter(e => e.getClientRects().length)[0]),
+      list: (() => { const box = document.getElementById("rows").getBoundingClientRect(); return [...document.querySelectorAll("#rows li")].map(rect).filter(r => r && r.bottom > box.top && r.top < box.bottom)
+        .map(r => ({ top: Math.max(r.top, box.top), bottom: Math.min(r.bottom, box.bottom), left: r.left, right: r.right })); })(),
+      words: [".rw-words", ".rw-lab"].map(sel => rect(document.querySelector("#rwo " + sel))).filter(Boolean), box: rect(document.getElementById("q")) };
+  });
+  const meets = (a, b) => !!a && !!b && a.top < b.bottom && a.bottom > b.top && a.left < b.right && a.right > b.left;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const WA = D1.workArea;
+  {
+    const seen = {};
+    for (const [name, ed, kind, y] of [["foot-paraphrase", null, "paraphrase", 100], ["foot-translate", null, "translate", 100], ["only-paraphrase", true, "paraphrase", 100]]) {
+      const m = ed ? onlyModel(y) : { bounds: { x: 100, y, width: 600, height: 424 }, displays: [D1] };
+      const was = Object.assign({}, m.bounds);
+      const p = await win(withLangs(withRw(EN, { selected: SEL, editable: ed }), ["en", "pl", "de", "uk", "qx"]), { height: was.height, model: m });
+      const g0 = await geo(p);
+      if (ed) await key(p, kind === "paraphrase" ? "Digit2" : "Digit3", ["Control"]); else await openB(p, kind);
+      const b = await bubOf(p), g1 = await geo(p), grown = Object.assign({}, p.__model.bounds);
+      await shot(p, "g1-" + name + "-open");
+      await key(p, "Escape");
+      const g2 = await geo(p), back = Object.assign({}, p.__model.bounds), calls2 = p.__model.calls.slice();
+      seen[name] = { grown, back, was, side: b.side, vh: g1.vh, calls: calls2, bubTop: g1.bub && g1.bub.top, rowBottom: g1.row && g1.row.bottom, bubBottom: g1.bub && g1.bub.bottom,
+        coversRow: g1.list.some(r => meets(g1.bub, r)), coversWords: g1.words.some(r => meets(g1.bub, r)), coversBox: meets(g1.bub, g1.box),
+        pinned: g1.bodyH, hintsOpen: g1.hints, hintsBefore: g0.hints, hintsAfter: g2.hints, unpinned: g2.bodyH === "" && !g2.grown && g2.vh === was.height, listSame: same(g0.list, g2.list) && same(g0.row, g2.row), tipGap: b.tipGap, inside: b.inside };
+      await p.close();
+    }
+    const ok = v => v.side === "below" && v.grown.height > v.was.height && v.grown.y === v.was.y && v.grown.x === v.was.x && v.grown.width === v.was.width && v.vh === v.grown.height
+      && v.bubTop >= v.rowBottom && v.bubBottom <= v.vh && !v.coversRow && !v.coversWords && !v.coversBox && v.pinned === v.was.height + "px"
+      && v.tipGap >= 0 && v.tipGap <= 2 && v.inside && same(v.back, v.was) && v.unpinned && v.listSame && v.calls.join() === "open,close"
+      && v.hintsBefore === "visible:text" && v.hintsOpen === "hidden:text" && v.hintsAfter === "visible:text";
+    check(Object.values(seen).every(ok),
+      "pr20 a Paraphrase or Translate bubble makes the window taller downward by what it needs, in the foot and in the reworder alone: the bubble hangs under the row, its pointer up and touching its button, "
+      + "covering no list row, no selected word and not the box, the page's content where it was, the footer's key hints hidden while it stands and back after; Esc shrinks the window back to the very bounds it had", seen);
+  }
+  {
+    const seen = {};
+    for (const [name, ed, y, kind] of [["only", true, WA.y + WA.height - ONLY_H, "paraphrase"], ["foot", null, WA.y + WA.height - 424, "paraphrase"], ["foot-translate", null, WA.y + WA.height - 424, "translate"]]) {
+      const m = ed ? onlyModel(y) : { bounds: { x: 100, y, width: 600, height: 424 }, displays: [D1] };
+      const was = Object.assign({}, m.bounds);
+      const p = await win(withLangs(withRw(EN, { selected: SEL, editable: ed }), ["en", "pl", "de", "uk", "qx"]), { height: was.height, model: m });
+      const row0 = (await geo(p)).row.bottom;
+      if (ed) await key(p, kind === "paraphrase" ? "Digit2" : "Digit3", ["Control"]); else await openB(p, kind);
+      const b = await bubOf(p), g1 = await geo(p), grown = Object.assign({}, p.__model.bounds);
+      await shot(p, "g2-" + name + "-above");
+      const op = await p.evaluate(() => { const r = document.querySelector('.rw-acts button[aria-expanded="true"]').getBoundingClientRect(); return { top: r.top }; });
+      await key(p, "Escape");
+      const back = Object.assign({}, p.__model.bounds);
+      seen[name] = { was, grown, side: b.side, bubBottom: g1.bub && g1.bub.bottom, opTop: op.top, inside: b.inside, tipGap: b.tipGap, vh: g1.vh, back, bottomKept: grown.y + grown.height === was.y + was.height,
+        roomBelow: was.y + was.height + Math.max(0, Math.ceil(row0 + 9 + (g1.bub.bottom - g1.bub.top) + 8 - was.height)) <= WA.y + WA.height };
+      await p.close();
+    }
+    const ok = v => v.side === "above" && !v.roomBelow && v.grown.y >= WA.y && v.grown.y + v.grown.height <= WA.y + WA.height && v.bottomKept && v.grown.height >= v.was.height && v.vh === v.grown.height
+      && v.bubBottom <= v.opTop && v.inside && v.tipGap >= 0 && v.tipGap <= 2 && same(v.back, v.was);
+    check(Object.values(seen).every(ok) && seen.only.grown.y < seen.only.was.y && seen.only.grown.height > seen.only.was.height,
+      "pr21 where the work area has no room below the window the bubble goes above the row, its pointer down and touching its button, the window grown upward instead with its bottom edge kept, never past the work area, and shrunk back exactly; above only where the bubble does not fit below inside the work area", seen);
+  }
+  {
+    const m = { bounds: { x: 100, y: 100, width: 600, height: 424 }, displays: [D1] };
+    const p = await win(withRw(EN, { selected: SEL, editable: null }), { model: m });
+    await openB(p, "paraphrase");
+    const grown = Object.assign({}, p.__model.bounds), sideNow = (await bubOf(p)).side;
+    await key(p, "Escape");
+    const mid = await calls(p), midBounds = Object.assign({}, p.__model.bounds), midCalls = p.__model.calls.slice();
+    const on = await p.evaluate(() => document.activeElement.getAttribute("data-kind"));
+    await key(p, "Escape");
+    const end = await calls(p), endCalls = p.__model.calls.slice();
+    check(sideNow === "below" && grown.height > 424 && mid.indexOf("close") < 0 && same(midBounds, m.bounds) && midBounds.height === 424 && midCalls.join() === "open,close" && on === "paraphrase"
+      && end.indexOf("close") > -1 && endCalls.join() === "open,close",
+      "pr22 the first Esc closes the bubble only, the window shrinking back at once and the focus returning to its button with the picker still open; the second Esc closes the picker", { grown, mid, midCalls, on, end });
+    await p.close();
+  }
+  {
+    const D2 = { workArea: { x: 1920, y: 0, width: 1280, height: 680 }, scaleFactor: 1.5 }, D3 = { workArea: { x: -1280, y: 100, width: 1280, height: 900 }, scaleFactor: 1 };
+    const geom = { rowTop: 62, rowBottom: 88, h: 180, gap: 9, edge: 8 }, all = [D1, D2, D3];
+    const cases = { low2: { x: 2000, y: 680 - 264, width: 600, height: 264 }, high2: { x: 2000, y: 50, width: 600, height: 264 }, across: { x: 1800, y: 40, width: 600, height: 264 },
+      exact: { x: 100, y: 755, width: 600, height: 264 }, over: { x: 100, y: 756, width: 600, height: 264 }, low3: { x: -1000, y: 1000 - 264, width: 600, height: 264 }, mid3: { x: -1000, y: 300, width: 600, height: 264 }, top: { x: 100, y: 0, width: 600, height: 40 } };
+    const got = {};
+    for (const [k, b] of Object.entries(cases)) got[k] = PLAN(b, all, geom);
+    const inA = (r, a) => r.x >= a.x && r.x + r.width <= a.x + a.width && r.y >= a.y && r.y + r.height <= a.y + a.height;
+    const whole = r => [r.x, r.y, r.width, r.height].every(Number.isInteger);
+    check(got.low2.side === "above" && inA(got.low2.bounds, D2.workArea) && got.low2.bounds.y + got.low2.bounds.height === 680
+      && got.high2.side === "below" && got.high2.bounds.y === 50 && inA(got.high2.bounds, D2.workArea)
+      && got.across.side === "below" && got.across.bounds.height > 264 && inA(got.across.bounds, D2.workArea) === false && got.across.bounds.y + got.across.bounds.height <= 680
+      && got.low3.side === "above" && inA(got.low3.bounds, D3.workArea) && got.mid3.side === "below" && inA(got.mid3.bounds, D3.workArea)
+      && got.exact.side === "below" && got.exact.bounds.y + got.exact.bounds.height === 1040 && got.over.side === "above"
+      && got.top.side === "below" && Object.values(got).every(v => whole(v.bounds) && Number.isInteger(v.extra) && Number.isInteger(v.shift)),
+      "pr23 on a second display and on a display scaled to 150% (a fake display list, units as the shell's bounds): the room below and above is the work area of the display holding most of the window, "
+      + "never the union of the screen; a window low on its display grows upward, one with room grows downward, one across two displays follows the display holding most of it, all in whole units", got);
+    const m = { bounds: { x: 2000, y: 680 - 264, width: 600, height: 264 }, displays: all };
+    const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: 264, model: m });
+    await key(p, "Digit2", ["Control"]);
+    const b = await bubOf(p), g = await geo(p), grown = Object.assign({}, p.__model.bounds);
+    await shot(p, "g3-second-display-above");
+    await key(p, "Escape");
+    const back = Object.assign({}, p.__model.bounds);
+    check(b.side === "above" && grown.y < 416 && grown.y + grown.height === 680 && grown.y >= 0 && b.inside && g.bub.bottom <= g.row.top && same(back, { x: 2000, y: 416, width: 600, height: 264 }),
+      "pr23b the page on that second display, low on it: the bubble above the row, the window grown upward inside that display's work area and back exactly", { b: b.side, grown, back });
+    await p.close();
+  }
+  {
+    const seen = {};
+    {
+      const p = await win(withRw(EN, { selected: SEL, editable: null }), { height: 424 });
+      await openB(p, "paraphrase");
+      const b = await bubOf(p);
+      seen.foot = { side: b.side, inside: b.inside };
+      await p.close();
+    }
+    {
+      const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: 400 });
+      await key(p, "Digit2", ["Control"]);
+      const b = await bubOf(p);
+      seen.only = { side: b.side, inside: b.inside };
+      await p.close();
+    }
+    check(seen.only.side === "below" && seen.only.inside && seen.foot.side === "above" && seen.foot.inside,
+      "pr25 with no plan from the shell the page too stands the bubble under its button where the window has room (the reworder alone in a tall window), and above it only where it has none (the foot, its row at the window's bottom)", seen);
+  }
+  if (PLANTS_OFF) { skip("pr24a plant:pick-bubble-close (ETIUDA_PLANTS=off)"); skip("pr24b plant:bubble-plan-below (ETIUDA_PLANTS=off)"); skip("pr24c plant:pick-hints-hidden (ETIUDA_PLANTS=off)"); skip("pr24d plant:bubble-plan-above (ETIUDA_PLANTS=off)"); }
+  else {
+    {
+      const line = MAIN_SRC.split("\n").filter(l => l.indexOf("plant:pick-hints-hidden") >= 0);
+      const planted = MAIN_SRC.split("\n").map(l => l.indexOf("plant:pick-hints-hidden") >= 0 ? l.replace('.add("rwb")', ".add(\"rwbx\")") : l).join("\n");
+      const m = { bounds: { x: 100, y: 100, width: 600, height: 424 }, displays: [D1] };
+      const p = await win(withRw(EN, { selected: SEL, editable: null }), { model: m, url: pickerDocFile(planted, "quick-replies-hints.html") });
+      await openB(p, "paraphrase");
+      const open = (await geo(p)).hints;
+      await p.close();
+      check(line.length === 1 && planted !== MAIN_SRC && open === "visible:text",
+        "pr24c with plant:pick-hints-hidden, the footer's key hints stay drawn under the bubble and pr20 would be red", { marks: line.length, open });
+    }
+    {
+      const line = MAIN_SRC.split("\n").filter(l => l.indexOf("plant:pick-bubble-close") >= 0);
+      const planted = MAIN_SRC.split("\n").map(l => l.indexOf("plant:pick-bubble-close") >= 0 ? l.replace('P.bubble({ op: "close" })', "0") : l).join("\n");
+      const m = { bounds: { x: 100, y: 100, width: 600, height: 424 }, displays: [D1] };
+      const p = await win(withRw(EN, { selected: SEL, editable: null }), { model: m, url: pickerDocFile(planted, "quick-replies-bubble-close.html") });
+      await openB(p, "paraphrase");
+      await key(p, "Escape");
+      const left = p.__model.bounds.height;
+      await p.close();
+      check(line.length === 1 && planted !== MAIN_SRC && left > 424,
+        "pr24a with plant:pick-bubble-close, the page never asks for the shrink and the window stays grown, so pr20 and pr22 would be red", { marks: line.length, left });
+    }
+    {
+      const line = MAIN_SRC.split("\n").filter(l => l.indexOf("plant:bubble-plan-above") >= 0);
+      const planted = MAIN_SRC.split("\n").map(l => l.indexOf("plant:bubble-plan-above") >= 0 ? l.replace("base.y + base.height + down <= area.y + area.height", "false") : l).join("\n");
+      const m = { bounds: { x: 100, y: 100, width: 600, height: 424 }, displays: [D1], plan: planFrom(planted) };
+      const p = await win(withRw(EN, { selected: SEL, editable: null }), { model: m });
+      await openB(p, "paraphrase");
+      const b = await bubOf(p);
+      await p.close();
+      check(line.length === 1 && planted !== MAIN_SRC && b.side === "above",
+        "pr24d with plant:bubble-plan-above, the bubble goes above the row though the screen has room below and pr20 and pr22 would be red", { marks: line.length, side: b.side });
+    }
+    {
+      const line = MAIN_SRC.split("\n").filter(l => l.indexOf("plant:bubble-plan-below") >= 0);
+      const planted = MAIN_SRC.split("\n").map(l => l.indexOf("plant:bubble-plan-below") >= 0 ? l.replace("base.y + base.height + down <= area.y + area.height", "true") : l).join("\n");
+      const m = { bounds: { x: 100, y: WA.y + WA.height - ONLY_H, width: 600, height: ONLY_H }, displays: [D1], plan: planFrom(planted) };
+      const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: ONLY_H, model: m });
+      await key(p, "Digit2", ["Control"]);
+      const b = await bubOf(p), grown = Object.assign({}, p.__model.bounds);
+      await p.close();
+      check(line.length === 1 && planted !== MAIN_SRC && grown.y + grown.height > WA.y + WA.height && b.side === "below",
+        "pr24b with plant:bubble-plan-below, the plan always goes under the row and the window leaves the work area, so pr21 would be red", { marks: line.length, grown });
+    }
+  }
+
+  /* The window grown for each bubble, for the designer's eye: Paraphrase with its five tones, Translate with one, two and five languages, in both languages. */
+  if (SHOTS) {
+    for (const [tag, desk] of [["en", EN], ["pl", Object.assign({}, PL, { lang: "pl" })]]) {
+      for (const [name, kind, langs] of [["paraphrase", "paraphrase", ["en", "pl"]], ["translate-1", "translate", [desk.lang === "pl" ? "pl" : "en"]], ["translate-2", "translate", ["en", "pl"]], ["translate-5", "translate", ["en", "pl", "de", "uk", "qx"]]]) {
+        const m = { bounds: { x: 100, y: 100, width: 600, height: 424 }, displays: [D1] };
+        const p = await win(withLangs(withRw(desk, { selected: SEL, editable: null }), langs), { model: m });
+        await openB(p, kind);
+        await shot(p, "grow-" + tag + "-" + name + "-light");
+        await p.close();
+      }
+    }
+  }
 
   /* Stills in the dark theme, for the designer's eye. */
   if (SHOTS) {

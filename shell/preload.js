@@ -22,6 +22,8 @@ if (PICKER) {
     reword: (o) => ipcRenderer.invoke("etiuda:pick-reword", rewordOf(o)),
     put: () => ipcRenderer.invoke("etiuda:pick-put"),
     grow: () => ipcRenderer.send("etiuda:pick-grow"),
+    /* A bubble of the row asks the window to grow for it, and to shrink back: only numbers, and the one verb. */
+    bubble: (o) => { const v = o && typeof o === "object" ? o : {}, n = k => Number(v[k]) || 0; return ipcRenderer.invoke("etiuda:pick-bubble", v.op === "close" ? { op: "close" } : { op: "open", rowTop: n("rowTop"), rowBottom: n("rowBottom"), h: n("h") }); },
     close: () => ipcRenderer.send("etiuda:pick-close"),
     ready: (add) => ipcRenderer.send("etiuda:pick-ready", Number(add) || 0),
     tour: (go) => ipcRenderer.send("etiuda:pick-tour", String(go || "")),

@@ -1287,7 +1287,7 @@ try {
      and every channel it registers is called once with a message from a page that is not the engine.
      A channel must have asked, must have answered with a refusal, and must have touched no file. */
   const SENDER = { engine: "function fromEngine(e) {", picker: "function fromPicker(e) {" };
-  const PICKER_CHANNELS = ["etiuda:pick-close", "etiuda:pick-copy", "etiuda:pick-find", "etiuda:pick-grow", "etiuda:pick-intent", "etiuda:pick-lang", "etiuda:pick-put", "etiuda:pick-ready", "etiuda:pick-reword", "etiuda:pick-rows", "etiuda:pick-tab", "etiuda:pick-tour", "etiuda:pick-who"];
+  const PICKER_CHANNELS = ["etiuda:pick-bubble", "etiuda:pick-close", "etiuda:pick-copy", "etiuda:pick-find", "etiuda:pick-grow", "etiuda:pick-intent", "etiuda:pick-lang", "etiuda:pick-put", "etiuda:pick-ready", "etiuda:pick-reword", "etiuda:pick-rows", "etiuda:pick-tab", "etiuda:pick-tour", "etiuda:pick-who"];
   const sourceChannels = src => src.split("\n").filter(l => /\bipcMain\.(?:on|once|handle|handleOnce)\(/.test(l) && !/^\s*(\/\/|\/?\*)/.test(l)).length;
   const marked = src => Object.keys(SENDER).reduce((out, k) => {
     if (out.split(SENDER[k]).length !== 2) throw new Error("shell/main.js does not hold " + SENDER[k] + " exactly once");
