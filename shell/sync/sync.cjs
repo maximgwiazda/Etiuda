@@ -338,6 +338,18 @@ function mergeOnce(o) {
       copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
     }
   }
+  /* A built-in card removed on one computer and edited on another: the edit brings the card back, by this computer's own change over the
+     removal. A removal made over an edit removes the edit with it (favourites.js removeCard), so the two standing, written by two
+     computers, means neither saw the other's change. */
+  const view = Object.assign({}, local, patch);
+  for (const item of Object.keys(view)) {
+    const m = /^k:([^#]+)#removed\[\](.+)$/.exec(item), edit = m ? "k:" + m[1] + "#overrides/" + m[2] : "";
+    if (!m || typeof view[item] !== "string" || typeof view[edit] !== "string") continue; /* plant:edit-brings-back */
+    const was = ledger[item], by = ledger[edit];
+    if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */
+    ledger[item] = { h: null, by: me, t: Math.max(now, was.t + 1), seen: was.by === me ? Object.assign({}, was.seen) : unionSeen(was) };
+    patch[item] = null;
+  }
   for (const c of copies) kept.push({ item: c.item, by: c.by, t: c.t, h: c.h });
   for (const item of Object.keys(patch)) if (patch[item] === null && !has(local, item)) unseen.add(item); /* plant:unseen-taken */
   for (const item of [...unseen]) if (!ledger[item] || ledger[item].h !== null || ledger[item].by === me) unseen.delete(item);
