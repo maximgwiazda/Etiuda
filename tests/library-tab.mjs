@@ -919,6 +919,139 @@ await checkAsync("L19 the clear's Undo puts back the override, the own card, the
 });
 
 
+/* WITH SYNC ON, THE CLEAR SAYS WHAT IT DOES TO THE ACCOUNT'S COMPUTERS: the designer's words stand in the row, the question, the toast and the
+   bring-back row, in both languages; with sync off (or a store not yet carrying the changes) the old words stand. */
+const SYNC_VIEW = line => ({ shown: true, line, on: true, held: false, why: "", since: 0, say: "", aside: "", at: 0 });
+const CLEAR_WORDS = {
+  en: {
+    on: { label: "Clear content changes", hint: "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.",
+      title: "Clear content changes?",
+      first: "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
+      last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored.",
+      toast: "Content changes cleared", bring: "Bring back content changes",
+      bringHint: "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." },
+    off: { label: "Clear local changes", hint: "Removes every change made to the content on this computer, so the catalog reads as delivered.",
+      title: "Clear local changes?",
+      first: "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.",
+      last: "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.",
+      toast: "Local changes cleared", bring: "Bring back local changes",
+      bringHint: "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered." },
+  },
+  pl: {
+    on: { label: "Wyczyść zmiany treści", hint: "Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
+      title: "Wyczyścić zmiany treści?",
+      first: "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+      last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+      toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
+      bringHint: "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono." },
+    off: { label: "Wyczyść zmiany lokalne", hint: "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
+      title: "Wyczyścić zmiany lokalne?",
+      first: "Zostaną usunięte wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Katalog wróci do stanu, w jakim go dostarczono.",
+      last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają bez zmian. Cofnij przywraca zmiany do zamknięcia Etiudy. Po ponownym uruchomieniu nie można ich już przywrócić.",
+      toast: "Wyczyszczono zmiany lokalne", bring: "Przywróć zmiany lokalne",
+      bringHint: "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony." },
+  },
+};
+async function readClearWords(line) {
+  const real = window.E_HOST.storeState;
+  if (line) window.E_HOST.storeState = () => SYNC_VIEW(line); else delete window.E_HOST.storeState;
+  PK.pack.favourites.push("c-warm"); PK.savePack();
+  const got = {};
+  try {
+    MG.openManage();
+    host().querySelector('.sx-sec[data-lm="data"]').click();
+    await settle();
+    const row = () => host().querySelector('.set-row[data-row="clear"]');
+    const small = r => { const s = r && r.querySelector("small"); return s ? s.textContent.trim() : ""; };
+    const labelOf = r => r ? r.querySelector(".set-label").textContent.trim().replace(small(r), "").trim() : "";
+    got.label = labelOf(row()); got.hint = small(row()); got.button = (host().querySelector("#mgWipe") || {}).textContent;
+    host().querySelector("#mgWipe").click();
+    const ask = doc.querySelector("#eClearAsk");
+    const ps = ask ? ask.querySelectorAll("p").map(p => p.textContent.trim()) : [];
+    got.title = ask ? ask.querySelector("h3").textContent.trim() : ""; got.first = ps[0]; got.last = ps[ps.length - 1];
+    ask.querySelector("#eClearStay").click();
+    await settle();
+    host().querySelector("#mgWipe").click();
+    doc.querySelector("#eClearAsk #eClearGo").click();
+    await settle();
+    const toast = doc.querySelector("#eUndo p");
+    got.toast = toast ? toast.textContent.trim() : "";
+    got.bring = labelOf(row()); got.bringHint = small(row()); got.bringButton = (host().querySelector("#mgBring") || {}).textContent;
+    const back = host().querySelector("#mgBring");
+    if (back) back.click();
+    await settle();
+  } finally {
+    if (real) window.E_HOST.storeState = real; else delete window.E_HOST.storeState;
+    PK.pack.favourites = PK.pack.favourites.filter(x => x !== "c-warm"); PK.savePack();
+  }
+  return got;
+}
+await checkAsync("L31 with sync carrying the changes, the clear's row, question, toast and bring-back row use the sync words, EN and PL; with sync off, or the store not yet carrying them, the old words stand", async () => {
+  if (wired) return wired;
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang");
+  const bad = [];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      for (const [line, set] of [["on", "on"], ["conflict", "on"], ["anew", "on"], ["", "off"], ["first", "off"], ["checking", "off"], ["resuming", "off"]]) {
+        const want = CLEAR_WORDS[lang][set], got = await readClearWords(line);
+        const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, last: want.last,
+          toast: want.toast, bring: want.bring, bringHint: want.bringHint, bringButton: want.bring };
+        for (const k of Object.keys(exp)) if (got[k] !== exp[k]) bad.push(lang + "/" + (line || "no-store") + "/" + k + ": " + JSON.stringify(got[k]));
+      }
+    }
+  } finally {
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
+/* THE RESET'S WARNING, on the signed-in path and the signed-out one: the sync words with sync carrying the changes, the old line without. */
+const RESET_WARN = {
+  en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
+    off: "This cannot be undone. Joining the team again needs a new invitation from its team leader." },
+  pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami pozostają na koncie i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
+};
+await checkAsync("L32 the Reset question's warning line uses the sync words with sync carrying the changes, signed in or out, EN and PL, and the old line otherwise", async () => {
+  if (wired) return wired;
+  const MT = await import(MOD("maintenance.js"));
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang");
+  const realSign = window.E_HOST.signinState, bad = [];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      for (const signedIn of ["microsoft", ""]) {
+        for (const [line, set] of [["on", "on"], ["", "off"], ["first", "off"]]) {
+          window.E_HOST.signinState = () => Object.assign({}, SEATED, { signedIn });
+          if (line) window.E_HOST.storeState = () => SYNC_VIEW(line); else delete window.E_HOST.storeState;
+          MT.openMaintenance();
+          let btn = host().querySelector("#mtReset");
+          for (const sec of host().querySelectorAll(".sx-sec[data-mt]")) { if (btn) break; sec.click(); btn = host().querySelector("#mtReset"); }
+          if (!btn) { bad.push("no Reset button"); continue; }
+          btn.click();
+          const ask = doc.querySelector("#eResetAsk");
+          const warn = ask && ask.querySelector(".mt-reset-warn");
+          const first = ask && ask.querySelector("p");
+          const said = warn ? warn.textContent.trim() : "";
+          if (said !== RESET_WARN[lang][set]) bad.push(lang + "/" + (signedIn || "out") + "/" + (line || "no-store") + ": " + JSON.stringify(said));
+          if (signedIn && first && /^Reset removes/.test(first.textContent) && !/signed out first/.test(first.textContent)) bad.push("first paragraph lost its signed-in sentence");
+          if (ask) { const c = ask.querySelector("#mtResetCancel"); if (c) c.click(); ask.remove(); }
+          await settle();
+        }
+      }
+    }
+  } finally {
+    window.E_HOST.signinState = realSign; delete window.E_HOST.storeState;
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
 /* A card titled with the interface's own word for Settings, and a category named with its word for
    Library. The switch is the one Settings uses. The Menu's Settings and the Library heading are the
    interface's own copies of those words, and they move; the card, the chip that names it, and the
@@ -1548,6 +1681,8 @@ const PLANTS = [
   { tag: "restart-keeps-screen", file: "restart.js", leg: "L5" },
   { tag: "library-page-open", file: "manage.js", leg: "L16" },
   { tag: "clear-keep-list", file: "local-memory.js", leg: "L18" },
+  { tag: "sync-carries", file: "signin.js", leg: "L31" },
+  { tag: "sync-carries", file: "signin.js", leg: "L32" },
   { tag: "card-title-unmarked", file: "manage.js", leg: "L20",
     lift: src => src.includes('<span class="mg-card-lab" data-i18n-skip>')
       ? src.replace('<span class="mg-card-lab" data-i18n-skip>', '<span class="mg-card-lab">') : null },

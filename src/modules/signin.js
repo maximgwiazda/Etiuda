@@ -1288,6 +1288,13 @@ function syncState(s){
   if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking" || s.line==="ungiven"))) return "off";
   return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
 }
+/* TRUE EXACTLY WHEN THE PERSON'S CONTENT CHANGES ARE IN THE ACCOUNT'S STORE and travel: sync on and the line one that carries them.
+   Narrower than "syncing", which also counts first, checking and resuming. */
+const SYNC_CARRIES=["on","conflict","anew"];
+function syncCarriesChanges(){
+  const s=syncNow();
+  return s.on===true && SYNC_CARRIES.indexOf(s.line)>=0; /* plant:sync-carries */
+}
 function syncStateWords(state){
   return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
 }
@@ -1500,6 +1507,7 @@ export {
   signinStart,
   signinShown,
   signinWhen,
+  syncCarriesChanges,
   syncChanged,
   syncConsent,
   syncLine,
