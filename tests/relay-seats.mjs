@@ -46,7 +46,8 @@ function keyPair(branch) {
 }
 const signHex = (key, bytes) => crypto.sign(null, bytes, key.privateKey).toString("hex");
 /* A seat certificate in the shape before the mark: the person's code in the mark's place, signed over that layout. Older relays take only
-   this shape and refuse the mark, so the relay deploys first and the service with it, and no desk holds a mark while an older relay runs. */
+   this shape. A relay refusing it beside a service still issuing it sends every desk into one renewal that comes back with the code, then
+   an hour's wait on the throttle, Studio alike; so the two deploy together, the service first and the relay within one minute. */
 function codeShaped(c) {
   const code = "ABCDEFGHJKMNPQRS", o = Object.assign({}, c, { code });
   delete o.mark;
