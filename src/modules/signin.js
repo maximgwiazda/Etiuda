@@ -950,7 +950,8 @@ function signinJoinRefusedHtml(kind){
   const k=typeof kind==="string" ? kind : signinJoinRefused;
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
   if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
-  if(k==="removed") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(signinRemovedWords().join(" "))+'</p>'; /* plant:join-removed-said */
+  /* A Join refused as removed from the team's licence: the designer's Join form, the door keeping the full words. */
+  if(k==="removed") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again."))+'</p>'; /* plant:join-removed-said */
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
   /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
   if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */

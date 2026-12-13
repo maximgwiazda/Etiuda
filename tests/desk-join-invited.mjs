@@ -488,14 +488,14 @@ CASES.pageSignin = async (pg) => {
   } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
 };
 /* dji27: a Join answered "removed" (the person removed from the invitation's licence) is read as itself, not as an invitation refused: the
-   shell takes the invitation off and tells the page "removed", and the page says the designer's removal words, English and Polish, and never
+   shell takes the invitation off and tells the page "removed", and the page says the designer's Join form of the removal, English and Polish, and never
    asks for a new invitation, which would not lift the removal. */
 CASES.joinRemoved = async (pg) => {
   const P = pg || PG, S = shellOf(), list = S.signinInvitedOf(ANSWER_INVITED), held = { invited: list, asked: [] };
   const said = S.signinJoinOf(res(403, { ok: false, reason: "removed" })), settled = S.signinOfferSettle(held, 0, said, NOW);
   const join = wired("join"), told = join.indexOf('said === "signin" || said === "removed" ? said : "join"') > 0;
-  const enLine = "This account was removed from this licence, so Etiuda cannot be used with it. The licence's owner or an administrator can add it again. Your work stays on this computer.";
-  const plLine = "To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy. Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze.";
+  const enLine = "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.";
+  const plLine = "To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.";
   const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
   hostOn(v, { signinJoin: () => Promise.resolve({ refused: "removed" }) });
   storage.lsSet("eUiLang", "en");
@@ -868,7 +868,7 @@ check(await run("knockOffered"), "dji17 a Join of an invitation naming no team a
 check(await run("knockConfirmLapse"), "dji18 the wait on a confirmation lapses with the request: kept within its days, gone at a renewal past them, and a door named after knocks nothing");
 check(await run("pageFull"), "dji14 a Join refused full keeps the invitation and says truthfully that no desk seat is free, English and Polish");
 check(await run("pageSignin"), "dji19 a Join answered signin keeps the invitation and says one sentence, English and Polish: sign in again, then Join");
-check(await run("joinRemoved"), "dji27 a Join answered removed is read as itself, the invitation taken off, and says the removal's words, English and Polish, never asking for a new invitation");
+check(await run("joinRemoved"), "dji27 a Join answered removed is read as itself, the invitation taken off, and says the designer's Join form of the removal, English and Polish, never asking for a new invitation");
 check(await run("shellOffered"), "dji20 a lead's Accept waiting for this person's press is kept as offered, handed to the page by place marked offered and ended at its end by the desk's clock, with no key or pseudonym; rows never offered as before; its Join is the invitation's ask");
 check(await run("offerSettle"), "dji21 an offered row's Join answered waiting is a request again: the row goes, nothing is owed, the lead is among the asked, and the page is told; refused is told as ended; accepted owes its knock; full keeps the row; the Join refuses an ended row before it sends");
 check(await run("pageOffered"), "dji22 an offered row is drawn with its own line, its end and a Join, in the panel, Account and the full door, Polish too; once ended, the line says so and no Join is drawn");
@@ -943,7 +943,7 @@ if (!PLANTS_OFF && !sliced) {
     try { red = WIRE[k].split(from).length === 2 && !(await run(id === "djp72" ? "joinRemoved" : k === "join" ? "offerSettle" : "shellOffered")); } finally { WIRE_SWAP = null; }
     check(red, id + " " + line);
   }
-  await plantPage("djp73", ["if(k===\"removed\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(signinRemovedWords().join(\" \"))+'</p>'; /* plant:join-removed-said */", ""], "joinRemoved", "join-removed-said cut: a removed person's Join would be told to ask for a new invitation");
+  await plantPage("djp73", ["  if(k===\"removed\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.\"))+'</p>'; /* plant:join-removed-said */\n", ""], "joinRemoved", "join-removed-said cut: a removed person's Join would be told to ask for a new invitation");
   await plantPage("djp47", [", offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */", "}));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
   await plantPage("djp48", ["if(x.offered) return signinOfferedLine(x); /* plant:offered-line */", ""], "pageOffered", "offered-line cut: an Accept would say it invites");
   await plantPage("djp49", ["if(x.ended) return \"\"; /* plant:offered-no-join */", ""], "pageOffered", "offered-no-join cut: an ended Accept would be drawn with a Join");
