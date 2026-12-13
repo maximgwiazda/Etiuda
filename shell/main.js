@@ -7203,6 +7203,8 @@ const deskRefusedSeen = new Set();
 let deskUnkept = "";                           // a live desk.json that could not even be read
 let deskRestored = "";                         // when the backup this run opened was saved
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
+/* The keys a backup gave this run, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack). */
+let deskFromBackup = null;
 /* A DESK FILE A LATER ETIUDA WROTE stops the read: an older backup is not opened in its place, nothing is written over
    it and no key is made, so installing that version again finds the desk as it was. {app, schema}, app "" where the
    file names no release. */
@@ -7263,6 +7265,7 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
+    if (file !== tried[0] && !deskFromBackup) deskFromBackup = Object.assign({}, keys);
     settleRefused(refused, unread, tried[0], doc);
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
     /* answered and held were the old request file's bookmarks. A desk that still has them opens;
@@ -7628,12 +7631,13 @@ function patchDesk(text, page) {
   let keys = Object.keys(patch);
   /* A key the page writes from a copy that never took a tell since: what the sync took is taken again by the next merge (sync.cjs
      untake), never read as this computer's removal; a key the sync cleared whole stays cleared, and the page is told again. */
-  let rewind = {};
+  let rewind = {}, taken = () => {};
   if (page) {
     let took = {};
     try { took = JSON.parse(page.took || "{}"); } catch { /* none taken */ }
-    const w = deskBridge().write(page.from, keys, took);
-    rewind = w.rewind;
+    /* What the page's copy is judged against is used up only once the desk has the write, so a refused one is judged the same again. */
+    const w = deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */
+    rewind = w.rewind; taken = w.take;
     for (const k of w.dropped) delete patch[k];
     keys = Object.keys(patch);
     if (w.dropped.length) setImmediate(() => deskSyncedTell(Object.fromEntries(w.dropped.map(k => [k, Object.prototype.hasOwnProperty.call(deskKeys, k) ? deskKeys[k] : null]))));
@@ -7645,13 +7649,14 @@ function patchDesk(text, page) {
   const has = (k) => Object.prototype.hasOwnProperty.call(deskKeys, k);
   const unchanged = keys.every(k => (patch[k] === null ? !has(k) : deskKeys[k] === patch[k]));
   if (folderRefused && (unchanged || keys.length === 0)) return false;
-  if (deskWritten && unchanged) return true;
+  if (deskWritten && unchanged) { taken(); return true; }
   const merged = Object.assign({}, deskKeys);
   keys.forEach(k => { if (patch[k] === null) delete merged[k]; else merged[k] = patch[k]; });
   try {
     saveDeskFile(deskText(merged));
     deskKeys = merged;
     deskWritten = true;
+    taken();
     if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */
     catalogFolderChanged();
     applyThemeSource();
@@ -13166,6 +13171,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
+    restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
