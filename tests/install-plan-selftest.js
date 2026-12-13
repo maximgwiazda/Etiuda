@@ -24,6 +24,65 @@ let checks = 0, fails = 0;
 const notRun = [];
 const ok = (cond, what) => { checks++; console.log((cond ? "  ok   " : "  FAIL ") + what); if (!cond) fails++; };
 
+/* ---- 0. the templates the patch tool is held against ----------------------------------------------------------------
+   tools/patch-nsis.cjs edits electron-builder's templates in place at package time, so the copy under node_modules may already be
+   patched, and a row lifted from the tool would then change nothing. Every leg that patches a copy, or reads the template's own
+   text, starts from app-builder-lib's published tarball instead: unpacked once per version under the temp folder, and refused if
+   any patch mark is in it. Without the tarball (offline) the legs that need it fail, naming this. */
+const NSIS_MARKS = ["TurnStill", "etiudaSetupNotFinished", "etiudaFolderCheck", "ETIUDA_TURN_STILL"];
+const nsisFilesOf = (dir) => {
+  const out = [];
+  const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name), rel + e.name + "/"); else out.push(rel + e.name); } };
+  walk(dir, "");
+  return out;
+};
+const nsisMarked = (dir) => nsisFilesOf(dir).reduce((acc, f) => {
+  const t = fs.readFileSync(path.join(dir, f), "utf8");
+  for (const m of NSIS_MARKS) if (t.indexOf(m) > -1) acc.push(f + ": " + m);
+  return acc;
+}, []);
+let pristineMemo = null;
+function pristineNsis() {
+  if (pristineMemo) return pristineMemo;
+  try {
+    const cp = require("node:child_process"), os = require("node:os");
+    const libPkg = require.resolve("app-builder-lib/package.json", { paths: [path.join(__dirname, "..")] });
+    const version = JSON.parse(fs.readFileSync(libPkg, "utf8")).version;
+    const root = path.join(os.tmpdir(), "etiuda-nsis-pristine-" + version), dir = path.join(root, "package", "templates", "nsis");
+    if (!fs.existsSync(dir)) {
+      const work = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-nsis-pack-")), out = path.join(work, "out"), pack = path.join(work, "pack");
+      fs.mkdirSync(out); fs.mkdirSync(pack);
+      const so = { cwd: pack, encoding: "utf8", shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"], timeout: 180000 };
+      const name = String(cp.execFileSync("npm", ["pack", "app-builder-lib@" + version, "--silent", "--pack-destination", pack], so)).trim().split(/\r?\n/).pop();
+      cp.execFileSync("tar", ["-xzf", "pack/" + name, "-C", "out", "package/templates/nsis"], Object.assign({}, so, { cwd: work, shell: false }));
+      if (!fs.existsSync(path.join(out, "package", "templates", "nsis"))) throw new Error("the tarball holds no templates/nsis");
+      try { fs.renameSync(out, root); } catch (e) { if (!fs.existsSync(dir)) throw e; }
+    }
+    const marked = nsisMarked(dir);
+    if (marked.length) throw new Error("the extracted templates carry a patch mark (" + marked.slice(0, 3).join("; ") + "), so " + root + " is not pristine");
+    pristineMemo = { dir, version, why: "" };
+  } catch (e) { pristineMemo = { dir: null, version: "", why: "pristine templates unavailable: " + String(e.message || e).split("\n")[0] }; }
+  return pristineMemo;
+}
+/* The pristine templates copied into `to`; a named throw where they cannot be had, which each leg's own catch reports. */
+function copyPristine(to) {
+  const p = pristineNsis();
+  if (!p.dir) throw new Error(p.why);
+  fs.cpSync(p.dir, to, { recursive: true });
+}
+{
+  const p = pristineNsis();
+  ok(!!p.dir, "0a app-builder-lib's own templates are had pristine, from its published tarball" + (p.dir ? " (" + p.version + ", no patch mark in " + nsisFilesOf(p.dir).length + " files)" : ": " + p.why));
+  if (p.dir) {
+    let differs = [];
+    try {
+      const inst = path.join(path.dirname(require.resolve("app-builder-lib/package.json", { paths: [path.join(__dirname, "..")] })), "templates", "nsis");
+      differs = nsisFilesOf(p.dir).filter((f) => !fs.existsSync(path.join(inst, f)) || fs.readFileSync(path.join(inst, f), "utf8") !== fs.readFileSync(path.join(p.dir, f), "utf8"));
+    } catch (e) { differs = []; }
+    if (differs.length) console.log("  note 0a: the templates under node_modules are patched (" + differs.length + " files differ from the tarball's); the legs below use the tarball's");
+  }
+}
+
 /* ---- 1. the GUID, two implementations and a known answer ------------------------------------ */
 
 /* RFC 4122 appendix B's name-based example as widely reproduced: the DNS namespace and
@@ -362,10 +421,9 @@ try {
   const patchTool = require("../tools/patch-nsis.cjs");
   const fsx = require("node:fs"), osx = require("node:os");
   const lab = fsx.mkdtempSync(path.join(osx.tmpdir(), "etiuda-nsis-patch-"));
-  const from = patchTool.getPaths(path.join(__dirname, "..")), to = patchTool.getPaths(lab);
+  const to = patchTool.getPaths(lab);
   fsx.mkdirSync(path.dirname(to.multiUserUi), { recursive: true });
-  fsx.copyFileSync(from.multiUserUi, to.multiUserUi);
-  fsx.copyFileSync(from.installSection, to.installSection);
+  copyPristine(path.dirname(to.multiUserUi));
   patchStatus = patchTool.applyNsisPatches(lab);
   const once = fsx.readFileSync(to.multiUserUi, "utf8") + fsx.readFileSync(to.installSection, "utf8");
   patchTool.applyNsisPatches(lab);
@@ -482,12 +540,11 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
 
   const patchTool = require("../tools/patch-nsis.cjs");
   const ROOT = path.join(__dirname, "..");
-  const from = path.dirname(patchTool.getPaths(ROOT).multiUserUi);
   const lab = fs.mkdtempSync(path.join(osx.tmpdir(), "etiuda-nsis-silent-"));
   const to = path.dirname(patchTool.getPaths(lab).multiUserUi);
   let status = {}, files = [], after = { total: 0, open: ["not read"] }, twice = false, text = {};
   try {
-    fs.cpSync(from, to, { recursive: true });
+    copyPristine(to);
     status = patchTool.applyNsisPatches(lab);
     files = walk(to, to);
     for (const f of files) text[f] = fs.readFileSync(path.join(to, f), "utf8");
@@ -547,7 +604,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   const to = path.dirname(patchTool.getPaths(lab).multiUserUi);
   const T = {};
   try {
-    fs.cpSync(path.dirname(patchTool.getPaths(ROOT).multiUserUi), to, { recursive: true });
+    copyPristine(to);
     patchTool.applyNsisPatches(lab);
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => e.isDirectory() ? walk(path.join(d, e.name))
       : /\.(nsh|nsi)$/i.test(e.name) && (T[path.relative(to, path.join(d, e.name)).replace(/\\/g, "/")] = fs.readFileSync(path.join(d, e.name), "utf8")));
@@ -621,7 +678,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   const T = {};
   let status = {};
   try {
-    fs.cpSync(path.dirname(patchTool.getPaths(ROOT).multiUserUi), to, { recursive: true });
+    copyPristine(to);
     status = patchTool.applyNsisPatches(lab);
     for (const f of ["assistedInstaller.nsh", "include/extractAppPackage.nsh", "include/FileAssociation.nsh"]) T[f] = fs.readFileSync(path.join(to, f), "utf8");
   } catch (e) { status = { error: e.message }; }
@@ -808,7 +865,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     if (/\.(nsh|nsi)$/i.test(e.name)) T[r] = fs.readFileSync(path.join(d, e.name), "utf8");
   });
   try {
-    fs.cpSync(path.dirname(patchTool.getPaths(ROOT).multiUserUi), to, { recursive: true });
+    copyPristine(to);
     status = patchTool.applyNsisPatches(lab);
     walkDir(to);
   } catch (e) { status = { error: e.message }; }
@@ -1095,7 +1152,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   const to = path.dirname(patchTool.getPaths(lab).multiUserUi);
   let S = "", X = "", I = "", T = "", A = "", U = "", status = {};
   try {
-    fs.cpSync(path.dirname(patchTool.getPaths(ROOT).multiUserUi), to, { recursive: true });
+    copyPristine(to);
     status = patchTool.applyNsisPatches(lab);
     S = fs.readFileSync(path.join(to, "installSection.nsh"), "utf8").replace(/\r\n/g, "\n");
     A = fs.readFileSync(path.join(to, "assistedInstaller.nsh"), "utf8").replace(/\r\n/g, "\n");
@@ -1897,7 +1954,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   try {
     const lab2 = fs.mkdtempSync(path.join(osx.tmpdir(), "etiuda-nsis-quit-"));
     const to2 = path.dirname(patchTool.getPaths(lab2).multiUserUi);
-    fs.cpSync(path.dirname(patchTool.getPaths(ROOT).multiUserUi), to2, { recursive: true });
+    copyPristine(to2);
     patchTool.applyNsisPatches(lab2);
     const walk = (d, rel) => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
       const r = rel ? rel + "/" + e.name : e.name;
@@ -2514,16 +2571,15 @@ function turnExits(src, tpl) {
   return { rows, red, ok: red.length === 0, hand: hand.map((h) => h.at), silent: silent.map((h) => h.at) };
 }
 /* The templates as tools/patch-nsis.cjs leaves them, on a copy, so this leg neither depends on whether node_modules was patched
-   nor writes into it; `tool` is the patch tool's exports (a controls' variant of it, or the tree's own). */
+   nor writes into it, and starts from the pristine templates; `tool` is the patch tool's exports (a controls' variant of it, or the tree's own). */
 function turnTemplates(tool) {
   const out = { assisted: "", files: {} };
   let lab = "";
   try {
     const patchTool = tool || require("../tools/patch-nsis.cjs");
-    const dir = path.join(path.dirname(require.resolve("app-builder-lib/package.json", { paths: [path.join(__dirname, "..")] })), "templates", "nsis");
     lab = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "etiuda-nsis-turn-"));
     const to = path.dirname(patchTool.getPaths(lab).multiUserUi);
-    fs.cpSync(dir, to, { recursive: true });
+    copyPristine(to);
     patchTool.applyNsisPatches(lab);
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(nsh|nsi)$/i.test(e.name)) out.files[e.name] = fs.readFileSync(p, "utf8"); } };
     walk(to);
