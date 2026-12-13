@@ -368,7 +368,7 @@ async function main() {
     };
     const sent = [], patched = [], written = [], answers = [];
     const ctx = { sent, patched, written, answers, theWindow: { isDestroyed: () => false, webContents: { send: (ch, v) => sent.push([ch, v]) } }, JSON,
-      Object, refuse: false };
+      Object, Buffer, String, crypto, refuse: false };
     vm.createContext(ctx);
     vm.runInContext("function deskBridge() { return { tell: () => 1 }; } function storeSyncTaken() { return {}; }\n" + slice("deskSyncedTell") + "\n" + slice("storeSyncApply") + "\n"
       + "function patchDesk(t){ patched.push(t); return !refuse; }\nfunction storeSyncFile(n){ return n !== 'b.ec'; }\nfunction storeSyncDir(...rest){ return rest.join('/'); }\n"
@@ -394,9 +394,10 @@ async function main() {
     try {
       const { written } = shellTells(shellText(MAIN));
       const w = written[0];
-      if (written.length !== 1 || w[0] !== "kept/k-0123456789abcdef-7-removed.txt" || JSON.parse(w[1]).value !== null) r = JSON.stringify(written);
+      const itemTag = crypto.createHash("sha256").update("k:eabc~Pack#hidden[]c5", "utf8").digest("hex").slice(0, 16);
+      if (written.length !== 1 || w[0] !== "kept/k-0123456789abcdef-7-" + itemTag + "-removed.txt" || JSON.parse(w[1]).value !== null) r = JSON.stringify(written);
     } catch (e) { r = e.message; }
-    check(!r, "ds8 the shell keeps a removal another computer made as a version of the value null, in a file of its own", r || undefined);
+    check(!r, "ds8 the shell keeps a removal another computer made as a version of the value null, in a file of its own named by its item", r || undefined);
   }
   /* ds9: what the desk refused (a patch) or could not write (a catalog file) is answered to the sync, which then takes none of it as taken
      (tests/desk-sync.mjs G5a holds the sync's half). */

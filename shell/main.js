@@ -12444,11 +12444,29 @@ function storeAddressOk(url) {
   if (/[\s#]/.test(u) || u.indexOf("/..") >= 0) return false;
   return [L.GRAPH, L.DRIVE, L.DRIVE_UPLOAD].some(at => u === at || [":/", "/", "?"].some(next => u.indexOf(at + next) === 0)); /* plant:store-host */
 }
+/* OneDrive answers a file's content with a redirect to a download address made for that file, the documented 302 of Graph's "Download a
+   file": an https address at its download hosts alone, with no port or credentials in it. */
+const STORE_DOWNLOAD_HOST = /^(?:[a-z0-9-]+\.)+(?:files\.1drv\.com|sharepoint\.com)$/;
+function storeDownloadOk(url) {
+  let u = null;
+  try { u = new URL(String(url)); } catch { return false; }
+  return u.protocol === "https:" && u.port === "" && !u.username && !u.password && STORE_DOWNLOAD_HOST.test(u.hostname); /* plant:store-download-host */
+}
 async function storeAsk(method, url, headers, body) {
   if (!storeAddressOk(url)) throw new Error("the store's folder is asked at its provider's own address alone");
-  const init = { method: String(method), headers: headers, body: body || undefined, redirect: "error", cache: "no-store", credentials: "omit" };
-  if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
-  const res = await deskFetch(String(url), init);
+  const ask = (at, init) => {
+    init = Object.assign(init, { cache: "no-store", credentials: "omit" });
+    if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
+    return deskFetch(at, init);
+  };
+  let res = await ask(String(url), { method: String(method), headers: headers, body: body || undefined, redirect: "manual" }); /* plant:store-redirect-manual */
+  if (res.status >= 300 && res.status < 400) {
+    if (res.body) res.body.cancel().catch(() => {});
+    /* Graph's GET alone is followed, once, carrying none of the request's headers, the token above all; any other redirect is refused. */
+    const to = res.headers.get("location") || "";
+    if (String(method) !== "GET" || String(url).indexOf(StoreLib().GRAPH + ":/") !== 0 || !storeDownloadOk(to)) throw new Error("the store's folder answered with a redirect to another address");
+    res = await ask(to, { method: "GET", headers: {}, redirect: "error" }); /* plant:store-download-bare */
+  }
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length > STORE_ANSWER_MAX) throw new Error("the answer is longer than it may be");
   return { status: res.status, bytes: bytes };
@@ -13198,7 +13216,7 @@ function storeSyncOf() {
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
     restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
@@ -13216,7 +13234,7 @@ function storeSyncFolder() {
    folder does not answer, so a folder out of reach is never read as every catalog removed; what is left out (for its size, or every
    catalog file while the folder is a team's) is named in storeSyncHeld, so the merge leaves it as it stood; a file that is the shipped
    sample untouched (isTheSample) is named in storeSyncPristine, so a computer joining a store takes the store's word on it. */
-let storeSyncHeld = [], storeSyncPristine = [];
+let storeSyncHeld = [], storeSyncPristine = [], storeSyncMoved = [];
 function storeSyncLocal() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const dir = storeSyncFolder(), files = {}, L = SyncLib(), held = [], pristine = [];
@@ -13226,15 +13244,55 @@ function storeSyncLocal() {
   if (!folderAnswers(dir)) return null;
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") return null; }
+  const found = [];
   for (const n of names) {
     if (!L.CATALOG_RE.test(n)) continue;
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
+      if (st.isFile()) found.push(n);
       if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = fs.readFileSync(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
     } catch { return null; }
   }
+  const rec = storeSyncAway(dir, found);
+  if (!rec) return null;
+  for (const n of rec.away) held.push("f:" + n); /* plant:sync-folder-held */
+  storeSyncMoved = rec.moved.map(n => "f:" + n);
   return L.localItems(deskKeys, files, held);
+}
+/* A catalog folder changed is never read as its catalogs removed: each catalog the earlier folder held, and the new one lacks, stays held
+   (userData\store\folder.json: the folder last read, its catalog names, and those held) until a file of its name is in the folder read.
+   Each catalog the new folder holds is named moved until a merge takes the list (storeSyncMovedTaken), so one that differs from the
+   store is judged as a joining computer's file (sync.cjs mergeOnce). {away, moved}, or null where the record could not be kept, so
+   nothing is merged without it. */
+const STORE_FOLDER_FILE = "folder.json";
+function storeSyncAway(dir, names) {
+  let was = null;
+  try { was = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { was = null; }
+  const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
+  const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
+  let away = ok ? was.away.filter(str) : [], moved = ok && Array.isArray(was.moved) ? was.moved.filter(n => typeof n === "string" && here.has(n)) : [];
+  if (ok && path.resolve(was.folder) !== path.resolve(dir)) {
+    away = away.concat(was.names.filter(str)); /* plant:sync-folder-away */
+    moved = moved.concat(names); /* plant:sync-folder-moved */
+  }
+  const next = Object.assign({ folder: dir, names: names.slice().sort(), away: [...new Set(away)].sort() }, moved.length ? { moved: [...new Set(moved)].sort() } : {});
+  if (JSON.stringify(next) !== JSON.stringify(was) && !storeSyncFolderKeep(next)) return null;
+  return { away: next.away, moved: next.moved || [] };
+}
+function storeSyncFolderKeep(rec) {
+  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_FOLDER_FILE), JSON.stringify(rec)); return true; }
+  catch (e) { console.error("etiuda: the store's sync could not keep its catalog folder - " + e.message); return false; }
+}
+/* A merge's state holds the moved files named to it (sync.cjs createStoreSync merged): the record lets go of them. */
+function storeSyncMovedTaken(items) {
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { return; }
+  if (!rec || !Array.isArray(rec.moved)) return;
+  const left = rec.moved.filter(n => items.indexOf("f:" + n) < 0);
+  if (left.length) rec.moved = left; else delete rec.moved;
+  storeSyncFolderKeep(rec);
+  storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
@@ -13245,7 +13303,9 @@ function storeSyncApply(patch, copies) {
   for (const c of copies) {
     try {
       fs.mkdirSync(storeSyncDir("kept"), { recursive: true });
-      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
+      /* Named by the item's hash as well, since one computer's write at one time may give way for several items, two removals alike. */
+      const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
+      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
     } catch (e) {
       const at = c.item.indexOf("#");
       blocked.add(c.item.startsWith("k:") && at > 0 ? c.item.slice(0, at) : c.item);

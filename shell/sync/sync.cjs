@@ -225,9 +225,12 @@ function mergeOnce(o) {
   const held0 = item => !before || before[item] === (has(local, item) ? sha(local[item]) : undefined) || (!has(before, item) && heldBy(beforeHeld, item)); /* plant:join-since */
   const pristine = Array.isArray(o.pristine) ? o.pristine : [];
   const untouched = ((o.state && Array.isArray(o.state.untouched)) ? o.state.untouched : []).filter(i => typeof i === "string" && !has(ledger, i));
-  /* An untouched sample removed here while no computer held an entry for it (state.gone): its removal is made over the first entry that
-     comes. What a joining computer held back then (state.joinHeld, patterns as held lists them) counts as held before it joined once read. */
+  /* An untouched sample removed here while no computer held an entry for it (state.gone, its time in state.goneAt): its removal keeps
+     that time and is made over the entries that come older than it, never over one written after it. What a joining computer held back
+     then (state.joinHeld, patterns as held lists them) counts as held before it joined once read. */
   const gone = (Array.isArray(st.gone) ? st.gone : []).filter(i => typeof i === "string" && !has(ledger, i));
+  const goneAt = plain(st.goneAt) ? st.goneAt : {};
+  const goneTime = item => (Number.isSafeInteger(goneAt[item]) ? goneAt[item] : now);
   const joinHeld = joining ? beforeHeld.filter(p => held.indexOf(p) >= 0) : (Array.isArray(st.joinHeld) ? st.joinHeld.map(String) : []);
   /* Another computer's removal taken here while this desk held nothing of the item (state.unseen): an item made here after it is made
      beside that removal, not over it, so the two meet as a conflict and the removal is kept as a version, as one met by an edit is. */
@@ -235,6 +238,15 @@ function mergeOnce(o) {
   /* A change is stamped with the time it was saved here (o.saved, item to ms), not the time it is merged, so a change merged late does
      not stand over another computer's later one; where none is known, or one past this merge's own time, it is stamped now. */
   const savedAt = item => { const s = typeof o.saved === "function" ? o.saved(item) : undefined; return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */
+  const valueOf = (e, item) => {
+    if (e.h === null) return null;
+    if (item.startsWith("k:")) return typeof e.v === "string" ? e.v : undefined;
+    const text = typeof o.fileOf === "function" ? o.fileOf(e.by, item, e.h) : null;
+    return typeof text === "string" && sha(text) === e.h ? text : undefined;
+  };
+  /* A catalog file found in a catalog folder just changed to (o.moved, and state.moved while one waits on its bytes) that differs from
+     its entry is no edit made here: it is judged as a joining computer's file is, the store's version put in place and this one kept. */
+  const moved = new Set((Array.isArray(o.moved) ? o.moved : []).concat(Array.isArray(st.moved) ? st.moved : []).filter(i => typeof i === "string" && i.startsWith("f:")));
   /* This computer's own changes first: an item whose value is not the one its entry names was changed here. */
   for (const item of new Set(Object.keys(ledger).concat(Object.keys(local), untouched, gone, first && before ? Object.keys(before) : []))) {
     const was = ledger[item], h = has(local, item) ? sha(local[item]) : null;
@@ -243,7 +255,8 @@ function mergeOnce(o) {
       if (h !== null) { gone.splice(gone.indexOf(item), 1); }
       else {
         const there = (o.theirs || []).filter(x => x.by !== me && x.items[item]).map(x => x.items[item]);
-        if (there.length) { gone.splice(gone.indexOf(item), 1); ledger[item] = { h: null, by: me, t: Math.max(now, ...there.map(e => e.t + 1)), seen: unionSeen(...there) }; } /* plant:gone-later */
+        const at = goneTime(item), older = there.filter(e => e.t < at); /* plant:gone-older */
+        if (older.length) { gone.splice(gone.indexOf(item), 1); ledger[item] = { h: null, by: me, t: Math.max(at, ...older.map(e => e.t + 1)), seen: unionSeen(...older) }; } /* plant:gone-later */
         continue;
       }
     }
@@ -267,18 +280,17 @@ function mergeOnce(o) {
       }
     }
     if (was ? was.h === h : h === null) continue; /* plant:recorded */
+    if (was && h !== null && moved.has(item)) { /* plant:moved-joins */
+      const v = valueOf(was, item);
+      if (v !== undefined) { patch[item] = v; copies.push({ item, by: me, t: now, h, value: local[item] }); }
+      continue;
+    }
     if (!was && (joining || lateHeld) && pristine.indexOf(item) >= 0 && held0(item)) { untouched.push(item); continue; } /* plant:join-pristine */
     const at = savedAt(item);
     const t = was ? Math.max(at, was.t + 1) : lateHeld ? 0 : !held0(item) ? at : joining ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : at; /* plant:join-older */
     ledger[item] = { h, by: me, t, seen: was ? (was.by === me || unseen.has(item) ? Object.assign({}, was.seen) : unionSeen(was)) : {} }; /* plant:unseen-beside */
     unseen.delete(item);
   }
-  const valueOf = (e, item) => {
-    if (e.h === null) return null;
-    if (item.startsWith("k:")) return typeof e.v === "string" ? e.v : undefined;
-    const text = typeof o.fileOf === "function" ? o.fileOf(e.by, item, e.h) : null;
-    return typeof text === "string" && sha(text) === e.h ? text : undefined;
-  };
   /* This computer's own entry's value, from what it holds now (its ledger keeps no value). */
   const ownOf = (e, item) => (e.h === null ? null : has(local, item) && sha(local[item]) === e.h ? local[item] : undefined);
   /* On a volume that folds case (o.fold), a catalog this computer does not hold whose name differs only in case from one it holds, held
@@ -380,9 +392,12 @@ function mergeOnce(o) {
   }
   const rest = {};
   if (gone.length) rest.gone = gone.filter(i => !has(ledger, i));
+  if (rest.gone && rest.gone.length) rest.goneAt = Object.fromEntries(rest.gone.map(i => [i, goneTime(i)])); /* plant:gone-at-kept */
   if (joinHeld.some(p => held.indexOf(p) >= 0)) rest.joinHeld = joinHeld.filter(p => held.indexOf(p) >= 0);
   if (unseen.size) rest.unseen = [...unseen];
-  return { state: Object.assign({ ledger, kept, untouched: untouched.filter(i => !has(ledger, i)) }, rest), patch, copies, own: placeOf(me, ledger, after), after, untouched };
+  const waiting = [...moved].filter(i => !has(patch, i) && has(local, i) && has(ledger, i) && ledger[i].h !== sha(local[i]));
+  if (waiting.length) rest.moved = waiting;
+  return { state: Object.assign({ ledger, kept, untouched: untouched.filter(i => !has(ledger, i)) }, rest), patch, copies, own: placeOf(me, ledger, after), after, untouched, moved: [...moved] };
 }
 /* This computer's place in the store: its sync file and the catalogs its ledger holds. */
 function placeOf(me, ledger, after) {
@@ -405,7 +420,10 @@ function unapplied(prev, r, failed, local, me) {
   /* An untouched sample whose store entry could not be put in place is still untouched here. */
   const still = (r.state.untouched || []).concat((r.untouched || []).filter(i => under(i) && !has(ledger, i) && (r.state.untouched || []).indexOf(i) < 0));
   const rest = {};
-  for (const k of ["gone", "joinHeld"]) if (r.state[k]) rest[k] = r.state[k];
+  for (const k of ["gone", "goneAt", "joinHeld"]) if (r.state[k]) rest[k] = r.state[k];
+  /* A moved file whose store version could not be put in place is judged so again at the next merge. */
+  const moved = (r.state.moved || []).concat((r.moved || []).filter(i => under(i) && (r.state.moved || []).indexOf(i) < 0));
+  if (moved.length) rest.moved = moved;
   /* A removal not put in place is not taken: the item stands here as it stood. */
   const unseen = (r.state.unseen || []).filter(i => !under(i) || (prev && Array.isArray(prev.unseen) && prev.unseen.indexOf(i) >= 0));
   if (unseen.length) rest.unseen = unseen;
@@ -415,7 +433,7 @@ function unapplied(prev, r, failed, local, me) {
     rest.unfinished = true;
     for (const k of ["join", "before", "beforeHeld", "at"]) if (prev[k] !== undefined) rest[k] = prev[k];
   }
-  return { state: Object.assign({ ledger, kept, untouched: still }, rest), patch: r.patch, copies: r.copies, own: placeOf(me, ledger, after), after, untouched: r.untouched };
+  return { state: Object.assign({ ledger, kept, untouched: still }, rest), patch: r.patch, copies: r.copies, own: placeOf(me, ledger, after), after, untouched: r.untouched, moved: r.moved };
 }
 
 /* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item still as the backup had it, or missing where the backup lacked it,
@@ -532,6 +550,7 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
    made from storeChannelOptions with the caller's own request, write, say and clock; io(mirror) the channel's diskIO over a mirror;
    load() and save(state) this computer's sync state {rt, ledger, kept}; local() its items now (localItems), or null where they could
    not be read, held() those it left out (localItems' `held`), and pristine() its catalog files that are the shipped sample untouched;
+   moved() the catalog files found in a catalog folder changed to, and merged(list) told once a merge's state holds them (mergeOnce);
    apply(patch, copies) puts the merge's patch in place and keeps each
    copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; fold, whether the catalog folder's names fold case; pubOf and
    canonBytes; now().
@@ -600,9 +619,10 @@ function createStoreSync(o) {
         }
         if (typeof o.restoredTaken === "function") o.restoredTaken();
       }
+      const moved = typeof o.moved === "function" ? o.moved() : [];
       /* A fresh state (state.ownTake, set where it adopted a store with nothing synced) reads its own place, written under an earlier state. */
       const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;
-      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved, fold: o.fold === true });
+      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, moved, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved, fold: o.fold === true });
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
       state = Object.assign({ rt: state.rt }, r.state);
@@ -612,6 +632,8 @@ function createStoreSync(o) {
       const pending = ownDoc ? Object.keys(ownDoc.items).filter(i => { const e = ownDoc.items[i], l = state.ledger[i]; return !(l && (same(l, e) || over(l, e))); }) : [];
       if (pending.length) state.ownTake = true;
       o.save(state);
+      /* What waits of the moved files is in this state now, so the desk lets go of its list. */
+      if (moved.length && typeof o.merged === "function") o.merged(moved);
       const place = placeOf(o.me.id, state.ledger, Object.assign(heldPlaced(io, held), r.after)); /* plant:held-placed */
       if (pending.length) {
         const doc = JSON.parse(place[syncRel(o.me.id)]);
