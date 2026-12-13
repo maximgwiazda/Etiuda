@@ -1733,8 +1733,8 @@
         "pl": "Postemzu, vimisolro vi tivek"
       },
       "body": {
-        "en": "Sati tem fen bavi tu pos noba {INTENT}, {NAME_VOCATIVE}. Lo zu ba'ne gor zudan sol, da lo sol no zu vi zu tempos gor sol lozu fen ba.",
-        "pl": "Soltizu vi nofentu le bane {Z} {INTENT}, {NAME_VOCATIVE}. Ne nosasol, ro rilposka le mi vek lovi kano, gor temlepe fengor mimar saril tu neposvi petem rofen."
+        "en": "Sati tem fen bavi tu pos noba {SCENARIO_INSTRUMENTAL}, {NAME_VOCATIVE}. Lo zu ba'ne gor zudan sol, da lo sol no zu vi zu tempos gor sol lozu fen ba.",
+        "pl": "Soltizu vi nofentu le bane mi {SCENARIO_INSTRUMENTAL}, {NAME_VOCATIVE}. Ne nosasol, ro rilposka le mi vek lovi kano, gor temlepe fengor mimar saril tu neposvi petem rofen."
       },
       "k": "soltizu gorsol vida dansol fengor zu",
       "bodyShape": "plain"
@@ -1751,8 +1751,8 @@
         "pl": "Vek datem peba temlepeti, {NAME_VOCATIVE}: {ACTION}. Daba ne lodaba pos gorno, sol sa tumar, dapevek gorril, gor mi gor pos gor lopeno."
       },
       "note": {
-        "en": "Choose the intents first; with none chosen, the summary says no action was taken.",
-        "pl": "Najpierw wybieramy intencje; bez nich podsumowanie mówi, że nic nie zrobiono."
+        "en": "Choose the scenarios first; with none chosen, the summary says no action was taken.",
+        "pl": "Najpierw wybieramy sytuacje; bez nich podsumowanie mówi, że nic nie zrobiono."
       },
       "k": "temlepeti datu vekdanvek gor nolevi danle",
       "bodyShape": "plain"
@@ -1765,8 +1765,8 @@
         "pl": "Postemzu, temlepeti vekril"
       },
       "body": {
-        "en": "Danda: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. Ne lekagor ro gor sol, pos fen rorilvi ro bavi. Gor'ne lo gor: {ACTION}.\n\nMar mibadan tu mitem gor noba {INTENT}, gor gorfen tu pos vifen nodan pe vekposdan.\n\nSa posmi,\n{AGENT}\nLozuzu",
-        "pl": "Gormar: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. Nope mi solzumi mi kale, rilposka vek mimi. Ril lone vekdanvek: {ACTION}.\n\nDaba le bane {Z} {INTENT} marmigor pos petem tivi nemi, dapevek darilpeba vek lo nofentu, gor nodanlo dape solro tem fen.\n\nPefenzu nobasa,\n{AGENT}\nLozuzu"
+        "en": "Danda: {SCENARIO_NOMINATIVE}\n\n{GREET}, {NAME_VOCATIVE}. Ne lekagor ro gor sol, pos fen rorilvi ro bavi. Gor'ne lo gor: {ACTION}.\n\nMar mibadan tu mitem gor noba {SCENARIO_INSTRUMENTAL}, gor gorfen tu pos vifen nodan pe vekposdan.\n\nSa posmi,\n{AGENT}\nLozuzu",
+        "pl": "Gormar: {SCENARIO_NOMINATIVE}\n\n{GREET}, {NAME_VOCATIVE}. Nope mi solzumi mi kale, rilposka vek mimi. Ril lone vekdanvek: {ACTION}.\n\nDaba le bane mi {SCENARIO_INSTRUMENTAL} marmigor pos petem tivi nemi, dapevek darilpeba vek lo nofentu, gor nodanlo dape solro tem fen.\n\nPefenzu nobasa,\n{AGENT}\nLozuzu"
       },
       "k": "ne vifen temlepeti datu gormar danda mimi bavi",
       "bodyShape": "plain"
@@ -1849,8 +1849,8 @@
         "pl": "Possol tem zunepos"
       },
       "body": {
-        "en": "Danda: {TOPIC}. Gor: {ACTION}. {INIT}, {DAYPART:morning|afternoon|evening}.",
-        "pl": "Gormar: {TOPIC}. Nolevi: {ACTION}. {INIT}, {DAYPART:rano|po południu|wieczorem}."
+        "en": "Danda: {SCENARIO_NOMINATIVE}. Gor: {ACTION}. {INIT}, {DAYPART:morning|afternoon|evening}.",
+        "pl": "Gormar: {SCENARIO_NOMINATIVE}. Nolevi: {ACTION}. {INIT}, {DAYPART:rano|po południu|wieczorem}."
       },
       "note": {
         "en": "For the order record, not the chat: it pastes in Polish whatever the chat's language.",
@@ -2935,8 +2935,8 @@
         "pl": "Tempe vi, {NAME_VOCATIVE}: vekril ne vek tu fenle vekka. Tika midanpe le temmi danti, katemsa le marlo, gorril lo martu, gor ne baturo mi fenviro tusol, ne tuposmar lelenepos. Tika ne fenda rotu, le dafen dasazu, dapevek neba, ril pos saba, gor lopeno pos gor gor lesaka."
       },
       "note": {
-        "en": "If it came off in use rather than on the way, the complaint cards on the faults shelf take over.",
-        "pl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą karty z półki Reklamacje."
+        "en": "If it came off in use rather than on the way, the complaint replies on the faults shelf take over.",
+        "pl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą odpowiedzi z półki Reklamacje."
       },
       "k": "ne mida vekril lo fenda mi ne marlo solsa",
       "bodyShape": "plain"
@@ -4312,7 +4312,7 @@
       },
       "note": {
         "en": "For keeping crazing away. Where the customer already sees lines, the photo request here is the first step of a complaint.",
-        "pl": "Na zapobieganie spękaniom. Gdy spękania już są, prośba o zdjęcie z tej karty to pierwszy krok reklamacji."
+        "pl": "Na zapobieganie spękaniom. Gdy spękania już są, prośba o zdjęcie z tej odpowiedzi to pierwszy krok reklamacji."
       },
       "k": "martugor lepe vektika nedan kazu marne virosoltu tu minopos",
       "bodyShape": "plain"
