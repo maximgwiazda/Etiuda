@@ -172,6 +172,27 @@ function f1() {
     + brief({ bHad, restored, a: ownIds(A), b: ownIds(B) }));
 }
 
+/* (R1) A BACKUP OLDER THAN A REMOVAL: B removes own card u2 and A takes the removal; A's desk.json is damaged and A opens from the
+   backup written before the take, which still holds u2. What should stand: u2 stays removed on both computers. */
+function r1() {
+  let { A, B, all } = pair();
+  putPack(A, { custom: [card("u1"), card("u2")] });
+  merge(all, A); merge(all, B);
+  const bHad = ownIds(B).join();
+  A = restart(A); all = [A, B];
+  look(all, A);
+  putPack(B, { custom: [card("u1")] });
+  merge(all, B); merge(all, A);
+  const aTook = ownIds(A).join();
+  fs.writeFileSync(path.join(A.ud, "desk.json"), "{\"keys\": {\"ePack\": \"{\\\"cus");
+  A = restart(A); all = [A, B];
+  const restored = ownIds(A).join();
+  look(all, A); merge(all, A); merge(all, B); merge(all, A);
+  const ok = bHad === "u1,u2" && aTook === "u1" && restored === "u1,u2" && ownIds(A).join() === "u1" && ownIds(B).join() === "u1";
+  check(ok, "R1 a desk opened from a backup that predates a removal the store holds does not bring the removed card back on either computer: "
+    + brief({ bHad, aTook, restored, a: ownIds(A), b: ownIds(B) }));
+}
+
 /* (f2) A PAGE WRITE THAT FAILS: the sync put card u2 on A's desk; the page writes its own copy, which lacks u2, and the desk file
    refuses that write once. Today the write consumed what the sync had taken, so the retry lands without taking it back, and the next
    merge publishes u2's absence as A's removal. The control runs the same write with no refusal. */
@@ -334,7 +355,39 @@ function f5(how) {
     + brief({ first, survived }));
 }
 
-const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+/* (R5) A RESET MARKER ANOTHER PROGRAM HOLDS OPEN: the pass completes while another program holds the pending marker without delete
+   sharing, so Windows refuses a rename over it as it refuses its removal. `how` "done" the pass, "stop" Stop the reset, both under a real
+   lock (an exclusive open, libuv's UV_FS_O_EXLOCK, taken as the pass first writes a file of its own beside the marker; Windows alone);
+   "stub" the pass done with every rename onto the marker and its removal refused, on any system. What should stand: the desk made since. */
+function r5(how) {
+  if (how !== "stub" && process.platform !== "win32") { skip("R5 " + how + " under a real lock on the reset marker (an exclusive open: Windows)"); return; }
+  const user = fs.mkdtempSync(path.join(WORK, "reset-"));
+  fs.writeFileSync(path.join(user, "desk.json"), "{\"keys\":{}}");
+  const marker = path.join(user, "reset-pending.json");
+  const RESET = moduleOf("shell/desk-reset.cjs");
+  const staged = RESET.stageReset({ userData: user });
+  const at = p => path.resolve(String(p)) === marker;
+  const unlink = fs.unlinkSync, rename = fs.renameSync, write = fs.writeFileSync;
+  let fd = null, first = null;
+  if (how === "stub") {
+    fs.unlinkSync = p => { if (at(p)) throw Object.assign(new Error("busy"), { code: "EBUSY" }); return unlink(p); };
+    fs.renameSync = (a, b) => { if (at(a) || at(b)) throw Object.assign(new Error("denied"), { code: "EPERM" }); return rename(a, b); };
+  } else fs.writeFileSync = (f, ...a) => {
+    if (fd === null && path.dirname(path.resolve(String(f))) === user && /^reset-/.test(path.basename(String(f)))) fd = fs.openSync(marker, 0x10000000 | fs.constants.O_RDONLY);
+    return write(f, ...a);
+  };
+  try { first = how === "stop" ? RESET.stopPendingReset({ userData: user, holdsLock: true }) : RESET.honourPendingReset({ userData: user, holdsLock: true }); }
+  finally { if (fd !== null) fs.closeSync(fd); fs.unlinkSync = unlink; fs.renameSync = rename; fs.writeFileSync = write; }
+  const fresh = "{\"keys\":{\"ePack\":\"{\\\"custom\\\":[{\\\"id\\\":\\\"made-after\\\"}]}\"}}";
+  fs.writeFileSync(path.join(user, "desk.json"), fresh);
+  const second = RESET.honourPendingReset({ userData: user, holdsLock: true });
+  const survived = fs.existsSync(path.join(user, "desk.json")) && fs.readFileSync(path.join(user, "desk.json"), "utf8") === fresh;
+  check(staged.ok === true && survived && (how === "stub" || fd !== null), "R5 " + { done: "a reset pass done", stop: "Stop the reset", stub: "a reset pass done" }[how]
+    + (how === "stub" ? " with every rename onto its marker and the marker's removal refused" : " while another program holds its marker open without delete sharing")
+    + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
+}
+
+const legs = [["f1", f1], ["R1", r1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")], ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")],
   ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9]];
 const only = process.argv.slice(2);
 /* [leg, product file, the change undoing its mend's deciding line (null where the line is not there once), what then goes wrong] */
@@ -343,7 +396,9 @@ const PLANTS = [
   ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
   ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
-  ["f5", "shell/desk-reset.cjs", swap("  if (doc.done === true) {", "  if (false) {"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
+  ["f5", "shell/desk-reset.cjs", swap("  if ((doc && doc.done === true) || lstatOf(doneFile(user, markerKey(bytes, doc)))) { /* plant:reset-done-read */", "  if (false) { /* plant:reset-done-read */"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
+  ["R1", "shell/sync/sync.cjs", swap("    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */", "    if (e.h === null) continue; /* plant:restored-removal */"), "a removal the store holds is left as the backup had the item, so the removed card comes back on both computers"],
+  ["R5", "shell/desk-reset.cjs", swap("    try { fs.writeFileSync(doneFile(user, markerKey(raw, doc)), \"{\\\"v\\\":1}\", { flag: \"wx\" }); }", "    try { writeMarker(user, { v: 1, userData: user, done: true }); }"), "the pass done is written over the marker, which a program holding it open refuses, so the next start runs the reset again"],
   ["f2", "shell/main.js", swap("deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */", "deskBridge().write(page.from, keys, took); /* plant:desk-take-later */"), "the page's write uses up what the sync took before the desk has it, so the refused write's retry gives nothing back"],
 ];
 try {

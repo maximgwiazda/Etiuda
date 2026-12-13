@@ -14,6 +14,9 @@ const LICENCE_FILES = ["etiuda-license.js", "etiuda-revoked.json"];
    through the reset, sent after it, removed once taken. */
 const LEAVE_NAME = "reset-leave.json";
 const MARKER_NAME = "reset-pending.json";
+/* A marker's pass done or stopped, by the marker's nonce: a new file beside it, so retiring needs no replace of a marker another
+   program may hold open. */
+const DONE_RE = /^reset-done-[0-9a-f]{16}\.json$/;
 /* The single-instance lock's own names in this folder. Windows writes the first.
    Linux writes the other three, each a link. None of them is the desk's. */
 const LOCK_FILES = ["lockfile", "SingletonLock", "SingletonCookie", "SingletonSocket"];
@@ -349,7 +352,7 @@ function stageReset(opts) {
   const user = plan.userData;
   const marker = path.join(user, MARKER_NAME);
   if (pathOutside([user], marker)) return { ok: false, reason: "refused", changed: false };
-  const body = JSON.stringify({ v: 1, userData: user, catalogSetting: String((opts && opts.catalogSetting) || ""), attempts: 0 });
+  const body = JSON.stringify({ v: 1, userData: user, catalogSetting: String((opts && opts.catalogSetting) || ""), attempts: 0, nonce: crypto.randomBytes(8).toString("hex") });
   const tmp = marker + ".tmp";
   try {
     fs.writeFileSync(tmp, body);
@@ -364,13 +367,30 @@ function stageReset(opts) {
 function dropMarker(marker) {
   try { fs.unlinkSync(marker); } catch (e) { /* already gone */ }
 }
-/* A pass done or stopped is written into the marker before the marker goes, so a marker that will not go is never run again: the
-   next start only tries again to remove it. */
-function retireMarker(marker, user) {
+/* The marker's nonce, or for a marker staged without one a digest of its bytes. */
+function markerKey(raw, doc) {
+  return doc && typeof doc.nonce === "string" && /^[0-9a-f]{16}$/.test(doc.nonce) ? doc.nonce : crypto.createHash("sha256").update(raw).digest("hex").slice(0, 16);
+}
+function doneFile(user, key) { return path.join(user, "reset-done-" + key + ".json"); }
+/* The marker goes once its done file stands, and the done file after it; a marker that will not go is never run again, and the next
+   start only tries again to remove it. `raw` the marker's bytes as the pass read them. */
+function retireMarker(marker, user, raw) {
   const st = lstatOf(marker);
   if (!st || st.isSymbolicLink() || !st.isFile()) return;
-  writeMarker(user, { v: 1, userData: user, done: true });
-  attempt(() => fs.unlinkSync(marker));
+  if (raw === null) { try { raw = fs.readFileSync(marker); } catch (e) { raw = null; } }
+  if (raw !== null) {
+    let doc = null;
+    try { doc = JSON.parse(raw.toString("utf8")); } catch (e) { doc = null; }
+    try { fs.writeFileSync(doneFile(user, markerKey(raw, doc)), "{\"v\":1}", { flag: "wx" }); } catch (e) { /* written before, or refused */ }
+  }
+  if (!attempt(() => fs.unlinkSync(marker)) && raw !== null) dropDone(user);
+}
+/* Every done file whose marker is gone. */
+function dropDone(user) {
+  if (lstatOf(path.join(user, MARKER_NAME))) return;
+  let names = [];
+  try { names = namesOf(user); } catch (e) { names = []; }
+  for (const n of names) if (DONE_RE.test(n)) attempt(() => fs.unlinkSync(path.join(user, n)));
 }
 
 /* Dropped only when the pass completes, or the marker will not parse, or it names another
@@ -394,17 +414,20 @@ function honourPendingReset(opts) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
-  let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(marker, "utf8")); }
+  let doc = null, bytes = null;
+  try { bytes = fs.readFileSync(marker); doc = JSON.parse(bytes.toString("utf8")); }
   catch (e) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
+  }
+  if ((doc && doc.done === true) || lstatOf(doneFile(user, markerKey(bytes, doc)))) { /* plant:reset-done-read */
+    if (!attempt(() => fs.unlinkSync(marker))) dropDone(user);
+    return { pending: false, changed: false };
   }
   if (!doc || doc.v !== 1 || !samePath(doc.userData, user)) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
-  if (doc.done === true) { attempt(() => fs.unlinkSync(marker)); return { pending: false, changed: false }; } /* plant:reset-done-read */
   let given = [], own = "";
   try { given = typeof opts.shares === "function" ? opts.shares() : opts.shares; } catch (e) { given = []; }
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
@@ -429,7 +452,7 @@ function honourPendingReset(opts) {
     done = applyOwed(doc, plan.roots);
   } else done = commitReset(planOpts);
   if (done && done.ok) {
-    retireMarker(marker, user);
+    retireMarker(marker, user, bytes);
     return { pending: true, ok: true, changed: true };
   }
   return rememberOwed(user, doc, done);
@@ -477,6 +500,7 @@ function rememberOwed(user, doc, done) {
     blocked: blocked || "",
     held: true
   };
+  if (typeof doc.nonce === "string" && /^[0-9a-f]{16}$/.test(doc.nonce)) next.nonce = doc.nonce;
   writeMarker(user, next);
   return {
     pending: true, ok: false, changed: !!done.changed, notice: true,
@@ -515,7 +539,7 @@ function stopPendingReset(opts) {
   const user = path.resolve(raw);
   const marker = path.join(user, MARKER_NAME);
   if (pathOutside([user], marker)) return { ok: false, reason: "refused" };
-  retireMarker(marker, user);
+  retireMarker(marker, user, null);
   return { ok: true };
 }
 
