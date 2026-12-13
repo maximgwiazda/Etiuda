@@ -2214,6 +2214,7 @@ function translateTree(root){
    short line. Existing nodes are moved rather than rewritten, keeping all text-node handles.
    A card is not entered: nothing inside it stands on the dots. */
 const DG_CTRL_SEL="button,a,input,select,textarea,.chip,kbd,.btn,.seg,[role=button],.cell-chip,.count";
+const DG_PRESS_SEL="a[href],button,input,select,textarea,summary,[role=button],[tabindex]";
 function dgAlpha(c){
   if(!c || c==="transparent") return 0;
   let m=c.match(/\/\s*([\d.]+%?)\s*\)/);
@@ -2381,6 +2382,9 @@ function hugDottedGround(root){
     words.className="e-dot-t";
     hug.appendChild(words);
     for(let j=0;j<run.length;j++) words.appendChild(run[j]);
+    /* A patch lies below the page's blocks, and so would a link carried into it: the block that holds the words is hit first and takes the
+       press. Words holding a link or control therefore lift that block into a stacking context of its own (template.html, .e-dot-lift). */
+    if(words.querySelector(DG_PRESS_SEL)){ const lift=insideFlex ? outer : parent; if(!lift.classList.contains("e-dot-lift")) lift.classList.add("e-dot-lift"); }
     wrapped++;
   }
   /* each patch lies BELOW the one before it in its ground, so a patch's spread never covers the words of the block above it (a heading's
@@ -2389,8 +2393,18 @@ function hugDottedGround(root){
   targets.forEach(({ground})=>{ if(grounds.indexOf(ground)<0) grounds.push(ground); });
   grounds.forEach(ground=>{
     const ws=ground.querySelectorAll(".e-dot-hug > .e-dot-t");
+    /* Inside a lifted block the patches count down to 0, never below it: a patch under 0 lies below the block's own box, which then takes
+       the press in the desk's window. The block's isolation keeps them from rising over anything outside it. */
+    const inLift=new Map(), lifted=[];
     for(let i=0;i<ws.length;i++){
-      const z=String(-1-i), hug=ws[i].parentNode;
+      const lift=ws[i].parentNode.closest(".e-dot-lift");
+      lifted.push(lift);
+      if(lift) inLift.set(lift,(inLift.get(lift)||0)+1);
+    }
+    for(let i=0;i<ws.length;i++){
+      const hug=ws[i].parentNode, lift=lifted[i];
+      let z=String(-1-i);
+      if(lift){ const left=inLift.get(lift)-1; inLift.set(lift,left); z=String(left); }
       if(hug.style.zIndex!==z) hug.style.zIndex=z;
     }
   });

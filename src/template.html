@@ -4118,6 +4118,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px;
   -webkit-box-decoration-break:clone;box-decoration-break:clone}
 .e-dot-t{position:relative} /* plant:dots-words-above */
+/* a block whose words hold a link: its own stacking context, so its patch still lies under its words but the block no longer covers the link */
+.e-dot-lift{isolation:isolate}
 .e-dot-ic{position:relative;z-index:-1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:4px}
 .e-dot-flex{min-width:0}
 .sx-page :is(h2,.sx-group>h3,.sx-block>h3,.sx-lookside>h3){width:fit-content}

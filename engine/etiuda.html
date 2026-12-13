@@ -4118,6 +4118,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px;
   -webkit-box-decoration-break:clone;box-decoration-break:clone}
 .e-dot-t{position:relative} /* plant:dots-words-above */
+/* a block whose words hold a link: its own stacking context, so its patch still lies under its words but the block no longer covers the link */
+.e-dot-lift{isolation:isolate}
 .e-dot-ic{position:relative;z-index:-1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:4px}
 .e-dot-flex{min-width:0}
 .sx-page :is(h2,.sx-group>h3,.sx-block>h3,.sx-lookside>h3){width:fit-content}
@@ -10600,6 +10602,7 @@ What is typed here stays in this browser.`;
     return visited;
   }
   var DG_CTRL_SEL = "button,a,input,select,textarea,.chip,kbd,.btn,.seg,[role=button],.cell-chip,.count";
+  var DG_PRESS_SEL = "a[href],button,input,select,textarea,summary,[role=button],[tabindex]";
   function dgAlpha(c) {
     if (!c || c === "transparent") return 0;
     let m = c.match(/\/\s*([\d.]+%?)\s*\)/);
@@ -10783,6 +10786,10 @@ What is typed here stays in this browser.`;
       words.className = "e-dot-t";
       hug.appendChild(words);
       for (let j = 0; j < run.length; j++) words.appendChild(run[j]);
+      if (words.querySelector(DG_PRESS_SEL)) {
+        const lift = insideFlex ? outer : parent;
+        if (!lift.classList.contains("e-dot-lift")) lift.classList.add("e-dot-lift");
+      }
       wrapped++;
     }
     const grounds = [];
@@ -10791,8 +10798,20 @@ What is typed here stays in this browser.`;
     });
     grounds.forEach((ground) => {
       const ws = ground.querySelectorAll(".e-dot-hug > .e-dot-t");
+      const inLift = /* @__PURE__ */ new Map(), lifted = [];
       for (let i = 0; i < ws.length; i++) {
-        const z = String(-1 - i), hug = ws[i].parentNode;
+        const lift = ws[i].parentNode.closest(".e-dot-lift");
+        lifted.push(lift);
+        if (lift) inLift.set(lift, (inLift.get(lift) || 0) + 1);
+      }
+      for (let i = 0; i < ws.length; i++) {
+        const hug = ws[i].parentNode, lift = lifted[i];
+        let z = String(-1 - i);
+        if (lift) {
+          const left = inLift.get(lift) - 1;
+          inLift.set(lift, left);
+          z = String(left);
+        }
         if (hug.style.zIndex !== z) hug.style.zIndex = z;
       }
     });
