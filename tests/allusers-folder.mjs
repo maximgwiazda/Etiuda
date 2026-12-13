@@ -36,6 +36,9 @@
  *   af8 a silent all-users run, which shows no page, reads the folder it was given with the same judge in etiudaStageBegin and,
  *       where the page would ask, ends 27 before anything beside the folder is moved or made, its log line naming what was
  *       found; the build refuses to compile without the judge, and README.md lists the code
+ *   af9 an all-users install gives the folder it makes (the stage the swap renames to the install folder), and a parent it had
+ *       to make, to Administrators, so an account whose token is not split, which owns what it makes, does not leave the next
+ *       silent update a folder the judge refuses; a folder that was there keeps its owner
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -557,7 +560,59 @@ function silentRefuses(nsh, folder, readme) {
   check(!stay.length, "af8 control: the unreadable folder let through, the silent gate or the code lifted reads red", stay.join(", ") ? "stays green: " + stay.join(", ") : "");
 }
 
-const EXPECTED = 9;
+/* af9: the folders an all-users install makes, read in shell/installer.nsh etiudaStageBegin and etiudaOwnAdmins. The stage, which the
+   swap renames to the install folder, and a parent the run had to make are given to Administrators; an un-split token's account
+   otherwise owns them, and the update's judge refuses that owner. */
+function givesToAdmins(nsh) {
+  const m = macroOf(nsh, "etiudaStageBegin"), lines = m.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+  const at = (l, from) => lines.indexOf(l, from || 0);
+  const make = at("CreateDirectory \"$etiudaStage\""), out = at("SetOutPath \"$etiudaStage\"");
+  const own = (/^!macro etiudaOwnAdmins PATH\r?\n([\s\S]*?)^!macroend/m.exec(nsh) || [])[1] || "";
+  const sets = /System::Call 'advapi32::ConvertStringSidToSidW\(w "S-1-5-32-544", \*p \.R0\) i \.R1'\r?\n\s*\$\{If\} \$R1 <> 0\r?\n\s*System::Call 'advapi32::SetNamedSecurityInfoW\(w "\$\{PATH\}", i 1, i 1, p R0, p 0, p 0, p 0\) i \.R1'/.test(own);
+  const noted = at("${GetParent} $etiudaBase $etiudaParentMade");
+  const parentNoted = noted > -1 && noted < make && lines[noted + 1] === "${If} ${FileExists} \"$etiudaParentMade\\*.*\""
+    && lines[noted + 2] === "StrCpy $etiudaParentMade \"\"";
+  const gate = lines.indexOf("${If} $installMode == \"all\"", make);
+  const stage = sets && make > -1 && gate > make && lines[gate + 1] === "!insertmacro etiudaOwnAdmins \"$etiudaStage\"" && gate + 1 < out;
+  const parent = stage && parentNoted && lines[gate + 2] === "${If} $etiudaParentMade != \"\""
+    && lines[gate + 3] === "!insertmacro etiudaOwnAdmins \"$etiudaParentMade\"" && gate + 3 < out;
+  return { stage, parent };
+}
+/* An administrator's own account, whose token is not split: what it makes is its own. */
+const ADMIN_ME = "S-1-5-21-1111111111-2222222222-3333333333-1002";
+function updateAfterInstall(nsh) {
+  const g = givesToAdmins(nsh), owner = given => (given ? "BA" : ADMIN_ME);
+  const fromApps = "D:AI(A;OICIIOID;GA;;;CO)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;0x1200a9;;;BU)";
+  const fromShare = `D:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;DA)(A;OICIID;FA;;;${OTHER_DOMAIN}-519)(A;OICIID;0x1200a9;;;DU)`;
+  const made = (given, dacl) => ({ sddl: "O:" + owner(given) + dacl });
+  const cases = [
+    ["into a folder only the trusted accounts can change", { mode: "all", instdir: "D:\\Apps\\Etiuda",
+      tree: { ...APPS, "D:\\Apps\\Etiuda": made(g.stage, fromApps) } }],
+    ["into a parent the install made, on a share only Domain Admins and Enterprise Admins can change", { mode: "all",
+      instdir: "\\\\files\\admin\\New\\Etiuda", tree: { "\\\\files\\admin": R.domainAdmins, "\\\\files\\admin\\New": made(g.parent, fromShare),
+        "\\\\files\\admin\\New\\Etiuda": made(g.stage, fromShare) } }],
+  ];
+  /* The install itself was admitted: the judge read the folder above, which the account did not make. */
+  const first = [leave({ mode: "all", instdir: "D:\\Apps\\Etiuda", tree: APPS }, bySid),
+    leave({ mode: "all", instdir: "\\\\files\\admin\\New\\Etiuda", tree: { "\\\\files\\admin": R.domainAdmins } }, bySid)];
+  return cases.map(([name, c], i) => [name, first[i], leave(c, bySid)]);
+}
+{
+  let got, problems;
+  try { got = updateAfterInstall(INSTALLER); problems = got.filter(([, f, u]) => f !== "go" || u !== "go").map(([n, f, u]) => n + ": install " + f + ", update " + u); }
+  catch (e) { problems = ["the model threw: " + e.message]; }
+  check(problems.length === 0, "af9 an all-users install by an account whose token is not split gives the folder it makes, and a parent it had to"
+    + " make, to Administrators, so a silent all-users update into it is admitted: " + (got || []).map(([n]) => n).join("; "), problems.join("; "));
+  const lifts = [
+    ["the stage left to the account", INSTALLER.replace("    !insertmacro etiudaOwnAdmins \"$etiudaStage\"\n", "")],
+    ["the parent left to the account", INSTALLER.replace("      !insertmacro etiudaOwnAdmins \"$etiudaParentMade\"\n", "")],
+    ["another SID given", INSTALLER.replace("ConvertStringSidToSidW(w \"S-1-5-32-544\", *p .R0)", "ConvertStringSidToSidW(w \"S-1-5-32-545\", *p .R0)")],
+  ];
+  const stay = lifts.filter(([, t]) => t === INSTALLER || updateAfterInstall(t).every(([, , u]) => u === "go")).map(([w]) => w);
+  check(!stay.length, "af9 control: the stage or the parent left to the account, or another SID given, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+}
+
+const EXPECTED = 11;
 if (asserted !== EXPECTED) { failed++; asserted++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + asserted + " failures=" + failed);
 console.log(failed ? "allusers-folder: " + failed + " of " + asserted + " failed" : "allusers-folder: all " + asserted + " passed");

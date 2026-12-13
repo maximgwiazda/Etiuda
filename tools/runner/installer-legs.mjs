@@ -37,7 +37,7 @@
  *   short-stage, old-copy-kept, pre-own-survives, foreign-folder-refused, per-user-at-sign-in, pf-dotdot: the installer mends'
  *                 legs (B1, B4, B5 and the Program Files ".."), each criterion above its function. Run only where named.
  *   uninstall-data-catalogs, uninstall-asides, other-account-per-user, listless-aside, elevated-writable, elevated-loose-existing,
- *                 named-account-folder, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each red only where the
+ *                 named-account-folder, own-folder-update, swap-power-loss: a cold read's candidate faults in the installer and the uninstaller, each red only where the
  *                 candidate is real; each criterion above its function. Run only where named. The two elevated legs' elevated runs
  *                 have no unelevated parent, as a script or a deployment tool starts them.
  *
@@ -75,10 +75,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
   "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
 const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
-  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "swap-power-loss"];
+  "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
@@ -191,6 +191,9 @@ const PS = {
      and Node's) asked the system for in that window is listed. The net-hosts leg's second witness, beside the net-log. */
   dnsclear: ["try { Clear-DnsClientCache; 'cleared' } catch { 'refused: ' + $_.Exception.Message }"],
   dnsread: ["try { @(Get-DnsClientCache | ForEach-Object { $_.Entry.ToLower() } | Sort-Object -Unique) -join ' ' } catch { 'refused: ' + $_.Exception.Message }"],
+  /* The SID of a folder's owner, or "refused: ..." where its descriptor cannot be read. */
+  owner: ["param([string]$Path)",
+    "try { (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { 'refused: ' + $_.Exception.Message }"],
   elevated: ["$p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())",
     "if ($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { 'yes' } else { 'no' }"],
   lnk: ["param([string]$File)",
@@ -1604,6 +1607,14 @@ async function preOwnSurvives(rec) {
   if (r0.code !== 0 || !fs.existsSync(path.join(A, PRODUCT + ".exe")) || !P.samePath(machineDir(), A))
     throw new NoVerdict("N did not install for all users into " + A + " (exit " + r0.code + ")");
   rec.f("n-list", yes(fs.existsSync(path.join(A, FILES_INI))));
+  /* An N whose install does not give its folder to Administrators leaves it to this account where the token is not split, and N+1's
+     folder check refuses that owner with 27. The folder is given to Administrators, as a current N gives it: the leg's subject is the
+     person's files, not the owner (own-folder-update holds that). */
+  if (rec.f("n-owner", ps("owner", ["-Path", A])) !== "S-1-5-32-544") {
+    const o = spawnSync("icacls", [A, "/setowner", "*S-1-5-32-544"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+    if (o.status !== 0) throw new NoVerdict("N's folder could not be given to Administrators: " + oneLine(o.stdout || o.stderr));
+    rec.f("n-owner-given", "yes");
+  }
   const TEXT = "planted by " + WHO + "\n";
   const OWN = "a-persons-own-file.txt", OWN_IN = "a-persons-folder\\inside.txt", IN_RES = "resources\\a-persons-file-in-resources.txt", LINK = "a-persons-link";
   for (const rel of [OWN, OWN_IN, IN_RES]) { fs.mkdirSync(path.dirname(path.join(A, rel)), { recursive: true }); fs.writeFileSync(path.join(A, rel), TEXT); }
@@ -2338,6 +2349,40 @@ async function namedAccountFolder(rec) {
     + " the SID and right found; the folder only administrators may change installed");
 }
 
+/* own-folder-update: an all-users install with /S /D into a folder it must make, under a parent it must also make, inside a folder only
+   administrators may change, by this account, whose token is not split (a folder it makes itself is its own); then a silent all-users
+   update with no /D. Green where both folders the install made are owned by Administrators and the update installs. Red where either is
+   owned otherwise, or the update ends 27. No verdict where this account's token is split, since what it makes is then the
+   Administrators' already and the leg's subject cannot arise, or where a run ends otherwise. */
+async function ownFolderUpdate(rec) {
+  const W = adminOnly(path.join(LAB, "of")), mine = path.join(LAB, "of-mine"), P1 = path.join(W, "made"), A = path.join(P1, "app");
+  fs.mkdirSync(mine, { recursive: true });
+  const self = rec.f("runner-owner", ps("owner", ["-Path", mine]));
+  if (!/^S-1-5-21-/.test(self)) throw new NoVerdict("a folder this account makes is owned by " + self + ", not by the account, so its token is split here");
+  rec.after("uninstall", uninstallMachine);
+  const args = P.installArgs({ mode: "machine", dir: A });
+  const bad = P.argsFault(args, "machine");
+  if (bad) throw new Error("refusing " + args.join(" ") + ": " + bad);
+  const ri = await runExe(NEWER, args, 600000);
+  rec.f("install-exit", ri.timedOut ? "timeout" : ri.code);
+  if (ri.code !== 0 || !fs.existsSync(path.join(A, PRODUCT + ".exe")))
+    throw new NoVerdict("the all-users install into " + A + " ended " + (ri.timedOut ? "at its ceiling" : "with exit " + ri.code) + ", so nothing was made to update");
+  const owners = [rec.f("folder-owner", ps("owner", ["-Path", A])), rec.f("parent-owner", ps("owner", ["-Path", P1]))];
+  const up = P.installArgs({ mode: "machine" });
+  const badUp = P.argsFault(up, "machine");
+  if (badUp) throw new Error("refusing " + up.join(" ") + ": " + badUp);
+  const ru = await runExe(NEWER, up, 600000);
+  const code = rec.f("update-exit", ru.timedOut ? "timeout" : ru.code);
+  const given = owners.every((o) => o === "S-1-5-32-544");
+  if (!given || code === 27) {
+    rec.end(false, "the install made by an account whose token is not split left its folder to " + owners[0] + " and the parent it made to " + owners[1]
+      + ", and the update ended " + code);
+    return;
+  }
+  if (code !== 0) throw new NoVerdict("the update ended " + code + ", neither an install nor the folder check's 27");
+  rec.end(true, "the folder and the parent the install made are owned by Administrators, not by " + self + ", and the silent update installed");
+}
+
 /* swap-power-loss: the window between the swap's two renames is too short for a stop to land in, and the restart that follows a power
    loss cannot be taken on a hosted runner. */
 async function swapPowerLoss() {
@@ -2826,7 +2871,7 @@ const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-b
   "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
   "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true),
   "uninstall-data-catalogs": uninstallDataCatalogs, "uninstall-asides": uninstallAsides, "other-account-per-user": otherAccountPerUser, "listless-aside": listlessAside,
-  "elevated-writable": elevatedWritable, "elevated-loose-existing": elevatedLooseExisting, "named-account-folder": namedAccountFolder, "swap-power-loss": swapPowerLoss };
+  "elevated-writable": elevatedWritable, "elevated-loose-existing": elevatedLooseExisting, "named-account-folder": namedAccountFolder, "own-folder-update": ownFolderUpdate, "swap-power-loss": swapPowerLoss };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();

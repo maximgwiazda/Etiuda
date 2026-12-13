@@ -1108,6 +1108,7 @@ Var etiudaWalkWide
 Var etiudaWalkMode
 Var etiudaBase
 Var etiudaStage
+Var etiudaParentMade
 Var etiudaAside
 Var etiudaAsideMade
 Var etiudaRunOld
@@ -1334,6 +1335,11 @@ Var etiudaWholeWhy
     ${EndIf}
   ${EndIf}
   StrCpy $etiudaStage "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
+  # A parent this run will have to make, given to Administrators with the stage once made (etiudaOwnAdmins below).
+  ${GetParent} $etiudaBase $etiudaParentMade
+  ${If} ${FileExists} "$etiudaParentMade\*.*"
+    StrCpy $etiudaParentMade ""
+  ${EndIf}
   # Out of the install folder before anything beside it moves: .onInit made it this process's working folder.
   SetOutPath $PLUGINSDIR
   # A swap cut short between its two renames left the older copy aside and no program in its place: it goes back first,
@@ -1430,8 +1436,27 @@ Var etiudaWholeWhy
     DetailPrint `Cannot write "$etiudaStage" yet; trying again.`
     Sleep 2000 # plant:stage-make-waits
   ${Loop}
+  # AN ALL-USERS INSTALL'S OWN FOLDERS BELONG TO ADMINISTRATORS: an account whose token is not split owns what it makes, and the next
+  # update's folder check refuses that owner (allusers-folder.nsh). The stage becomes the install folder; a folder that was there keeps its owner.
+  ${If} $installMode == "all"
+    !insertmacro etiudaOwnAdmins "$etiudaStage"
+    ${If} $etiudaParentMade != ""
+      !insertmacro etiudaOwnAdmins "$etiudaParentMade"
+    ${EndIf}
+  ${EndIf}
   Pop $0
   SetOutPath "$etiudaStage"
+!macroend
+!macro etiudaOwnAdmins PATH
+  Push $R0
+  Push $R1
+  System::Call 'advapi32::ConvertStringSidToSidW(w "S-1-5-32-544", *p .R0) i .R1'
+  ${If} $R1 <> 0
+    System::Call 'advapi32::SetNamedSecurityInfoW(w "${PATH}", i 1, i 1, p R0, p 0, p 0, p 0) i .R1'
+    System::Call 'kernel32::LocalFree(p R0)'
+  ${EndIf}
+  Pop $R1
+  Pop $R0
 !macroend
 
 # Nsis7z answers nothing, so the stage counts as whole only with the program, its uninstaller, and every file the package's
