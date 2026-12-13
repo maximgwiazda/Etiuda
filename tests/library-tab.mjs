@@ -1048,7 +1048,7 @@ await checkAsync("L33 with a ledger, the sync words stand while the look is chec
 
 /* WITH THE SWITCH OFF AND THE LEDGER KEPT, the clear's words say the absence is published when sync is turned on again: in the row, the question, the
    toast (as with sync on), the bring-back row, whatever puts the switch off (the person's, the organisation's, the folder not yet allowed, a removal). */
-await checkAsync("L34 with the switch off and the ledger kept, the clear's row, question, toast and bring-back row use the variant words, EN and PL; with no ledger the old words", async () => {
+await checkAsync("L34 with the switch off and the ledger kept, the clear's row, question, toast and bring-back row use the variant words, EN and PL; with no ledger (an ended store reads the same) the old words", async () => {
   if (wired) return wired;
   const RP = await import(MOD("repaint.js"));
   const had = ST.lsGet("eUiLang");
@@ -1074,9 +1074,11 @@ await checkAsync("L34 with the switch off and the ledger kept, the clear's row, 
 /* THE RESET'S WARNING, on the signed-in path and the signed-out one: the sync words with sync carrying the changes, the old line without. */
 const RESET_WARN = {
   en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
-    off: "This cannot be undone. Joining the team again needs a new invitation from its team leader." },
+    off: "This cannot be undone. Joining the team again needs a new invitation from its team leader.",
+    ledger: "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." },
   pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami pozostają na koncie i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-    off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
+    off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    ledger: "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia na koncie zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
 };
 await checkAsync("L32 the Reset question's warning line uses the sync words with sync carrying the changes, signed in or out, EN and PL, and the old line otherwise", async () => {
   if (wired) return wired;
@@ -1105,6 +1107,43 @@ await checkAsync("L32 the Reset question's warning line uses the sync words with
           if (ask) { const c = ask.querySelector("#mtResetCancel"); if (c) c.click(); ask.remove(); }
           await settle();
         }
+      }
+    }
+  } finally {
+    window.E_HOST.signinState = realSign; delete window.E_HOST.storeState;
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
+/* THE RESET'S WARNING WITH THE SWITCH OFF AND THE LEDGER KEPT says the synced copy in the account is kept; once the store is ended (Off everywhere), the
+   row carries no ledger and the old line stands, as it does for the clear. Signed in or out, EN and PL. */
+await checkAsync("L35 the Reset warning keeps the account's copy with the switch off and the ledger kept; an ended store, or no ledger, reads the old line", async () => {
+  if (wired) return wired;
+  const MT = await import(MOD("maintenance.js"));
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang");
+  const realSign = window.E_HOST.signinState, bad = [];
+  const cases = [["off", "ledger", SYNC_VIEW("off", true, { on: false })], ["org-off", "ledger", SYNC_VIEW("org-off", true, { on: false, held: true })],
+    ["removed", "ledger", SYNC_VIEW("removed", true, { on: false, why: "cap" })], ["ended", "off", SYNC_VIEW("off", false, { on: false })],
+    ["no-store", "off", null]];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      for (const signedIn of ["microsoft", ""]) for (const [name, set, view] of cases) {
+        window.E_HOST.signinState = () => Object.assign({}, SEATED, { signedIn });
+        if (view) window.E_HOST.storeState = () => view; else delete window.E_HOST.storeState;
+        MT.openMaintenance();
+        let btn = host().querySelector("#mtReset");
+        for (const sec of host().querySelectorAll(".sx-sec[data-mt]")) { if (btn) break; sec.click(); btn = host().querySelector("#mtReset"); }
+        if (!btn) { bad.push("no Reset button"); continue; }
+        btn.click();
+        const ask = doc.querySelector("#eResetAsk"), warn = ask && ask.querySelector(".mt-reset-warn");
+        const said = warn ? warn.textContent.trim() : "";
+        if (said !== RESET_WARN[lang][set]) bad.push(lang + "/" + (signedIn || "out") + "/" + name + ": " + JSON.stringify(said));
+        if (ask) { const c = ask.querySelector("#mtResetCancel"); if (c) c.click(); ask.remove(); }
+        await settle();
       }
     }
   } finally {
@@ -1749,6 +1788,7 @@ const PLANTS = [
   { tag: "sync-carries", file: "signin.js", leg: "L33" },
   { tag: "sync-clear-off", file: "signin.js", leg: "L31" },
   { tag: "sync-clear-off", file: "signin.js", leg: "L34" },
+  { tag: "sync-clear-off", file: "signin.js", leg: "L35" },
   { tag: "card-title-unmarked", file: "manage.js", leg: "L20",
     lift: src => src.includes('<span class="mg-card-lab" data-i18n-skip>')
       ? src.replace('<span class="mg-card-lab" data-i18n-skip>', '<span class="mg-card-lab">') : null },

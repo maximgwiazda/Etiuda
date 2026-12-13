@@ -1297,7 +1297,6 @@ function syncClearKind(){
   if(s.on!==true) return "off"; /* plant:sync-clear-off */
   return "on"; /* plant:sync-carries */
 }
-function syncCarriesChanges(){ return syncClearKind()==="on"; }
 function syncStateWords(state){
   return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
 }
@@ -1510,7 +1509,6 @@ export {
   signinStart,
   signinShown,
   signinWhen,
-  syncCarriesChanges,
   syncClearKind,
   syncChanged,
   syncConsent,
