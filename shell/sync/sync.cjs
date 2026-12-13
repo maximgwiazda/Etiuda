@@ -379,6 +379,24 @@ function unapplied(prev, r, failed, local, me) {
   return { state: Object.assign({ ledger, kept, untouched: still }, rest), patch: r.patch, copies: r.copies, own: placeOf(me, ledger, after), after, untouched: r.untouched };
 }
 
+/* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item the ledger names with a value, which the desk lacks or holds as the
+   backup had it, is put back from a place in the store holding that value (`places`, syncRead docs, this computer's own first), so the
+   merge does not read the backup as this computer's removal or edit. An item changed since the read is the person's own and stays. */
+function restoredBack(ledger, local, backup, held, places) {
+  const back = {}, from = localItems(backup);
+  for (const item of Object.keys(ledger)) {
+    const e = ledger[item];
+    if (!item.startsWith("k:") || e.h === null || heldBy(held, item)) continue;
+    const now = has(local, item) ? local[item] : undefined;
+    if (now === undefined ? has(from, item) : sha(now) === e.h || now !== from[item]) continue;
+    const there = places.map(p => p && p.items[item]).find(x => x && x.h === e.h && typeof x.v === "string");
+    if (there) back[item] = there.v;
+  }
+  const after = Object.assign({}, local, back), patch = {};
+  for (const item of Object.keys(back)) { const key = layerOf(item); if (key) patch["k:" + key] = layerText(after, key); else patch[item] = back[item]; }
+  return patch;
+}
+
 /* The person chose one version of an item both changed (`value`, null to remove): taken here over every version it was chosen from,
    so the choice stands on every computer. It records only; the value is put in place first (createStoreSync's choose). */
 function resolve(state, me, item, value, now) {
@@ -514,12 +532,24 @@ function createStoreSync(o) {
     if (!state.rt || busy) return null;
     /* A computer that has never synced merges first once a cycle has reached the store, so that merge sees what the store holds. */
     if (!Object.keys(state.ledger).length && reached !== state.rt) return null; /* plant:join-reached */
-    const local = o.local();
+    let local = o.local();
     if (!local) return null;
     busy = true;
     try {
       const io = o.io(mirrorOf(state.rt)), t = theirs(io, state.rt);
       const held = typeof o.held === "function" ? o.held() : [], pristine = typeof o.pristine === "function" ? o.pristine() : [];
+      /* A desk read from its backup takes back what the store holds before any merge reads it; until that is in place nothing merges. */
+      const backup = typeof o.restored === "function" ? o.restored() : null;
+      if (backup) { /* plant:restored-back */
+        const back = restoredBack(state.ledger, local, backup, held, [syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id)].concat(t.list));
+        if (Object.keys(back).length) {
+          const failed = o.apply(back, []);
+          if (Array.isArray(failed) && failed.length) return null;
+          local = o.local();
+          if (!local) return null;
+        }
+        if (typeof o.restoredTaken === "function") o.restoredTaken();
+      }
       /* A fresh state (state.ownTake, set where it adopted a store with nothing synced) reads its own place, written under an earlier state. */
       const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;
       let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc });
@@ -646,4 +676,4 @@ function createStoreSync(o) {
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, createDeskBridge, syncRead, syncText,
-  fieldsOf, layerText, mergeOnce, unapplied, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };
+  fieldsOf, layerText, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };

@@ -4,7 +4,8 @@
  * its own storeSyncOf, storeSyncLocal, storeSyncApply and patchDesk, with the relay channel stood in by a ferry that copies each
  * computer's place between their mirrors. Reset runs shell/desk-reset.cjs on a scratch folder; Clear runs local-memory.js's own
  * declarations over a storage model (as tests/test.js does). Node builtins only, no window, nothing written outside one scratch folder.
- * Each leg is one line with its own name; a control beside a leg runs the same sequence without the fault and must be green. */
+ * Each leg is one line with its own name; a control beside a leg runs the same sequence without the fault and must be green.
+ * Each mend's deciding line carries a plant: its leg run again over a copy with the line undone must turn red (skipped under ETIUDA_PLANTS=off). */
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
@@ -23,10 +24,23 @@ const MAIN = shellText(ROOT);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-faults-"));
 const CHANNEL = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs"));
 const STORE = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs"));
-const RESET = nodeRequire(path.join(ROOT, "shell", "desk-reset.cjs"));
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-let asserted = 0, failed = 0, skipped = 0;
+/* A product file's text, or its planted copy while a plant runs: the shell's in memory, a module's required from a copy under WORK. */
+const PLANTED = {};
+let copies = 0;
+const textOf = rel => (PLANTED[rel] !== undefined ? PLANTED[rel] : rel === "shell/main.js" ? MAIN : fs.readFileSync(path.join(ROOT, rel), "utf8"));
+function moduleOf(rel) {
+  if (PLANTED[rel] === undefined) return nodeRequire(path.join(ROOT, rel));
+  const file = path.join(WORK, "plant-" + (++copies), path.basename(rel));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, PLANTED[rel]);
+  return nodeRequire(file);
+}
+
+let asserted = 0, failed = 0, skipped = 0, probe = null;
 function check(ok, line) {
+  if (probe) { probe.push(!!ok); return; }
   asserted++;
   if (ok) console.log("  ok   " + line);
   else { failed++; console.log("  FAIL " + line); }
@@ -64,9 +78,10 @@ function boot(ud, fsWrap) {
     net: { fetch: () => Promise.reject(new TypeError("fetch failed")) },
   };
   const said = [], quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: noop, info: noop, debug: noop };
-  const holder = {}, fsMod = fsWrap ? fsWrap(nodeRequire("node:fs")) : null;
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(MAIN + TAIL))(
-    shellRequire(n => (n === "electron" ? electron : (fsMod && (n === "fs" || n === "node:fs")) ? fsMod : nodeRequire(n)), path.join(ROOT, "shell"), MAIN, { console: quiet }),
+  const holder = {}, fsMod = fsWrap ? fsWrap(nodeRequire("node:fs")) : null, main = textOf("shell/main.js");
+  const SYNC = path.join(ROOT, "shell", "sync", "sync.cjs"), sync = PLANTED["shell/sync/sync.cjs"] !== undefined ? moduleOf("shell/sync/sync.cjs") : null;
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(main + TAIL))(
+    shellRequire(n => (n === "electron" ? electron : (fsMod && (n === "fs" || n === "node:fs")) ? fsMod : sync && n === SYNC ? sync : nodeRequire(n)), path.join(ROOT, "shell"), main, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, holder, setTimeout, clearTimeout);
   return { T: holder.T, said };
 }
@@ -267,7 +282,7 @@ function extractDecl(src, marker) {
   throw new Error("extractDecl: unterminated declaration: " + marker);
 }
 function f4() {
-  const src = fs.readFileSync(path.join(ROOT, "src", "modules", "local-memory.js"), "utf8");
+  const src = textOf("src/modules/local-memory.js");
   const LAYER = extractDecl(fs.readFileSync(path.join(ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=").replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(", "function keepKeys(", "function putBack(",
     "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(", "function bringBackCleared("];
@@ -295,6 +310,7 @@ function f5(how) {
   const user = fs.mkdtempSync(path.join(WORK, "reset-"));
   fs.writeFileSync(path.join(user, "desk.json"), "{\"keys\":{}}");
   const marker = path.join(user, "reset-pending.json");
+  const RESET = moduleOf("shell/desk-reset.cjs");
   const staged = RESET.stageReset({ userData: user });
   const unlink = fs.unlinkSync;
   fs.unlinkSync = p => { if (path.resolve(String(p)) === marker) throw Object.assign(new Error("busy"), { code: "EBUSY" }); return unlink(p); };
@@ -314,10 +330,33 @@ function f5(how) {
 const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9]];
 const only = process.argv.slice(2);
+/* [leg, product file, the change undoing its mend's deciding line (null where the line is not there once), what then goes wrong] */
+const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
+const PLANTS = [
+  ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
+];
 try {
+  const green = {};
   for (const [name, fn] of legs) {
     if (only.length && only.indexOf(name.split(" ")[0]) < 0) continue;
+    const was = failed;
     try { fn(); } catch (e) { check(false, name + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : e)); }
+    green[name] = failed === was;
+  }
+  for (const [name, rel, change, what] of PLANTS) {
+    if (only.length && only.indexOf(name) < 0) continue;
+    const line = "p " + name + " in a copy of " + rel + " turns " + name + " red (" + what + ")";
+    if (PLANTS_OFF) { skip(line); continue; }
+    const next = change(textOf(rel));
+    if (next === null) { check(false, line + ": the plant's line is not in " + rel + " once"); continue; }
+    PLANTED[rel] = next;
+    probe = [];
+    let threw = "";
+    try { legs.find(l => l[0] === name)[1](); } catch (e) { threw = String(e && e.message || e); }
+    const red = threw !== "" || probe.some(ok => !ok);
+    probe = null;
+    delete PLANTED[rel];
+    check(green[name] === true && red, line + ": " + (red ? "the leg turned red" + (threw ? " (threw " + threw.slice(0, 120) + ")" : "") : "the leg still held"));
   }
 } finally {
   Date.now = REAL_NOW;
