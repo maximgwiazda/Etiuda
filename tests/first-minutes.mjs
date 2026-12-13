@@ -945,7 +945,7 @@ try {
     // Item 7 (PL intent token in rail step + 898 tooltip)
     const railPl = await readStep("pl", "rail");
     check(
-      railPl.bodyHtml.includes('<span class="fillmiss">INTENCJA</span>') && !railPl.bodyHtml.includes('<span class="fillmiss">INTENT</span>'),
+      railPl.bodyHtml.includes('<span class="fillmiss">SYTUACJA</span>') && !railPl.bodyHtml.includes('<span class="fillmiss">SCENARIO</span>'),
       "6.7a (pl) rail step dashed token reads INTENCJA",
       railPl
     );

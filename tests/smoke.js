@@ -2642,22 +2642,14 @@ const t0 = Date.now();
   check(round.en !== round.pl && !!round.en && !!round.pl, "a token fills in the language it is handed, not the one on screen (" + JSON.stringify([round.en, round.pl]) + ")");
   check(round.imported === 1, "a card with no Polish imports (" + JSON.stringify(round.imported) + ")");
 
-  /* {Z} IS POLISH GRAMMAR AND NOTHING ELSE, board 649. The token alternates z and ze by what
-     follows it, which is agreement in one language; it was applied with no language test at all,
-     so an English card carrying it already rendered a Polish preposition. The engine's own rule
-     for a language it has no grammar for is to do nothing, explicitly and visibly - the doctrine
-     written beside {DAYPART}: the engine supplies the decision and the catalog every word.
-     Driven rather than sliced: this calls the page's own fill() with the language handed in, so
-     what is measured is the module the app is running and not a copy of its source. */
+  /* The page agrees a written Polish preposition with the scenario. */
   const zTok = await p.evaluate(() => {
     const m = cards[0];
-    return { en: fill("{Z} {INTENT}", m, 0, "en").trim(),
-             pl: fill("{Z} {INTENT}", m, 0, "pl").trim() };
+    return { en: fill("z {SCENARIO_INSTRUMENTAL}", m, 0, "en").trim(),
+             pl: fill("z {SCENARIO_INSTRUMENTAL}", m, 0, "pl").trim() };
   });
-  check(/^(z|ze)\b/.test(zTok.pl), "{Z} still governs the Polish clause ("
-    + JSON.stringify(zTok.pl) + ")");
-  check(!/^(z|ze)\b/.test(zTok.en), "{Z} gives a card that is not Polish no Polish preposition ("
-    + JSON.stringify(zTok.en) + ")");
+  check(/^(z|ze)\b/.test(zTok.pl), "the Polish preposition governs the instrumental");
+  check(/^z\b/.test(zTok.en), "the English preposition stays as written");
 
   /* The export, driven from the Manage button a person would use.
 

@@ -8,8 +8,8 @@
  * desk gives. This leg drives fill() so, in bare node, with no document, no storage written and no clock replaced, and holds:
  *
  *   fc01 to fc22   the words, written out here by hand for one customer at fixed times: the greeting by the hour, a two-part and a
- *                  three-part {DAYPART}, {Z} in Polish and in English, a card's own name flags read by nothing, an empty and a given
- *                  {ROLE}, the picked intents joined, {TOPIC} and {ACTION}, a catalog's variables and its address, its greeting table,
+ *                  three-part {DAYPART}, Polish z/ze agreement, a card's own name flags read by nothing, an empty and a given
+ *                  {ROLE}, the picked intents joined, {SCENARIO_NOMINATIVE} and {ACTION}, a catalog's variables and its address, its greeting table,
  *                  the gender glyph, the catalog's own order of languages and the toggle's, a rule on the weekday, the three names
  *                  and the {PAX} an older edition carries
  *   fc23 to fc24   the name declined by the context's gender, and a Polish name typed plain written with its letters
@@ -82,8 +82,8 @@ if (process.argv[2] === "--grid") {
   { name: "REPLYBY", rules: [{ when: [{ fact: "daypart", op: "is", value: "evening" }], write: { en: "tomorrow", pl: "jutro" } },
     { when: [], write: { en: "within the hour {@first}", pl: "w ciągu godziny {@first}" } }] }] };
   const GREET = { en: ["Hello", "Hi", "Evening"], pl: ["Hej", "Cześć", "Wieczór"] };
-  const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
-    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}. {Z}{INTENT}", "odpowie {ROLE}, bo {DAYPART:x|y}"];
+  const TEXTS = ["{GREET}, {PAX}. {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
+    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}.", "odpowie {ROLE}, bo {DAYPART:x|y}"];
   const FLAGS = GRID_FLAGS, NAMES = GRID_NAMES;
   const WORLDS = [
     { picked: [], typed: "", vars: null, greet: null },
@@ -164,16 +164,27 @@ eq("fc04", [at(9, 5), at(17, 20), at(21, 40)].map(c => say("{DAYPART:x|y|z}", "e
   "a three-part {DAYPART} gives morning, afternoon and evening their parts");
 const mail = intent("t:mail", "emailing us", "mailem", { en: "Mail", pl: "Poczta" }, { en: "mail answered", pl: "odpowiedziano na maila" });
 const change = intent("t:change", "changing a booking", "zmianą rezerwacji", { en: "Change", pl: "Zmiana" });
-eq("fc05", [say("Re: {Z} {INTENT}.", "en", { intents: [mail] }), say("Dot. {Z} {INTENT}.", "pl", { intents: [change] }), say("Dot. {Z} {INTENT}.", "pl", { intents: [mail] }),
-  say("{Z} x", "pl"), say("{Z} x", "en")], ["Re: emailing us.", "Dot. ze zmianą rezerwacji.", "Dot. z mailem.", "z x", "x"],
-  "{Z} is Polish agreement with the first clause (z or ze), a plain z with none, and nothing, with its space, in English");
 const instrumental = "{SCENARIO_INSTRUMENTAL}", nominative = "{SCENARIO_NOMINATIVE}";
 const bothForms = instrumental + "|" + nominative;
 const nominativeOnly = intent("t:nom", "", "", { en: "Change", pl: "Zmiana" });
 const instrumentalOnly = intent("t:ins", "emailing us", "mailem");
 const englishOnly = intent("t:en", "emailing us", "", { en: "Mail", pl: "" });
-eq("fc25", [nominativeOnly, instrumentalOnly, change].map(i => say(bothForms, "en", { intents: [i] })),
-  ["Change|Change", "emailing us|emailing us", "changing a booking|Change"], "each form borrows its sibling in the reply language");
+eq("fc05", [say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
+  say("Z\t{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }),
+  say("Ze  {SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
+  say("z {SCENARIO_INSTRUMENTAL}", "en", { intentText: change.clause.pl }),
+  say("z x y {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }),
+  say("z {SCENARIO_INSTRUMENTAL}", "pl").trimEnd(),
+  say("z {SCENARIO_INSTRUMENTAL}", "pl", { intentText: change.clause.pl }),
+  say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [nominativeOnly] }),
+  say("z {SCENARIO_INSTRUMENTAL}", "pl", { vars: { list: [{ name: "SCENARIO_INSTRUMENTAL",
+    rules: [{ when: [], write: { pl: change.clause.pl } }] }] } })],
+  ["z mailem", "Ze\tzmianą rezerwacji", "Z  mailem", "z zmianą rezerwacji",
+    "z x y zmianą rezerwacji", "z", "ze zmianą rezerwacji", "ze Zmiana", "ze zmianą rezerwacji"],
+  "Polish z and ze agree with what fills the token, preserving case, spacing and placement");
+eq("fc25", [...[nominativeOnly, instrumentalOnly, change].map(i => say(bothForms, "en", { intents: [i] })),
+  say("{INTENT}|{TOPIC}|{Z}", "pl", { intents: [change] })],
+  ["Change|Change", "emailing us|emailing us", "changing a booking|Change", "{INTENT}|{TOPIC}|{Z}"], "each form borrows its sibling in the reply language");
 eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl", { intents: [instrumentalOnly, nominativeOnly] }),
   say(bothForms, "en", { intentText: " typed " }), say(bothForms, "pl", { intents: [intent("t:empty", "", "")] }),
   (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
@@ -186,13 +197,13 @@ eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, p
   "a card's own name flags shape nothing: every one writes Etiuda's own address, the first name in the vocative");
 eq("fc07", [say("odpowie {ROLE}, bo", "pl"), say("{ROLE} chatted", "en"), say("{ROLE} chatted", "en", { role: "Ops" }), say("a {ROLE} b", "en")],
   ["odpowie, bo", "chatted", "Ops chatted", "a b"], "an empty {ROLE} takes its space with it, before punctuation the one in front, and a given one is written");
-eq("fc08", [say("{INTENT}", "en", { intents: [mail, change] }), say("{INTENT}", "pl", { intents: [mail, change] }), say("{INTENT}", "en", { intentText: " a refund " }),
-  say("{INTENT}", "en", { intents: [mail, change, intent("t:c", "a third", "trzecim")] })],
+eq("fc08", [say("{SCENARIO_INSTRUMENTAL}", "en", { intents: [mail, change] }), say("{SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail, change] }), say("{SCENARIO_INSTRUMENTAL}", "en", { intentText: " a refund " }),
+  say("{SCENARIO_INSTRUMENTAL}", "en", { intents: [mail, change, intent("t:c", "a third", "trzecim")] })],
   ["emailing us and changing a booking", "mailem oraz ze zmianą rezerwacji", "a refund", "emailing us, changing a booking and a third"],
   "the picked intents are joined as the desk joins them, and a typed one is written as it is");
-eq("fc09", [say("{TOPIC}", "en", { intents: [mail] }), say("{TOPIC}", "pl", { intents: [mail, change] }), say("{ACTION}", "en", { intents: [mail] }), say("{ACTION}", "en"),
+eq("fc09", [say("{SCENARIO_NOMINATIVE}", "en", { intents: [mail] }), say("{SCENARIO_NOMINATIVE}", "pl", { intents: [mail, change] }), say("{ACTION}", "en", { intents: [mail] }), say("{ACTION}", "en"),
   say("{ACTION}", "pl", { intents: [change] })], ["Mail", "Poczta oraz Zmiana", "mail answered", "no action taken", "nie podjęto działań"],
-  "{TOPIC} and {ACTION} are the picked intents' own, and {ACTION} says no action where none is given");
+  "{SCENARIO_NOMINATIVE} and {ACTION} are the picked intents' own, and {ACTION} says no action where none is given");
 const vars = { list: [
   { name: "REPLYBY", rules: [{ when: [{ fact: "daypart", op: "is", value: "evening" }], write: { en: "tomorrow", pl: "jutro" } }, { when: [], write: { en: "within the hour, {@first}", pl: "w ciągu godziny" } }] },
   { name: "PAX", rules: [{ when: [], write: { en: "dear {@first}", pl: "droga {@first-voc}" } }] }] };
@@ -302,8 +313,10 @@ const PLANTS = [
   ["fc-role", "fc07", "src/modules/intent-text.js", "  const w=\"\";"],
   ["fc-agent", "fc16", "src/modules/intent-text.js", "  const a=agentParts(\"\");"],
   ["fc-gender", "fc13", "src/modules/intent-text.js", "    gender:\"m\","],
-  ["fc-intents", "fc08", "src/modules/intent-text.js", "    return joinIntents(X.intents.slice(0,1).map(i=>i.clause[L]||\"\").filter(Boolean), L);"],
-  ["fc-z", "fc05", "src/modules/intent-text.js", "    s=s.replace(Z_TOKEN, (_,sp)=>L===\"pl\" ? zForm(\"\")+sp : \"\");"],
+  ["fc-intents", "fc08", "src/modules/intent-text.js", "    return joinIntents(X.intents.slice(0,1).map(i=>pickedScenarioForm(i,\"clause\",L,X)).filter(Boolean), L);"],
+  ["fc-instrumental-sibling", "fc25", "src/modules/intent-text.js", "  if(field===\"clause\") return \"\";"],
+  ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return read(\"clause\",l);"],
+  ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],
@@ -313,7 +326,7 @@ const PLANTS = [
   ["fc-facts-gender", "fc23", "src/modules/intent-text.js", "  const firstVoc=(L===\"pl\"&&first)?plVocative(first):first;"],
   ["fc-letters", "fc24", "src/modules/intent-text.js", "    else nNom=nNom;"],
   ["fc-facts-letters", "fc24", "src/modules/intent-text.js", "  const first=typed;"],
-  ["fc-topic", "fc09", "src/modules/intent-text.js", "  const list=X.intents.map(i=>i.topic.en).filter(Boolean);"],
+  ["fc-topic", "fc09", "src/modules/intent-text.js", "  const list=X.intents.map(i=>pickedScenarioForm(i,\"topic\",\"en\",X)).filter(Boolean);"],
 ];
 if (PLANTS_OFF) {
   PLANTS.forEach(([name, leg]) => { console.log("  NOT RUN plant:" + name + " turns " + leg + " red (ETIUDA_PLANTS=off)"); asserted++; });

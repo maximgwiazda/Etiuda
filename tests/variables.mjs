@@ -58,7 +58,7 @@ if (process.argv[2] === "--grid") {
     const V = await import(MODG("variables.js"));
     V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
   }
-  const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
+  const TEXTS = ["{GREET}, {PAX}. {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
     "Thanks, {PAX}", "{PAX}, {ROLE} will answer, {AGENT}."];
   const FLAGS = GRID_FLAGS;
   const NAMES = ["", "anna kowalska", "KUBA NOWAK", "Grzesiek", "Mary-Jane Smith", "Kim"];
@@ -381,7 +381,7 @@ try {
     "11c paxOwn is ignored, not validated");
   const vb = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8");
   const fixed = (fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-v2.js"), "utf8").match(/V2_VAR_FIXED=\[([^\]]*)\]/) || [, ""])[1];
-  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).concat(["Z"]).sort();
+  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).sort();
   check(JSON.stringify((fixed.match(/"[A-Z]+"/g) || []).map(x => x.slice(1, -1)).sort()) === JSON.stringify(notEditable) && vb.length > 0,
     "11d the reader's list of built-ins not set by rules is variables.js's: " + JSON.stringify(notEditable));
 

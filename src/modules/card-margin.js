@@ -15,8 +15,8 @@ import { modalCard } from "./dom.js";
 
 /* THE FIELDS fill() WRITES (intent-text.js), bare and with words of their own; a catalog's variables join
    both. tests/module-calls.mjs 1007mg1 reads fill() as text and holds these and MARGIN_KEPT equal to it. */
-const MARGIN_BARE=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","AGENT","INIT","ROLE","INTENT","ACTION","TOPIC","Z"];
-const MARGIN_ARGS=["GENDER","GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","INTENT","TOPIC","AGENT","ROLE","DAYPART"];
+const MARGIN_BARE=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","AGENT","INIT","ROLE","SCENARIO_INSTRUMENTAL","ACTION","SCENARIO_NOMINATIVE"];
+const MARGIN_ARGS=["GENDER","GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","SCENARIO_INSTRUMENTAL","SCENARIO_NOMINATIVE","AGENT","ROLE","DAYPART"];
 /* Filled where an older edition carries it, so a chip, and never offered as a near field. */
 const MARGIN_KEPT=["PAX"];
 const MARGIN_NAME=/^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
@@ -52,7 +52,7 @@ function marginDist(a,b){
   return d[a.length][b.length];
 }
 /* NEAR is one edit, two where the longer name has six letters or more, and none where either has two or
-   fewer, so {X} is never offered {Z}; case never counts. Offered only where exactly one field is near, and
+   fewer, so {X} is never offered {Y}; case never counts. Offered only where exactly one field is near, and
    never GENDER, which the words give nothing to say about, or a kept field. */
 function marginNear(inner,known){
   const m=/^([^:]*)(:[^]*)?$/.exec(String(inner==null?"":inner));
@@ -123,10 +123,9 @@ function marginWhat(name,known){
     case "AGENT": return t("the name customers see");
     case "INIT": return t("the initials of the name customers see");
     case "ROLE": return t("who is on the chat");
-    case "INTENT": return t("the intent chosen in this conversation");
+    case "SCENARIO_INSTRUMENTAL": return t("the chosen scenario in the instrumental");
     case "ACTION": return t("what was done, for internal comments");
-    case "TOPIC": return t("the topic of the chosen intent");
-    case "Z": return t("z or ze, to suit the word after it");
+    case "SCENARIO_NOMINATIVE": return t("the chosen scenario in the nominative");
     case "DAYPART": return t("words chosen by the time of day");
   }
   return "";

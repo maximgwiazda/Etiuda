@@ -16,10 +16,7 @@ import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePic
   VAR_DAYPARTS } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
-// Resolve {INTENT} for a card: a chip selection is an index (the clause follows the
-// language toggle), free text is verbatim in both. "A", "A and B", "A, B and C". The last
-// clause takes its own preposition, so Polish re-runs z/ze on it; English gets a plain
-// "and" - "about A and with B" is not a sentence any English speaker writes.
+// The final Polish scenario in a list takes its own preposition.
 function joinIntents(list,lg){
   const L=lg||lang;
   if(list.length<2) return list[0]||"";
@@ -29,46 +26,39 @@ function joinIntents(list,lg){
     : head.join(", ")+" and "+tail;
 }
 
-/* ---- WHICH LANGUAGE AN INTENT IS SHOWN IN: THE NAME follows the INTERFACE - the
-   rail, the dropdown and the box are places you navigate, and an identity should not
-   re-label itself because you switched the REPLY's language (two surfaces already read
-   English; the rail was the odd one out). THE SUBSTITUTION follows the CARD, and must:
-   the Polish clause is written in the instrumental so {Z} can agree - an English clause
-   in a Polish sentence is ungrammatical as well as wrong. The box says WHICH intent; the
-   card shows the sentence, with the agreement already made. */
-/* AN ACTION OR A TOPIC THE CATALOG DOES NOT CARRY IN THIS LANGUAGE FALLS BACK TO THE COMMENT LANGUAGE; A CLAUSE STAYS EMPTY (board 533) */
-function intentFieldAt(i,field,l){
-  const own=intentArr(field,l), v=own?own[i]:null;
-  if(v!=null && v!=="") return v;
-  /* Action and topic fall back to the comment language. The clause is the sentence a customer
-     reads, so a missing one stays missing rather than arriving in that other language. */
-  if(field==="clause") return "";
-  const base=intentArr(field,commentLang());
-  return (base && base[i]) || "";
+function scenarioForm(field,read,l,comment){
+  const own=read(field,l);
+  if(own || field==="cmt") return own || read(field,comment);
+  if(field==="clause") return read("topic",l); /* plant:fc-instrumental-sibling */
+  return read("clause",l) || read("topic",comment); /* plant:fc-nominative-sibling */
 }
-/* ANY LANGUAGE BEATS NONE, for the surfaces that need a NAME rather than content: a topic in
-   the other language reads better down a column than falling through to the clause. The only
-   reader that looks past the primary. */
+function intentValueAt(i,field,l){
+  const values=intentArr(field,l);
+  return (values && values[i]) || "";
+}
+function intentFieldAt(i,field,l){
+  return scenarioForm(field,(f,lg)=>intentValueAt(i,f,lg),l,commentLang());
+}
+/* Navigation tries the nominative in the interface language, the comment language,
+   and then the other languages before showing the instrumental. */
 function intentFieldAny(i,field,l){
-  const own=intentFieldAt(i,field,l);
-  if(own) return own;
-  for(let k=0;k<CONTENT_LANGS.length;k++){
-    const v=intentFieldAt(i,field,CONTENT_LANGS[k]);
-    if(v) return v;
-  }
-  return "";
+  return intentValueAt(i,field,l) || intentValueAt(i,field,commentLang()) ||
+    CONTENT_LANGS.map(lg=>intentValueAt(i,field,lg)).find(Boolean) || "";
+}
+function pickedScenarioForm(i,field,l,X){
+  return scenarioForm(field,(f,lg)=>(i[f] && i[f][lg])||"",l,X.commentLang||X.langs[0]);
 }
 function intentClause(i,l){ return intentFieldAt(i,"clause",l); }
 function intentClauseUi(i){ return intentClause(i,uiLang()); }
 /** The topic array for a language, falling back to the comment language where that language
  *  is absent - spec 2.1. */
 function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
-/* THE NAVIGATION SURFACES NAME AN INTENT BY ITS {TOPIC}: a noun phrase ("flight change")
+/* THE NAVIGATION SURFACES NAME AN SCENARIO_INSTRUMENTAL BY ITS {SCENARIO_NOMINATIVE}: a noun phrase ("flight change")
    scans in a list where the clause ("changing your flight") does not - the rail and the
    dropdown are read at a glance, down a column, against a reply clock. The topic in the
    interface language wins, then the other language's, then the clause - so a catalog that
    declares no topics is unchanged. The clause stays searchable and exact-matchable (see
-   intentRows), and the INTENT box keeps showing it: the list says WHICH intent, the box
+   intentRows), and the intent box keeps showing it: the list says WHICH intent, the box
    says what a card will substitute. */
 function intentNavName(i){
   return String(intentFieldAny(i,"topic",uiLang())||"").trim() || intentClauseUi(i) || "";
@@ -83,27 +73,27 @@ function intentFor(lg,X){
   X=X||deskContext();
   const L=lg||X.lang;
   if(X.intents.length){
-    return joinIntents(X.intents.map(i=>i.clause[L]||"").filter(Boolean), L); /* plant:fc-intents */
+    return joinIntents(X.intents.map(i=>pickedScenarioForm(i,"clause",L,X)).filter(Boolean), L); /* plant:fc-intents */
   }
   return String(X.intentText||"").trim();
 }
-/* TOPIC in a given language, with the same typed-intent preference; the conjunction follows
+/* The nominative in a given language, with the same typed-intent preference; the conjunction follows
    that language too - see joinTopics. Separate from commentPartCmt because the value comes
    from a pair of arrays rather than one. */
 function commentPartTopic(l,X){
   X=X||deskContext();
   if(!X.intents.length) return String(X.intentText||"").trim();
-  const list=X.intents.map(i=>i.topic[l]).filter(Boolean); /* plant:fc-topic */
+  const list=X.intents.map(i=>pickedScenarioForm(i,"topic",l,X)).filter(Boolean); /* plant:fc-topic */
   return list.length ? joinTopics(list,l) : "";
 }
 // The comment action implied by whatever intents are selected. Several intents give
 // several actions in one comment, which is how they are written anyway.
-/* Internal comments are a CATALOG feature, not an engine one: {ACTION} and {TOPIC} do
+/* Internal comments are a CATALOG feature, not an engine one: {ACTION} and {SCENARIO_NOMINATIVE} do
    nothing unless some card contains them, and on a catalog without comment cards the two
    editor fields would ask for values nothing can consume - unanswerable for someone who
    has never seen the feature. They appear only once something uses them. */
 function commentTokensInUse(){
-  return (cards||[]).some(m=>m && /\{ACTION\}|\{TOPIC\}/.test(String(m.en||"")+String(m.pl||"")));
+  return (cards||[]).some(m=>m && /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(String(m.en||"")+String(m.pl||"")));
 }
 /* Prefer a HAND-TYPED intent over the generic fallback - otherwise the typed
    subject silently became the generic word: a sentence that reads perfectly and says
@@ -123,7 +113,7 @@ function joinTopics(list,l){
 function cmtAt(i,l){ return intentFieldAt(i,"cmt",l); }
 /* {ACTION} in the CARD's language, the shape commentPartTopic already uses. A comma list
    reads as a log, which is right here - "refund requested, name changed" is a record of
-   what was done, where {TOPIC} reaches a customer and takes a conjunction. */
+   what was done, where {SCENARIO_NOMINATIVE} reaches a customer and takes a conjunction. */
 function commentPartCmt(l,fallback,X){
   X=X||deskContext();
   if(!X.intents.length) return fallback;
@@ -134,14 +124,14 @@ function commentPartCmt(l,fallback,X){
 function intentFirst(lg,X){
   X=X||deskContext();
   const L=lg||X.lang;
-  if(X.intents.length){ return X.intents[0].clause[L]||""; }
+  if(X.intents.length){ return pickedScenarioForm(X.intents[0],"clause",L,X); }
   return String(X.intentText||"").trim();
 }
 
 
 
 // formatPaxName lives in pax-name.js, since the tab that names a conversation writes the same name.
-/* Two control characters fence the filled {INTENT} so the renderer can find it again
+/* Two control characters fence the filled {SCENARIO_INSTRUMENTAL} so the renderer can find it again
    AFTER escaping - escape first, mark second is what stops a clause containing < or &
    from opening a tag. Control characters because esc() leaves them alone and no macro
    text contains them; both are stripped from input first, so a stray one cannot open a
@@ -151,13 +141,13 @@ function intentFirst(lg,X){
    never nests one marker inside another. */
 const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
       FILL_STRIP=/[\u0001\u0002\u0003\u0004]/g;
-/* {Z} IS POLISH GRAMMAR AND NOTHING ELSE. It alternates z and ze by what follows, which is
-   agreement in one language, and it was applied with no language test at all - so an English card
-   carrying it already rendered a Polish preposition (board 649). Anywhere else it takes the token
-   and the space after it, as an empty {ROLE} does; in Polish z and ze keep that space. The
-   engine's own rule, written beside {DAYPART}: the engine supplies the decision, the catalog every
-   word - and it has no words of its own for a language it has no grammar for. */
-const Z_TOKEN=/\{Z\}([ \t]*)/g;
+/* Only a preposition written directly before the instrumental agrees with it. */
+const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
+function scenarioPreposition(prep,words){
+  const form=zForm(words);
+  if(form.length===prep.length) return prep;
+  return prep[0]+form.slice(1);
+}
 /* EVERYTHING A RULE CAN ASK AND EVERY WORD IT CAN WRITE, read once per fill and only when a token
    needs it. The time is the copy's, and the gender the glyph's. */
 function paxNameFacts(full,L,gender){
@@ -180,12 +170,12 @@ function varFacts(m,L,X){
     role:String(X.role||"").trim() });
 }
 /* THE CONTEXT fill() READS, a plain record a caller with no desk supplies whole: clock {minutes, weekday, date}, langs, lang (the toggle),
-   vars (the catalog's variables or null), greet (greetTableOf), pax, role, agent, gender, intents [{id, clause, topic, cmt}, each
-   by language, as intentFieldAt resolves them] and intentText. The desk's is read live from the sources it always read. */
+   commentLang, vars (the catalog's variables or null), greet (greetTableOf), pax, role, agent, gender, intents [{id, clause, topic, cmt}, each
+   by language, with the scenario forms as stored] and intentText. The desk's is read live from the sources it always read. */
 function deskContext(){
   let picked=null;
-  const byLang=(i,f)=>{ const o={}; CONTENT_LANGS.forEach(l=>{ o[l]=intentFieldAt(i,f,l); }); return o; };
-  const live={ langs:()=>CONTENT_LANGS, lang:()=>lang, vars:()=>catalogVariables(), greet:()=>greetTable(), pax:()=>pax.value,
+  const byLang=(i,f)=>{ const o={}; CONTENT_LANGS.forEach(l=>{ o[l]=f==="cmt" ? intentFieldAt(i,f,l) : intentValueAt(i,f,l); }); return o; };
+  const live={ langs:()=>CONTENT_LANGS, lang:()=>lang, commentLang, vars:()=>catalogVariables(), greet:()=>greetTable(), pax:()=>pax.value,
     role:()=>roleSel.value, agent:()=>agentName(), gender:()=>custGender().v, intentText:()=>intentText,
     clock:()=>{
       const d=new Date(), mo=d.getMonth()+1, da=d.getDate();
@@ -206,8 +196,8 @@ function varMark(name){
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
     case "NAME_NOMINATIVE": return t("customer's name (nominative)");
-    case "INTENT": return t("INTENT");
-    case "TOPIC": return t("TOPIC");
+    case "SCENARIO_INSTRUMENTAL":
+    case "SCENARIO_NOMINATIVE": return t("SCENARIO");
     case "AGENT": return t("AGENT");
     case "ROLE": return t("ROLE");
   }
@@ -217,7 +207,7 @@ function varMark(name){
    variable that names itself stops at the depth below rather than looping. */
 let VAR_DEPTH=0;
 /* The built-ins a card may give its own words to, {GENDER:a|b|c}; {DAYPART} keeps its own branch. */
-const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|SCENARIO_INSTRUMENTAL|SCENARIO_NOMINATIVE|AGENT|ROLE)$/;
 function varWritten(def,m,L,F,X){
   const r=varResolve(def,F,L,X.langs[0]);
   if(!r.text) return "";
@@ -236,7 +226,7 @@ function fillVariables(s,m,L,M,facts,X){
       if(!def) return raw;
       return M(varInlinePick(name,def,arg.split("|"),facts()),varMark(name));
     }
-    if(!vars || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE" || name==="NAME_NOMINATIVE") return raw;
+    if(!vars || name==="SCENARIO_INSTRUMENTAL" || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE" || name==="NAME_NOMINATIVE") return raw;
     const def=catalogVariable(name,vars);
     return def ? M(varWritten(def,m,L,facts(),X),varMark(name)) : raw;
   });
@@ -349,29 +339,12 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("ROLE"))+" ":"");
   }
   s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),t("ACTION")));
-  /* NO generic fallback for {TOPIC}: it reaches customer-facing English, where a vague
-     stand-in reads finished and says something nobody chose. Empty behaves like {INTENT}:
-     named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no
-     action taken" is a true statement about the chat, not a placeholder. */
-  s=s.replace(/\{TOPIC\}/g,  ()=>M(commentPartTopic(L,X),t("TOPIC")));
-  const it=intentFor(L,X);
-  if(it){
-    /* {Z} is NOT marked, on purpose: it resolves to one letter of grammatical agreement,
-       always immediately before {INTENT} - marking it separately would put a short rule
-       and a gap in front of the real one. "z" reads as an ordinary preposition; the
-       clause after it carries the mark. */
-    s=s.replace(Z_TOKEN, (_,sp)=>L==="pl" ? zForm(intentFirst(L,X))+sp : ""); /* plant:fc-z */
-    s=s.replace(/\{INTENT\}/g, ()=>M(it,t("INTENT")));
-  } else {
-    /* Plain "z", not "z(e)": with no intent the preposition cannot resolve, and the honest
-       placeholder cost more than it saved - three characters to delete versus one to add,
-       and plain "z" is already correct for the majority of clauses. Optimise for the edit
-       that actually happens. */
-    s=s.replace(Z_TOKEN, (_,sp)=>L==="pl" ? "z"+sp : "");
-    /* Empty for the clipboard, exactly as before - a macro copied with no intent picked is
-       unchanged by this. On screen the hole is named instead, with the label the box itself
-       carries, so the agent reads "INTENCJA" rather than a gap between two commas. */
-    s=s.replace(/\{INTENT\}/g, mark?MISS(t("INTENT")):"");
+  s=s.replace(/\{SCENARIO_NOMINATIVE\}/g, ()=>M(commentPartTopic(L,X),varMark("SCENARIO_NOMINATIVE")));
+  if(s.includes("{SCENARIO_INSTRUMENTAL}")){
+    const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null);
+    const it=def ? varWritten(def,m,L,facts(),X) : intentFor(L,X);
+    if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
+    s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }
   return s;
 }
@@ -396,13 +369,12 @@ function expandSearchPlaceholders(s){
      .replace(/\{NAME_VOCATIVE\}/gi," ")
      .replace(/\{NAME_GENITIVE\}/gi," ")
      .replace(/\{NAME_NOMINATIVE\}/gi," ")
-     .replace(/\{INTENT\}/gi," ")
-     .replace(/\{Z\}/gi," ")
+     .replace(/\{SCENARIO_INSTRUMENTAL\}/gi," ")
      .replace(/\{AGENT\}/gi," ")
      .replace(/\{ROLE\}/gi," ")
      .replace(/\{INIT\}/gi," ")
      .replace(/\{ACTION\}/gi," ")
-     .replace(/\{TOPIC\}/gi," ");
+     .replace(/\{SCENARIO_NOMINATIVE\}/gi," ");
   return t;
 }
 // intentOrder = SW_* indices in display order (drag-reorderable, persisted).
@@ -414,7 +386,7 @@ function expandSearchPlaceholders(s){
    helper drops rows with no label in the current language, and Manage is where you would
    go to FIX such an intent. */
 /* includeHidden is opt-in, so every existing caller keeps excluding hidden intents - which is
-   what the search surfaces (the dropdown, the card {INTENT} strip, the picker) must do. Only
+   what the search surfaces (the dropdown, the card {SCENARIO_INSTRUMENTAL} strip, the picker) must do. Only
    the panel and Manage pass true, because those are where you see and undo a hide. */
 function intentRows(includeHidden){
   /* t = what the surface SHOWS (the topic - see intentNavName); clause = the intent's own

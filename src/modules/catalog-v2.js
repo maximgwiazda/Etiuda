@@ -369,6 +369,7 @@ function v2TeamNameWhy(s){
   if(!V2_TEAM_NAME_SEEN_RE.test(s)) return "blank"; /* plant:team-name-blank */
   return "";
 }
+const V2_SCENARIO_MIN_ENGINE="2.2.0";
 const V2_ID_RE=/^[a-z0-9][a-z0-9-]{2,63}$/;
 const V2_SHAPES={plain:1,steps:1,alts:1};
 /* THE ONE MARKER SHAPE, and both readers use it: what a marker line looks like is written
@@ -517,7 +518,7 @@ function v2HeaderProblems(data,codes,out){
    condition this build does not know never holds there, so a newer Studio's rule is not a refusal.
    Written out here because this module imports nothing; a leg holds the two name lists together. */
 function v2VarProblems(v,codes,out){
-  const V2_VAR_NAME_RE=/^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED=["Z","GENDER","DAYPART","INIT","ACTION"];
+  const V2_VAR_NAME_RE=/^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED=["GENDER","DAYPART","INIT","ACTION"];
   const V2_VAR_PARTS=["morning","afternoon","evening"];
   if(v===undefined) return;
   if(!v||typeof v!=="object"||Array.isArray(v)){ out.push("variables: not an entry"); return; }
@@ -561,6 +562,11 @@ function v2VarProblems(v,codes,out){
     if(last&&Array.isArray(last.when)&&last.when.length) out.push(where+"the last rule has conditions, and the last is Otherwise");
   });
 }
+function v2ScenarioFloorNeeded(minEngine){
+  const min=/^\d{1,6}\.\d{1,6}\.\d{1,6}/.exec(v2Str(minEngine));
+  return !min || !!v2NeedsEngine({minEngine:V2_SCENARIO_MIN_ENGINE},min[0]);
+}
+function v2ScenarioForm(tag,field,lang){ return v2Str((tag[field]||{})[lang]).trim(); }
 /** Section 2.5 of the specification, and the body rules of 2.6. Every problem rather than the
  *  first, because a maintainer fixing a file wants the whole list, and every message names the
  *  field and what it belongs to. */
@@ -581,8 +587,12 @@ function v2Problems(data){
     if(!id){ out.push("tags["+i+"].id: absent"); return; }
     if(tagSeen[id]) out.push("tag "+id+": the id is claimed twice");
     tagSeen[id]=1; kind[id]=v2Str(t&&t.kind);
-    if(kind[id]==="request" && !v2Str((t.clause||{})[primary]))
-      out.push("tag "+id+": no clause in "+primary+", the primary language");
+    if(kind[id]!=="request" || v2ScenarioForm(t,"clause",primary)) return;
+    if(!v2ScenarioForm(t,"topic",primary)){
+      out.push("tag "+id+" ("+primary+"): Write the nominative or the instrumental"); /* plant:v2-scenario-form */
+    } else if(v2ScenarioFloorNeeded(data.minEngine)){
+      out.push("tag "+id+" ("+primary+"): minEngine "+V2_SCENARIO_MIN_ENGINE); /* plant:v2-scenario-min */
+    }
   });
   const cardSeen={};
   data.cards.forEach((c,i)=>{
@@ -666,7 +676,7 @@ function catalogFromV2(data){
       const key=v2ColKey(REQ_KEY,f,code);
       if(!key) return;
       const col=requests.map(t=>v2Str((t[f]||{})[code]));
-      if(col.some(v=>v)) intents[key]=col;
+      if((f==="clause" && code===codes[0] && col.length) || col.some(v=>v)) intents[key]=col;
     });
   });
   const cards=data.cards.map(c=>{
@@ -755,9 +765,8 @@ function catalogToV2(c,opts){
     return tag;
   });
   const iv=c.intents||{};
-  /* THE PRIMARY'S COLUMN, never English's. A catalog declaring neither en nor pl exported ZERO
-     requests from here, silently, because the count came off a column nothing had filled. */
-  const n=(iv[v2ColKey(REQ_KEY,"clause",codes[0]||"en")]||[]).length;
+  const primary=codes[0]||"en";
+  const n=Math.max(...["clause","topic"].map(f=>(iv[v2ColKey(REQ_KEY,f,primary)]||[]).length));
   const reqIds=[];
   const declared=Array.isArray(c.intentIds)?c.intentIds:[];
   const taken={}; tags.forEach(t=>{ taken[t.id]=1; });
@@ -841,6 +850,8 @@ function catalogToV2(c,opts){
   if(c.desk&&typeof c.desk==="object") out.desk=v2Copy(c.desk);
   if(c.variables&&typeof c.variables==="object") out.variables=v2Copy(c.variables);
   v2Restore(out,c.ext,V2_HEAD_NAMED);
+  if(v2ScenarioFloorNeeded(out.minEngine) && tags.some(t=>t.kind==="request" && !v2ScenarioForm(t,"clause",primary) && v2ScenarioForm(t,"topic",primary)))
+    out.minEngine=V2_SCENARIO_MIN_ENGINE;
   /* The desk file's flags, and never an edition's answered: a desk does not write that list. */
   if(Array.isArray(c.flags)&&c.flags.length) out.flags=v2Copy(c.flags); /* plant:flag-no-answered */
   /* Section 5. This engine is never the origin of a catalog, so a file it hands back says so.

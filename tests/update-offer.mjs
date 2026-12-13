@@ -383,9 +383,9 @@ try {
     "u4u with no build date known, an accepted note fails the look and writes nothing: " + lNoBuilt);
   /* u4v, u4w (review finding 5): a pre-release build preserves its -suffix and is offered the release sharing its triple. */
   const treeMeta = engineMetaOf();
-  check(treeMeta.engineVersion() === "2.0.0-dev"
-    && treeMeta.needsNewerEngine({ minEngine: "2.0.0" }) === ""
-    && treeMeta.needsNewerEngine({ minEngine: "2.0.1" }) === "2.0.1",
+  check(treeMeta.engineVersion() === "2.2.0-dev"
+    && treeMeta.needsNewerEngine({ minEngine: "2.2.0" }) === ""
+    && treeMeta.needsNewerEngine({ minEngine: "2.2.1" }) === "2.2.1",
     "u4v the built engine's version preserves -dev while catalog minEngine still judges the three release numbers: " + treeMeta.engineVersion());
   const Sdev = shellOf({ running: "2.0.0-dev" });
   const lDevOlder = await Sdev.lookForNote(serve(note({ serial: 4, version: "1.9.9", url: "https://etiuda.dev/desk/1.9.9/" })));

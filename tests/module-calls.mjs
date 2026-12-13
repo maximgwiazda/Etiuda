@@ -1361,7 +1361,7 @@ const CARD_B = {
       return /evening/i.test(out) && /wiecz/i.test(out) ? true : "got " + out.slice(0, 90);
     });
   check("intent-text.js", "the other tokens are stripped so they cannot block a match",
-    () => eq(/\{PAX\}|\{INTENT\}/.test(T.expandSearchPlaceholders("{PAX} {INTENT} x")), false));
+    () => eq(/\{PAX\}|\{SCENARIO_(?:INSTRUMENTAL|NOMINATIVE)\}/.test(T.expandSearchPlaceholders("{PAX} {SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE} x")), false));
   check("intent-text.js", "the new name tokens are stripped for search alongside {PAX}",
     () => eq(/\{NAME_VOCATIVE\}|\{NAME_GENITIVE\}/.test(T.expandSearchPlaceholders("{NAME_VOCATIVE} {NAME_GENITIVE} x")), false));
   check("intent-text.js", "escFilled escapes before it fences, so markup cannot ride in",
@@ -3726,7 +3726,7 @@ const CARD_B = {
       LN.toggleLanes(false);
       /* Unresolved placeholders in Now and Next cards render as fillmiss warning chips. */
       AS.setCards([
-        { id: "c-warn-now", c: "orders", t: "Card Now", en: "Dear {PAX}, intent {INTENT}", next: [{ to: "c-warn-next" }] },
+        { id: "c-warn-now", c: "orders", t: "Card Now", en: "Dear {PAX}, intent {SCENARIO_INSTRUMENTAL}", next: [{ to: "c-warn-next" }] },
         { id: "c-warn-next", c: "orders", t: "Card Next", en: "Followup {PAX}" },
       ]);
       T.tabs.splice(0, T.tabs.length);
@@ -3738,7 +3738,7 @@ const CARD_B = {
       LN.toggleLanes(false);
       const nameChip = /<span class="fillmiss">customer(?:'|&#39;)s name<\/span>/;
       check("lanes.js", "1008w1 the lanes render unresolved tokens as fillmiss chips in the reply now and in the next replies",
-        () => eq([nameChip.test(warnHtml), /<span class="fillmiss">INTENT<\/span>/.test(warnHtml),
+        () => eq([nameChip.test(warnHtml), /<span class="fillmiss">SCENARIO<\/span>/.test(warnHtml),
           nameChip.test(warnHtml.split('<div class="card ln-now"')[1]),
           nameChip.test(warnHtml.split('<div class="ln-next"')[1])].join(","),
           "true,true,true,true"));

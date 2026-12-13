@@ -207,8 +207,8 @@ function varInlinePick(name,def,parts,F){
    for it; these are what Studio shows as Etiuda's own and starts a change from, and the index an
    inline form reads. VAR_BUILTIN_EDITABLE are the ones a catalog may set rules for. {PAX}, which an older
    edition may carry, is filled as {NAME_VOCATIVE} is and offered in neither list. */
-const VAR_BUILTIN_NAMES=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","GENDER","DAYPART","INTENT","TOPIC","AGENT","INIT","ROLE","ACTION"];
-const VAR_BUILTIN_EDITABLE=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","INTENT","TOPIC","AGENT","ROLE"];
+const VAR_BUILTIN_NAMES=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","GENDER","DAYPART","SCENARIO_INSTRUMENTAL","SCENARIO_NOMINATIVE","AGENT","INIT","ROLE","ACTION"];
+const VAR_BUILTIN_EDITABLE=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","SCENARIO_INSTRUMENTAL","SCENARIO_NOMINATIVE","AGENT","ROLE"];
 const VAR_INLINE_ONLY=["GENDER","DAYPART"];
 function varIs(fact,op,value){ return value===undefined ? {fact,op} : {fact,op,value}; }
 function varBuiltin(name,greet){
@@ -231,11 +231,11 @@ function varBuiltin(name,greet){
       {key:"male", when:[varIs("gender","is","m")], write:{}},
       {key:"female", when:[varIs("gender","is","f")], write:{}},
       {key:"nonbinary", when:[], write:{}}]};
-    case "INTENT": return {name, rules:[
+    case "SCENARIO_INSTRUMENTAL": return {name, rules:[
       {key:"one", when:[varIs("intents","less",2), varIs("intent","set")], write:{en:"{@intent}", pl:"{@intent}"}},
       {key:"several", when:[varIs("intents","more",1)], write:{en:"{@intents}", pl:"{@intents}"}},
       {when:[], write:{en:"", pl:""}}]};
-    case "TOPIC": return {name, rules:[
+    case "SCENARIO_NOMINATIVE": return {name, rules:[
       {when:[varIs("topic","set")], write:{en:"{@topic}", pl:"{@topic}"}},
       {when:[], write:{en:"", pl:""}}]};
     case "AGENT": return {name, rules:one({en:"{@agent}", pl:"{@agent}"})};
