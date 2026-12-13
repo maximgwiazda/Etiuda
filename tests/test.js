@@ -375,7 +375,10 @@ function runUnitTests() {
       wz, as "ze wzorem"; and a quote or a bracket opening the clause is not what it meets */
    ["mnie", "ze"], ["mniejszym kosztem", "z"], ["mnóstwem", "z"],
    ["wzorem", "ze"], ["względu na to", "ze"], ["wyborem", "z"],
-   ['"zmianą"', "ze"], ["(sprawą)", "ze"], ['"połączeniem"', "z"]
+   ['"zmianą"', "ze"], ["(sprawą)", "ze"], ['"połączeniem"', "z"],
+   /* ze before the reflexive "sobą", not before "sobotą"; a value opening on markup meets its first visible word */
+   ["sobą", "ze"], ["sobą samym", "ze"], ["sobotą", "z"],
+   ["<b>szkołą</b>", "ze"], ['<span class="x">mailem</span>', "z"], ["<i> zmianą</i>", "ze"]
   ].forEach(([w, want]) => eq("zForm(" + w + ")", F.zForm(w), want));
 
   const bareBefore = t => plPrepositionsBeforeScenario(t).join(",");

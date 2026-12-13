@@ -7,10 +7,11 @@
 const PL_VOWELS = "aąeęioóuy";
 function isVowelPL(ch){ return !!ch && PL_VOWELS.indexOf(ch) > -1; }
 function zForm(phrase){
-  // A quote mark or a bracket opening the clause is not the sound the preposition meets.
-  const w = String(phrase||"").trim().toLowerCase().replace(/^[^\p{L}]+/u,"");
+  // Markup, a quote mark or a bracket opening the clause is not the sound the preposition meets.
+  const w = String(phrase||"").replace(/<[^<>]*>/g," ").trim().toLowerCase().replace(/^[^\p{L}]+/u,"");
   if(!w) return "z";
   if(/^mn(ą|ie)(?!\p{L})/u.test(w)) return "ze";   // ze mną, ze mnie; not "z mniejszym"
+  if(/^sobą(?!\p{L})/u.test(w)) return "ze";       // ze sobą; not "z sobotą"
   if(/^ws[ztp]/.test(w)) return "ze";         // ze wszystkim, ze wstępem
   if(/^wz/.test(w)) return "ze";              // ze wzorem, ze względu
   if(/^sz/.test(w))         return isVowelPL(w[2]) ? "z" : "ze";

@@ -6115,9 +6115,10 @@ What is typed here stays in this browser.`;
     return !!ch && PL_VOWELS.indexOf(ch) > -1;
   }
   function zForm(phrase) {
-    const w = String(phrase || "").trim().toLowerCase().replace(/^[^\p{L}]+/u, "");
+    const w = String(phrase || "").replace(/<[^<>]*>/g, " ").trim().toLowerCase().replace(/^[^\p{L}]+/u, "");
     if (!w) return "z";
     if (/^mn(ą|ie)(?!\p{L})/u.test(w)) return "ze";
+    if (/^sobą(?!\p{L})/u.test(w)) return "ze";
     if (/^ws[ztp]/.test(w)) return "ze";
     if (/^wz/.test(w)) return "ze";
     if (/^sz/.test(w)) return isVowelPL(w[2]) ? "z" : "ze";
