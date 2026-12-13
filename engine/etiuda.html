@@ -4917,7 +4917,7 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
 /* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
    stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{justify-content:flex-start;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
 .rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
@@ -8536,6 +8536,7 @@ What is typed here stays in this browser.`;
     "Fix spelling": "Popraw pisownię",
     "Shorter": "Krócej",
     "Friendlier": "Przyjaźniej",
+    "More compassionate": "Bardziej empatycznie",
     "More formal": "Bardziej oficjalnie",
     "Into Polish": "Na polski",
     "Into English": "Na angielski",
@@ -8548,6 +8549,7 @@ What is typed here stays in this browser.`;
     "Reword": "Przeredaguj",
     "Reword this card": "Przeredaguj tę kartę",
     "Or say how, then press Enter": "Albo opis zmiany, potem Enter",
+    "Or say how, then Enter": "Albo opis zmiany, potem Enter",
     "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.": "Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
     "Reworded: {ACT}": "Przeredagowano: {ACT}",
     "Reworded as described": "Przeredagowano według opisu",
@@ -27688,7 +27690,7 @@ What is typed here stays in this browser.`;
     rewordSwitchSet: () => rewordSwitchSet
   });
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["formal", "More formal"]];
+  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
   var rwHostAt = 0;
   var rwHostWas = "";
   function rewordHostNow() {
@@ -47108,6 +47110,8 @@ What is typed here stays in this browser.`;
       rwSpelling: t("Fix spelling"),
       rwShorter: t("Shorter"),
       rwFriendlier: t("Friendlier"),
+      rwCompassionate: t("More compassionate"),
+      rwHow: t("Or say how, then Enter"),
       rwFormal: t("More formal"),
       rwIntoPl: t("Into Polish"),
       rwIntoEn: t("Into English"),

@@ -261,6 +261,7 @@ const REWORD_ACTS = Object.freeze({
   spelling: "Correct the spelling, grammar and punctuation, and change nothing else.",
   shorter: "Make it shorter, keeping what it says.",
   friendlier: "Make it friendlier and warmer, keeping what it says.",
+  compassionate: "Make it more compassionate, acknowledging how the reader may feel, keeping what it says and promising nothing new.",
   formal: "Make it more formal, keeping what it says.",
 });
 const REWORD_LANGS = Object.freeze({ en: "English", pl: "Polish" });

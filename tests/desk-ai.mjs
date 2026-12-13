@@ -37,7 +37,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 102;
+const EXPECTED = 103;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -1404,7 +1404,8 @@ await block(async () => {
   /* The other acts' instructions, the translation by its language, the agent's own instruction on one line, and what is refused. */
   const acts = [];
   for (const [arg, instr] of [[{ act: "spelling" }, "Correct the spelling, grammar and punctuation, and change nothing else."],
-    [{ act: "friendlier" }, "Make it friendlier and warmer, keeping what it says."], [{ act: "formal" }, "Make it more formal, keeping what it says."],
+    [{ act: "friendlier" }, "Make it friendlier and warmer, keeping what it says."],
+    [{ act: "compassionate" }, "Make it more compassionate, acknowledging how the reader may feel, keeping what it says and promising nothing new."], [{ act: "formal" }, "Make it more formal, keeping what it says."],
     [{ act: "translate", to: "pl" }, "Translate it into Polish."], [{ act: "translate", to: "en" }, "Translate it into English."],
     [{ act: "own", how: "  as a\r\npoem " }, "as a poem"]]) {
     const one = await rewordDrive({ arg: Object.assign({ words: "Thank you." }, arg) });
@@ -1590,8 +1591,8 @@ async function rewordSwitchDrive(o) {
   if (opts.offFirst) set(false);
   const pick = await openOnSelection(ctx, "parcel", true);
   if (opts.offAfter) set(false);
-  const fromPick = pick.from ? await ctx.handle["etiuda:pick-reword"](pick.from, RW_ARG) : null;
-  const fromDesk = await ctx.handle["etiuda:desk-reword"](ENGINE, RW_ARG);
+  const fromPick = pick.from ? await ctx.handle["etiuda:pick-reword"](pick.from, opts.arg || RW_ARG) : null;
+  const fromDesk = await ctx.handle["etiuda:desk-reword"](ENGINE, opts.arg || RW_ARG);
   const e = Object.assign({ returnValue: undefined }, ENGINE);
   ctx.on["etiuda:ai-state"](e);
   return { ctx, fetch, set, open: pick.open, fromPick, fromDesk, state: e.returnValue, rewords: fetch.calls.filter(isReword) };
@@ -1602,6 +1603,17 @@ await block(async () => {
     && off.fromPick.why === "switch" && off.fromDesk.why === "switch" && off.state && off.state.reword === "" && off.state.rewordOn === false && off.state.rewordAt === "api.openai.com" && off.state.org === true,
     "dw9 with the person's switch off, the opening offers no reword, both presses are refused, ai-state names no host to send to though the organisation's model stays in force, and no request is made: "
     + JSON.stringify({ rewords: off.rewords.length, offered: "reword" in off.open, pick: off.fromPick, desk: off.fromDesk, state: off.state }));
+  /* The fifth act and the picker's own words, the two newest presses, are refused at the same door with the switch off, and sent with it on. */
+  const newest = [{ act: "compassionate", words: "Thank you." }, { act: "own", how: "as a poem", words: "Thank you." }];
+  const refusedNew = [], sentNew = [];
+  for (const arg of newest) {
+    const o = await rewordSwitchDrive({ offFirst: true, arg }), a = await rewordSwitchDrive({ offAfter: true, arg }), n = await rewordSwitchDrive({ arg });
+    refusedNew.push(o.rewords.length === 0 && a.rewords.length === 0 && o.fromPick.why === "switch" && a.fromPick.why === "switch" && a.fromDesk.why === "switch");
+    sentNew.push(n.rewords.length === 2 && n.fromPick.ok === true);
+  }
+  check(refusedNew.every(Boolean) && sentNew.every(Boolean),
+    "dw9d with the person's switch off, a press of More compassionate and the picker's own words are refused at the door from the picker and the desk, whether the switch went off before the opening or after it, and no request is made; with it on each sends once from each: "
+    + JSON.stringify({ refusedNew, sentNew }));
   /* The canary: the switch turned off AFTER an opening that offered the foot, so a press from that open window, or the desk, still reaches the door. */
   const late = await rewordSwitchDrive({ offAfter: true });
   check(late.open.reword && late.fromPick && late.fromPick.ok === false && late.fromDesk.ok === false && late.fromPick.why === "switch" && late.fromDesk.why === "switch" && late.rewords.length === 0,
