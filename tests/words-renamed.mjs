@@ -1,17 +1,30 @@
 /* THE OLD NOUNS STAY OUT OF WHAT A PERSON READS. A card is a reply and an intent is a scenario
- * ("odpowiedz" and "sytuacja" in Polish), so no shown string of the built engine says card, kart-,
- * intent or intencj- unless ALLOW below names it with the reason it stays.
+ * ("odpowiedz" and "sytuacja" in Polish), so no shown string of the built engine or of the shell says
+ * card, kart-/karc-, intent or intencj- unless ALLOW or SHELL_ALLOW names it with the reason it stays.
  *
  *     node tests/words-renamed.mjs [engine.html]
  *
  *   wr1 the built page is read: its Polish table and the text and attributes of its static markup
- *   wr2 no shown string carries an old noun outside ALLOW
+ *   wr2 no shown string of the page carries an old noun outside ALLOW
  *   wr3 every ALLOW entry is still a shown string with an old noun in it, so the list cannot outlive its reason
  *   wr4 every key a module hands to t(), tc() or counted() is in the Polish table, so a key renamed in
  *       the table and not at a call site, or the reverse, is caught by name
+ *   wr5 no shown string of the shell carries an old noun outside SHELL_ALLOW: the prose literals of its
+ *       scripts (dialogs, notifications, the tray, the sign-in pages, refusal reasons), the installer's
+ *       strings, the policy templates, the licence and notice texts, and the sample catalog's notes
+ *   wr6 every SHELL_ALLOW entry is still such a string with an old noun in it
  *
  * A placeholder's code name ({CARDS}, {N}) is not read: it is replaced before anything is shown. {INTENT} is
- * read, so a string that shows the token's name where an agent reads it is caught.
+ * read, so a string that shows the token's name where an agent reads it is caught. "karton" is a carton.
+ *
+ * What this leg does not read, and why:
+ *   - wr4 reads literal keys only: a key built in a template literal or computed (t(x), t(a+b)) is not
+ *     checked; i18n-scan reads the literals those sinks are handed.
+ *   - in the shell's scripts, a literal of one word, and a hyphen- or underscore-joined token (an id, a
+ *     class, a channel such as etiuda-card-share): neither is prose a person reads.
+ *   - the sample catalog's titles, bodies, keywords, facts and scenarios: they are the catalog's own words,
+ *     where card means a payment or gift card, and {INTENT} in a body is the token its author typed.
+ *   - shell/caret.cs (a caret helper with no text) and the installer's animation data.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -20,12 +33,39 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, "engine", "etiuda.html");
 const SEP = "␟";
-const OLD = /\b(?:cards?|kart[a-ząćęłńóśźż]*|intents?|intencj[a-ząćęłńóśźż]*)\b/i;
+const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|intencj[a-ząćęłńóśźż]*)\b/i;
 
 /* Each entry is a whole shown string (English key or Polish value) and why it keeps the word. */
 const ALLOW = [
   ["TYLKO W PAMIĘCI: zmiany zostają do zamknięcia tej karty przeglądarki", "karta is a browser tab here, not a reply"],
   ["Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.", "karta is a browser tab here, not a reply"],
+];
+
+/* The shell's, each a whole string as its file holds it and why it keeps the word. */
+const SIGNIN_TAB = "karta is the browser tab the sign-in page stands in, not a reply";
+const FORMAT_KEY = "a format check's key line, read by whoever builds the shared file, not an agent";
+const PAYMENT_CARD = "the sample shop's gift card";
+const SHELL_ALLOW = [
+  ["Ten komputer ma już miejsce w licencji. Etiuda sama przechodzi dalej; tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Etiuda pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Etiuda je dokończy i pokaże wynik. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Etiuda pokazuje, dlaczego. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Może to zmienić jej dział IT. Tymczasem w Etiudzie można użyć innego konta; tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Nic się nie zmieniło. Tę kartę można zamknąć; z logowaniem można poczekać do dogodnej chwili.", SIGNIN_TAB],
+  ["To karta wcześniejszego logowania", SIGNIN_TAB],
+  ["Nie została użyta i nic się nie zmieniło. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Etiuda może już korzystać ze swojego folderu na tym koncie. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Nic się nie zmieniło. Można ją włączyć w Koncie w dowolnej chwili. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["Folder Etiudy może dopuścić jej dział IT. Na tym komputerze Etiuda działa jak dotąd. Tę kartę można zamknąć.", SIGNIN_TAB],
+  ["card: the recipient's box is 64 lower-case hex characters", FORMAT_KEY],
+  ["card: a team id is t- and 16 lower-case hex characters", FORMAT_KEY],
+  ["card: a desk id is k- and 16 lower-case hex characters", FORMAT_KEY],
+  ["card: a card is sealed as its text", FORMAT_KEY],
+  ["card: a card is at most 64 KB to share, this one is ", FORMAT_KEY],
+  ["Promise nothing beyond the answer: extending a card is the studio's decision.", PAYMENT_CARD],
+  ["Poza odpowiedzią niczego nie obiecujemy: o przedłużeniu karty decyduje pracownia.", PAYMENT_CARD],
+  ["The studio decides each expired card: send Asking the studio first, and Extended once it agrees.", PAYMENT_CARD],
+  ["O każdej karcie po terminie decyduje pracownia: najpierw wariant Pytanie do pracowni, a po zgodzie Przedłużona.", PAYMENT_CARD],
 ];
 
 let failed = 0, asserted = 0;
@@ -66,7 +106,7 @@ if (tab) for (const [k, v] of tab) { shown.add(k.slice(k.lastIndexOf(SEP) + 1));
 const bare = s => s.replace(/\{(?!INTENT\})[A-Z_0-9]+(?::[^}]*)?\}/g, " ");
 const allowed = new Map(ALLOW);
 const hits = [...shown].filter(s => OLD.test(bare(s)) && !allowed.has(s));
-check(hits.length === 0, "wr2 no shown string says card, kart-, intent or intencj- outside the allowlist: "
+check(hits.length === 0, "wr2 no shown string of the page says card, kart-, karc-, intent or intencj- outside its allowlist: "
   + (hits.length ? hits.length + " do:\n      " + hits.map(s => JSON.stringify(s.slice(0, 140))).join("\n      ") : "none of " + shown.size));
 const stale = ALLOW.filter(([s]) => !shown.has(s) || !OLD.test(bare(s)));
 check(stale.length === 0, "wr3 every allowlist entry still names a shown string that carries an old noun: "
@@ -129,6 +169,64 @@ for (const f of srcFiles) {
 check(!!srcTab && named > 500 && unknown.length === 0, "wr4 every key a call site names is in the Polish table: "
   + (unknown.length ? unknown.length + " not:\n      " + unknown.join("\n      ") : named + " call-site key(s) read, all present"));
 
-process.stdout.write("#counts checks=" + asserted + " failures=" + failed + " shown=" + shown.size + " allowed=" + ALLOW.length + "\n");
+/* The shell's shown strings. Script literals are read outside comments, a template's ${} as a gap; prose
+   means two words of letters. Hyphen- and underscore-joined tokens are ids and are cut before the test. */
+function literals(src) {
+  const out = [];
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "/" && src[i + 1] === "/") { while (i < src.length && src[i] !== "\n") i++; continue; }
+    if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? src.length : e + 1; continue; }
+    if (c !== '"' && c !== "'" && c !== "`") continue;
+    let j = i + 1, raw = "", depth = 0;
+    while (j < src.length && (src[j] !== c || depth) && (c === "`" || src[j] !== "\n")) {
+      if (c === "`" && src[j] === "$" && src[j + 1] === "{") { depth++; raw += " "; j += 2; continue; }
+      if (depth) { if (src[j] === "}") depth--; j++; continue; }
+      raw += src[j] === "\\" ? src[j] + src[j + 1] : src[j]; j += src[j] === "\\" ? 2 : 1;
+    }
+    out.push({ s: unescape(raw), line: src.slice(0, i).split("\n").length });
+    i = j;
+  }
+  return out;
+}
+const PROSE = /[A-Za-zÀ-ž]{2,}\s+[A-Za-zÀ-ž]{2,}/;
+const unjoined = s => bare(s).replace(/[\wÀ-ž]*[-_][\wÀ-ž-]*/g, " ");
+const shellShown = [];
+const rel = f => path.relative(ROOT, f).replace(/\\/g, "/");
+(function walk(d) {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const f = path.join(d, e.name);
+    if (e.isDirectory()) { if (e.name !== "node_modules") walk(f); continue; }
+    const text = () => fs.readFileSync(f, "utf8");
+    if (/\.(?:c?js|mjs)$/.test(e.name)) {
+      for (const { s, line } of literals(text())) if (PROSE.test(s)) shellShown.push({ s, at: rel(f) + ":" + line });
+    } else if (/\.nsh$/.test(e.name)) {
+      text().split("\n").forEach((l, i) => {
+        if (/^\s*[;#]/.test(l)) return;
+        for (const m of l.matchAll(/"([^"]*)"|`([^`]*)`/g)) shellShown.push({ s: m[1] ?? m[2], at: rel(f) + ":" + (i + 1) });
+      });
+    } else if (/\.adml$/.test(e.name)) {
+      for (const m of text().matchAll(/<string id="([^"]+)">([\s\S]*?)<\/string>/g)) shellShown.push({ s: m[2], at: rel(f) + "#" + m[1] });
+    } else if (/\.txt$/.test(e.name)) {
+      text().split("\n").forEach((l, i) => { if (l.trim()) shellShown.push({ s: l.trim(), at: rel(f) + ":" + (i + 1) }); });
+    } else if (e.name === "sample-catalog.ec") {
+      const cat = JSON.parse(text());
+      (cat.cards || []).forEach((c, i) => {
+        for (const [lang, s] of Object.entries((c && c.note) || {})) shellShown.push({ s, at: rel(f) + "#cards[" + i + "].note." + lang });
+      });
+    }
+  }
+})(path.join(ROOT, "shell"));
+const shellAllowed = new Map(SHELL_ALLOW);
+const shellHits = shellShown.filter(x => OLD.test(unjoined(x.s)) && !shellAllowed.has(x.s));
+check(shellShown.length > 1000 && shellHits.length === 0, "wr5 no shown string of the shell says card, kart-, karc-, intent or intencj- outside its allowlist: "
+  + (shellHits.length ? shellHits.length + " do:\n      " + shellHits.map(x => x.at + " " + JSON.stringify(x.s.slice(0, 120))).join("\n      ")
+    : "none of " + shellShown.length));
+const shellStale = SHELL_ALLOW.filter(([s]) => !shellShown.some(x => x.s === s && OLD.test(unjoined(s))));
+check(shellStale.length === 0, "wr6 every shell allowlist entry still names a shown string that carries an old noun: "
+  + (shellStale.length ? shellStale.map(([s]) => JSON.stringify(s.slice(0, 80))).join(", ") : SHELL_ALLOW.length + " of " + SHELL_ALLOW.length));
+
+process.stdout.write("#counts checks=" + asserted + " failures=" + failed + " shown=" + shown.size + " allowed=" + ALLOW.length
+  + " shellShown=" + shellShown.length + " shellAllowed=" + SHELL_ALLOW.length + "\n");
 console.log(failed ? "RESULT: FAIL " + failed + " failed" : "RESULT: ok " + asserted + " check(s)");
 process.exit(failed ? 1 : 0);

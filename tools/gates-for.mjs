@@ -182,7 +182,7 @@ export const SCANS = {
      cannot know of in a policy it does not yet hold by bytes. */
   "tests/i18n-scan.js": ["src/template.html", "src/modules/*.js", "src/main.js", "shell/policy/**"],
   "tests/pl-diacritics.js": ["src/**/*.{js,mjs,css,html}", "shell/**/*.{js,mjs,css,html}"],
-  "tests/words-renamed.mjs": ["engine/etiuda.html", "src/template.html", "src/modules/*.js", "src/main.js"],
+  "tests/words-renamed.mjs": ["engine/etiuda.html", "src/template.html", "src/modules/*.js", "src/main.js", "shell/**"],
   "tests/css-layers.js": ["src/template.html"],
   "tests/css-order.js": ["src/template.html"],
   "tests/motion-tokens.js": ["src/template.html", "src/modules/*.js", "src/main.js", "src/modules/motion.js"],
