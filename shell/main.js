@@ -4879,13 +4879,15 @@ function deskAiProbe(config, prompt) {
   return deskAi.connectionTest(deskAiFetch, config).then(r => ({ ok: r.ok === true, why: r.ok === true ? "" : String(r.why || "answer"),
     ms: r.ms, status: r.status }));
 }
-/* The connection test, on the fields in force whether the option is on or not: the fixed prompt, through the door. Answers
-   {ok, why, host, model, ms}, why naming what is missing before anything is asked and ms the wait for the answer. */
+/* The connection test, on the fields in force: the fixed prompt, through the door. Answers {ok, why, host, model, ms}, why naming
+   what is missing before anything is asked and ms the wait for the answer. While the option is off, as deskAiConfig reads it,
+   nothing is sent (why "off"): the licence's privacy clause lets no prompt or key leave then. */
 function deskAiTest() {
   let now = null;
   try { now = deskAiNow(); } catch { return Promise.resolve({ ok: false, why: "none", host: "", model: "" }); }
   const j = now.joined, a = deskAiAnswer(j, !!now.key, [], false);
   const said = why => Promise.resolve({ ok: false, why: why, host: a.host, model: j.model });
+  if (!j.on) return said("off");
   /* The address and key policy might set are not known yet, so nothing is sent to the ones written here. */
   if (policyWaits()) return said("waiting"); /* plant:ai-test-waits */
   if (j.keyNoService) return said("keyNoService");
