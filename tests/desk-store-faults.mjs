@@ -33,7 +33,7 @@ function check(ok, line) {
   if (ok) console.log("  ok   " + line);
   else { failed++; console.log("  FAIL " + line); }
 }
-function skip(line) { skipped++; console.log("  SKIP  " + line); }
+function skip(line) { if (recording) return; skipped++; console.log("  SKIP  " + line); }
 const brief = o => JSON.stringify(o);
 
 /* One clock for every shell booted here: the store's sync reads Date.now at each merge. */
@@ -225,6 +225,10 @@ function f6() {
   const ok = holdsText(B, "made on B") && holdsText(B, "made on A");
   check(ok, "f6 two catalogs whose names differ only in case both stay on the computer that folds case, in its folder or kept aside: "
     + brief({ names: fs.readdirSync(B.folder), madeOnB: holdsText(B, "made on B"), madeOnA: holdsText(B, "made on A") }));
+  fs.unlinkSync(path.join(A.folder, "Notes.ec"));
+  merge(all, A); merge(all, B);
+  const bOwn = fs.existsSync(path.join(B.folder, "notes.ec")) && fs.readFileSync(path.join(B.folder, "notes.ec"), "utf8") === mineB;
+  check(bOwn, "f6 the other computer's removal of its catalog leaves the one whose name differs only in case in place: " + brief({ names: fs.readdirSync(B.folder) }));
 }
 
 /* (f8) A REMOVAL MERGED LATE: A deletes own card u1 and quits before the merge; three days on B edits u1; three weeks on A starts
@@ -344,6 +348,10 @@ const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f3", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
+  ["f6", "sync", swap("placed.has(foldOf(item)); /* plant:fold-clash */", "false; /* plant:fold-clash */"), "names compared with their case"],
+  ["f6", "sync", swap("      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */\n", ""), "the other computer's catalog put in place over the one that folds onto it"],
+  ["f6", "main", swap("    fold: process.platform === \"win32\" || process.platform === \"darwin\", /* plant:fold-given */\n", ""), "the shell not telling the sync that the folder folds case"],
+  ["f6", "sync", swap("const put = (item, v) => { if (v === null && clash(item)) return;", "const put = (item, v) => {"), "a removal of the other computer's catalog put in place on the one that folds onto it"],
   ["f9", "sync", swap("typeof view[edit] !== \"string\") continue; /* plant:edit-brings-back */", "true) continue; /* plant:edit-brings-back */"), "the removal stands over an edit it never saw"],
   ["f9 control", "sync", swap("if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */", "if (!was || !by) continue; /* plant:edit-two-writers */"), "a card one computer holds removed and edited is brought back"],
   ["f8", "sync", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
@@ -373,6 +381,7 @@ try {
     if (file === "sync") SYNC_SRC = next; else SRC = next;
     try { runLeg(leg, legs.find(l => l[0] === leg)[1]); }
     finally { recording = null; SYNC_SRC = null; SRC = MAIN; skew = 0; }
+    if (!seen.length) { skip(line + ": its leg skips here"); continue; }
     const red = seen.some(r => !r.ok);
     check(green[leg] === true && red, line + ": " + (red ? "the leg turned red" : "the leg still held"));
   }

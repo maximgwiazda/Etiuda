@@ -13193,6 +13193,7 @@ function storeSyncOf() {
     },
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
+    fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;

@@ -281,6 +281,17 @@ function mergeOnce(o) {
   };
   /* This computer's own entry's value, from what it holds now (its ledger keeps no value). */
   const ownOf = (e, item) => (e.h === null ? null : has(local, item) && sha(local[item]) === e.h ? local[item] : undefined);
+  /* On a volume that folds case (o.fold), a catalog this computer does not hold whose name differs only in case from one it holds, or from
+     one this merge puts in place, is the same file there: it is kept aside as a version and nothing is put in place under its name, so
+     neither file is written over; a removal of it removes nothing here. */
+  const foldOf = item => String(item).toLowerCase();
+  const placed = new Set(Object.keys(local).filter(i => i.startsWith("f:")).map(foldOf));
+  const clash = item => o.fold === true && item.startsWith("f:") && !has(local, item) && placed.has(foldOf(item)); /* plant:fold-clash */
+  const keepAside = (item, e, v) => {
+    if (kept.some(k => k.item === item && k.by === e.by && k.t === e.t) || copies.some(c => c.item === item && c.by === e.by && c.t === e.t)) return;
+    copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
+  };
+  const put = (item, v) => { if (v === null && clash(item)) return; patch[item] = v; if (v !== null && item.startsWith("f:")) placed.add(foldOf(item)); };
   const items = new Set(Object.keys(ledger).concat(Object.keys(own)));
   for (const t of o.theirs || []) for (const item of Object.keys(t.items)) items.add(item);
   for (const item of items) {
@@ -312,9 +323,10 @@ function mergeOnce(o) {
       }
       const v = valueOf(win, item);
       if (v === undefined) continue; /* its bytes have not arrived yet: the next merge takes it, and lets go what it overtakes */
+      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */
       settled(item, win); /* plant:settled-arrived */
       ledger[item] = { h: win.h, by: win.by, t: win.t, seen: maxSeen(unionSeen(...all.filter(e => !same(e, win) && e.by !== win.by)), win.seen) }; /* plant:seen-max */
-      patch[item] = v;
+      put(item, v);
       continue;
     }
     /* Both changed it: the later write stands on every computer, and each earlier version this computer holds is kept aside here, its
@@ -323,8 +335,9 @@ function mergeOnce(o) {
     if (!mine || !same(stay, mine)) {
       const v = valueOf(stay, item);
       if (v === undefined) continue;
+      if (v !== null && clash(item)) { keepAside(item, stay, v); continue; }
       ledger[item] = { h: stay.h, by: stay.by, t: stay.t, seen: Object.assign({}, stay.seen) };
-      patch[item] = v;
+      put(item, v);
     }
     /* A version kept before is let go once its own writer has overtaken it (or this computer took it), so a conflict renewed round after
        round keeps the latest of each side, not every round. */
@@ -487,7 +500,8 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
    load() and save(state) this computer's sync state {rt, ledger, kept}; local() its items now (localItems), or null where they could
    not be read, held() those it left out (localItems' `held`), and pristine() its catalog files that are the shipped sample untouched;
    apply(patch, copies) puts the merge's patch in place and keeps each
-   copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; pubOf and canonBytes; now().
+   copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; fold, whether the catalog folder's names fold case; pubOf and
+   canonBytes; now().
    WHILE PAUSED nothing is lost: edits go on into the last store's mirror, which is this computer's outbox, and the channel, started
    again at the next look that is on, sends what waited and takes what came. A store the folder now names in place of the one this
    computer had (another computer's replace ended it) is adopted at that look, and this computer's whole place written into it, so
@@ -543,7 +557,7 @@ function createStoreSync(o) {
       const held = typeof o.held === "function" ? o.held() : [], pristine = typeof o.pristine === "function" ? o.pristine() : [];
       /* A fresh state (state.ownTake, set where it adopted a store with nothing synced) reads its own place, written under an earlier state. */
       const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;
-      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved });
+      let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved, fold: o.fold === true });
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
       state = Object.assign({ rt: state.rt }, r.state);
