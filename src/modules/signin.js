@@ -1288,12 +1288,16 @@ function syncState(s){
   if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking" || s.line==="ungiven"))) return "off";
   return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
 }
-/* TRUE EXACTLY WHEN A CLEAR MADE NOW TRAVELS: sync is on and this account's sync state holds a ledger that will merge, so the
-   items' absence is published at the next merge whatever the look says (checking, paused, offline, refused). */
-function syncCarriesChanges(){
+/* WHAT A CLEAR MADE NOW DOES TO THE ACCOUNT'S OTHER COMPUTERS: "on" where sync is on and this account's sync state holds a ledger that
+   will merge, so the items' absence is published at the next merge whatever the look says (checking, paused, offline, refused);
+   "off" where that ledger is kept with the switch off, the absence published when sync is turned on again; "" with no ledger. */
+function syncClearKind(){
   const s=syncNow();
-  return s.on===true && s.ledgered===true; /* plant:sync-carries */
+  if(s.ledgered!==true) return "";
+  if(s.on!==true) return "off"; /* plant:sync-clear-off */
+  return "on"; /* plant:sync-carries */
 }
+function syncCarriesChanges(){ return syncClearKind()==="on"; }
 function syncStateWords(state){
   return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
 }
@@ -1507,6 +1511,7 @@ export {
   signinShown,
   signinWhen,
   syncCarriesChanges,
+  syncClearKind,
   syncChanged,
   syncConsent,
   syncLine,

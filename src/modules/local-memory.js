@@ -10,7 +10,7 @@ import { E_NS, LAYER_KEYS, eDeskFileShown, eLayers, lsDel, lsGet, lsSet, nsKey, 
 import { TAB_KEY, saveTabSession, tabSaveTimer } from "./tabs.js";
 import { offerUndo, t, toastRefusal } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
-import { syncCarriesChanges } from "./signin.js";
+import { syncClearKind } from "./signin.js";
 import { edCatalogTaken } from "./dialog.js";
 
 /* Clearing opens from the Library, the eject from Maintenance. FORGETTING WHAT YOU MADE AND
@@ -84,7 +84,7 @@ function clearLocalMemory(){
   if(!clearedHold) clearedHold=was;
   edCatalogTaken(false);
   hooks.restartDesk();
-  offerUndo(syncCarriesChanges() ? "Content changes cleared" : "Local changes cleared", ()=>{ if(clearedHold===was) clearedHold=null; putBack(was); }, null, from);
+  offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", ()=>{ if(clearedHold===was) clearedHold=null; putBack(was); }, null, from);
 }
 function bringBackCleared(){
   const was=clearedHold;
@@ -103,13 +103,15 @@ function askClearLocal(){
   el.setAttribute("role","alertdialog");
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eClearAskT");
-  const sync=syncCarriesChanges();
-  el.innerHTML='<h3 id="eClearAskT">'+esc(t(sync ? "Clear content changes?" : "Clear local changes?"))+'</h3>'
-    +'<p>'+esc(t(sync ? "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state."
-      : "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state."))+'</p>'
+  const kind=syncClearKind();
+  el.innerHTML='<h3 id="eClearAskT">'+esc(t(kind ? "Clear content changes?" : "Clear local changes?"))+'</h3>'
+    +'<p>'+esc(t(kind==="on" ? "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state."
+    : kind==="off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state."
+    : "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state."))+'</p>'
     +(eHasBranch() ? '<p>'+esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed."))+'</p>' : '')
-    +'<p>'+esc(t(sync ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored."
-      : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored."))+'</p>'
+    +'<p>'+esc(t(kind==="on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored."
+    : kind==="off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored."
+    : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eClearGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eClearStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);

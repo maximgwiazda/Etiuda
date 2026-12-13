@@ -930,6 +930,12 @@ const CLEAR_WORDS = {
       last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored.",
       toast: "Content changes cleared", bring: "Bring back content changes",
       bringHint: "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." },
+    ledger: { label: "Clear content changes", hint: "Removes your changes to the content here now, and from your other computers when sync is turned on again.",
+      title: "Clear content changes?",
+      first: "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
+      last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored.",
+      toast: "Content changes cleared", bring: "Bring back content changes",
+      bringHint: "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered." },
     off: { label: "Clear local changes", hint: "Removes every change made to the content on this computer, so the catalog reads as delivered.",
       title: "Clear local changes?",
       first: "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.",
@@ -944,6 +950,12 @@ const CLEAR_WORDS = {
       last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
       toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
       bringHint: "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono." },
+    ledger: { label: "Wyczyść zmiany treści", hint: "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
+      title: "Wyczyścić zmiany treści?",
+      first: "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+      last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+      toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
+      bringHint: "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono." },
     off: { label: "Wyczyść zmiany lokalne", hint: "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
       title: "Wyczyścić zmiany lokalne?",
       first: "Zostaną usunięte wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Katalog wróci do stanu, w jakim go dostarczono.",
@@ -996,7 +1008,7 @@ await checkAsync("L31 with sync on and a ledger that will merge, the clear's row
       RP.setUiLang(lang); await settle();
       for (const [line, set, view] of [["on", "on", SYNC_VIEW("on")], ["conflict", "on", SYNC_VIEW("conflict")], ["anew", "on", SYNC_VIEW("anew")], ["no-store", "off", null],
         ["first, no ledger", "off", SYNC_VIEW("first", false)], ["on, no ledger", "off", SYNC_VIEW("on", false)],
-        ["switch off, ledger kept", "off", SYNC_VIEW("off", true, { on: false })], ["no seat view", "off", { shown: false }]]) {
+        ["switch off, ledger kept", "ledger", SYNC_VIEW("off", true, { on: false })], ["no seat view", "off", { shown: false }]]) {
         const want = CLEAR_WORDS[lang][set], got = await readClearWords(view);
         const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, last: want.last,
           toast: want.toast, bring: want.bring, bringHint: want.bringHint, bringButton: want.bring };
@@ -1025,6 +1037,31 @@ await checkAsync("L33 with a ledger, the sync words stand while the look is chec
       for (const [line, extra] of lines) for (const ledgered of [true, false]) {
         const want = CLEAR_WORDS[lang][ledgered ? "on" : "off"], got = await readClearWords(SYNC_VIEW(line, ledgered, extra));
         for (const k of ["label", "hint", "title", "first", "last", "toast"]) if (got[k] !== want[k]) bad.push(lang + "/" + line + (ledgered ? "" : "/no-ledger") + "/" + k + ": " + JSON.stringify(got[k]));
+      }
+    }
+  } finally {
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
+/* WITH THE SWITCH OFF AND THE LEDGER KEPT, the clear's words say the absence is published when sync is turned on again: in the row, the question, the
+   toast (as with sync on), the bring-back row, whatever puts the switch off (the person's, the organisation's, the folder not yet allowed, a removal). */
+await checkAsync("L34 with the switch off and the ledger kept, the clear's row, question, toast and bring-back row use the variant words, EN and PL; with no ledger the old words", async () => {
+  if (wired) return wired;
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang");
+  const bad = [];
+  const offs = [["off", {}], ["org-off", { held: true }], ["ungiven", {}], ["removed", { why: "cap" }], ["ask", {}]];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      for (const [line, extra] of offs) for (const ledgered of [true, false]) {
+        const want = CLEAR_WORDS[lang][ledgered ? "ledger" : "off"], got = await readClearWords(SYNC_VIEW(line, ledgered, Object.assign({ on: false }, extra)));
+        const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, last: want.last,
+          toast: want.toast, bring: want.bring, bringHint: want.bringHint, bringButton: want.bring };
+        for (const k of Object.keys(exp)) if (got[k] !== exp[k]) bad.push(lang + "/" + line + (ledgered ? "" : "/no-ledger") + "/" + k + ": " + JSON.stringify(got[k]));
       }
     }
   } finally {
@@ -1710,6 +1747,8 @@ const PLANTS = [
   { tag: "sync-carries", file: "signin.js", leg: "L31" },
   { tag: "sync-carries", file: "signin.js", leg: "L32" },
   { tag: "sync-carries", file: "signin.js", leg: "L33" },
+  { tag: "sync-clear-off", file: "signin.js", leg: "L31" },
+  { tag: "sync-clear-off", file: "signin.js", leg: "L34" },
   { tag: "card-title-unmarked", file: "manage.js", leg: "L20",
     lift: src => src.includes('<span class="mg-card-lab" data-i18n-skip>')
       ? src.replace('<span class="mg-card-lab" data-i18n-skip>', '<span class="mg-card-lab">') : null },

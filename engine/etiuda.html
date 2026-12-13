@@ -9134,6 +9134,10 @@ What is typed here stays in this browser.`;
     "Export…": "Eksportuj…",
     "Clear local changes": "Wyczyść zmiany lokalne",
     "Clear content changes": "Wyczyść zmiany treści",
+    "Removes your changes to the content here now, and from your other computers when sync is turned on again.": "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
+    "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+    "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono.",
     "Clear content changes?": "Wyczyścić zmiany treści?",
     "Content changes cleared": "Wyczyszczono zmiany treści",
     "Bring back content changes": "Przywróć zmiany treści",
@@ -32329,9 +32333,14 @@ What is typed here stays in this browser.`;
     if (s.line === "org-off" || s.on !== true && (s.line === "off" || s.line === "ending" || s.line === "marking" || s.line === "ungiven")) return "off";
     return s.on === true && SYNC_RUNNING.indexOf(s.line) >= 0 ? "syncing" : "stopped";
   }
-  function syncCarriesChanges() {
+  function syncClearKind() {
     const s = syncNow();
-    return s.on === true && s.ledgered === true;
+    if (s.ledgered !== true) return "";
+    if (s.on !== true) return "off";
+    return "on";
+  }
+  function syncCarriesChanges() {
+    return syncClearKind() === "on";
   }
   function syncStateWords(state) {
     return state === "syncing" ? t("Syncing") : state === "stopped" ? t("Not syncing") : t("This computer only");
@@ -38508,7 +38517,7 @@ What is typed here stays in this browser.`;
     if (!clearedHold) clearedHold = was;
     edCatalogTaken(false);
     hooks.restartDesk();
-    offerUndo(syncCarriesChanges() ? "Content changes cleared" : "Local changes cleared", () => {
+    offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", () => {
       if (clearedHold === was) clearedHold = null;
       putBack(was);
     }, null, from);
@@ -38529,8 +38538,8 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "alertdialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eClearAskT");
-    const sync = syncCarriesChanges();
-    el.innerHTML = '<h3 id="eClearAskT">' + esc(t(sync ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(sync ? "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t(sync ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored." : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
+    const kind = syncClearKind();
+    el.innerHTML = '<h3 id="eClearAskT">' + esc(t(kind ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(kind === "on" ? "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : kind === "off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t(kind === "on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored." : kind === "off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored." : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("mgWipe"), { leave: () => dismissNode(el) });
     el.querySelector("#eClearGo").onclick = () => {
@@ -42381,12 +42390,12 @@ What is typed here stays in this browser.`;
     return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="set-ctl">' + ctl + "</div></div>";
   }
   function libraryActionsHtml() {
-    const sync = syncCarriesChanges();
+    const kind = syncClearKind(), sync = kind !== "";
     let clearRow = libraryActRow(
       "clear",
       "delete",
       t(sync ? "Clear content changes" : "Clear local changes"),
-      t(sync ? "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered." : "Removes every change made to the content on this computer, so the catalog reads as delivered."),
+      t(kind === "on" ? "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered." : kind === "off" ? "Removes your changes to the content here now, and from your other computers when sync is turned on again." : "Removes every change made to the content on this computer, so the catalog reads as delivered."),
       '<button type="button" class="btn danger" id="mgWipe">' + esc(t(sync ? "Clear content changes" : "Clear local changes")) + "</button>"
     );
     if (!localChangesHeld()) clearRow = "";
@@ -42394,7 +42403,7 @@ What is typed here stays in this browser.`;
       "clear",
       "delete",
       t(sync ? "Bring back content changes" : "Bring back local changes"),
-      t(sync ? "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." : "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+      t(kind === "on" ? "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." : kind === "off" ? "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered." : "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
       '<button type="button" class="btn" id="mgBring">' + esc(t(sync ? "Bring back content changes" : "Bring back local changes")) + "</button>"
     );
     return '<div class="mg-data-acts">' + libraryActRow(
