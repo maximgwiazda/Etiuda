@@ -130,11 +130,12 @@ function roundTrip(v1, opts) {
 
 function scenarioRoundTripChecks(up = toV2, down = toV1) {
   const one = { categories: { floor: "Floor" }, intents: { en: ["a lamp"], topic: ["Lamp"] },
-    cards: [{ c: "floor", t: "Light", en: "{INTENT} {TOPIC}", pl: "{Z} {INTENT}", intents: [0] }] };
+    cards: [{ c: "floor", t: "Light", en: "{INTENT} {TOPIC}", pl: "{Z}{INTENT}", intents: [0] }] };
   const { catalog: two, problems: upProblems } = up(one, { id: "roundtrip-test" });
   const { catalog: back, problems: downProblems } = down(two);
   const nominate = structuredClone(two);
   delete nominate.tags.find(t => t.kind === "request").clause;
+  nominate.cards[0].body.pl = "Ze\t{SCENARIO_INSTRUMENTAL}";
   const { catalog: oldNom, problems: oldProblems } = down(nominate);
   const { catalog: newNom, problems: newProblems } = up(oldNom, { id: "roundtrip-test" });
   const row = newNom.tags.find(t => t.kind === "request");
@@ -143,7 +144,8 @@ function scenarioRoundTripChecks(up = toV2, down = toV1) {
       && two.cards[0].body.en === "{SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE}"
       && two.cards[0].body.pl === "z {SCENARIO_INSTRUMENTAL}"],
     ["format 2 to 1 restores both tokens and {Z}", !downProblems.length
-      && back.cards[0].en === one.cards[0].en && back.cards[0].pl === one.cards[0].pl],
+      && back.cards[0].en === one.cards[0].en && back.cards[0].pl === "{Z} {INTENT}"
+      && oldNom.cards[0].pl === "{Z} {INTENT}"],
     ["a nominative-only scenario writes the format 1 clause and comes back in both forms",
       !oldProblems.length && !newProblems.length && oldNom.intents.en?.[0] === "Lamp"
       && row?.clause?.en === "Lamp" && row?.topic?.en === "Lamp"],

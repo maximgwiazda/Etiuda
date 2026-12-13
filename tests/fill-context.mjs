@@ -187,8 +187,9 @@ eq("fc25", [...[nominativeOnly, instrumentalOnly, change].map(i => say(bothForms
   ["Change|Change", "emailing us|emailing us", "changing a booking|Change", "{INTENT}|{TOPIC}|{Z}"], "each form borrows its sibling in the reply language");
 eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl", { intents: [instrumentalOnly, nominativeOnly] }),
   say(bothForms, "en", { intentText: " typed " }), say(bothForms, "pl", { intents: [intent("t:empty", "", "")] }),
+  say(bothForms, "pl", { langs: ["pl", "en"], commentLang: "en", intents: [englishOnly] }),
   (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
-  ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", 2],
+  ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|Mail", 2],
   "language fallback, mixed picks, typed text and the two marked empty forms");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),

@@ -946,7 +946,7 @@ try {
     const railPl = await readStep("pl", "rail");
     check(
       railPl.bodyHtml.includes('<span class="fillmiss">SYTUACJA</span>') && !railPl.bodyHtml.includes('<span class="fillmiss">SCENARIO</span>'),
-      "6.7a (pl) rail step dashed token reads INTENCJA",
+      "6.7a (pl) rail step dashed token reads SYTUACJA",
       railPl
     );
     const tipKey = "Hide the intent panel; its chips then appear on the first card that uses {INTENT}";
