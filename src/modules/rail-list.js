@@ -734,7 +734,7 @@ function wireRailPointer(){
       const si=+btn.dataset.si;
       if(e.ctrlKey||e.metaKey || intentIdxs.indexOf(si)>-1) hooks.pickIntent(si,true);
       else hooks.pickIntent(si,false);
-      toast(intentIdxs.length ? intentPickedLine() : t("{SCENARIO_INSTRUMENTAL} cleared"));
+      toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared"));
       activeHeard("intents");
     });
     // double-click the title to restore original intent order (favs still pin on top)
