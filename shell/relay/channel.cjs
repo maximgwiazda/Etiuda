@@ -2831,9 +2831,23 @@ function createChannel(opts) {
     const now = o.seat();
     return (table(now) || table(session.seat)) && !sameSeat(now, session.seat);
   }
+  /* THE SIGN OUT'S OWN DELETION: this desk's seat.json, unlinked by a sign out or a switch (shell/main.js signinLeave), is deleted on the
+     session the earlier certificate opened, before it goes; the one write that session makes once the seat has moved. */
+  async function seatOut() {
+    const who = me();
+    if (!session || session.by !== "key" || !who || !who.privateKey || typeof who.place !== "string" || !who.place.startsWith("desk:")) return;
+    if (prog.stranded()) return;
+    const mine = ("desks/" + who.place.slice(5) + "/seat.json").toLowerCase();
+    const op = prog.owed(who, ctx()).find(x => x.kind === "delete" && x.rel.toLowerCase() === mine);
+    const sealing = op ? sealingFor(op, who, prog.teamEpoch()) : null;
+    if (!sealing || sealing.byInvite) return;
+    /* Not taken, it stays owed, and goes at the next sign in on this desk as before. */
+    try { await upload(op, who, sealing, (m, rel, c) => call(m, rel, Object.assign({ auth: true }, c))); } catch { /* owed still */ }
+  }
   async function ensureSession() {
     let moved = false;
     moved = seatMoved(); /* plant:seat-moved-drop */
+    if (moved) await seatOut(); /* plant:seat-out */
     if (moved) { session = null; dropSocket(); }
     const id = ctx().inviteId;
     if (session && session.by === "invite" && (id ? prog.inviteSent(id) === true : prog.state().invited === true)) {
@@ -3113,8 +3127,8 @@ function createChannel(opts) {
   }
 
   /* One file owed, sealed, held to the limits and put: {ok}; {lim} where a limit held it; {r, why, blob} where the relay
-     did not take it. The blob stays, so a retry the relay already holds can be recorded as sent. */
-  async function upload(op, who, sealing) {
+     did not take it. The blob stays, so a retry the relay already holds can be recorded as sent. `put` sends it, authed where not named. */
+  async function upload(op, who, sealing, put) {
     const blob = prog.sealOut(op, who, sealing);
     const lim = prog.allowUpload(blob, who.keyId);
     if (!lim.ok) return { lim };
@@ -3122,7 +3136,7 @@ function createChannel(opts) {
       del: blob.deletion, sig: blob.signature, nonce: blob.nonce, place: blob.place };
     if (blob.channel) meta.channel = blob.channel;
     if (sealing.byInvite) meta.pub = who.public;
-    const r = await authed("PUT", "b/" + blob.id, { meta, bytes: blob.ciphertext });
+    const r = await (put || authed)("PUT", "b/" + blob.id, { meta, bytes: blob.ciphertext });
     if (r.status === 200) { prog.sentOut(op, blob); return { ok: true }; }
     return { r, why: r.refused || refusalOf(r), blob };
   }

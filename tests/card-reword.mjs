@@ -18,6 +18,8 @@
  *   cr7 the shapes: a card of steps keeps its steps or is refused and said; a result that lost a name filled in is refused
  *   cr8 a failure says which in the menu, and the card stays as it was
  *   cr9 Approve and Revert are interface (not selectable); the menu's acts and field take the keyboard
+ *   cr12 the fourth act, More compassionate, is offered between Friendlier and More formal and sends its own act; a refusal at the press
+ *       says nothing was sent and changes nothing; without the service named there is no button to reach it; in Polish it reads as the designer set it
  *   cr11 in the dark theme the reworded slab wears one line (and cr4b: a render that patches the card keeps the rewording)
  *   cr10 the plants, each on a copy of the built page: the names check lifted, the parts check lifted, the filled text sent,
  *       the patched class without the rewording, the dark rule set aside, a placeholder put back, the card's buttons let go while the menu stands,
@@ -37,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 24;
+const EXPECTED = 28;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -249,7 +251,7 @@ try {
     }, cardSel(PLAIN));
     await shotCard(p, PLAIN, "c1-menu-light", true);
     const before = await sent(p);
-    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Reword this card" && menu.acts.join() === "Shorter,Friendlier,More formal"
+    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Reword this card" && menu.acts.join() === "Shorter,Friendlier,More compassionate,More formal"
       && menu.field === "Or say how, then press Enter" && menu.line === "Sends this card's words to " + HOST + ". The card itself changes only if you approve the result."
       && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
       "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying where the words go; opening it sends nothing", { menu, before });
@@ -449,6 +451,51 @@ try {
     await p.close();
   }
 
+  /* cr12 the fourth act of the menu: sent as its own act, between Friendlier and More formal, and refused like the rest where nothing may be sent */
+  {
+    const p = await desk({});
+    await openMenu(p, PLAIN);
+    const body = await raw(p, PLAIN);
+    const menuActs = () => p.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => ({ act: x.getAttribute("data-rw-act"), text: x.textContent })));
+    const acts = await menuActs();
+    const rowsOf = q => q.evaluate(() => { const bs = [...document.querySelectorAll("#eReword button[data-rw-act]")], tops = {};
+      bs.forEach(b => { const r = b.getBoundingClientRect(); (tops[Math.round(r.top)] = tops[Math.round(r.top)] || []).push(b); });
+      const one = Math.min(...bs.map(b => b.getBoundingClientRect().height)), field = document.getElementById("eRewordHow").getBoundingClientRect(), box = document.getElementById("eReword").getBoundingClientRect();
+      return { rows: Object.values(tops).map(r => r.length), wrapped: bs.some(b => b.getBoundingClientRect().height > one + 2 || b.scrollWidth > b.clientWidth), inside: bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right; }),
+        fieldClipped: field.width <= 0 || (() => { const el = document.getElementById("eRewordHow"), cs = getComputedStyle(el), c = document.createElement("canvas").getContext("2d");
+          c.font = cs.font; return c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })() }; });
+    const enRows = await rowsOf(p);
+    await press(p, "compassionate", { ok: true, text: rewordOf(body, "Gently") });
+    const req = await sent(p);
+    const on = await cardFace(p, PLAIN);
+    await openMenu(p, PLAIN2);
+    await press(p, "compassionate", { ok: false, why: "switch" });
+    const line = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
+    const refused = await cardFace(p, PLAIN2);
+    await p.close();
+    const none = await desk({ host: "" });
+    const off = await none.evaluate(() => ({ buttons: document.querySelectorAll('[data-act="reword"]').length, menu: !!document.getElementById("eReword"), calls: window.__calls.length }));
+    await none.close();
+    check(acts.map(a => a.act).join() === "shorter,friendlier,compassionate,formal" && acts[2].text === "More compassionate"
+      && req.length === 1 && JSON.stringify(req[0]) === JSON.stringify({ act: "compassionate", words: body, how: "", to: "" })
+      && on.on && on.chip === "Reworded: More compassionate" && line === WORDS.en.switch && !refused.on
+      && off.buttons === 0 && !off.menu && off.calls === 0,
+      "cr12 the card's menu offers More compassionate between Friendlier and More formal and sends the act compassionate with the card's own text; a refusal says nothing was sent and leaves the card; without the service named no button leads to it",
+      { acts, req, chip: on.chip, line, refused: refused.on, off });
+    const pl = await desk({ lang: "pl" });
+    await openMenu(pl, PLAIN);
+    const plRows = await rowsOf(pl);
+    const plActs = await pl.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent));
+    await press(pl, "compassionate", { ok: true, text: rewordOf(await raw(pl, PLAIN), "Delikatnie") });
+    const plOn = await cardFace(pl, PLAIN);
+    await pl.close();
+    const two = r => r.rows.join() === "2,2" && !r.wrapped && r.inside && !r.fieldClipped;
+    check(two(enRows) && two(plRows),
+      "cr12c the four acts lie in two rows of two, never three and one, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
+    check(plActs[2] === "Bardziej empatycznie" && plOn.on && plOn.chip === "Przeredagowano: Bardziej empatycznie",
+      "cr12b in Polish the act reads Bardziej empatycznie, in the menu and in the chip, as the designer set it", { plActs, chip: plOn.chip });
+  }
+
   /* cr11: in the dark theme the reworded slab wears one line, its own dashed border, the glass rim set aside; stills for the designer. */
   {
     const d = await desk({ theme: "dark" });
@@ -481,6 +528,7 @@ try {
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
     ["words", "No result came back from {ADDRESS}. The card is as it was.", "No answer from {ADDRESS}. The card is as it was."],
+    ["compass", "[\"friendlier\", \"Friendlier\"], [\"compassionate\", \"More compassionate\"], ", "[\"friendlier\", \"Friendlier\"], "],
     ["held", ",.card:has([data-act=reword][aria-expanded=true])>.chead .cacts", ""],
   ];
   for (const [name, from, to] of plants) {
@@ -506,6 +554,9 @@ try {
       await p.mouse.move(4, 4);
       await sleep(500);
       said = await p.evaluate(sel => getComputedStyle(document.querySelector(sel + " > .chead .cacts")).opacity, cardSel(PLAIN)); red = said === "0";
+    } else if (name === "compass") {
+      await openMenu(p, PLAIN);
+      said = await p.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent)); red = said.indexOf("More compassionate") < 0;
     } else if (name === "words") {
       await openMenu(p, PLAIN); await press(p, "shorter", { ok: false, why: "unreached" });
       said = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || ""); red = said !== WORDS.en.none;

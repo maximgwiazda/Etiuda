@@ -13,6 +13,7 @@ import { markCutText } from "./cut-text.js";
 import { openIntentEditor, openCategoryEditor } from "./editors.js";
 import { ICON_FOLDER, ICON_CHEVRON_R, ICON_EYE_SHUT, ICON_EYE_OPEN, ICON_EDIT, ICON_TRASH, ICON_STAR_ON, ICON_STAR_OFF, ICON_PLUS, ICON_ROLE_ALWAYS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
+import { syncClearKind } from "./signin.js";
 import { askClearLocal, bringBackCleared, clearedHeld, localChangesHeld } from "./local-memory.js";
 import { mgReduceMotion, mgPinCard, E_EASE } from "./motion.js";
 import { statsRecentUse } from "./desk-stats.js";
@@ -2100,12 +2101,18 @@ function libraryActRow(key,icon,title,hint,ctl){
     +(hint?'<small>'+esc(hint)+'</small>':'')+'</div><div class="set-ctl">'+ctl+'</div></div>';
 }
 function libraryActionsHtml(){
-  let clearRow=libraryActRow("clear","delete",t("Clear local changes"),t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-    '<button type="button" class="btn danger" id="mgWipe">'+esc(t("Clear local changes"))+'</button>');
+  const kind=syncClearKind(), sync=kind!=="";
+  let clearRow=libraryActRow("clear","delete",t(sync ? "Clear content changes" : "Clear local changes"),
+    t(kind==="on" ? "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered."
+      : kind==="off" ? "Removes your changes to the content here now, and from your other computers when sync is turned on again."
+      : "Removes every change made to the content on this computer, so the catalog reads as delivered."),
+    '<button type="button" class="btn danger" id="mgWipe">'+esc(t(sync ? "Clear content changes" : "Clear local changes"))+'</button>');
   if(!localChangesHeld()) clearRow="";
-  if(clearedHeld()) clearRow=libraryActRow("clear","delete",t("Bring back local changes"),
-    t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-    '<button type="button" class="btn" id="mgBring">'+esc(t("Bring back local changes"))+'</button>');
+  if(clearedHeld()) clearRow=libraryActRow("clear","delete",t(sync ? "Bring back content changes" : "Bring back local changes"),
+    t(kind==="on" ? "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered."
+      : kind==="off" ? "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered."
+      : "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+    '<button type="button" class="btn" id="mgBring">'+esc(t(sync ? "Bring back content changes" : "Bring back local changes"))+'</button>');
   return '<div class="mg-data-acts">'
     +libraryActRow("load","data",t("Load catalog file"),"",
       '<button type="button" class="btn" id="mgImportCatalog" title="Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.">Load catalog file…</button>')

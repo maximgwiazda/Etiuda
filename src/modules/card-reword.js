@@ -16,8 +16,8 @@ import { cutLeaves, dismissNode } from "./motion.js";
 /* On the 24 grid with the Edit pencil beside it, so the pair matches: the lines stroked at the set's weight, the sparkle filled in the
    accent tone as the pencil's tip is, with no stroke. */
 const ICON_REWORD='<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-/* The three acts the menu offers, by the instruction the shell holds for each (shell/desk-ai.cjs REWORD_ACTS). */
-const RW_ACTS=[["shorter","Shorter"],["friendlier","Friendlier"],["formal","More formal"]];
+/* The acts the menu offers, by the instruction the shell holds for each (shell/desk-ai.cjs REWORD_ACTS). */
+const RW_ACTS=[["shorter","Shorter"],["friendlier","Friendlier"],["compassionate","More compassionate"],["formal","More formal"]];
 /* The host the shell names, asked at most once a second, since every card drawn asks: "" where there is no host, no reword
    in it, or no service in force, and then the button is absent. */
 let rwHostAt=0, rwHostWas="";

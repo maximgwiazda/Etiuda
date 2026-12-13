@@ -241,7 +241,7 @@ function rawCatalogFolder() {
 function catalogFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* On the relay the team folder is the mirror the channel layer keeps, beside the desk's own file (shell/relay/channel.cjs). */
-  const relay = relayHere();
+  const relay = relayWorks();
   /* While a move waits on the new team's first catalog, the desk shows the team it was moved from (moveShownRt). */
   const shown = relay && typeof moveShownRt === "function" ? moveShownRt() : "";
   if (shown) return relayMirrorOf(shown); /* plant:move-folder */
@@ -646,6 +646,14 @@ function pinTrusted(team) {
   if (p.waits) return null; /* plant:pin-waits */
   return !p.lead || pin.public === p.lead ? pin : null; /* plant:pin-policy-lead */
 }
+/* A kept pin that machine policy holds apart by naming another lead: trusted for nothing. Its relay team is followed only to
+   read its team file (relayHere's `reading`), which heedTeam heeds only where its handovers run from this pin to the policy's lead. */
+function pinApart(team) {
+  const pin = teamPins[team];
+  if (!pin) return null;
+  const p = leadPolicyNow();
+  return !p.waits && !!p.lead && pin.public !== p.lead ? pin : null;
+}
 /* One key that verifies nothing: trust narrowed to no lead, so the ring is not read in its place. */
 const LEAD_NONE = Object.freeze({ keyId: "", public: "0".repeat(64) });
 /* The leads this desk trusts, {keyId, public} once each: the pins kept, one per team it joined, empty until a team file or the
@@ -790,7 +798,7 @@ function pickEdition(found) {
   }
   const pins = pinnedLeadPubs();
   const best = new Map();
-  const here = relayHere(), mirror = here ? relayMirrorOf(here.rt) : "";
+  const here = relayWorks(), mirror = here ? relayMirrorOf(here.rt) : "";
   found.forEach((item, i) => {
     if (!(pins.length ? catalogLeadOk(item.data) : catalogSigValid(item.data))) return;
     const id = String(item.data.id || "");
@@ -1630,6 +1638,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(teamPauseSeen).length ? ',"teamPauseSeen":' + JSON.stringify(teamPauseSeen) : "")
     + (recentCatalogs.length ? ',"recentCatalogs":' + JSON.stringify(recentCatalogs) : "")
     + (deskRefused.length ? ',"refused":' + JSON.stringify(deskRefused) : "")
+    + (Object.keys(deskSavedAt).length ? ',"savedAt":' + JSON.stringify(deskSavedAt) : "")
     + ',"keys":' + keysText + "}";
 }
 /* A RENAME OVER A FILE ANOTHER PROGRAM HAS OPEN IS REFUSED ON WINDOWS for as long as it holds
@@ -3749,7 +3758,7 @@ function idListedHere(id) {
 }
 /* Whether catalogFolder resolves to a team's place: a relay team's mirror. */
 function teamWriteHere() {
-  return !!relayHere();
+  return !!relayWorks();
 }
 /* Where a working copy may go on a team this desk is on: one the team lists as before; a private one nowhere; any other to the lead's
    box. Not a sealed member where writes reach a team's place: held. Off a team, as before but private. */
@@ -4952,6 +4961,12 @@ function heedTeam() {
     const fork = folderForkSeen(teamLook(root), doc.id, null);
     if (fork && fork.kind === "two") return; /* plant:fork-two-heed */
   }
+  /* A team followed only to read its team file moves its pin only to the policy's lead, by handovers from the kept pin; any other
+     file there is used for nothing, and nothing is said of it. */
+  if (here && here.reading === true) {
+    const kept = pinApart(here.team), policy = sayJoinPolicy().lead;
+    if (!doc || !teamWhole(doc) || doc.id !== here.team || !kept || doc.lead.public !== policy || !handedTo(doc, kept)) return; /* plant:heed-apart-chain */
+  }
   // A forgotten lead is held like a request still waiting: no lead is known until an answered request names one.
   const state = { pins: teamPins, keys: teamKeys, barred: Array.from(teamBarred), join: teamJoin, epochSeen: teamEpochSeen };
   const member = deskBranch ? { id: branchIdOf(deskBranch.sign.pub), sk: null } : null;
@@ -6013,7 +6028,7 @@ function joinView() {
   /* What machine policy set and this desk cannot use, in the desk's language, for Settings to print as it stands. */
   const policySaid = sayJoinPolicy().said;
   if (policySaid.length) view.policySaid = policySaid.slice(); /* plant:policy-said-view */
-  if (relayHere()) view.onRelay = true;
+  if (relayWorks()) view.onRelay = true;
   if (!folderAnswers(root)) return view;
   heedTeam();
   finishJoin();
@@ -6057,7 +6072,7 @@ function joinView() {
   }
   view.sealed = sealedOutside();
   view.leads = leadsView();
-  const shareHere = relayHere();
+  const shareHere = relayWorks();
   if (shareHere && !shareHere.joining && teamPinStands(shareHere.team) && me && deskBranch) {
     const roster = teamRoster[shareHere.team];
     const teammates = (roster && Array.isArray(roster.entries) ? roster.entries : [])
@@ -6225,7 +6240,7 @@ function loadedRevOf(id, leadPublic) {
    etiuda-head.json. A missing, bad, forged, foreign-key or older head gets no field at all. */
 function headShown(team) {
   if (teamChannel[team] && teamChannel[team].kind === "relay") {
-    const here = relayHere();
+    const here = relayWorks();
     if (!here || here.team !== team || !relayChannel || !relayChannel.program || typeof relayChannel.program.headNews !== "function") return null;
     let n = null;
     try { n = relayChannel.program.headNews(Date.now()); } catch (e) { return null; }
@@ -6237,7 +6252,7 @@ function headShown(team) {
 /* Where the relay team this desk follows stands past its grant, for the team row, as the channel judges it by the relay's
    clock; `seen` once the agent has dismissed this step's notice. Nothing for a team inside its grant. */
 function lapseShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.lapse !== "function") return null;
   let v = null;
   try { v = relayChannel.lapse(); } catch (e) { return null; }
@@ -6246,7 +6261,7 @@ function lapseShown(team) {
 }
 /* This relay team's push socket is down while its asks are answered, so its updates come with the minute's ask. */
 function askingShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.pushDown !== "function") return false;
   try { return relayChannel.pushDown() === true; } catch { return false; }
 }
@@ -6293,7 +6308,7 @@ function markPrivate(id, on) {
 }
 /* The fork of the team's lead key this desk saw last: the relay channel's for the relay team it follows, else the one kept here. */
 function forkLast(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team) return teamForks[team] ? teamForks[team].last : null;
   let f = null;
   try { f = relayChannel && typeof relayChannel.fork === "function" ? relayChannel.fork() : null; } catch { f = null; }
@@ -6308,7 +6323,7 @@ function forkShown(team) {
 /* Whether the relay team this desk follows has left it behind (the channel's judgeBehind), `seen` once the agent has
    dismissed its notice; the channel keeps both. */
 function strandedShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.stranded !== "function") return null;
   let s = null;
   try { s = relayChannel.stranded(); } catch { s = null; }
@@ -6317,7 +6332,7 @@ function strandedShown(team) {
 /* The conflict copies the relay channel kept beside the team's edition on this computer and never sent, for the team's row: the
    first three by file name and how many more; null where there are none or the team is not the one followed. */
 function keptApartShown(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.team !== team || !relayChannel || typeof relayChannel.keptApart !== "function") return null;
   let list = null;
   try { list = relayChannel.keptApart(); } catch { list = null; }
@@ -6325,7 +6340,7 @@ function keptApartShown(team) {
   return all.length ? { names: all.slice(0, 3), more: Math.max(0, all.length - 3) } : null;
 }
 function strandedDismissed(team) {
-  const here = relayHere();
+  const here = relayWorks();
   if (here && here.team === String(team || "") && relayChannel && typeof relayChannel.strandedSeen === "function") relayChannel.strandedSeen();
   return joinView();
 }
@@ -6343,7 +6358,7 @@ function forkDismissed(team) {
 /* The mirror this team's row is read from: the relay mirror while this desk follows that team, else none. */
 function teamStateMirror(team) {
   if (teamChannel[team] && teamChannel[team].kind === "relay") {
-    const here = relayHere();
+    const here = relayWorks();
     if (!here || here.team !== team) return "";
     return relayMirrorOf(here.rt);
   }
@@ -6545,6 +6560,10 @@ function isBuiltinRelayUrl(u) {
 const PIN_FROM = ["invite", "policy", "answer"];
 function relayFollowed(team) {
   const pin = pinTrusted(team); /* plant:follow-trusted */
+  return relayFollowsPin(team, pin);
+}
+/* Whether the rule below lets this desk follow the team's relay under `pin`. */
+function relayFollowsPin(team, pin) {
   if (!pin) return false;
   if (PIN_FROM.indexOf(teamPinFrom[team]) >= 0) return true; /* plant:907-from */
   const policy = sayJoinPolicy().lead;
@@ -6558,17 +6577,26 @@ function relayFollowed(team) {
   if (me && roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) >= 0) return true; /* plant:follow-roster */
   return false;
 }
-/* The relay team this desk works through, or null: a join waiting on a relay invitation, else the one pinned team whose
-   heeded file names the relay and whose pin the rule above lets it follow. */
+/* The relay team the channel runs for, or null: a join waiting on a relay invitation, else the one pinned team whose
+   heeded file names the relay and whose pin the rule above lets it follow. Else, `reading`, a team whose pin machine policy
+   holds apart, followed only so its team file can arrive: what loads, lists, writes or shares asks relayWorks instead. */
 function relayHere() {
   const j = teamJoin, inv = j && j.invite && j.invite.relay;
   if (inv && (pinTrusted(j.team) || inv.withdrawing === true) && (teamPinFrom[j.team] === "invite" || inv.withdrawing === true) && inv.end !== "removed" && teamRelayGone[j.team] !== true)
     return { team: j.team, rt: inv.rt, url: inv.url, joining: true };
   const teams = Object.keys(teamChannel).filter(t => relayFollowed(t) && teamRelayGone[t] !== true).sort();
-  if (!teams.length) return null;
+  if (!teams.length) {
+    const apart = Object.keys(teamChannel).filter(t => relayFollowsPin(t, pinApart(t)) && teamRelayGone[t] !== true).sort(); /* plant:follow-apart */
+    return apart.length ? { team: apart[0], rt: teamChannel[apart[0]].rt, url: teamChannel[apart[0]].url, joining: false, reading: true } : null;
+  }
   /* While a move waits on the new team's catalog, the channel works for the new team and not the one left. */
   if (typeof teamMove !== "undefined" && teamMove && !teamMove.held && teams.indexOf(teamMove.move.team) >= 0) teams.unshift(teamMove.move.team); /* plant:move-relay-here */
   return { team: teams[0], rt: teamChannel[teams[0]].rt, url: teamChannel[teams[0]].url, joining: false };
+}
+/* The relay team this desk works through: relayHere, less a team followed only to read its team file. */
+function relayWorks() {
+  const here = relayHere();
+  return here && here.reading !== true ? here : null;
 }
 /* A team this desk would follow, which the relay has refused. relayHere stays null until a fresh hello on it succeeds. */
 function relayFlagged() {
@@ -6664,10 +6692,12 @@ function relayRun() {
   const want = open || flagged;
   if (!want) { clearTimeout(relayProbeTimer); relayProbeTimer = null; }
   if (!flagged) relayProbeMs = RELAY_PROBE_FIRST;
-  /* The lead this desk follows for a team, read when asked: the pin, or while joining the lead the invitation names. */
+  /* The lead this desk follows for a team, read when asked: the pin, the kept pin of a team followed only to read its team file,
+     or while joining the lead the invitation names. Under that kept pin the desk still says hello to the old lead's relay with its
+     own certificate, on purpose: that is how the new lead's file arrives, and it is not a leak. */
   const pinFor = w => {
     const j = teamJoin;
-    return pinTrusted(w.team) || (w.joining && j && j.team === w.team && j.invite && j.invite.lead ? { keyId: j.invite.lead.keyId, public: j.invite.lead.public } : null);
+    return pinTrusted(w.team) || (w.reading === true ? pinApart(w.team) : null) || (w.joining && j && j.team === w.team && j.invite && j.invite.lead ? { keyId: j.invite.lead.keyId, public: j.invite.lead.public } : null);
   };
   const pin = want ? pinFor(want) : null;
   /* THE PIN IS NOT IN THE FINGERPRINT (board 931 (7) item 9): a channel that followed a genuine handover itself already judges by
@@ -7117,7 +7147,7 @@ function historyView() {
     return { sha: v.sha, path: v.path, name: v.path ? path.basename(v.path) : "", dir: dir, place: place, first: v.first, last: v.last,
       wrote: !!v.wrote, id: v.id || "", rev: +v.rev || 0, date: v.date || "", cards: +v.cards, macros: +v.macros, intents: +v.intents,
       cats: +v.cats, signed: !!v.signed, sealed: !!v.sealed, current: current,
-      put: place === "folder" && !relayHere() && !current && !!held && held.free && historyFree(v) && /\.ec$/i.test(v.path),
+      put: place === "folder" && !relayWorks() && !current && !!held && held.free && historyFree(v) && /\.ec$/i.test(v.path),
       mine: place === "folder" && !!held && historyOwns(kept, v.path, held.sha) };
   });
 }
@@ -7144,7 +7174,7 @@ function historyOpen(sha, file) {
    are written, whatever the index says of them. Only over a file that is this desk's own (historyOwns): a file somebody else
    wrote or changed is no place for this desk to write, and no lock is taken. A relay mirror is not written either. */
 function historyPutBack(sha, file) {
-  if (relayHere()) return { ok: false };
+  if (relayWorks()) return { ok: false };
   const v = historyFind(sha, file), root = path.resolve(catalogFolder());
   if (!v || !historyFree(v) || !v.path || path.dirname(v.path) !== root || !/\.ec$/i.test(v.path) || !folderAnswers(catalogFolder())) return { ok: false };
   try {
@@ -7248,6 +7278,7 @@ function settleRefused(refused, unread, live, doc) {
    last run's state rather than all of it. A refused file is left where it is and kept aside. */
 function readDesk() {
   deskNewer = null;
+  deskSavedAt = {};
   const tried = [deskFile()];
   for (let n = 1; n <= DESK_BACKUPS; n++) tried.push(deskBackup(n));
   const refused = [];
@@ -7412,6 +7443,7 @@ function readDesk() {
       teamForks[t] = { said: said, last: forkKept(v.last), seen: typeof v.seen === "string" && FORK_KEY_RE.test(v.seen) ? v.seen : "" };
     });
     if (doc && Array.isArray(doc.teamBarred)) doc.teamBarred.forEach(t => { if (SEALED_TEAM_RE.test(String(t))) teamBarred.add(String(t)); });
+    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */
     teamJoin = joinKept(doc && doc.teamJoin);
     teamMove = moveKept(doc && doc.teamMove); /* plant:move-envelope */
     moveOwed = moveOwedKept(doc && doc.moveOwed);
@@ -7511,13 +7543,36 @@ let deskBridgeNow = null;
 const deskBridge = () => deskBridgeNow || (deskBridgeNow = SyncLib().createDeskBridge());
 /* The bytes, shared by the engine's channel below and by the main process's own one-key write.
    Temp file then rename, which is the one filesystem operation that cannot leave half a desk. */
-function saveDeskFile(keysText) {
+function saveDeskFile(keysText, next) {
   const file = deskFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   keepUnkept();
   rotateDesk();
-  writeReplacing(file, deskEnvelopeBody(keysText));
+  const was = deskSavedAt;
+  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); } catch { /* the times only refine the sync's stamps; the write goes on */ } /* plant:saved-at-write */
+  try { writeReplacing(file, deskEnvelopeBody(keysText)); } catch (e) { deskSavedAt = was; throw e; }
   storeSyncSoon();
+}
+/* WHEN EACH ITEM THAT FOLLOWS WAS LAST SAVED HERE, {item: ms}, kept in desk.json's envelope, so the store's sync stamps a change with
+   its save time and not the time it is merged (sync.cjs mergeOnce). */
+let deskSavedAt = {};
+/* Only the latest 1024 save times are kept: a change past them falls back to being stamped with the merge's time, as before. */
+const SAVED_AT_MAX = 1024;
+function savedAtNow(prev, next) {
+  const L = SyncLib(), out = Object.assign({}, deskSavedAt), now = Date.now();
+  for (const k of new Set(Object.keys(prev).concat(Object.keys(next)))) {
+    if (prev[k] === next[k] || !L.follows("k:" + k)) continue;
+    for (const item of L.keyItems(k, prev[k], next[k])) out[item] = now;
+  }
+  const names = Object.keys(out);
+  if (names.length > SAVED_AT_MAX) names.sort((a, b) => out[a] - out[b]).slice(0, names.length - SAVED_AT_MAX).forEach(n => { delete out[n]; });
+  return out;
+}
+function savedAtKept(v) {
+  const out = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const item of Object.keys(v).slice(-SAVED_AT_MAX)) if (item.startsWith("k:") && Number.isSafeInteger(v[item]) && v[item] > 0) out[item] = v[item];
+  return out;
 }
 /* A key the MAIN PROCESS owns, written before any window exists. Not writeDesk: that one applies
    a delta against the map a particular load was handed, and re-arms the watch and the theme
@@ -7527,7 +7582,7 @@ function deskSetOwn(key, value) {
   if (deskKeys[key] === value) return;
   const next = Object.assign({}, deskKeys, { [key]: value });
   try {
-    saveDeskFile(JSON.stringify(next));
+    saveDeskFile(JSON.stringify(next), next);
     deskKeys = next;
     deskWritten = true;
   } catch (e) { console.error("etiuda: the desk could not be written - " + e.message); }
@@ -7539,7 +7594,7 @@ function deskDropOwn(key) {
   const next = Object.assign({}, deskKeys);
   delete next[key];
   try {
-    saveDeskFile(JSON.stringify(next));
+    saveDeskFile(JSON.stringify(next), next);
     deskKeys = next;
     deskWritten = true;
   } catch (e) { console.error("etiuda: the desk could not be written - " + e.message); }
@@ -7588,7 +7643,7 @@ function writeDesk(text, from) {
   if (folderRefused && sameDesk(merged, deskKeys)) return false;
   if (deskWritten && sameDesk(merged, deskKeys)) { deskGiven.set(from, map); return true; }
   try {
-    saveDeskFile(sameDesk(merged, map) ? text : JSON.stringify(merged));
+    saveDeskFile(sameDesk(merged, map) ? text : JSON.stringify(merged), merged);
     deskKeys = merged;
     deskWritten = true;
     deskGiven.set(from, map);
@@ -7653,7 +7708,7 @@ function patchDesk(text, page) {
   const merged = Object.assign({}, deskKeys);
   keys.forEach(k => { if (patch[k] === null) delete merged[k]; else merged[k] = patch[k]; });
   try {
-    saveDeskFile(deskText(merged));
+    saveDeskFile(deskText(merged), merged);
     deskKeys = merged;
     deskWritten = true;
     taken();
@@ -8270,6 +8325,18 @@ function ecCounts(data) {
    that desk's id is the one its key makes, and its signature verifies under the desk prefix. Anything else in
    desks/ is somebody's file in the wrong place and is not listed. Read again only when its date or size moves. */
 const ecFactsRead = new Map();                  // path -> [mtime|size, the facts, or null]
+/* What `genuine` is read under: the trusted leads, the folder, and with no lead the ring believed there. Any change, a pin moved,
+   a policy answered or a ring rewritten, reads every file again. */
+let ecFactsLeads = "";
+function ecFactsLeadsMark() {
+  const keys = pinnedLeadKeys(), root = catalogFolder();
+  let ring = "";
+  if (!keys.length) {
+    const relay = relayRingAt(root);
+    ring = relay === undefined ? fileStamp(path.join(root, RING_NAME)) : JSON.stringify(relay);
+  }
+  return JSON.stringify([keys, root, ring]);
+}
 /* SHA-256 of a document's signed bytes, the engine's pin: the same function on both sides of a comparison. */
 function signedSha(data) { return "sha256:" + crypto.createHash("sha256").update(signedBytesOf(data)).digest("hex"); }
 /* Whether a catalog read from desks/<folder>/ is that desk's own, by the rule above. Studio reads desk files through
@@ -8310,6 +8377,8 @@ function rosterNoteText(text) {
 /* What a listing says about a catalog file, or null where it is not one. `deskFolder` is the folder a desk's file
    sits in, and then `deskOk` says whether the file is genuine. */
 function ecFacts(file, deskFolder) {
+  const leads = ecFactsLeadsMark();
+  if (leads !== ecFactsLeads) { ecFactsRead.clear(); ecFactsLeads = leads; } /* plant:facts-leads */
   let st;
   try { st = fs.statSync(file); } catch { return null; }
   const stamp = Math.round(st.mtimeMs) + "|" + st.size;
@@ -8342,7 +8411,7 @@ function deskRowOf(file, folder) {
   const me = branchIdentity(false);
   let reached = true;
   if (me && folder === me.id) {
-    const relay = relayHere();
+    const relay = relayWorks();
     if (relay) {
       const ch = relayChannel; /* a listing never starts a channel: with none, the row is kept */
       const st = ch && ch.program && ch.program.state();
@@ -8357,7 +8426,7 @@ function deskRowOf(file, folder) {
   }
   return { name: path.basename(file), mtime: x.mtime, cards: x.cards, edition: x.edition, macros: x.macros, intents: x.intents, cats: x.cats,
            awaiting: x.awaiting, sample: false, id: x.id, builtIn: false, rev: x.rev, grew: x.grew, sha: x.sha,
-           genuine: true, reached: reached, relay: !!relayHere(), desk: { id: folder, name: x.deskName } };
+           genuine: true, reached: reached, relay: !!relayWorks(), desk: { id: folder, name: x.deskName } };
 }
 function deskRows() {
   const root = catalogFolder();
@@ -8447,7 +8516,7 @@ function stripGenuine(row) {
   return copy;
 }
 function listingRows() {
-  const onRelay = !!relayHere();
+  const onRelay = !!relayWorks();
   const folder = sampleLast(ecFilesIn(catalogFolder()).concat(builtInFiles())).map(f => {
     let mt = 0;
     try { mt = Math.round(fs.statSync(f).mtimeMs); } catch { /* renamed away under the listing */ }
@@ -8704,7 +8773,7 @@ ipcMain.handle("etiuda:history-put", (e, sha, file) => (fromEngine(e) ? historyP
 // "leads" answers the pinned leads alone. "held" is a link waiting here,
 // "link" is the yes to that link, "link-leave" the yes that leaves the team this desk is on first, and "link-no" lets it go. The link's text stays in this process.
 function shareActiveContext() {
-  const here = relayHere();
+  const here = relayWorks();
   if (!here || here.joining || !teamPinStands(here.team) || !relayChannel) return null;
   const me = branchIdentity(false);
   if (!me || !deskBranch) return null;
@@ -11564,7 +11633,7 @@ function moveOwedKept(v) {
    no longer owed, one held stays owed. Owed to a team this desk is no longer on, it goes. */
 function tryMoveOwed() {
   if (!moveOwed.length || (teamMove && !teamMove.held)) return;
-  const here = relayHere(), left = [];
+  const here = relayWorks(), left = [];
   const working = !!here && !here.joining && folderAnswers(catalogFolder());
   for (const o of moveOwed) {
     if (!working || o.to !== here.team) {
@@ -12274,7 +12343,7 @@ function signinNameTake(idToken) {
   if (!keys.length) return false;
   const next = Object.assign({}, deskKeys, patch);
   try {
-    saveDeskFile(deskText(next));
+    saveDeskFile(deskText(next), next);
     deskKeys = next;
     deskWritten = true;
     deskSyncedTell(patch, Object.fromEntries(keys.map(k => [k, {}])));
@@ -12292,7 +12361,7 @@ function signinNameForget() {
   const next = Object.assign({}, deskKeys);
   for (const k of had) delete next[k]; /* plant:account-address-forget */
   try {
-    saveDeskFile(deskText(next));
+    saveDeskFile(deskText(next), next);
     deskKeys = next;
     deskWritten = true;
     deskSyncedTell(Object.fromEntries(had.map(k => [k, null])), Object.fromEntries(had.map(k => [k, {}])));
@@ -12313,7 +12382,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    `told` once this computer has had its first look with sync on (firstSay); `until` the last store certificate's end, for the pause;
    `owed` the relay team id of a store Turn off everywhere ended that the licence service has not yet answered, sealed as `keys`; `leave`
    the keys of the store This computer has not yet left (storeLeaveNow), sealed as `keys`; `org` where the organisation refused the folder
-   (storeUngiven); `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
+   (storeUngiven); `ended` where the store was ended (Off everywhere, Delete the synced copy, or another computer's ended mark) and none adopted since, so the page does not promise its copy; `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
    the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Set aside (storeAsideFolder). */
 const STORE_FILE = "store.json";
@@ -12329,11 +12398,12 @@ function storeFileRead(text) {
     made: ok && typeof d.made === "string" && /^[0-9a-f]{32}$/.test(d.made) ? d.made : "", removed: ok && typeof d.removed === "string" && /^[0-9a-f]{32}:(capped|taken-off)$/.test(d.removed) ? d.removed : "", listed: ok && typeof d.listed === "string" && /^[0-9a-f]{32}:[0-9]{1,16}$/.test(d.listed) ? d.listed : "", last: ok && typeof d.last === "string" && /^[0-9a-f]{32}$/.test(d.last) ? d.last : "",
     ask: ok && typeof d.ask === "string" && /^[0-9a-f]{32}$/.test(d.ask) ? d.ask : "",
     full: ok && d.full === true,
+    ended: ok && d.ended === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
-    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
+    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.ended === true ? { ended: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
     s.aside ? { aside: s.aside } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
@@ -12371,7 +12441,7 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false;
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; s.ended = false;
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
@@ -12457,11 +12527,29 @@ function storeAddressOk(url) {
   if (/[\s#]/.test(u) || u.indexOf("/..") >= 0) return false;
   return [L.GRAPH, L.DRIVE, L.DRIVE_UPLOAD].some(at => u === at || [":/", "/", "?"].some(next => u.indexOf(at + next) === 0)); /* plant:store-host */
 }
+/* OneDrive answers a file's content with a redirect to a download address made for that file, the documented 302 of Graph's "Download a
+   file": an https address at its download hosts alone, with no port or credentials in it. */
+const STORE_DOWNLOAD_HOST = /^(?:[a-z0-9-]+\.)+(?:files\.1drv\.com|sharepoint\.com)$/;
+function storeDownloadOk(url) {
+  let u = null;
+  try { u = new URL(String(url)); } catch { return false; }
+  return u.protocol === "https:" && u.port === "" && !u.username && !u.password && STORE_DOWNLOAD_HOST.test(u.hostname); /* plant:store-download-host */
+}
 async function storeAsk(method, url, headers, body) {
   if (!storeAddressOk(url)) throw new Error("the store's folder is asked at its provider's own address alone");
-  const init = { method: String(method), headers: headers, body: body || undefined, redirect: "error", cache: "no-store", credentials: "omit" };
-  if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
-  const res = await deskFetch(String(url), init);
+  const ask = (at, init) => {
+    init = Object.assign(init, { cache: "no-store", credentials: "omit" });
+    if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
+    return deskFetch(at, init);
+  };
+  let res = await ask(String(url), { method: String(method), headers: headers, body: body || undefined, redirect: "manual" }); /* plant:store-redirect-manual */
+  if (res.status >= 300 && res.status < 400) {
+    if (res.body) res.body.cancel().catch(() => {});
+    /* Graph's GET alone is followed, once, carrying none of the request's headers, the token above all; any other redirect is refused. */
+    const to = res.headers.get("location") || "";
+    if (String(method) !== "GET" || String(url).indexOf(StoreLib().GRAPH + ":/") !== 0 || !storeDownloadOk(to)) throw new Error("the store's folder answered with a redirect to another address");
+    res = await ask(to, { method: "GET", headers: {}, redirect: "error" }); /* plant:store-download-bare */
+  }
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length > STORE_ANSWER_MAX) throw new Error("the answer is longer than it may be");
   return { status: res.status, bytes: bytes };
@@ -12599,10 +12687,10 @@ async function storeRelayLeave(keys, me, sign) {
 function storeSettle(look) {
   if (look.state === "ended") {
     const e = storeState();
-    e.off = true; e.keys = ""; e.until = 0;
+    e.off = true; e.keys = ""; e.until = 0; e.ended = true;
     storeSave();
   }
-  if (look.state === "on") storeFresh = false;
+  if (look.state === "on") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */
   storeNow = { state: look.state, why: look.why || "", store: look.state === "on" && look.store ? look.store : null, made: look.made === true, say: null };
   const s = storeState(), r = StoreLib().sayOnce(s.said, look), first = StoreLib().firstSay(s.told, look);
   storeNow.say = r.say;
@@ -12788,7 +12876,7 @@ function storeRoom(reason) {
 /* NO SEAT: the renewal refused for want of a free seat ("full"), or answered with no certificate on a computer that has synced (it
    holds the store's keys). A freed seat ("signin") is the sign-in's own moment, as the paused line's rule says. */
 function storeView() {
-  storeMine();
+  const mine = storeMine();
   const held = signinSaidOf(signinState().held), s = storeState(), synced = !!s.keys, who = storeWho(held);
   /* No store offered: the row is not shown, so nothing is said of sync (storeOffered). */
   const provider = held && storeOffered() && signinOffered().some(p => p.id === held.provider) && (held.cert || synced) ? held.provider : ""; /* plant:row-offer */
@@ -12803,6 +12891,9 @@ function storeView() {
     seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === "full"), full: s.full === true }); /* plant:store-view-room */
   /* What the page says once about the set-aside, until it says it showed it (etiuda:store-said). */
   if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */
+  /* Whether this account's sync state holds a ledger that will merge: a clear made now is published at the next merge, once sync is on. */
+  if (row.shown) { const sy = mine ? storeSyncOf() : null; row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */
+  if (row.shown && storeState().ended === true) row.ledgered = false; /* plant:store-view-ended */
   return row;
 }
 function tellStore() {
@@ -12839,6 +12930,7 @@ async function storeSetNow(what) {
   s.off = true;
   s.keys = "";
   s.until = 0;
+  if (keys) s.ended = true; /* plant:store-ended-set */
   storeSay = "";
   storeFresh = false;
   storeNow = null;
@@ -12859,7 +12951,11 @@ async function storeOffOvertaken(what, at, ended, left) {
   const o = storeOvertaken;
   storeOvertaken = null;
   if (!o || o.at !== at || storeSwitchNo !== at + 1) return false;
-  if (what === "everywhere") return ended ? false : storeEndEverywhere(o.keys).catch(() => false);
+  if (what === "everywhere") {
+    if (ended) return false;
+    storeState().ended = true; storeSave();
+    return storeEndEverywhere(o.keys).catch(() => false);
+  }
   const me = branchIdentity(false);
   if (!me || !o.keys.devices.some(d => d.pub === me.key)) return false;
   if (left && left.rt === o.keys.rt && o.keys.rev <= left.rev) return false; /* the list Off already left */
@@ -13211,7 +13307,10 @@ function storeSyncOf() {
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
     restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, apply: storeSyncApply, pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
+    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
+    fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
+    pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
 }
@@ -13219,14 +13318,14 @@ function storeSyncOf() {
    enter the person's store and the person's never reach the team, the catalog files waiting meanwhile. */
 function storeSyncFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
-  if (relayHere()) return ""; /* plant:sync-team-folder */
+  if (relayWorks()) return ""; /* plant:sync-team-folder */
   return catalogFolder();
 }
 /* This desk's items that follow: its desk keys, and the catalog files at the top of the person's own catalog folder. Null while that
    folder does not answer, so a folder out of reach is never read as every catalog removed; what is left out (for its size, or every
    catalog file while the folder is a team's) is named in storeSyncHeld, so the merge leaves it as it stood; a file that is the shipped
    sample untouched (isTheSample) is named in storeSyncPristine, so a computer joining a store takes the store's word on it. */
-let storeSyncHeld = [], storeSyncPristine = [];
+let storeSyncHeld = [], storeSyncPristine = [], storeSyncMoved = [];
 function storeSyncLocal() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const dir = storeSyncFolder(), files = {}, L = SyncLib(), held = [], pristine = [];
@@ -13236,15 +13335,55 @@ function storeSyncLocal() {
   if (!folderAnswers(dir)) return null;
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") return null; }
+  const found = [];
   for (const n of names) {
     if (!L.CATALOG_RE.test(n)) continue;
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
+      if (st.isFile()) found.push(n);
       if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = fs.readFileSync(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
     } catch { return null; }
   }
+  const rec = storeSyncAway(dir, found);
+  if (!rec) return null;
+  for (const n of rec.away) held.push("f:" + n); /* plant:sync-folder-held */
+  storeSyncMoved = rec.moved.map(n => "f:" + n);
   return L.localItems(deskKeys, files, held);
+}
+/* A catalog folder changed is never read as its catalogs removed: each catalog the earlier folder held, and the new one lacks, stays held
+   (userData\store\folder.json: the folder last read, its catalog names, and those held) until a file of its name is in the folder read.
+   Each catalog the new folder holds is named moved until a merge takes the list (storeSyncMovedTaken), so one that differs from the
+   store is judged as a joining computer's file (sync.cjs mergeOnce). {away, moved}, or null where the record could not be kept, so
+   nothing is merged without it. */
+const STORE_FOLDER_FILE = "folder.json";
+function storeSyncAway(dir, names) {
+  let was = null;
+  try { was = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { was = null; }
+  const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
+  const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
+  let away = ok ? was.away.filter(str) : [], moved = ok && Array.isArray(was.moved) ? was.moved.filter(n => typeof n === "string" && here.has(n)) : [];
+  if (ok && path.resolve(was.folder) !== path.resolve(dir)) {
+    away = away.concat(was.names.filter(str)); /* plant:sync-folder-away */
+    moved = moved.concat(names); /* plant:sync-folder-moved */
+  }
+  const next = Object.assign({ folder: dir, names: names.slice().sort(), away: [...new Set(away)].sort() }, moved.length ? { moved: [...new Set(moved)].sort() } : {});
+  if (JSON.stringify(next) !== JSON.stringify(was) && !storeSyncFolderKeep(next)) return null;
+  return { away: next.away, moved: next.moved || [] };
+}
+function storeSyncFolderKeep(rec) {
+  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_FOLDER_FILE), JSON.stringify(rec)); return true; }
+  catch (e) { console.error("etiuda: the store's sync could not keep its catalog folder - " + e.message); return false; }
+}
+/* A merge's state holds the moved files named to it (sync.cjs createStoreSync merged): the record lets go of them. */
+function storeSyncMovedTaken(items) {
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { return; }
+  if (!rec || !Array.isArray(rec.moved)) return;
+  const left = rec.moved.filter(n => items.indexOf("f:" + n) < 0);
+  if (left.length) rec.moved = left; else delete rec.moved;
+  storeSyncFolderKeep(rec);
+  storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
@@ -13255,7 +13394,9 @@ function storeSyncApply(patch, copies) {
   for (const c of copies) {
     try {
       fs.mkdirSync(storeSyncDir("kept"), { recursive: true });
-      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
+      /* Named by the item's hash as well, since one computer's write at one time may give way for several items, two removals alike. */
+      const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
+      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
     } catch (e) {
       const at = c.item.indexOf("#");
       blocked.add(c.item.startsWith("k:") && at > 0 ? c.item.slice(0, at) : c.item);

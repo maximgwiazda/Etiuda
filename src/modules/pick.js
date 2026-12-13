@@ -233,7 +233,7 @@ function pickWords(){
           suggestKeys:t("Alt+1 to Alt+5 show an intent's replies"), keyNumbers:t("{KEY}: numbers"),
           /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
           rwHead:t("Your own words?"), rwSpelling:t("Fix spelling"), rwShorter:t("Shorter"), rwFriendlier:t("Friendlier"),
-          rwFormal:t("More formal"), rwIntoPl:t("Into Polish"), rwIntoEn:t("Into English"), rwLangs:CONTENT_LANGS.slice(),
+          rwCompassionate:t("More compassionate"), rwHow:t("Or say how, then Enter"), rwFormal:t("More formal"), rwIntoPl:t("Into Polish"), rwIntoEn:t("Into English"), rwLangs:CONTENT_LANGS.slice(),
           rwBefore:t("A press sends only the words above to {ADDRESS}, your organisation's AI service."), rwYou:t("You selected"),
           rwAfter:t("Sent to {ADDRESS}: only the words you selected. Read the result before you send it."),
           rwEnter:t("Enter puts it in place of your selection"), rwBack:t("Back to the replies"),

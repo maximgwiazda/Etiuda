@@ -4917,7 +4917,7 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
 /* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
    stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{justify-content:flex-start;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
 .rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
@@ -7271,6 +7271,7 @@ What is typed here stays in this browser.`;
     lyDel: () => lyDel,
     lyGet: () => lyGet,
     lySet: () => lySet,
+    noteDeskLayers: () => noteDeskLayers,
     nsDel: () => nsDel,
     nsGet: () => nsGet,
     nsKey: () => nsKey,
@@ -7555,7 +7556,12 @@ What is typed here stays in this browser.`;
       taken.push(k);
     });
     if (told) eDeskSeen = n;
+    taken.forEach(noteLayerOf);
     return taken;
+  }
+  function noteDeskLayers() {
+    if (!E_DESK || E_DESK.unread) return;
+    Object.keys(E_DESK.map).forEach(noteLayerOf);
   }
   var eUnsaved = null;
   var eSavedAt = 0;
@@ -7816,6 +7822,10 @@ What is typed here stays in this browser.`;
       l.push(ns);
       lsSet(E_LAYERS, JSON.stringify(l));
     }
+  }
+  function noteLayerOf(k) {
+    const m = /^(e[0-9a-z]+~)(.+)$/.exec(k);
+    if (m && LAYER_KEYS.indexOf(m[2]) > -1) noteLayer(m[1]);
   }
 
   // src/modules/card-model.js
@@ -8526,6 +8536,7 @@ What is typed here stays in this browser.`;
     "Fix spelling": "Popraw pisownię",
     "Shorter": "Krócej",
     "Friendlier": "Przyjaźniej",
+    "More compassionate": "Bardziej empatycznie",
     "More formal": "Bardziej oficjalnie",
     "Into Polish": "Na polski",
     "Into English": "Na angielski",
@@ -8538,6 +8549,7 @@ What is typed here stays in this browser.`;
     "Reword": "Przeredaguj",
     "Reword this card": "Przeredaguj tę kartę",
     "Or say how, then press Enter": "Albo opis zmiany, potem Enter",
+    "Or say how, then Enter": "Albo opis zmiany, potem Enter",
     "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.": "Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
     "Reworded: {ACT}": "Przeredagowano: {ACT}",
     "Reworded as described": "Przeredagowano według opisu",
@@ -9133,6 +9145,20 @@ What is typed here stays in this browser.`;
     "Delete this intent": "Usuń tę intencję",
     "Export…": "Eksportuj…",
     "Clear local changes": "Wyczyść zmiany lokalne",
+    "Clear content changes": "Wyczyść zmiany treści",
+    "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia na koncie zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    "Removes your changes to the content here now, and from your other computers when sync is turned on again.": "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
+    "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+    "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono.",
+    "Clear content changes?": "Wyczyścić zmiany treści?",
+    "Content changes cleared": "Wyczyszczono zmiany treści",
+    "Bring back content changes": "Przywróć zmiany treści",
+    "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.": "Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
+    "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
+    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy na tym komputerze. Później nie można ich już przywrócić.",
+    "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono.",
+    "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami pozostają na koncie i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Bring back local changes": "Przywróć zmiany lokalne",
     "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered.": "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony.",
     "Removes every change made to the content on this computer, so the catalog reads as delivered.": "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
@@ -17889,6 +17915,7 @@ What is typed here stays in this browser.`;
     document.body.classList.add("e-host");
     if (h.testService === true) testServiceBand(document);
     if (typeof h.onStatsAsk === "function") h.onStatsAsk(answerStats);
+    noteDeskLayers();
     if (typeof h.onDeskSynced === "function") h.onDeskSynced((text, n) => {
       const keys = eDeskTake(text, n);
       if (keys.length) {
@@ -21879,6 +21906,7 @@ What is typed here stays in this browser.`;
   var catalog_trust_exports = {};
   __export(catalog_trust_exports, {
     catalogTrust: () => catalogTrust,
+    heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
     heldLed: () => heldLed,
@@ -21902,6 +21930,17 @@ What is typed here stays in this browser.`;
   var LED_KEY = "CatalogLed";
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+  var trustLeadsSeen = "";
+  var heldPrintOf = { pub: "", print: "" };
+  function leadsMarkOf(leads) {
+    return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "")).join(",");
+  }
+  function leadsAsked() {
+    return eCatalogLeads().then((leads) => {
+      trustLeadsSeen = leadsMarkOf(leads);
+      return leads;
+    });
+  }
   function keyPrintOf(pubHex) {
     const subtle = globalThis.crypto && globalThis.crypto.subtle;
     if (!subtle || !/^[0-9a-f]{64}$/.test(String(pubHex || ""))) return Promise.resolve("");
@@ -21931,16 +21970,17 @@ What is typed here stays in this browser.`;
     const doc = catalogDocOf(c);
     if (!doc || !TRUST_OF) return Promise.resolve("");
     const had = TRUST_OF.get(c);
-    if (had) return had.wait;
+    if (had && (!had.done || had.leads === trustLeadsSeen)) return had.wait;
     let snap = null;
     try {
       snap = JSON.parse(JSON.stringify(doc));
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "", led: false };
-    entry.wait = (snap ? eCatalogLeads().then((leads) => {
+    const entry = { done: false, state: "", pub: "", print: "", led: false, leads: trustLeadsSeen };
+    entry.wait = (snap ? leadsAsked().then((leads) => {
       entry.led = leads.length > 0;
+      entry.leads = leadsMarkOf(leads);
       return deskSigState(snap, leads);
     }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
@@ -21993,6 +22033,7 @@ What is typed here stays in this browser.`;
     else nsDel(SIGNER_PUB_KEY);
     if (pub && e.led) nsSet(LED_KEY, "1");
     else nsDel(LED_KEY);
+    if (pub && e.print) heldPrintOf = { pub, print: e.print };
   }
   function recordCatalogTrust(c) {
     holdTrust(c, trustSettled(c));
@@ -22005,6 +22046,15 @@ What is typed here stays in this browser.`;
   }
   function heldLed() {
     return heldCatalogTrust() === V2_SIG_VALID && nsGet(LED_KEY) === "1";
+  }
+  function heldCatalogPrint() {
+    const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
+    if (!pub) return "";
+    if (heldPrintOf.pub === pub) return heldPrintOf.print;
+    keyPrintOf(pub).then((print) => {
+      if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
+    });
+    return "";
   }
   function signedAsHeld(c) {
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
@@ -22027,11 +22077,12 @@ What is typed here stays in this browser.`;
   }
   function settleHeldTrust(found, held) {
     let lowered = false;
-    return eCatalogLeads().then((leads) => {
+    return leadsAsked().then((leads) => {
       const pub = nsGet(SIGNER_PUB_KEY) || "";
       const led = heldCatalogTrust() === V2_SIG_VALID && !!pub && leads.some((l) => l.public === pub);
       if (led) nsSet(LED_KEY, "1");
       else nsDel(LED_KEY);
+      if (led) heldCatalogPrint();
       if (!leads.length || heldCatalogTrust() !== V2_SIG_VALID || led) return;
       const unconfirmed = () => {
         nsSet(TRUST_KEY, V2_SIG_UNKNOWN);
@@ -27642,7 +27693,7 @@ What is typed here stays in this browser.`;
     rewordSwitchSet: () => rewordSwitchSet
   });
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["formal", "More formal"]];
+  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
   var rwHostAt = 0;
   var rwHostWas = "";
   function rewordHostNow() {
@@ -32261,7 +32312,7 @@ What is typed here stays in this browser.`;
   var SYNC_LINES = ["on", "off", "ending", "marking", "ungiven", "ungiven-held", "org-off", "unavailable", "anew", "first", "checking", "unconnected", "resuming", "signin-refused", "again", "spent", "refused", "lapsed", "paused", "conflict", "full", "noseat", "ask", "removed"];
   function syncRead(v) {
     const o = v && typeof v === "object" ? v : {};
-    if (o.shown !== true || SYNC_LINES.indexOf(o.line) < 0) return { shown: false, line: "", on: false, held: false, why: "", since: 0, say: "", aside: "", at: 0 };
+    if (o.shown !== true || SYNC_LINES.indexOf(o.line) < 0) return { shown: false, line: "", on: false, held: false, why: "", since: 0, say: "", aside: "", at: 0, ledgered: false };
     return {
       shown: true,
       line: o.line,
@@ -32271,7 +32322,8 @@ What is typed here stays in this browser.`;
       since: Number.isFinite(o.since) && o.since > 0 ? o.since : 0,
       say: typeof o.say === "string" ? o.say.slice(0, 40) : "",
       aside: o.aside === "start" || o.aside === "kept" ? o.aside : "",
-      at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0
+      at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0,
+      ledgered: o.ledgered === true
     };
   }
   function syncNow() {
@@ -32326,6 +32378,12 @@ What is typed here stays in this browser.`;
     if (!s || s.shown !== true) return "";
     if (s.line === "org-off" || s.on !== true && (s.line === "off" || s.line === "ending" || s.line === "marking" || s.line === "ungiven")) return "off";
     return s.on === true && SYNC_RUNNING.indexOf(s.line) >= 0 ? "syncing" : "stopped";
+  }
+  function syncClearKind() {
+    const s = syncNow();
+    if (s.ledgered !== true) return "";
+    if (s.on !== true) return "off";
+    return "on";
   }
   function syncStateWords(state) {
     return state === "syncing" ? t("Syncing") : state === "stopped" ? t("Not syncing") : t("This computer only");
@@ -36612,7 +36670,7 @@ What is typed here stays in this browser.`;
   function openResetConfirm() {
     const el = resetAsk(
       "mt-reset-confirm",
-      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda?")) + "</h3><p>" + esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.") : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.")) + '</p><p class="mt-reset-warn">' + esc(t("This cannot be undone. Joining the team again needs a new invitation from its team leader.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
+      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda?")) + "</h3><p>" + esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.") : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.")) + '</p><p class="mt-reset-warn">' + esc(t(syncClearKind() === "on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader." : syncClearKind() === "off" ? "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." : "This cannot be undone. Joining the team again needs a new invitation from its team leader.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
       "mtResetCancel"
     );
     const word = el.querySelector("#mtResetWord"), go = el.querySelector("#mtResetGo");
@@ -38502,7 +38560,7 @@ What is typed here stays in this browser.`;
     if (!clearedHold) clearedHold = was;
     edCatalogTaken(false);
     hooks.restartDesk();
-    offerUndo("Local changes cleared", () => {
+    offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", () => {
       if (clearedHold === was) clearedHold = null;
       putBack(was);
     }, null, from);
@@ -38583,7 +38641,8 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "alertdialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eClearAskT");
-    el.innerHTML = '<h3 id="eClearAskT">' + esc(t("Clear local changes?")) + "</h3><p>" + esc(t("Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t("The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
+    const kind = syncClearKind();
+    el.innerHTML = '<h3 id="eClearAskT">' + esc(t(kind ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(kind === "on" ? "Every change made to the content is removed from all your computers that sync: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : kind === "off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : "Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t(kind === "on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored." : kind === "off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored." : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("mgWipe"), { leave: () => dismissNode(el) });
     el.querySelector("#eClearGo").onclick = () => {
@@ -39318,12 +39377,13 @@ What is typed here stays in this browser.`;
   function ecInUseHtml() {
     return '<span class="ec-inuse">' + ICON_SUCCESS.replace('class="ic"', 'class="ic ec-tick"') + esc(t("In use")) + "</span>";
   }
-  function ecLeadName() {
-    const l = teamLeads().filter((x) => x.admitted && !x.removed)[0];
+  function ecLeadName(print) {
+    const ls = teamLeads().filter((x) => x.admitted && !x.removed);
+    const l = print ? ls.find((x) => x.print === print) : ls.length === 1 ? ls[0] : null;
     return l ? String(l.lead || "").trim() : "";
   }
-  function ecSigHtml(state, team) {
-    const mark = trustMarkHtml(state || "", !!team, ecLeadName());
+  function ecSigHtml(state, team, print) {
+    const mark = trustMarkHtml(state || "", !!team, ecLeadName(print));
     return '<span class="ec-sig' + (mark ? "" : " none") + '" data-trust="' + esc(state || "") + '">' + mark + "</span>";
   }
   function ecFileNameHtml(name, isFile) {
@@ -39331,7 +39391,7 @@ What is typed here stays in this browser.`;
     return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
   }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -39348,9 +39408,10 @@ What is typed here stays in this browser.`;
   function ecFileTrust(f) {
     const at = f.name + "|" + f.mtime + "|" + String(f.bytesSha || "");
     if (!ecTrustOf.has(at)) ecTrustOf.set(at, eReadCatalogFile(f.name).then((got) => {
-      if (!got) return { state: "" };
-      return whenTrusted(parseCatalogFile(got.text)).then((s) => ({ state: s }));
-    }).catch(() => ({ state: "" })));
+      if (!got) return { state: "", print: "" };
+      const c = parseCatalogFile(got.text);
+      return whenTrusted(c).then((s) => ({ state: s, print: trustPrint(c) }));
+    }).catch(() => ({ state: "", print: "" })));
     return ecTrustOf.get(at);
   }
   var ecKeyBub = null;
@@ -39526,6 +39587,7 @@ What is typed here stays in this browser.`;
           copy: copy2 ? '<small class="ec-copyline">' + copy2 + "</small>" : "",
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
+          print: on ? heldCatalogPrint() : "",
           extra: extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
@@ -39541,6 +39603,7 @@ What is typed here stays in this browser.`;
           cnt: loadedMeta("", true)[1],
           team: !!(share && share.team),
           trust: heldCatalogTrust(),
+          print: heldCatalogPrint(),
           extra: mineLine,
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
@@ -39624,7 +39687,7 @@ What is typed here stays in this browser.`;
         const row2 = Array.from(box.querySelectorAll(".ec-row")).find((x) => x.getAttribute("data-ec-file") === f.name);
         const sig = row2 && row2.querySelector(".ec-sig");
         if (!sig) return;
-        sig.insertAdjacentHTML("beforebegin", ecSigHtml(i === onAt ? heldCatalogTrust() : r.state, f.leadSigned === true));
+        sig.insertAdjacentHTML("beforebegin", ecSigHtml(i === onAt ? heldCatalogTrust() : r.state, f.leadSigned === true, i === onAt ? heldCatalogPrint() : r.print));
         sig.remove();
         wireEcKeys(row2);
       }));
@@ -42434,20 +42497,21 @@ What is typed here stays in this browser.`;
     return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="set-ctl">' + ctl + "</div></div>";
   }
   function libraryActionsHtml() {
+    const kind = syncClearKind(), sync = kind !== "";
     let clearRow = libraryActRow(
       "clear",
       "delete",
-      t("Clear local changes"),
-      t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-      '<button type="button" class="btn danger" id="mgWipe">' + esc(t("Clear local changes")) + "</button>"
+      t(sync ? "Clear content changes" : "Clear local changes"),
+      t(kind === "on" ? "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered." : kind === "off" ? "Removes your changes to the content here now, and from your other computers when sync is turned on again." : "Removes every change made to the content on this computer, so the catalog reads as delivered."),
+      '<button type="button" class="btn danger" id="mgWipe">' + esc(t(sync ? "Clear content changes" : "Clear local changes")) + "</button>"
     );
     if (!localChangesHeld()) clearRow = "";
     if (clearedHeld()) clearRow = libraryActRow(
       "clear",
       "delete",
-      t("Bring back local changes"),
-      t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-      '<button type="button" class="btn" id="mgBring">' + esc(t("Bring back local changes")) + "</button>"
+      t(sync ? "Bring back content changes" : "Bring back local changes"),
+      t(kind === "on" ? "Until Etiuda closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." : kind === "off" ? "Until Etiuda closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered." : "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+      '<button type="button" class="btn" id="mgBring">' + esc(t(sync ? "Bring back content changes" : "Bring back local changes")) + "</button>"
     );
     return '<div class="mg-data-acts">' + libraryActRow(
       "load",
@@ -46564,7 +46628,9 @@ What is typed here stays in this browser.`;
     }
     const layer = eLayer(), mine = (n) => keys.indexOf(layer + n) > -1;
     const packed = mine("Pack"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
+    const heldAgain = packed ? intentsHeldById() : null;
     if (packed) takePack();
+    if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();
     if (packed || ordered || intents) {
@@ -46575,6 +46641,18 @@ What is typed here stays in this browser.`;
     if (keys.some((k) => !LAYER_KEYS.some((n) => k === layer + n))) applyPrefs();
     else render();
     drawScreenSynced();
+  }
+  function intentsHeldById() {
+    const ids = (a) => a.map((i) => intentIdAt(i)), back = (a) => a.map((id) => intentIdxFromId(id)).filter((i) => i >= 0);
+    const sel = ids(intentIdxs), order = ids(intentOrder), perTab = tabs.map((tb) => tb && Array.isArray(tb.intentIdxs) ? ids(tb.intentIdxs) : null);
+    return () => {
+      setIntentIdxs(back(sel));
+      setIntentOrder(back(order));
+      tabs.forEach((tb, n) => {
+        if (perTab[n]) tb.intentIdxs = back(perTab[n]);
+      });
+      saveTabSession();
+    };
   }
   var screenSyncedOwed = false;
   function drawScreenSynced() {
@@ -47040,6 +47118,8 @@ What is typed here stays in this browser.`;
       rwSpelling: t("Fix spelling"),
       rwShorter: t("Shorter"),
       rwFriendlier: t("Friendlier"),
+      rwCompassionate: t("More compassionate"),
+      rwHow: t("Or say how, then Enter"),
       rwFormal: t("More formal"),
       rwIntoPl: t("Into Polish"),
       rwIntoEn: t("Into English"),
