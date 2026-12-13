@@ -280,6 +280,24 @@ function f9control() {
   check(removed(A) && removed(B), "f9 control: a card removed and edited on one computer stays removed on both: " + brief({ a: packOf(A), b: packOf(B) }));
 }
 
+/* (f9 intent) The same for a built-in intent: A deletes intent i9 (pack.intentRemoved, favourites.js) while B edits it (pack.intentOverrides);
+   the edit brings the intent back on both. The control: an intent removed and edited on one computer stays removed on both. */
+function f9intent(sameComputer) {
+  const { A, B, all } = pair();
+  merge(all, B);
+  if (sameComputer) putPack(A, { custom: [card("u1")], intentRemoved: ["i9"], intentOverrides: { i9: { t: "edited on A" } } });
+  else {
+    putPack(A, { custom: [card("u1")], intentRemoved: ["i9"] });
+    putPack(B, { custom: [card("u1")], intentOverrides: { i9: { t: "edited on B" } } });
+  }
+  merge(all, A); merge(all, B); merge(all, A);
+  const removed = c => (packOf(c).intentRemoved || []).includes("i9");
+  const edited = c => { const o = packOf(c).intentOverrides; return !!(o && o.i9 && o.i9.t === "edited on B"); };
+  if (sameComputer) check(removed(A) && removed(B), "f9 intent control: an intent removed and edited on one computer stays removed on both: " + brief({ a: packOf(A), b: packOf(B) }));
+  else check(!removed(A) && !removed(B) && edited(A) && edited(B), "f9 intent: an intent deleted on one computer and edited on the other comes back with the edit on both: "
+    + brief({ a: packOf(A), b: packOf(B) }));
+}
+
 /* (f4) BRING BACK AFTER NEW WORK: Clear, then a new own card, then Bring back local changes. Today the held layer is put back whole
    over the pack, and the card made since is gone. local-memory.js's declarations run over a storage model, as tests/test.js runs them. */
 function extractDecl(src, marker) {
@@ -343,7 +361,7 @@ function f5(how) {
 }
 
 const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
-  ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9], ["f9 control", f9control]];
+  ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
@@ -354,6 +372,8 @@ const PLANTS = [
   ["f6", "sync", swap("    if (v === null && clash(item)) return;\n    patch[item] = v;", "    patch[item] = v;"), "a removal of the other computer's catalog put in place on the one that folds onto it"],
   ["f9", "sync", swap("typeof view[edit] !== \"string\") continue; /* plant:edit-brings-back */", "true) continue; /* plant:edit-brings-back */"), "the removal stands over an edit it never saw"],
   ["f9 control", "sync", swap("if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */", "if (!was || !by) continue; /* plant:edit-two-writers */"), "a card one computer holds removed and edited is brought back"],
+  ["f9 intent", "sync", swap("#(removed|intentRemoved)\\[\\](.+)$/.exec(item); /* plant:intent-brings-back */", "#(removed)\\[\\](.+)$/.exec(item); /* plant:intent-brings-back */"), "an intent's removal stands over an edit it never saw"],
+  ["f9 intent-control", "sync", swap("if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */", "if (!was || !by) continue; /* plant:edit-two-writers */"), "an intent one computer holds removed and edited is brought back"],
   ["f8", "sync", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
   ["f8", "main", swap("  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }", "  if (false) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }"), "no save time recorded"],
   ["f8", "main", swap("    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */\n", ""), "the save times not read back from desk.json at a start"],

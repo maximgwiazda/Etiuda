@@ -355,12 +355,13 @@ function mergeOnce(o) {
       copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
     }
   }
-  /* A built-in card removed on one computer and edited on another: the edit brings the card back, by this computer's own change over the
-     removal. A removal made over an edit removes the edit with it (favourites.js removeCard), so the two standing, written by two
-     computers, means neither saw the other's change. */
+  /* A built-in card or intent removed on one computer and edited on another: the edit brings it back, by this computer's own change over
+     the removal. A removal made over an edit removes the edit with it (favourites.js removeCard, removeIntent), so the two standing,
+     written by two computers, means neither saw the other's change. */
   const view = Object.assign({}, local, patch);
   for (const item of Object.keys(view)) {
-    const m = /^k:([^#]+)#removed\[\](.+)$/.exec(item), edit = m ? "k:" + m[1] + "#overrides/" + m[2] : "";
+    const m = /^k:([^#]+)#(removed|intentRemoved)\[\](.+)$/.exec(item); /* plant:intent-brings-back */
+    const edit = m ? "k:" + m[1] + "#" + (m[2] === "removed" ? "overrides" : "intentOverrides") + "/" + m[3] : "";
     if (!m || typeof view[item] !== "string" || typeof view[edit] !== "string") continue; /* plant:edit-brings-back */
     const was = ledger[item], by = ledger[edit];
     if (!was || !by || was.by === by.by) continue; /* plant:edit-two-writers */
