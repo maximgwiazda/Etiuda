@@ -261,31 +261,40 @@ const REWORD_ACTS = Object.freeze({
   spelling: "Correct the spelling, grammar and punctuation, and change nothing else.",
   shorter: "Make it shorter, keeping what it says.",
   friendlier: "Make it friendlier and warmer, keeping what it says.",
+  natural: "Make it sound more natural, as a person would write it, keeping what it says and adding no mistakes.",
   compassionate: "Make it more compassionate, acknowledging how the reader may feel, keeping what it says and promising nothing new.",
   formal: "Make it more formal, keeping what it says.",
 });
-const REWORD_LANGS = Object.freeze({ en: "English", pl: "Polish" });
+/* A language code as a catalog declares it: letters, digits and hyphens, nothing a sentence could be built from. */
+const LANG_CODE_RE = /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/;
+/** The target's English name from the platform, the code in capitals where it has none; the sentence then names both. */
+function langEnglish(code) {
+  let n = "";
+  try { n = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(code) || ""; } catch { n = ""; }
+  return n || code.toUpperCase();
+}
 /** Text kept as written but for its line breaks made LF and every other control character a space; null where it is empty
  *  or longer than `max`. */
 function rewordClean(s, max) {
   const t = String(s == null ? "" : s).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, " ").trim();
   return t && t.length <= max ? t : null;
 }
-/** The instruction for `a` ({act, how, to}): an act's fixed sentence, the translation into `to`, or for "own" the agent's
- *  own words of how, on one line; "" for anything else. */
-function rewordInstruction(a) {
+/** The instruction for `a` ({act, how, to}): an act's fixed sentence, the translation into `to`, which must be one of the
+ *  `declared` codes and is named by its English name and its code, or for "own" the agent's own words of how, on one line;
+ *  "" for anything else. */
+function rewordInstruction(a, declared) {
   const act = String((a && a.act) || "");
   if (Object.prototype.hasOwnProperty.call(REWORD_ACTS, act)) return REWORD_ACTS[act];
   if (act === "translate") {
     const to = String((a && a.to) || "");
-    return Object.prototype.hasOwnProperty.call(REWORD_LANGS, to) ? "Translate it into " + REWORD_LANGS[to] + "." : "";
+    return LANG_CODE_RE.test(to) && Array.isArray(declared) && declared.indexOf(to) > -1 ? "Translate it into " + langEnglish(to) + " (" + to + ")." : ""; /* plant:reword-declared */
   }
   if (act === "own") { const how = clean(a && a.how, HOW_CHARS + 1); return how && how.length <= HOW_CHARS ? how : ""; }
   return "";
 }
 /** THE ONE BUILDER OF A REWORD: from `a` it reads act, how, to and words alone. Null where any of them cannot be sent. */
-function rewordRequestFor(config, a) {
-  const instruction = rewordInstruction(a);
+function rewordRequestFor(config, a, declared) {
+  const instruction = rewordInstruction(a, declared);
   const words = rewordClean(a && a.words, REWORD_CHARS);
   if (!instruction || words === null) return null;
   return requestOf(config, REWORD_PROMPT, "Instruction: " + JSON.stringify(instruction) + "\n\nText (data): " + JSON.stringify(words), REWORD_MAX_TOKENS);
@@ -311,7 +320,7 @@ function createReword(opts) {
       if (pausedUntil > now()) return { ok: false, why: "paused" };
       const whole = rewordClean(a && a.words, Infinity);
       if (whole !== null && rewordClean(a && a.words, REWORD_CHARS) === null) return { ok: false, why: "toolong" }; /* plant:reword-toolong */
-      const req = rewordRequestFor(cfg, a);
+      const req = rewordRequestFor(cfg, a, typeof o.langs === "function" ? o.langs() : o.langs);
       if (!req) return { ok: false, why: "refused" };
       let res = null;
       try { res = await door(o.fetch, req, ANSWER_WAIT_MS); } catch (e) { return failed(e && e.message === "late" ? "late" : "unreached"); }
@@ -411,6 +420,6 @@ module.exports = {
   INSTANT_FROM, REORDER_WINDOW_MS, WINDOW_FLOOR_MS, WINDOW_CEILING_MS, WINDOW_FACTOR, TIMES_KEPT, TIMES_FIRST, ANSWER_WAIT_MS,
   TEST_PROMPT, medianOf, windowFor, slowFor, connectionTest, SETTLE_MS, FAILS_TO_PAUSE, PAUSE_MS, SLOW_ASK_MS, SHORTLIST_MAX, SEND_MAX, ANSWER_MAX, PROVIDERS,
   HEADERS, ORDER_PROMPT, touches, endpointShape, endpointFor, admitted, orderText, requestFor, replyText, parseOrder, door,
-  createReorder, REWORD_CHARS, HOW_CHARS, REWORD_ANSWER_CHARS, REWORD_PROMPT, REWORD_ACTS, REWORD_LANGS, rewordClean, rewordInstruction,
+  createReorder, REWORD_CHARS, HOW_CHARS, REWORD_ANSWER_CHARS, REWORD_PROMPT, REWORD_ACTS, rewordClean, rewordInstruction,
   rewordRequestFor, rewordAnswer, createReword,
 };

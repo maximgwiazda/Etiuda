@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 28;
+const EXPECTED = 31;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -67,9 +67,9 @@ const WORDS = {
     refused: "The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them.",
     paused: "The service at " + HOST + " failed three times in a row, so Etiuda waits before asking it again; nothing was sent. " + TAIL.en,
     toolong: "These words are over 4000 characters, more than can be sent, so nothing was sent. " + TAIL.en,
-    switch: "Rewording is turned off on this computer, so nothing was sent. " + TAIL.en,
+    switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. " + TAIL.en,
     model: "The organisation's model is no longer set, so nothing was sent. " + TAIL.en,
-    unavail: "Rewording is not available just now, so nothing was sent. " + TAIL.en,
+    unavail: "Paraphrasing and translation are not available just now, so nothing was sent. " + TAIL.en,
     empty: "The result came back empty, so it is not shown. The card is as it was; another try may do better.",
     nowords: "One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better." },
   pl: { wait: "Oczekiwanie na usługę pod adresem " + HOST + "…", late: "Usługa pod adresem " + HOST + " nie odpowiedziała na czas. " + TAIL.pl,
@@ -78,9 +78,9 @@ const WORDS = {
     refused: "W wyniku zabrakło nazwy, którą karta wypełnia, albo jednego z jej kroków, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może je zachować.",
     paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
     toolong: "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. " + TAIL.pl,
-    switch: "Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. " + TAIL.pl,
+    switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. " + TAIL.pl,
     model: "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. " + TAIL.pl,
-    unavail: "Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. " + TAIL.pl,
+    unavail: "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. " + TAIL.pl,
     empty: "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
     nowords: "Jeden z wariantów karty wrócił bez treści, więc wynik nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać." } };
 const NAME = "Wiktoria Planted";
@@ -110,7 +110,7 @@ async function desk(o) {
   page.close = async () => { await shut(); await ctx.close(); };
   page.__console = [];
   page.on("console", m => page.__console.push(m.text()));
-  await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
+  await page.setViewport({ width: 1280, height: 1000, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument((opts) => {
     try {
       for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eAgent", "Bench Agent"], ["eNameAsked", "1"],
@@ -251,8 +251,8 @@ try {
     }, cardSel(PLAIN));
     await shotCard(p, PLAIN, "c1-menu-light", true);
     const before = await sent(p);
-    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Reword this card" && menu.acts.join() === "Shorter,Friendlier,More compassionate,More formal"
-      && menu.field === "Or say how, then press Enter" && menu.line === "Sends this card's words to " + HOST + ". The card itself changes only if you approve the result."
+    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Paraphrase this card" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
+      && menu.field === "Or say how, then Enter" && menu.line === "Sends this card's words to " + HOST + ". The card itself changes only if you approve the result."
       && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
       "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying where the words go; opening it sends nothing", { menu, before });
 
@@ -325,7 +325,7 @@ try {
     /* A click on a block washes it green for a moment (pops.js), a fixed overlay left where the block was; the stand-in waits it out,
        so the Approve below is not shot with that wash still fading over the card's old place. */
     const washLeft = await p.evaluate(async () => { const t0 = performance.now(); while (document.querySelector(".e-copy-wash") && performance.now() - t0 < 3000) await new Promise(r => setTimeout(r, 20)); return Math.round(performance.now() - t0); });
-    check(f.on && f.chip === "Reworded: Shorter" && f.unsaved === "Not saved." && f.tip === "Shown until Etiuda is next opened, unless you approve it." && f.dashed
+    check(f.on && f.chip === "Paraphrased: Shorter" && f.unsaved === "Not saved." && f.tip === "Shown until Etiuda is next opened, unless you approve it." && f.dashed
       && f.text.indexOf(MARK) > -1 && f.text.indexOf(NAME.split(" ")[0]) > -1 && f.text.indexOf("{NAME_VOCATIVE}") < 0 && f.buttons.join() === "Approve,Revert"
       && f.right !== null && f.right <= 4 && f.below && f.leftHalf && menuGone && clip.length === 1 && clip[0].indexOf(MARK) > -1 && clip[0].indexOf(NAME.split(" ")[0]) > -1,
       "cr4 the reworded card: the chip and \"Not saved.\", its slabs dashed, the words filled, Approve and Revert at its lower right; a click copies what is on screen", { f, clip, menuGone });
@@ -334,7 +334,7 @@ try {
     await p.evaluate(() => window.render());
     await sleep(120);
     const kept4 = await cardFace(p, PLAIN);
-    check(kept4.on && kept4.dashed && kept4.chip === "Reworded: Shorter" && kept4.buttons.join() === "Approve,Revert",
+    check(kept4.on && kept4.dashed && kept4.chip === "Paraphrased: Shorter" && kept4.buttons.join() === "Approve,Revert",
       "cr4b a render that keeps the card's node and patches its class leaves the rewording standing, dashed, with its chip and answers", kept4);
 
     /* cr5 */
@@ -446,7 +446,7 @@ try {
     await sleep(150);
     const own = (await sent(p)).pop();
     const ownFace = await cardFace(p, PLAIN2);
-    check(own && own.act === "own" && own.how === "in one sentence" && ownFace.on && ownFace.chip === "Reworded as described" && ownFace.us === "none",
+    check(own && own.act === "own" && own.how === "in one sentence" && ownFace.on && ownFace.chip === "Paraphrased as described" && ownFace.us === "none",
       "cr9 the field takes the person's own words of how and Enter sends them; the chip says so; Approve and Revert are interface", { own, chip: ownFace.chip, us: ownFace.us });
     await p.close();
   }
@@ -461,7 +461,7 @@ try {
     const rowsOf = q => q.evaluate(() => { const bs = [...document.querySelectorAll("#eReword button[data-rw-act]")], tops = {};
       bs.forEach(b => { const r = b.getBoundingClientRect(); (tops[Math.round(r.top)] = tops[Math.round(r.top)] || []).push(b); });
       const one = Math.min(...bs.map(b => b.getBoundingClientRect().height)), field = document.getElementById("eRewordHow").getBoundingClientRect(), box = document.getElementById("eReword").getBoundingClientRect();
-      return { rows: Object.values(tops).map(r => r.length), wrapped: bs.some(b => b.getBoundingClientRect().height > one + 2 || b.scrollWidth > b.clientWidth), inside: bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right; }),
+      return { rows: Object.values(tops).map(r => r.length), lastFull: (() => { const l = bs[bs.length - 1].getBoundingClientRect(), g = bs[0].parentElement.getBoundingClientRect(); return Math.abs(l.width - g.width) < 1; })(), wrapped: bs.some(b => b.getBoundingClientRect().height > one + 2 || b.scrollWidth > b.clientWidth), inside: bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right; }),
         fieldClipped: field.width <= 0 || (() => { const el = document.getElementById("eRewordHow"), cs = getComputedStyle(el), c = document.createElement("canvas").getContext("2d");
           c.font = cs.font; return c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })() }; });
     const enRows = await rowsOf(p);
@@ -476,9 +476,9 @@ try {
     const none = await desk({ host: "" });
     const off = await none.evaluate(() => ({ buttons: document.querySelectorAll('[data-act="reword"]').length, menu: !!document.getElementById("eReword"), calls: window.__calls.length }));
     await none.close();
-    check(acts.map(a => a.act).join() === "shorter,friendlier,compassionate,formal" && acts[2].text === "More compassionate"
+    check(acts.map(a => a.act).join() === "shorter,friendlier,natural,compassionate,formal" && acts[3].text === "More compassionate"
       && req.length === 1 && JSON.stringify(req[0]) === JSON.stringify({ act: "compassionate", words: body, how: "", to: "" })
-      && on.on && on.chip === "Reworded: More compassionate" && line === WORDS.en.switch && !refused.on
+      && on.on && on.chip === "Paraphrased: More compassionate" && line === WORDS.en.switch && !refused.on
       && off.buttons === 0 && !off.menu && off.calls === 0,
       "cr12 the card's menu offers More compassionate between Friendlier and More formal and sends the act compassionate with the card's own text; a refusal says nothing was sent and leaves the card; without the service named no button leads to it",
       { acts, req, chip: on.chip, line, refused: refused.on, off });
@@ -489,11 +489,29 @@ try {
     await press(pl, "compassionate", { ok: true, text: rewordOf(await raw(pl, PLAIN), "Delikatnie") });
     const plOn = await cardFace(pl, PLAIN);
     await pl.close();
-    const two = r => r.rows.join() === "2,2" && !r.wrapped && r.inside && !r.fieldClipped;
+    const two = r => r.rows.join() === "2,2,1" && r.lastFull && !r.wrapped && r.inside && !r.fieldClipped;
     check(two(enRows) && two(plRows),
-      "cr12c the four acts lie in two rows of two, never three and one, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
-    check(plActs[2] === "Bardziej empatycznie" && plOn.on && plOn.chip === "Przeredagowano: Bardziej empatycznie",
-      "cr12b in Polish the act reads Bardziej empatycznie, in the menu and in the chip, as the designer set it", { plActs, chip: plOn.chip });
+      "cr12c the five tones lie in two columns, the fifth across the full width rather than alone on half a row, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
+    check(plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.chip === "Sparafrazowano: Bardziej empatycznie",
+      "cr12b in Polish the tones read Bardziej naturalnie and Bardziej empatycznie, in the menu and in the chip (Sparafrazowano: ...), as the designer set them", { plActs, chip: plOn.chip });
+  }
+
+  /* cr13 the result lines and the opener's name, in both languages */
+  {
+    const seen = {};
+    for (const lang of ["en", "pl"]) {
+      const p = await desk(lang === "pl" ? { lang: "pl" } : {});
+      seen[lang] = await p.evaluate(() => {
+        const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return (d.querySelector(".rw-badge") || {}).textContent; };
+        const b = document.querySelector('#list .card .cacts [data-act="reword"]');
+        return [txt(rewordChipHtml({ act: "shorter" })), txt(rewordChipHtml({ act: "natural" })), txt(rewordChipHtml({ act: "own" })), txt(rewordChipHtml({ act: "spelling" })),
+          txt(rewordChipHtml({ act: "translate", to: "de" })), txt(rewordChipHtml({ act: "translate", to: "qx" })), b ? b.title : "", b ? b.getAttribute("aria-label") : ""];
+      });
+      await p.close();
+    }
+    check(seen.en.join("|") === "Paraphrased: Shorter|Paraphrased: More natural|Paraphrased as described|Spelling fixed|Translated: German|Translated: QX|Paraphrase|Paraphrase"
+      && seen.pl.join("|") === "Sparafrazowano: Krócej|Sparafrazowano: Bardziej naturalnie|Sparafrazowano według opisu|Poprawiono pisownię|Przetłumaczono: Niemiecki|Przetłumaczono: QX|Sparafrazuj|Sparafrazuj",
+      "cr13 the result lines read Paraphrased: {tone}, Paraphrased as described, Spelling fixed and Translated: {language} (the language named in the interface language, a nameless code in capitals), and the card's opener is named Paraphrase, in English and in Polish", seen);
   }
 
   /* cr11: in the dark theme the reworded slab wears one line, its own dashed border, the glass rim set aside; stills for the designer. */
@@ -528,7 +546,9 @@ try {
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
     ["words", "No result came back from {ADDRESS}. The card is as it was.", "No answer from {ADDRESS}. The card is as it was."],
-    ["compass", "[\"friendlier\", \"Friendlier\"], [\"compassionate\", \"More compassionate\"], ", "[\"friendlier\", \"Friendlier\"], "],
+    ["chipline", "t(\"Paraphrased: {ACT}\")", "t(\"Reworded: {ACT}\")"],
+    ["natural", "[\"natural\", \"More natural\"], ", ""],
+    ["compass", "[\"compassionate\", \"More compassionate\"], ", ""],
     ["held", ",.card:has([data-act=reword][aria-expanded=true])>.chead .cacts", ""],
   ];
   for (const [name, from, to] of plants) {
@@ -554,9 +574,13 @@ try {
       await p.mouse.move(4, 4);
       await sleep(500);
       said = await p.evaluate(sel => getComputedStyle(document.querySelector(sel + " > .chead .cacts")).opacity, cardSel(PLAIN)); red = said === "0";
-    } else if (name === "compass") {
+    } else if (name === "chipline") {
+      const b = await raw(p, PLAIN);
+      await openMenu(p, PLAIN); await press(p, "shorter", { ok: true, text: rewordOf(b) });
+      said = (await cardFace(p, PLAIN)).chip; red = said !== "Paraphrased: Shorter";
+    } else if (name === "compass" || name === "natural") {
       await openMenu(p, PLAIN);
-      said = await p.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent)); red = said.indexOf("More compassionate") < 0;
+      said = await p.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent)); red = said.indexOf(name === "natural" ? "More natural" : "More compassionate") < 0;
     } else if (name === "words") {
       await openMenu(p, PLAIN); await press(p, "shorter", { ok: false, why: "unreached" });
       said = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || ""); red = said !== WORDS.en.none;

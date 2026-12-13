@@ -4918,6 +4918,7 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 /* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
    stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
 .rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
 .rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
@@ -7864,6 +7865,7 @@ What is typed here stays in this browser.`;
     dismissStandingUndo: () => dismissStandingUndo,
     fileStamp: () => fileStamp,
     hugDottedGround: () => hugDottedGround,
+    langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
     offerUndo: () => offerUndo,
     systemUiLang: () => systemUiLang,
@@ -8538,21 +8540,22 @@ What is typed here stays in this browser.`;
     "Friendlier": "Przyjaźniej",
     "More compassionate": "Bardziej empatycznie",
     "More formal": "Bardziej oficjalnie",
-    "Into Polish": "Na polski",
-    "Into English": "Na angielski",
+    "More natural": "Bardziej naturalnie",
+    "Translate": "Przetłumacz",
     "A press sends only the words above to {ADDRESS}, your organisation's AI service.": "Kliknięcie wysyła tylko powyższe słowa do {ADDRESS}, usługi AI organizacji.",
     "You selected": "Zaznaczony tekst",
     "Sent to {ADDRESS}: only the words you selected. Read the result before you send it.": "Do {ADDRESS} trafiły tylko zaznaczone słowa. Wynik należy przeczytać przed wysłaniem.",
     "Enter puts it in place of your selection": "Enter wstawia go w miejsce zaznaczenia",
     "Back to the replies": "Wróć do odpowiedzi",
     "Waiting for the service at {ADDRESS}…": "Oczekiwanie na usługę pod adresem {ADDRESS}…",
-    "Reword": "Przeredaguj",
-    "Reword this card": "Przeredaguj tę kartę",
-    "Or say how, then press Enter": "Albo opis zmiany, potem Enter",
+    "Paraphrase": "Sparafrazuj",
+    "Paraphrase this card": "Sparafrazuj tę kartę",
     "Or say how, then Enter": "Albo opis zmiany, potem Enter",
     "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.": "Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
-    "Reworded: {ACT}": "Przeredagowano: {ACT}",
-    "Reworded as described": "Przeredagowano według opisu",
+    "Paraphrased: {ACT}": "Sparafrazowano: {ACT}",
+    "Paraphrased as described": "Sparafrazowano według opisu",
+    "Spelling fixed": "Poprawiono pisownię",
+    "Translated: {LANGUAGE}": "Przetłumaczono: {LANGUAGE}",
     "Not saved.": "Niezapisane.",
     "Shown until Etiuda is next opened, unless you approve it.": "Widoczne do ponownego uruchomienia Etiudy, chyba że zostanie zatwierdzone.",
     "Approve": "Zatwierdź",
@@ -8570,16 +8573,16 @@ What is typed here stays in this browser.`;
     "The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.": "Usługa pod adresem {ADDRESS} zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. Karta pozostała bez zmian.",
     "These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them.": "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
     "These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.": "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-    "Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them.": "Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-    "Rewording is turned off on this computer, so nothing was sent. The card is as it was.": "Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+    "Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them.": "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+    "Paraphrasing and translation are turned off on this computer, so nothing was sent. The card is as it was.": "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
     "The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them.": "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
     "The organisation's model is no longer set, so nothing was sent. The card is as it was.": "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-    "Rewording is not available just now, so nothing was sent. Your words are as you wrote them.": "Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-    "Rewording is not available just now, so nothing was sent. The card is as it was.": "Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+    "Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.": "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+    "Paraphrasing and translation are not available just now, so nothing was sent. The card is as it was.": "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
     "The result came back empty, so it is not shown. The card is as it was; another try may do better.": "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
     "One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.": "Jeden z wariantów karty wrócił bez treści, więc wynik nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-    "Rewording": "Przeredagowanie",
-    "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.": "Przyciski Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba przyciski są ukryte i nic nie jest wysyłane.",
+    "Paraphrasing and translation": "Parafrazowanie i tłumaczenie",
+    "Paraphrase on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.": "Przycisk Sparafrazuj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
     "Press": "Naciśnij",
     "{KEY} clears the search and the intents and shows every card.": "{KEY} czyści wyszukiwanie i intencje i pokazuje wszystkie karty.",
     "Etiuda is ready for its first replies.": "Etiuda czeka na pierwsze odpowiedzi.",
@@ -9555,7 +9558,7 @@ What is typed here stays in this browser.`;
     "The organisation's": "Model organizacji",
     "The built-in model works on this computer only.": "Wbudowany model działa wyłącznie na tym komputerze.",
     "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej.",
-    "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
+    "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to paraphrase, correct or translate, when pressed.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do sparafrazowania, poprawienia albo przetłumaczenia.",
     "Set by the organisation": "Ustawione przez organizację",
     "Whoever manages Etiuda for the organisation can change this.": "Zmienić to może osoba, która zarządza Etiudą w organizacji.",
     "Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}": "Zasady grupy ustawiają dla usługi AI wartość, której Etiuda nie może użyć, więc zostaje pominięta: {NAME}",
@@ -9592,9 +9595,9 @@ What is typed here stays in this browser.`;
     "The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.": "Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
     "The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.": "Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
     "The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.": "Model organizacji pod adresem {HOST} ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
-    "At your press, the words or the card you ask it to reword go there too.": "Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
-    "The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.": "Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach i Przeredagowaniu nic do niego nie trafia.",
-    "The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.": "Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do przeredagowania.",
+    "At your press, the words or the card you ask it to paraphrase, correct or translate go there too.": "Po kliknięciu trafia tam też tekst albo karta do sparafrazowania, poprawienia albo przetłumaczenia.",
+    "The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.": "Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
+    "The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to paraphrase, correct or translate are sent to it, at your press.": "Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do sparafrazowania, poprawienia albo przetłumaczenia.",
     "organisation's model not answering, built-in model ranking": "model organizacji nie odpowiada, kolejność ustala model wbudowany",
     "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
     "organisation's model not answering, word matches only": "model organizacji nie odpowiada, tylko dopasowanie słów",
@@ -10358,6 +10361,16 @@ What is typed here stays in this browser.`;
   function t(en) {
     const tab = UI_STRINGS[uiLang()];
     return tab && tab[en] != null ? tab[en] : en;
+  }
+  function langName(code, ui) {
+    const c = String(code == null ? "" : code), u = ui || uiLang();
+    let n = "";
+    try {
+      n = new Intl.DisplayNames([u], { type: "language", fallback: "none" }).of(c) || "";
+    } catch (e) {
+      n = "";
+    }
+    return n ? n.charAt(0).toLocaleUpperCase(u) + n.slice(1) : c.toUpperCase();
   }
   var UNDO_MS = 1e4;
   var UNDO_KEY = "Ctrl+Z";
@@ -27693,7 +27706,7 @@ What is typed here stays in this browser.`;
     rewordSwitchSet: () => rewordSwitchSet
   });
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
+  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["natural", "More natural"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
   var rwHostAt = 0;
   var rwHostWas = "";
   function rewordHostNow() {
@@ -27731,12 +27744,12 @@ What is typed here stays in this browser.`;
   }
   function rewordButtonHtml() {
     if (!rewordHostNow()) return "";
-    const w = t("Reword");
+    const w = t("Paraphrase");
     return '<button type="button" data-act="reword" title="' + esc(w) + '" aria-label="' + esc(w) + '" aria-haspopup="dialog" aria-expanded="false">' + ICON_REWORD + "</button>";
   }
   function rewordChipHtml(r) {
     const act = RW_ACTS.filter((a) => a[0] === r.act)[0];
-    const chip = act ? t("Reworded: {ACT}").split("{ACT}").join(t(act[1])) : t("Reworded as described");
+    const chip = act ? t("Paraphrased: {ACT}").split("{ACT}").join(t(act[1])) : r.act === "spelling" ? t("Spelling fixed") : r.act === "translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to)) : t("Paraphrased as described");
     return '<div class="rw-chip"><span class="rw-badge">' + esc(chip) + '</span><span class="rw-unsaved" title="' + esc(t("Shown until Etiuda is next opened, unless you approve it.")) + '">' + esc(t("Not saved.")) + "</span></div>";
   }
   function rewordAnswersHtml() {
@@ -27801,8 +27814,8 @@ What is typed here stays in this browser.`;
     el.id = "eReword";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-labelledby", "eRewordTitle");
-    const how = t("Or say how, then press Enter");
-    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Reword this card")) + '</h3><div class="tour-actions rw-bacts">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
+    const how = t("Or say how, then Enter");
+    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Paraphrase this card")) + '</h3><div class="tour-actions rw-bacts">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
     const line = el.querySelector(".rw-bline"), field = el.querySelector("#eRewordHow");
@@ -27851,7 +27864,7 @@ What is typed here stays in this browser.`;
     menu.el.querySelectorAll("button[data-rw-act]").forEach((b) => b.classList.toggle("tour-sel", b.getAttribute("data-rw-act") === act));
     say(t("Waiting for the service at {ADDRESS}…"));
     const why = (r) => r && r.why;
-    const fail = (r) => say(why(r) === "late" ? t("The service at {ADDRESS} did not answer in time. The card is as it was.") : why(r) === "busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.") : why(r) === "paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.") : why(r) === "toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.") : why(r) === "switch" ? t("Rewording is turned off on this computer, so nothing was sent. The card is as it was.") : why(r) === "model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.") : why(r) === "unavailable" || why(r) === "refused" || why(r) === "off" ? t("Rewording is not available just now, so nothing was sent. The card is as it was.") : t("No result came back from {ADDRESS}. The card is as it was."));
+    const fail = (r) => say(why(r) === "late" ? t("The service at {ADDRESS} did not answer in time. The card is as it was.") : why(r) === "busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.") : why(r) === "paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.") : why(r) === "toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.") : why(r) === "switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The card is as it was.") : why(r) === "model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.") : why(r) === "unavailable" || why(r) === "refused" || why(r) === "off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The card is as it was.") : t("No result came back from {ADDRESS}. The card is as it was."));
     Promise.resolve(h.reword({ act, words: from, how: act === "own" ? String(how || "") : "", to: "" })).then((r) => {
       if (mine !== rwAsk || rwMenu !== menu) return;
       menu.el.querySelectorAll("button.tour-sel").forEach((b) => b.classList.remove("tour-sel"));
@@ -30771,8 +30784,8 @@ What is typed here stays in this browser.`;
   function orgSaid(search, suggest) {
     const line = search && suggest ? t("The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.") : search ? t("The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.") : suggest ? t("The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.") : "";
     const rewords = rewordSent();
-    if (line) return rewords ? line + " " + t("At your press, the words or the card you ask it to reword go there too.") : line;
-    return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.") : t("The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.");
+    if (line) return rewords ? line + " " + t("At your press, the words or the card you ask it to paraphrase, correct or translate go there too.") : line;
+    return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to paraphrase, correct or translate are sent to it, at your press.") : t("The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.");
   }
   var orgOutcome = { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false };
   var orgPauseT = 0;
@@ -43354,8 +43367,8 @@ What is typed here stays in this browser.`;
       row(
         "aireword",
         "ai",
-        t("Rewording"),
-        t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
+        t("Paraphrasing and translation"),
+        t("Paraphrase on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
         onoff("aireword", rw.on)
       )
     ] : []) }]);
@@ -43368,7 +43381,7 @@ What is typed here stays in this browser.`;
     );
   }
   function orgModelSentLine(st) {
-    return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
+    return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to paraphrase, correct or translate, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
   }
   function suggestNoteText(st) {
     return orgRanks(st) && eAiOn() ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host || "")) : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
@@ -47116,13 +47129,14 @@ What is typed here stays in this browser.`;
       /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
       rwHead: t("Your own words?"),
       rwSpelling: t("Fix spelling"),
+      rwParaphrase: t("Paraphrase"),
+      rwTranslate: t("Translate"),
       rwShorter: t("Shorter"),
       rwFriendlier: t("Friendlier"),
+      rwNatural: t("More natural"),
       rwCompassionate: t("More compassionate"),
       rwHow: t("Or say how, then Enter"),
       rwFormal: t("More formal"),
-      rwIntoPl: t("Into Polish"),
-      rwIntoEn: t("Into English"),
       rwLangs: CONTENT_LANGS.slice(),
       rwBefore: t("A press sends only the words above to {ADDRESS}, your organisation's AI service."),
       rwYou: t("You selected"),
@@ -47137,9 +47151,9 @@ What is typed here stays in this browser.`;
          switch off at the press, the organisation's model gone, and a press the desk cannot say more of. */
       rwPaused: t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. Your words are as you wrote them."),
       rwTooLong: t("These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them."),
-      rwSwitch: t("Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them."),
+      rwSwitch: t("Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them."),
       rwModel: t("The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them."),
-      rwUnavail: t("Rewording is not available just now, so nothing was sent. Your words are as you wrote them.")
+      rwUnavail: t("Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.")
     };
   }
   function pickBlocks(m, other) {

@@ -40,9 +40,9 @@ function orgSaid(search, suggest){
     : suggest ? t("The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.")
     : "";
   const rewords=rewordSent();
-  if(line) return rewords ? line+" "+t("At your press, the words or the card you ask it to reword go there too.") : line;
-  return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.")
-    : t("The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.");
+  if(line) return rewords ? line+" "+t("At your press, the words or the card you ask it to paraphrase, correct or translate go there too.") : line;
+  return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to paraphrase, correct or translate are sent to it, at your press.")
+    : t("The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.");
 }
 /* The last re-order's outcome as the shell sent it on etiuda:ai-ranking. `slow` is the shell's: the median of the service's
    last answer times over the 4 seconds the mark's words name (shell/desk-ai.cjs WINDOW_CEILING_MS). */

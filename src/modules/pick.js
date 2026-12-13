@@ -232,8 +232,8 @@ function pickWords(){
           selected:t("The words you selected. Type to change them."),
           suggestKeys:t("Alt+1 to Alt+5 show an intent's replies"), keyNumbers:t("{KEY}: numbers"),
           /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
-          rwHead:t("Your own words?"), rwSpelling:t("Fix spelling"), rwShorter:t("Shorter"), rwFriendlier:t("Friendlier"),
-          rwCompassionate:t("More compassionate"), rwHow:t("Or say how, then Enter"), rwFormal:t("More formal"), rwIntoPl:t("Into Polish"), rwIntoEn:t("Into English"), rwLangs:CONTENT_LANGS.slice(),
+          rwHead:t("Your own words?"), rwSpelling:t("Fix spelling"), rwParaphrase:t("Paraphrase"), rwTranslate:t("Translate"), rwShorter:t("Shorter"), rwFriendlier:t("Friendlier"),
+          rwNatural:t("More natural"), rwCompassionate:t("More compassionate"), rwHow:t("Or say how, then Enter"), rwFormal:t("More formal"), rwLangs:CONTENT_LANGS.slice(),
           rwBefore:t("A press sends only the words above to {ADDRESS}, your organisation's AI service."), rwYou:t("You selected"),
           rwAfter:t("Sent to {ADDRESS}: only the words you selected. Read the result before you send it."),
           rwEnter:t("Enter puts it in place of your selection"), rwBack:t("Back to the replies"),
@@ -245,9 +245,9 @@ function pickWords(){
              switch off at the press, the organisation's model gone, and a press the desk cannot say more of. */
           rwPaused:t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. Your words are as you wrote them."),
           rwTooLong:t("These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them."),
-          rwSwitch:t("Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them."),
+          rwSwitch:t("Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them."),
           rwModel:t("The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them."),
-          rwUnavail:t("Rewording is not available just now, so nothing was sent. Your words are as you wrote them.")};
+          rwUnavail:t("Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.")};
 }
 /* THE TEXT THE DESK'S OWN COPY WOULD MAKE, counted as the desk counts a copy: the fill of the block
    in the card's language, for the chat tab in front. The shell writes it to the clipboard. A reply

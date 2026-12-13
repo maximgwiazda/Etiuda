@@ -525,13 +525,13 @@ try {
        both switches off. */
     const TRUE_WHEN_DRAWN = ["The built-in model works on this computer only.", "The built-in model is not available on this computer.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
       "{HOST} usually takes more than 4 seconds to answer", "Until the service, its address, the model and the key are filled in",
-      "The organisation's model at {HOST} is set, and with both switches and Rewording off"];
+      "The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off"];
     /* True while the organisation's model ranks too, so they may be drawn then: the suggestion switch's off line (off, nothing
        goes to either model for suggestions), and the connection test's hover (the test sends its fixed prompt alone). */
     /* The person's own switch for rewording says only that, turned off, nothing is sent by Reword or Your own words?; it is drawn only
        where the organisation's model is in force (db9). */
     const TRUE_WITH_ORG = ["Not sent. No model is named for the AI service.", "Asks the model for a one-word answer.",
-      "Reword on cards and Your own words? in Quick replies send the card's words"];
+      "Paraphrase on cards and Your own words? in Quick replies send the card's words"];
     const found = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n")
       .map(l => /^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?\s*$/.exec(l)).filter(Boolean)
       .map(m => ({ en: JSON.parse("\"" + m[1] + "\""), pl: JSON.parse("\"" + m[2] + "\"") }))
@@ -748,7 +748,7 @@ try {
     if (!/ranks the search\. The search text is sent there, with up to 12 short pieces of the cards being ranked\./.test(searchOnly)) problems.push("suggestions off: " + JSON.stringify(searchOnly));
     await flip("aisearch", "off"); await sleep(100);
     const neither = await lede();
-    if (!/with both switches and Rewording off, nothing is sent to it/.test(neither)) problems.push("both off: " + JSON.stringify(neither));
+    if (!/with both switches and Paraphrasing and translation off, nothing is sent to it/.test(neither)) problems.push("both off: " + JSON.stringify(neither));
     await closeTab(); await page.evaluate(() => openSettings("all")); await sleep(150);
     const allBefore = await state(), offNote = await note();
     await flip("aisuggest", "on"); await sleep(100);
@@ -805,21 +805,21 @@ try {
         both: "The organisation's model at api.openai.com ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.",
         search: "The organisation's model at api.openai.com ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.",
         suggest: "The organisation's model at api.openai.com ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.",
-        R: "At your press, the words or the card you ask it to reword go there too.",
-        noneOff: "The organisation's model at api.openai.com is set, and with both switches and Rewording off, nothing is sent to it.",
-        noneOn: "The organisation's model at api.openai.com is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.",
+        R: "At your press, the words or the card you ask it to paraphrase, correct or translate go there too.",
+        noneOff: "The organisation's model at api.openai.com is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.",
+        noneOn: "The organisation's model at api.openai.com is set. With both switches off, only the words or the card you ask it to paraphrase, correct or translate are sent to it, at your press.",
         rowOff: "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to api.openai.com, and nowhere else.",
-        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to api.openai.com and nowhere else. So are the words or card to reword, when pressed.",
+        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to api.openai.com and nowhere else. So are the words or card to paraphrase, correct or translate, when pressed.",
       },
       pl: {
         both: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
         search: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
         suggest: "Model organizacji pod adresem api.openai.com ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
-        R: "Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
-        noneOff: "Model organizacji pod adresem api.openai.com jest ustawiony, a przy wyłączonych obu przełącznikach i Przeredagowaniu nic do niego nie trafia.",
-        noneOn: "Model organizacji pod adresem api.openai.com jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do przeredagowania.",
+        R: "Po kliknięciu trafia tam też tekst albo karta do sparafrazowania, poprawienia albo przetłumaczenia.",
+        noneOff: "Model organizacji pod adresem api.openai.com jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
+        noneOn: "Model organizacji pod adresem api.openai.com jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do sparafrazowania, poprawienia albo przetłumaczenia.",
         rowOff: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej.",
-        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
+        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do sparafrazowania, poprawienia albo przetłumaczenia.",
       },
     };
     /* The shell's state as each case has it: rewordOn true or false with an address, true with no address (no organisation's model to send to),
@@ -953,9 +953,9 @@ try {
   /* db9: THE PERSON'S OWN SWITCH FOR REWORDING, a row in the AI section where the organisation's model is set and nowhere else, in the
      copywriter's words (section 4 of her file) in both languages, no quotation marks in them, off hiding Reword on every card and
      telling the shell, and the ordering's two switches left as they were. */
-  const RW_LABEL = { en: "Rewording", pl: "Przeredagowanie" };
-  const RW_HINT = { en: "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.",
-    pl: "Przyciski Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba przyciski są ukryte i nic nie jest wysyłane." };
+  const RW_LABEL = { en: "Paraphrasing and translation", pl: "Parafrazowanie i tłumaczenie" };
+  const RW_HINT = { en: "Paraphrase on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.",
+    pl: "Przycisk Sparafrazuj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane." };
   const wireRw = (pg, at) => pg.evaluate(a => {
     window.__rw = { at: a, on: true, calls: [] };
     window.E_HOST.aiState = () => ({ model: true, org: !!window.__rw.at, reword: window.__rw.on ? window.__rw.at : "", rewordAt: window.__rw.at, rewordOn: window.__rw.on });
@@ -1034,7 +1034,7 @@ try {
      The stand-in's aiState flips between two reads (wireRw's reads the switch afresh), the person turns Rewording off and on in Settings, and
      this check never calls syncOrgMark itself and never reloads: the mark's tip and the AI section's lede carry the Rewording sentence only
      while the switch is on. */
-  const REWORD_SAID = "At your press, the words or the card you ask it to reword go there too.";
+  const REWORD_SAID = "At your press, the words or the card you ask it to paraphrase, correct or translate go there too.";
   const rwMarkFollows = async (pg) => {
     const problems = [], ledeProblems = [];
     await pg.evaluate(() => { localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {} localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); });
@@ -1061,7 +1061,7 @@ try {
     await pg.evaluate(() => { try { closeScreenTab("settings"); } catch (e) {} });
     await pg.evaluate(() => openSettings("all")); await sleep(150);
     const rowSaid = () => pg.evaluate(() => (document.querySelector('[data-row="orgmodel"] .set-label small') || {}).textContent || "");
-    const ROW_SAID = "So are the words or card to reword, when pressed.";
+    const ROW_SAID = "So are the words or card to paraphrase, correct or translate, when pressed.";
     if ((await rowSaid()).indexOf(ROW_SAID) < 0) ledeProblems.push("model row on at the start");
     await press("off");
     if ((await rowSaid()).indexOf(ROW_SAID) >= 0) ledeProblems.push("off: the model row's line still says it");

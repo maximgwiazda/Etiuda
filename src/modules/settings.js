@@ -754,8 +754,8 @@ function aiGroups(){
   ].concat(rw.at ? [
     /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
        elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
-    row("aireword","ai",t("Rewording"),
-      t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
+    row("aireword","ai",t("Paraphrasing and translation"),
+      t("Paraphrase on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
       onoff("aireword", rw.on))
   ] : [])}]);
 }
@@ -766,7 +766,7 @@ function aiSearchOnLine(st){
 /* THE MODEL THAT RANKS SEARCH AND SUGGESTIONS, where the host can say: built-in, or the organisation's own service, whose
    fields open under the row. What machine policy set is shown as set and takes no change. The key is never drawn back. */
 function orgModelSentLine(st){
-  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
+  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to paraphrase, correct or translate, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
 }
 /* What becomes of the text selected for Quick replies, said beside the model it may go to, where the host holds the hotkey:
    while the organisation's model ranks the suggestions, it goes to that model at {HOST}. */

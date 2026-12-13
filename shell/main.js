@@ -14019,7 +14019,7 @@ const {
   deskAiFetch, deskAiSendConfig, deskReword, EMBED_BUDGET_MS, EMBED_WARM_DELAY_MS, embedSuggest, holdHotkey, HOTKEY_DEFAULT, HOTKEY_KEY,
   hotkeyRefusal, orgSuggestRows, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
   PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
-  readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
+  readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
   warmSuggestSoon
 } = require(path.join(__dirname, "picker-host.cjs"))({
   app, askDesk, crypto, deskAi, deskAiConfig: (...a) => deskAiConfig(...a), deskFetch, embedLib, fromEngine, fromPicker, fs, globalShortcut,
@@ -14404,6 +14404,7 @@ function pickWithClip(press, which, text, selected, editable) {
     /* The foot is offered, and named with the host it sends to, only while a configuration is in force; absent otherwise. */
     const rewordCfg = rewordWanted() ? deskAiConfig() : null; /* plant:reword-switch-offer */
     pickRewordOn = !!rewordCfg; pickSelectedNow = shown; pickReworded = ""; pickRewordN++;
+    rewordDeclare(open.words && open.words.rwLangs);
     if (rewordCfg) open.reword = { host: rewordHost(rewordCfg) }; /* plant:reword-offer */
     clip = "";
     const aiOn = open.ai !== false;
