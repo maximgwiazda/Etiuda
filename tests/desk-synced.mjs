@@ -22,10 +22,11 @@
  *        same deletion made here, its control)
  *   ds15 an edit made on another computer to a card this desk's edition lacks, with the card it was made against: shown at once as an
  *        own card, as the next start shows it
+ *   ds16 a layer taken from another computer for a catalog never opened here: the export of own work carries it and Clear local
+ *        changes takes it (ds16c, the layer once listed as opening its catalog lists it, its control)
  * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the sign-in press before the writes owed (ds11 red); the screen in front not drawn
- * again (ds6 red); the selection not found again by id (ds14 red); the edit to
- * a card this edition lacks not kept as an own card (ds15 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's
- * sha unchanged.
+ * again (ds6 red); the selection not found again by id (ds14 red); the edit to a card this edition lacks not kept as an own card
+ * (ds15 red); a layer taken not noted (ds16 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's sha unchanged.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -50,7 +51,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 27;
+const EXPECTED = 30;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
 /* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
@@ -180,6 +181,29 @@ async function departedShown(name = "etiuda.html") {
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))));
     const afterStart = await shown();
     return live && afterStart ? "" : JSON.stringify({ shownAtOnce: live, shownAfterAStart: afterStart });
+  } finally { await page.close(); }
+}
+
+/* ds16: the other computer's layer for a catalog this desk never opened arrives; then the export of own work, and Clear local changes.
+   The control (listed): the same layer once listed, as opening its catalog lists it. "" where both reach it. */
+async function unopenedReached(listed, name = "etiuda.html") {
+  const page = await boot(name);
+  try {
+    const ns = await page.evaluate(() => window.eNsFor("a-catalog-never-opened-here"));
+    const text = JSON.stringify({ overrides: { c9: { t: "An edit made elsewhere" } }, custom: [{ id: "u:elsewhere", t: "An own card made elsewhere", cat: "info" }] });
+    await arrive(page, { [ns + "Pack"]: text });
+    if (listed) await page.evaluate(ns => { window.lsSet("eLayers", JSON.stringify(window.eLayers().concat([ns]))); }, ns);
+    const r = await page.evaluate(ns => {
+      const listed = window.eLayers().indexOf(ns) >= 0;
+      let exported = null;
+      try { exported = window.ownWorkFiles().some(f => JSON.stringify(f).indexOf("An own card made elsewhere") >= 0); } catch (e) { exported = "threw " + e.message; }
+      window.clearLocalMemory();
+      let p = null;
+      try { p = JSON.parse(window.lsGet(ns + "Pack") || "null"); } catch (e) {}
+      const cleared = !p || (!(p.overrides && Object.keys(p.overrides).length) && !(Array.isArray(p.custom) && p.custom.length));
+      return { listed, exported, cleared };
+    }, ns);
+    return r.exported === true && r.cleared === true ? "" : JSON.stringify(r);
   } finally { await page.close(); }
 }
 
@@ -413,6 +437,11 @@ async function main() {
   const ds15 = await departedShown();
   check(!ds15, "ds15 an edit from another computer to a card this edition lacks, with its base: shown at once as an own card, as the next start shows it", ds15 || undefined);
 
+  const ds16 = await unopenedReached(false);
+  check(!ds16, "ds16 a layer taken for a catalog never opened here: the export of own work carries it and Clear local changes takes it", ds16 || undefined);
+  const ds16c = await unopenedReached(true);
+  check(!ds16c, "ds16c the control: that layer listed as opening its catalog lists it is exported and cleared", ds16c || undefined);
+
   const ds6 = await screenDrawn("etiuda.html");
   check(!ds6, "ds6 Settings in front is drawn again with what arrived, not while its name field holds typing, and once the field lets go", ds6 || undefined);
 
@@ -510,6 +539,8 @@ async function main() {
     "p ds14 the selection not found again by id when another computer's pack arrives turns ds14 red");
   await pagePlant("rescue", "const kept = rescueEdits(alive, (id, l) => l, {});", "const kept = 0;", departedShown, r => !!r,
     "p ds15 the edit to a card this edition lacks not kept when another computer's pack arrives turns ds15 red");
+  await pagePlant("noted", "if (m && LAYER_KEYS.indexOf(m[2]) > -1) noteLayer(m[1]);", "void m;", name => unopenedReached(false, name), r => !!r,
+    "p ds16 a layer taken from another computer not noted turns ds16 red");
   await pagePlant("screen", 'if (screenOn === "settings") repaintScreen();', 'if (screenOn === "settings") void 0;', screenDrawn, r => !!r,
     "p ds6 the screen in front not drawn again turns ds6 red");
   {

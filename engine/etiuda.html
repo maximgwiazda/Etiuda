@@ -7555,6 +7555,10 @@ What is typed here stays in this browser.`;
       taken.push(k);
     });
     if (told) eDeskSeen = n;
+    taken.forEach((k) => {
+      const m = /^(e[0-9a-z]+~)(.+)$/.exec(k);
+      if (m && LAYER_KEYS.indexOf(m[2]) > -1) noteLayer(m[1]);
+    });
     return taken;
   }
   var eUnsaved = null;

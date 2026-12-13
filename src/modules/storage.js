@@ -171,6 +171,8 @@ function eDeskTake(text,n){
     taken.push(k);
   });
   if(told) eDeskSeen=n;
+  /* A layer another computer sent for a catalog never opened here is this desk's too: noted, so a Clear and the export of own work reach it. */
+  taken.forEach(k=>{ const m=/^(e[0-9a-z]+~)(.+)$/.exec(k); if(m && LAYER_KEYS.indexOf(m[2])>-1) noteLayer(m[1]); }); /* plant:taken-layer-noted */
   return taken;
 }
 /* WHETHER WHAT THE PERSON DID IS ON THE DISK. A desk sending its whole map settles every earlier
