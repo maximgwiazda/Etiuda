@@ -144,7 +144,7 @@ function intentFirst(lg,X){
 const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
       FILL_STRIP=/[\u0001\u0002\u0003\u0004]/g;
 /* Only a preposition written directly before the instrumental agrees with it. */
-const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
+const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL([:}]))/gu;
 function scenarioPreposition(prep,words){
   const form=zForm(words);
   if(form.length===prep.length) return prep;
@@ -259,6 +259,9 @@ function fill(s,m,mark,inL,X){
     : (v=>String(v==null?"":v));
   let VF=null;
   const facts=()=>VF||(VF=varFacts(m,L,X));
+  /* The inline form writes the card's own words, so its z or ze agrees with the first picked scenario. */
+  const first=L==="pl" && s.includes("{SCENARIO_INSTRUMENTAL:") ? intentFirst(L,X) : "";
+  if(first) s=s.replace(SCENARIO_PREPOSITION, (all,prep,sp,form)=>form===":" ? scenarioPreposition(prep,first)+sp : all); /* plant:fc-z-inline */
   s=fillVariables(s,m,L,M,facts,X);
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
   s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));

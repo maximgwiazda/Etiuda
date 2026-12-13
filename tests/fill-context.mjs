@@ -13,6 +13,7 @@
  *                  the gender glyph, the catalog's own order of languages and the toggle's, a rule on the weekday, the three names
  *                  and the {PAX} an older edition carries
  *   fc23 to fc24   the name declined by the context's gender, and a Polish name typed plain written with its letters
+ *   fc25 to fc27   each scenario form borrowing its sibling, the fallback by language, and z or ze before the inline form
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -114,7 +115,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 53;
+const EXPECTED = 55;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -191,6 +192,11 @@ eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl
   (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
   ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|Mail", 2],
   "language fallback, mixed picks, typed text and the two marked empty forms");
+const inline = "z {SCENARIO_INSTRUMENTAL:a|b|c}";
+eq("fc27", [say(inline, "pl", { intents: [change] }), say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents: [change, mail] }),
+  say("Ze {SCENARIO_INSTRUMENTAL:a|b|c}", "pl", { intents: [mail, change] }), say(inline, "pl", { intentText: change.clause.pl }), say(inline, "pl"), say(inline, "en", { intents: [change] })],
+  ["ze a", "z a", "ze b", "Z b", "ze a", "z c", "z a"],
+  "z or ze before the inline instrumental agrees with the first picked scenario, in Polish alone");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -318,6 +324,7 @@ const PLANTS = [
   ["fc-instrumental-sibling", "fc25", "src/modules/intent-text.js", "  if(field===\"clause\") return \"\";"],
   ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return read(\"clause\",l);"],
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
+  ["fc-z-inline", "fc27", "src/modules/intent-text.js", "  if(first) s=s;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],
