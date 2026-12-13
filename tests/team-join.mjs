@@ -4582,11 +4582,28 @@ check(regStand.held(), "rs1 every reg call was answered by the stand-in, the pol
     ["src/modules/host.js", "This computer did not open the catalog folder just now. Clicking the link again tries again.", "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik."],
     ["src/modules/manage.js", "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered.", "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony."]
   ];
+  /* Said in a t() call: as its one literal, or as an arm of a conditional inside one, t(a ? "..." : "..."). The literal must
+     sit inside a t( that is still open where it stands, so a string merely beside a t() call does not count. */
+  const saidInT = (code, lit) => {
+    if (code.indexOf("t(" + lit + ")") >= 0) return true;
+    for (let at = code.indexOf(lit); at >= 0; at = code.indexOf(lit, at + 1)) {
+      const before = code.slice(Math.max(0, at - 800), at);
+      for (let open = before.lastIndexOf("t("); open >= 0; open = before.lastIndexOf("t(", open - 1)) {
+        if (/[A-Za-z0-9_$.]/.test(before[open - 1] || "")) continue;
+        const span = before.slice(open + 2).replace(/"(?:[^"\\]|\\.)*"/g, '""');
+        let depth = 1;
+        for (const ch of span) { if (ch === "(") depth++; else if (ch === ")") depth--; if (depth === 0) break; }
+        if (depth > 0 && /[?:]\s*$/.test(code.slice(0, at))) return true;
+        break;
+      }
+    }
+    return false;
+  };
   const table = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
   const bad = [];
   for (const [file, en, pl] of ROWS) {
     if (table.indexOf("  " + JSON.stringify(en) + ":" + JSON.stringify(pl) + ",") < 0) bad.push("table: " + en.slice(0, 40));
-    if (fs.readFileSync(path.join(ROOT, file), "utf8").indexOf("t(" + JSON.stringify(en) + ")") < 0) bad.push("code: " + en.slice(0, 40));
+    if (!saidInT(fs.readFileSync(path.join(ROOT, file), "utf8"), JSON.stringify(en))) bad.push("code: " + en.slice(0, 40));
   }
   check(bad.length === 0, "15ex the not-a-folder and could-not-open lines and the local-changes note stand as the copywriter wrote them, in both languages (P2: the folder-not-writable line went with the folder join): " + JSON.stringify(bad));
 }
