@@ -12300,7 +12300,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    `told` once this computer has had its first look with sync on (firstSay); `until` the last store certificate's end, for the pause;
    `owed` the relay team id of a store Turn off everywhere ended that the licence service has not yet answered, sealed as `keys`; `leave`
    the keys of the store This computer has not yet left (storeLeaveNow), sealed as `keys`; `org` where the organisation refused the folder
-   (storeUngiven); `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
+   (storeUngiven); `ended` where the store was ended (Off everywhere, Delete the synced copy, or another computer's ended mark) and none adopted since, so the page does not promise its copy; `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
    the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Set aside (storeAsideFolder). */
 const STORE_FILE = "store.json";
@@ -12316,11 +12316,12 @@ function storeFileRead(text) {
     made: ok && typeof d.made === "string" && /^[0-9a-f]{32}$/.test(d.made) ? d.made : "", removed: ok && typeof d.removed === "string" && /^[0-9a-f]{32}:(capped|taken-off)$/.test(d.removed) ? d.removed : "", listed: ok && typeof d.listed === "string" && /^[0-9a-f]{32}:[0-9]{1,16}$/.test(d.listed) ? d.listed : "", last: ok && typeof d.last === "string" && /^[0-9a-f]{32}$/.test(d.last) ? d.last : "",
     ask: ok && typeof d.ask === "string" && /^[0-9a-f]{32}$/.test(d.ask) ? d.ask : "",
     full: ok && d.full === true,
+    ended: ok && d.ended === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
-    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
+    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.ended === true ? { ended: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
     s.aside ? { aside: s.aside } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
@@ -12358,7 +12359,7 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false;
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false; s.ended = false;
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
@@ -12604,10 +12605,10 @@ async function storeRelayLeave(keys, me, sign) {
 function storeSettle(look) {
   if (look.state === "ended") {
     const e = storeState();
-    e.off = true; e.keys = ""; e.until = 0;
+    e.off = true; e.keys = ""; e.until = 0; e.ended = true;
     storeSave();
   }
-  if (look.state === "on") storeFresh = false;
+  if (look.state === "on") { storeFresh = false; if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */
   storeNow = { state: look.state, why: look.why || "", store: look.state === "on" && look.store ? look.store : null, made: look.made === true, say: null };
   const s = storeState(), r = StoreLib().sayOnce(s.said, look), first = StoreLib().firstSay(s.told, look);
   storeNow.say = r.say;
@@ -12793,7 +12794,7 @@ function storeRoom(reason) {
 /* NO SEAT: the renewal refused for want of a free seat ("full"), or answered with no certificate on a computer that has synced (it
    holds the store's keys). A freed seat ("signin") is the sign-in's own moment, as the paused line's rule says. */
 function storeView() {
-  storeMine();
+  const mine = storeMine();
   const held = signinSaidOf(signinState().held), s = storeState(), synced = !!s.keys, who = storeWho(held);
   /* No store offered: the row is not shown, so nothing is said of sync (storeOffered). */
   const provider = held && storeOffered() && signinOffered().some(p => p.id === held.provider) && (held.cert || synced) ? held.provider : ""; /* plant:row-offer */
@@ -12808,6 +12809,9 @@ function storeView() {
     seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === "full"), full: s.full === true }); /* plant:store-view-room */
   /* What the page says once about the set-aside, until it says it showed it (etiuda:store-said). */
   if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */
+  /* Whether this account's sync state holds a ledger that will merge: a clear made now is published at the next merge, once sync is on. */
+  if (row.shown) { const sy = mine ? storeSyncOf() : null; row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */
+  if (row.shown && storeState().ended === true) row.ledgered = false; /* plant:store-view-ended */
   return row;
 }
 function tellStore() {
@@ -12844,6 +12848,7 @@ async function storeSetNow(what) {
   s.off = true;
   s.keys = "";
   s.until = 0;
+  if (keys) s.ended = true; /* plant:store-ended-set */
   storeSay = "";
   storeFresh = false;
   storeNow = null;
@@ -12864,7 +12869,11 @@ async function storeOffOvertaken(what, at, ended, left) {
   const o = storeOvertaken;
   storeOvertaken = null;
   if (!o || o.at !== at || storeSwitchNo !== at + 1) return false;
-  if (what === "everywhere") return ended ? false : storeEndEverywhere(o.keys).catch(() => false);
+  if (what === "everywhere") {
+    if (ended) return false;
+    storeState().ended = true; storeSave();
+    return storeEndEverywhere(o.keys).catch(() => false);
+  }
   const me = branchIdentity(false);
   if (!me || !o.keys.devices.some(d => d.pub === me.key)) return false;
   if (left && left.rt === o.keys.rt && o.keys.rev <= left.rev) return false; /* the list Off already left */

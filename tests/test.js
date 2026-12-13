@@ -743,7 +743,7 @@ function ejectUndoTests() {
       w.F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
         "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "lsKeys", "eLayers",
         "offerUndo", "toastRefusal", "catalogStoreRefusal", "eDeskFileShown", "location", "eHasBranch", "LAYER_KEYS", "edCatalogTaken",
-        "originOf", "document",
+        "originOf", "syncClearKind", "document",
         loose +"\n" + markers.map(m => extractDecl(src, m)).join("\n")
         + "\nreturn {ejectCatalog, clearLocalMemory, bringBackCleared: typeof bringBackCleared==='function' ? bringBackCleared : null};")(
         ns("Catalog"), ns("CatalogOk"), "e", ns, hooks, () => {}, () => {}, null, () => {},
@@ -753,7 +753,7 @@ function ejectUndoTests() {
         (said, fn) => { w.said = said; w.undo = fn; }, () => {}, () => "", () => "",
         { reload: () => { w.reloads++; } }, () => desk, JSON.parse(LAYER), same => { w.taken = (w.taken || []).concat(same); },
         /* where the Undo hangs is the page's (tests/desk-bubbles-origin.mjs); here, a page with no controls */
-        () => () => null, { getElementById: () => null });
+        () => () => null, () => "", { getElementById: () => null });
     } catch (e) { w.F = null; w.err = e.message; }
     w.ls = { eCatalog: "{\"cards\":[1]}", eCatalogOk: "sig", eSample: "1", eCatalogNo: "no", eCatalogFile: "shop.ec",
              eCatalogFileAt: "1700", eCatalogTrust: "valid", eCatalogFrom: "shop.ec", "eab12~Pack": OWN_PACK, ePack: "[\"loose\"]",

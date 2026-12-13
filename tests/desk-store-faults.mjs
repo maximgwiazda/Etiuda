@@ -410,12 +410,12 @@ function f4() {
   w.ss.eSessionTabs = session(["t-a"]);
   const F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
     "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "eLayers", "offerUndo", "LAYER_KEYS", "edCatalogTaken",
-    "originOf", "document",
+    "originOf", "syncClearKind", "document",
     markers.map(m => extractDecl(src, m)).join("\n") + "\nreturn { clearLocalMemory, bringBackCleared };")(
     "eCatalog", "eCatalogOk", "e", k => "e" + k, { flushPillState() {}, restartDesk() {} }, () => {}, () => {}, null, () => {},
     k => (k in w.ss ? w.ss[k] : null), (k, v) => { w.ss[k] = String(v); }, k => { delete w.ss[k]; }, "eSessionTabs",
     k => (k in w.ls ? w.ls[k] : null), (k, v) => { w.ls[k] = String(v); return true; }, k => { delete w.ls[k]; }, () => ["eab12~"],
-    () => {}, JSON.parse(LAYER), () => {}, () => () => null, { getElementById: () => null });
+    () => {}, JSON.parse(LAYER), () => {}, () => () => null, () => "", { getElementById: () => null });
   F.clearLocalMemory();
   const cleared = JSON.parse(w.ls["eab12~Pack"] || "{}");
   w.ls["eab12~Pack"] = JSON.stringify(Object.assign({}, cleared, { custom: [{ id: "u2" }] }));

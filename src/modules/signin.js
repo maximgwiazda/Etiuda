@@ -1222,10 +1222,10 @@ function signinClicks(root){
 const SYNC_LINES=["on","off","ending","marking","ungiven","ungiven-held","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask","removed"];
 function syncRead(v){
   const o=v && typeof v==="object" ? v : {};
-  if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", aside:"", at:0};
+  if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", aside:"", at:0, ledgered:false};
   return {shown:true, line:o.line, on:o.on===true, held:o.held===true, why:typeof o.why==="string" ? o.why.slice(0,40) : "",
     since:Number.isFinite(o.since) && o.since>0 ? o.since : 0, say:typeof o.say==="string" ? o.say.slice(0,40) : "",
-    aside:o.aside==="start" || o.aside==="kept" ? o.aside : "", at:Number.isFinite(o.at) && o.at>0 ? o.at : 0};
+    aside:o.aside==="start" || o.aside==="kept" ? o.aside : "", at:Number.isFinite(o.at) && o.at>0 ? o.at : 0, ledgered:o.ledgered===true};
 }
 function syncNow(){
   const h=eHost();
@@ -1287,6 +1287,15 @@ function syncState(s){
   if(!s || s.shown!==true) return "";
   if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking" || s.line==="ungiven"))) return "off";
   return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
+}
+/* WHAT A CLEAR MADE NOW DOES TO THE ACCOUNT'S OTHER COMPUTERS: "on" where sync is on and this account's sync state holds a ledger that
+   will merge, so the items' absence is published at the next merge whatever the look says (checking, paused, offline, refused);
+   "off" where that ledger is kept with the switch off, the absence published when sync is turned on again; "" with no ledger. */
+function syncClearKind(){
+  const s=syncNow();
+  if(s.ledgered!==true) return "";
+  if(s.on!==true) return "off"; /* plant:sync-clear-off */
+  return "on"; /* plant:sync-carries */
 }
 function syncStateWords(state){
   return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
@@ -1500,6 +1509,7 @@ export {
   signinStart,
   signinShown,
   signinWhen,
+  syncClearKind,
   syncChanged,
   syncConsent,
   syncLine,

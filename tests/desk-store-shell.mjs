@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 268; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
+const EXPECTED = 273; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -780,6 +780,38 @@ async function anewScene(src) {
   return { ok, detail: brief({ items, look: now && now.state + "/" + now.why, line: view.line, held: view.held, newStore: !!newRt && newRt !== oldRt, offSet: T.storeState().off === true,
     snapped: Object.keys(before).length, changed, askedOld, syncRt: !!st && st.rt === newRt, ledgerKept: !!st && items.every(i => !!st.ledger[i]), placed: place.indexOf("k:eAgent") >= 0 && place.indexOf("f:Own.ec") >= 0,
     control: cView.line + (cT.storeState().off === true ? "/off" : "") + (cMark ? "/mark" : "") }) };
+}
+
+/* (lg) THE ROW TELLS THE PAGE WHETHER A CLEAR MADE NOW WOULD TRAVEL: `ledgered` is false until this account's sync state holds a ledger that will
+   merge, and true once it does, the switch and the look as they are; after Off here the ledger stays and the row still says so. Off everywhere
+   (the store ended) sets `ended` in store.json and the row says no ledger though the ledger is kept; On again, a new store adopted, clears it. */
+async function ledgeredScene(src) {
+  const r = await renewScene(src), T = r.shell.T, UD = r.shell.UD;
+  const sync = T.get().storeSyncing, idle = async () => { const c = sync && sync.channel(); if (c) { c.kick(); await c.idle(); } };
+  if (sync && sync.channel()) await sync.channel().idle();
+  const before = T.storeView();
+  T.patchDesk(JSON.stringify({ eAgent: "Ada", eTheme: "dark" }));
+  if (sync) sync.merge();
+  await idle();
+  const merged = T.storeView();
+  const fileEnded = () => { try { return JSON.parse(fs.readFileSync(path.join(UD, "store.json"), "utf8")).ended === true; } catch { return null; } };
+  const kept = T.storeState().ended !== true && fileEnded() !== true;
+  await T.storeSetNow("here");
+  const here = T.storeView(), hereEnded = T.storeState().ended === true;
+  await T.storeSetNow("on");
+  const flight0 = T.get().storeFlight; if (flight0) await flight0;
+  await T.storeSetNow("everywhere");
+  const ended = T.storeView(), endedFlag = T.storeState().ended === true, endedFile = fileEnded(), ledgerKept = !!sync && Object.keys(sync.state().ledger).length > 0;
+  await T.storeSetNow("on");
+  const flight = T.get().storeFlight; if (flight) await flight;
+  const again = T.storeView(), againFlag = T.storeState().ended === true, againFile = fileEnded();
+  const ok = !!sync && before.shown === true && before.on === true && before.ledgered === false && merged.on === true && merged.ledgered === true
+    && Object.keys(sync.state().ledger).length > 0 && kept
+    && here.on === false && here.ledgered === true && !hereEnded
+    && ended.on === false && ended.ledgered === false && endedFlag && endedFile === true && ledgerKept
+    && again.on === true && again.ledgered === true && !againFlag && againFile !== true;
+  return { ok, detail: brief({ before: before.line + "/" + before.ledgered, merged: merged.line + "/" + merged.ledgered, here: here.line + "/" + here.ledgered + "/" + hereEnded,
+    ended: ended.line + "/" + ended.ledgered + "/" + endedFlag + "/" + endedFile + "/ledger" + ledgerKept, again: again.line + "/" + again.ledgered + "/" + againFlag + "/" + againFile }) };
 }
 
 /* (t12) A START OFFLINE: a desk that synced, its sync state holding a kept version, starts again with its certificate standing and the
@@ -3367,6 +3399,7 @@ const LEGS = [
   ["ps", pausesScene, "a renewal refused at the service leaves sync on its current certificate, the row on; that certificate ended, signing in refused; no refusal, a lapse under three days lapsed and one of three or more the dated pause"],
   ["g6h", heldUngivenScene, "policy holding sync on and the folder never allowed, the row says so and its button asks the provider only for the person's trusted click, once, then the look turns sync on, still held"],
   ["e7", anewScene, "turned off everywhere from another computer, policy holding sync on: a new store from what is on this computer, the row saying so; nothing on the desk lost, nothing asked of the ended store, its mirror as it was; with nothing holding the switch, off as before"],
+  ["lg", ledgeredScene, "the row tells the page whether this account's sync state holds a ledger that will merge: false before a first merge, true after"],
   ["t12", offlineStartScene, "a desk starting with its certificate standing and neither the provider nor the service reached loads its sync with what it keeps, the row saying the folder is not reached and the look tried again by itself, which it is; the address back, the next try turns the store on and the sync runs"],
   ["g1b", consentBusyScene, "while the switch's request for the folder waits on the browser the desk is busy to the page, and an answer after another account took the seat is neither taken for it nor looked with"],
   ["g2r", keepRefreshScene, "the switch's Google consent sign-in answered with no refresh token keeps the refresh token already sealed for the same account"],
@@ -3612,6 +3645,10 @@ const PLANTS = [
   ["z4", swap("  if (storeWho(signinState().held) !== storeWho(held)) return { why: \"offline\" }; /* plant:token-who */\n", ""), "the token kept for whoever is seated when it comes"],
   ["z4", swap("  if (token.why) return ours() ? storeSettle(", "  if (token.why) return true ? storeSettle("), "a look whose token failed settles after a sign out, saying unavailable and arming a retry"],
   ["z2", swap("    if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */\n", ""), "what the sync took is not taken again once the page's write from a copy without it lands, so the next merge reads it as this computer's removal"],
+  ["lg", swap(" row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */", " row.ledgered = false; } /* plant:store-view-ledgered */"), "the row never says a ledger exists"],
+  ["lg", swap("  if (row.shown && storeState().ended === true) row.ledgered = false; /* plant:store-view-ended */\n", ""), "an ended store still reads as a ledger that will merge"],
+  ["lg", swap("  if (keys) s.ended = true; /* plant:store-ended-set */\n", ""), "Off everywhere does not mark the store ended"],
+  ["lg", swap(" if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */", " } /* plant:store-ended-clear */"), "a store adopted again leaves the ended mark standing"],
   ["z2", swap("    for (const k of w.dropped) delete patch[k];\n", ""), "a key the shell cleared whole is written back by the page's write from a copy that still held it"],
 ];
 for (const [id, change, what] of PLANTS) {
