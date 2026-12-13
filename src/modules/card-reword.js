@@ -112,7 +112,7 @@ function openRewordMenu(btn,id){
   el.className="bub bub-ask rw-bub"; el.id="eReword";
   el.setAttribute("role","dialog"); el.setAttribute("aria-labelledby","eRewordTitle");
   const how=t("Or say how, then Enter");
-  el.innerHTML='<h3 id="eRewordTitle">'+esc(t("Paraphrase this card"))+'</h3><div class="tour-actions rw-bacts">'
+  el.innerHTML='<h3 id="eRewordTitle">'+esc(t("Paraphrase"))+'</h3><div class="tour-actions rw-bacts">'
     +RW_ACTS.map(a=>'<button type="button" class="btn" data-rw-act="'+a[0]+'">'+esc(t(a[1]))+'</button>').join("")+'</div>'
     +'<input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="'+esc(how)+'" aria-label="'+esc(how)+'">'
     +'<p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">'+esc(t("Cancel"))+'</button></div>';
@@ -120,7 +120,7 @@ function openRewordMenu(btn,id){
   document.body.appendChild(el);
   const line=el.querySelector(".rw-bline"), field=el.querySelector("#eRewordHow");
   const say=s=>{ line.textContent=String(s||"").split("{ADDRESS}").join(host); };
-  say(t("The card itself changes only if you approve the result."));
+  say(t("The reply itself changes only if you approve the result."));
   const drop=hangBubble(el, ()=>rwButtonOf(id), {prefer:"above", width:340, leave:closeRewordMenu});
   const outside=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu(); };
   addEventListener("mousedown", outside, true);
@@ -154,9 +154,9 @@ function rewordPress(id,act,how,say){
     : why(r)==="busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The card is as it was.")
     : why(r)==="paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.")
     : why(r)==="toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.")
-    : why(r)==="switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The card is as it was.")
+    : why(r)==="switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.")
     : why(r)==="model" ? t("The organisation's model is no longer set, so nothing was sent. The card is as it was.")
-    : why(r)==="unavailable" || why(r)==="refused" || why(r)==="off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The card is as it was.")
+    : why(r)==="unavailable" || why(r)==="refused" || why(r)==="off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.")
     : t("No result came back from {ADDRESS}. The card is as it was."));
   Promise.resolve(h.reword({act:act, words:from, how:act==="own" ? String(how||"") : "", to:""})).then(r=>{
     if(mine!==rwAsk || rwMenu!==menu) return;
@@ -165,7 +165,7 @@ function rewordPress(id,act,how,say){
     if(!rewordKeepsShape(from, r.text, !!m.alt)){
       const empty=!String(r.text||"").trim();
       say(empty ? t("The result came back empty, so it is not shown. The card is as it was; another try may do better.")
-        : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.")
+        : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.")
         : t("The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them."));
       return;
     }

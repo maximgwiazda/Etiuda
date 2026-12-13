@@ -67,22 +67,22 @@ const WORDS = {
     refused: "The result lost a name this card fills in, or one of its steps, so it is not shown. The card is as it was; another try may keep them.",
     paused: "The service at " + HOST + " failed three times in a row, so Etiuda waits before asking it again; nothing was sent. " + TAIL.en,
     toolong: "These words are over 4000 characters, more than can be sent, so nothing was sent. " + TAIL.en,
-    switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. " + TAIL.en,
+    switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.",
     model: "The organisation's model is no longer set, so nothing was sent. " + TAIL.en,
-    unavail: "Paraphrasing and translation are not available just now, so nothing was sent. " + TAIL.en,
+    unavail: "Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.",
     empty: "The result came back empty, so it is not shown. The card is as it was; another try may do better.",
-    nowords: "One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better." },
+    nowords: "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better." },
   pl: { wait: "Oczekiwanie na usługę pod adresem " + HOST + "…", late: "Usługa pod adresem " + HOST + " nie odpowiedziała na czas. " + TAIL.pl,
     busy: "Usługa pod adresem " + HOST + " jest zajęta; późniejsza próba może się udać. " + TAIL.pl,
     none: "Z adresu " + HOST + " nie nadszedł wynik. " + TAIL.pl,
     refused: "W wyniku zabrakło nazwy, którą karta wypełnia, albo jednego z jej kroków, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może je zachować.",
     paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
     toolong: "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. " + TAIL.pl,
-    switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. " + TAIL.pl,
+    switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
     model: "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. " + TAIL.pl,
-    unavail: "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. " + TAIL.pl,
+    unavail: "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
     empty: "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-    nowords: "Jeden z wariantów karty wrócił bez treści, więc wynik nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać." } };
+    nowords: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Odpowiedź pozostała bez zmian; kolejna próba może się udać." } };
 const NAME = "Wiktoria Planted";
 const MARK = "Zephyrquill";
 const PLAIN = "c-orders-thank-you-for-a-first-order", PLAIN2 = "c-damaged-a-new-one-on-its-way", STEPS = "c-returns-packing-the-piece", ALTS = "c-availability-when-it-will-arrive";
@@ -251,8 +251,8 @@ try {
     }, cardSel(PLAIN));
     await shotCard(p, PLAIN, "c1-menu-light", true);
     const before = await sent(p);
-    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Paraphrase this card" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
-      && menu.field === "Or say how, then Enter" && menu.line === "The card itself changes only if you approve the result."
+    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Paraphrase" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
+      && menu.field === "Or say how, then Enter" && menu.line === "The reply itself changes only if you approve the result."
       && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
       "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying where the words go; opening it sends nothing", { menu, before });
 
@@ -486,6 +486,7 @@ try {
     await openMenu(pl, PLAIN);
     const plRows = await rowsOf(pl);
     const plLine = await pl.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
+    const plTitle = await pl.evaluate(() => (document.querySelector("#eReword h3") || {}).textContent || "");
     const plActs = await pl.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent));
     await press(pl, "compassionate", { ok: true, text: rewordOf(await raw(pl, PLAIN), "Delikatnie") });
     const plOn = await cardFace(pl, PLAIN);
@@ -493,8 +494,8 @@ try {
     const two = r => r.rows.join() === "2,2,1" && r.lastFull && !r.wrapped && r.inside && !r.fieldClipped;
     check(two(enRows) && two(plRows),
       "cr12c the five tones lie in two columns, the fifth across the full width rather than alone on half a row, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
-    check(plLine === "Karta zmieni się tylko po zatwierdzeniu wyniku." && plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.chip === "Sparafrazowano: Bardziej empatycznie",
-      "cr12b in Polish the tones read Bardziej naturalnie and Bardziej empatycznie, in the menu and in the chip (Sparafrazowano: ...), as the designer set them", { plActs, chip: plOn.chip, plLine });
+    check(plLine === "Odpowiedź zmieni się tylko po zatwierdzeniu wyniku." && plTitle === "Sparafrazuj" && plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.chip === "Sparafrazowano: Bardziej empatycznie",
+      "cr12b in Polish the tones read Bardziej naturalnie and Bardziej empatycznie, in the menu and in the chip (Sparafrazowano: ...), as the designer set them", { plActs, chip: plOn.chip, plLine, plTitle });
   }
 
   /* cr13 the result lines and the opener's name, in both languages */
