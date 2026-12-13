@@ -10253,7 +10253,8 @@ if (partOn("pA4")) {
 /* ---- a door request cancelled by a sign out and admitted by the lead before the withdrawal lands: the desk's certificate-less hello
    asking for the withdrawal takes its key off the list and the request back, while the desk was never told; once told (its key has
    been in a session as enrolled) it takes nothing back, and the desk stays on the team whoever signs in next. `told`: the desk opens
-   a session as enrolled, with its person's certificate, before the sign out. ---- */
+   a session as enrolled, with its person's certificate, before the sign out; "switch": in place of a sign out, the desk is switched to
+   another person's account the team takes, and the withdrawal it owes must still be made, not ride that account into the team. ---- */
 async function sceneGap(mod, told) {
   const rt = hex(16), pinTeam = "t-" + hex(8), ref = hex(16), who = keyPair(true), other = keyPair(true), leadBox = xPair(), deskBox = xPair();
   R.clock.now += 1;
@@ -10309,20 +10310,23 @@ async function sceneGap(mod, told) {
     out.asked = /^[0-9a-f]{32}$/.test(door.inv);
     out.reached = read(leadMirror, rel) !== null;
     const asked = door.inv;
-    if (told) {
+    if (told === true) {
       out.yes = !!(await lead.writeAnswer({ answer: "joined", inv: asked, deskId: who.keyId, deskBox: deskBox.pub, leadBox: leadBox.pub }) || {}).ok;
       out.listed = (await list(1)).status;
       await round(desk);
     }
-    /* Sign out: the account goes, and the join is withdrawing (withdrawJoin: its file dropped, its request named). */
-    seat = null;
+    /* Sign out: the account goes, and the join is withdrawing (withdrawJoin: its file dropped, its request named). A switch
+       (signinLeave, then signinTake) leaves the next account's certificate in its place. */
+    seat = told === "switch" ? certA4(who.pub, ref, R.clock.now) : null;
     door = { door: null, box: leadBox.pub, inv: asked };
     try { fs.unlinkSync(path.join(deskMirror, ...rel.split("/"))); } catch { /* never written */ }
     const before = withdrawn;
-    if (!told) {
+    if (told !== true) {
       /* In the gap, before the desk's channel runs again: the lead's yes and its list naming the key. */
       out.yes = !!(await lead.writeAnswer({ answer: "joined", inv: asked, deskId: who.keyId, deskBox: deskBox.pub, leadBox: leadBox.pub }) || {}).ok;
       out.listed = (await list(1)).status;
+    }
+    if (told === false) {
       /* Another key's signature on a hello asking that key's withdrawal. */
       const forged = await helloBy(other, null, true);
       out.forged = forged.status + ":" + forged.error;
@@ -10335,7 +10339,8 @@ async function sceneGap(mod, told) {
     out.recWithdrawn = rec.withdrawn === true;
     out.toldWithdrawn = withdrawn - before;
     out.leadKept = read(leadMirror, rel) !== null;
-    if (!told) {
+    out.deskFiles = filesUnder(deskMirror).map(f => path.relative(deskMirror, f).replace(/\\/g, "/"));
+    if (told === false) {
       const again = await list(2);
       out.relisted = again.status + ":" + (again.json && again.json.error) + ":" + JSON.stringify(again.json && again.json.desks);
       out.relistNamed = again.status !== 200 && !!again.json && again.json.error === "withdrawn" && Array.isArray(again.json.desks) && again.json.desks.indexOf(who.keyId) >= 0;
@@ -10368,6 +10373,11 @@ if (partOn("pGap")) {
     check(t.yes && t.listed === 200 && t.enrolled && !t.recWithdrawn && t.otherReads, "gap3 a desk told of its admission (its key in a session as"
       + " enrolled) takes nothing back when its person signs out, and stays on the team for whoever signs in next, as any member's desk does: "
       + JSON.stringify(t));
+    const s = await sceneGap(C, "switch");
+    check(s.yes && s.listed === 200 && !s.enrolled && s.recWithdrawn, "gap4 a door request whose desk is switched to another account the team"
+      + " takes, admitted by the lead before the desk's next round, is still taken back: the next account is not enrolled on the earlier"
+      + " person's request: key " + (s.enrolled ? "ENROLLED" : "off the list") + ", request " + (s.recWithdrawn ? "withdrawn" : "NOT withdrawn")
+      + ": " + JSON.stringify(s));
     const GAP_PLANTS = [
       ["plant:admit-take-back", false, o => o.enrolled || !o.recWithdrawn, "gap1e lifting plant:admit-take-back leaves the key listed, and gap1 goes red"],
       ["plant:admit-off-list", false, o => o.enrolled || !o.recWithdrawn, "gap1f lifting plant:admit-off-list leaves the key listed, and gap1 goes red"],
@@ -11712,8 +11722,9 @@ if (partOn("pF8")) {
 }
 
 /* ---- a session is its account's: a desk signed out, or signed in as another account, says hello afresh on its next call rather than
-   reading on the session its earlier certificate opened. `switched`: the shell then holds another account's certificate, else none. ---- */
-async function sceneHet(mod, switched) {
+   reading on the session its earlier certificate opened. `switched`: the shell then holds another account's certificate, else none.
+   `seatFile`: the desk's seat.json is up at the lead's before, and the sign out unlinks it (shell/main.js signinFlush, signinLeave). ---- */
+async function sceneHet(mod, switched, seatFile) {
   const D = keyPair(true), tm = await freshTeam([D]), tag = tm.rt.slice(0, 8);
   let held = seatFor(D);
   const next = switched ? seatFor(D) : null;
@@ -11745,8 +11756,16 @@ async function sceneHet(mod, switched) {
     await settle(bare);
     out.bare = read(bare.mirror, "guide.ec") === null && bare.t.log.some(l => /^POST session/.test(l));
     await bare.ch.stop();
+    const seatRel = "desks/" + D.keyId + "/seat.json";
+    if (seatFile) {
+      put(desk.mirror, seatRel, JSON.stringify({ format: 2, desk: D.keyId, certificate: held }, null, 1) + "\n");
+      await settle(desk);
+      await settle(lead);
+      out.seatUp = read(lead.mirror, seatRel) !== null;
+    }
     /* The shell's sign out or switch wakes the channel it already has (shell/main.js relayRun): a kick, no press. */
     held = next;
+    if (seatFile) { try { fs.unlinkSync(path.join(desk.mirror, ...seatRel.split("/"))); } catch { /* never written */ } }
     const before = tD.log.length, heard = offered.length;
     desk.ch.kick();
     await desk.ch.idle();
@@ -11757,6 +11776,7 @@ async function sceneHet(mod, switched) {
     out.first = out.after[0] || "none";
     out.arrived = read(desk.mirror, "guide.ec") === "edition two\n";
     out.carried = !!next && offered.slice(heard).some(v => v === next.sig.value);
+    if (seatFile) out.seatLeft = read(lead.mirror, seatRel) !== null;
   } finally {
     for (const p of [desk, lead]) { try { await p.ch.stop(); } catch { /* already stopped */ } }
   }
@@ -11775,6 +11795,10 @@ if (partOn("pHet")) {
     check(w.seated && /^POST hello/.test(w.first) && w.carried && w.arrived, "het1c a desk signed in as another account says hello afresh with that"
       + " account's certificate and reads on: first call " + w.first + ", the new certificate " + (w.carried ? "carried" : "NOT carried")
       + ", the edition " + (w.arrived ? "arrived" : "did not arrive"));
+    const f = await sceneHet(C, null, true);
+    check(f.seatUp && !f.seatLeft, "het2 a desk signed out on a relay team takes its seat.json out of the team's folder: up at the lead's "
+      + (f.seatUp ? "before" : "NEVER") + ", after the sign out " + (f.seatLeft ? "KEPT at the lead's" : "gone") + "; calls since the sign out: "
+      + f.after.join(", "));
     if (PLANTS_OFF) skip("het1d lifting plant:seat-moved-drop, the signed-out desk reads on the earlier session, and het1 goes red");
     else {
       const p = await liftChannel("plant:seat-moved-drop", async mod => (await sceneHet(mod, false)).arrived);
