@@ -11739,6 +11739,8 @@ function signinTake(provider, got, ans, now, access) {
   base.revoked = s.revoked || null; /* plant:revoked-survives */
   if (access === true) base.access = true;
   if (was && was.seated === true && sameAccount()) base.seated = true; /* plant:seated-same */
+  /* What the same account dismissed of the teams it left stays dismissed; signinSettle keeps those still said. */
+  if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */
   /* The same account signed in again keeps the certificate it holds, its words and its `ended`, as a renewal does (signinSettle). */
   if (was && (was.cert || was.trials) && sameAccount()) {
     if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}, was.computers ? { computers: was.computers } : {}); /* plant:take-keeps-cert */

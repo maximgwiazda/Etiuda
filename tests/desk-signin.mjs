@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 392; /* 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 393; /* 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -491,8 +491,15 @@ CASES.oneTrialAsk = s => {
 };
 /* "left" judged entry by entry beside a certified answer and nowhere else: newest first, at most five, the licence a reference, the team
    an id or null, why "own-licence"; said afresh by each seating answer, so one without it ends it, and an unreached one keeps it; what was
-   dismissed stays dismissed while its entry is said, and only its entry. */
-CASES.leftWords = s => {
+   dismissed stays dismissed while its entry is said, and only its entry, across a sign-in again as the same account and not another's. */
+const takeLeft = (s, state, swap) => {
+  let text = decl(MAIN, "function signinTake(");
+  if (swap && text.split(swap[0]).length === 2) text = text.replace(swap[0], swap[1]);
+  return new Function("signinState", "signinKeep", "safeStorage", "process", "signinSettle", "signinSave", "signinClaims", "signinHeldIs", text + "\nreturn signinTake;")(
+    () => state, (st, p, v) => (v ? "sealed:" + v : ""), {}, { platform: "win32" }, s.signinSettle, () => {}, s.signinClaims,
+    (held, p, sub) => !!held && held.provider === p && held.sub === "sealed:" + sub);
+};
+CASES.leftWords = (s, swap) => {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ref = "a".repeat(32), team = "t-" + "b".repeat(16);
   const E = (at, o) => Object.assign({ licence: ref, team: null, why: "own-licence", at }, o);
   const read = (left, o) => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [], left }, o)), DESK_KEY, true);
@@ -502,10 +509,14 @@ CASES.leftWords = s => {
   const h1 = s.signinSettle(heldOf({}), read([E(7), E(8, { team })]), NOW), h2 = s.signinLeftSeen(h1, [8, 99]);
   const h3 = s.signinSettle(h2, read([E(7), E(8, { team }), E(9)]), NOW), h4 = s.signinSettle(h3, { ok: false, reason: "unreached" }, NOW);
   const h5 = s.signinSettle(h4, read(undefined), NOW), view = h => (s.signinViewOf(h, viewFacts({})).left || []).map(x => x.at).join();
+  const again = sub => { const st = { held: s.signinLeftSeen(s.signinSettle(heldOf({}), read([E(7), E(8, { team })]), NOW), [8]), revoked: null };
+    takeLeft(s, st, swap)("microsoft", { refreshToken: "rt-9", sub, seed: SEED, idToken: "" }, read([E(7), E(8, { team })]), NOW); return st.held; };
+  const mine = again("s-1"), theirs = again("s-2");
   return same(odd.left, [E(5), E(4, { team })]) && many.left.length === 5 && many.left[0].at === 9 && !("left" in none) && read([]).left === undefined
     && same(h2.leftSeen, [8]) && view(h1) === "8,7" && view(h2) === "7" && same(h3.leftSeen, [8]) && view(h3) === "9,7"
     && same(h4.left, h3.left) && h5.left === undefined && h5.leftSeen === undefined && view(h5) === ""
-    && !("licence" in s.signinViewOf(h1, viewFacts({})).left[0]);
+    && !("licence" in s.signinViewOf(h1, viewFacts({})).left[0])
+    && !!mine && mine.sub === "sealed:s-1" && same(mine.leftSeen, [8]) && view(mine) === "7" && !!theirs && theirs.leftSeen === undefined && view(theirs) === "8,7";
 };
 CASES.buyWords = s => {
   const stray = o => s.signinAnswer(strayAnswer(Object.assign({ ok: true, certificate: cert(), code: CODE, doors: [] }, o)), DESK_KEY, true);
@@ -7145,6 +7156,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp166", ["  if (!signinCertOk(cert, me.key)) return false; /* plant:flush-own-key */", "  /* plant:flush-own-key */"], "flushOwnKey");
   await plantWire("dsp149", ["  if (signinRevokedHas(held.revoked, cert)) return none; /* plant:revoked-knock */\n", ""], "revokedLapse");
   await plantWire("dsp150", ["  if (held && signinRevokedHas(held.revoked, held.cert)) return false; /* plant:revoked-request */\n", ""], "revokedLapse");
+  await plantWire("dspl6", ["  if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */\n", ""], "leftWords");
   await plantWire("dsp152", ["  base.revoked = s.revoked || null; /* plant:revoked-survives */\n", ""], "revokedSurvives");
   await plant("dsp155", ["  return { managed: true, cause: j.cause === \"own-licence\" || j.cause === \"assigned\" ? j.cause : \"\" }; /* plant:managed-read */", "  return {};"], "managedRead");
   await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
