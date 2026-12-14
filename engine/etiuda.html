@@ -35095,6 +35095,7 @@ What is typed here stays in this browser.`;
     out.version = todayEdition();
     const origin = storedCatalog();
     if (origin && Array.isArray(origin.langs) && origin.langs.length) out.langs = origin.langs;
+    if (origin && origin.commentLang) out.commentLang = String(origin.commentLang);
     if (origin && origin.greet && typeof origin.greet === "object") out.greet = origin.greet;
     if (origin && origin.stop && typeof origin.stop === "object") out.stop = origin.stop;
     if (origin && origin.variables && typeof origin.variables === "object") out.variables = origin.variables;

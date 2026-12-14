@@ -164,6 +164,8 @@ function currentCatalog(opts){
      from the modules honouring it, because those hold the tables in the shape they use them in
      and this has to give back what arrived. */
   if(origin&&Array.isArray(origin.langs)&&origin.langs.length) out.langs=origin.langs;
+  /* The comment language too: without it the next reader takes the first language, and an {ACTION} falling back writes otherwise. */
+  if(origin&&origin.commentLang) out.commentLang=String(origin.commentLang);
   if(origin&&origin.greet&&typeof origin.greet==="object") out.greet=origin.greet;
   if(origin&&origin.stop&&typeof origin.stop==="object") out.stop=origin.stop;
   if(origin&&origin.variables&&typeof origin.variables==="object") out.variables=origin.variables;

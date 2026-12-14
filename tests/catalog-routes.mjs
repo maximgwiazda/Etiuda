@@ -352,6 +352,16 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("24 and every card of it keeps the keys it always had, in the order it always had them",
     !!bare && bare.cards.every(c => Object.keys(c).join(",") === "id,shelf,title,body,bodyShape"),
     bare ? Object.keys(bare.cards[0]).join(",") : "nothing");
+  /* The comment language is the catalog's, and an export is that catalog again: it leaves with the file and reads back the same, so an
+     {ACTION} falling back to it writes what it wrote before. */
+  const commented = () => Object.assign(doc(), { langs: [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }], commentLang: "pl",
+    tags: doc().tags.concat([{ id: "t-ask", kind: "request", clause: { en: "asking" }, action: { pl: "odpowiedziano" } }]) });
+  const sentC = await exportOf(commented());
+  let backC = null;
+  try { backC = sentC ? CT.parseCatalogFile(JSON.stringify(sentC)) : null; } catch (e) { backC = null; }
+  check("24b an export keeps the catalog's comment language, and the file reads back with it",
+    !!sentC && sentC.commentLang === "pl" && !!backC && backC.commentLang === "pl",
+    sentC ? "written " + JSON.stringify(sentC.commentLang) + ", read back " + JSON.stringify(backC && backC.commentLang) : "nothing");
   const datedDoc = () => {
     const d = doc();
     d.tags[0].changedAt = SHELF_DAY;
