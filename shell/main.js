@@ -15328,8 +15328,13 @@ function syncJumpList() {
     return null;
   }
 }
+/* THE PICKER ASKED FROM THE COMMAND LINE: --picker, the jump list's, or --pick, the door a shortcut of the system's own calls
+   where the desktop lets no program set one. Either acts as the hotkey does. */
+function pickFromArgv(args) {
+  return args.indexOf("--picker") > -1 || args.indexOf("--pick") > -1; /* plant:pick-door */
+}
 /* A second launch hands its arguments to the one already running. --update-close seals and closes.
-   --hidden leaves a running copy where it is. --picker toggles the picker without showing the desk.
+   --hidden leaves a running copy where it is. --picker and --pick toggle the picker without showing the desk.
    --settings, --library, --new-tab open their surface and bring the window forward.
    A file argument is offered and never loaded. */
 function onSecondInstance(argv) {
@@ -15338,7 +15343,7 @@ function onSecondInstance(argv) {
     handleUpdateClose();
     return;
   }
-  if (args.indexOf("--picker") > -1) {
+  if (pickFromArgv(args)) {
     try { pickToggle(); } catch { /* the picker can wait */ }
     return;
   }
@@ -15371,7 +15376,7 @@ function onSecondInstance(argv) {
 function dispatchColdStartArgs(win, argv) {
   const args = Array.isArray(argv) ? argv : (process.argv || []);
   if (!win || !win.webContents || typeof win.webContents.send !== "function") return;
-  if (args.indexOf("--picker") > -1) {
+  if (pickFromArgv(args)) {
     try { pickToggle(); } catch {}
   } else if (args.indexOf("--settings") > -1) {
     try { win.webContents.send("etiuda:tray-go", "settings"); } catch {}
