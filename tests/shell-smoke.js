@@ -363,6 +363,7 @@ function asarNames() {
 
 function newUserData(name, seed, realDocuments) {
   const dir = path.join(LAB, "ud-" + name);
+  dropSeat(dir);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   if (seed) seed(dir);
@@ -412,15 +413,38 @@ function seatedElectron() {
   return path.join(dir, "dist", fs.readFileSync(path.join(dir, "path.txt"), "utf8").trim());
 }
 
+/* ONE SEAT, ONE SERVICE, PER PROFILE. A profile a seated launch signed in holds that sign-in against the service that gave it, so a
+   later launch of the same profile is handed the same lab file and the same live service and finds the desk working, where a service
+   of its own would find a sign-in it cannot renew. The service stays up until the profile is made again or the run ends. */
+const SEATS = new Map();
+async function seatOf(ud) {
+  if (!SEATS.has(ud)) SEATS.set(ud, await openShellSeat({ dir: path.join(LAB, "signin-lab-" + port) }));
+  return SEATS.get(ud);
+}
+function dropSeat(ud) {
+  const x = SEATS.get(ud);
+  SEATS.delete(ud);
+  if (x) x.close();
+}
 /* The door's Lab button pressed where the door is up; left alone where the desk already works, as on a later launch of a profile an
    earlier seated launch signed in. Throws, as seat.seat does, where neither comes. */
-async function seatDesk(seat, p) {
+async function seatDesk(seat, p, said) {
   const how = await p.waitForFunction(sel => {
     const v = window.E_HOST && typeof window.E_HOST.signinState === "function" ? window.E_HOST.signinState() : null;
     if (v && v.works === true && v.seat === "held" && !document.body.classList.contains("e-first-signin")) return "works";
     return [...document.querySelectorAll(sel)].some(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) ? "door" : false;
   }, { timeout: 20000 }, '[data-e-open="signin"][data-e-provider="lab"]');
-  if ((await how.jsonValue()) === "door") await seat.seat(p);
+  if ((await how.jsonValue()) !== "door") return;
+  /* A press made while the door is still wiring itself reaches nothing: it is made once more where no address was handed out, and
+     the shell's last lines come with the error where that fails too. */
+  await sleep(800);
+  try { await seat.seat(p); }
+  catch (e) {
+    if (!/handed no lab address/.test(String(e && e.message))) throw e;
+    await sleep(1500);
+    try { await seat.seat(p); }
+    catch (f) { throw new Error(String(f && f.message || f) + "; the shell's last lines: " + JSON.stringify((said || []).slice(-6)) + "; service calls " + seat.calls.join(", ")); }
+  }
 }
 /* A launch of the seated desk: the same as launch(), on the unpackaged app, signed in through the sign-in lab. */
 const seatedLaunch = (ud, args, env, waitOpts) => launch(ud, args, env, null, undefined, Object.assign({ seated: true }, waitOpts));
@@ -428,7 +452,7 @@ const seatedLaunch = (ud, args, env, waitOpts) => launch(ud, args, env, null, un
 async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   port++;
   const seated = !!(waitOpts && waitOpts.seated);
-  const seat = seated ? await openShellSeat({ dir: path.join(LAB, "signin-lab-" + port) }) : null;
+  const seat = seated ? await seatOf(ud) : null;
   if (seated) { env = Object.assign({}, env, seat.env); args = [seatedApp()].concat(args || []); }
   /* OFF SCREEN BY DEFAULT, board item 385: E.offscreenEnv() writes ETIUDA_TEST_OFFSCREEN=1 over
      whatever the ambient environment says, and a caller's own value wins over that. The five
@@ -449,7 +473,7 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   const said = [];
   child.stdout.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
   child.stderr.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
-  const b = await E.connectShell({ port, child, said, beforeExit: () => { killPid(child.pid); if (seat) seat.close(); } });
+  const b = await E.connectShell({ port, child, said, beforeExit: () => { killPid(child.pid); if (seat) dropSeat(ud); } });
   /* The debugging port answers before the window's page is attached, so the page is waited for (2026-11-02,
      [8/8] threw on p.on). A page that is not about:blank is preferred for up to 5 s: 5f2's decoy is one. */
   let p = null;
@@ -458,7 +482,7 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
     p = pages.find(pg => pg.url().indexOf("about:blank") !== 0) || (i >= 20 ? pages[0] : null) || null;
     if (!p) await sleep(250);
   }
-  if (!p) { killPid(child.pid); if (seat) seat.close(); throw new Error("the packaged app answered on the debugging port but opened no page within 10 s: " + said.join(" | ")); }
+  if (!p) { killPid(child.pid); if (seat) dropSeat(ud); throw new Error("the packaged app answered on the debugging port but opened no page within 10 s: " + said.join(" | ")); }
   const errs = [];
   p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
   p.on("pageerror", e => errs.push("pageerror " + String(e && e.message || e)));
@@ -476,13 +500,13 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
     unbooted: !!w.unbooted,
   });
   if (seat) {
-    try { await seatDesk(seat, p); } catch (e) { try { b.disconnect(); } catch (x) {} killPid(child.pid); seat.close(); throw e; }
+    try { await seatDesk(seat, p, said); } catch (e) { try { b.disconnect(); } catch (x) {} killPid(child.pid); dropSeat(ud); throw e; }
   }
   await sleep(3500);
   return {
     b, p, said, errs, pid: child.pid, earlyFacts,
     inline: () => errs.filter(t => /inline script/i.test(t)),
-    stop: async () => { try { b.disconnect(); } catch (x) {} killPid(child.pid); if (seat) seat.close(); await sleep(1000); },
+    stop: async () => { try { b.disconnect(); } catch (x) {} killPid(child.pid); await sleep(1000); },
   };
 }
 
@@ -1508,7 +1532,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await step("[2e/7] the ground the cards stand on", async () => {
   phase("[2e/7] the ground the cards stand on");
   pristine();
-  s = await seatedLaunch(newUserData("dots"), [], { ETIUDA_TEST_OFFSCREEN: "2" });
+  s = await launch(newUserData("dots"), [], { ETIUDA_TEST_OFFSCREEN: "2" });
   /* Not now: the offer is answered, so nothing of it stands in the patch of ground pictured below. */
   await s.p.evaluate(() => { const n = document.querySelector("#ecNo"); if (n) n.click(); });
   await sleep(1200);
