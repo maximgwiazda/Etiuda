@@ -396,12 +396,22 @@ async function escOffer(p) {
    that asks for waitOpts.seated runs the release's shell and the built page from a folder of the lab's own under this tree's
    Electron, with its one browser call turned into a line the seat reads. Built once, on first use. */
 let SEATED_APP = "";
+/* THE FOLDER PICKER'S NATIVE DIALOG CANNOT BE DRIVEN, and the shell takes a catalog folder from a page only where its own picker
+   returned that path (the folder wall). This copy's picker answers ETIUDA_TEST_PICK_FOLDER where a launch sets it, through the same
+   remembering the dialog's answer goes through, and is the shell's own code in every other case. */
+function stubFolderPicker(copyDir) {
+  const head = 'ipcMain.handle("etiuda:pick-catalog-folder", async (e, title) => {\n  if (!fromEngine(e)) return "";';
+  const text = shellText(copyDir);
+  if (text.split(head).length !== 2) throw new Error("the shell's folder picker could not be found once, so its answer could not be stood in");
+  shellWrite(copyDir, text.replace(head, head + '\n  if (process.env.ETIUDA_TEST_PICK_FOLDER) { rememberFolder(e.sender.id, process.env.ETIUDA_TEST_PICK_FOLDER); return process.env.ETIUDA_TEST_PICK_FOLDER; }'));
+}
 function seatedApp() {
   if (SEATED_APP) return SEATED_APP;
   const dir = path.join(LAB, "seated-app");
   for (const d of ["shell", "engine"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
   E.copyShellApp(dir);
   if (stubShellBrowser(dir) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
+  stubFolderPicker(dir);
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "etiuda-seated-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
   E.ensureOutputs();
   for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(dir, "engine", f));
@@ -443,7 +453,11 @@ async function seatDesk(seat, p, said) {
     if (!/handed no lab address/.test(String(e && e.message))) throw e;
     await sleep(1500);
     try { await seat.seat(p); }
-    catch (f) { throw new Error(String(f && f.message || f) + "; the shell's last lines: " + JSON.stringify((said || []).slice(-6)) + "; service calls " + seat.calls.join(", ")); }
+    catch (f) {
+      /* Printed whole here: a phase's failure line is cut short. */
+      console.log("       seat failed twice; service calls " + seat.calls.join(", ") + "; handed " + seat.handed.length + "; the shell's last lines: " + JSON.stringify((said || []).slice(-12)));
+      throw f;
+    }
   }
 }
 /* A launch of the seated desk: the same as launch(), on the unpackaged app, signed in through the sign-in lab. */
@@ -471,8 +485,11 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
       windowsVerbatimArguments: !!assocExe, realCatalogFolder: realCatalogFolder });
   live.add(child.pid);
   const said = [];
-  child.stdout.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
-  child.stderr.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
+  /* The seat is fed whole lines: a long line (the authorize address) can reach a reader in two chunks, and neither half holds it. */
+  const feed = () => { let rest = ""; return d => { rest += String(d); const at = rest.lastIndexOf("\n"); if (at < 0) return; const whole = rest.slice(0, at + 1); rest = rest.slice(at + 1); if (seat) seat.hear(whole); }; };
+  const feedOut = feed(), feedErr = feed();
+  child.stdout.on("data", d => { said.push(String(d).trim()); feedOut(d); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); feedErr(d); });
   const b = await E.connectShell({ port, child, said, beforeExit: () => { killPid(child.pid); if (seat) dropSeat(ud); } });
   /* The debugging port answers before the window's page is attached, so the page is waited for (2026-11-02,
      [8/8] threw on p.on). A page that is not about:blank is preferred for up to 5 s: 5f2's decoy is one. */
@@ -1174,7 +1191,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const udG = newUserData("change");                       // pinned at an EMPTY folder of its own
   other = path.join(LAB, "cat-change-2");
   placeEc(other, FIX, "moved-here.ec", 1);
-  s = await seatedLaunch(udG);
+  s = await seatedLaunch(udG, [], { ETIUDA_TEST_PICK_FOLDER: other });
   const before2 = await s.p.evaluate(SEEN);
   /* ONE DOOR TO THE FOLDER, and it is the Library's. Both screens are reached the way a person
      reaches them, the menu then the fold, because the claim is about what each one offers. The
@@ -1254,7 +1271,8 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(setBar.step === "read" && setBar.inBody && setBar.close === false && setBar.cross,
     "2h2 Settings' Reset defaults is a row inside its own Reset defaults page (was Data and defaults), the screen has no Close, and the tab has its cross: "
     + JSON.stringify(setBar));
-  moved = await s.p.evaluate(dir => window.lsSet("eCatalogFolder", dir), other);
+  /* The folder is chosen through the shell's picker, answered by the copy's stand-in, then written as the page writes it. */
+  moved = await s.p.evaluate(async dir => { const got = await window.E_HOST.pickCatalogFolder("Catalog folder"); return got === dir ? window.lsSet("eCatalogFolder", got) : false; }, other);
   await sleep(4000);
   /* The engine's page by its URL, not the first page by order: a seated launch may hold another page beside it. */
   const afterMove = await ((await s.b.pages()).filter(p => /etiuda\.html$/i.test(p.url()))[0] || s.p).evaluate(SEEN);
@@ -1272,12 +1290,12 @@ const placeEc = (dir, from, as, minutesOld) => {
   fs.mkdirSync(emptyDir, { recursive: true });
   const udH = newUserData("change2");
   placeEc(catFolder("change2"), FIX, "here.ec", 1);
-  s = await seatedLaunch(udH);
+  s = await seatedLaunch(udH, [], { ETIUDA_TEST_PICK_FOLDER: emptyDir });
   const hadOffer = await s.p.evaluate(SEEN);
   await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (y) y.click(); });
   await sleep(6000);
   pg = (await s.b.pages())[0];
-  await pg.evaluate(dir => window.lsSet("eCatalogFolder", dir), emptyDir);
+  await pg.evaluate(async dir => { const got = await window.E_HOST.pickCatalogFolder("Catalog folder"); if (got === dir) window.lsSet("eCatalogFolder", got); }, emptyDir);
   await sleep(4000);
   pg = (await s.b.pages())[0];
   const afterEmpty = await pg.evaluate(SEEN);
