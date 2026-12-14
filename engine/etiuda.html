@@ -9671,6 +9671,8 @@ What is typed here stays in this browser.`;
     "Starting and closing": "Uruchamianie i zamykanie",
     "Start with Windows": "Uruchamiaj razem z systemem Windows",
     "Etiuda starts in the tray when this Windows account signs in.": "Etiuda uruchamia się w zasobniku po zalogowaniu do tego konta Windows.",
+    "Start on signing in": "Uruchamiaj po zalogowaniu",
+    "Etiuda opens each time this account signs in to the desktop.": "Etiuda otwiera się przy każdym logowaniu na to konto.",
     "When the window closes": "Po zamknięciu okna",
     "Stay in the tray": "Zostaje w zasobniku",
     "Quit": "Kończy działanie",
@@ -43583,7 +43585,7 @@ What is typed here stays in this browser.`;
       const plat = host && host.platform || typeof process !== "undefined" && process.platform || "";
       const quit = lsGet("eQuitOnClose") === "1" || host.trayShown === false;
       const rows = [];
-      if (plat === "win32") {
+      if (plat === "win32" || plat === "linux") {
         let startOn = false;
         try {
           const s = host.loginItemState();
@@ -43591,11 +43593,17 @@ What is typed here stays in this browser.`;
         } catch (e) {
           startOn = false;
         }
-        rows.push(row(
+        rows.push(plat === "win32" ? row(
           "startwin",
           "forward",
           t("Start with Windows"),
           t("Etiuda starts in the tray when this Windows account signs in."),
+          onoff("startwin", startOn, "", "")
+        ) : row(
+          "startwin",
+          "forward",
+          t("Start on signing in"),
+          t("Etiuda opens each time this account signs in to the desktop."),
           onoff("startwin", startOn, "", "")
         ));
       }

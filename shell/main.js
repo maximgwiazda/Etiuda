@@ -33,7 +33,7 @@ try {
   tls.setDefaultCACertificates([...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])]); /* plant:system-roots */
 } catch { /* the bundled roots stand */ }
 const { watchPage } = require(path.join(__dirname, "page-watch.cjs"));
-const { decideClose, showNotification: showNotificationOf, notifyFirstClose: notifyFirstCloseOf, setLoginItemSettings: setLoginItemSettingsOf, loginItemOn,
+const { decideClose, showNotification: showNotificationOf, notifyFirstClose: notifyFirstCloseOf, setLoginItemSettings: setLoginItemSettingsOf, loginItemOn, setLinuxAutostart: setLinuxAutostartOf, linuxAutostartOn,
   createTray, buildTrayMenuTemplate, setJumpList: setJumpListOf, bubblePlace, APP_IDS } = require(path.join(__dirname, "tray.cjs"));
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
    desk shows the first-close note and the desk's toasts, under its own app id (deskAppId), never the shipped one. */
@@ -60,6 +60,11 @@ function setStartWithWindows(on) {
 function setLoginItemSettings(electronApp, on, opts) {
   if (harnessLaunch()) return null; /* plant:harness-login */
   return setLoginItemSettingsOf(electronApp, on, opts);
+}
+/* On Linux the login item is an XDG autostart file; a harness launch writes none. */
+function setStartOnLinux(on) {
+  if (harnessLaunch()) return null; /* plant:harness-login-linux */
+  return setLinuxAutostartOf(!!on, { file: "desktop", name: "Etiuda" });
 }
 function syncLoginItemPath() {
   if (harnessLaunch()) return null;
@@ -8169,15 +8174,26 @@ ipcMain.on("etiuda:close-answer", (e, a) => {
   if (!fromEngine(e)) return;
   closeAnswered(BrowserWindow.fromWebContents(e.sender), String(a || ""));
 });
-/* Start with Windows is Windows' own login item, read back from there, never a desk key. */
+/* Start with Windows is Windows' own login item, and on Linux an autostart file, each read back from there, never a desk key. */
 ipcMain.on("etiuda:login-item-set", (e, on) => {
   if (!fromEngine(e)) return;
+  if (process.platform === "linux") {
+    try { setStartOnLinux(!!on); }
+    catch (err) { console.error("etiuda: start on signing in could not be changed - " + err.message); }
+    return;
+  }
   if (process.platform !== "win32") return;
   try { setStartWithWindows(!!on); }
   catch (err) { console.error("etiuda: start with Windows could not be changed - " + err.message); }
 });
 ipcMain.on("etiuda:login-item-state", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
+  if (process.platform === "linux") {
+    let on = false;
+    try { on = linuxAutostartOn({ file: "desktop" }); } catch { /* the file could not be read */ }
+    e.returnValue = { openAtLogin: on };
+    return;
+  }
   if (process.platform !== "win32") { e.returnValue = { openAtLogin: false }; return; }
   let openAtLogin = false;
   try {

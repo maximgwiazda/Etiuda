@@ -1227,6 +1227,8 @@ UI_STRINGS.pl={
   "Starting and closing":"Uruchamianie i zamykanie",
   "Start with Windows":"Uruchamiaj razem z systemem Windows",
   "Etiuda starts in the tray when this Windows account signs in.":"Etiuda uruchamia się w zasobniku po zalogowaniu do tego konta Windows.",
+  "Start on signing in":"Uruchamiaj po zalogowaniu",
+  "Etiuda opens each time this account signs in to the desktop.":"Etiuda otwiera się przy każdym logowaniu na to konto.",
   "When the window closes":"Po zamknięciu okna",
   "Stay in the tray":"Zostaje w zasobniku",
   "Quit":"Kończy działanie",

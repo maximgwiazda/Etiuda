@@ -7050,6 +7050,38 @@ const CARD_B = {
       }
     });
 
+    check("settings.js", "D6-linux Settings draws Start on signing in on Linux, in English and Polish, with the same switch and no Windows row", () => {
+      const calls = [];
+      const prev = globalThis.window.E_HOST, hadLang = ST.lsGet("eUiLang");
+      globalThis.window.E_HOST = Object.assign({}, prev, {
+        platform: "linux",
+        loginItemState: () => ({ openAtLogin: true }),
+        setLoginItem: (on) => { calls.push(["login", !!on]); },
+        setClosePolicy: () => {},
+        trayNotesState: () => ({ on: true }),
+        setTrayNotes: () => {},
+      });
+      try {
+        ST.lsSet("eUiLang", "en");
+        const en = SET.settingsPageHtml("general", "");
+        const enOk = en.indexOf('data-row="startwin"') >= 0 && en.indexOf("Start on signing in") >= 0
+          && en.indexOf("Etiuda opens each time this account signs in to the desktop.") >= 0
+          && en.indexOf("Start with Windows") < 0 && en.indexOf("this Windows account") < 0;
+        ST.lsSet("eUiLang", "pl");
+        const pl = SET.settingsPageHtml("general", "");
+        const plOk = pl.indexOf("Uruchamiaj po zalogowaniu") >= 0 && pl.indexOf("Etiuda otwiera się przy każdym logowaniu na to konto.") >= 0
+          && pl.indexOf("Windows") < 0;
+        ST.lsSet("eUiLang", "en");
+        globalThis.window.E_HOST.platform = "win32";
+        const win = SET.settingsPageHtml("general", "");
+        const winOk = win.indexOf("Start with Windows") >= 0 && win.indexOf("Start on signing in") < 0;
+        return (enOk && plOk && winOk) || JSON.stringify({ enOk, plOk, winOk });
+      } finally {
+        if (hadLang == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", hadLang);
+        globalThis.window.E_HOST = prev;
+      }
+    });
+
     /* MOVED: Maintenance no longer says where they went. Was: "D3-7 ... are not in Maintenance, which says where they went", and the page held
        "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data." with an Open Reset defaults button. */
     /* MOVED: D3-2 and D3-7 read "id=\"setResetKeys\"" present, the Keyboard shortcuts page's own Reset shortcuts button; Reset defaults resets the

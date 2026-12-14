@@ -569,12 +569,16 @@ function generalGroups(){
     const plat=(host && host.platform) || (typeof process!=="undefined" && process.platform) || "";
     const quit=lsGet("eQuitOnClose")==="1" || host.trayShown===false;
     const rows=[];
-    if(plat==="win32"){
+    if(plat==="win32" || plat==="linux"){
       let startOn=false;
       try{ const s=host.loginItemState(); startOn=!!(s && s.openAtLogin); }catch(e){ startOn=false; }
-      rows.push(row("startwin","forward",t("Start with Windows"),
-        t("Etiuda starts in the tray when this Windows account signs in."),
-        onoff("startwin", startOn, "", "")));
+      rows.push(plat==="win32"
+        ? row("startwin","forward",t("Start with Windows"),
+            t("Etiuda starts in the tray when this Windows account signs in."),
+            onoff("startwin", startOn, "", ""))
+        : row("startwin","forward",t("Start on signing in"),
+            t("Etiuda opens each time this account signs in to the desktop."),
+            onoff("startwin", startOn, "", "")));
     }
     rows.push(row("closehow","desks",t("When the window closes"),
       t("In the tray, Etiuda still answers its shortcut and shows notifications."),
