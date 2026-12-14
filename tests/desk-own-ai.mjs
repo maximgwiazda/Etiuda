@@ -121,12 +121,12 @@ function shell(policyText, opts) {
   const body = POLICY.concat(DESK_AI).filter(m => !OPTIONAL.includes(m) || SRC.indexOf(m) > -1).map(m => sliceDecl(SRC, m)).join("\n");
   const policyRead = { values: null };
   const params = ["path", "app", "fs", "safeStorage", "Buffer", "branchSealable", "writeReplacing", "readJoinPolicy", "joinPolicyRead",
-    "deskAiProbe", "process", "harnessLaunch", "deskAi", "policyWaits"];
+    "deskAiProbe", "process", "harnessLaunch", "deskAi", "policyWaits", "keyringAbsent"];
   const S = new Function(...params, body + "\nreturn { " + NAMES.join(", ")
     + ", deskAiForget: typeof deskAiForget === 'function' ? deskAiForget : () => {} };")(
     path, { getPath: () => dir }, fs, SEAL, Buffer, () => o.sealable !== false, (f, text) => fs.writeFileSync(f, text, "utf8"),
     () => ({}), policyRead, (config, prompt) => { asked.push({ config: config, prompt: prompt }); return Promise.resolve({ ok: true }); },
-    { env: {} }, () => o.harness === true, o.deskAi || DESK_AI_MODULE, () => false);
+    { env: {} }, () => o.harness === true, o.deskAi || DESK_AI_MODULE, () => false, () => o.absent === true);
   policyRead.values = policyText ? S.policyValues(policyText) : null;
   return Object.assign(S, { dir: dir, asked: asked, file: n => path.join(dir, n) });
 }
@@ -1174,7 +1174,23 @@ try {
   check(!bad.length, "db10 the AI section's seven sentences stand in the code and the Polish table as the copywriter wrote them", bad);
 }
 
-const EXPECTED = 36;
+{ /* da-keyring */
+  /* No keyring on Linux (shell/main.js keyringAbsent): a key typed is refused as needing a keyring, written nowhere; where the system
+     only cannot seal (Windows), the refusal is the one it was. */
+  const problems = [];
+  if (loadError) problems.push(loadError);
+  else {
+    const linux = shell("", { sealable: false, absent: true }), win = shell("", { sealable: false });
+    const a = linux.deskAiSave({ key: KEY_PERSON }), b = win.deskAiSave({ key: KEY_PERSON });
+    if (a.ok !== false || a.why !== "keyring") problems.push("linux " + JSON.stringify({ ok: a.ok, why: a.why }));
+    if (b.ok !== false || b.why !== "unsealed") problems.push("windows " + JSON.stringify({ ok: b.ok, why: b.why }));
+    if (fs.existsSync(linux.file(linux.DESK_AI_KEY_FILE))) problems.push("a key file written with no keyring");
+  }
+  check(!problems.length, "da-keyring with no keyring a typed key is refused as needing one and written nowhere; Windows' refusal is as it was: "
+    + (problems.join("; ") || "keyring, unsealed"));
+}
+
+const EXPECTED = 37;
 const done = asserted + notRun === EXPECTED;
 if (!done) { failed++; console.log("  FAIL ran " + (asserted + notRun) + " checks (" + asserted + " ran, " + notRun + " not run), expected " + EXPECTED); }
 console.log((failed || !done ? "desk-own-ai: " + failed + " of " + asserted + " failed" : "desk-own-ai: all " + asserted + " passed" + (notRun ? ", " + notRun + " NOT RUN" : "")));

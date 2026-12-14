@@ -60,6 +60,8 @@ function signinRead(v){
     /* The provider's page of the sign-in that waits, only while one does. */
     link: known(o.busy) && typeof o.link==="string" && (/^https:\/\/\S+$/.test(o.link) || (o.busy==="lab" && /^http:\/\/127\.0\.0\.1:[0-9]+\/\S*$/.test(o.link))) ? o.link : "",
     keeps: o.keeps!==false,
+    /* Linux with no keyring (shell/main.js keyringAbsent): signed in all the same, nothing secret kept. */
+    noKeyring: o.noKeyring===true,
     /* The account's picture as the shell keeps it, a data: address alone; "" where none, and the initial shows. */
     picture: signedIn && typeof o.picture==="string" && o.picture.length<=600000 && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(o.picture) ? o.picture : "", /* plant:read-picture */
     /* The team's relay refused this desk's seat (a licence that follows Entra): "removed" or "renew". */
@@ -398,6 +400,8 @@ function signinSay(reason, v, p){
       return [t("Sign-in is not set up yet, so nothing was sent. This is a preview."), ""];
     case "door":
       return [t("This team is no longer offered here, or this computer is already in a team, so nothing was sent."), ""];
+    case "keyring-team":
+      return [t("A team key needs a keyring to be kept, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available.")];
     case "signin-keyring":
       return [t("Signing in needs a keyring, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, lets this computer sign in.")];
     case "signin-switch-out":
@@ -795,7 +799,8 @@ function signinDoor(v){
   /* The invitations waiting, wherever a signed-in door stands but a sign-in in the browser or a refusal of it. */
   if(d && v.signedIn && v.invited && v.invited.length && ["waiting","pressed","policy-waiting","stranded"].indexOf(d.moment)<0){ d.invited=v.invited; d.joinSaid=signinJoinRefused; }
   else if(d && v.signedIn && signinJoinRefused) d.joinSaid=true;
-  if(d && v.signedIn && signinDoorRefused){ d.say=signinSay("door", v); d.calm=false; }
+  if(d && v.signedIn && signinDoorRefused){ d.say=signinSay(signinDoorRefused==="keyring" ? "keyring-team" : "door", v); d.calm=false; d.sayKeyring=signinDoorRefused==="keyring"; } /* plant:door-keyring-said */
+  if(d && v.signedIn && v.noKeyring) d.unkept=[t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, keeps it.")]; /* plant:panel-unkept */
   if(d && v.preview && v.said!=="signin-preview") d.preview=t("Preview only.")+" "+t("Sign-in is not set up yet, so nothing here is sent.");
   return d;
 }
@@ -959,6 +964,7 @@ function signinJoinRefusedHtml(kind){
   if(k==="offer-passed") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The request to join now waits for the licence owner."))+'</p>'; /* plant:offer-passed-said */
   if(k==="offer-refused") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The team leader refused the join. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-refused-said */
   if(k==="unreached") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The sign-in service could not be reached."))+'</p>'; /* plant:offer-unreached-said */
+  if(k==="keyring") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(signinSay("keyring-team", signinV).join(" "))+'</p>'; /* plant:join-keyring-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
@@ -1008,7 +1014,13 @@ function signinPanelHtml(d){
   if(d.preview) h+=signinPreviewHtml({preview:true});
   if(d.wait) h+='<div class="sgn-wait">'+esc(d.wait)+'</div><div class="sgn-run" aria-hidden="true"></div>';
   if(d.team) h+='<p class="sgn-ln">'+esc(d.team)+'</p>';
-  if(d.say) h+='<p class="sgn-say'+(d.calm?' calm':'')+'"><b>'+esc(d.say[0])+'</b><span>'+esc(d.say[1])+'</span></p>';
+  /* ONE FIX SENTENCE A BLOCK (the designer's rule): where two or more of the no-keyring lines stand in the panel, each says what it
+     cannot do and the fix follows once, after the last of them; a join refused, drawn last, carries it. */
+  const joinKeyring=!!d.joinSaid && signinJoinRefused==="keyring";
+  const fixOnce=[!!d.sayKeyring, !!d.unkept, joinKeyring].filter(Boolean).length>1; /* plant:fix-once */
+  const fixHtml='<p class="sgn-cap" data-keyring-fix>'+esc(t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available."))+'</p>';
+  if(d.say) h+='<p class="sgn-say'+(d.calm?' calm':'')+'"><b>'+esc(d.say[0])+'</b><span>'+esc(fixOnce && d.sayKeyring ? "" : d.say[1])+'</span></p>';
+  if(d.unkept) h+='<p class="sgn-cap" data-signin-unkept>'+esc(fixOnce ? d.unkept[0] : d.unkept.join(" "))+'</p>'+(fixOnce && !joinKeyring ? fixHtml : "");
   if(d.invited && d.invited.length) h+=signinInvitedHtml(d.invited, d.joinSaid); /* plant:panel-invited */
   else if(d.joinSaid) h+=signinJoinRefusedHtml();
   if(d.doors && d.doors.length) h+=signinDoorsHtml(d.doors);
@@ -1175,7 +1187,7 @@ function signinAct(act, btn){
   if(act==="door"){
     const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-door") : NaN);
     if(!Number.isInteger(n)) return;
-    return signinCall("signinDoor", n).then(r=>{ signinDoorRefused=!!(r && r.refused==="door"); signinChanged(signinNow(), false); });
+    return signinCall("signinDoor", n).then(r=>{ signinDoorRefused=r && r.refused==="door" ? true : r && r.refused==="keyring" ? "keyring" : false; /* plant:door-keyring-kept */ signinChanged(signinNow(), false); });
   }
   if(act==="another"){ signinChoosing=true; signinTell(); return; }
   if(act==="keep"){ signinChoosing=false; signinTell(); }
@@ -1279,6 +1291,7 @@ function syncMarkWords(why, provider){
 }
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
 function syncUnavailable(why, provider, alone){
+  if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available."); /* plant:sync-keyring */
   /* Etiuda's own side, not the account's: said without "on this account". */
   if(why==="app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.")
     : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open."),"{REASON}",syncWhyWords(why, provider));
