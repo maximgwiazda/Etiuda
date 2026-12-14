@@ -2804,7 +2804,7 @@ function catalogLangTests() {
   V.setCatalogStop(null);
   eq("and dropping it puts the built-in back", V.affinityStop("pl").twoje, 1);
 
-  /* Spec 2.1: the card language supplies the default; commentLang is the fallback. */
+  /* The card language supplies the default; commentLang is the fallback for an action alone, and no scenario form arrives from it. */
   eq("comment language defaults to the primary", V.commentLang(), "en");
   V.setCommentLang("pl");
   eq("a code the catalog speaks is honoured", V.commentLang(), "pl");
@@ -2816,14 +2816,14 @@ function catalogLangTests() {
   eq("a topic the card language carries stays in that language",
      V.intentFieldAt(0, "topic", "pl"), "beta");
   V.SW_TOPIC_PL[0] = "";
-  eq("and a missing one falls back to the comment language",
-     V.intentFieldAt(0, "topic", "pl"), "alpha");
+  eq("and a missing one stays missing: no nominative arrives from the comment language",
+     V.intentFieldAt(0, "topic", "pl"), "");
   eq("and a missing action falls back the same way",
      V.intentFieldAt(0, "cmt", "pl"), "done-en");
   V.setContentLangs(["pl", "en"]);
   V.setCommentLang("en");
   eq("even when the comment language is not the primary",
-     V.intentFieldAt(0, "topic", "pl"), "alpha");
+     V.intentFieldAt(0, "topic", "pl"), "");
   V.SW_STORE.en.length = 0; V.SW_STORE.pl.length = 0;
   V.SW_STORE.en.push(""); V.SW_STORE.pl.push("beta-clause");
   V.setCommentLang("pl");
