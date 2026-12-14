@@ -565,6 +565,33 @@ function v2VarProblems(v,codes,out){
     if(last&&Array.isArray(last.when)&&last.when.length) out.push(where+"the last rule has conditions, and the last is Otherwise");
   });
 }
+/* THE FORMER SPELLINGS IN WHAT A FILE WRITES: reply bodies, rule words and scenario forms, which no filler reads, so each
+   would reach the clipboard as written. Import alone asks (parseCatalogFile); a catalog a desk already holds is never read
+   through here, and still opens. Self-contained, as v2VarProblems is, because harnesses slice this module's functions.
+   `found`, where given, takes each finding as {old, now}, now "" where nothing replaces it. */
+function v2RetiredTokens(data,found){
+  const RETIRED={INTENT:"{SCENARIO_INSTRUMENTAL}", TOPIC:"{SCENARIO_NOMINATIVE}", Z:"z"}, RE=/\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/g;
+  const out=[];
+  /* A doubled brace, {{Z}}, is text for another platform and passes as written, as Studio's publish scan lets it. */
+  const first=s=>{ RE.lastIndex=0; let m; while((m=RE.exec(s))) if(!(s.charAt(m.index-1)==="{"&&s.charAt(m.index+m[0].length)==="}")) return m[1]; return ""; };
+  const scan=(where,words)=>{
+    if(!words||typeof words!=="object"||Array.isArray(words)) return;
+    Object.keys(words).forEach(code=>{
+      const name=first(v2Str(words[code])), now=name==="Z"&&code!=="pl" ? "" : RETIRED[name];
+      if(!name) return;
+      /* Outside Polish {Z} has no replacement: it goes, in Studio's sentence for it. */
+      out.push(where+" ("+code+"): {"+name+"} is no longer "+(now ? "a token. Write "+now+" in its place." : "a variable. Outside Polish nothing takes its place, so delete it."));
+      if(Array.isArray(found)) found.push({old:"{"+name+"}", now:now});
+    });
+  };
+  (Array.isArray(data&&data.cards)?data.cards:[]).forEach((c,i)=>scan("card "+(v2Str(c&&c.id)||("["+i+"]")),c&&c.body));
+  (Array.isArray(data&&data.tags)?data.tags:[]).forEach(t=>{
+    if(v2Str(t&&t.kind)==="request") ["clause","topic","action"].forEach(f=>scan("tag "+v2Str(t.id)+" "+f,t[f]));
+  });
+  const list=data&&data.variables&&Array.isArray(data.variables.list)?data.variables.list:[];
+  list.forEach(d=>(Array.isArray(d&&d.rules)?d.rules:[]).forEach((r,j)=>scan("variables "+v2Str(d.name)+": rule "+(j+1),r&&r.write)));
+  return out;
+}
 function v2ScenarioForm(tag,field,lang){ return v2Str((tag[field]||{})[lang]).trim(); }
 /** Section 2.5 of the specification, and the body rules of 2.6. Every problem rather than the
  *  first, because a maintainer fixing a file wants the whole list, and every message names the
@@ -861,4 +888,4 @@ function catalogToV2(c,opts){
   return out;
 }
 
-export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2Problems, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };
+export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2Problems, v2RetiredTokens, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };

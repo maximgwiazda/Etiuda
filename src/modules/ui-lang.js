@@ -207,6 +207,8 @@ UI_STRINGS.pl={
   "Choose the folder Etiuda reads catalog files from":"Wybierz folder, z którego Etiuda czyta pliki katalogów",
   "That setting could not be saved.":"Nie udało się zapisać tego ustawienia.",
   "{FILE} is not a catalog file Etiuda can read.":"{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
+  "{OLD} is no longer a variable; {NEW} takes its place.":"{OLD} nie jest już zmienną; zastępuje ją {NEW}.",
+  "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":"{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
   "This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.":"To wydanie wymaga Etiudy w wersji {VERSION} lub nowszej, więc zostało zachowane, ale nie jest jeszcze używane, a obecne wydanie działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy nowe wydanie pojawi się tutaj.",
   "{FILE} could not be read.":"Nie udało się odczytać pliku {FILE}.",
   "This computer has no permission to read {FILE}. A copy in a readable folder, such as Documents, can be chosen instead.":"Brak uprawnień do odczytu pliku {FILE}. Można wybrać kopię z dostępnego folderu, na przykład z Dokumentów.",
