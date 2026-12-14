@@ -7285,9 +7285,9 @@ function noteRefused(kept, restored, restore) {
   const at = deskRefused.findIndex(r => r.restore === true); /* plant:refused-desk-first */
   deskRefused.splice(at < 0 ? deskRefused.length : at, 0, { kept: kept, restored: restored });
 }
-/* The page shows one entry at a time, so its dismissal marks that one seen and leaves the rest for the next start. */
+/* The page shows one entry at a time, so its dismissal marks that one seen and leaves the rest for the next start.
+   The envelope is written either way, as a dismissal always wrote it. */
 function seeRefused(kept) {
-  if (typeof kept !== "string" || !kept) return;
   deskRefused = deskRefused.filter(r => { if (r.kept !== kept) return true; deskRefusedSeen.add(r.kept); return false; }); /* plant:refused-seen-one */
   persistDeskEnvelope();
 }
