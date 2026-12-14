@@ -12268,13 +12268,19 @@ What is typed here stays in this browser.`;
     });
   }
   function v2RetiredTokens(data) {
-    const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" }, RE = /\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/;
+    const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" }, RE = /\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/g;
     const out = [];
+    const first = (s) => {
+      RE.lastIndex = 0;
+      let m;
+      while (m = RE.exec(s)) if (!(s.charAt(m.index - 1) === "{" && s.charAt(m.index + m[0].length) === "}")) return m[1];
+      return "";
+    };
     const scan = (where, words) => {
       if (!words || typeof words !== "object" || Array.isArray(words)) return;
       Object.keys(words).forEach((code) => {
-        const m = RE.exec(v2Str(words[code]));
-        if (m) out.push(where + " (" + code + "): {" + m[1] + "} is no longer a token. Write " + RETIRED[m[1]] + " in its place.");
+        const name = first(v2Str(words[code]));
+        if (name) out.push(where + " (" + code + "): {" + name + "} is no longer a token. Write " + RETIRED[name] + " in its place.");
       });
     };
     (Array.isArray(data && data.cards) ? data.cards : []).forEach((c, i) => scan("card " + (v2Str(c && c.id) || "[" + i + "]"), c && c.body));

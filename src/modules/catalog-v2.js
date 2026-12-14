@@ -569,13 +569,15 @@ function v2VarProblems(v,codes,out){
    would reach the clipboard as written. Import alone asks (parseCatalogFile); a catalog a desk already holds is never read
    through here, and still opens. Self-contained, as v2VarProblems is, because harnesses slice this module's functions. */
 function v2RetiredTokens(data){
-  const RETIRED={INTENT:"{SCENARIO_INSTRUMENTAL}", TOPIC:"{SCENARIO_NOMINATIVE}", Z:"z"}, RE=/\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/;
+  const RETIRED={INTENT:"{SCENARIO_INSTRUMENTAL}", TOPIC:"{SCENARIO_NOMINATIVE}", Z:"z"}, RE=/\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/g;
   const out=[];
+  /* A doubled brace, {{Z}}, is text for another platform and passes as written, as Studio's publish scan lets it. */
+  const first=s=>{ RE.lastIndex=0; let m; while((m=RE.exec(s))) if(!(s.charAt(m.index-1)==="{"&&s.charAt(m.index+m[0].length)==="}")) return m[1]; return ""; };
   const scan=(where,words)=>{
     if(!words||typeof words!=="object"||Array.isArray(words)) return;
     Object.keys(words).forEach(code=>{
-      const m=RE.exec(v2Str(words[code]));
-      if(m) out.push(where+" ("+code+"): {"+m[1]+"} is no longer a token. Write "+RETIRED[m[1]]+" in its place.");
+      const name=first(v2Str(words[code]));
+      if(name) out.push(where+" ("+code+"): {"+name+"} is no longer a token. Write "+RETIRED[name]+" in its place.");
     });
   };
   (Array.isArray(data&&data.cards)?data.cards:[]).forEach((c,i)=>scan("card "+(v2Str(c&&c.id)||("["+i+"]")),c&&c.body));

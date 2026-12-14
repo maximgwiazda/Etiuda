@@ -233,15 +233,15 @@ const handed = doc => {
 };
 eq("fc28", [say("{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "pl", { intents: [change], vars: retired }), say("{TOPIC} {Z}", "en", { vars: retired }),
   importSays(oldFile("{Z} {INTENT}")), importSays(oldFile("O {TOPIC}")), importSays(oldFile("z {INTENT:a|b}")), importSays(ruleFile("{Z}")),
-  importSays(formFile("{INTENT}")), importSays(oldFile("z {SCENARIO_INSTRUMENTAL}")), await handed(oldFile("{Z} {INTENT}"))],
+  importSays(formFile("{INTENT}")), importSays(oldFile("z {SCENARIO_INSTRUMENTAL}")), importSays(oldFile("Kod {{Z}} i {{INTENT}}")), await handed(oldFile("{Z} {INTENT}"))],
   ["{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "{TOPIC} {Z}",
     "card c-one (pl): {Z} is no longer a token. Write z in its place.",
     "card c-one (pl): {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.",
     "card c-one (pl): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
     "variables WHEN: rule 1 (pl): {Z} is no longer a token. Write z in its place.",
     "tag t-mail topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
-    "read", "opens"],
-  "a picked file whose body, scenario form or rule writes INTENT, TOPIC or Z is refused with its replacement, the renamed one reads, "
+    "read", "read", "opens"],
+  "a picked file whose body, scenario form or rule writes INTENT, TOPIC or Z is refused with its replacement, the renamed one and a doubled brace read, "
   + "a desk's own handed catalog still opens, and fill() given the old spellings copies them as written, never filled");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
