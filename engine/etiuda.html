@@ -13305,7 +13305,8 @@ What is typed here stays in this browser.`;
     intentNavName: () => intentNavName,
     intentPickedLine: () => intentPickedLine,
     intentRows: () => intentRows,
-    topicAt: () => topicAt
+    topicAt: () => topicAt,
+    varMark: () => varMark
   });
 
   // src/modules/pax-name.js
@@ -38901,6 +38902,7 @@ What is typed here stays in this browser.`;
   var manage_exports = {};
   __export(manage_exports, {
     closeToLibrary: () => closeToLibrary,
+    fillCardReply: () => fillCardReply,
     libraryActionsHtml: () => libraryActionsHtml,
     libraryBodyHtml: () => libraryBodyHtml,
     libraryHeadHtml: () => libraryHeadHtml,
@@ -42199,9 +42201,10 @@ What is typed here stays in this browser.`;
       return body.indexOf("{ROLE}") >= 0;
     });
   }
+  var holeName = (k) => varMark(k) !== k ? varMark(k) : t(k);
   function fillCardReply(m, markedName) {
     const raw = cardText(m, "body", cardLang(m));
-    return esc(raw).replace(/\{([A-Z_]+)(?::[^{}]*)?\}/g, (all, k) => k === "ROLE" ? '<span class="fillx">' + esc(markedName) + "</span>" : '<span class="fillmiss">' + esc(t(k)) + "</span>");
+    return esc(raw).replace(/\{([A-Z_]+)(?::[^{}]*)?\}/g, (all, k) => k === "ROLE" ? '<span class="fillx">' + esc(markedName) + "</span>" : '<span class="fillmiss">' + esc(holeName(k)) + "</span>");
   }
   function roleWheelHtml(names, markedName) {
     let prev = "", cur = "", next = "";

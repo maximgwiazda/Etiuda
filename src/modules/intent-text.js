@@ -506,6 +506,7 @@ export {
   intentFieldAt, intentKeywords, dropIntentKeywords,
   topicAt,
   intentNavName,
+  varMark,
   intentFor,
   intentPickedLine,
   commentTokensInUse,

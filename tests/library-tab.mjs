@@ -1774,6 +1774,21 @@ check("L30 an editor opened from the Library and closed in a conversation leaves
   return Object.values(legs).every(good) || JSON.stringify(legs);
 });
 
+/* The ROLE preview names every token but {ROLE} as the desk names its hole, in the interface's words: the scenario forms by the word
+   for a scenario, never by their token names. */
+check("L36 the ROLE preview names each other token as the desk does, in English and Polish, and never by a token name", () => {
+  if (typeof MG.fillCardReply !== "function") return "fillCardReply is not exported";
+  const body = "{ROLE} {SCENARIO_NOMINATIVE} {SCENARIO_INSTRUMENTAL:a|b|c} {SCENARIO_INSTRUMENTAL}";
+  const holes = lang => {
+    ST0.lsSet("eUiLang", lang);
+    try { return [...MG.fillCardReply({ id: "l36", en: body, pl: body }, "Ops").matchAll(/<span class="fillmiss">([^<]*)<\/span>/g)].map(m => m[1]); }
+    finally { ST0.lsDel("eUiLang"); }
+  };
+  const got = { en: holes("en"), pl: holes("pl") };
+  return JSON.stringify(got) === JSON.stringify({ en: ["SCENARIO", "SCENARIO", "SCENARIO"], pl: ["SYTUACJA", "SYTUACJA", "SYTUACJA"] })
+    || JSON.stringify(got);
+});
+
 /* ================================================================================================
    THE FAILURE PATHS: each plant lifted in a scratch copy of src/, the leg it guards run there by a child.
    ================================================================================================ */
@@ -1806,6 +1821,8 @@ const PLANTS = [
   { tag: "catrows-in-use-word", file: "catalog-offer.js", leg: "L25",
     lift: src => src.includes("+(o.loaded?ecInUseHtml():'')" + String.fromCharCode(10) + "    +(o.newer")
       ? src.replace("+(o.loaded?ecInUseHtml():'')" + String.fromCharCode(10) + "    +(o.newer", String.fromCharCode(10) + "    +(o.newer") : null },
+  { tag: "role-preview-hole", file: "manage.js", leg: "L36",
+    lift: src => src.includes("varMark(k)!==k ? varMark(k) : t(k)") ? src.replace("varMark(k)!==k ? varMark(k) : t(k)", "t(k)") : null },
   { tag: "catrows-folder-open", file: "manage.js", leg: "L25",
     lift: src => src.includes("id=\"mgCatOpen\"") ? src.replace("id=\"mgCatOpen\"","id=\"mgCatOpenX\"") : null },
 ];
