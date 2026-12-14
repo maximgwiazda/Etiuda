@@ -8460,7 +8460,7 @@ const CARD_B = {
       const report = MN.mtReportText();
       const health = MN.mtHealthHtml();
       const grid = MN.mtGridHtml();
-      if (typeof report !== "string" || report.indexOf("Etiuda maintenance report") !== 0) return "report heading";
+      if (typeof report !== "string" || report.indexOf("Etiuda Desk maintenance report") !== 0) return "report heading";
       if (grid.indexOf(FILE) < 0) return "plant did not reach the panel";
       if (report.indexOf(FILE) >= 0 || report.indexOf(TOKEN) >= 0) return "report leaked";
       if (health.indexOf(FILE) >= 0 || health.indexOf(TOKEN) >= 0) return "strip leaked";

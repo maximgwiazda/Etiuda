@@ -109,7 +109,7 @@ function parseCatalogFile(text){
   try{ data=JSON.parse(raw); }
   catch(e){ throw new Error("not a catalog - "+(e&&e.message?e.message:"could not parse")); }
   const wants=v2NeedsEngine(data,E_VERSION);
-  if(wants){ const e=new Error("needs Etiuda "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
+  if(wants){ const e=new Error("needs Etiuda Desk "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
   let c;
   /* The validator refuses a variable under a former name before the words are read: the refusal carries the reason import gives. */
   try{ c=normaliseCatalog(catalogFromV2(data)); }

@@ -522,7 +522,7 @@ function askSyncDelete(){
   el.setAttribute("role","alertdialog");
   el.setAttribute("aria-labelledby","eSyncDeleteT");
   el.innerHTML='<h3 id="eSyncDeleteT">'+esc(t("Delete the synced copy?"))+'</h3>'
-    +'<p>'+esc(t("The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."))+'</p>'
+    +'<p>'+esc(t("The synced copy on our service is deleted, and so is the key to it in your account. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eSyncStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);

@@ -1073,12 +1073,12 @@ await checkAsync("L34 with the switch off and the ledger kept, the clear's row, 
 
 /* THE RESET'S WARNING, on the signed-in path and the signed-out one: the sync words with sync carrying the changes, the old line without. */
 const RESET_WARN = {
-  en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
+  en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
     off: "This cannot be undone. Joining the team again needs a new invitation from its team leader.",
-    ledger: "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." },
-  pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami pozostają na koncie i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    ledger: "This cannot be undone on this computer, but the synced copy is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." },
+  pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami zostają zachowane i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-    ledger: "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia na koncie zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
+    ledger: "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
 };
 await checkAsync("L32 the Reset question's warning line uses the sync words with sync carrying the changes, signed in or out, EN and PL, and the old line otherwise", async () => {
   if (wired) return wired;

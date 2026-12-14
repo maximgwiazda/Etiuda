@@ -1347,7 +1347,7 @@ function syncLine(s, provider){
   if(s.line==="org-off") return t("Your organisation has not turned this on.");
   if(s.line==="ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
   if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda Desk tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
-  if(s.line==="ungiven") return named(t("Turning sync on asks for permission to store Etiuda's files in the {PROVIDER} account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
+  if(s.line==="ungiven") return named(t("Turning sync on asks for permission to keep the key to your synced copy in the {PROVIDER} account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="ungiven-held") return named(t("Your organisation has turned this on, and {PROVIDER} has not yet let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="unavailable") return syncUnavailable(s.why, provider);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
