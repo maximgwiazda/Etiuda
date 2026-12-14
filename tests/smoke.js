@@ -2652,8 +2652,8 @@ const t0 = Date.now();
     return { en: fill("z {SCENARIO_INSTRUMENTAL}", m, 0, "en").trim(),
              pl: fill("z {SCENARIO_INSTRUMENTAL}", m, 0, "pl").trim() };
   });
-  check(/^(z|ze)\b/.test(zTok.pl), "the Polish preposition governs the instrumental");
-  check(/^z\b/.test(zTok.en), "the English preposition stays as written");
+  check(/^(z|ze)\b/.test(zTok.pl), "the Polish preposition governs the instrumental (" + JSON.stringify(zTok.pl) + ")");
+  check(/^z\b/.test(zTok.en), "the English preposition stays as written (" + JSON.stringify(zTok.en) + ")");
 
   /* The export, driven from the Manage button a person would use.
 
