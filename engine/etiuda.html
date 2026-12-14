@@ -43062,7 +43062,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
       st = null;
     }
-    return { accel: String(st && st.accel || ""), taken: !!(st && st.taken), desktop: !!(st && st.desktop), def: String(st && st.def || "") };
+    return { accel: String(st && st.accel || ""), taken: !!(st && st.taken), desktop: !!(st && st.desktop), def: String(st && st.def || ""), door: String(st && st.door || HOTKEY_DOOR) };
   }
   var HOTKEY_DOOR = "etiuda --pick";
   function hotkeyNoteSay(st) {
@@ -43086,7 +43086,7 @@ What is typed here stays in this browser.`;
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(HOTKEY_DOOR) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(st.door) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
@@ -43131,7 +43131,7 @@ What is typed here stays in this browser.`;
   function wireHotkeyRow(box) {
     const b = box.querySelector("#setHotkey"), c = box.querySelector("#setHotkeyCopy");
     if (!b || !hotkeyHost()) return;
-    if (c) c.onclick = () => signinCopy(HOTKEY_DOOR).then((ok) => {
+    if (c) c.onclick = () => signinCopy(hotkeyState().door).then((ok) => {
       if (ok) signinCopied(c);
     });
     b.onclick = () => {

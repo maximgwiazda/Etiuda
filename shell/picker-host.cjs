@@ -33,6 +33,14 @@ function hotkeyRefusal(accel) {
 function hotkeyRefusedBy(platform, session) {
   return platform === "linux" && String(session || "").toLowerCase() === "wayland" ? "desktop" : "taken"; /* plant:hotkey-desktop */
 }
+/* THE COMMAND a shortcut of the system's own calls to open the picker. An AppImage puts nothing on PATH, so where one runs
+   (APPIMAGE names its own file) the command is that path, single-quoted where it holds a space or a character a shell reads,
+   then --pick. Pure: the environment is given. */
+function pickDoorCommand(env) {
+  const image = String(env && env.APPIMAGE || "");
+  if (!image) return "etiuda --pick"; /* plant:pick-door-appimage */
+  return (/^[\w@%+=:,./-]+$/.test(image) ? image : "'" + image.replace(/'/g, "'\\''") + "'") + " --pick";
+}
 let hotkeyHeld = "";                             // the combination registered now, or ""
 let hotkeyTaken = "";                            // the last one the system refused, or ""
 let hotkeyBy = "";                               // hotkeyRefusedBy for that refusal, or ""
@@ -1554,7 +1562,7 @@ ipcMain.on("etiuda:hotkey-state", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
   const want = hotkeyWanted();
   e.returnValue = { accel: want, held: !!want && want === hotkeyHeld, taken: !!want && want === hotkeyTaken,
-                   desktop: !!want && !hotkeyHeld && hotkeyBy === "desktop", def: HOTKEY_DEFAULT };
+                   desktop: !!want && !hotkeyHeld && hotkeyBy === "desktop", def: HOTKEY_DEFAULT, door: pickDoorCommand(process.env) };
 });
 /* A combination tried before the desk stores it: refused by the rule or by Windows, and then the
    one held before stays held; held, and the page stores it, which syncHotkey then finds in place. */
@@ -1574,7 +1582,7 @@ ipcMain.on("etiuda:hotkey-hold", (e, on) => {
 
 return {
   deskAiFetch, deskAiSendConfig, deskReword, EMBED_BUDGET_MS, EMBED_WARM_DELAY_MS, embedSuggest, holdHotkey, HOTKEY_DEFAULT, HOTKEY_KEY,
-  hotkeyRefusal, hotkeyRefusedBy, orgSuggestRows, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
+  hotkeyRefusal, hotkeyRefusedBy, orgSuggestRows, pickDoorCommand, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
   PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerBubblePlan, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
   readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
   warmSuggestSoon

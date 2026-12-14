@@ -56,9 +56,10 @@ function hotkeyState(){
   const h=hotkeyHost();
   let st=null;
   try{ st=h && h.hotkeyState(); }catch(e){ st=null; }
-  return {accel:String(st&&st.accel||""), taken:!!(st&&st.taken), desktop:!!(st&&st.desktop), def:String(st&&st.def||"")};
+  return {accel:String(st&&st.accel||""), taken:!!(st&&st.taken), desktop:!!(st&&st.desktop), def:String(st&&st.def||""), door:String(st&&st.door||HOTKEY_DOOR)};
 }
-/* The command a shortcut of the system's own calls where the desktop lets no program set one; a command, never translated. */
+/* The command a shortcut of the system's own calls where the desktop lets no program set one, as the shell hands it with the
+   state (an AppImage's own path), else this; a command, never translated. */
 const HOTKEY_DOOR="etiuda --pick";
 /* The row's note: where the desktop refused, how to set the shortcut in the system, over the command (shown with it);
    where another program holds the combination, to choose another; else what the row does. */
@@ -92,7 +93,7 @@ function hotkeyRowHtml(){
   return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
     +esc(t("Quick replies"))
     +'<small id="setHotkeyNote">'+esc(hotkeyNoteSay(st))+'</small>'
-    +'<div class="sgn-code" id="setHotkeyDoor"'+(st.desktop?'':' hidden')+'><code>'+esc(HOTKEY_DOOR)+'</code>'
+    +'<div class="sgn-code" id="setHotkeyDoor"'+(st.desktop?'':' hidden')+'><code>'+esc(st.door)+'</code>'
     +'<button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>'+esc(t("Copy"))+'</span><span>'+esc(t("Copied"))+'</span></button></div>'
     +'</div><div class="sc-binds"><button type="button" class="sc-bind sc-long'+(st.accel?"":" sc-empty")+'" id="setHotkey"'
     +' style="flex-basis:100%" title="'+esc(t("Click, then press the new combination"))+'">'
@@ -137,7 +138,7 @@ function hotkeyTry(box,accel,said){
 function wireHotkeyRow(box){
   const b=box.querySelector("#setHotkey"), c=box.querySelector("#setHotkeyCopy");
   if(!b || !hotkeyHost()) return;
-  if(c) c.onclick=()=>signinCopy(HOTKEY_DOOR).then(ok=>{ if(ok) signinCopied(c); });
+  if(c) c.onclick=()=>signinCopy(hotkeyState().door).then(ok=>{ if(ok) signinCopied(c); });
   b.onclick=()=>{
     hotkeyListen(box,true);
     toast(t("Press the new combination (Esc to cancel, Backspace for the default, Delete for none)"));
