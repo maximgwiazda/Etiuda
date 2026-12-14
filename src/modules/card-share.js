@@ -13,6 +13,7 @@ import { CONTENT_LANGS, CATS } from "./content-model.js";
 import { cardLang, cardTitle, findCard, parts } from "./card-model.js";
 import { movedCardIds } from "./card-order.js";
 import { catalogFromV2, catalogToV2, V2_FORMAT, V2_KIND } from "./catalog-v2.js";
+import { sharedReplyRefusal } from "./catalog.js";
 
 let shareOpenId="";
 let closeShareOut=null;
@@ -394,6 +395,13 @@ function openInboxBubble(){
     if(keepBtn) keepBtn.onclick=async ()=>{
       busy(true);
       if(whyEl){ whyEl.hidden=true; whyEl.textContent=""; }
+      /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
+      const refused=sharedReplyRefusal(cur.card);
+      if(refused){
+        busy(false);
+        if(whyEl){ whyEl.textContent=refused; whyEl.hidden=false; }
+        return;
+      }
       const sc=hooks.storedCatalog();
       const catalogId=(sc && sc.id) || "";
       const opened=JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });

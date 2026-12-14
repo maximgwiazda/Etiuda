@@ -137,6 +137,13 @@ function eRetiredLine(r){
   const s=t("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.");
   return s.slice(0,s.indexOf(". ")+1).split("{OLD}").join(old);
 }
+/* A REPLY A TEAMMATE SHARED is a picked file of one card: a former spelling in it is refused with the reason import gives, so Keep
+   never puts a token no filler reads on this desk. "" where the reply holds none. */
+function sharedReplyRefusal(card){
+  const seen=[];
+  v2RetiredTokens({ cards:[card] },seen); /* plant:share-retired */
+  return seen.length ? eRetiredLine(seen[0]) : "";
+}
 /* The code a failed read may carry: "empty" where the read came back with no text, an operating
    system's short code where it named one, and "" where it named none. Anything else is dropped,
    so a path never reaches the sentence. */
@@ -474,6 +481,7 @@ export {
   parseCatalogFile,
   eNeedsNewerLine,
   eUnreadableLine,
+  sharedReplyRefusal,
   fileReadCode,
   fileReadLine,
   catalogDocOf,

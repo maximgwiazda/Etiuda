@@ -21,6 +21,7 @@
  *   fc31           the import's refusal toast giving the reason a former spelling was refused, in English and Polish
  *   fc32           z or ze agreeing with the word seen through markup inside it or around the token
  *   fc33           the marked preview, fences removed, writing what the plain copy writes, a z a variable writes included
+ *   fc34           a reply a teammate shared refused for a former spelling with import's reason, in English and Polish
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -126,7 +127,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 66;
+const EXPECTED = 67;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -283,6 +284,22 @@ eq("fc31", [await toastOf(oldFile("O {TOPIC}"), "en"), await toastOf(oldFile("z 
     "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną.",
     "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable; z takes its place."],
   "the import's refusal says why after the file's line, in English and Polish, and a {Z} outside Polish only that it is no longer a variable");
+/* A reply a teammate shared is a picked file of one card: a former spelling in it is refused, with the reason import gives, in each
+   interface language; a reply without one is kept. */
+const sharedSays = async (c, lang) => {
+  if (!CT) return "no catalog.js";
+  if (typeof CT.sharedReplyRefusal !== "function") return "no sharedReplyRefusal";
+  const ST = await import(MODG(MODDIR, "storage.js"));
+  ST.lsSet("eUiLang", lang);
+  try { return CT.sharedReplyRefusal(c); } finally { ST.lsDel("eUiLang"); }
+};
+const sharedCard = body => ({ id: "c-shared", shelf: "t-op", bodyShape: "plain", title: { en: "Shared" }, body });
+eq("fc34", [await sharedSays(sharedCard({ en: "Hello.", pl: "z {INTENT}" }), "en"), await sharedSays(sharedCard({ en: "On {TOPIC}." }), "pl"),
+  await sharedSays(sharedCard({ en: "Hello {Z} you." }), "en"), await sharedSays(sharedCard({ en: "Hello.", pl: "z {SCENARIO_INSTRUMENTAL}" }), "en"),
+  await sharedSays(sharedCard({ en: "Code {{Z}}." }), "en")],
+  ["{INTENT} is no longer a variable; {SCENARIO_INSTRUMENTAL} takes its place.", "{TOPIC} nie jest już zmienną; zastępuje ją {SCENARIO_NOMINATIVE}.",
+    "{Z} is no longer a variable.", "", ""],
+  "a shared reply writing a former spelling is refused with import's reason in the interface's language; the renamed one and a doubled brace are kept");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -425,6 +442,7 @@ const PLANTS = [
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
+  ["share-retired", "fc34", "src/modules/catalog.js", "  void v2RetiredTokens;"],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]+(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]*(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],

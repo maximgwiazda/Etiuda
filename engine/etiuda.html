@@ -12911,6 +12911,7 @@ What is typed here stays in this browser.`;
     fileReadLine: () => fileReadLine,
     normaliseCatalog: () => normaliseCatalog,
     parseCatalogFile: () => parseCatalogFile,
+    sharedReplyRefusal: () => sharedReplyRefusal,
     storeCatalog: () => storeCatalog,
     storedCatalog: () => storedCatalog
   });
@@ -17220,6 +17221,11 @@ What is typed here stays in this browser.`;
     const s = t("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.");
     return s.slice(0, s.indexOf(". ") + 1).split("{OLD}").join(old);
   }
+  function sharedReplyRefusal(card) {
+    const seen = [];
+    v2RetiredTokens({ cards: [card] }, seen);
+    return seen.length ? eRetiredLine(seen[0]) : "";
+  }
   function fileReadCode(got) {
     if (!got || typeof got !== "object") return "";
     const c = String(got.code || "");
@@ -21040,6 +21046,15 @@ What is typed here stays in this browser.`;
         if (whyEl) {
           whyEl.hidden = true;
           whyEl.textContent = "";
+        }
+        const refused = sharedReplyRefusal(cur.card);
+        if (refused) {
+          busy(false);
+          if (whyEl) {
+            whyEl.textContent = refused;
+            whyEl.hidden = false;
+          }
+          return;
         }
         const sc = hooks.storedCatalog();
         const catalogId = sc && sc.id || "";
