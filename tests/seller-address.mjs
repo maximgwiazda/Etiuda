@@ -190,7 +190,7 @@ CASES.step = () => {
 /* sa7: the builder's config names the tool, and its beforePack says the step's line. */
 CASES.wired = () => {
   const text = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
-  return /module\.exports = sellerAddress\.sellerConfig\(/.test(text) && /\}, process\.env, __dirname\), process\.env, __dirname, output\);\s*$/.test(text)
+  return /module\.exports = linuxTest\.linuxTestConfig\(sellerAddress\.sellerConfig\(/.test(text) && /\}, process\.env, __dirname\), process\.env, __dirname, output\), process\.env\);\s*$/.test(text)
     && /console\.log\(sellerAddress\.sellerStep\(process\.env, module\.exports\.directories\.buildResources\)\)/.test(text);
 };
 

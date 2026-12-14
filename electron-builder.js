@@ -69,6 +69,8 @@ const SIGNIN_SECRET = signinSecret.signinSecretResources(process.env, output);
 const testService = require("./tools/test-service.cjs");
 // THE SELLER'S ADDRESS (tools/seller-address.cjs): only where ETIUDA_PACK_SELLER_ADDRESS names its private file for the packaging command.
 const sellerAddress = require("./tools/seller-address.cjs");
+// THE LINUX TEST BUILD (tools/linux-test.cjs): only where ETIUDA_PACK_LINUX_TEST is set for the packaging command, which tools/release.mjs does on Linux.
+const linuxTest = require("./tools/linux-test.cjs");
 
 // THE SIGNING HOOK: one route or none, chosen by which variables are set. With none the block is
 // absent and electron-builder packages unsigned, which SmartScreen warns about (spec 11.5). No route
@@ -99,7 +101,7 @@ function installFiles(context) {
   console.log("etiuda-files.ini: " + require("./shell/install-files.cjs").writeManifest(context.appOutDir) + " files listed");
 }
 
-module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
+module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
   appId: "app.etiuda.desktop",
   // The display name: the Start menu entry, Add or remove programs, and the install folder.
   // Lowercase everywhere else in 2.x, capital here because it is the product's name on screen.
@@ -254,4 +256,4 @@ module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
     // copy's uninstaller runs through UAC_AsUser_Call (shell/installer.nsh). perMachine true would override this.
     packElevateHelper: false,
   },
-}, process.env, __dirname), process.env, __dirname, output);
+}, process.env, __dirname), process.env, __dirname, output), process.env);
