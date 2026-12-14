@@ -52,7 +52,8 @@ function dropJunction(dir) {
   if (fs.existsSync(link)) throw new Error('junction remains at ' + link);
 }
 function releaseEnv(homeRoot) {
-  const env = Object.assign({}, process.env, { ETIUDA_RELEASE_HOME_ROOT: homeRoot });
+  /* The Windows plan, whatever host this runs on: these legs read the steps before the window wall as Windows runs them. */
+  const env = Object.assign({}, process.env, { ETIUDA_RELEASE_HOME_ROOT: homeRoot, ETIUDA_RELEASE_PLATFORM: 'win32' });
   delete env.ETIUDA_BUILD_DAY;
   delete env.ETIUDA_BUILD_COMMIT_DAY;
   delete env.ETIUDA_PRETEND_TODAY;
@@ -182,7 +183,7 @@ function d1Cases(parentDir, homes) {
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(d1, 'node_modules'), 'junction');
 
   for (const rel of [
-    'tools/release.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs',
+    'tools/release.mjs', 'tools/release-linux.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs',
     'tools/esigner.cjs', 'tools/test-service.cjs', 'tools/linux-test.cjs', 'tools/signin-secret.cjs', 'tools/seller-address.cjs',
     'tools/build.mjs', 'tools/bundler-probe/build.mjs',
     'tests/engine.js', 'electron-builder.js',
