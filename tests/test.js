@@ -7214,6 +7214,15 @@ function lintCatalogTests() {
   const tokens = (en, pl) => { const c = toy(); c.cards[0].title.pl = "Witaj";
     c.cards[0].body = { en: en, pl: pl }; return c; };
   const TOK_WARN = / is not a token the desk fills/;
+  /* A catalog that defines its own WHO fills {WHO} with its rules, as the desk does: no rename error and no unknown-token line. */
+  {
+    const own = tokens("Hello {WHO}.", "Witaj {WHO}.");
+    own.variables = { list: [{ name: "WHO", rules: [{ when: [], write: { en: "X", pl: "X" } }] }] };
+    const r = lintCatalog(own), bare = lintCatalog(tokens("Hello {WHO}.", "Witaj."));
+    eq("lint a catalog defining its own WHO says nothing of {WHO}, while one that does not keeps the rename error",
+       [r.errors.filter(e => /WHO/.test(e)).length, r.warnings.filter(w => /WHO/.test(w)).length, bare.errors.filter(e => /\{WHO\} token in/.test(e)).length],
+       [0, 0, 1]);
+  }
   eq("lint a body carrying {FOO} warns once, naming the card, the language and the token",
      lintCatalog(tokens("Hello there.", "Dzien dobry {FOO}.")).warnings,
      ["card 1: {FOO} in the PL body is not a token the desk fills, so it is copied as written"]);
@@ -8049,8 +8058,8 @@ function lintCatalog(c, at) {
   /* {WHO} was renamed {ROLE} in 1.5.0; the engine resolved both until 2026-08-14, when the
      migration was declared complete and the shim removed. A catalog still carrying {WHO} now
      shows the literal token to whoever the macro is pasted at - which is exactly the class of
-     thing errors exist for. */
-  {
+     thing errors exist for. A catalog that defines its own WHO fills it with its rules, and is not told to rename it. */
+  if (!catVar("WHO")) {
     const legacy = [];
     (c.cards || c.macros || []).forEach((m, i) => {
       if (!m) return;
