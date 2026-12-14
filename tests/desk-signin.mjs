@@ -4114,7 +4114,7 @@ const htmlText = h => String(h).replace(/&lt;/g, "<").replace(/&gt;/g, ">").repl
 /* Whether `page` is the landing for `kind` in `lang`: its headline in the h1, its line, its tab title before the app's name, its foot. */
 const landIs = (page, kind, lang) => {
   const w = LAND_WORDS[lang][kind], t = htmlText(page);
-  return !!w && t.indexOf("<h1>" + w[0] + "</h1>") > 0 && t.indexOf(">" + w[1] + "<") > 0 && t.indexOf("<title>" + w[2] + " · Etiuda</title>") > 0
+  return !!w && t.indexOf("<h1>" + w[0] + "</h1>") > 0 && t.indexOf(">" + w[1] + "<") > 0 && t.indexOf("<title>" + w[2] + " · Etiuda Desk</title>") > 0
     && t.indexOf(LAND_WORDS[lang].foot) > 0 && t.indexOf("<html lang=\"" + lang + "\">") > 0;
 };
 /* The landing's policy: nothing fetched, framed or run, the served page's own style alone by its hash. */

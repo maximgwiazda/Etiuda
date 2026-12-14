@@ -2031,7 +2031,7 @@ try {
       const settingsItem = (tray && tray.menu && tray.menu.template || []).find(item => item.label === "Settings");
       if (settingsItem && settingsItem.click) settingsItem.click();
       const went = (w.sent || []).indexOf("etiuda:tray-go") >= 0 && shows === 1;
-      d6Menu = !!tray && tray.tip === "Etiuda" && JSON.stringify(labels) === JSON.stringify(want)
+      d6Menu = !!tray && tray.tip === "Etiuda Desk" && JSON.stringify(labels) === JSON.stringify(want)
         && labels2.indexOf("Notifications: off") >= 0 && meta.trayNotes === false && opened && went;
       if (!d6Menu) d6MenuWhy = JSON.stringify({ tip: tray && tray.tip, labels: labels, labels2: labels2, notes: meta.trayNotes, opened: opened, went: went });
     }

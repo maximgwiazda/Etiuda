@@ -728,7 +728,7 @@ async function run() {
       return end < 0 ? "" : src.slice(at, end + 2);
     };
     const guard = (f) => { try { return f() === true; } catch { return false; } };
-    const WANT = "[Desktop Entry]\nType=Application\nName=Etiuda\nExec=/opt/Etiuda/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
+    const WANT = "[Desktop Entry]\nType=Application\nName=Etiuda Desk\nExec=/opt/Etiuda/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
     const legs = (T) => {
       const x = mk("xdg"), home = mk("home");
       const dir = path.join(x, "autostart"), file = path.join(dir, "etiuda.desktop");
@@ -794,7 +794,7 @@ async function run() {
       && fs.readFileSync(path.join(homeDir, "etiuda-studio.desktop"), "utf8").includes("\nName=Etiuda Studio\n")
       && !fs.existsSync(path.resolve("relative")),
       "ub6 with no XDG_CONFIG_HOME, or a relative one, the file goes to home/.config/autostart, and Studio's file is etiuda-studio.desktop");
-    const odd = trayMod.buildAutostartFile({ name: "Etiuda Desk", exe: "/opt/a b/$x\"y%z", args: ["--hidden"] });
+    const odd = trayMod.buildAutostartFile({ name: "Etiuda", exe: "/opt/a b/$x\"y%z", args: ["--hidden"] });
     check(odd.includes('Exec="/opt/a b/\\$x\\"y%%z" --hidden\n'),
       "ub7 an Exec path with spaces, a dollar, a quote or a percent is quoted and escaped, never read as a field code");
 

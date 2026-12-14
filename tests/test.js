@@ -1176,7 +1176,7 @@ const EMPTY_DESK_WORDS = {
   en: { head: "Etiuda Desk is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
     panel: "Join your team", line: "The team leader invites this account by its email address. The invitation appears here.",
     hint: "No invitation yet? The team leader sends one.", quiet: "Working on your own?", load: "Load catalog file" },
-  pl: { head: "Etiuda czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
+  pl: { head: "Etiuda Desk czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
     panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
     hint: "Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.", quiet: "Praca bez zespołu?", load: "Wczytaj plik katalogu" }
 };
@@ -5253,10 +5253,10 @@ function recoveryWindowTests() {
     [1, true, true, false, false, 500, 444, 400, 112, false, true, false]);
   const d = doc(a.w);
   const links = [...d.matchAll(/<a href="\?answer-(\d)"( class="go" autofocus)?>([^<]*)<\/a>/g)].map(m => [+m[1], !!m[2], m[3]]);
-  eq("its page is a file of the desk's language titled Etiuda, carries no script under a policy refusing any, and asks in one line with the two choices as links, the leading one filled, focused and last",
+  eq("its page is a file of the desk's language titled Etiuda Desk, carries no script under a policy refusing any, and asks in one line with the two choices as links, the leading one filled, focused and last",
     [a.w && a.w.file === path.join(tmp, "etiuda-recovery-4242.html"), /^<!DOCTYPE html>\n<html lang="pl">\n<meta charset="utf-8">/.test(d),
      (/<title>([^<]*)<\/title>/.exec(d) || [])[1], o.title, /script-src 'none'/.test(d), /<script/i.test(d), (/<h1>([^<]*)<\/h1>/.exec(d) || [])[1], links],
-    [true, true, "Etiuda", "Etiuda", true, false, PL.gone, [[1, false, PL.close], [0, true, PL.restart]]]);
+    [true, true, "Etiuda Desk", "Etiuda Desk", true, false, PL.gone, [[1, false, PL.close], [0, true, PL.restart]]]);
   eq("the page keeps the arrow, cannot be selected, drags by its ground, has a dark face and a high-contrast ring, and the desk's own blue",
     [/body\{[^}]*cursor:default/.test(d), /a\{[^}]*cursor:default/.test(d), /user-select:none/.test(d), /-webkit-app-region:drag/.test(d),
      /@media \(prefers-color-scheme:dark\)/.test(d), /@media \(forced-colors:active\)/.test(d), /--fill:#0e67d8;/.test(d), /--fill:#136adc;/.test(d)],

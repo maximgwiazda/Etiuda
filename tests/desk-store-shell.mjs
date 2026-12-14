@@ -1897,7 +1897,7 @@ const FOLDER_WORDS = {
 };
 const SEAT_EN = ["Signed in", "This computer has its seat. Etiuda Desk carries on by itself; this tab can be closed.", "Signed in"];
 const unHtml = h => String(h).replace(/&#39;/g, "'").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-const wordsAre = (html, w) => { const x = unHtml(html); return x.indexOf("<h1>" + w[0] + "</h1>") >= 0 && x.indexOf(">" + w[1] + "<") >= 0 && x.indexOf("<title>" + w[2] + " · Etiuda</title>") >= 0; };
+const wordsAre = (html, w) => { const x = unHtml(html); return x.indexOf("<h1>" + w[0] + "</h1>") >= 0 && x.indexOf(">" + w[1] + "<") >= 0 && x.indexOf("<title>" + w[2] + " · Etiuda Desk</title>") >= 0; };
 const folderPage = (page, k) => page.status === 200 && wordsAre(page.body, FOLDER_WORDS.en[k]);
 /* (n0) NO STORE OFFERED, NOTHING ASKED: the licence service answering a sign-in without "storeOffer": true (today's service). Each
    provider's sign-in asks the provider what it asked before sync (Microsoft "openid profile email offline_access", Google "openid email profile"), one browser

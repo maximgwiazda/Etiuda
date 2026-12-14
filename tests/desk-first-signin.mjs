@@ -306,7 +306,7 @@ try {
         firstFocus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.eProvider || "" : "",
         listHidden: !!(scr && scr.querySelector("#fsMore") && scr.querySelector("#fsMore").hidden),
         bandVisible: !!bRect && bRect.height > 20,
-        hasBrand: !!(band && band.querySelector(".brand[aria-label='Etiuda']")),
+        hasBrand: !!(band && band.querySelector(".brand[aria-label='Etiuda Desk']")),
         chromeHidden: (!tabs || getComputedStyle(tabs).display === "none")
           && (!fills || getComputedStyle(fills).display === "none")
           && (!pills || getComputedStyle(pills).display === "none")
