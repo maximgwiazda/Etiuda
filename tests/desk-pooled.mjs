@@ -107,7 +107,7 @@ function viewShellOf(swap) {
       (R => R.slice(once(R, "\nfunction managedStrands(") + 1, R.indexOf("\n", once(R, "\nfunction managedStrands(") + 1)))(fileOf(src, "\nfunction managedStrands(")),
       (R => R.slice(once(R, "\nfunction rawPublic(") + 1, R.indexOf("\n", once(R, "\nfunction rawPublic(") + 1)))(fileOf(src, "\nfunction rawPublic(")),
       fnIn("function branchIdOf("), fnIn("function branchIdentity("),
-      fnIn("function deskKeyStranded("), fnIn("function signinView("), fnIn("function signinViewOf("), fnIn("function signinWorks("),
+      fnIn("function deskKeyStranded("), fnIn("function keyringAbsent("), fnIn("function signinView("), fnIn("function signinViewOf("), fnIn("function signinWorks("),
       fnIn("function signinWorksOf("), fnIn("function signinSaidOf(")].join("\n")
     + "\nreturn { branchIdentity, signinView, set: (b) => { deskBranch = b; deskBranchOld = []; deskStranded = false; deskStrandedFor = \"\"; }, get: () => ({ branch: deskBranch, stranded: deskStranded }) };";
   const st = { saved: 0, opens: new Set(), openCalls: 0, tells: 0, managed: null, held: null, said: [] };

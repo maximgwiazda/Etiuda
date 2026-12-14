@@ -2670,6 +2670,11 @@ function sealsForReal(storage, platform) {
     return LINUX_KEYRINGS.test(String(storage.getSelectedStorageBackend()));
   } catch { return false; }
 }
+/* Linux with no keyring: the desk signs in all the same, keeping nothing secret, and what needs a kept secret says it needs a
+   keyring. Elsewhere false, so Windows keeps every answer sealsForReal gave it. Pure. */
+function keyringAbsent(storage, platform) {
+  return platform === "linux" && !sealsForReal(storage, platform); /* plant:keyring-absent */
+}
 let plainSaid = false, keyringSaid = false;
 function branchSealable() {
   const ok = sealsForReal(safeStorage, process.platform);
@@ -4751,7 +4756,7 @@ function deskAiSave(fields) {
   const carried = kept && kept.for === "" && after.endpoint ? kept.key : "";
   const dropped = !typed && !carried && !!kept && kept.for !== "" && kept.for !== after.endpoint;
   const key = typed || carried;
-  if (key && !branchSealable()) return { ok: false, why: "unsealed", settings: answer() };
+  if (key && !branchSealable()) return { ok: false, why: keyringAbsent(safeStorage, process.platform) ? "keyring" : "unsealed", settings: answer() }; /* plant:ai-key-keyring */
   try {
     if (key) {
       const sealed = safeStorage.encryptString(JSON.stringify({ for: after.endpoint, key: key })).toString("base64");
@@ -10056,6 +10061,23 @@ function signinKeep(storage, platform, token) {
 function signinKept(storage, sealed) {
   try { return sealed ? String(storage.decryptString(Buffer.from(String(sealed), "base64"))) : ""; } catch { return ""; }
 }
+/* THE SIGN-IN'S KEY WITH NO KEYRING (keyringAbsent): made at a press and held in memory alone, never written, so no branch key and no
+   desk file are made and each start is a new desk that signs in again. The licence service seats a person once whatever their
+   desks, and the machine mark frees the place the run before held here, so nothing piles up on the licence. Until a press, and
+   wherever a keyring answers, the branch key as before. */
+let runDesk = null;
+function signinIdentity(make) {
+  if (runDesk || (make !== false && keyringAbsent(safeStorage, process.platform))) { /* plant:run-key-when */
+    if (!runDesk) { const s = crypto.generateKeyPairSync("ed25519"); runDesk = { key: rawPublic(s.publicKey), priv: s.privateKey }; } /* plant:run-key */
+    return { id: branchIdOf(runDesk.key), key: runDesk.key, box: "" };
+  }
+  return branchIdentity(make);
+}
+/* The private half signinIdentity's key signs with, or null. */
+function signinPrivate() {
+  if (runDesk) return runDesk.priv; /* plant:run-private */
+  return deskBranch ? openPrivate(deskBranch.sign.priv) : null;
+}
 
 /* THE LICENCE SERVICE'S DOOR for the desk, beside fetchNote's: one POST of JSON to signin/desk alone, the body at most 8 KiB. The
    bytes the desk key signs are the service's own (requests.mjs signinDeskBytes): its line, then the provider, the SHA-256 of the
@@ -11193,9 +11215,11 @@ function signinLabHeld() {
 let signinTableBase, signinPinStamp = "";
 function signinState() {
   const managed = managedPolicy(), stamp = JSON.stringify(managed);
-  const me = branchIdentity(false), key = me ? me.key : "";
+  const me = signinIdentity(false), key = me ? me.key : "";
   const keyOk = !signinState._key || key === signinState._key; /* plant:state-key */
   if (signinStore !== undefined && (keyOk || signinBusy || signinRenewing || signinOutFlight) && (stamp === signinPinStamp || signinBusy || signinRenewing || signinOutFlight)) return signinStore; /* plant:signin-follows */
+  /* The run's own seat is in no file (signinSaved), so a read again under the same key keeps it. */
+  const runHeld = typeof runDesk !== "undefined" && runDesk && keyOk && signinStore ? signinStore.held : null; /* plant:run-held-kept */
   if (signinTableBase === undefined) signinTableBase = SIGNIN_PROVIDERS;
   const pinned = signinPinTable(signinTableBase, managed);
   SIGNIN_PROVIDERS = managed.waiting === true ? signinTableBase : pinned; /* plant:signin-file-unpinned */
@@ -11209,6 +11233,7 @@ function signinState() {
   signinStore = signinFileRead(text, SIGNIN_DESK_PACKED); /* plant:door-file-packed */
   const rawHeld = signinStore.held;
   signinStore = signinFileHeld(signinStore, text, me ? me.key : ""); /* plant:file-held */
+  if (runHeld) signinStore.held = runHeld;
   SIGNIN_PROVIDERS = pinned; /* plant:pin-taken */
   signinPinStamp = stamp;
   signinStore.managed = managed;
@@ -11218,15 +11243,19 @@ function signinState() {
   if (!(me && me.key) && rawHeld && (rawHeld.cert || rawHeld.code)) { const stripped = signinStore; signinStore = undefined; return stripped; } /* plant:state-no-key */
   return signinStore;
 }
+/* Under the run's own key (signinIdentity) the seat held is this run's alone: the file is written without it, so nothing of it is kept. */
+function signinSaved(s) {
+  return runDesk ? Object.assign({}, s, { held: null }) : s; /* plant:run-held-unwritten */
+}
 function signinSave() {
   const clock = signinClockNow();
   try {
-    writeReplacing(path.join(app.getPath("userData"), SIGNIN_FILE), signinClockText(signinFileMarkText(signinFileText(signinState()), signinSign), signinClock, signinSign)); /* plant:file-mark-save */
+    writeReplacing(path.join(app.getPath("userData"), SIGNIN_FILE), signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign)); /* plant:file-mark-save */
     signinClockKept = clock.desk;
   } catch (e) { console.error("etiuda: the sign-in could not be kept - " + e.message); }
 }
 function signinSign(bytes) {
-  const key = deskBranch ? openPrivate(deskBranch.sign.priv) : null;
+  const key = signinPrivate();
   return key ? crypto.sign(null, bytes, key).toString("hex") : "";
 }
 /* Whether this desk has a team folder to write its seat into: a team whose lead it pinned. A request to join is made over the relay and
@@ -11366,6 +11395,7 @@ function signinDoorsShown(held, now) {
    invitation pins it, kept with what the desk had before so Cancel puts it back; nothing is written now, since the request is
    written once the relay names it (signinDoorKept). Refused alike, with nothing changed, where the door is not one offered now. */
 function signinDoorJoin(n) {
+  if (typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform)) return Object.assign({}, joinView(), { refused: "keyring" }); /* plant:door-join-keyring */
   if (deskKeys === undefined) deskKeys = readDesk();
   const held = signinState().held, shown = signinDoorsShown(held, Date.now());
   const d = Number.isInteger(n) && shown.some(x => x.n === n) ? held.doors[n] : null;
@@ -11405,6 +11435,8 @@ ipcMain.handle("etiuda:signin-door", (e, n) => {
 /* JOIN, the person's one press on a lead's invitation to their address (board 1017): the service's ask for it, and where the seat is
    taken at once, the renewal that brings it and the knock at that team's door the renewal handed. {joined} or {refused: "join"}. */
 async function signinJoinNow(n) {
+  /* A team key could not be kept, so no join is asked of the service. */
+  if (typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform)) return { refused: "keyring" }; /* plant:join-keyring */
   const st = signinState(), held = st.held, inv = held && Array.isArray(held.invited) && Number.isInteger(n) ? held.invited[n] : null;
   const me = inv ? branchIdentity(false) : null;
   if (!inv || !me || signinBusy || (harnessLaunch() && !signinLabHeld()) || !net || typeof net.fetch !== "function") return { refused: "join" };
@@ -11745,7 +11777,8 @@ function signinView() {
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
-    typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */
+    typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}, /* plant:move-turned-view */
+    typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}); /* plant:view-no-keyring */
 }
 /* The held seat's own account of what it pays (board 1020), the portal's address included, which the view hands the page as a yes or no. */
 function signinPaysNow() {
@@ -11761,7 +11794,7 @@ function signinOnlineNow() {
   try { return !(net && typeof net.isOnline === "function" && net.isOnline() === false); } catch { return true; }
 }
 function signinClockNow() {
-  const held = signinState().held, me = branchIdentity(false), key = me ? me.key : "", wall = Date.now(), mono = signinMono();
+  const held = signinState().held, me = signinIdentity(false), key = me ? me.key : "", wall = Date.now(), mono = signinMono();
   const wasClock = signinClock !== null, wasKey = signinClockKey;
   /* Read again whenever the desk's key is not the one it was read under, so an ask before the key exists loses no kept time. */
   if (signinClock === null || signinClockKey !== key) { /* plant:clock-key */
@@ -11959,8 +11992,10 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   const p = signinOffered().find(x => x.id === id);
   if (!p && signinPreviewing() && signinKnown(id)) { signinSaid = "signin-preview"; tellSignin(); return signinView(); } /* plant:preview-press */
   if (!p || !net || typeof net.fetch !== "function") { signinSaid = "signin-none"; return signinView(); } /* plant:signin-offered */
-  if (!sealsForReal(safeStorage, process.platform)) { signinSaid = "signin-keyring"; tellSignin(); return signinView(); } /* plant:signin-keyring */
-  const me = branchIdentity(true);
+  /* With no keyring on Linux the sign-in goes ahead under the run's own key (signinIdentity), keeping nothing secret. */
+  const absent = keyringAbsent(safeStorage, process.platform);
+  if (!absent && !sealsForReal(safeStorage, process.platform)) { signinSaid = "signin-keyring"; tellSignin(); return signinView(); } /* plant:signin-keyring */
+  const me = signinIdentity(true);
   if (!me) { signinSaid = "signin-none"; return signinView(); }
   /* The folder's token the run hands is kept only once this sign-in is taken, so a refused account's never stands for the seated one. */
   let folderGot = null;
@@ -11968,6 +12003,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   /* Google's folder asked with the sign-in, one consent, where sync may be on and this desk has heard the service offer it. */
   io.folderFirst = p.id === "google" && storeOn() && signinStoreHeard(st); /* plant:folder-first */
   if (storeOn() && signinFolderApart(p.id) && !io.folderFirst) run.landMs = SIGNIN_FOLDER_LAND_MS; /* plant:folder-land-ms */
+  /* With no keyring the store cannot keep its keys, so the provider is asked for no folder. */
+  if (absent) { Object.defineProperty(io, "store", { value: false }); io.folderFirst = false; delete run.landMs; } /* plant:keyring-no-folder */
   io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */
   signinBusy = run;
   signinSaid = "";
@@ -12049,7 +12086,7 @@ ipcMain.handle("etiuda:signin-stop", (e) => {
    signinLeave is that work for the account state `s` holds, Sign out's and a sign-in as another account's alike. */
 function signinOutNow() {
   if (signinBusy) return signinView();
-  const s = signinState(), me = branchIdentity(false);
+  const s = signinState(), me = signinIdentity(false);
   if (signinAccountKept(s)) return signinView(); /* plant:out-managed */
   signinLeave(s, me);
   signinSaid = "";
@@ -12111,7 +12148,7 @@ function signinOutSend(key) {
 }
 /* A sign out the service did not take, asked again while nobody is signed in and nothing else is out, for the desk key it was for. */
 function signinOutAgain() {
-  const s = signinState(), me = branchIdentity(false);
+  const s = signinState(), me = signinIdentity(false);
   if (!s.out || s.held || signinBusy || signinOutFlight || !net || typeof net.fetch !== "function" || !signinOffered().length) return Promise.resolve(false);
   if (!me || me.key !== s.out) { delete s.out; signinSave(); return Promise.resolve(false); }
   return signinOutSend(s.out); /* plant:out-again */
@@ -12203,7 +12240,7 @@ async function signinRenewNow(o) {
   if (!held || signinBusy) return ""; /* plant:renew-no-token */
   /* Only while signed in: the service answers a desk signed out alike and ends nothing. */
   storeEndAgain().catch(() => false); /* plant:store-end-again */
-  const p = signinOffered().find(x => x.id === held.provider), me = branchIdentity(false);
+  const p = signinOffered().find(x => x.id === held.provider), me = signinIdentity(false);
   if (!p || !me) return ""; /* plant:renew-offered */
   const pending = signinRenewHeld(signinIo({ loop: null }), p, me.key, held, Date.now);
   signinRenewing = pending; /* plant:renew-marked */
@@ -13264,7 +13301,7 @@ ipcMain.handle("etiuda:store-consent", (e) => {
 async function storeLookNow() {
   if (harnessLaunch() && !signinLabHeld()) return null;
   /* Every store judgement reads the seat as the service last said it (signinSaidOf), as each read no certificate before. */
-  const held = signinSaidOf(signinState().held), me = branchIdentity(false);
+  const held = signinSaidOf(signinState().held), me = signinIdentity(false);
   const p = held ? signinOffered().find(x => x.id === held.provider) : null;
   if (!p || !me || !held.cert || !signinCertOk(held.cert, me.key) || signinRevokedHas(held.revoked, held.cert)) return null;
   await storeStartNow(); /* plant:start-auto */
@@ -13273,7 +13310,7 @@ async function storeLookNow() {
   if (!pol.on) storeSyncStop();
   if (!pol.on) return null; /* plant:store-off */
   if (!storeOffered()) { storeSyncStop(); return null; } /* plant:look-offer */
-  if (!sealsForReal(safeStorage, process.platform)) return storeSettle({ state: "unavailable", why: "" });
+  if (!sealsForReal(safeStorage, process.platform)) return storeSettle({ state: "unavailable", why: keyringAbsent(safeStorage, process.platform) ? "keyring" : "" }); /* plant:store-keyring */
   /* The page is told when a look begins and when it ends, so the row says a look runs only while one does. */
   storeLooking++; tellStore(); /* plant:store-look-told */
   try { return await storeLookRun(p, held, me, pol); } finally { storeLooking--; tellStore(); } /* plant:store-look-count */

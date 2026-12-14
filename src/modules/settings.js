@@ -298,6 +298,8 @@ function accountCardHtml(v, you){
     if(v.refused==="replaced") h+=say(signinSay("replaced", v))+signinProvidersHtml(v.offered, true);
     else if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
     else if(told && told.kind!=="pressed") h+=say(told.say)+(told.providers ? signinProvidersHtml(v.offered, true) : "");
+    /* Linux with no keyring: the sign-in holds for this run and each renewal asks again (shell/main.js keyringAbsent). */
+    if(v.noKeyring) h+='<p class="sgn-cap" data-signin-unkept>'+esc(t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, keeps it."))+'</p>'; /* plant:account-unkept */
     if(you) h+='<div class="sgn-you">'+you+'</div>';
     return h+'</div>';
   }
@@ -387,7 +389,7 @@ function accountComputersTile(v){
 function accountTeamTile(v, p){
   const val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
   /* A press at a door the shell refused is said on the team's tile, where it was pressed. */
-  const doorSaid=signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
+  const doorSaid=signinDoorRefusedNow() ? signinSay(signinDoorRefusedNow()==="keyring" ? "keyring-team" : "door", v).join(" ").trim() : "";
   /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
   /* A team with no name of its own is already named by its lead ("{FIRST}'s team"), so the lead is not said again. */
   if(p.team) return row("team","people",t("Team"),doorSaid,
@@ -825,6 +827,7 @@ function orgModelWhy(why, fields){
     : why==="provider" ? t("Not sent. Etiuda does not know the AI service named in the settings: {NAME}").split("{NAME}").join(String(f.provider||""))
     : why==="endpoint" ? t("Not sent. The AI service's address must be a full https address with no user name, query or fragment: {URL}").split("{URL}").join(String(f.endpoint||""))
     : why==="unsealed" ? t("The key was not saved. This computer has no open keyring to store it for this account.")
+    : why==="keyring" ? t("The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available.") /* plant:ai-keyring */
     : why==="model" ? t("That model name could not be kept, so the one before stands.")
     : why==="key" ? t("The new key could not be saved. The previous key is still in use.")
     : t("The setting could not be saved.");
@@ -1487,6 +1490,7 @@ onJoinPainted(()=>{
 
 export {
   openSettings,
+  orgModelWhy,
   applyPrefs,
   repaintScreen,
   hotkeyFromEvent,
