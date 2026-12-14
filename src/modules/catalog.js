@@ -11,7 +11,7 @@ import { E_VERSION } from "./env.js";
 import { setCatalogGreet } from "./greeting.js";
 import { setCatalogVariables } from "./variables.js";
 import { setCatalogStop } from "./affinity.js";
-import { fileStamp, toastRefusal, t } from "./ui-lang.js";
+import { fileStamp, toastRefusal, t, langName } from "./ui-lang.js";
 
 /* ---- catalog: Etiuda ships empty - a catalog supplies cards, intents, categories and
    facts, playing the role built-in content used to, and personal edits layer on top.
@@ -135,8 +135,21 @@ function eNeedsNewerLine(v){
 function eUnreadableLine(e,name){
   if(e&&e.needsEngine) return eNeedsNewerLine(e.needsEngine);
   const line=t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name||""));
-  const why=e&&e.retired ? eRetiredLine(e.retired) : ""; /* plant:fc-retired-toast */
+  const why=e&&e.retired ? eRetiredLine(e.retired) : e&&e.reason ? eReasonLine(e.reason) : ""; /* plant:fc-retired-toast */
   return why ? line+" "+why : line;
+}
+/* WHY A FILE WAS REFUSED, in the reader's words: the refusal's `reason`, {code, n, title, lang}, beside its line as written.
+   Never a key; a language by its name where the interface has one. "" for a code with no sentence. */
+function eReasonLine(r){
+  const c=r&&r.code; /* plant:fc-reason-line */
+  const s=c==="no-list" ? t("It holds no list of replies.")
+    : c==="no-replies" ? t("It holds no replies.")
+    : c==="reply-unread" ? t("Reply {N} cannot be read.")
+    : c==="reply-no-title" ? t("Reply {N} has no title.")
+    : c==="reply-no-text" ? t("Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.")
+    : "";
+  return s.split("{N}").join(String(r.n==null?"":r.n)).split("{TITLE}").join(String(r.title||""))
+    .split("{LANG}").join(langName(String(r.lang||"")));
 }
 /* WHY A FORMER SPELLING WAS REFUSED, with no order in it. Outside Polish {Z} has nothing in its place, so only the first sentence
    of its line is said; both languages end that sentence at the first full stop. */
@@ -186,7 +199,7 @@ function fileReadLine(name, code){
  *  here, so two catalogs are the same exactly when this returns the same thing. */
 function normaliseCatalog(data){
   const cardsOut=parseMacrosData(data);            // validates every card, dedupes ids
-  if(!cardsOut.length) throw new Error("no cards in file");
+  if(!cardsOut.length) throw Object.assign(new Error("no cards in file"), {reason:{code:"no-replies"}});
   const cat={ format:1, kind:"playbook-catalog",
               categories:{}, intents:null, cards:cardsOut,
               facts:(data&&typeof data.facts==="string")?data.facts:"" };

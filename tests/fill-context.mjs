@@ -23,6 +23,7 @@
  *   fc33           the marked preview, fences removed, writing what the plain copy writes, a z a variable writes included
  *   fc34           a reply a teammate shared refused for a former spelling with import's reason, in English and Polish
  *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
+ *   fc36           a file refused for its replies told why in the reader's words, English and Polish, its raw line kept
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -128,7 +129,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 68;
+const EXPECTED = 69;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -313,6 +314,37 @@ eq("fc35", [await toastOf(namedFile("INTENT"), "en"), await toastOf(namedFile("T
     "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną; zastępuje ją z.",
     "read"],
   "a variable named INTENT, TOPIC or Z is refused with what takes its place, in English and Polish; another name reads");
+/* A file refused for its replies is told why in the reader's words after the file's line, never by a key, the raw line kept as the error's
+   message for whoever matches it. */
+let MJ = null;
+try { MJ = await import(MODG(MODDIR, "macros-json.js")); } catch (e) { MJ = null; }
+const toastE = async (go, lang) => {
+  if (!CT || !MJ) return "no catalog.js or macros-json.js";
+  const ST = await import(MODG(MODDIR, "storage.js"));
+  let e = null;
+  try { go(); } catch (x) { e = x; }
+  ST.lsSet("eUiLang", lang);
+  try { return [CT.eUnreadableLine(e, "old.ec"), e && e.message]; } finally { ST.lsDel("eUiLang"); }
+};
+const noCards = () => { const d = oldFile("Cześć."); delete d.cards; return d; };
+const emptyCards = () => { const d = oldFile("Cześć."); d.cards = []; return d; };
+const refusals = async lang => [await toastE(() => CT.parseCatalogFile(J(noCards())), lang), await toastE(() => CT.parseCatalogFile(J(emptyCards())), lang),
+  await toastE(() => MJ.parseMacrosData({ format: 1 }), lang), await toastE(() => MJ.parseMacrosData({ cards: [{ t: "A", en: "a" }, 5] }), lang),
+  await toastE(() => MJ.parseMacrosData({ cards: [{ en: "a" }] }), lang), await toastE(() => MJ.parseMacrosData({ cards: [{ t: "Hi" }] }), lang)];
+eq("fc36", [await refusals("en"), await refusals("pl")],
+  [[["old.ec is not a catalog file Etiuda can read. It holds no replies.", "no cards in file"],
+    ["old.ec is not a catalog file Etiuda can read. It holds no replies.", "no cards in file"],
+    ["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "expected { cards: [...] } or an array of cards"],
+    ["old.ec is not a catalog file Etiuda can read. Reply 2 cannot be read.", "card 2: not an object"],
+    ["old.ec is not a catalog file Etiuda can read. Reply 1 has no title.", "card 1: title (t) is required"],
+    ["old.ec is not a catalog file Etiuda can read. Reply 1 (\u201cHi\u201d) has no text in English, the primary language.", "card 1 (\"Hi\"): EN (en) is required"]],
+   [["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.", "no cards in file"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.", "no cards in file"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.", "expected { cards: [...] } or an array of cards"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi 2.", "card 2: not an object"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 nie ma tytułu.", "card 1: title (t) is required"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\u201eHi\u201d) nie ma treści w języku głównym, Angielski.", "card 1 (\"Hi\"): EN (en) is required"]]],
+  "a file refused for its replies is told why in English and Polish, by number, title and language name, its raw line kept as the message");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -457,6 +489,7 @@ const PLANTS = [
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
   ["share-retired", "fc34", "src/modules/catalog.js", "  void v2RetiredTokens;"],
   ["fc-retired-name", "fc35", "src/modules/catalog.js", "    void named;"],
+  ["fc-reason-line", "fc36", "src/modules/catalog.js", "  const c=\"\";"],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]+(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]*(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],

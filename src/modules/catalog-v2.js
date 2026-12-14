@@ -666,11 +666,12 @@ function v2NeedsEngine(data,have){
  *  the runtime has no home for yet is carried untouched so that an export gives it back. */
 function catalogFromV2(data){
   if(!isV2(data)) throw new Error("not an Etiuda catalog (format 2)");
-  if(!Array.isArray(data.cards)) throw new Error("no cards in file");
+  if(!Array.isArray(data.cards)) throw Object.assign(new Error("no cards in file"), {reason:{code:"no-replies"}});
   /* NEVER A PARTIAL LOAD. A card whose shelf names nothing would map to a category that does not
      exist and land nowhere, which reads as content lost rather than a file refused. */
   const bad=v2Problems(data);
-  if(bad.length) throw new Error(bad[0]+(bad.length>1?" (and "+(bad.length-1)+" more)":""));
+  if(bad.length) throw Object.assign(new Error(bad[0]+(bad.length>1?" (and "+(bad.length-1)+" more)":"")),
+    bad[0]==="cards: absent, or not a list" ? {reason:{code:"no-list"}} : {});
   const codes=v2Codes(data);
   const tags=Array.isArray(data.tags)?data.tags:[];
   const shelves=tags.filter(t=>t&&t.kind==="shelf");

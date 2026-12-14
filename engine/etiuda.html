@@ -8643,6 +8643,11 @@ What is typed here stays in this browser.`;
     "Choose the folder Etiuda reads catalog files from": "Wybierz folder, z którego Etiuda czyta pliki katalogów",
     "That setting could not be saved.": "Nie udało się zapisać tego ustawienia.",
     "{FILE} is not a catalog file Etiuda can read.": "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
+    "It holds no list of replies.": "Nie zawiera listy odpowiedzi.",
+    "It holds no replies.": "Nie zawiera żadnej odpowiedzi.",
+    "Reply {N} cannot be read.": "Nie da się odczytać odpowiedzi {N}.",
+    "Reply {N} has no title.": "Odpowiedź {N} nie ma tytułu.",
+    "Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.": "Odpowiedź {N} („{TITLE}”) nie ma treści w języku głównym, {LANG}.",
     "{OLD} is no longer a variable; {NEW} takes its place.": "{OLD} nie jest już zmienną; zastępuje ją {NEW}.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.": "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
     "This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.": "To wydanie wymaga Etiudy w wersji {VERSION} lub nowszej, więc zostało zachowane, ale nie jest jeszcze używane, a obecne wydanie działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy nowe wydanie pojawi się tutaj.",
@@ -9402,7 +9407,7 @@ What is typed here stays in this browser.`;
     "Etiuda could not read its saved file.": "Etiuda nie mogła odczytać swojego pliku z zapisanymi danymi.",
     "The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.": "Plik został odłożony bez zmian jako {FILE}, a Etiuda otworzyła kopię zapisaną {TIME}.",
     "The file is kept unchanged at {FILE}, and Etiuda has started afresh.": "Plik został odłożony bez zmian jako {FILE}, a Etiuda zaczęła od nowa.",
-    "PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was": "PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was",
+    "Only the note of what to bring back from last time could not be read; everything else opened as it was. The unreadable copy is kept at {FILE}.": "Nie udało się odczytać jedynie zapisu tego, co przywrócić z poprzedniej sesji; wszystko inne otwarto bez zmian. Nieczytelna kopia jest w pliku {FILE}.",
     "This desk's settings were saved by Etiuda {VERSION} or newer, so this version leaves them untouched and does not start over.": "Ustawienia tego stanowiska zapisała Etiuda w wersji {VERSION} lub nowszej, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
     "Installing Etiuda {VERSION} or newer opens them as they were.": "Po zainstalowaniu Etiudy w wersji {VERSION} lub nowszej otworzą się bez zmian.",
     "This desk's settings were saved by a newer Etiuda, so this version leaves them untouched and does not start over.": "Ustawienia tego stanowiska zapisała nowsza wersja Etiudy, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
@@ -11420,7 +11425,7 @@ What is typed here stays in this browser.`;
     const r = eDeskRefused()[0];
     if (!r || document.getElementById("eDeskWarn")) return;
     let body = r.restored ? t("The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.") : t("The file is kept unchanged at {FILE}, and Etiuda has started afresh.");
-    if (r.restore === true) body = t("PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was");
+    if (r.restore === true) body = t("Only the note of what to bring back from last time could not be read; everything else opened as it was. The unreadable copy is kept at {FILE}.");
     eNotice(
       "eDeskWarn",
       t("Etiuda could not read its saved file."),
@@ -12392,9 +12397,12 @@ What is typed here stays in this browser.`;
   }
   function catalogFromV2(data) {
     if (!isV2(data)) throw new Error("not an Etiuda catalog (format 2)");
-    if (!Array.isArray(data.cards)) throw new Error("no cards in file");
+    if (!Array.isArray(data.cards)) throw Object.assign(new Error("no cards in file"), { reason: { code: "no-replies" } });
     const bad = v2Problems(data);
-    if (bad.length) throw new Error(bad[0] + (bad.length > 1 ? " (and " + (bad.length - 1) + " more)" : ""));
+    if (bad.length) throw Object.assign(
+      new Error(bad[0] + (bad.length > 1 ? " (and " + (bad.length - 1) + " more)" : "")),
+      bad[0] === "cards: absent, or not a list" ? { reason: { code: "no-list" } } : {}
+    );
     const codes = v2Codes(data);
     const tags = Array.isArray(data.tags) ? data.tags : [];
     const shelves = tags.filter((t2) => t2 && t2.kind === "shelf");
@@ -13015,7 +13023,7 @@ What is typed here stays in this browser.`;
     let items = null;
     if (Array.isArray(data)) items = data;
     else if (data && typeof data === "object" && Array.isArray(data.cards)) items = data.cards;
-    else throw new Error("expected { cards: [...] } or an array of cards");
+    else throw Object.assign(new Error("expected { cards: [...] } or an array of cards"), { reason: { code: "no-list" } });
     if (data && typeof data === "object" && !Array.isArray(data) && data.kind != null && !isMacrosJsonKind(data.kind)) {
       throw new Error("unexpected kind (want playbook-cards)");
     }
@@ -13027,12 +13035,12 @@ What is typed here stays in this browser.`;
     const bodyKeys = cardFieldKeys("body", codes);
     const out = [];
     items.forEach((rawM, bi) => {
-      if (!rawM || typeof rawM !== "object") throw new Error("card " + (bi + 1) + ": not an object");
+      if (!rawM || typeof rawM !== "object") throw Object.assign(new Error("card " + (bi + 1) + ": not an object"), { reason: { code: "reply-unread", n: bi + 1 } });
       const title = String(rawM[tKey] != null ? rawM[tKey] : rawM.title != null ? rawM.title : "").trim();
       const cat = String(rawM.c != null ? rawM.c : rawM.category != null ? rawM.category : "open").trim() || "open";
       const body = String(rawM[bodyKey] != null ? rawM[bodyKey] : "");
-      if (!title) throw new Error("card " + (bi + 1) + ": title (" + tKey + ") is required");
-      if (!body.trim()) throw new Error("card " + (bi + 1) + ' ("' + title + '"): ' + codes[0].toUpperCase() + " (" + bodyKey + ") is required");
+      if (!title) throw Object.assign(new Error("card " + (bi + 1) + ": title (" + tKey + ") is required"), { reason: { code: "reply-no-title", n: bi + 1 } });
+      if (!body.trim()) throw Object.assign(new Error("card " + (bi + 1) + ' ("' + title + '"): ' + codes[0].toUpperCase() + " (" + bodyKey + ") is required"), { reason: { code: "reply-no-text", n: bi + 1, title, lang: codes[0] } });
       let id = String(rawM.id != null ? rawM.id : "").trim();
       if (!id) id = "b:" + cat + ":" + title;
       const entry = { id, c: cat };
@@ -17228,8 +17236,13 @@ What is typed here stays in this browser.`;
   function eUnreadableLine(e, name) {
     if (e && e.needsEngine) return eNeedsNewerLine(e.needsEngine);
     const line = t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name || ""));
-    const why = e && e.retired ? eRetiredLine(e.retired) : "";
+    const why = e && e.retired ? eRetiredLine(e.retired) : e && e.reason ? eReasonLine(e.reason) : "";
     return why ? line + " " + why : line;
+  }
+  function eReasonLine(r) {
+    const c = r && r.code;
+    const s = c === "no-list" ? t("It holds no list of replies.") : c === "no-replies" ? t("It holds no replies.") : c === "reply-unread" ? t("Reply {N} cannot be read.") : c === "reply-no-title" ? t("Reply {N} has no title.") : c === "reply-no-text" ? t("Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.") : "";
+    return s.split("{N}").join(String(r.n == null ? "" : r.n)).split("{TITLE}").join(String(r.title || "")).split("{LANG}").join(langName(String(r.lang || "")));
   }
   function eRetiredLine(r) {
     const old = String(r.old || "");
@@ -17258,7 +17271,7 @@ What is typed here stays in this browser.`;
   }
   function normaliseCatalog(data) {
     const cardsOut = parseMacrosData(data);
-    if (!cardsOut.length) throw new Error("no cards in file");
+    if (!cardsOut.length) throw Object.assign(new Error("no cards in file"), { reason: { code: "no-replies" } });
     const cat = {
       format: 1,
       kind: "playbook-catalog",
