@@ -222,9 +222,9 @@ function mtReadings(){
     return l ? fileStamp(l[4]||l[0])+", "+l[2]+(l[3]!=null?" ("+l[3]+")":"") : "";
   }));
   row("desk backup",S(()=>{
-    const r=eDeskRefused()[0];
+    const r=eDeskRefused().filter(x=>x.restore!==true)[0];
     return r ? "restored"+(r.restored?" from "+fileStamp(r.restored):"") : "not needed";
-  }),eDeskRefused().length>0);
+  }),eDeskRefused().some(x=>x.restore!==true));
   row("statistics",S(()=>{
     const days=Object.keys(pack.days||{}).length;
     let n=0; Object.values(pack.useCounts||{}).forEach(v=>{ n+=(+v||0); });

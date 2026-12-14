@@ -9402,6 +9402,7 @@ What is typed here stays in this browser.`;
     "Etiuda could not read its saved file.": "Etiuda nie mogła odczytać swojego pliku z zapisanymi danymi.",
     "The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.": "Plik został odłożony bez zmian jako {FILE}, a Etiuda otworzyła kopię zapisaną {TIME}.",
     "The file is kept unchanged at {FILE}, and Etiuda has started afresh.": "Plik został odłożony bez zmian jako {FILE}, a Etiuda zaczęła od nowa.",
+    "PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was": "PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was",
     "This desk's settings were saved by Etiuda {VERSION} or newer, so this version leaves them untouched and does not start over.": "Ustawienia tego stanowiska zapisała Etiuda w wersji {VERSION} lub nowszej, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
     "Installing Etiuda {VERSION} or newer opens them as they were.": "Po zainstalowaniu Etiudy w wersji {VERSION} lub nowszej otworzą się bez zmian.",
     "This desk's settings were saved by a newer Etiuda, so this version leaves them untouched and does not start over.": "Ustawienia tego stanowiska zapisała nowsza wersja Etiudy, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
@@ -11418,7 +11419,8 @@ What is typed here stays in this browser.`;
   function showDeskRefused() {
     const r = eDeskRefused()[0];
     if (!r || document.getElementById("eDeskWarn")) return;
-    const body = r.restored ? t("The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.") : t("The file is kept unchanged at {FILE}, and Etiuda has started afresh.");
+    let body = r.restored ? t("The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.") : t("The file is kept unchanged at {FILE}, and Etiuda has started afresh.");
+    if (r.restore === true) body = t("PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was");
     eNotice(
       "eDeskWarn",
       t("Etiuda could not read its saved file."),
@@ -36512,9 +36514,9 @@ What is typed here stays in this browser.`;
       return l ? fileStamp(l[4] || l[0]) + ", " + l[2] + (l[3] != null ? " (" + l[3] + ")" : "") : "";
     }));
     row2("desk backup", S(() => {
-      const r2 = eDeskRefused()[0];
+      const r2 = eDeskRefused().filter((x) => x.restore !== true)[0];
       return r2 ? "restored" + (r2.restored ? " from " + fileStamp(r2.restored) : "") : "not needed";
-    }), eDeskRefused().length > 0);
+    }), eDeskRefused().some((x) => x.restore !== true));
     row2("statistics", S(() => {
       const days = Object.keys(pack.days || {}).length;
       let n = 0;

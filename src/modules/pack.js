@@ -122,13 +122,15 @@ function syncSaveNotice(){
     body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; });
 }
 /* A desk file the host could not read was copied aside rather than lost, and this says where.
-   It stays until dismissed, across launches, because the host keeps the record in the desk. */
+   It stays until dismissed, across launches, because the host keeps the record in the desk.
+   A restore's mark kept aside left the desk as it was, so neither a copy nor a fresh start is said. */
 function showDeskRefused(){
   const r=eDeskRefused()[0];
   if(!r || document.getElementById("eDeskWarn")) return;
-  const body=r.restored
+  let body=r.restored
     ? t("The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.")
     : t("The file is kept unchanged at {FILE}, and Etiuda has started afresh.");
+  if(r.restore===true) body=t("PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was"); /* plant:restored-unread-page */
   eNotice("eDeskWarn",t("Etiuda could not read its saved file."),
     body.split("{FILE}").join(eHomeless(r.kept,eDeskHome())).split("{TIME}").join(fileStamp(Date.parse(r.restored)||0)),
     eDeskRefusedSeen);

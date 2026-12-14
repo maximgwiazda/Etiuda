@@ -959,6 +959,7 @@ UI_STRINGS.pl={
   "Etiuda could not read its saved file.":"Etiuda nie mogła odczytać swojego pliku z zapisanymi danymi.",
   "The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.":"Plik został odłożony bez zmian jako {FILE}, a Etiuda otworzyła kopię zapisaną {TIME}.",
   "The file is kept unchanged at {FILE}, and Etiuda has started afresh.":"Plik został odłożony bez zmian jako {FILE}, a Etiuda zaczęła od nowa.",
+  "PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was":"PLACEHOLDER FOR THE COPYWRITER: the restore record is kept unchanged at {FILE}; the desk opened as it was",
   "This desk's settings were saved by Etiuda {VERSION} or newer, so this version leaves them untouched and does not start over.":"Ustawienia tego stanowiska zapisała Etiuda w wersji {VERSION} lub nowszej, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
   "Installing Etiuda {VERSION} or newer opens them as they were.":"Po zainstalowaniu Etiudy w wersji {VERSION} lub nowszej otworzą się bez zmian.",
   "This desk's settings were saved by a newer Etiuda, so this version leaves them untouched and does not start over.":"Ustawienia tego stanowiska zapisała nowsza wersja Etiudy, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
