@@ -64,7 +64,7 @@ const HOTKEY_DOOR="etiuda --pick";
 /* The row's note: where the desktop refused, how to set the shortcut in the system, over the command (shown with it);
    where another program holds the combination, to choose another; else what the row does. */
 function hotkeyNoteSay(st){
-  if(st.desktop) return t("This desktop does not let programs set their own shortcuts, so {KEYS} could not be set. A shortcut can be set in the system Settings, under Keyboard, Custom Shortcuts, with this command:").split("{KEYS}").join(hotkeyLabel(st.accel)); /* plant:hotkey-desktop-say */
+  if(st.desktop) return t("This desktop does not let programs set their own shortcuts, so {KEYS} could not be set. A shortcut can be set in the system Settings, under Keyboard, View and Customize Shortcuts, Custom Shortcuts, then Add Shortcut, with this command:").split("{KEYS}").join(hotkeyLabel(st.accel)); /* plant:hotkey-desktop-say */
   return st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program");
 }
 function hotkeyLabel(accel){ return accel ? String(accel).split("+").map(k=>k==="Control"?"Ctrl":k).join("+") : t("none"); }

@@ -127,8 +127,8 @@ async function rowFor(SET, ST, lang, st) {
       shown: !!door && !door[1], cmd: door ? unesc(door[2]) : "", copy: door ? door[3] : "", copied };
   } finally { hostOff(); ST.lsSet("eUiLang", "en"); }
 }
-const DESKTOP_EN = "This desktop does not let programs set their own shortcuts, so Ctrl+Shift+Space could not be set. A shortcut can be set in the system Settings, under Keyboard, Custom Shortcuts, with this command:";
-const DESKTOP_PL = "Ten pulpit nie pozwala programom ustawiać własnych skrótów, więc nie udało się ustawić Ctrl+Shift+Space. Skrót można ustawić w Ustawieniach systemu, w części Klawiatura, Własne skróty, z tym poleceniem:";
+const DESKTOP_EN = "This desktop does not let programs set their own shortcuts, so Ctrl+Shift+Space could not be set. A shortcut can be set in the system Settings, under Keyboard, View and Customize Shortcuts, Custom Shortcuts, then Add Shortcut, with this command:";
+const DESKTOP_PL = "Ten pulpit nie pozwala programom ustawiać własnych skrótów, więc nie udało się ustawić Ctrl+Shift+Space. Skrót można ustawić w Ustawieniach systemu: Klawiatura, Wyświetl i dostosuj skróty, Niestandardowe skróty, a potem Dodaj skrót, z tym poleceniem:";
 const TAKEN_EN = "Another program uses this combination. Choose another.";
 const DESKTOP_ST = { accel: "Control+Shift+Space", taken: true, desktop: true, def: "Control+Shift+Space", door: "etiuda --pick" };
 const IMAGE = "/home/agent/Applications/Etiuda 2.AppImage", IMAGE_DOOR = "'" + IMAGE + "' --pick";
