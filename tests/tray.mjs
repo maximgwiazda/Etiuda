@@ -677,6 +677,22 @@ async function run() {
         T.setLinuxAutostart(false, base);
         return gone;
       });
+      out.other = guard(() => {
+        const theirs = "[Desktop Entry]\nType=Application\nName=Etiuda\nExec=/usr/bin/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
+        fs.writeFileSync(file, theirs);
+        T.setLinuxAutostart(false, base);
+        return fs.readFileSync(file, "utf8") === theirs && T.linuxAutostartOn(base) === false;
+      });
+      out.disabled = guard(() => {
+        const ours = (extra) => WANT.replace("X-GNOME-Autostart-enabled=true", extra);
+        const reads = [ours("Hidden=true"), ours("X-GNOME-Autostart-enabled=false"), WANT + "Hidden=true\n"].map((t) => {
+          fs.writeFileSync(file, t);
+          return T.linuxAutostartOn(base);
+        });
+        fs.writeFileSync(file, WANT + "Hidden=true\n");
+        T.setLinuxAutostart(true, base);
+        return reads.every((r) => r === false) && fs.readFileSync(file, "utf8") === WANT && T.linuxAutostartOn(base) === true;
+      });
       out.appimage = guard(() => {
         const env = { XDG_CONFIG_HOME: x, APPIMAGE: "/home/me/My Apps/Etiuda-1.AppImage" };
         T.setLinuxAutostart(true, Object.assign({}, base, { env }));
@@ -697,6 +713,8 @@ async function run() {
     check(real.written, "ub1 linux on: etiuda.desktop is written under XDG_CONFIG_HOME/autostart with Type, Name, Exec (the program, then --hidden as Windows writes) and X-GNOME-Autostart-enabled");
     check(real.state, "ub2 the state reads back: on while the file's Exec names this program, off when it names another");
     check(real.removed, "ub3 linux off: the file is removed, a neighbour in the folder stays, and a second removal throws nothing");
+    check(real.other, "ub4b Off leaves a file whose Exec names another program of the account, and the state reads off for this one");
+    check(real.disabled, "ub4c the state reads off while the file holds Hidden=true or X-GNOME-Autostart-enabled=false, and On rewrites the file whole, clearing them");
     check(real.appimage, "ub4 with APPIMAGE set the Exec is the AppImage's path, quoted for its spaces, and the state reads it");
     check(real.platform, "ub5 win32 and any other platform write nothing, make no folder and read off");
 
@@ -743,10 +761,12 @@ async function run() {
       && langText.includes('"Etiuda opens each time this account signs in to the desktop.":"Etiuda otwiera się przy każdym logowaniu na to konto."'),
       "ub10 Settings draws the row on Linux with its two words and their Polish twins, and Windows keeps Start with Windows");
 
-    if (PLANTS_OFF) console.log("  NOT RUN ub11 to ub16, the autostart plant proofs (ETIUDA_PLANTS=off)");
+    if (PLANTS_OFF) console.log("  NOT RUN ub11 to ub18, the autostart plant proofs (ETIUDA_PLANTS=off)");
     else {
-      const pw = legs(cut("autostart-write")), pr = legs(cut("autostart-remove")), ps = legs(cut("autostart-state")),
+      const po = legs(cut("autostart-own")), pd = legs(cut("autostart-disabled")), pw = legs(cut("autostart-write")), pr = legs(cut("autostart-remove")), ps = legs(cut("autostart-state")),
         pa = legs(cut("autostart-appimage")), pp = legs(cut("autostart-platform"));
+      check(traySrc.includes("plant:autostart-own") && !po.other, "ub17 control: cutting plant:autostart-own lets Off remove another program's file");
+      check(traySrc.includes("plant:autostart-disabled") && !pd.disabled, "ub18 control: cutting plant:autostart-disabled reads a disabled entry as on");
       check(traySrc.includes("plant:autostart-write") && !pw.written, "ub11 control: cutting plant:autostart-write leaves no file written");
       check(traySrc.includes("plant:autostart-remove") && !pr.removed, "ub12 control: cutting plant:autostart-remove leaves the file after Off");
       check(traySrc.includes("plant:autostart-state") && !ps.state, "ub13 control: cutting plant:autostart-state makes the state read nothing");

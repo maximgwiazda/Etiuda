@@ -163,7 +163,14 @@ function buildAutostartFile(parts) {
   return "[Desktop Entry]\nType=Application\nName=" + parts.name + "\nExec=" + autostartExec(parts.exe, parts.args)
     + "\nX-GNOME-Autostart-enabled=true\n";
 }
-/** Write (on) or remove (off) this program's autostart file. Returns the file's path, or null off Linux. */
+function autostartRead(p) {
+  try { return String(p.fsys.readFileSync(path.join(p.dir, p.fileName), "utf8")); } catch { return null; }
+}
+function autostartNames(text, p) {
+  return text.split(/\r?\n/).indexOf("Exec=" + autostartExec(p.exe, p.args)) >= 0;
+}
+/** Write (on) or remove (off) this program's autostart file. Returns the file's path, or null off Linux. On rewrites the file
+ *  whole. Off removes it only while its Exec names this program: another install of the app on the account shares the file name. */
 function setLinuxAutostart(on, opts) {
   if (((opts && opts.platform) || process.platform) !== "linux") return null; /* plant:autostart-platform */
   const p = autostartParts(opts);
@@ -172,17 +179,20 @@ function setLinuxAutostart(on, opts) {
     p.fsys.mkdirSync(p.dir, { recursive: true });
     p.fsys.writeFileSync(file, buildAutostartFile(p), "utf8"); /* plant:autostart-write */
   } else {
+    const text = autostartRead(p);
+    if (text === null || !autostartNames(text, p)) return file; /* plant:autostart-own */
     try { p.fsys.unlinkSync(file); } catch (err) { if (!err || err.code !== "ENOENT") throw err; } /* plant:autostart-remove */
   }
   return file;
 }
-/** On while the file exists and its Exec line starts this program the way it is started now. */
+/** On while the file's Exec starts this program the way it is started now and nothing in it disables the entry: the desktop's
+ *  own Startup Applications writes Hidden=true or X-GNOME-Autostart-enabled=false when a person turns it off there. */
 function linuxAutostartOn(opts) {
   if (((opts && opts.platform) || process.platform) !== "linux") return false;
   const p = autostartParts(opts);
-  let text = "";
-  try { text = String(p.fsys.readFileSync(path.join(p.dir, p.fileName), "utf8")); } catch { return false; }
-  return text.split(/\r?\n/).indexOf("Exec=" + autostartExec(p.exe, p.args)) >= 0; /* plant:autostart-state */
+  const text = autostartRead(p);
+  if (text === null || !autostartNames(text, p)) return false; /* plant:autostart-state */
+  return !text.split(/\r?\n/).some((l) => /^\s*(Hidden\s*=\s*true|X-GNOME-Autostart-enabled\s*=\s*false)\s*$/i.test(l)); /* plant:autostart-disabled */
 }
 
 /** Build tray context menu template with Open and Quit items. */
