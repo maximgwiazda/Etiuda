@@ -2091,6 +2091,9 @@ try {
   delete process.env.APPIMAGE;
   const autostart973 = path.join(xdg973, "autostart", "etiuda.desktop");
   const docWas973 = globalThis.document;
+  /* With nothing stored the page reads the system's language; the run stands Polish in, whatever the machine it is on. */
+  const navWas973 = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { language: "pl-PL", languages: ["pl-PL"] }, configurable: true, writable: true });
   const csWas973 = globalThis.getComputedStyle;
   const rafWas973 = globalThis.requestAnimationFrame;
   const clsOn973 = s => ({ contains: c => s.has(c), add: c => s.add(c), remove: c => s.delete(c), toggle: (c, v) => (v ? s.add(c) : s.delete(c)) });
@@ -2146,6 +2149,7 @@ try {
     globalThis.document = docWas973;
     globalThis.getComputedStyle = csWas973;
     globalThis.requestAnimationFrame = rafWas973;
+    if (navWas973) Object.defineProperty(globalThis, "navigator", navWas973); else delete globalThis.navigator;
   }
   check(settingsLinuxRow && actFile && stateRead && actRemoved && settingsWinRowPresent && actAccepted && winNoFile,
     "973d with linux the Settings row is the autostart one (in Polish here) and the act writes, reads back and removes the autostart file, with win32 the Windows row and the login item, and no file ("
