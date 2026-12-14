@@ -8,7 +8,7 @@ import { sharedPrefixLen, wordMatchesTerm, WORD_PREFIX_MIN, WORD_STEM_MIN } from
    its category happened to sit higher in catOrder. */
 const FIELD_WEIGHT={title:10, keys:6, meta:3, body:1};
 const Q_EXACT=3, Q_PREFIX=2, Q_LOOSE=1;
-const SAME_FIELD_BONUS=1.5;  // every term landed in one field ("flight change" in one title)
+const SAME_FIELD_BONUS=1.5;  // every term landed in one field ("seat booking" in one title)
 const ADJACENT_BONUS=8;      // terms consecutive and in order in the title
 const TITLE_START_BONUS=4;   // title opens with the query
 /* FAV_BONUS multiplies the SCORE and never touches the TIER: a favourite that merely

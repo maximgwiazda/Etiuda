@@ -6303,6 +6303,14 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ editors.js, the scenario editor's hints.
+   The hints are the designer's words, and Studio's twb2 holds its own to these: the action field's is a seat booked. */
+{
+  const ED = await import(MOD("editors.js"));
+  check("editors.js", "the scenario editor's action hint is the designer's words in English and Polish",
+    () => eq(JSON.stringify(ED.IE_HINT && ED.IE_HINT.cmt), JSON.stringify({ en: "e.g. seat booked", pl: "np. zarezerwowano miejsce" })));
+}
+
 /* ------------------------------------------------------------------ editors.js (board 908, Desk 1)
    The category editor and intent editor follow CONTENT_LANGS rather than assuming en and pl:
    one language, two that are neither en nor pl, three or more, and the en-and-pl control. */

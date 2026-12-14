@@ -68,8 +68,8 @@ function intentClause(i,l){ return intentFieldAt(i,"clause",l); }
 function intentClauseUi(i){ return intentClause(i,uiLang()); }
 /** The nominative for a language, or its instrumental there; never another language's. */
 function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
-/* THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE: a noun phrase ("flight change")
-   scans in a list where the clause ("changing your flight") does not - the rail and the
+/* THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE: a noun phrase ("seat booking")
+   scans in a list where the clause ("booking a seat") does not - the rail and the
    dropdown are read at a glance, down a column, against a reply clock. The topic in the
    interface language wins, then the other language's, then the clause - so a catalog that
    declares no topics is unchanged. The clause stays searchable and exact-matchable (see

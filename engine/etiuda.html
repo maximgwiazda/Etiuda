@@ -37043,6 +37043,7 @@ What is typed here stays in this browser.`;
   // src/modules/editors.js
   var editors_exports = {};
   __export(editors_exports, {
+    IE_HINT: () => IE_HINT,
     openCategoryEditor: () => openCategoryEditor,
     openIntentEditor: () => openIntentEditor
   });
@@ -37309,7 +37310,7 @@ What is typed here stays in this browser.`;
   var IE_HINT = {
     clause: { en: "e.g. (help with) booking a seat", pl: "np. (pomoc z) rezerwacją miejsca" },
     topic: { en: "e.g. seat booking", pl: "np. rezerwacja miejsca" },
-    cmt: { en: "e.g. flight changed", pl: "np. zmieniono lot" }
+    cmt: { en: "e.g. seat booked", pl: "np. zarezerwowano miejsce" }
   };
   function iePane(l, i, v, showComments) {
     const id = (f) => langFieldId("ie", f, l);
