@@ -1076,8 +1076,11 @@ function buildLayerOwnDoc(ns, p, isLoose, activeCat, baseById, ownId){
           const col=intentFieldKey(f, code);
           if(!col) return;
           let val=String(ic[col]||"");
+          /* An empty instrumental borrows its own nominative first, as a fill would; never the desk-made id while words exist. */
           if(f==="clause" && code===primary && !val.trim()){
-            val=codes.map(c=>String(ic[intentFieldKey("clause",c)]||"")).find(Boolean) || ic.en || ic.pl || icId;
+            val=String(ic[intentFieldKey("topic",code)]||"").trim()
+              || codes.map(c=>String(ic[intentFieldKey("clause",c)]||"")).find(Boolean) || ic.en || ic.pl
+              || codes.map(c=>String(ic[intentFieldKey("topic",c)]||"").trim()).find(Boolean) || icId;
           }
           runtime.intents[col].push(val);
         }));

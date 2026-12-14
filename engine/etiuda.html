@@ -36081,7 +36081,7 @@ What is typed here stays in this browser.`;
             if (!col) return;
             let val = String(ic[col] || "");
             if (f === "clause" && code === primary && !val.trim()) {
-              val = codes.map((c) => String(ic[intentFieldKey("clause", c)] || "")).find(Boolean) || ic.en || ic.pl || icId;
+              val = String(ic[intentFieldKey("topic", code)] || "").trim() || codes.map((c) => String(ic[intentFieldKey("clause", c)] || "")).find(Boolean) || ic.en || ic.pl || codes.map((c) => String(ic[intentFieldKey("topic", c)] || "").trim()).find(Boolean) || icId;
             }
             runtime.intents[col].push(val);
           }));

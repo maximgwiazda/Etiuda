@@ -362,6 +362,24 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("24b an export keeps the catalog's comment language, and the file reads back with it",
     !!sentC && sentC.commentLang === "pl" && !!backC && backC.commentLang === "pl",
     sentC ? "written " + JSON.stringify(sentC.commentLang) + ", read back " + JSON.stringify(backC && backC.commentLang) : "nothing");
+  /* A scenario made at this desk with a name and no instrumental, saved with the agent's own work: its instrumental is its own name in that
+     language, never its desk-made id. */
+  {
+    const wasPack = ST.lsGet(ST.E_NS + "Pack");
+    ST.lsSet(ST.E_NS + "Pack", JSON.stringify({ v: 1, overrides: {},
+      custom: [{ id: "u:own-1", c: "gen", t: "Own", en: "Thanks for {SCENARIO_INSTRUMENTAL}.", intents: ["ui:7"] }],
+      intentCustom: [{ id: "ui:7", en: "", topic: "a named scenario" }] }));
+    let tag = null, why = "";
+    try {
+      const own = CF.ownWorkFiles().find(f => /^loose-own/.test(f.name));
+      const j = own ? JSON.parse(own.text) : null;
+      tag = j ? (j.tags || []).find(t => t && t.kind === "request") || null : null;
+      why = own ? (tag ? "" : "no request in the file") : "no loose file";
+    } catch (e) { why = "threw " + String(e && e.message).split("\n")[0]; }
+    finally { if (wasPack == null) ST.lsDel(ST.E_NS + "Pack"); else ST.lsSet(ST.E_NS + "Pack", wasPack); }
+    check("24c a scenario made here with a name and no instrumental leaves in the agent's own work with its name as the instrumental, never its id",
+      !!tag && (tag.clause || {}).en === "a named scenario", why || JSON.stringify({ clause: tag.clause, topic: tag.topic }));
+  }
   const datedDoc = () => {
     const d = doc();
     d.tags[0].changedAt = SHELF_DAY;
