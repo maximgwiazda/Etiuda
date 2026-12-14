@@ -15,8 +15,8 @@ import { checkoutKnown, restoreAblation, dirty } from '../tools/ablate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLANTS = process.env.ETIUDA_PLANTS !== 'off';
-const BASE_EXPECTED = 28;
-const EXPECTED = BASE_EXPECTED + (PLANTS ? 1 : 0);
+const BASE_EXPECTED = 29;
+const EXPECTED = BASE_EXPECTED + (PLANTS ? 2 : 0);
 const OUTPUT_RELS = ['engine/etiuda.html', 'engine/etiuda.csp.json', 'engine/bubble.css'];
 const OVERLAY = ['tools/release.mjs', 'tools/ablate.mjs'];
 const DRY = 'dry run: stopped after the page, before the window wall';
@@ -59,7 +59,24 @@ function releaseEnv(homeRoot) {
   delete env.ETIUDA_PRETEND_TODAY;
   return env;
 }
-function runRelease(dir, homeRoot) {
+/* A LINUX PROCESS ON ANY HOST, for the release alone: process.platform reads linux, and on Windows the commands the script starts by platform go
+   to cmd.exe as its win32 branch does (execSync and a spawn of /bin/sh; the other spawns name their program). A no-op on a Linux host. A real run
+   refuses ETIUDA_RELEASE_PLATFORM=linux on Windows, so this is how the Linux plan is run for real here. */
+const AS_LINUX = [
+  'if (process.platform === "win32") {',
+  '  Object.defineProperty(process, "platform", { value: "linux" });',
+  '  const cp = require("node:child_process"), spawn = cp.spawn, spawnSync = cp.spawnSync;',
+  '  cp.spawn = function (c, a, o) { return c === "/bin/sh" ? spawn("cmd.exe", ["/d", "/s", "/c", a[1]], o) : spawn.apply(this, arguments); };',
+  '  cp.execSync = function (cmd, o) {',
+  '    const r = spawnSync("cmd.exe", ["/d", "/s", "/c", cmd], Object.assign({}, o, { windowsVerbatimArguments: true }));',
+  '    if (r.error) throw r.error;',
+  '    if (r.status !== 0) { const e = new Error("Command failed: " + cmd + "\\n" + r.stderr); e.status = r.status; e.stdout = r.stdout; e.stderr = r.stderr; throw e; }',
+  '    return r.stdout;',
+  '  };',
+  '}',
+  '',
+].join('\n');
+function runRelease(dir, homeRoot, platform) {
   note('release --up-to page in ' + path.basename(dir));
   /* THE SCAN IS NOT WHAT THIS LEG READS: release's step [3] runs the pre-commit name and quote scan over
      the whole tracked tree, which took 705 s on fold 121 and 709 s on main 638fdcdd under load, and its time grows with the tree's lines.
@@ -71,11 +88,17 @@ function runRelease(dir, homeRoot) {
   fs.writeFileSync(path.join(hooks, 'pre-commit'), '#!/bin/sh\nexit 0\n', 'utf8');
   try { fs.chmodSync(path.join(hooks, 'pre-commit'), 0o755); } catch {}
   const env = releaseEnv(homeRoot);
+  /* The Linux plan is a process that reads linux (AS_LINUX), not the override, which a real run refuses on Windows. */
+  const asLinux = platform === 'linux' ? path.join(homeRoot, 'as-linux.cjs') : '';
+  if (asLinux) {
+    delete env.ETIUDA_RELEASE_PLATFORM;
+    fs.writeFileSync(asLinux, AS_LINUX, 'utf8');
+  }
   const n = Number(env.GIT_CONFIG_COUNT) || 0;
   env.GIT_CONFIG_COUNT = String(n + 1);
   env['GIT_CONFIG_KEY_' + n] = 'core.hooksPath';
   env['GIT_CONFIG_VALUE_' + n] = hooks.split(path.sep).join('/');
-  const r = spawnSync(process.execPath, ['tools/release.mjs', '--up-to', 'page'], {
+  const r = spawnSync(process.execPath, (asLinux ? ['--require', asLinux] : []).concat(['tools/release.mjs', '--up-to', 'page']), {
     cwd: dir, env, encoding: 'utf8', windowsHide: true,
     maxBuffer: 64 * 1024 * 1024, timeout: 600000,
   });
@@ -231,6 +254,32 @@ function d1Cases(parentDir, homes) {
   check('a committed page that is current passes gate 4',
     current.status === 0 && current.out.includes(DRY) && !current.out.includes('build and commit first'),
     'exit ' + current.status + ' ' + oneLine(current.out));
+
+  /* The same run as a Linux process: the gates up to the page are the ones Windows runs, no scratch home is made, and the stood-down steps are said.
+     This is what reads the script's own on() wiring on Linux; a plant below changes one of those lines and turns it red. */
+  const scratchHomes = () => fs.readdirSync(homes).filter(d => /^etiuda-release-home-/.test(d)).length;
+  const linuxOk = (before, run) => run.status === 0 && run.out.includes(DRY) && run.out.includes('No scratch home on Linux') && /stood down on Linux/.test(run.out)
+    && !run.out.includes('The scratch home, which every gate inherits') && scratchHomes() === before;
+  const homesBefore = scratchHomes();
+  const onLinux = runRelease(d1, homes, 'linux');
+  check('on Linux the same run reaches the page with no scratch home, and says what it stands down',
+    linuxOk(homesBefore, onLinux), 'exit ' + onLinux.status + ' ' + oneLine(onLinux.out));
+  if (!PLANTS) console.log("NOT RUN plant:release-linux-on (ETIUDA_PLANTS=off)");
+  else {
+    const relP = path.join(d1, 'tools', 'release.mjs'), relS = fs.readFileSync(relP, 'utf8'), onLine = "if (on('scratch-home')) {";
+    if (!relS.includes(onLine)) check('with the scratch-home line of release.mjs changed the Linux run turns red', false, 'line absent');
+    else {
+      fs.writeFileSync(relP, relS.replace(onLine, 'if (true) {'), 'utf8');
+      gitOk(d1, ['add', 'tools/release.mjs']);
+      gitOk(d1, ['commit', '-m', 'Change a Linux on() line.']);
+      const beforeP = scratchHomes();
+      const planted = runRelease(d1, homes, 'linux');
+      check('with the scratch-home line of release.mjs changed the Linux run turns red', !linuxOk(beforeP, planted), 'exit ' + planted.status + ' ' + oneLine(planted.out));
+      fs.writeFileSync(relP, relS, 'utf8');
+      gitOk(d1, ['add', 'tools/release.mjs']);
+      gitOk(d1, ['commit', '-m', 'Restore the Linux on() line.']);
+    }
+  }
 
   const committedHtml = gitOk(d1, ['show', 'HEAD:engine/etiuda.html']);
   writeLf(path.join(d1, 'src', 'modules', 'env.js'), 'export const E_VERSION = "2.0.0-dev";\nexport const MARK = 2;\n');
