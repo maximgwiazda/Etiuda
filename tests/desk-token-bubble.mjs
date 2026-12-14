@@ -7,12 +7,14 @@
  *
  * Headless Chrome on the built page and the shipped sample catalog, real presses and pointer moves; the Polish binding helper is called
  * in node. Each plant lifts one marked line of one module and builds the page again; the check it belongs to goes red.
- *   u1-u4  pl-bind.js: each one-letter word and its capital bound to the next word, bound text left as it is, a tag's insides left alone
+ *   u1-u6  pl-bind.js: each one-letter word and its capital bound to the next word, bound text left as it is, a tag's insides left
+ *          alone, and nothing inside <code> or an element marked as another language
  *   b1  the pointer resting on a chip opens the bubble after 400 ms and not before; the box carries no native tooltip
  *   b2  F1 opens it with the caret in a chip or beside one, and not with the caret elsewhere
  *   b3  typing with the pointer on a chip, and the caret walked across one, never open it
  *   b4  a key, Escape (the editor stays), a scroll, the pointer leaving the chip and the pointer leaving the box each close it
- *   b5  it never takes the focus: nothing in it is focusable, it takes no pointer, and a key typed under it reaches the box
+ *   b5  it never takes the focus: nothing in it is focusable, it takes no pointer, and a key typed under it reaches the box;
+ *       b5b with the focus on the margin's own button it does not open, so the button keeps the focus
  *   l1  a plain token: what it fills, and the catalog's own value
  *   l2  GREET live: the catalog's greeting for this hour, after "Now:"
  *   l3  the scenario pair on an English and a Polish tab: the frame, the borrowing line, and the z line on the Polish tab only
@@ -22,6 +24,7 @@
  *   t1-t6  tokenLines, called in node: the designer's leads and fixed words where the catalog or the desk has nothing
  *   w1  a margin finding that falls due while the token's bubble stands waits, and shows when it closes
  *   w2  a margin finding already shown is hidden while the token's bubble stands, and comes back as it was
+ *   w3  the pointer moved from one chip to the next and a key pressed before the rest completes: the margin is shown, nothing held
  * No content: the reply text is invented here; the example words are the shipped sample catalog's.
  */
 process.removeAllListeners("warning");
@@ -44,7 +47,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 4 + 6 + 5 + 6 + 2 + 2 + 10;
+const EXPECTED = 6 + 6 + 6 + 6 + 2 + 3 + 12;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NB = "\u00a0";
 
@@ -76,6 +79,12 @@ function notRun(line) {
     "u3 text already bound stays as it is, a run of them is bound through, after a bracket or a Polish quote too, and a closing one stays", bind("i w domu"));
   check(bindHtml('pomoc z <b class="a b">zmianą</b> <i>w domu</i>') === 'pomoc z' + NB + '<b class="a b">zmianą</b> <i>w' + NB + 'domu</i>',
     "u4 in markup only the text between tags is read: the tag's own attributes stay as written", bindHtml('<b class="a b">w domu</b>'));
+  const u5 = bindHtml('o <code>{GENDER:Pan|Pani} i {X}</code> w domu <code>{DAYPART: o poranku|w nocy}</code>');
+  check(u5 === 'o' + NB + '<code>{GENDER:Pan|Pani} i {X}</code> w' + NB + 'domu <code>{DAYPART: o poranku|w nocy}</code>',
+    "u5 a token in <code> is shown exactly as typed: nothing inside it is bound, the Polish around it is", u5.split(NB).join("[NB]"));
+  const u6 = bindHtml('w <span lang="en">a cat and i</span> i <b lang="pl">z nim</b>');
+  check(u6 === 'w' + NB + '<span lang="en">a cat and i</span> i' + NB + '<b lang="pl">z' + NB + 'nim</b>',
+    "u6 words marked as another language are left as written; words marked Polish are bound", u6.split(NB).join("[NB]"));
 }
 
 /* ---- the bubble's lines, called: the desk's answers stood in for, the interface's language set through storage.js ---------------- */
@@ -312,11 +321,13 @@ const mainRun = async url => {
 const marginRead = page => page.evaluate(() => {
   const m = [...document.querySelectorAll(".bub.e-margin")].filter(x => !x.classList.contains("e-gone")).pop();
   const t = [...document.querySelectorAll(".bub.e-tok")].filter(x => !x.classList.contains("e-gone")).pop();
-  return { margin: !!m, shown: !!m && getComputedStyle(m).visibility !== "hidden", head: m ? (m.querySelector("h3") || m).textContent : "", tok: !!t };
+  const a = document.activeElement;
+  return { margin: !!m, shown: !!m && getComputedStyle(m).visibility !== "hidden", held: !!m && m.classList.contains("e-held"), head: m ? (m.querySelector("h3") || m).textContent : "", tok: !!t,
+    active: a ? a.tagName + (a.dataset && a.dataset.act ? "[" + a.dataset.act + "]" : "") : "" };
 });
 const waitRun = async url => {
   const { ctx, page } = await deskPage(browser, url, "en");
-  const o = { during: {}, after: {}, again: {}, back: {} };
+  const o = { during: {}, after: {}, again: {}, back: {}, keyed: {}, keyedLater: {}, focusBefore: {}, focus: {} };
   const step = stepOf(o);
   await openEditor(page);
   await step(async () => {
@@ -329,11 +340,29 @@ const waitRun = async url => {
     await rest(page, "{GREET}"); o.again = await marginRead(page);
     await away(page); await sleep(150); o.back = await marginRead(page);
   });
+  /* from one chip to the next in one move, and a key before the rest completes */
+  await step(async () => {
+    await rest(page, "{GREET}");
+    const p = await chipAt(page, "{SCENARIO_INSTRUMENTAL}"); await page.mouse.move(p.x, p.y);
+    await sleep(100); await page.keyboard.press("ArrowRight");
+    await sleep(150); o.keyed = await marginRead(page);
+    await sleep(600); o.keyedLater = await marginRead(page);
+  });
+  /* the focus on the margin's own button, and the pointer comes to rest on a chip */
+  await step(async () => {
+    await away(page);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.bub.e-margin button[data-act="leave"]')].pop(); if (b) b.focus(); });
+    o.focusBefore = await marginRead(page);
+    const p = await chipAt(page, "{GREET}"); await page.mouse.move(p.x, p.y); await sleep(650);
+    o.focus = await marginRead(page);
+  });
   await ctx.close();
   return o;
 };
 const STALE = /still has the earlier text/;
 const w1 = r => r.during.tok && !r.during.shown && !r.after.tok && r.after.shown && STALE.test(r.after.head);
+const w3 = r => !r.keyed.tok && r.keyed.shown && !r.keyed.held && !r.keyedLater.tok && r.keyedLater.shown && !r.keyedLater.held;
+const b5b = r => r.focusBefore.active === "BUTTON[leave]" && r.focus.active === "BUTTON[leave]" && !r.focus.tok && r.focus.shown;
 const w2 = r => r.again.tok && r.again.margin && !r.again.shown && !r.back.tok && r.back.shown && STALE.test(r.back.head);
 
 /* A scenario chosen on the rail first, then the editor; `ui` is the interface's language. */
@@ -412,6 +441,8 @@ try {
   const wr = await waitRun("");
   check(w1(wr), "w1 the margin's language warning that falls due while the token's bubble stands waits, and shows when the bubble closes", wr);
   check(w2(wr), "w2 a margin warning already shown is hidden while the token's bubble stands, and comes back as it was when it closes", wr);
+  check(w3(wr), "w3 the pointer moved from one chip to the next and a key pressed within the rest: the margin's warning is shown and nothing is held", { keyed: wr.keyed, later: wr.keyedLater });
+  check(b5b(wr), "b5b with the focus on the margin's Leave it as it is, the pointer resting on a chip opens nothing and the button keeps the focus", { before: wr.focusBefore, after: wr.focus });
   check(typeof mr.r650.name === "string" && mr.r650.editor === true, "l6 the legs drove the real card editor: it was open when the bubble was read");
 
   const run = async (label, rel, edit, runner, judge) => {
@@ -434,6 +465,8 @@ try {
   await run("p8 lifting plant:tok-bind turns l5 red", TB, lift("tok-bind"), r => pickRun(r, "pl"), l5);
   await run("p9 lifting plant:margin-waits-token turns w1 red", "src/modules/card-margin.js", lift("margin-waits-token"), waitRun, w1);
   await run("p10 lifting plant:margin-held-token turns w2 red", "src/modules/card-margin.js", lift("margin-held-token"), waitRun, w2);
+  await run("p11 a key with no bubble standing that lets nothing go turns w3 red", TB, swap("if(!bub){ close(); return; } /* plant:tok-key-releases */", "if(!bub) return;"), waitRun, w3);
+  await run("p12 lifting plant:tok-focus-kept turns b5b red", TB, lift("tok-focus-kept"), waitRun, b5b);
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
 } finally {

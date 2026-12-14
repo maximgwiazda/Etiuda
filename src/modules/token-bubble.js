@@ -145,6 +145,8 @@ function wireTokenBubble(o){
   const open=(b,k,r,viaKey)=>{
     const tok=o.tokens(b.ta.value)[k];
     if(!tok || !r) return;
+    /* The focus in a bubble that would give way to this one (the margin's buttons) is never dropped: this one does not open. */
+    if(o.keepsFocus && o.keepsFocus()) return; /* plant:tok-focus-kept */
     close(true);
     const m=TOK_NAME.exec(tok.inner), name=m ? m[1] : tok.inner;
     bub=document.createElement("div");
@@ -182,7 +184,8 @@ function wireTokenBubble(o){
       return;
     }
     cancel(); /* plant:tok-key-cancels */
-    if(!bub) return;
+    // With no bubble standing a close still lets go what waits for it: a move from chip to chip keeps it waiting.
+    if(!bub){ close(); return; } /* plant:tok-key-releases */
     close(); /* plant:tok-key-closes */
     // Escape spent on the bubble goes no further, so the editor under it stays.
     if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); }

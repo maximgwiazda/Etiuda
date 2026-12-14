@@ -428,6 +428,7 @@ function wireCardMargin(base){
   /* A chip names its field in the token's bubble; the mirror over the box takes no pointer, so the box hears it. */
   const tok=wireTokenBubble({boxes:boxes, own:n=>known.own.has(n), what:n=>marginWhat(n,known),
     tokens:text=>marginTokens(text,known).filter(x=>x.known),
+    keepsFocus:()=>!!bub && bub.contains(document.activeElement),
     onOpen:()=>{ tokUp=true; if(bub) bub.classList.add("e-held"); }, /* plant:margin-held-token */
     onClose:()=>{ tokUp=false; if(bub) bub.classList.remove("e-held"); const h=held; held=null; if(h && !dead) h(); }});
   document.addEventListener("keydown",onKey);

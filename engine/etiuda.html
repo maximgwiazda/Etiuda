@@ -27667,9 +27667,9 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/pl-bind.js
-  var PL_BIND_HTML = /(<[^>]*>)|(?<=^|[\s(„>])([aiouwzAIOUWZ]) (?=\S)/g;
+  var PL_BIND_HTML = /(<code\b[^>]*>[\s\S]*?<\/code>|<([a-zA-Z][a-zA-Z0-9]*)\b[^>]*\slang="(?!pl")[^"]*"[^>]*>[\s\S]*?<\/\2>|<[^>]*>)|(?<=^|[\s(„>])([aiouwzAIOUWZ]) (?=\S)/g;
   function plBindHtml(h) {
-    return String(h == null ? "" : h).replace(PL_BIND_HTML, (all, tag, letter) => tag ? tag : letter + " ");
+    return String(h == null ? "" : h).replace(PL_BIND_HTML, (all, kept, name, letter) => kept ? kept : letter + " ");
   }
 
   // src/modules/note-pane.js
@@ -37553,6 +37553,7 @@ What is typed here stays in this browser.`;
     const open = (b, k, r, viaKey) => {
       const tok = o.tokens(b.ta.value)[k];
       if (!tok || !r) return;
+      if (o.keepsFocus && o.keepsFocus()) return;
       close(true);
       const m = TOK_NAME.exec(tok.inner), name = m ? m[1] : tok.inner;
       bub = document.createElement("div");
@@ -37604,7 +37605,10 @@ What is typed here stays in this browser.`;
         return;
       }
       cancel();
-      if (!bub) return;
+      if (!bub) {
+        close();
+        return;
+      }
       close();
       if (e.key === "Escape") {
         e.preventDefault();
@@ -38150,6 +38154,7 @@ What is typed here stays in this browser.`;
       own: (n) => known.own.has(n),
       what: (n) => marginWhat(n, known),
       tokens: (text) => marginTokens(text, known).filter((x) => x.known),
+      keepsFocus: () => !!bub && bub.contains(document.activeElement),
       onOpen: () => {
         tokUp = true;
         if (bub) bub.classList.add("e-held");
