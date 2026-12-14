@@ -23,7 +23,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 16;
+const EXPECTED = 17;
 /* The plant of 15we is skipped where ETIUDA_PLANTS is off, and a skipped leg counts toward the floor. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
@@ -144,7 +144,19 @@ new Function("require", shellSrc("preload.js"))(n => (n === "electron"
    days on every flush would show here even where nothing is sent. */
 let serialised = 0;
 const stringify = JSON.stringify;
-JSON.stringify = function (...a) { const r = stringify.apply(JSON, a); if (typeof r === "string") serialised += r.length; return r; };
+/* The save times desk.json's envelope keeps per item ({"k:...": ms}, at most 1024 by design) are counted apart: they are
+   bounded by count and not by days, so a write's cost is compared without them, and their own bound is checked on its own. */
+let savedAtSerialised = 0, savedAtMost = 0;
+const isSavedAt = v => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0
+  && Object.keys(v).every(k => k.startsWith("k:") && Number.isSafeInteger(v[k]));
+JSON.stringify = function (...a) {
+  const r = stringify.apply(JSON, a);
+  if (typeof r === "string") {
+    serialised += r.length;
+    if (isSavedAt(a[0])) { savedAtSerialised += r.length; savedAtMost = Math.max(savedAtMost, Object.keys(a[0]).length); }
+  }
+  return r;
+};
 /* What one send named, and how many bytes crossed: a patch names its keys, a whole map all of them. */
 const sentSince = at => sends.slice(at);
 const bytesOf = list => list.reduce((n, s) => n + s.text.length, 0);
@@ -187,9 +199,9 @@ try {
     + Object.keys(P.pack.days).length + " day(s)");
 
   at = sends.length;
-  let was = serialised;
+  let was = serialised, wasAt = savedAtSerialised;
   count(cardIds[8]); await settle();
-  const day300 = sentSince(at), wrote300 = serialised - was;
+  const day300 = sentSince(at), wrote300 = serialised - was - (savedAtSerialised - wasAt);
   check(day300.length === 1 && J(keysOf(day300)) === J(["eStats"]),
     "2a a count on day " + DAYS + " sends main one write naming the counts' key alone: " + day300.length + " send(s), key(s) "
     + J(keysOf(day300)) + ", " + bytesOf(day300) + " character(s) where the desk is " + deskText().length);
@@ -198,12 +210,17 @@ try {
   P.pack.days = { [TODAY]: P.pack.days[TODAY] };
   P.savePack(); await settle();
   at = sends.length;
-  was = serialised;
+  was = serialised; wasAt = savedAtSerialised;
   count(cardIds[9]); await settle();
-  const day1 = sentSince(at), wrote1 = serialised - was;
+  const day1 = sentSince(at), wrote1 = serialised - was - (savedAtSerialised - wasAt);
   check(Math.abs(bytesOf(day300) - bytesOf(day1)) <= 64 && Math.abs(wrote300 - wrote1) <= 256,
     "2b and it costs the same on a desk holding one day: " + bytesOf(day300) + " character(s) sent and " + wrote300
-    + " serialised on day " + DAYS + ", " + bytesOf(day1) + " and " + wrote1 + " on day 1");
+    + " serialised on day " + DAYS + ", " + bytesOf(day1) + " and " + wrote1 + " on day 1 (the envelope's save times apart)");
+  const deskNow = JSON.parse(fs.readFileSync(DESK, "utf8"));
+  const keptAt = deskNow && deskNow.savedAt && typeof deskNow.savedAt === "object" ? Object.keys(deskNow.savedAt).length : 0;
+  check(savedAtSerialised > 0 && savedAtMost <= 1024 && keptAt <= 1024,
+    "2c the save times desk.json keeps per item are written, and never more than 1024 of them: largest written " + savedAtMost
+    + ", " + keptAt + " in desk.json now");
   P.pack.days = Object.assign({}, days, P.pack.days);            // the year back, for what follows
   P.savePack(); await settle();
 
