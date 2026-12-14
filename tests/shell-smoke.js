@@ -1712,7 +1712,7 @@ const placeEc = (dir, from, as, minutesOld) => {
              yes: !!m.querySelector("#ecYes"), no: !!m.querySelector("#ecNo") };
   };
   const askedAt = await s.p.evaluate(DIALOG);
-  check(askedAt.step === "read" && askedAt.title === "Load catalog?"
+  check(askedAt.step === "read" && askedAt.title === "Load catalog file?"
         && !!askedAt.codes && askedAt.codes[0] === "one-edition.ec"
         && askedAt.codes[1] === catFolder("back")
         && askedAt.body.indexOf(FIX_EDITION) > -1
@@ -1748,24 +1748,24 @@ const placeEc = (dir, from, as, minutesOld) => {
              offerBox: !!document.getElementById("emptyCatOffer"),
              rows: box.querySelectorAll(".ec-row").length,
              load: !!document.getElementById("emptyCatLoad"),
-             asks: box.innerHTML.indexOf("Load catalog?") > -1,
+             asks: box.innerHTML.indexOf("Load catalog file?") > -1,
              dialog: !!document.getElementById("eCatalogOffer"),
              says: (box.querySelector(".empty") || {}).textContent || "" };
   });
   const DATE_RE = /^[0-3][0-9]\.[0-1][0-9]\.20[0-9][0-9] [0-2][0-9]:[0-5][0-9]/;
   /* A ROW\'S SMALL PRINT, read as the parts it is built from rather than as one string: the
      separator is a middot between ordinary spaces, and every count holds its number to its noun
-     with a no-break space, so a part is "258\u00a0cards" and each is named one at a time. Five
-     parts: the edition, then cards, replies, intents and categories, board 425. */
+     with a no-break space, so a part is "258\u00a0replies" and each is named one at a time. Five
+     parts: the edition, then replies, texts, scenarios and categories, in the page's words. */
   const NBSP = String.fromCharCode(160);
   const metaParts = m => String(m || "").split(" " + String.fromCharCode(183) + " ");
   const fiveCounts = m => {
     const p = metaParts(m);
     const has = re => p.filter(x => re.test(x)).length;
     return p.length === 5
-      && has(new RegExp("^[0-9]+" + NBSP + "cards?$")) === 1
       && has(new RegExp("^[0-9]+" + NBSP + "(reply|replies)$")) === 1
-      && has(new RegExp("^[0-9]+" + NBSP + "intents?$")) === 1
+      && has(new RegExp("^[0-9]+" + NBSP + "texts?$")) === 1
+      && has(new RegExp("^[0-9]+" + NBSP + "scenarios?$")) === 1
       && has(new RegExp("^[0-9]+" + NBSP + "(categories|category)$")) === 1;
   };
   /* The first part is the rev line wherever the file has a rev or a dated edition, and the
@@ -1782,7 +1782,7 @@ const placeEc = (dir, from, as, minutesOld) => {
         && bareEmpty.says.indexOf("Load catalog") > -1,
     "2p2 and the page the decline leaves behind carries none of it: no offer box ("
     + bareEmpty.offerBox + "), no row (" + bareEmpty.rows + "), no Load button (" + bareEmpty.load
-    + ") and the words " + JSON.stringify("Load catalog?") + " nowhere in its markup ("
+    + ") and the words " + JSON.stringify("Load catalog file?") + " nowhere in its markup ("
     + bareEmpty.asks + " over " + bareEmpty.html + " characters). It says "
     + JSON.stringify(bareEmpty.says.slice(0, 60)) + " and points at the Library");
 
