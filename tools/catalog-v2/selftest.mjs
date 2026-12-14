@@ -21,7 +21,7 @@ import { inside as isInside } from './inside.mjs';
 import { win32, posix } from 'node:path';
 
 /* Every check, those a plant run makes counted as not run when ETIUDA_PLANTS=off, so a run that lost one is not the suite. */
-const EXPECTED = 84;
+const EXPECTED = 86;
 let pass = 0, fail = 0, notRun = 0;
 const check = (name, ok, detail) => {
   (ok ? pass++ : fail++);
@@ -451,6 +451,7 @@ const scenarioPlants = [
   ["v1-scenario-clause", "v2-to-v1.mjs", 2, "      const col = requests.map(t => str((t[f] || {})[code]));"],
   ["roundtrip-scenario-clause", "roundtrip.mjs", 3, ""],
   ["roundtrip-scenario-preposition", "roundtrip.mjs", 7, ""],
+  ["roundtrip-exported", "roundtrip.mjs", 11, ""],
 ];
 for (const [tag, file, leg, line] of scenarioPlants) {
   if (process.env.ETIUDA_PLANTS === "off") { notRun++; console.log("  NOT RUN plant:" + tag + " (ETIUDA_PLANTS=off)"); continue; }

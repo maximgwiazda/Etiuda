@@ -59,6 +59,12 @@ const SCENARIO_LOSS = {
   nominative: "missing clause written from the nominative",
 };
 
+/* The header fields format 1's exporter writes and format 2 has no home for, named once so the legs read each count back. */
+const EXPORT_LOSS = {
+  name: "name dropped, a format 2 catalog is named by its file",
+  exported: "exported dropped, format 2 records no time of export",
+};
+
 /* What the way back does to a body's preposition that format 1 cannot carry, each by its loss: a body
    that differs is declared only where these, and nothing else, turn it into what came back. */
 function prepositionLosses(was, now, code) {
@@ -90,7 +96,7 @@ function classify(diffs, before, after) {
                      "block whitespace inside a body with alternatives": 0,
                      "roles.always came back in the shelf order, same members": 0,
                      "roles.opener dropped, that role no longer exists": 0,
-                     "name dropped, a format 2 catalog is named by its file": 0,
+                     [EXPORT_LOSS.name]: 0, [EXPORT_LOSS.exported]: 0,
                      [SCENARIO_LOSS.english]: 0, [SCENARIO_LOSS.away]: 0, [SCENARIO_LOSS.hand]: 0,
                      [SCENARIO_LOSS.nominative]: 0 };
   const unexpected = [];
@@ -101,9 +107,10 @@ function classify(diffs, before, after) {
   const rolesSetSame = setSame((before.roles || {}).always, (after.roles || {}).always);
   for (const d of diffs) {
     if (d.path === "name" && d.kind === "only-before") {
-      declared["name dropped, a format 2 catalog is named by its file"]++;
+      declared[EXPORT_LOSS.name]++;
       continue;
     }
+    if (d.path === "exported" && d.kind === "only-before") { declared[EXPORT_LOSS.exported]++; continue; } /* plant:roundtrip-exported */
     if (/^roles\.opener(\[|\.|$)/.test(d.path)) {
       declared["roles.opener dropped, that role no longer exists"]++;
       continue;
@@ -200,6 +207,8 @@ function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip, judg
   capital.cards[0].body.pl = "Ze {SCENARIO_INSTRUMENTAL} pomogę.";
   const capitalBack = up(down(capital).catalog, { id: "roundtrip-test" }).catalog.cards[0].body.pl;
   const spacing = judge([{ path: "cards[0].pl", kind: "value" }], { cards: [{ pl: "Dot. {Z}{INTENT}." }] }, { cards: [{ pl: "Dot. {Z} {INTENT}." }] });
+  /* The format 1 exporter always writes the name and the time it ran; a real export converts, each dropped field named and counted. */
+  const exported = audit({ ...one, name: "Lamp Shop", exported: "2026-12-01T00:00:00.000Z" }, { id: "roundtrip-test" });
   return [
     ["format 1 to 2 renames both tokens and writes the preposition, its spacing kept", !upProblems.length
       && two.cards[0].body.en === "{SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE}"
@@ -226,6 +235,9 @@ function scenarioRoundTripChecks(up = toV2, down = toV1, audit = roundTrip, judg
       !away.problems.length && !away.unexpected.length && away.declared[SCENARIO_LOSS.away] === 1],
     ["a capital Ze written in format 2 comes back lower case through format 1", capitalBack === "z {SCENARIO_INSTRUMENTAL} pomogę."],
     ["any other difference in a body is unexpected, a changed space included", spacing.unexpected.length === 1],
+    ["a format 1 export, its name and its time written, converts, the audit naming each dropped field once and nothing unexpected",
+      !exported.problems.length && !exported.unexpected.length && exported.declared[EXPORT_LOSS.exported] === 1
+      && exported.declared[EXPORT_LOSS.name] === 1],
   ];
 }
 
@@ -237,4 +249,4 @@ if (process.argv[1] && import.meta.url.startsWith("file:") && resolve(process.ar
   process.exitCode = Number(passed !== checks.length);
 }
 
-export { roundTrip, walk, classify, blocksNorm, scenarioRoundTripChecks, SCENARIO_LOSS };
+export { roundTrip, walk, classify, blocksNorm, scenarioRoundTripChecks, SCENARIO_LOSS, EXPORT_LOSS };
