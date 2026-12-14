@@ -401,7 +401,7 @@ try {
     const runs = path.join(root, 'runs');
     fs.mkdirSync(runs, { recursive: true });
     for (const d of ['tools', 'tests', 'shell', path.join('src', 'modules')]) fs.mkdirSync(path.join(dir, d), { recursive: true });
-    for (const f of ['tools/release.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'package.json', 'shell/main.js']
+    for (const f of ['tools/release.mjs', 'tools/release-linux.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/linux-test.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'package.json', 'shell/main.js']
       .concat(shellParts(ROOT).map(n => 'shell/' + n))) /* the parts main.js requires, as the build reads the shell (tests/shell-code.cjs) */
       fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
     fs.writeFileSync(path.join(dir, 'src', 'modules', 'env.js'), 'const E_VERSION="' + version + '";\n');
@@ -436,7 +436,8 @@ try {
     return { root, dir, runs, tree, git };
   };
   const release = (l, argv, cert, extraEnv = {}) => {
-    const env = { ...process.env, ETIUDA_RELEASE_HOME_ROOT: l.root, ETIUDA_RUNS: l.runs };
+    /* Whatever host this runs on, the lab asks the release for the Windows plan these legs were written against. */
+    const env = { ...process.env, ETIUDA_RELEASE_HOME_ROOT: l.root, ETIUDA_RUNS: l.runs, ETIUDA_RELEASE_PLATFORM: 'win32' };
     for (const k of SIGNING_VARS) delete env[k];
     Object.assign(env, extraEnv);
     if (cert) env.ETIUDA_CERT = cert;

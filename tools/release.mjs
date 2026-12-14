@@ -4,6 +4,12 @@
  *   node tools/release.mjs --package    the gates, then builds the Windows installer from the tree
  *   ETIUDA_DIST=<folder> ...            where --package puts it; dist/ when unset
  *   --customer                          ask a customer build's questions of any version
+ *   --plan                              print the steps this platform runs, and what it stands down, then stop
+ *
+ * ON LINUX the same script runs the gates that need no Windows (the plan, tools/release-linux.mjs) and --package builds the
+ * .deb and the AppImage through npm run package:linux as TEST builds: ETIUDA_PACK_LINUX_TEST puts "Test-Linux" in their
+ * names (tools/linux-test.cjs), and the gate reads them back by that name. The Windows program's gates and the installer's are
+ * stood down by name, and a green there is not a green for them.
  *
  * A CUSTOMER BUILD IS TOLD APART FROM A PREVIEW BY ITS VERSION (tools/sellable.mjs): a bare x.y.z
  * with a major of 1 or more is a customer's, and gate 2 refuses it unless it can be sold, before
@@ -32,12 +38,20 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeBuild, signatureVerdict, customerReleaseProfileVerdict, testServiceProblems, demoSigningProblems, ourPublisher } from './sellable.mjs';
 import { writeSbom } from './sbom.mjs';
+import { releasePlan, planLines, onLinux, linuxArtifacts, linuxArtifactProblems } from './release-linux.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const flag = f => args.includes(f);
 const FIXTURES = process.env.ETIUDA_FIXTURES;
 const DIST = process.env.ETIUDA_DIST || join(ROOT, 'dist');
+/* ETIUDA_RELEASE_PLATFORM names the platform the plan is made for, as the tests do; it moves only what is planned, never how a command is started. */
+const PLATFORM = process.env.ETIUDA_RELEASE_PLATFORM || process.platform;
+const LINUX = onLinux(PLATFORM);
+/* What this platform runs (tools/release-linux.mjs); every step bound to a platform is asked of it by its id. */
+const PLAN = releasePlan(PLATFORM, { pkg: flag('--package') });
+const on = id => PLAN.includes(id);
+if (flag('--plan')) { console.log(planLines(PLATFORM, { pkg: flag('--package') }).join('\n')); process.exit(0); }
 
 /* A SCRATCH HOME FOR EVERY GATE, the default since 2026-09-25. The reinstall gate installs, runs
    and uninstalls the desk, and the installer, the uninstaller and the app all find the profile
@@ -75,36 +89,43 @@ function seedCache(from, to) {
   }
   return n;
 }
-const REAL_HOME = process.env.USERPROFILE || homedir();
-const REAL_LOCAL = process.env.LOCALAPPDATA || join(REAL_HOME, 'AppData', 'Local');
-const HOME = mkdtempSync(join(resolve(process.env.ETIUDA_RELEASE_HOME_ROOT || tmpdir()), 'etiuda-release-home-'));
-const PLACES = { ApplicationData: join(HOME, 'AppData', 'Roaming'),
-                 LocalApplicationData: join(HOME, 'AppData', 'Local'),
-                 Desktop: join(HOME, 'Desktop'),
-                 Programs: join(HOME, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs') };
-for (const d of Object.values(PLACES).concat([join(HOME, 'Documents')])) mkdirSync(d, { recursive: true });
-const seeded = seedCache(join(REAL_LOCAL, 'electron', 'Cache'), join(PLACES.LocalApplicationData, 'electron', 'Cache'));
-const HOME_ENV = { USERPROFILE: HOME, APPDATA: PLACES.ApplicationData, LOCALAPPDATA: PLACES.LocalApplicationData,
-                   ELECTRON_BUILDER_CACHE: process.env.ELECTRON_BUILDER_CACHE || join(REAL_LOCAL, 'electron-builder', 'Cache') };
-const gitGlobal = join(REAL_HOME, '.gitconfig');
-if (!process.env.GIT_CONFIG_GLOBAL && existsSync(gitGlobal)) HOME_ENV.GIT_CONFIG_GLOBAL = gitGlobal;
-/* Artifact Signing signs in through Azure's own credentials, and the Azure CLI keeps its sign-in in
-   .azure under the home, which the scratch home would hide from it. */
-const azureDir = join(REAL_HOME, '.azure');
-if (!process.env.AZURE_CONFIG_DIR && existsSync(azureDir)) HOME_ENV.AZURE_CONFIG_DIR = azureDir;
-if (process.platform === 'win32') {
-  const E = createRequire(import.meta.url)(join(ROOT, 'tests', 'engine.js'));
-  const places = E.placesMismatch(PLACES, { ...process.env, ...HOME_ENV });
-  if (places.said.length) {
-    console.error('  STOP: NOT RUN, the scratch home is not where Windows would put the desk: '
-      + places.said.join('; ') + '. Nothing ran; the home is ' + HOME);
-    process.exit(78);
+/* Linux has no installer gate to keep off the real profile, and its caches (electron-builder's, Electron's) sit under the real home, so none is made. */
+let HOME = null;
+if (on('scratch-home')) {
+  const REAL_HOME = process.env.USERPROFILE || homedir();
+  const REAL_LOCAL = process.env.LOCALAPPDATA || join(REAL_HOME, 'AppData', 'Local');
+  HOME = mkdtempSync(join(resolve(process.env.ETIUDA_RELEASE_HOME_ROOT || tmpdir()), 'etiuda-release-home-'));
+  const PLACES = { ApplicationData: join(HOME, 'AppData', 'Roaming'),
+                   LocalApplicationData: join(HOME, 'AppData', 'Local'),
+                   Desktop: join(HOME, 'Desktop'),
+                   Programs: join(HOME, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs') };
+  for (const d of Object.values(PLACES).concat([join(HOME, 'Documents')])) mkdirSync(d, { recursive: true });
+  const seeded = seedCache(join(REAL_LOCAL, 'electron', 'Cache'), join(PLACES.LocalApplicationData, 'electron', 'Cache'));
+  const HOME_ENV = { USERPROFILE: HOME, APPDATA: PLACES.ApplicationData, LOCALAPPDATA: PLACES.LocalApplicationData,
+                     ELECTRON_BUILDER_CACHE: process.env.ELECTRON_BUILDER_CACHE || join(REAL_LOCAL, 'electron-builder', 'Cache') };
+  const gitGlobal = join(REAL_HOME, '.gitconfig');
+  if (!process.env.GIT_CONFIG_GLOBAL && existsSync(gitGlobal)) HOME_ENV.GIT_CONFIG_GLOBAL = gitGlobal;
+  /* Artifact Signing signs in through Azure's own credentials, and the Azure CLI keeps its sign-in in
+     .azure under the home, which the scratch home would hide from it. */
+  const azureDir = join(REAL_HOME, '.azure');
+  if (!process.env.AZURE_CONFIG_DIR && existsSync(azureDir)) HOME_ENV.AZURE_CONFIG_DIR = azureDir;
+  if (process.platform === 'win32') {
+    const E = createRequire(import.meta.url)(join(ROOT, 'tests', 'engine.js'));
+    const places = E.placesMismatch(PLACES, { ...process.env, ...HOME_ENV });
+    if (places.said.length) {
+      console.error('  STOP: NOT RUN, the scratch home is not where Windows would put the desk: '
+        + places.said.join('; ') + '. Nothing ran; the home is ' + HOME);
+      process.exit(78);
+    }
   }
+  Object.assign(process.env, HOME_ENV);
+  console.log('The scratch home, which every gate inherits: ' + HOME + '\n  USERPROFILE, APPDATA and LOCALAPPDATA'
+    + ' point into it and Windows agrees for ' + Object.keys(PLACES).join(', ') + '; HKCU stays real;'
+    + ' Electron\'s download cache seeded with ' + seeded + ' file(s) from ' + join(REAL_LOCAL, 'electron', 'Cache'));
+} else {
+  console.log('No scratch home on Linux: no gate here installs or uninstalls the desk, and the build caches stay where they are.');
+  console.log(planLines(PLATFORM, { pkg: flag('--package') }).filter(l => !l.startsWith('plan: ')).join('\n'));
 }
-Object.assign(process.env, HOME_ENV);
-console.log('The scratch home, which every gate inherits: ' + HOME + '\n  USERPROFILE, APPDATA and LOCALAPPDATA'
-  + ' point into it and Windows agrees for ' + Object.keys(PLACES).join(', ') + '; HKCU stays real;'
-  + ' Electron\'s download cache seeded with ' + seeded + ' file(s) from ' + join(REAL_LOCAL, 'electron', 'Cache'));
 
 let step = 0;
 const gate = (title, fn) => {
@@ -148,6 +169,8 @@ gate('the version, read where the rulebook keeps it, and whether the build is a 
   const licenceDir = resolve(ROOT, builder.directories.buildResources); /* plant:release-licence-dir */
   const judged = beforeBuild({ version: m[1], customer: flag('--customer'), licenceDir, win });
   SELL = { customer: judged.customer, win };
+  /* No Linux release exists: its .deb and AppImage are test builds, so a customer version stops here, before anything is tested or built. */
+  if (LINUX && judged.customer) return 'a CUSTOMER version is not built on Linux: the .deb and the AppImage here are test builds';
   if (!judged.customer) {
     console.log('  PREVIEW, not for a customer' + (judged.problems.length
       ? '; as a customer build it would stop on ' + judged.problems.length + ': ' + judged.problems.join('; ')
@@ -231,7 +254,7 @@ if (args.includes('--up-to') && args[args.indexOf('--up-to') + 1] === 'page') {
 
 /* The shell gate opens windows, so the window wall is asked here, before the minutes of npm test,
    and a refusal stops the run as refused (exit 78), not as a failed gate (tests/engine.js). */
-{
+if (on('window-wall')) {
   const wall = createRequire(import.meta.url)(join(ROOT, 'tests', 'engine.js'))
     .windowWallRefusal('tools/release.mjs, whose shell gate opens windows');
   if (wall) {
@@ -259,7 +282,7 @@ gate('the module gates: npm run split-guard', () => npm('split-guard') ? true : 
    this script was green over it, twice, because nothing in the sequence had ever started the
    built application. It costs about 115 s and it needs Windows, as csp.js and desk.js already
    do since both kill Electron through taskkill. */
-gate('the shell: npm run csp, npm run desk, npm run links, npm run dot-field-desk, npm run catalog-watch and npm run shell-smoke', () => {
+if (on('shell')) gate('the shell: npm run csp, npm run desk, npm run links, npm run dot-field-desk, npm run catalog-watch and npm run shell-smoke', () => {
   if (!npm('csp')) return 'npm run csp failed';
   if (!npm('desk')) return 'npm run desk failed';
   if (!npm('links')) return 'npm run links failed';
@@ -274,7 +297,7 @@ gate('the shell: npm run csp, npm run desk, npm run links, npm run dot-field-des
    31 holds every gate in tests/ to a chain. swap beside them: load, eject and clear change the desk in
    place, and it holds each against a fresh start, in Chrome, in about a minute. theme-fade beside them:
    every category then the theme, which once killed the renderer, in Chrome, in under a minute. */
-gate('the acceptance run: npm run smoke, npm run glass-rim, npm run storage-carry, npm run swap and npm run theme-fade', () => {
+if (on('acceptance')) gate('the acceptance run: npm run smoke, npm run glass-rim, npm run storage-carry, npm run swap and npm run theme-fade', () => {
   if (!npm('smoke')) return 'npm run smoke failed';
   if (!npm('glass-rim')) return 'npm run glass-rim failed';
   if (!npm('storage-carry')) return 'npm run storage-carry failed: a desk arriving from an earlier version is carried by that code';
@@ -302,7 +325,7 @@ function asarEntries(file) {
 }
 
 let SBOM = null;
-if (flag('--package')) {
+if (on('windows-package')) {
   gate('the installer, built from this tree into ' + DIST, () => {
     if (!run('npm', ['run', 'package'], { ETIUDA_DIST: DIST }))
       return 'npm run package failed: electron-builder, no fresh installer, or the fuses read back from Etiuda.exe (its lines above)';
@@ -368,7 +391,31 @@ if (flag('--package')) {
                        customer: SELL.customer, win: SELL.win, ours: ourPublisher(SELL.win, DIST) }));
 }
 
+/* THE LINUX TEST PACKAGES. npm run package:linux builds the engine, fetches the dictionaries and the model by hash, runs electron-builder
+   --linux and refuses unless both packages are fresh, the fuses read back, the tray and the .deb's parts are there. This gate adds what only
+   the release can: the packages carry the test mark (ETIUDA_PACK_LINUX_TEST), are the one of each this run wrote, and hold no test service. */
+let PACKED = [];
+if (on('linux-package')) {
+  gate('the Linux test packages, built from this tree into ' + DIST, () => {
+    const started = Date.now();
+    if (!run('npm', ['run', 'package:linux'], { ETIUDA_DIST: DIST, ETIUDA_PACK_LINUX_TEST: '1' }))
+      return 'npm run package:linux failed: electron-builder, no fresh .deb or AppImage, the fuses or the .deb\'s parts (its lines above)';
+    const names = linuxArtifacts(DIST, started).sort();
+    const bad = linuxArtifactProblems(names);
+    if (bad.length) return bad.join('; ');
+    const testService = testServiceProblems({ resources: join(DIST, 'linux-unpacked', 'resources') });
+    if (testService.length) return testService.join('; ');
+    for (const n of names) {
+      const bytes = readFileSync(join(DIST, n));
+      console.log('  ' + n + '  ' + bytes.length + ' bytes, sha256 ' + createHash('sha256').update(bytes).digest('hex'));
+    }
+    PACKED = names;
+    return true;
+  });
+}
+
 /* The home goes on a green run only; a red one leaves it standing, named at the top, as evidence. */
-try { rmSync(HOME, { recursive: true, force: true }); } catch (e) { console.log('  the scratch home stays: ' + HOME + ' (' + e.message + ')'); }
-console.log('\nGates green' + (flag('--package') ? ', and the installer is in ' + DIST + ', its bill of materials beside it, sha256 ' + SBOM.sha256 : '')
+if (HOME) try { rmSync(HOME, { recursive: true, force: true }); } catch (e) { console.log('  the scratch home stays: ' + HOME + ' (' + e.message + ')'); }
+console.log('\nGates green' + (on('windows-package') ? ', and the installer is in ' + DIST + ', its bill of materials beside it, sha256 ' + SBOM.sha256 : '')
+  + (on('linux-package') ? ', and the Linux test packages are in ' + DIST + ': ' + PACKED.join(', ') + ' (the Windows program\'s and installer\'s gates were not run)' : '')
   + '. Nothing was tagged and nothing was pushed: both are the owner\'s, and this script has no flag for either.');

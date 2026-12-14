@@ -183,7 +183,7 @@ function d1Cases(parentDir, homes) {
 
   for (const rel of [
     'tools/release.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs',
-    'tools/esigner.cjs', 'tools/test-service.cjs', 'tools/signin-secret.cjs', 'tools/seller-address.cjs',
+    'tools/esigner.cjs', 'tools/test-service.cjs', 'tools/linux-test.cjs', 'tools/signin-secret.cjs', 'tools/seller-address.cjs',
     'tools/build.mjs', 'tools/bundler-probe/build.mjs',
     'tests/engine.js', 'electron-builder.js',
   ]) copyRel(ROOT, d1, rel);
