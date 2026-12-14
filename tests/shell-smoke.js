@@ -66,6 +66,7 @@ const { pathToFileURL } = require("node:url");
 const E = require("./engine.js");
 const { shellText, shellWrite } = require("./shell-code.cjs");
 const LW = require("./launch-wait.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const KEEP = process.argv.indexOf("--keep") > -1;
@@ -362,6 +363,7 @@ function asarNames() {
 
 function newUserData(name, seed, realDocuments) {
   const dir = path.join(LAB, "ud-" + name);
+  dropSeat(dir);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   if (seed) seed(dir);
@@ -390,8 +392,82 @@ async function escOffer(p) {
   await p.keyboard.press("Escape");
 }
 
+/* THE SEATED LAUNCH'S APP. The packaged desk cannot be seated (the shell reads the sign-in lab only unpackaged), so a launch
+   that asks for waitOpts.seated runs the release's shell and the built page from a folder of the lab's own under this tree's
+   Electron, with its one browser call turned into a line the seat reads. Built once, on first use. */
+let SEATED_APP = "";
+/* THE FOLDER PICKER'S NATIVE DIALOG CANNOT BE DRIVEN, and the shell takes a catalog folder from a page only where its own picker
+   returned that path (the folder wall). This copy's picker answers ETIUDA_TEST_PICK_FOLDER where a launch sets it, through the same
+   remembering the dialog's answer goes through, and is the shell's own code in every other case. */
+function stubFolderPicker(copyDir) {
+  const head = 'ipcMain.handle("etiuda:pick-catalog-folder", async (e, title) => {\n  if (!fromEngine(e)) return "";';
+  const text = shellText(copyDir);
+  if (text.split(head).length !== 2) throw new Error("the shell's folder picker could not be found once, so its answer could not be stood in");
+  shellWrite(copyDir, text.replace(head, head + '\n  if (process.env.ETIUDA_TEST_PICK_FOLDER) { rememberFolder(e.sender.id, process.env.ETIUDA_TEST_PICK_FOLDER); return process.env.ETIUDA_TEST_PICK_FOLDER; }'));
+}
+function seatedApp() {
+  if (SEATED_APP) return SEATED_APP;
+  const dir = path.join(LAB, "seated-app");
+  for (const d of ["shell", "engine"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  E.copyShellApp(dir);
+  if (stubShellBrowser(dir) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
+  stubFolderPicker(dir);
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "etiuda-seated-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
+  E.ensureOutputs();
+  for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(dir, "engine", f));
+  SEATED_APP = dir;
+  return dir;
+}
+function seatedElectron() {
+  const dir = path.join(E.ROOT, "node_modules", "electron");
+  return path.join(dir, "dist", fs.readFileSync(path.join(dir, "path.txt"), "utf8").trim());
+}
+
+/* ONE SEAT, ONE SERVICE, PER PROFILE. A profile a seated launch signed in holds that sign-in against the service that gave it, so a
+   later launch of the same profile is handed the same lab file and the same live service and finds the desk working, where a service
+   of its own would find a sign-in it cannot renew. The service stays up until the profile is made again or the run ends. */
+const SEATS = new Map();
+async function seatOf(ud) {
+  if (!SEATS.has(ud)) SEATS.set(ud, await openShellSeat({ dir: path.join(LAB, "signin-lab-" + port) }));
+  return SEATS.get(ud);
+}
+function dropSeat(ud) {
+  const x = SEATS.get(ud);
+  SEATS.delete(ud);
+  if (x) x.close();
+}
+/* The door's Lab button pressed where the door is up; left alone where the desk already works, as on a later launch of a profile an
+   earlier seated launch signed in. Throws, as seat.seat does, where neither comes. */
+async function seatDesk(seat, p, said) {
+  const how = await p.waitForFunction(sel => {
+    const v = window.E_HOST && typeof window.E_HOST.signinState === "function" ? window.E_HOST.signinState() : null;
+    if (v && v.works === true && v.seat === "held" && !document.body.classList.contains("e-first-signin")) return "works";
+    return [...document.querySelectorAll(sel)].some(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) ? "door" : false;
+  }, { timeout: 20000 }, '[data-e-open="signin"][data-e-provider="lab"]');
+  if ((await how.jsonValue()) !== "door") return;
+  /* A press made while the door is still wiring itself reaches nothing: it is made once more where no address was handed out, and
+     the shell's last lines come with the error where that fails too. */
+  await sleep(800);
+  try { await seat.seat(p); }
+  catch (e) {
+    if (!/handed no lab address/.test(String(e && e.message))) throw e;
+    await sleep(1500);
+    try { await seat.seat(p); }
+    catch (f) {
+      /* Printed whole here: a phase's failure line is cut short. */
+      console.log("       seat failed twice; service calls " + seat.calls.join(", ") + "; handed " + seat.handed.length + "; the shell's last lines: " + JSON.stringify((said || []).slice(-12)));
+      throw f;
+    }
+  }
+}
+/* A launch of the seated desk: the same as launch(), on the unpackaged app, signed in through the sign-in lab. */
+const seatedLaunch = (ud, args, env, waitOpts) => launch(ud, args, env, null, undefined, Object.assign({ seated: true }, waitOpts));
+
 async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   port++;
+  const seated = !!(waitOpts && waitOpts.seated);
+  const seat = seated ? await seatOf(ud) : null;
+  if (seated) { env = Object.assign({}, env, seat.env); args = [seatedApp()].concat(args || []); }
   /* OFF SCREEN BY DEFAULT, board item 385: E.offscreenEnv() writes ETIUDA_TEST_OFFSCREEN=1 over
      whatever the ambient environment says, and a caller's own value wins over that. The five
      launches below that pass "" are the ones whose subject IS the window, and each says so where
@@ -403,15 +479,18 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   /* realCatalogFolder is 2k's and nothing else's, board item 467: every launch here is refused
      unless something confines the catalog folder, and 2k's subject is the folder a first run
      picks when nothing does. The sentence it passes is printed by the guard. */
-  const child = E.shellLaunch("tests/shell-smoke.js", assocExe || path.join(APPDIR, "Etiuda.exe"),
-    ["--remote-debugging-port=" + port, "--user-data-dir=" + ud].concat(args || []),
+  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda.exe"),
+    (seated ? args.slice(0, 1) : []).concat(["--remote-debugging-port=" + port, "--user-data-dir=" + ud], seated ? args.slice(1) : (args || [])),
     { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(env),
       windowsVerbatimArguments: !!assocExe, realCatalogFolder: realCatalogFolder });
   live.add(child.pid);
   const said = [];
-  child.stdout.on("data", d => said.push(String(d).trim()));
-  child.stderr.on("data", d => said.push(String(d).trim()));
-  const b = await E.connectShell({ port, child, said, beforeExit: () => killPid(child.pid) });
+  /* The seat is fed whole lines: a long line (the authorize address) can reach a reader in two chunks, and neither half holds it. */
+  const feed = () => { let rest = ""; return d => { rest += String(d); const at = rest.lastIndexOf("\n"); if (at < 0) return; const whole = rest.slice(0, at + 1); rest = rest.slice(at + 1); if (seat) seat.hear(whole); }; };
+  const feedOut = feed(), feedErr = feed();
+  child.stdout.on("data", d => { said.push(String(d).trim()); feedOut(d); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); feedErr(d); });
+  const b = await E.connectShell({ port, child, said, beforeExit: () => { killPid(child.pid); if (seat) dropSeat(ud); } });
   /* The debugging port answers before the window's page is attached, so the page is waited for (2026-11-02,
      [8/8] threw on p.on). A page that is not about:blank is preferred for up to 5 s: 5f2's decoy is one. */
   let p = null;
@@ -420,7 +499,7 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
     p = pages.find(pg => pg.url().indexOf("about:blank") !== 0) || (i >= 20 ? pages[0] : null) || null;
     if (!p) await sleep(250);
   }
-  if (!p) { killPid(child.pid); throw new Error("the packaged app answered on the debugging port but opened no page within 10 s: " + said.join(" | ")); }
+  if (!p) { killPid(child.pid); if (seat) dropSeat(ud); throw new Error("the packaged app answered on the debugging port but opened no page within 10 s: " + said.join(" | ")); }
   const errs = [];
   p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
   p.on("pageerror", e => errs.push("pageerror " + String(e && e.message || e)));
@@ -437,6 +516,9 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
     boundMs: w.boundMs,
     unbooted: !!w.unbooted,
   });
+  if (seat) {
+    try { await seatDesk(seat, p, said); } catch (e) { try { b.disconnect(); } catch (x) {} killPid(child.pid); dropSeat(ud); throw e; }
+  }
   await sleep(3500);
   return {
     b, p, said, errs, pid: child.pid, earlyFacts,
@@ -1019,7 +1101,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await step("[2/7] the catalog on screen", async () => {
   phase("[2/7] the catalog on screen");
   const udB = newUserData("b", withFixture);
-  s = await launch(udB);
+  s = await launch(udB, [], null, null, undefined, { seated: true });
   const offerUp = await s.p.evaluate(() => !!document.querySelector("#ecYes"));
   clicked = await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (!y) return false; y.click(); return true; });
   await sleep(6000);
@@ -1074,7 +1156,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      which is the other half of 497 - what a file is called decides nothing. */
   placeEc(catFolder("folder"), SAMPLE_NOED, "sample-catalog.ec", 60);
   placeEc(catFolder("folder"), FIX, "newer-edition.ec", 1);
-  s = await launch(udF);
+  s = await launch(udF, [], null, null, undefined, { seated: true });
   const folderSeen = await s.p.evaluate(SEEN);
   check(folderSeen.catalogCards === FIXTURE_CARDS && folderSeen.catalogCards !== SAMPLE_CARDS,
     "2e the newest .ec in the catalog folder is the one that loads: " + folderSeen.catalogCards
@@ -1096,7 +1178,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      but the modification times it would answer the same both ways. */
   placeEc(catFolder("folder"), SAMPLE_NOED, "sample-catalog.ec", 1);
   placeEc(catFolder("folder"), FIX, "newer-edition.ec", 60);
-  s = await launch(udF);
+  s = await seatedLaunch(udF);
   const swapped = await s.p.evaluate(SEEN);
   check(swapped.catalogCards === SAMPLE_CARDS,
     "2E control: with the sample made the newer of the two, the same folder loads "
@@ -1109,7 +1191,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const udG = newUserData("change");                       // pinned at an EMPTY folder of its own
   other = path.join(LAB, "cat-change-2");
   placeEc(other, FIX, "moved-here.ec", 1);
-  s = await launch(udG);
+  s = await seatedLaunch(udG, [], { ETIUDA_TEST_PICK_FOLDER: other });
   const before2 = await s.p.evaluate(SEEN);
   /* ONE DOOR TO THE FOLDER, and it is the Library's. Both screens are reached the way a person
      reaches them, the menu then the fold, because the claim is about what each one offers. The
@@ -1189,9 +1271,11 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(setBar.step === "read" && setBar.inBody && setBar.close === false && setBar.cross,
     "2h2 Settings' Reset defaults is a row inside its own Reset defaults page (was Data and defaults), the screen has no Close, and the tab has its cross: "
     + JSON.stringify(setBar));
-  moved = await s.p.evaluate(dir => window.lsSet("eCatalogFolder", dir), other);
+  /* The folder is chosen through the shell's picker, answered by the copy's stand-in, then written as the page writes it. */
+  moved = await s.p.evaluate(async dir => { const got = await window.E_HOST.pickCatalogFolder("Catalog folder"); return got === dir ? window.lsSet("eCatalogFolder", got) : false; }, other);
   await sleep(4000);
-  const afterMove = await (await s.b.pages())[0].evaluate(SEEN);
+  /* The engine's page by its URL, not the first page by order: a seated launch may hold another page beside it. */
+  const afterMove = await ((await s.b.pages()).filter(p => /etiuda\.html$/i.test(p.url()))[0] || s.p).evaluate(SEEN);
   check(moved !== false && before2.cards === 0 && !before2.offer && afterMove.offer,
     "2i changing the folder re-scans at once: " + before2.cards + " cards and offer "
     + before2.offer + " on the empty folder, offer " + afterMove.offer + " after the change");
@@ -1206,12 +1290,12 @@ const placeEc = (dir, from, as, minutesOld) => {
   fs.mkdirSync(emptyDir, { recursive: true });
   const udH = newUserData("change2");
   placeEc(catFolder("change2"), FIX, "here.ec", 1);
-  s = await launch(udH);
+  s = await seatedLaunch(udH, [], { ETIUDA_TEST_PICK_FOLDER: emptyDir });
   const hadOffer = await s.p.evaluate(SEEN);
   await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (y) y.click(); });
   await sleep(6000);
   pg = (await s.b.pages())[0];
-  await pg.evaluate(dir => window.lsSet("eCatalogFolder", dir), emptyDir);
+  await pg.evaluate(async dir => { const got = await window.E_HOST.pickCatalogFolder("Catalog folder"); if (got === dir) window.lsSet("eCatalogFolder", got); }, emptyDir);
   await sleep(4000);
   pg = (await s.b.pages())[0];
   const afterEmpty = await pg.evaluate(SEEN);
@@ -1304,7 +1388,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   };
   const docsA = seedDocs("fresh");
   const udS1 = newUserData("seed-fresh", null, true);
-  s = await launch(udS1, [], { ETIUDA_TEST_DOCUMENTS: docsA });
+  s = await seatedLaunch(udS1, [], { ETIUDA_TEST_DOCUMENTS: docsA });
   const seedFirst = await FIRST_SCREEN(s.p);
   await s.stop();
   const seededFiles = listed(docsA);
@@ -1325,7 +1409,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      and so is the tour's first bubble. */
   const docsP = seedDocs("polish");
   const udSP = newUserData("seed-polish", null, true);
-  s = await launch(udSP, ["--lang=pl"], { ETIUDA_TEST_DOCUMENTS: docsP });
+  s = await seatedLaunch(udSP, ["--lang=pl"], { ETIUDA_TEST_DOCUMENTS: docsP });
   const plScreen = await FIRST_SCREEN(s.p);
   const plFirst = Object.assign(await s.p.evaluate(() => ({ nav: navigator.language,
     ui: document.documentElement.lang, reply: lang })), { title: plScreen.title, now: plScreen.now });
@@ -1347,7 +1431,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const mineAt = (Date.now() - 6 * 3600 * 1000) / 1000;
   fs.utimesSync(mineEc, mineAt, mineAt);
   const udS2 = newUserData("seed-taken", null, true);
-  s = await launch(udS2, [], { ETIUDA_TEST_DOCUMENTS: docsB });
+  s = await seatedLaunch(udS2, [], { ETIUDA_TEST_DOCUMENTS: docsB });
   /* On a first run the tour's own step asks for a catalog, so the offer waits for the tour and
      rises when it is skipped.
      WAITED FOR, NOT SLEPT ON (board 817): the leg used to sleep, click Skip blind and read the offer once 800 ms
@@ -1412,7 +1496,7 @@ const placeEc = (dir, from, as, minutesOld) => {
       return rows;
     });
   };
-  s = await launch(udS1, [], { ETIUDA_TEST_DOCUMENTS: docsA });
+  s = await seatedLaunch(udS1, [], { ETIUDA_TEST_DOCUMENTS: docsA });
   await sleep(2200);
   await s.p.evaluate(() => { const k = document.getElementById("tourSkip"); if (k) k.click(); });
   await sleep(800);
@@ -1567,7 +1651,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   phase("[2c/7] Load catalog takes a .ec");
   const ecText = fs.readFileSync(FIX, "utf8");
   const udJ = newUserData("import");
-  s = await launch(udJ);
+  s = await seatedLaunch(udJ);
   const door = await s.p.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const btn = document.getElementById("settingsBtn");
@@ -1576,8 +1660,13 @@ const placeEc = (dir, from, as, minutesOld) => {
     const item = document.querySelector('#settingsMenu [data-act="manage"]');
     if (!item) return { step: "no Library item in the menu" };
     item.click(); await wait(1200);
-    const imp = document.getElementById("mgImportCatalog");
-    if (!imp) return { step: "no Load catalog button" };
+    /* Where nothing is loaded and the folder is empty, the folder's panel carries Load catalog file and the row below gives way
+       (.ec-void), so the act on screen is whichever of the two is shown: exactly one of them must be. */
+    const shown = el => { if (!el) return false; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0; };
+    const row = document.getElementById("mgImportCatalog"), pane = document.querySelector(".ec-void button[data-ec-import]");
+    if (!row && !pane) return { step: "no Load catalog button" };
+    if (shown(row) === shown(pane)) return { step: "Load catalog shown " + (shown(row) ? "twice" : "nowhere") };
+    const imp = shown(row) ? row : pane;
     const r = imp.getBoundingClientRect();
     return { step: "open", box: [Math.round(r.width), Math.round(r.height)],
              wired: typeof imp.onclick === "function",
@@ -1601,7 +1690,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
 
   const udK = newUserData("import2");
-  s = await launch(udK);
+  s = await seatedLaunch(udK);
   refused = await s.p.evaluate(() => {
     window.confirm = () => true;
     const took2 = window.importCatalogText("this file is not a catalog at all", "wrong-file.txt");
@@ -1630,7 +1719,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const udL = newUserData("back");
   placeEc(catFolder("back"), FIX, "one-edition.ec", 5);
   placeEc(catFolder("back"), SAMPLE_NOED, "another.ec", 90);
-  s = await launch(udL);
+  s = await seatedLaunch(udL);
   /* WHAT THE DIALOG SAYS, read before it is answered: the file it is about is named in the last
      sub-line, which is the only place a FILENAME appears whole, while the heading, the catalog\'s
      name from that file, its edition and its counts are the body above. */
@@ -1647,7 +1736,7 @@ const placeEc = (dir, from, as, minutesOld) => {
              yes: !!m.querySelector("#ecYes"), no: !!m.querySelector("#ecNo") };
   };
   const askedAt = await s.p.evaluate(DIALOG);
-  check(askedAt.step === "read" && askedAt.title === "Load catalog?"
+  check(askedAt.step === "read" && askedAt.title === "Load catalog file?"
         && !!askedAt.codes && askedAt.codes[0] === "one-edition.ec"
         && askedAt.codes[1] === catFolder("back")
         && askedAt.body.indexOf(FIX_EDITION) > -1
@@ -1683,24 +1772,24 @@ const placeEc = (dir, from, as, minutesOld) => {
              offerBox: !!document.getElementById("emptyCatOffer"),
              rows: box.querySelectorAll(".ec-row").length,
              load: !!document.getElementById("emptyCatLoad"),
-             asks: box.innerHTML.indexOf("Load catalog?") > -1,
+             asks: box.innerHTML.indexOf("Load catalog file?") > -1,
              dialog: !!document.getElementById("eCatalogOffer"),
              says: (box.querySelector(".empty") || {}).textContent || "" };
   });
   const DATE_RE = /^[0-3][0-9]\.[0-1][0-9]\.20[0-9][0-9] [0-2][0-9]:[0-5][0-9]/;
   /* A ROW\'S SMALL PRINT, read as the parts it is built from rather than as one string: the
      separator is a middot between ordinary spaces, and every count holds its number to its noun
-     with a no-break space, so a part is "258\u00a0cards" and each is named one at a time. Five
-     parts: the edition, then cards, replies, intents and categories, board 425. */
+     with a no-break space, so a part is "258\u00a0replies" and each is named one at a time. Five
+     parts: the edition, then replies, texts, scenarios and categories, in the page's words. */
   const NBSP = String.fromCharCode(160);
   const metaParts = m => String(m || "").split(" " + String.fromCharCode(183) + " ");
   const fiveCounts = m => {
     const p = metaParts(m);
     const has = re => p.filter(x => re.test(x)).length;
     return p.length === 5
-      && has(new RegExp("^[0-9]+" + NBSP + "cards?$")) === 1
       && has(new RegExp("^[0-9]+" + NBSP + "(reply|replies)$")) === 1
-      && has(new RegExp("^[0-9]+" + NBSP + "intents?$")) === 1
+      && has(new RegExp("^[0-9]+" + NBSP + "texts?$")) === 1
+      && has(new RegExp("^[0-9]+" + NBSP + "scenarios?$")) === 1
       && has(new RegExp("^[0-9]+" + NBSP + "(categories|category)$")) === 1;
   };
   /* The first part is the rev line wherever the file has a rev or a dated edition, and the
@@ -1717,7 +1806,7 @@ const placeEc = (dir, from, as, minutesOld) => {
         && bareEmpty.says.indexOf("Load catalog") > -1,
     "2p2 and the page the decline leaves behind carries none of it: no offer box ("
     + bareEmpty.offerBox + "), no row (" + bareEmpty.rows + "), no Load button (" + bareEmpty.load
-    + ") and the words " + JSON.stringify("Load catalog?") + " nowhere in its markup ("
+    + ") and the words " + JSON.stringify("Load catalog file?") + " nowhere in its markup ("
     + bareEmpty.asks + " over " + bareEmpty.html + " characters). It says "
     + JSON.stringify(bareEmpty.says.slice(0, 60)) + " and points at the Library");
 
@@ -1778,14 +1867,14 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(fiveCounts(edRow.meta) && fiveCounts(noEdRow.meta)
         && metaParts(edRow.meta)[0] === edLine
         && metaParts(noEdRow.meta)[0] === noLine
-        && metaParts(edRow.meta)[1] === FIXTURE_CARDS + NBSP + "cards",
+        && metaParts(edRow.meta)[1] === FIXTURE_CARDS + NBSP + "replies",
     "2q1 and every row reads the five values the loaded row reads, board 425: the rev line and then"
     + " cards, macros, intents and categories, counted off the file by the host - "
     + JSON.stringify(edRow.meta) + " and " + JSON.stringify(noEdRow.meta));
 
   await s.stop();
 
-  s = await launch(udL);
+  s = await seatedLaunch(udL);
   const quiet = await s.p.evaluate(SEEN);
   const quietAsk = await s.p.evaluate(DIALOG);
   const quietKeys = deskKeys(udL);
@@ -1799,7 +1888,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   const touched = new Date();
   fs.utimesSync(path.join(catFolder("back"), "one-edition.ec"), touched, touched);
-  s = await launch(udL);
+  s = await seatedLaunch(udL);
   const again2 = await s.p.evaluate(SEEN);
   const againLine = await s.p.evaluate(() => {
     const subs = document.querySelectorAll("#eCatalogOffer .ec-sub");
@@ -1836,7 +1925,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   const udM = newUserData("emptylist");                    // pinned at a folder holding no .ec
   fs.mkdirSync(catFolder("emptylist"), { recursive: true });
-  s = await launch(udM);
+  s = await seatedLaunch(udM);
   const noCard = await s.p.evaluate(() => ({
     dialog: !!document.getElementById("eCatalogOffer"),
     offerBox: !!document.getElementById("emptyCatOffer"),
@@ -1882,7 +1971,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      sentence stays clickable, because putting a file there is the usual answer. MOVED: the sentence was "2P2 an empty folder is one
      row-shaped placeholder with no button in it, naming the folder it means". */
   check(noRows.phButtons === 2 && noRows.phFolder === catFolder("emptylist")
-        && noRows.empty.indexOf("load one") > 0,
+        && noRows.empty.indexOf("appear here") > 0,
     "2P2 an empty folder is one panel carrying Load catalog file and Open folder, naming the folder it"
     + " means: " + JSON.stringify(noRows));
   await s.stop();
@@ -1893,7 +1982,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      editor, Save - and the desk is relaunched, because the prompt is drawn at boot. */
   const udMine = newUserData("mine");
   placeEc(catFolder("mine"), FIX, "one-edition.ec", 5);
-  s = await launch(udMine);
+  s = await seatedLaunch(udMine);
   await escOffer(s.p);
   await sleep(1000);
   made = await s.p.evaluate(async () => {
@@ -1912,7 +2001,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   });
   await sleep(1500);
   await s.stop();
-  s = await launch(udMine);
+  s = await seatedLaunch(udMine);
   await escOffer(s.p);
   await sleep(1000);
   const mine = await s.p.evaluate(() => ({
@@ -1938,7 +2027,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const udLL = newUserData("library");
   placeEc(catFolder("library"), FIX, "one-edition.ec", 5);
   placeEc(catFolder("library"), SAMPLE_NOED, "another.ec", 90);
-  s = await launch(udLL);
+  s = await seatedLaunch(udLL);
   await escOffer(s.p);
   await sleep(800);
   const lib3 = await s.p.evaluate(OPEN_LIB);
@@ -2054,7 +2143,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
 
   /* Nothing of the eject carries past it, so the next ordinary launch of the same desk asks. */
-  s = await launch(udLL);
+  s = await seatedLaunch(udLL);
   const nextUp = await s.p.evaluate(DIALOG);
   check(nextUp.step === "read" && !!nextUp.codes && nextUp.codes[0] === "arrived-later.ec"
         && nextUp.yes,
@@ -2070,7 +2159,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const udLE = newUserData("loadedrow");
   placeEc(catFolder("loadedrow"), FIX, "one-edition.ec", 5);
   placeEc(catFolder("loadedrow"), SAMPLE_NOED, "another.ec", 90);
-  s = await launch(udLE);
+  s = await seatedLaunch(udLE);
   const tookRow = await s.p.evaluate(() => {
     const y = document.querySelector("#ecYes");
     if (!y) return false;
@@ -2090,7 +2179,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const offLine = await rowPage.evaluate(REV_LINE, hostRevOf(SAMPLE_NOED), "");
   check(tookRow && libL.step === "open" && onRow.name === "one-edition.ec"
         && fiveCounts(onRow.meta) && onParts[0] === onLine
-        && onParts[1] === FIXTURE_CARDS + NBSP + "cards"
+        && onParts[1] === FIXTURE_CARDS + NBSP + "replies"
         && stampLeads(onRow.meta, onLine),
     "2q7 the loaded row's small print is the rev line the page renders for that catalog's rev"
     + " and edition, and then the four counts the summary line above used to carry, and no"
@@ -2105,7 +2194,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const offParts = metaParts(offRow.meta);
   check(libL.rows.length === 2 && offRow.name === "another.ec"
         && offLine !== "" && stampLeads(offRow.meta, offLine)
-        && offParts.indexOf(SAMPLE_CARDS + NBSP + "cards") > -1,
+        && offParts.indexOf(SAMPLE_CARDS + NBSP + "replies") > -1,
     "2q8 and the row beside it, which keeps its rev and names no edition, reads that rev line"
     + " and its size, not a write time: " + JSON.stringify(offRow.meta) + " in " + offParts.length
     + " parts split on the middot, against the page's line " + JSON.stringify(offLine)
@@ -2259,7 +2348,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const SAVED = path.join(LAB, "saved-as");
   fs.rmSync(SAVED, { recursive: true, force: true });
   fs.mkdirSync(SAVED, { recursive: true });
-  s = await launch(udSO, [], { ETIUDA_TEST_SAVE_AS: SAVED });
+  s = await seatedLaunch(udSO, [], { ETIUDA_TEST_SAVE_AS: SAVED });
   await escOffer(s.p);                 // the boot offer, refused without a record
   await sleep(800);
 
@@ -2485,7 +2574,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      this desk, which is why the comment above used to say so. */
   const udW = newUserData("wipe");
   placeEc(catFolder("wipe"), FIX, "kept.ec", 1);
-  s = await launch(udW);
+  s = await seatedLaunch(udW);
   await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (y) y.click(); });
   await sleep(7000);
   let wp = (await s.b.pages())[0];
@@ -2515,7 +2604,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + " left the two settings to Reset defaults - star " + beforeWipe.star + " to " + afterWipe.star + ", theme "
     + JSON.stringify(afterWipe.theme) + ", note-hover " + JSON.stringify(afterWipe.hover));
   await s.stop();
-  s = await launch(udW);
+  s = await seatedLaunch(udW);
   const wipedSaid = s.said.some(l => l.indexOf("catalog folder " + catFolder("wipe")) > -1);
   const wipedSeen = await s.p.evaluate(SEEN);
   check(wipedSaid && wipedSeen.cards === FIXTURE_CARDS,
@@ -2554,7 +2643,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   };
   const udR = newUserData("ring");
   placeEc(catFolder("ring"), FIX, "one-edition.ec", 5);
-  s = await launch(udR);
+  s = await seatedLaunch(udR);
   const tookR = await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (!y) return false; y.click(); return true; });
   await sleep(6000);
   let rp = (await s.b.pages())[0];
@@ -2803,7 +2892,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const AWAY = path.join(LAB, "away");
   const awayEc = placeEc(AWAY, FIX, "opened-by-hand.ec", 2);
   const udN = newUserData("openwith");
-  s = await launch(udN, [awayEc]);
+  s = await seatedLaunch(udN, [awayEc]);
   opened = await s.p.evaluate(SEEN);
   /* The folder is named short, its full path the title, as the empty desk names its own (quiet-12). */
   const openedLine = await s.p.evaluate(() => {
@@ -2824,7 +2913,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
 
   const udO = newUserData("openwith2");
-  s = await launch(udO);
+  s = await seatedLaunch(udO);
   const bare2 = await s.p.evaluate(SEEN);
   check(!bare2.catalogThere && !bare2.offer && bare2.cards === 0,
     "2T control: the same app on the same pinned folder, launched WITHOUT the argument, finds no"
@@ -2845,8 +2934,10 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   /* The second copy: it must hand its path over and go, or two Etiudas write one desk file. */
   port++;
-  second = E.shellLaunch("tests/shell-smoke.js 2v", path.join(APPDIR, "Etiuda.exe"),
-    ["--user-data-dir=" + udO, awayEc], { stdio: ["ignore", "pipe", "pipe"] });
+  /* The first copy runs unpackaged (seated), so the second is the same app: the hand-over is the shell's own lock and its own
+     argv reading, which packaging does not change. */
+  second = E.shellLaunch("tests/shell-smoke.js 2v", seatedElectron(),
+    [seatedApp(), "--user-data-dir=" + udO, awayEc], { stdio: ["ignore", "pipe", "pipe"] });
   live.add(second.pid);
   let secondExit = null;
   second.on("exit", code => { secondExit = code === null ? "signal" : code; });
@@ -2921,7 +3012,7 @@ const placeEc = (dir, from, as, minutesOld) => {
        + " without the split"));
   const udS = newUserData("assoc");
   const assocEc = placeEc(catFolder("assoc"), FIX, "double-clicked.ec", 3);
-  s = await launch(udS);
+  s = await seatedLaunch(udS);
   const assocNo = await s.p.evaluate(() => {
     const n = document.querySelector("#ecNo");
     if (!n) return false;
@@ -2931,7 +3022,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await sleep(1500);
   await s.stop();
 
-  s = await launch(udS);
+  s = await seatedLaunch(udS);
   const stillNo = await s.p.evaluate(SEEN);
   const stillHost = await s.p.evaluate(() => !!(window.E_HOST && window.E_HOST.openedWith));
   check(assocNo && !stillHost && stillNo.cards === 0 && !!deskKeys(udS).eCatalogNo,
