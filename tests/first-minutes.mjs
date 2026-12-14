@@ -883,7 +883,7 @@ try {
     // Item 1 (load step with practice catalog) checked in EN & PL
     for (const [lang, expected] of [
       ["en", "Replies come in a catalog. Click <b>Next</b> to open the practice catalog in " + folderShort + " and try Etiuda Desk before your team's own arrives, or <b>Load catalog file</b> to choose another."],
-      ["pl", "Odpowiedzi s\u0105 w katalogu. Prosz\u0119 klikn\u0105\u0107 <b>Dalej</b>, aby otworzy\u0107 przyk\u0142adowy katalog z folderu " + folderShort + " i wypr\u00f3bowa\u0107 Etiud\u0119, zanim dotrze katalog zespo\u0142u, albo <b>Wczytaj plik katalogu</b>, aby wybra\u0107 inny."]
+      ["pl", "Odpowiedzi s\u0105 w katalogu. Prosz\u0119 klikn\u0105\u0107 <b>Dalej</b>, aby otworzy\u0107 przyk\u0142adowy katalog z folderu " + folderShort + " i wypr\u00f3bowa\u0107 Etiud\u0119 Desk, zanim dotrze katalog zespo\u0142u, albo <b>Wczytaj plik katalogu</b>, aby wybra\u0107 inny."]
     ]) {
       const p = await bootEmptyWithHost(browser, cleanEmptyUrl, { lang, files: sampleRows });
       const st = await readTourLoadState(p);

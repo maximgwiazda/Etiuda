@@ -48,15 +48,15 @@ const ASK = "Type RESET to confirm.";
 const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
 const AGAIN = "Etiuda Desk is starting again as freshly installed.";
 const BOX_EN = "Remove my data";
-const LINE_EN = "Also removes Etiuda's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay.";
+const LINE_EN = "Also removes Etiuda Desk's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay.";
 const BOX_PL = "Usuń także dane z tego komputera";
-const LINE_PL = "Usuwa również dane Etiudy z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają.";
+const LINE_PL = "Usuwa również dane Etiudy Desk z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają.";
 const UNFINISHED = "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
 const UNFINISHED_NEXT = "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
 const TRY_AGAIN = "Try again";
 const STOP_RESET = "Stop the reset";
 const UNFINISHED_PL = {
-  [UNFINISHED]: "Reset Etiudy nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
+  [UNFINISHED]: "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
   [UNFINISHED_NEXT]: "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
   [TRY_AGAIN]: "Spróbuj ponownie",
   [STOP_RESET]: "Przerwij reset"
@@ -841,7 +841,7 @@ async function noticePage(mod) {
   mod.deliverResetNotice(win, { paths: ["stuck.txt"] });
   const plCard = globalThis.document.getElementById("eResetAsk");
   const plSaid = plCard ? plCard.textContent : "";
-  check(plSaid.indexOf("Reset Etiudy nie został dokończony") >= 0 && plSaid.indexOf("stuck.txt") >= 0
+  check(plSaid.indexOf("Reset Etiudy Desk nie został dokończony") >= 0 && plSaid.indexOf("stuck.txt") >= 0
     && plSaid.indexOf(UNFINISHED_PL[TRY_AGAIN]) >= 0 && plSaid.indexOf(UNFINISHED_PL[STOP_RESET]) >= 0,
     "4d10 the Polish notice is the copywriter's, with the path");
   if (globalThis.localStorage) globalThis.localStorage.setItem("eUiLang", "en");

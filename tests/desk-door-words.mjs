@@ -107,10 +107,10 @@ const W = {
     l3b: (d) => `It ended on ${d}. Buying a licence opens the catalogs again.`,
     h4: (e) => `This account's seat ended on ${e}.`,
     l4: (d) => `Etiuda Desk works on this computer until ${d}, then stops. A purchase, or a team leader adding this account, restores the seat.`,
-    band4: (e, d) => `Seat ended ${e} · Etiuda stops ${d}`,
-    tip4: (d) => `This account's seat has ended; Etiuda stops on ${d}.`,
+    band4: (e, d) => `Seat ended ${e} · Etiuda Desk stops ${d}`,
+    tip4: (d) => `This account's seat has ended; Etiuda Desk stops on ${d}.`,
     h5: "Etiuda Desk has stopped on this computer.",
-    l5: (d, why) => `Etiuda stopped on ${d}: ${why}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account.`,
+    l5: (d, why) => `Etiuda Desk stopped on ${d}: ${why}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account.`,
     why5: {
       "trial": "its trial ended",
       "studio-trial": "its trial ended",
@@ -156,7 +156,7 @@ const W = {
     l3: (d) => `Okres próbny zakończył się ${d}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może dodać to konto. Katalogi otworzy też zakup licencji.`,
     l3b: (d) => `Skończył się ${d}. Katalogi otworzy ponownie zakup licencji.`,
     h4: (e) => `Miejsce tego konta w licencji wygasło ${e}.`,
-    l4: (d) => `Etiuda działa na tym komputerze do ${d}, a potem się zatrzyma. Miejsce przywróci zakup albo dodanie tego konta przez lidera zespołu.`,
+    l4: (d) => `Etiuda Desk działa na tym komputerze do ${d}, a potem się zatrzyma. Miejsce przywróci zakup albo dodanie tego konta przez lidera zespołu.`,
     band4: (e, d) => `Miejsce wygasło ${e} · Etiuda Desk zatrzyma się ${d}`,
     tip4: (d) => `Miejsce tego konta wygasło; Etiuda Desk zatrzyma się ${d}.`,
     h5: "Etiuda Desk zatrzymała się na tym komputerze.",
@@ -224,13 +224,13 @@ const DZ = {
     noRole: "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.",
     full: "Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.",
     ended: d => `The licence for this account ended on ${d}. A purchase or a team leader's invitation restores Etiuda Desk.`,
-    stopped: (d, why) => `Etiuda stopped on ${d}: ${why}. A licence, a purchase or a team leader's invitation restores it.`,
+    stopped: (d, why) => `Etiuda Desk stopped on ${d}: ${why}. A licence, a purchase or a team leader's invitation restores it.`,
     buy: "Buy a licence",
     gives: "Etiuda Desk on this computer",
     trial: d => `Trial, until ${d}`, team: e => `Team's licence, until ${e}`, own: e => `Own licence, paid until ${e}`,
     comps: "Computers", count: (n, of) => `${n} of ${of}`, upTo: "Up to three",
     onTeam: `${TEAM_NAME}, led by ${LEAD}`,
-    managedGives: "Your organisation gave this account its licence and decides who uses Etiuda Desk on this computer."
+    managedGives: "Your organisation gave this account its licence and decides who uses Etiuda on this computer."
   },
   pl: {
     head: "Logowanie do Etiudy",
@@ -1238,7 +1238,7 @@ if (!PLANTS_OFF) {
     ["val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-team */", "\"\");"],
     "account_en");
   await plant("ddp35", SETTINGS_PATH,
-    ["if(managed) return row(\"seat\",\"app\",label,t(\"Your organisation gave this account its licence and decides who uses Etiuda Desk on this computer.\"),\"\"); /* plant:gives-managed */", "if(false) return null;"],
+    ["if(managed) return row(\"seat\",\"app\",label,t(\"Your organisation gave this account its licence and decides who uses Etiuda on this computer.\"),\"\"); /* plant:gives-managed */", "if(false) return null;"],
     "computers_en");
   await plant("ddp36", SETTINGS_PATH,
     ["c ? acctFill(acctFill(t(\"{N} of {OF}\"),\"{N}\",String(c.held)),\"{OF}\",String(c.of)) : t(\"Up to three\"))+'</span>'); /* plant:computers-tile */", "t(\"Up to three\"))+'</span>');"],
@@ -1274,7 +1274,7 @@ if (!PLANTS_OFF) {
     ["if(ds.state===\"stopped\" && ds.why===\"own\") return", "if(false) return"],
     "state5_en");
   await plant("ddp51", SIGNIN_PATH,
-    ["if(ds.state===\"stopped\") return named(named(t(\"Etiuda stopped", "if(false) return named(named(t(\"Etiuda stopped"],
+    ["if(ds.state===\"stopped\") return named(named(t(\"Etiuda Desk stopped", "if(false) return named(named(t(\"Etiuda Desk stopped"],
     "state5_pl");
   plantText("ddp52", TEMPLATE_PATH,
     ["#firstSignin .fs-lede{color:var(--ink)} /* plant:door-lede-ink */", "#firstSignin .fs-lede{color:var(--dim)} /* plant:door-lede-ink */"],

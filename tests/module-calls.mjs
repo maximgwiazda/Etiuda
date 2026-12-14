@@ -7065,7 +7065,7 @@ const CARD_B = {
         ST.lsSet("eUiLang", "en");
         const en = SET.settingsPageHtml("general", "");
         const enOk = en.indexOf('data-row="startwin"') >= 0 && en.indexOf("Start on signing in") >= 0
-          && en.indexOf("Etiuda opens each time this account signs in to the desktop.") >= 0
+          && en.indexOf("Etiuda Desk opens each time this account signs in to the desktop.") >= 0
           && en.indexOf("Start with Windows") < 0 && en.indexOf("this Windows account") < 0;
         ST.lsSet("eUiLang", "pl");
         const pl = SET.settingsPageHtml("general", "");

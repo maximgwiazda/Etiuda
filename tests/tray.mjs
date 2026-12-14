@@ -817,16 +817,16 @@ async function run() {
     const hOn = startFn(true), hOff = startFn(false);
     hOn.f(true); hOff.f(true);
     check(hOn.calls.length === 0 && hOff.calls.length === 1 && hOff.calls[0][0] === true
-      && hOff.calls[0][1].file === "desktop" && hOff.calls[0][1].name === "Etiuda",
-      "ub9 a harness launch writes no autostart file; a person's start writes the desk's own (etiuda.desktop, named Etiuda)");
+      && hOff.calls[0][1].file === "desktop" && hOff.calls[0][1].name === "Etiuda Desk",
+      "ub9 a harness launch writes no autostart file; a person's start writes the desk's own (etiuda.desktop, named Etiuda Desk)");
 
     const settingsText = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
     const langText = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     check(/plat==="win32" \|\| plat==="linux"/.test(settingsText) && settingsText.includes('t("Start on signing in")')
-      && settingsText.includes('t("Etiuda opens each time this account signs in to the desktop.")')
+      && settingsText.includes('t("Etiuda Desk opens each time this account signs in to the desktop.")')
       && settingsText.includes('t("Start with Windows")')
       && langText.includes('"Start on signing in":"Uruchamiaj po zalogowaniu"')
-      && langText.includes('"Etiuda opens each time this account signs in to the desktop.":"Etiuda Desk otwiera się przy każdym logowaniu na to konto."'),
+      && langText.includes('"Etiuda Desk opens each time this account signs in to the desktop.":"Etiuda Desk otwiera się przy każdym logowaniu na to konto."'),
       "ub10 Settings draws the row on Linux with its two words and their Polish twins, and Windows keeps Start with Windows");
 
     if (PLANTS_OFF) console.log("  NOT RUN ub11 to ub18, the autostart plant proofs (ETIUDA_PLANTS=off)");

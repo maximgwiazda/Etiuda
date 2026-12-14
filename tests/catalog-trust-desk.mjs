@@ -2566,7 +2566,7 @@ async function parent() {
     /* ---- updates 3: an edition for a newer Etiuda Desk is kept and not used. The lab's engine is the tree's built file, so the
        shell reads minEngine against the version the build wrote. The edition in use stays, nothing offers the waiting one,
        and the agent is told in the copywriter's words which release it waits for, on every route a person reaches it by. */
-    const NEWER_LINE = "This revision needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the one in use stays as it is."
+    const NEWER_LINE = "This revision needs Etiuda Desk 99.0.0 or newer, so it is kept but not used yet, and the one in use stays as it is."
       + " Once a newer Etiuda Desk is installed, it is offered here.";
     nodeRequire("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
     const withEngine = lab => { fs.mkdirSync(path.join(lab, "engine"), { recursive: true });
@@ -2625,8 +2625,8 @@ async function parent() {
       keys: { eCatalogFolder: path.join(lab1150, "catalogs"), eUiLang: "en" } }), "utf8");
     const d1 = run(lab1150, ["notices"]);
     const shown = (d1.notices || []).find(n => n.id === "eDeskNewer") || null;
-    check(!!shown && shown.text.indexOf("This desk's settings were saved by Etiuda 2.4.0 or newer, so this version leaves them untouched and does not start over.") === 0
-      && shown.text.indexOf("Installing Etiuda 2.4.0 or newer opens them as they were.") > 0 && !(d1.notices || []).some(n => n.id === "eDeskWarn") && !errsU(d1).length,
+    check(!!shown && shown.text.indexOf("This desk's settings were saved by Etiuda Desk 2.4.0 or newer, so this version leaves them untouched and does not start over.") === 0
+      && shown.text.indexOf("Installing Etiuda Desk 2.4.0 or newer opens them as they were.") > 0 && !(d1.notices || []).some(n => n.id === "eDeskWarn") && !errsU(d1).length,
       "1150f the page names the release a later desk was saved by, in the copywriter's words, and does not call it a file it could not read: "
       + JSON.stringify({ notices: d1.notices || null, errors: errsU(d1) }));
     /* A restore's mark that does not read is kept aside and said as a desk file kept aside is, naming the copy, and the desk that opened as

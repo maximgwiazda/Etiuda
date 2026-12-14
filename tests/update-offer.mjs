@@ -494,11 +494,11 @@ try {
   const UP = await import(MOD("update-offer.js"));
   UP.wireUpdateOffer();
   const dot = els["#updDot"], row = els["#menuUpdate"];
-  check(!dot.hidden && !row.hidden && !els["#menuUpdateSep"].hidden && els["#menuUpdateT"].textContent === "Etiuda 2.0.1 is available"
+  check(!dot.hidden && !row.hidden && !els["#menuUpdateSep"].hidden && els["#menuUpdateT"].textContent === "Etiuda Desk 2.0.1 is available"
     && els["#menuUpdateSee"].textContent === "See what's new" && els["#menuUpdateSee"].title === "Opens the page of this release"
     && els["#menuUpdateLater"].textContent === "Later",
-    "u6a an offer shows the dot and the Menu's first row: Etiuda 2.0.1 is available, See what's new and Later");
-  check(dot.getAttribute("aria-label") === "A newer Etiuda is available: 2.0.1" && dot.title === "A newer Etiuda is available: 2.0.1"
+    "u6a an offer shows the dot and the Menu's first row: Etiuda Desk 2.0.1 is available, See what's new and Later");
+  check(dot.getAttribute("aria-label") === "A newer Etiuda Desk is available: 2.0.1" && dot.title === "A newer Etiuda Desk is available: 2.0.1"
     && els["#settingsBtn"].getAttribute("aria-describedby") === "updDot",
     "u6b the dot says itself in words, to the pointer and to a screen reader through the Menu button");
   UP.openUpdatePage();
@@ -531,7 +531,7 @@ try {
   store.setItem("eUiLang", "pl");
   onUpdate({ offer: "2.0.2", look: "read" });
   const pl = UP.updateAbout("2.0.0").lines.join(" | ");
-  check(els["#menuUpdateT"].textContent === "Dostępna jest Etiuda 2.0.2" && els["#menuUpdateSee"].textContent === "Co nowego"
+  check(els["#menuUpdateT"].textContent === "Dostępna jest nowa wersja Etiudy Desk: 2.0.2" && els["#menuUpdateSee"].textContent === "Co nowego"
     && els["#menuUpdateLater"].textContent === "Później" && dot.getAttribute("aria-label") === "Dostępna jest nowsza Etiuda Desk: 2.0.2"
     && pl === "Ta wersja: 2.0.0 | Najnowsza dostępna: 2.0.2",
     "u6l in Polish the row, the dot and About read the copywriter's words: " + pl);

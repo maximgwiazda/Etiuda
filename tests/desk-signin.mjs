@@ -3764,7 +3764,7 @@ CASES.testServiceAsar = async (s0, swap) => {
 const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda Desk works with its own catalog."];
 /* What Account's Team tile said before a seated person without a team was told the desk works alone. */
 const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here.";
-const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda działa na własnym katalogu."];
+const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda Desk działa na własnym katalogu."];
 /* The shell's signinView over `held`, the rest stood in. */
 function viewOver(held, relaySeat) {
   const text = decl(MAIN, "function signinView(");
@@ -6378,7 +6378,7 @@ CASES.browserDoor = async (s, swap) => {
     ST.lsSet("eUiLang", "pl");
     pg.paintFirstSignin();
     const plHtml = fsEl.innerHTML;
-    const plOk = plHtml.includes("Etiuda dzia\u0142a w aplikacji na komputer.") && plHtml.includes("W przegl\u0105darce \u017caden katalog si\u0119 nie otwiera.")
+    const plOk = plHtml.includes("Etiuda Desk dzia\u0142a jako aplikacja na komputer.") && plHtml.includes("W przegl\u0105darce \u017caden katalog si\u0119 nie otwiera.")
       && plHtml.includes("Zapisz w\u0142asn\u0105 prac\u0119 jako pliki") && plHtml.includes("data-door-save") && /\bdisabled\b/.test(plHtml)
       && !plHtml.includes("sgn-provs") && !plHtml.includes("data-e-provider")
       && !plHtml.includes("firstSigninSkip") && !plHtml.includes("Nie teraz") && !plHtml.includes("fs-skip");
@@ -6534,7 +6534,7 @@ CASES.signedOutDoor = async (s, page) => {
    panel, and still offers a sign-in, so a person added again returns at once; a sign-in refused so says the same words. */
 const REMOVED_EN = ["This account was removed from this licence, so Etiuda Desk cannot be used with it.",
   "The licence's owner or an administrator can add it again. Your work stays on this computer."];
-const REMOVED_PL = ["To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+const REMOVED_PL = ["To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy Desk.",
   "Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze."];
 CASES.removedDoor = async (s, page) => {
   const pg = page || P;
@@ -6673,7 +6673,7 @@ CASES.renewResume = async (s, swap) => {
    shows Sign in again (solid), Sign out and Save your own work as files, no Check now and no Buy; panel moment is replaced with providers;
    Account shows the replaced message with providers; and the two desks refusals are gone from signin.js. */
 const REPLACED_EN = ["Signed out by a newer sign-in", "This account signed in on another computer. Sign in again to use Etiuda Desk here."];
-const REPLACED_PL = ["Wylogowano po nowszym logowaniu", "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie."];
+const REPLACED_PL = ["Wylogowano po nowszym logowaniu", "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy Desk, należy zalogować się ponownie."];
 CASES.replacedDoor = async (s, page) => {
   const pg = page || P;
   if (!pg) return false;

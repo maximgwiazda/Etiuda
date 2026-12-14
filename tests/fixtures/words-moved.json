@@ -332,11 +332,11 @@
   },
   {
    "en": [
-    "This switches between light and dark. Etiuda Desk follows the system until the first click, and keeps the choice from then on."
+    "This switches between light and dark. Etiuda follows the system until the first click, and keeps the choice from then on."
    ],
    "pl": [
     "Ten przycisk zmienia motyw z jasnego na ciemny i z powrotem. Do pierwszego kliknięcia Etiuda idzie za ustawieniem systemu, a potem pamięta wybór.",
-    "Ten przycisk zmienia motyw z jasnego na ciemny i z powrotem. Do pierwszego kliknięcia Etiuda Desk stosuje ustawienie systemu, a potem pamięta wybór."
+    "Ten przycisk zmienia motyw z jasnego na ciemny i z powrotem. Do pierwszego kliknięcia Etiuda stosuje ustawienie systemu, a potem pamięta wybór."
    ]
   },
   {
@@ -472,8 +472,8 @@
     "Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works."
    ],
    "pl": [
-    "Etiuda Desk nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, wystarczy ponownie dołączyć; zaproszenie nadal działa.",
-    "Etiuda Desk nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, można ponownie dołączyć; zaproszenie nadal działa."
+    "Etiuda nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, wystarczy ponownie dołączyć; zaproszenie nadal działa.",
+    "Etiuda nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, można ponownie dołączyć; zaproszenie nadal działa."
    ]
   },
   {
@@ -615,8 +615,8 @@
   },
   {
    "en": [
-    "Etiuda Desk stopped on {DATE}: {WHY}. A licence, a purchase or a lead's invitation starts it again.",
-    "Etiuda Desk stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."
+    "Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a lead's invitation starts it again.",
+    "Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."
    ]
   },
   {
@@ -648,12 +648,12 @@
   },
   {
    "en": [
-    "This computer has its seat, and Etiuda Desk works with its own catalog. Nothing else is needed.",
-    "This computer has its seat, and Etiuda Desk works with its own catalog."
+    "This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed.",
+    "This computer has its seat, and Etiuda works with its own catalog."
    ],
    "pl": [
-    "Ten komputer ma swoje miejsce w licencji, a Etiuda Desk działa na własnym katalogu. Nic więcej nie trzeba.",
-    "Ten komputer ma swoje miejsce w licencji, a Etiuda Desk działa na własnym katalogu."
+    "Ten komputer ma swoje miejsce w licencji, a Etiuda działa na własnym katalogu. Nic więcej nie trzeba.",
+    "Ten komputer ma swoje miejsce w licencji, a Etiuda działa na własnym katalogu."
    ]
   },
   {
@@ -702,8 +702,8 @@
   },
   {
    "en": [
-    "Buying is not available in this build of Etiuda Desk. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again.",
-    "Buying is not available in this build of Etiuda Desk. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."
+    "Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again.",
+    "Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."
    ]
   },
   {
@@ -718,11 +718,11 @@
   },
   {
    "en": [
-    "Signing in again settles it; until then, Etiuda Desk keeps working with the catalog it has."
+    "Signing in again settles it; until then, Etiuda keeps working with the catalog it has."
    ],
    "pl": [
-    "Wystarczy zalogować się ponownie; do tego czasu Etiuda Desk działa dalej na katalogu, który już ma.",
-    "Ponowne zalogowanie rozwiąże problem; do tego czasu Etiuda Desk działa dalej na katalogu, który już ma."
+    "Wystarczy zalogować się ponownie; do tego czasu Etiuda działa dalej na katalogu, który już ma.",
+    "Ponowne zalogowanie rozwiąże problem; do tego czasu Etiuda działa dalej na katalogu, który już ma."
    ]
   },
   {
@@ -831,11 +831,11 @@
   },
   {
    "en": [
-    "Not syncing: {REASON}. Sync tries again each time Etiuda Desk opens, and about once a day while it stays open; nothing on this computer is lost."
+    "Not syncing: {REASON}. Sync tries again each time Etiuda opens, and about once a day while it stays open; nothing on this computer is lost."
    ],
    "pl": [
-    "Synchronizacja nie działa: {REASON}. Ponowi próbę przy każdym uruchomieniu Etiudy Desk i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie ginie.",
-    "Synchronizacja nie działa: {REASON}. Ponowi próbę przy każdym uruchomieniu Etiudy Desk i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie zostanie utracone."
+    "Synchronizacja nie działa: {REASON}. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie ginie.",
+    "Synchronizacja nie działa: {REASON}. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie zostanie utracone."
    ]
   },
   {
@@ -1333,8 +1333,8 @@
   },
   {
    "en": [
-    "Etiuda Desk keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team's lead admitting this account, brings the seat back.",
-    "Etiuda Desk keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."
+    "Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team's lead admitting this account, brings the seat back.",
+    "Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."
    ]
   },
   {
