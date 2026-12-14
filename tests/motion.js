@@ -258,7 +258,7 @@ async function boot(p, url) {
     const el = [...document.querySelectorAll(sc + " button")].filter(x => x.offsetWidth > 0).find(x => new RegExp(r, "i").test(x.textContent));
     if (!el) return null; el.click(); return 1; }, rx, sc);
   for (const [sc, rx, n] of [["#tourRoot", "skip|not now|close|pomi", 1],
-                             ["#eCatalogOffer", "^(load|yes|tak)([^a-z]|$)|load it|load the catalog|sample catalog|update", 4],
+                             ["#eCatalogOffer", "^(load|yes|tak|confirm|potwierdź)([^a-z]|$)|load it|load the catalog|sample catalog|update", 4],
                              ["#tourRoot", "skip|not now|close|pomi", 3]]) {
     if (sc === "#eCatalogOffer") await p.waitForSelector(sc, { timeout: 2500 }).catch(() => {});
     for (let i = 0; i < n; i++) { if (!(await press(rx, sc))) break; await sleep(1200); }

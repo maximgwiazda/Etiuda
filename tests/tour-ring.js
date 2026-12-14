@@ -245,7 +245,7 @@ async function reachNewCard(page) {
   }
   await page.waitForSelector("#eCatalogOffer", { timeout: 4000 }).catch(() => {});
   for (let i = 0; i < 4; i++) {
-    if (!(await pressLabel(page, "#eCatalogOffer", "^(load|yes|tak)([^a-z]|$)|load it|load the catalog|sample catalog|update"))) break;
+    if (!(await pressLabel(page, "#eCatalogOffer", "^(load|yes|tak|confirm|potwierdź)([^a-z]|$)|load it|load the catalog|sample catalog|update"))) break;
     await sleep(800);
   }
   for (let i = 0; i < 2; i++) {
