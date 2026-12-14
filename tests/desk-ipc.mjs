@@ -2080,9 +2080,16 @@ try {
   check(trayLinuxOk && trayWinOk, "973c on linux the tray is built from etiuda-tray.png and on win32 from etiuda.ico ("
     + JSON.stringify({ trayLinuxOk, trayWinOk }) + ")");
 
-  /* 973d. With linux the Settings row is absent and the act refused, with win32 present and working */
-  let settingsLinuxRowAbsent = false, actRefused = false;
-  let settingsWinRowPresent = false, actAccepted = false;
+  /* 973d. With linux the Settings row is "Start on signing in" and the act writes and removes an autostart file, never a login item;
+     with win32 the row stays "Start with Windows" and the act is the login item, with no file written. The XDG folder is a scratch one. */
+  let settingsLinuxRow = false, actFile = false, stateRead = false, actRemoved = false;
+  let settingsWinRowPresent = false, actAccepted = false, winNoFile = false;
+  fs.mkdirSync(path.join(ROOT, "scratch"), { recursive: true });
+  const xdg973 = fs.mkdtempSync(path.join(ROOT, "scratch", "xdg-973d-"));
+  const xdgWas973 = process.env.XDG_CONFIG_HOME, appImageWas973 = process.env.APPIMAGE;
+  process.env.XDG_CONFIG_HOME = xdg973;
+  delete process.env.APPIMAGE;
+  const autostart973 = path.join(xdg973, "autostart", "etiuda.desktop");
   const docWas973 = globalThis.document;
   const csWas973 = globalThis.getComputedStyle;
   const rafWas973 = globalThis.requestAnimationFrame;
@@ -2105,11 +2112,17 @@ try {
     const linuxSecs = SET.settingsSections();
     const linuxGen = linuxSecs.find(s => s.id === "general");
     const linuxHasStartWin = !!linuxGen && linuxGen.groups.some(g => (g.rows || []).some(r => r && r.key === "startwin"));
-    settingsLinuxRowAbsent = !linuxHasStartWin;
+    const linuxRow = linuxHasStartWin && linuxGen.groups.flatMap(g => g.rows || []).find(r => r && r.key === "startwin");
+    settingsLinuxRow = !!linuxRow && linuxRow.title === "Uruchamiaj po zalogowaniu"
+      && linuxRow.hint === "Etiuda otwiera się przy każdym logowaniu na to konto.";
 
     loginApplied = null;
     REAL_HOST.setLoginItem(true);
-    actRefused = loginApplied === null;
+    actFile = loginApplied === null && fs.existsSync(autostart973)
+      && new RegExp("\\nExec=.*" + path.basename(process.execPath).replace(".", "\\.") + "\"? --hidden\\n").test(fs.readFileSync(autostart973, "utf8"));
+    stateRead = !!REAL_HOST.loginItemState() && REAL_HOST.loginItemState().openAtLogin === true;
+    REAL_HOST.setLoginItem(false);
+    actRemoved = !fs.existsSync(autostart973) && REAL_HOST.loginItemState().openAtLogin === false && loginApplied === null;
 
     // Win32
     Object.defineProperty(process, "platform", { value: "win32", configurable: true });
@@ -2122,7 +2135,10 @@ try {
     loginApplied = null;
     REAL_HOST.setLoginItem(true);
     actAccepted = !!loginApplied && loginApplied.openAtLogin === true;
+    winNoFile = !fs.existsSync(autostart973);
   } finally {
+    if (xdgWas973 === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = xdgWas973;
+    if (appImageWas973 !== undefined) process.env.APPIMAGE = appImageWas973;
     Object.defineProperty(process, "platform", origPlatform);
     REAL_HOST.setLoginItem(false);
     loginApplied = null;
@@ -2131,9 +2147,9 @@ try {
     globalThis.getComputedStyle = csWas973;
     globalThis.requestAnimationFrame = rafWas973;
   }
-  check(settingsLinuxRowAbsent && actRefused && settingsWinRowPresent && actAccepted,
-    "973d with linux the Settings row is absent and the act refused, with win32 present and working ("
-    + JSON.stringify({ settingsLinuxRowAbsent, actRefused, settingsWinRowPresent, actAccepted }) + ")");
+  check(settingsLinuxRow && actFile && stateRead && actRemoved && settingsWinRowPresent && actAccepted && winNoFile,
+    "973d with linux the Settings row is the autostart one (in Polish here) and the act writes, reads back and removes the autostart file, with win32 the Windows row and the login item, and no file ("
+    + JSON.stringify({ settingsLinuxRow, actFile, stateRead, actRemoved, settingsWinRowPresent, actAccepted, winNoFile }) + ")");
 
   /* 973e. Plant the platform choice of the tray image, red with plants on */
   if (PLANTS_OFF) {

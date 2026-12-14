@@ -463,10 +463,11 @@ function answerPick(op,argText){
   return null;
 }
 /* A COMBINATION ANOTHER PROGRAM HOLDS IS SAID, at each launch it is, with the way to choose another: the picker
-   cannot come over other windows until then. */
+   cannot come over other windows until then. A desktop that sets shortcuts itself refuses every combination at every
+   launch, and a shortcut set in the system may already call the picker, so Settings alone says that. */
 function hotkeyNotice(){
   const hk=eHotkey();
-  if(!hk || !hk.accel || !hk.taken || document.getElementById("eHotkeyNote")) return;
+  if(!hk || !hk.accel || !hk.taken || hk.desktop || document.getElementById("eHotkeyNote")) return;
   eNotice("eHotkeyNote", t("{KEYS} belongs to another program just now.").split("{KEYS}").join(eHotkeyLabel(hk.accel)),
     t("A combination of Etiuda's own, chosen in Settings, opens Quick replies over any window."), null,
     {label:t("Choose a combination"), run:()=>hooks.openSettings("keys")});

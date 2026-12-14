@@ -637,6 +637,216 @@ async function run() {
     }
   }
 
+  /* 12. THE TRAY THAT IS NOT SHOWN: on Linux an icon shows only where a StatusNotifier host runs, and Electron makes a
+     tray whether or not one does, so a close into it could strand the person. The shell's own trayShown, trayHostShown
+     and readQuitOnClose, run with the platform and the bus's answer stood in, then decideClose: Linux with no host, or
+     no answer to be had, quits; Linux with a host stays; Windows stays and asks nothing. Settings shows the same. */
+  {
+    const mainText = shellText(ROOT);
+    const fnOf = (src, name) => {
+      const head = new RegExp("^function " + name + "\\(", "m");
+      try { src = fileOf(src, t => head.test(t), "function " + name); } catch { return ""; }
+      const at = src.search(head);
+      const end = at < 0 ? -1 : src.indexOf("\n}", at);
+      return end < 0 ? "" : src.slice(at, end + 2);
+    };
+    const NO_BUS = new Error("no session bus");
+    const closeOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const read = new Function("process", "trayHostAnswers", [
+          "let deskKeys = {};", "const readDesk = () => ({});", "const QUIT_ON_CLOSE_KEY = \"eQuitOnClose\";",
+          "let quitOnClose = false;", "let quitOnCloseKnown = false;", "let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "readQuitOnClose"), "return readQuitOnClose;"].join("\n"))(
+          { platform }, () => { asked++; if (answer === NO_BUS) throw NO_BUS; return answer; });
+        return { decision: trayMod.decideClose({ stayInTray: !read() }), asked };
+      } catch (err) { return { decision: "threw: " + err.message, asked }; }
+    };
+    const say = (r) => JSON.stringify(r);
+    const lin0 = closeOf(mainText, "linux", false), lin1 = closeOf(mainText, "linux", true), linX = closeOf(mainText, "linux", NO_BUS);
+    const win = closeOf(mainText, "win32", false);
+    check(lin0.decision === "quit" && lin0.asked === 1, "th1 on Linux with no tray host on the session bus a close quits, as Quit on close would: " + say(lin0));
+    check(lin1.decision === "hide" && lin1.asked === 1, "th2 on Linux with a tray host a close stays in the tray, as today: " + say(lin1));
+    check(linX.decision === "quit", "th3 on Linux where the bus cannot be asked a close quits: " + say(linX));
+    check(win.decision === "hide" && win.asked === 0, "th4 CONTROL: on Windows a close stays in the tray and the bus is asked nothing: " + say(win));
+    const ens = fnOf(mainText, "ensureTray"), settingsSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
+    const preloadSrc = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
+    check(/deskTray = createTray\([\s\S]*?\);\s*trayHostShown\(true\);/.test(ens) && /trayHostShown\(true\);\s*createWindow\(\);/.test(mainText)
+      && /trayHostShown\(\) \? \{\} : \{ trayShown: false \}/.test(mainText) && preloadSrc.includes("host.trayShown === false ? { trayShown: false } : {}")
+      && settingsSrc.includes('lsGet("eQuitOnClose")==="1" || host.trayShown===false'),
+      "th5 the host is asked at start and again when the tray is made, and a Linux with none shows Quit in Settings through the preload");
+    /* A start with --hidden (the login item's) shows no window only where the tray shows; with no host it opens visible. */
+    const hiddenOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const hid = new Function("process", "trayHostAnswers", ["let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "launchHidden"), "return launchHidden;"].join("\n"))(
+          { platform, argv: ["etiuda", "--hidden"] }, () => { asked++; return answer; });
+        return { hidden: hid(), asked };
+      } catch (err) { return { hidden: "threw: " + err.message, asked }; }
+    };
+    const hid0 = hiddenOf(mainText, "linux", false), hid1 = hiddenOf(mainText, "linux", true), hidW = hiddenOf(mainText, "win32", false);
+    check(hid0.hidden === false, "th9 on Linux with no tray host a start with --hidden opens its window: " + say(hid0));
+    check(hid1.hidden === true, "th10 on Linux with a tray host a start with --hidden stays hidden: " + say(hid1));
+    check(hidW.hidden === true && hidW.asked === 0, "th11 CONTROL: on Windows a start with --hidden stays hidden and the bus is asked nothing: " + say(hidW));
+    check(/function trayHostAnswers\(\) \{\s*return \/\^\\s\*boolean true\\s\*\$\/\.test\(busAsk\(/.test(fnOf(mainText, "trayHostAnswers")),
+      "th12 the shell's answer is the session bus's, the fourth ruled question (tests/shell-office.mjs 14i)");
+    if (!PLANTS_OFF) {
+      const cutH = mainText.split("\n").filter((l) => l.indexOf("plant:hidden-tray") < 0).join("\n"), p4 = hiddenOf(cutH, "linux", false);
+      check(mainText.includes("plant:hidden-tray") && p4.hidden === true, "th13 control: cutting plant:hidden-tray starts hidden into a tray Linux does not show: " + say(p4));
+    }
+    if (PLANTS_OFF) console.log("  NOT RUN th6 to th8 and th13, the tray host's plant proofs (ETIUDA_PLANTS=off)");
+    else {
+      const cutOf = (tag) => mainText.split("\n").filter((l) => l.indexOf("plant:" + tag) < 0).join("\n");
+      const p1 = closeOf(cutOf("tray-host-quit"), "linux", false), p2 = closeOf(cutOf("tray-shown-host"), "linux", true), p3 = closeOf(cutOf("tray-shown-platform"), "win32", false);
+      check(mainText.includes("plant:tray-host-quit") && p1.decision === "hide", "th6 control: cutting plant:tray-host-quit hides into a tray Linux does not show: " + say(p1));
+      check(mainText.includes("plant:tray-shown-host") && p2.decision === "quit", "th7 control: cutting plant:tray-shown-host quits where a host answers: " + say(p2));
+      check(mainText.includes("plant:tray-shown-platform") && (p3.decision !== "hide" || p3.asked > 0), "th8 control: cutting plant:tray-shown-platform asks the bus on Windows: " + say(p3));
+    }
+  }
+
+  /* 13. START ON SIGNING IN, LINUX (tray.cjs setLinuxAutostart, linuxAutostartOn; main.js's two handlers). The platform, the
+     environment and the home are injected, and XDG_CONFIG_HOME is a scratch folder under this tree, so no real home is touched.
+     Each deciding line carrying a plant tag is cut in memory and the same legs run again: each cut turns its leg red. */
+  {
+    const mainText = shellText(ROOT);
+    const scratchRoot = path.join(ROOT, "scratch");
+    fs.mkdirSync(scratchRoot, { recursive: true });
+    const mk = (label) => fs.mkdtempSync(path.join(scratchRoot, "autostart-" + label + "-"));
+    const traySrc = fs.readFileSync(CJS_PATH, "utf8");
+    const cut = (tag) => {
+      const src = traySrc.split("\n").filter((l) => l.indexOf("plant:" + tag) < 0).join("\n");
+      const m = { exports: {} };
+      new Function("require", "module", "exports", src)(nodeRequire, m, m.exports);
+      return m.exports;
+    };
+    const fnOf = (src, name) => {
+      const head = new RegExp("^function " + name + "\\(", "m");
+      src = fileOf(src, t => head.test(t), "function " + name);
+      const at = src.search(head);
+      const end = at < 0 ? -1 : src.indexOf("\n}", at);
+      return end < 0 ? "" : src.slice(at, end + 2);
+    };
+    const guard = (f) => { try { return f() === true; } catch { return false; } };
+    const WANT = "[Desktop Entry]\nType=Application\nName=Etiuda\nExec=/opt/Etiuda/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
+    const legs = (T) => {
+      const x = mk("xdg"), home = mk("home");
+      const dir = path.join(x, "autostart"), file = path.join(dir, "etiuda.desktop");
+      const base = { platform: "linux", env: { XDG_CONFIG_HOME: x }, home, execPath: "/opt/Etiuda/etiuda" };
+      const out = {};
+      out.written = guard(() => { T.setLinuxAutostart(true, base); return fs.readFileSync(file, "utf8") === WANT; });
+      out.state = guard(() => T.linuxAutostartOn(base) === true
+        && T.linuxAutostartOn(Object.assign({}, base, { execPath: "/opt/Elsewhere/etiuda" })) === false);
+      out.removed = guard(() => {
+        const mine = path.join(dir, "other.desktop");
+        fs.writeFileSync(mine, "[Desktop Entry]\nName=Other\n");
+        T.setLinuxAutostart(false, base);
+        const gone = !fs.existsSync(file) && fs.existsSync(mine) && T.linuxAutostartOn(base) === false;
+        T.setLinuxAutostart(false, base);
+        return gone;
+      });
+      out.other = guard(() => {
+        const theirs = "[Desktop Entry]\nType=Application\nName=Etiuda\nExec=/usr/bin/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
+        fs.writeFileSync(file, theirs);
+        T.setLinuxAutostart(false, base);
+        return fs.readFileSync(file, "utf8") === theirs && T.linuxAutostartOn(base) === false;
+      });
+      out.disabled = guard(() => {
+        const ours = (extra) => WANT.replace("X-GNOME-Autostart-enabled=true", extra);
+        const reads = [ours("Hidden=true"), ours("X-GNOME-Autostart-enabled=false"), WANT + "Hidden=true\n"].map((t) => {
+          fs.writeFileSync(file, t);
+          return T.linuxAutostartOn(base);
+        });
+        fs.writeFileSync(file, WANT + "Hidden=true\n");
+        T.setLinuxAutostart(true, base);
+        return reads.every((r) => r === false) && fs.readFileSync(file, "utf8") === WANT && T.linuxAutostartOn(base) === true;
+      });
+      out.appimage = guard(() => {
+        const env = { XDG_CONFIG_HOME: x, APPIMAGE: "/home/me/My Apps/Etiuda-1.AppImage" };
+        T.setLinuxAutostart(true, Object.assign({}, base, { env }));
+        const line = fs.readFileSync(file, "utf8").split("\n").find((l) => l.startsWith("Exec="));
+        return line === 'Exec="/home/me/My Apps/Etiuda-1.AppImage" --hidden'
+          && T.linuxAutostartOn(Object.assign({}, base, { env })) === true;
+      });
+      out.platform = guard(() => {
+        const y = mk("xdgwin"), env = { XDG_CONFIG_HOME: y };
+        const w = T.setLinuxAutostart(true, { platform: "win32", env, home, execPath: "C:\\Etiuda\\Etiuda.exe" });
+        const d = T.setLinuxAutostart(true, { platform: "darwin", env, home, execPath: "/x" });
+        return w === null && d === null && !fs.existsSync(path.join(y, "autostart"))
+          && T.linuxAutostartOn({ platform: "win32", env: { XDG_CONFIG_HOME: x }, home, execPath: "/opt/Etiuda/etiuda" }) === false;
+      });
+      return out;
+    };
+    const real = legs(trayMod);
+    check(real.written, "ub1 linux on: etiuda.desktop is written under XDG_CONFIG_HOME/autostart with Type, Name, Exec (the program, then --hidden as Windows writes) and X-GNOME-Autostart-enabled");
+    check(real.state, "ub2 the state reads back: on while the file's Exec names this program, off when it names another");
+    check(real.removed, "ub3 linux off: the file is removed, a neighbour in the folder stays, and a second removal throws nothing");
+    check(real.other, "ub4b Off leaves a file whose Exec names another program of the account, and the state reads off for this one");
+    check(real.disabled, "ub4c the state reads off while the file holds Hidden=true or X-GNOME-Autostart-enabled=false, and On rewrites the file whole, clearing them");
+    check(real.appimage, "ub4 with APPIMAGE set the Exec is the AppImage's path, quoted for its spaces, and the state reads it");
+    check(real.platform, "ub5 win32 and any other platform write nothing, make no folder and read off");
+
+    const fallbackHome = mk("home2");
+    trayMod.setLinuxAutostart(true, { platform: "linux", env: {}, home: fallbackHome, execPath: "/opt/Etiuda/etiuda" });
+    trayMod.setLinuxAutostart(true, { platform: "linux", env: { XDG_CONFIG_HOME: "relative/dir" }, home: fallbackHome, execPath: "/opt/Etiuda/etiuda", file: "studio", name: "Etiuda Studio" });
+    const homeDir = path.join(fallbackHome, ".config", "autostart");
+    check(fs.readFileSync(path.join(homeDir, "etiuda.desktop"), "utf8") === WANT
+      && fs.readFileSync(path.join(homeDir, "etiuda-studio.desktop"), "utf8").includes("\nName=Etiuda Studio\n")
+      && !fs.existsSync(path.resolve("relative")),
+      "ub6 with no XDG_CONFIG_HOME, or a relative one, the file goes to home/.config/autostart, and Studio's file is etiuda-studio.desktop");
+    const odd = trayMod.buildAutostartFile({ name: "Etiuda", exe: "/opt/a b/$x\"y%z", args: ["--hidden"] });
+    check(odd.includes('Exec="/opt/a b/\\$x\\"y%%z" --hidden\n'),
+      "ub7 an Exec path with spaces, a dollar, a quote or a percent is quoted and escaped, never read as a field code");
+
+    /* the win32 login item is as it was, and main.js keeps its win32 branch beside the new Linux one */
+    const handler = (name) => { const at = mainText.indexOf('ipcMain.on("' + name + '"'); return at < 0 ? "" : mainText.slice(at, at + 1400); };
+    const setH = handler("etiuda:login-item-set"), stateH = handler("etiuda:login-item-state");
+    check(buildLoginItemSettings(true).args.join() === "--hidden" && buildLoginItemSettings(true).name === "app.etiuda.desktop"
+      && /process\.platform === "linux"\) \{\s*try \{ setStartOnLinux\(!!on\)/.test(setH)
+      && /if \(process\.platform !== "win32"\) return;\s*try \{ setStartWithWindows\(!!on\); \}/.test(setH)
+      && /process\.platform === "linux"\)[\s\S]*linuxAutostartOn\(\{ file: "desktop" \}\)/.test(stateH)
+      && /process\.platform !== "win32"\) \{ e\.returnValue = \{ openAtLogin: false \}/.test(stateH),
+      "ub8 win32 unchanged: the login item still names app.etiuda.desktop with --hidden, and main.js routes win32 to setStartWithWindows beside a Linux branch to the file");
+
+    const startFn = (harness) => {
+      const calls = [];
+      const f = new Function("harnessLaunch", "setLinuxAutostartOf", fnOf(mainText, "setStartOnLinux") + "\nreturn setStartOnLinux;")(
+        () => harness, (on, o) => { calls.push([on, o]); return "wrote"; });
+      return { f, calls };
+    };
+    const hOn = startFn(true), hOff = startFn(false);
+    hOn.f(true); hOff.f(true);
+    check(hOn.calls.length === 0 && hOff.calls.length === 1 && hOff.calls[0][0] === true
+      && hOff.calls[0][1].file === "desktop" && hOff.calls[0][1].name === "Etiuda",
+      "ub9 a harness launch writes no autostart file; a person's start writes the desk's own (etiuda.desktop, named Etiuda)");
+
+    const settingsText = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
+    const langText = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
+    check(/plat==="win32" \|\| plat==="linux"/.test(settingsText) && settingsText.includes('t("Start on signing in")')
+      && settingsText.includes('t("Etiuda opens each time this account signs in to the desktop.")')
+      && settingsText.includes('t("Start with Windows")')
+      && langText.includes('"Start on signing in":"Uruchamiaj po zalogowaniu"')
+      && langText.includes('"Etiuda opens each time this account signs in to the desktop.":"Etiuda otwiera się przy każdym logowaniu na to konto."'),
+      "ub10 Settings draws the row on Linux with its two words and their Polish twins, and Windows keeps Start with Windows");
+
+    if (PLANTS_OFF) console.log("  NOT RUN ub11 to ub18, the autostart plant proofs (ETIUDA_PLANTS=off)");
+    else {
+      const po = legs(cut("autostart-own")), pd = legs(cut("autostart-disabled")), pw = legs(cut("autostart-write")), pr = legs(cut("autostart-remove")), ps = legs(cut("autostart-state")),
+        pa = legs(cut("autostart-appimage")), pp = legs(cut("autostart-platform"));
+      check(traySrc.includes("plant:autostart-own") && !po.other, "ub17 control: cutting plant:autostart-own lets Off remove another program's file");
+      check(traySrc.includes("plant:autostart-disabled") && !pd.disabled, "ub18 control: cutting plant:autostart-disabled reads a disabled entry as on");
+      check(traySrc.includes("plant:autostart-write") && !pw.written, "ub11 control: cutting plant:autostart-write leaves no file written");
+      check(traySrc.includes("plant:autostart-remove") && !pr.removed, "ub12 control: cutting plant:autostart-remove leaves the file after Off");
+      check(traySrc.includes("plant:autostart-state") && !ps.state, "ub13 control: cutting plant:autostart-state makes the state read nothing");
+      check(traySrc.includes("plant:autostart-appimage") && !pa.appimage, "ub14 control: cutting plant:autostart-appimage loses the AppImage path");
+      check(traySrc.includes("plant:autostart-platform") && !pp.platform, "ub15 control: cutting plant:autostart-platform writes the file on win32");
+      const hp = mainText.split("\n").filter((l) => l.indexOf("plant:harness-login-linux") < 0).join("\n");
+      const hpFn = new Function("harnessLaunch", "setLinuxAutostartOf", fnOf(hp, "setStartOnLinux") + "\nreturn setStartOnLinux;");
+      let wrote = 0; hpFn(() => true, () => { wrote++; })(true);
+      check(mainText.includes("plant:harness-login-linux") && wrote === 1, "ub16 control: cutting plant:harness-login-linux writes the file under a harness launch");
+    }
+  }
+
   console.log("\n#counts checks=" + checks + " failures=" + failed);
   process.exit(failed ? 1 : 0);
 }

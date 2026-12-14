@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 139; /* 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link */
+const EXPECTED = 142; /* 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -56,7 +56,7 @@ const APP = path.join(LAB, "app");
 const EXPOSE = ["renamePatiently", "writeReplacing", "saveWindowPlace", "windowFile", "readCatalog", "channelHash",
   "SAMPLE_EDITIONS", "catalogChanged", "sendListing", "spellingFromPackage", "chromiumDesktop", "keyringSwitch",
   "RENAME_RETRIES", "RENAME_WAIT_MS", "uniqueTempPath", "drainWrites", "tabsFile", "handleUpdateClose",
-  "WRITE_DRAIN_BOUND_MS", "writeReplacingAsync", "proxyRecheck"];
+  "WRITE_DRAIN_BOUND_MS", "writeReplacingAsync", "proxyRecheck", "trayHostAnswers"];
 
 /* node:fs with a hook per call: `ctl.renameSync = (real, ...args) => ...` decides that call,
    and a call without a hook goes to the real one. `ctl.any` sees every synchronous call first,
@@ -1800,6 +1800,37 @@ try {
       "14h the session bus is asked the three ruled questions, in order, with the ruled options and nothing more, by dbus-send at its"
       + " fixed path /usr/bin/dbus-send and never by a PATH search, on Linux alone: " + JSON.stringify([...new Set(asked.flatMap(S => S.busFiles))]) + ", "
       + JSON.stringify(asked.map(S => S.busCalls.length)) + " call(s) on Linux, " + JSON.stringify(off.map(S => S.busCalls.length)) + " on six other platforms");
+    /* The fourth ruled question: whether the tray host's watcher has an owner, read-only, with the same options and path, asked
+       once and nothing else; an owner is a host, and none, a dbus-send that fails or is not there, or another platform is not. */
+    const WATCHER = Q.concat(["--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher"]);
+    const host = owner => args => {
+      if (JSON.stringify(args) === JSON.stringify(WATCHER)) return "   boolean " + owner + "\n";
+      throw new Error("asked " + args.join(" "));
+    };
+    const tray = (platform, b, o) => {
+      const S = as(platform, { XDG_CURRENT_DESKTOP: "GNOME" }, Object.assign({ bus: b }, o || {}));
+      const before = S.busCalls.length;
+      let answer;
+      Object.defineProperty(process, "platform", { value: platform });
+      try { answer = S.api.trayHostAnswers(); } catch (err) { answer = "threw: " + err.message; }
+      finally { Object.defineProperty(process, "platform", platformWas); }
+      return { answer, calls: S.busCalls.slice(before).map(a => JSON.stringify(a)), opts: S.busOpts.slice(before).map(x => JSON.stringify(x)), files: S.busFiles.slice(before) };
+    };
+    const T1 = tray("linux", host(true)), T0 = tray("linux", host(false)), TX = tray("linux", null), TW = off.length ? tray("win32", host(true)) : null;
+    check(T1.answer === true && JSON.stringify(T1.calls) === JSON.stringify([JSON.stringify(WATCHER)]) && T1.opts.every(x => x === OPTS)
+        && T1.files.every(f => f === "/usr/bin/dbus-send"),
+      "14i on Linux the session bus is asked the fourth ruled question once, whether the tray host's watcher has an owner, read-only with"
+      + " the ruled options by dbus-send at its fixed path, and an owner is a host: " + JSON.stringify(T1));
+    check(T0.answer === false && TX.answer === false && TW && TW.answer === false && TW.calls.length === 0,
+      "14j no owner, or a dbus-send that fails or is not there, is no host; on Windows nothing is asked and there is none to ask: "
+      + JSON.stringify([T0.answer, TX.answer, TW && TW.answer, TW && TW.calls.length]));
+    if (PLANTS_OFF) skip("14K the fourth question asking after another name fails 14i (ETIUDA_PLANTS=off)");
+    else {
+      const NAME = '"string:org.kde.StatusNotifierWatcher"';
+      const P = tray("linux", host(true), { src: SRC.split(NAME).join('"string:org.freedesktop.Notifications"') });
+      check(SRC.split(NAME).length === 2 && P.answer !== true && JSON.stringify(P.calls) !== JSON.stringify([JSON.stringify(WATCHER)]),
+        "14K control: the fourth question asking after another name than the watcher's fails 14i: " + JSON.stringify(P));
+    }
   }
 
   /* ---- 15. a window closed maximised is built at its maximised size, so the frame ready-to-show waits for is drawn

@@ -356,7 +356,7 @@ async function main() {
   function releaseLab(name, deps) {
     const root = lab('release-' + name), dir = path.join(root, 'repo');
     for (const d of ['tools', 'tests', 'shell', 'engine', path.join('src', 'modules')]) fs.mkdirSync(path.join(dir, d), { recursive: true });
-    for (const f of ['tools/release.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs'])
+    for (const f of ['tools/release.mjs', 'tools/release-linux.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/linux-test.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs'])
       if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
     const ok = "node -e 0";
     const scripts = {};
@@ -382,7 +382,7 @@ async function main() {
     return { root, dir, dist: path.join(root, 'dist') };
   }
   function release(l, word, extra) {
-    const env = { ...process.env, ETIUDA_RELEASE_HOME_ROOT: l.root, ETIUDA_DIST: l.dist, ETIUDA_FIXTURES: 'stub',
+    const env = { ...process.env, ETIUDA_RELEASE_HOME_ROOT: l.root, ETIUDA_DIST: l.dist, ETIUDA_FIXTURES: 'stub', ETIUDA_RELEASE_PLATFORM: 'win32',
       ETIUDA_TEST_ASAR: path.join(ROOT, 'node_modules', '@electron', 'asar'),
       /* The lab's window gates are `node -e 0`, so it carries the window wall's word and opens nothing. */
       [E.WINDOWS_VAR]: E.WINDOWS_DAY };

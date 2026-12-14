@@ -201,6 +201,7 @@ export const SCANS = {
   "tools/motion-frame-harness.mjs": ["tests/motion.js"],
   "tests/about.mjs": ["engine/etiuda.html", "shell/license_en.txt", "shell/license_pl.txt"],
   "tests/linux-package.mjs": ["shell/etiuda.ico", "shell/main.js", "shell/dictionaries-notice.txt"],
+  "tests/release-linux.mjs": ["tools/release.mjs", "tools/release-linux.mjs", "tools/linux-test.cjs", "electron-builder.js"],
   "tests/hpke.mjs": ["shell/main.js"],
   "tests/catalog-sig.js": ["src/template.html", "src/modules/*.js", "src/main.js", "shell/main.js"],
   "tests/variables.mjs": ["src/modules/variables.js", "src/modules/catalog-v2.js"],

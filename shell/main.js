@@ -33,7 +33,7 @@ try {
   tls.setDefaultCACertificates([...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])]); /* plant:system-roots */
 } catch { /* the bundled roots stand */ }
 const { watchPage } = require(path.join(__dirname, "page-watch.cjs"));
-const { decideClose, showNotification: showNotificationOf, notifyFirstClose: notifyFirstCloseOf, setLoginItemSettings: setLoginItemSettingsOf, loginItemOn,
+const { decideClose, showNotification: showNotificationOf, notifyFirstClose: notifyFirstCloseOf, setLoginItemSettings: setLoginItemSettingsOf, loginItemOn, setLinuxAutostart: setLinuxAutostartOf, linuxAutostartOn,
   createTray, buildTrayMenuTemplate, setJumpList: setJumpListOf, bubblePlace, APP_IDS } = require(path.join(__dirname, "tray.cjs"));
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
    desk shows the first-close note and the desk's toasts, under its own app id (deskAppId), never the shipped one. */
@@ -60,6 +60,11 @@ function setStartWithWindows(on) {
 function setLoginItemSettings(electronApp, on, opts) {
   if (harnessLaunch()) return null; /* plant:harness-login */
   return setLoginItemSettingsOf(electronApp, on, opts);
+}
+/* On Linux the login item is an XDG autostart file; a harness launch writes none. */
+function setStartOnLinux(on) {
+  if (harnessLaunch()) return null; /* plant:harness-login-linux */
+  return setLinuxAutostartOf(!!on, { file: "desktop", name: "Etiuda" });
 }
 function syncLoginItemPath() {
   if (harnessLaunch()) return null;
@@ -188,18 +193,26 @@ function chromiumDesktop(env) {
    that is not running starts gnome-keyring by D-Bus activation, and with no keyring made yet it raised a prompt for a
    new password and held the desk (measured on Ubuntu); a locked one would ask to be unlocked. */
 const BUS_TOOL = "/usr/bin/dbus-send";
+/* One read-only question to the session bus, the four ruled ones alone (tests/shell-office.mjs 14h and 14i). Off Linux,
+   and wherever dbus-send fails, times out or is not there, the answer is "". */
+function busAsk(dest, at, method, ...args) {
+  if (process.platform !== "linux") return "";
+  try {
+    return String(execFileSync(BUS_TOOL, ["--session", "--print-reply=literal", "--reply-timeout=1500", "--dest=" + dest, at, method].concat(args),
+      { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }));
+  } catch { return ""; }
+}
 function keyringAnswers() {
-  const ask = (dest, at, method, ...args) => {
-    try {
-      return String(execFileSync(BUS_TOOL, ["--session", "--print-reply=literal", "--reply-timeout=1500", "--dest=" + dest, at, method].concat(args),
-        { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }));
-    } catch { return ""; }
-  };
-  if (!/^\s*boolean true\s*$/.test(ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.secrets"))) return false;
-  const at = ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.ReadAlias", "string:default").trim();
+  if (!/^\s*boolean true\s*$/.test(busAsk("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.secrets"))) return false;
+  const at = busAsk("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.ReadAlias", "string:default").trim();
   if (!/^\/org\/freedesktop\/secrets\/[A-Za-z0-9_/]+$/.test(at)) return false;
-  return /^\s*variant\s+boolean false\s*$/.test(ask("org.freedesktop.secrets", at, "org.freedesktop.DBus.Properties.Get",
+  return /^\s*variant\s+boolean false\s*$/.test(busAsk("org.freedesktop.secrets", at, "org.freedesktop.DBus.Properties.Get",
     "string:org.freedesktop.Secret.Collection", "string:Locked"));
+}
+/* Whether a tray host's watcher has an owner on the session bus: on Linux a tray icon shows only where one runs, and asking
+   whether its name has an owner starts nothing. */
+function trayHostAnswers() {
+  return /^\s*boolean true\s*$/.test(busAsk("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher"));
 }
 function keyringSwitch(platform, env, line) {
   if (platform !== "linux" || !/^(KDE3|LXQT|OTHER)$/.test(chromiumDesktop(env))) return null;
@@ -8060,7 +8073,23 @@ app.on("before-quit", (e) => {
 const QUIT_ON_CLOSE_KEY = "eQuitOnClose";
 let quitOnClose = false;
 let quitOnCloseKnown = false;
+/* A WINDOW CLOSED INTO THE TRAY MUST BE FOUND THERE AGAIN. On Linux an icon shows only where a StatusNotifier host runs,
+   and Electron makes a tray whether or not one does, so there the host's answer decides and no answer is no host: the
+   close quits as Quit on close would, a start with --hidden opens its window, and Settings shows Quit. Asked at start and
+   again when the tray is made (trayHostAnswers, beside the keyring's questions). */
+function trayShown(platform, hostAnswers) {
+  if (platform !== "linux") return true; /* plant:tray-shown-platform */
+  let shown = false;
+  try { shown = hostAnswers() === true; } catch { shown = false; } /* plant:tray-shown-host */
+  return shown;
+}
+let trayHostSeen = null;
+function trayHostShown(fresh) {
+  if (fresh || trayHostSeen === null) trayHostSeen = trayShown(process.platform, trayHostAnswers);
+  return trayHostSeen;
+}
 function readQuitOnClose() {
+  if (!trayHostShown()) return true; /* plant:tray-host-quit */
   if (!quitOnCloseKnown) {
     if (deskKeys === undefined) deskKeys = readDesk();
     quitOnClose = !!(deskKeys && deskKeys[QUIT_ON_CLOSE_KEY] === "1");
@@ -8145,15 +8174,26 @@ ipcMain.on("etiuda:close-answer", (e, a) => {
   if (!fromEngine(e)) return;
   closeAnswered(BrowserWindow.fromWebContents(e.sender), String(a || ""));
 });
-/* Start with Windows is Windows' own login item, read back from there, never a desk key. */
+/* Start with Windows is Windows' own login item, and on Linux an autostart file, each read back from there, never a desk key. */
 ipcMain.on("etiuda:login-item-set", (e, on) => {
   if (!fromEngine(e)) return;
+  if (process.platform === "linux") {
+    try { setStartOnLinux(!!on); }
+    catch (err) { console.error("etiuda: start on signing in could not be changed - " + err.message); }
+    return;
+  }
   if (process.platform !== "win32") return;
   try { setStartWithWindows(!!on); }
   catch (err) { console.error("etiuda: start with Windows could not be changed - " + err.message); }
 });
 ipcMain.on("etiuda:login-item-state", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
+  if (process.platform === "linux") {
+    let on = false;
+    try { on = linuxAutostartOn({ file: "desktop" }); } catch { /* the file could not be read */ }
+    e.returnValue = { openAtLogin: on };
+    return;
+  }
   if (process.platform !== "win32") { e.returnValue = { openAtLogin: false }; return; }
   let openAtLogin = false;
   try {
@@ -8230,6 +8270,7 @@ ipcMain.on("etiuda:host", (e) => {
     maximized: !!(win && win.isMaximized()),
     session: sessionEntries,
     ...(testServiceOn ? { testService: true } : {}), /* plant:ts-host */
+    ...(trayHostShown() ? {} : { trayShown: false }),
     // Whether the window is on screen yet, or never will be: a first load is answered before ready-to-show.
     shown: !!(win && (win.etiudaShown || (typeof win.isVisible === "function" && win.isVisible()))),
     /* Which file is loaded and where it was found, because the page cannot look: About prints
@@ -14935,7 +14976,8 @@ function spellingFromPackage(s) {
 /* THE TRAY. One icon for the desk. A harness launch and a shell with no tray stay without one.
    Notifications in the menu are a master switch kept in the place file; which notices fire is not this run's. */
 function launchHidden() {
-  return Array.isArray(process.argv) && process.argv.indexOf("--hidden") > -1;
+  return Array.isArray(process.argv) && process.argv.indexOf("--hidden") > -1
+    && trayHostShown(); /* plant:hidden-tray */
 }
 function trayWords() {
   try { return shellWords(); }
@@ -15289,6 +15331,7 @@ function ensureTray() {
       onQuit: () => { trayQuit(); },
       items: trayMenuItems(),
     });
+    trayHostShown(true);
   } catch (e) {
     console.error("etiuda: the tray could not be created - " + e.message);
     deskTray = null;
@@ -15328,8 +15371,13 @@ function syncJumpList() {
     return null;
   }
 }
+/* THE PICKER ASKED FROM THE COMMAND LINE: --picker, the jump list's, or --pick, the door a shortcut of the system's own calls
+   where the desktop lets no program set one. Either acts as the hotkey does. */
+function pickFromArgv(args) {
+  return args.indexOf("--picker") > -1 || args.indexOf("--pick") > -1; /* plant:pick-door */
+}
 /* A second launch hands its arguments to the one already running. --update-close seals and closes.
-   --hidden leaves a running copy where it is. --picker toggles the picker without showing the desk.
+   --hidden leaves a running copy where it is. --picker and --pick toggle the picker without showing the desk.
    --settings, --library, --new-tab open their surface and bring the window forward.
    A file argument is offered and never loaded. */
 function onSecondInstance(argv) {
@@ -15338,7 +15386,7 @@ function onSecondInstance(argv) {
     handleUpdateClose();
     return;
   }
-  if (args.indexOf("--picker") > -1) {
+  if (pickFromArgv(args)) {
     try { pickToggle(); } catch { /* the picker can wait */ }
     return;
   }
@@ -15371,7 +15419,7 @@ function onSecondInstance(argv) {
 function dispatchColdStartArgs(win, argv) {
   const args = Array.isArray(argv) ? argv : (process.argv || []);
   if (!win || !win.webContents || typeof win.webContents.send !== "function") return;
-  if (args.indexOf("--picker") > -1) {
+  if (pickFromArgv(args)) {
     try { pickToggle(); } catch {}
   } else if (args.indexOf("--settings") > -1) {
     try { win.webContents.send("etiuda:tray-go", "settings"); } catch {}
@@ -15425,6 +15473,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);
       ensureCatalogFolder();
+      trayHostShown(true);
       createWindow();
       armNoteLook();
       armSigninRenew();

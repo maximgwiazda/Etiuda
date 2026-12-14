@@ -2195,6 +2195,15 @@ try {
        path. A bare "reg" or "dbus-send" runs whatever a directory earlier in PATH holds under that name. */
     const regTool = /\bconst REG_TOOL="C:\\\\Windows\\\\System32\\\\reg\.exe"/.test(shellCode);
     const busTool = /\bconst BUS_TOOL="\/usr\/bin\/dbus-send"/.test(shellCode);
+    /* THE SESSION BUS'S FOUR RULED QUESTIONS, each read-only and named whole: three about the keyring and whether a tray host's
+       watcher has an owner. busAsk is named at its definition and once per question and nowhere else, so a fifth, another
+       name or a handle on it is a change here first (tests/shell-office.mjs 14h and 14i run them). */
+    const BUS_ASKED = ['busAsk("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus.NameHasOwner","string:org.freedesktop.secrets")',
+      'busAsk("org.freedesktop.secrets","/org/freedesktop/secrets","org.freedesktop.Secret.Service.ReadAlias","string:default")',
+      'busAsk("org.freedesktop.secrets",at,"org.freedesktop.DBus.Properties.Get","string:org.freedesktop.Secret.Collection","string:Locked")',
+      'busAsk("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus.NameHasOwner","string:org.kde.StatusNotifierWatcher")'];
+    const busAsked = shellCode.match(/(?<!function )\bbusAsk\([^)]*\)/g) || [];
+    const busRuled = JSON.stringify(busAsked) === JSON.stringify(BUS_ASKED) && (shellCode.match(/\bbusAsk\b/g) || []).length === BUS_ASKED.length + 1;
     const runs = shellCode.match(/(?<![.\w])(execFileSync|execFile|execSync|exec|spawnSync|spawn|fork)\s*\(\s*("[^"]*"|[^,)]*)/g) || [];
     const programs = runs.map(r => r.replace(/^[^(]*\(\s*/, ""));
     /* ONE HANDLE ON child_process, and the one name it gives is only ever called (board 818): a second
@@ -2221,8 +2230,8 @@ try {
     const outside = shellCode.split(winSrc).join("");
     const mainRegLater = (outside.match(/\bexecFile\s*\(\s*REG_TOOL\b/g) || []).length;
     const policyPinned = mainRegLater === 1 && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"export"\s*,\s*POLICY_KEY\s*,/.test(outside);
-    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 5 && asyncMentions === asyncCalls + 2 && toolBinds.length === 3 && caretPlaces && caretToolNames === 4 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || p === "tool" /* Linux alone: three questions to the session bus about the keyring, none about a window, the screen, the clipboard or a key (tests/shell-office.mjs 14) */ || (p === "BUS_TOOL" && busTool)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
-      say: "5c the shell loads no module and runs no program it did not have (every one is read against the must-hold before it joins): " + (strange.join(", ") || reqs.length + " requires known") + "; " + (cp ? cp[1].trim() : "no child_process") + " runs " + (programs.join(", ") || "nothing") + "; child_process required " + cpRequires + " time(s), its name mentioned " + runMentions + " time(s) for " + runCalls + " call(s)" + (loaders.length ? "; other loaders " + loaders.join(", ") : "") + "; win-proxy's execFile call(s) " + winCalls + (winPinned ? " to REG_TOOL" : " NOT PINNED to REG_TOOL")
+    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 5 && asyncMentions === asyncCalls + 2 && toolBinds.length === 3 && caretPlaces && caretToolNames === 4 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || p === "tool" /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
+      say: "5c the shell loads no module and runs no program it did not have (every one is read against the must-hold before it joins): " + (strange.join(", ") || reqs.length + " requires known") + "; " + (cp ? cp[1].trim() : "no child_process") + " runs " + (programs.join(", ") || "nothing") + "; the session bus asked " + busAsked.length + " question(s)" + (busRuled ? ", the four ruled" : ", NOT the four ruled") + "; child_process required " + cpRequires + " time(s), its name mentioned " + runMentions + " time(s) for " + runCalls + " call(s)" + (loaders.length ? "; other loaders " + loaders.join(", ") : "") + "; win-proxy's execFile call(s) " + winCalls + (winPinned ? " to REG_TOOL" : " NOT PINNED to REG_TOOL")
         + "; main.js's REG_TOOL execFile call(s) " + mainRegLater + (policyPinned ? " exporting POLICY_KEY" : " NOT PINNED to exporting POLICY_KEY") };
   };
   const WIN_SRC = blank(fs.readFileSync(path.join(ROOT, "shell", "win-proxy.cjs"), "utf8"));
@@ -2236,10 +2245,13 @@ try {
   const p5 = PLANTS_OFF_5C ? null : [plant5c(/\bexecFile\(REG_TOOL\b/, 'execFile("cmd.exe"'),
     plant5c(/\bexecFile\(REG_TOOL,/, "execFile(REG_TOOL,[]);execFile(REG_TOOL,"),
     plantMain(/\bexecFile\(REG_TOOL,\["export",POLICY_KEY,/, 'execFile(REG_TOOL,["export",USER_KEY,'),
-    plantMain(/\bexecFile\(REG_TOOL,\["export",POLICY_KEY,/, 'execFile(REG_TOOL,[]);execFile(REG_TOOL,["export",POLICY_KEY,')];
+    plantMain(/\bexecFile\(REG_TOOL,\["export",POLICY_KEY,/, 'execFile(REG_TOOL,[]);execFile(REG_TOOL,["export",POLICY_KEY,'),
+    plantMain('"string:org.kde.StatusNotifierWatcher")', '"string:org.freedesktop.Notifications")'),
+    plantMain('"string:org.kde.StatusNotifierWatcher")', '"string:org.kde.StatusNotifierWatcher")||busAsk("org.freedesktop.secrets","/org/freedesktop/secrets","org.freedesktop.Secret.Service.Unlock")')];
   check(five.ok && (p5 === null || p5.every(Boolean)),
     five.say + (p5 === null ? "; plants NOT RUN (ETIUDA_PLANTS=off)" : "; plants another program " + (p5[0] ? "red" : "MISSED") + ", a second call " + (p5[1] ? "red" : "MISSED")
-      + ", the policy look on another key " + (p5[2] ? "red" : "MISSED") + ", a second REG_TOOL call in main.js " + (p5[3] ? "red" : "MISSED")));
+      + ", the policy look on another key " + (p5[2] ? "red" : "MISSED") + ", a second REG_TOOL call in main.js " + (p5[3] ? "red" : "MISSED")
+      + ", the tray host's question on another name " + (p5[4] ? "red" : "MISSED") + ", a fifth question to the bus " + (p5[5] ? "red" : "MISSED")));
   /* THE PAGE IS GRANTED ONE PERMISSION, the clipboard's write, and every handler that could grant another answers
      from that list alone (board 818): "clipboard-read" added to the list stayed green, since no API name is in it.
      The list is named three times, its declaration and its two handlers, and nowhere else, so
@@ -2878,7 +2890,7 @@ try {
     PICK.hotkeyNotice();
     return byIdEls.eHotkeyNote || null;
   };
-  let taken7, held7, none7, acted = "";
+  let taken7, held7, none7, desk7, acted = "";
   try {
     globalThis.addEventListener = () => {};
     globalThis.removeEventListener = () => {};
@@ -2892,6 +2904,7 @@ try {
     const acts = d ? d.children.find(c => c.className === "tour-actions") : null, go = acts ? acts.children[0] : null;
     if (go && go.onclick) { go.onclick(); acted = (d.gone ? "gone" : "standing") + "/" + settingsAt; }
     held7 = notice7({ accel: "Control+Shift+Space", held: true, taken: false });
+    desk7 = notice7({ accel: "Control+Shift+Space", held: false, taken: true, desktop: true });
     globalThis.window.E_HOST = undefined;
     Object.keys(byIdEls).forEach(k => delete byIdEls[k]);
     PICK.hotkeyNotice();
@@ -2901,9 +2914,9 @@ try {
     if (hostWas === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hostWas;
   }
   check(taken7 === "Ctrl+Shift+Space belongs to another program just now. A combination of Etiuda's own, chosen in Settings, opens Quick replies over any window.Choose a combinationDismiss"
-    && acted === "gone/keys" && held7 === null && none7 === null && H7.eHotkeyLabel("Control+Alt+F9") === "Ctrl+Alt+F9",
+    && acted === "gone/keys" && held7 === null && none7 === null && desk7 === null && H7.eHotkeyLabel("Control+Alt+F9") === "Ctrl+Alt+F9",
     "7h a combination another program holds is said when the desk is up, naming it, with a button to Settings' keys that takes the"
-    + " notice down; one held, or no host, says nothing: " + JSON.stringify([taken7, acted, !!held7, !!none7]));
+    + " notice down; one held, one the desktop refused (Settings says that), or no host, says nothing: " + JSON.stringify([taken7, acted, !!held7, !!none7, !!desk7]));
 
   /* THE MENU'S ROW, where the host has a picker: its name and the combination held, and a click that opens it. */
   const HM = await import(MOD("header-menus.js"));

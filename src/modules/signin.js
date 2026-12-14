@@ -1506,6 +1506,8 @@ export {
   signinJoinRefusedNow,
   signinJoinWaitWords,
   signinCopyHtml,
+  signinCopy,
+  signinCopied,
   SIGNIN_COPIED_MS,
   signinDoor,
   deskDoorState,
