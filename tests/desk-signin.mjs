@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 430; /* 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 449; /* 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 253 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 259 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -765,12 +765,13 @@ CASES.renewProviderLost = async s => {
 /* ---- the renewal's wiring, evaluated with stand-ins for the shell around it --------------------------------------------- */
 const WIRE_DECLS = ["const SIGNIN_RENEW_MS =", "const SIGNIN_HOURLY_MS =", "function signinRenewDue(", "const SIGNIN_FIRST_MS =", "const SIGNIN_RESUME_GAP_MS =", "function signinResumeRenew(", "async function signinRenewNow(", "function armSigninRenew(", "function signinOutNow(",
   "function signinOutSend(", "function signinOutAgain(", "function signinLeave(", "function signinTick(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOutWanted("];
-const WIRE_STANDS = ["harnessLaunch", "PLACED_ASIDE", "signinState", "signinOffered", "branchIdentity", "signinIo", "net", "signinRenewHeld",
+const WIRE_STANDS = ["harnessLaunch", "PLACED_ASIDE", "signinState", "signinOffered", "branchIdentity", "signinIdentity", "signinIo", "net", "signinRenewHeld",
   "signinSave", "tellSignin", "setTimeout", "pinnedLead", "signinTeamHere", "fs", "path", "catalogFolder", "SEAT_NAME", "signinView", "signoutAsk", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "unlinkOwn", "stand", "signinRevokedNext",
   "storeTurn", "storeForget", "storeEndAgain", "storeLeaveNow", "app", "require", "Date", "relayHere", "signinClockNow", "signinOnlineNow", "signinStopArm", "SIGNIN_CLOCK_KEEP_MS"];
 /* The store's look after a renewal, its forgetting at a sign out, an owed store/end posted again and an owed leave tried again
    (tests/desk-store-shell.mjs holds them): counted, never run here. */
-const WIRE_DEFAULTS = { storeTurn: st => () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeForget: () => () => {},
+/* The sign-in's key is the branch key wherever a keyring answers, as here unless a leg names a run key. */
+const WIRE_DEFAULTS = { signinIdentity: st => m => st.branchIdentity(m), storeTurn: st => () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeForget: () => () => {},
   storeEndAgain: st => () => { st.storeEnds = (st.storeEnds || 0) + 1; return Promise.resolve(false); },
   storeLeaveNow: st => () => { st.storeLeaves = (st.storeLeaves || 0) + 1; return Promise.resolve(true); },
   app: () => ({ isReady: () => false }), require: () => () => ({}), Date: () => Date,
@@ -1977,10 +1978,11 @@ CASES.secretTree = () => {
 /* The shell around a real press with Microsoft configured: the view, the two press handlers and Cancel's, and signinIo, all sliced;
    the browser a stand-in that resolves and opens nothing, the loopback one that waits until closed and records the wait it was
    given; the provider, the service, a write and the network throw if reached. `storage` stands for safeStorage. */
-function waitStand(sec, swap, storage, branchId) {
-  const st = { on: {}, handle: {}, out: 0, told: [], handed: [], waits: [] };
+function waitStand(sec, swap, storage, branchId, platform, store) {
+  const st = { on: {}, handle: {}, out: 0, told: [], handed: [], waits: [], lands: [] };
   const tryDecl = s => { try { return decl(MAIN, s); } catch { return ""; } };
-  let text = [tryDecl("function signinView("), tryDecl("function signinIo("), ipcSlice('ipcMain.on("etiuda:signin-click"'),
+  let text = [tryDecl("function keyringAbsent("), tryDecl("function signinIdentity("), tryDecl("function signinPrivate("),
+    tryDecl("function signinView("), tryDecl("function signinIo("), ipcSlice('ipcMain.on("etiuda:signin-click"'),
     ipcSlice('ipcMain.handle("etiuda:signin",'), ipcSlice('ipcMain.handle("etiuda:signin-stop"')].join("\n");
   if (swap && text.split(swap[0]).length === 2) text = text.replace(swap[0], swap[1]);
   const out = () => { st.out++; throw new Error("a door out was reached"); };
@@ -1991,8 +1993,9 @@ function waitStand(sec, swap, storage, branchId) {
     signinRun: sec.signinRun, signinLanding: sec.signinLanding, signinSeat: out, signinTake: out, signinFlush: out, signinSave: out,
     tellSignin: () => { st.told.push(st.view()); }, signinPageOk: sec.signinPageOk, sealsForReal: sec.sealsForReal,
     safeStorage: storage === undefined ? { isEncryptionAvailable: () => true } : storage, http: {}, SIGNIN_WAIT_MS: sec.SIGNIN_WAIT_MS,
-    signinListen: (h, pageFor, ms) => {
+    signinListen: (h, pageFor, ms, takes, land) => {
       st.waits.push(ms);
+      st.lands.push(land);
       let no = null;
       const caught = new Promise((yes, n) => { no = n; });
       caught.catch(() => {});
@@ -2002,11 +2005,23 @@ function waitStand(sec, swap, storage, branchId) {
     signinRequest: out, signinServiceAsk: out, signinSign: out, signinKeep: () => "", signinKept: () => "", signinPageHtml: () => "",
     SIGNIN_TRACE_ASKED: sec.SIGNIN_TRACE_ASKED, SIGNIN_DESK_PACKED: true,
     /* signinIo's store answer, off, so the press asks today's scopes; its token hand-off never reached. */
-    storeOn: () => false, storeTokenTake: out, signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
+    storeOn: () => store === true, storeTokenTake: out,
+    /* Sync may be on where a leg says so (`store`): the folder asked apart, after the sign-in lands. */
+    storeOffered: () => true, signinStoreHeard: () => true, signinFolderApart: id => id === "microsoft" || id === "google", SIGNIN_FOLDER_LAND_MS: 12345, signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
+    /* The system the shell runs on, stood in where a leg names one; the run's own key made as the shell makes it. */
+    process: platform ? { platform } : process, crypto, rawPublic: rawPub, branchIdOf: sec.branchIdOf, deskBranch: null, openPrivate: out,
   };
   const names = Object.keys(vals);
-  const body = "let signinClick = null, signinBusy = null, signinSaid = \"\", signinOutFlight = null;\n" + text + "\nreturn { view: signinView };";
-  st.view = new Function(...names, body)(...names.map(n => vals[n])).view;
+  const body = "let signinClick = null, signinBusy = null, signinSaid = \"\", signinOutFlight = null, runDesk = null;\n" + text
+    + "\nreturn { view: signinView, identity: typeof signinIdentity === \"function\" ? signinIdentity : null,"
+    + " priv: typeof signinPrivate === \"function\" ? signinPrivate : null, run: () => runDesk,"
+    + " absent: typeof keyringAbsent === \"function\" ? keyringAbsent : () => null };";
+  const made = new Function(...names, body)(...names.map(n => vals[n]));
+  st.absent = made.absent;
+  st.view = made.view;
+  st.identity = made.identity;
+  st.priv = made.priv;
+  st.run = made.run;
   st.press = id => { st.on["etiuda:signin-click"]({ returnValue: undefined }, id); return st.handle["etiuda:signin"]({}, id); };
   return st;
 }
@@ -2171,7 +2186,8 @@ CASES.keyringLine = async (s, swap) => {
   const unkept = await acctOf(Object.assign({ keeps: false }, signed));
   const L = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
   return real.keeps === true && none.keeps === false && absent.keeps === false && !!P && P.signinRead({}).keeps === true
-    && words(unkept).indexOf(UNKEPT_LINE) < 0 && !/data-signin-unkept/.test(unkept) && !/data-signin-unkept/.test(SETTINGS)
+    /* The old line stays retired; the line of a desk with no keyring on Linux (ds20c) is drawn only where the view says so. */
+    && words(unkept).indexOf(UNKEPT_LINE) < 0 && !/data-signin-unkept/.test(unkept)
     && L.indexOf(UNKEPT_LINE) < 0;
 };
 /* A provider pressed in Settings, Account is answered there alone: the header's panel stays shut; pressed in the panel, the answer
@@ -2807,7 +2823,7 @@ CASES.noKeyring = async (s, swapOrPage) => {
   const pg = swapOrPage && !Array.isArray(swapOrPage) && typeof swapOrPage.signinDoor === "function" ? swapOrPage : P;
   if (!pg) return false;
   let idCalls = 0;
-  const st = waitStand(s, swap, { isEncryptionAvailable: () => false }, () => { idCalls++; return null; });
+  const st = waitStand(s, swap, { isEncryptionAvailable: () => false }, () => { idCalls++; return null; }, "win32");
   const pressed = await st.press("microsoft");
   const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
   const words = h => String(h).replace(/<[^>]*>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -2823,7 +2839,222 @@ CASES.noKeyring = async (s, swapOrPage) => {
     && !!doorEn && doorEn.moment === "refused" && doorEn.heading === KEYRING_EN[0] && doorEn.line === KEYRING_EN[1]
     && (swapOrPage ? true : acctEn.indexOf(KEYRING_EN[0] + KEYRING_EN[1]) >= 0 && acctEn.indexOf(UNKEPT_LINE) < 0)
     && !!doorPl && doorPl.moment === "refused" && doorPl.heading === KEYRING_PL[0] && doorPl.line === KEYRING_PL[1]
-    && L.indexOf("Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc") < 0 && SETTINGS.indexOf(UNKEPT_LINE) < 0;
+    && L.indexOf("więc logowanie nie jest zachowywane: każde") < 0 && SETTINGS.indexOf(UNKEPT_LINE) < 0
+    /* Windows as it was: no run key made, and the view names no missing keyring. */
+    && !!pressed && pressed.noKeyring === undefined && !!st.run && st.run() === null;
+};
+/* ---- Linux with no keyring signs in all the same (ds20c to ds20f): the run's own key, nothing secret kept, and what needs a kept
+   secret says it needs a keyring, in the designer's words ---- */
+const LINUX_PLAIN = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "basic_text" };
+const KEYRING_FIX_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available.";
+const KEYRING_FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
+const UNKEPT_A_EN = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.";
+const UNKEPT_K_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, keeps it.";
+const UNKEPT_A_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.";
+const UNKEPT_K_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.";
+const UNKEPT_EN = UNKEPT_A_EN + " " + UNKEPT_K_EN, UNKEPT_PL = UNKEPT_A_PL + " " + UNKEPT_K_PL;
+const TEAMKEY_EN = "A team key needs a keyring to be kept, and none is open on this computer.";
+const TEAMKEY_PL = "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.";
+const SYNCKEY_EN = "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.";
+const SYNCKEY_PL = "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.";
+const AIKEY_EN = "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.";
+const AIKEY_PL = "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany.";
+const SPKI_HEAD = Buffer.from("302a300506032b6570032100", "hex");
+/* The press goes ahead under a key made for the run, never the branch key; that key signs; the view and Account say the sign-in is
+   not kept, in English and Polish; with sync allowed, no folder is waited on after it; which systems count as having no keyring. */
+CASES.noKeyringLinux = async (s, swapOrPage, set) => {
+  const swap = Array.isArray(swapOrPage) ? swapOrPage : undefined, pg = swapOrPage && typeof swapOrPage.signinDoor === "function" ? swapOrPage : P;
+  if (!pg) return false;
+  /* With sync allowed: the time the browser's landing waits on the folder (SIGNIN_FOLDER_LAND_MS) where a keyring answers, none where none does. */
+  const landWith = async (storage, branchId) => {
+    const q = waitStand(s, swap, storage, branchId, "linux", true), on = q.press("microsoft");
+    await tick(40);
+    await q.handle["etiuda:signin-stop"]({});
+    await on;
+    return q.lands.length === 1 ? q.lands[0] : null;
+  };
+  const lands = [await landWith(LINUX_PLAIN, () => null), await landWith({ isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "gnome_libsecret" })];
+  let made = 0;
+  const st = waitStand(s, swap, LINUX_PLAIN, m => { if (m !== false) made++; return null; }, "linux");
+  if (!st.identity || !st.priv) return false;
+  const before = st.identity(false);
+  const press = st.press("microsoft");
+  await tick(40);
+  const during = st.view(), run = st.run(), me = st.identity(false), priv = st.priv();
+  await st.handle["etiuda:signin-stop"]({});
+  const ended = await press;
+  const bytes = Buffer.from("etiuda-run-key");
+  let signs = false;
+  try { signs = crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.concat([SPKI_HEAD, Buffer.from(me.key, "hex")]), format: "der", type: "spki" }), crypto.sign(null, bytes, priv)); } catch { signs = false; }
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const words = h => String(h).replace(/<[^>]*>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const vNo = view({ signedIn: "microsoft", code: CODE, seat: "held", keeps: false, noKeyring: true }), vWin = view({ signedIn: "microsoft", code: CODE, seat: "held", keeps: false });
+  const acctNo = words(await acctOf(vNo, null, set)), acctWin = words(await acctOf(vWin, null, set)), panelEn = words(pg.signinPanelHtml(pg.signinDoor(vNo)));
+  let panelPl = "", acctPl = "";
+  storage.lsSet("eUiLang", "pl");
+  try { panelPl = words(pg.signinPanelHtml(pg.signinDoor(vNo))); acctPl = words(await acctOf(vNo, null, set)); } finally { storage.lsSet("eUiLang", "en"); }
+  const absent = [[LINUX_PLAIN, "linux"], [{ isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "unknown" }, "linux"],
+    [{ isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "gnome_libsecret" }, "linux"],
+    [{ isEncryptionAvailable: () => false, getSelectedStorageBackend: () => "gnome_libsecret" }, "linux"],
+    [{ isEncryptionAvailable: () => false }, "win32"], [{ isEncryptionAvailable: () => true }, "win32"]].map(([g, p]) => st.absent(g, p)).join();
+  const ok = absent === "true,true,false,true,false,false" && before === null && made === 0 && st.out === 0
+    && st.waits.length === 1 && st.handed.length === 1 && !st.told.some(v => v.said === "signin-keyring")
+    && !!run && !!me && me.key === run.key && me.box === "" && me.id === s.branchIdOf(me.key) && signs
+    && !!during && during.busy === "microsoft" && during.noKeyring === true && during.keeps === false
+    && !!ended && ended.said === "signin-cancelled"
+    && acctNo.indexOf(UNKEPT_EN) >= 0 && acctPl.indexOf(UNKEPT_PL) >= 0 && acctWin.indexOf(UNKEPT_EN) < 0 && panelEn.indexOf(UNKEPT_EN) >= 0 && panelPl.indexOf(UNKEPT_PL) >= 0
+    && lands[0] === undefined && lands[1] === 12345;
+  if (!ok && !swapOrPage && !set) console.log("  ds20c saw " + JSON.stringify({ lands, absent, before, made, out: st.out, waits: st.waits.length, handed: st.handed.length, run: !!run, signs,
+    during: during && { busy: during.busy, noKeyring: during.noKeyring, keeps: during.keeps }, ended: ended && ended.said,
+    acct: acctNo.indexOf(UNKEPT_EN), win: acctWin.indexOf(UNKEPT_EN), panel: panelEn.indexOf(UNKEPT_EN), pl: panelPl.indexOf(UNKEPT_PL) }));
+  return ok;
+};
+/* The seat this run holds is written nowhere: signin.json under the run's key carries no held seat, no code and no token, while the
+   run keeps it in memory; with no run key (Windows, or a keyring) the file is written as before, byte for byte. */
+CASES.noKeyringKept = (s, swap) => {
+  let text = ["function signinSaved(", "function signinSave("].map(d => { try { return decl(MAIN, d); } catch { return ""; } }).join("\n");
+  if (Array.isArray(swap)) {
+    if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the save once: " + swap[0]);
+    text = text.replace(swap[0], swap[1]);
+  }
+  const save = withRun => {
+    const wrote = [], store = { held: heldOf(), revoked: null };
+    const vals = { signinClockNow: () => ({ desk: NOW }), writeReplacing: (f, t) => { wrote.push(String(t)); }, path, app: { getPath: () => "nowhere" },
+      SIGNIN_FILE: "signin.json", signinClockText: t => t, signinFileMarkText: s.signinFileMarkText, signinFileText: s.signinFileText,
+      signinState: () => store, signinSign: () => "", signinClock: null, console };
+    const names = Object.keys(vals);
+    const body = "let runDesk = " + (withRun ? "{ key: \"" + DESK_KEY + "\", priv: null }" : "null") + ", signinClockKept = 0;\n" + text + "\nsigninSave();";
+    new Function(...names, body)(...names.map(n => vals[n]));
+    return { wrote, store };
+  };
+  const run = save(true), win = save(false);
+  let runHeld;
+  try { runHeld = JSON.parse(run.wrote[0]).held; } catch { runHeld = undefined; }
+  return run.wrote.length === 1 && runHeld === null && run.wrote[0].indexOf(CODE) < 0 && run.wrote[0].indexOf("rt-1") < 0 && run.wrote[0].indexOf(SEED) < 0
+    && run.store.held.code === CODE && !!run.store.held.cert
+    && win.wrote.length === 1 && win.wrote[0] === s.signinFileText(win.store) && win.wrote[0].indexOf(CODE) >= 0;
+};
+/* The run's seat, in no file, survives the state read again under the same key (machine policy answering otherwise); with no run key
+   the read is the file's, as before. */
+CASES.noKeyringHeld = (s, swap) => {
+  let text = decl(MAIN, "function signinState(");
+  if (Array.isArray(swap)) {
+    if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the state once: " + swap[0]);
+    text = text.replace(swap[0], swap[1]);
+  }
+  const run = withRun => {
+    let pol = { any: false, n: 1 };
+    const fsStand = { statSync: () => ({ size: 2 }), readFileSync: () => "{}" };
+    const state = new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld",
+      "managedPolicy", "signinPinTable", "signinOffered",
+      "let signinStore, SIGNIN_PROVIDERS = {}, signinTableBase, signinPinStamp = \"\", signinBusy = null, signinRenewing = null, signinOutFlight = null, runDesk = "
+      + (withRun ? "{ key: \"" + DESK_KEY + "\", priv: null }" : "null") + ";\n" + text + "\nreturn signinState;")(fsStand, path, { getPath: () => "/ud" }, "signin.json",
+      s.SIGNIN_FILE_MAX, s.signinFileRead, true, () => ({ key: DESK_KEY }), s.signinFileHeld, () => pol, t => t, () => []);
+    state().held = heldOf();
+    pol = { any: false, n: 2 };
+    return state().held;
+  };
+  const kept = run(true), win = run(false);
+  return !!kept && kept.code === CODE && !!kept.cert && win === null;
+};
+/* A join, by invitation or at a door, is refused with no keyring, since the team key could not be kept; on Windows the refusal is
+   the one it was. */
+CASES.noKeyringJoin = async (s, swap) => {
+  let text = ["function keyringAbsent(", "async function signinJoinNow(", "function signinDoorJoin("].map(d => { try { return decl(MAIN, d); } catch { return ""; } }).join("\n");
+  if (Array.isArray(swap)) {
+    if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the joins once: " + swap[0]);
+    text = text.replace(swap[0], swap[1]);
+  }
+  const press = async (platform, storage) => {
+    const vals = { sealsForReal: s.sealsForReal, safeStorage: storage, process: { platform }, signinState: () => ({ held: null }), readDesk: () => ({}),
+      signinDoorsShown: () => [], joinView: () => ({}), branchIdentity: () => null, signinBusy: null, harnessLaunch: () => false, signinLabHeld: () => false,
+      net: { fetch: () => { throw new Error("no network in a leg"); } } };
+    const names = Object.keys(vals);
+    const body = "let deskKeys = {};\n" + text + "\nreturn { join: signinJoinNow, door: signinDoorJoin };";
+    const f = new Function(...names, body)(...names.map(n => vals[n]));
+    return [(await f.join(0)).refused, f.door(0).refused];
+  };
+  const linux = await press("linux", LINUX_PLAIN), win = await press("win32", { isEncryptionAvailable: () => false });
+  return linux.join() === "keyring,keyring" && win.join() === "join,door";
+};
+/* Sync with no keyring: a seated look settles "unavailable" for want of a keyring, under the run's own key, and asks nothing of the
+   folder; where Windows only cannot seal, the reason is the one it was. */
+CASES.noKeyringStore = async (s, swap) => {
+  let text = ["function keyringAbsent(", "async function storeLookNow("].map(d => { try { return decl(MAIN, d); } catch { return ""; } }).join("\n");
+  if (Array.isArray(swap)) {
+    if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the look once: " + swap[0]);
+    text = text.replace(swap[0], swap[1]);
+  }
+  const look = async (platform, storage) => {
+    const st = { settled: null, ran: 0 };
+    const vals = { harnessLaunch: () => false, signinLabHeld: () => false, signinSaidOf: h => h, signinState: () => ({ held: heldOf() }),
+      signinIdentity: () => ({ id: DESK_ID, key: DESK_KEY }), signinOffered: () => [MS], signinCertOk: () => true, signinRevokedHas: () => false,
+      storeStartNow: async () => false, storeMine: () => true, tellStore: () => {}, storePolicyNow: () => ({ on: true }), storeSyncStop: () => {},
+      storeOffered: () => true, storeSettle: l => { st.settled = l; return l; }, sealsForReal: s.sealsForReal, safeStorage: storage, process: { platform },
+      storeLookRun: async () => { st.ran++; return null; } };
+    const names = Object.keys(vals);
+    await new Function(...names, "let storeLooking = 0;\n" + text + "\nreturn storeLookNow();")(...names.map(n => vals[n]));
+    return st;
+  };
+  const linux = await look("linux", LINUX_PLAIN), win = await look("win32", { isEncryptionAvailable: () => false });
+  return !!linux.settled && linux.settled.state === "unavailable" && linux.settled.why === "keyring" && linux.ran === 0
+    && !!win.settled && win.settled.state === "unavailable" && win.settled.why === "" && win.ran === 0;
+};
+/* The page's words for each: a join refused, a door refused (the panel and Account's team row), sync, and the AI service's key, in English
+   and Polish; Windows' lines as they were. ONE FIX A BLOCK (the designer's rule): where two or three of these lines stand in the panel
+   (the sign-in not kept, a door and a join refused), the fix is said once, after the last, and the sign-in line's own fix not at all.
+   `page` and `set` are signin.js and settings.js, planted where a plant names them. */
+CASES.noKeyringWords = async (s, page, set) => {
+  const pg = page && typeof page.signinSay === "function" ? page : P;
+  if (!pg || typeof pg.signinAct !== "function") return false;
+  const SET = set || await import(pathToFileURL(path.join(ROOT, "src", "modules", "settings.js")).href);
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const el = () => ({ hidden: true, dataset: {}, innerHTML: "", title: "", classList: { toggle() {} }, setAttribute() {}, focus() {}, contains: () => false });
+  const dom = { "#signinWrap": el(), "#signinBtn": el(), "#signinPanel": el() };
+  const signed = { offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "held", reached: true, keeps: false, noKeyring: true };
+  const panel = () => words(pg.signinPanelHtml(pg.signinDoor(pg.signinRead(signed))));
+  globalThis.window = { E_HOST: { signinState: () => signed, signinDoor: () => Promise.resolve({ view: true, refused: "keyring" }),
+    signinJoin: () => Promise.resolve({ refused: "keyring" }) } };
+  globalThis.document = { querySelector: q => dom[q] || null };
+  const blocks = { en: [], pl: [] };
+  const both2 = async () => { blocks.en.push(panel()); storage.lsSet("eUiLang", "pl"); try { blocks.pl.push(panel()); } finally { storage.lsSet("eUiLang", "en"); } };
+  try {
+    await both2();
+    await pg.signinAct("door", { getAttribute: k => (k === "data-signin-door" ? "0" : null) });
+    await both2();
+    await pg.signinJoinYes(0);
+    await both2();
+  } finally { delete globalThis.window; delete globalThis.document; }
+  /* Each panel's no-keyring lines, in order, with the fix once at the end where two or more stand. */
+  const count = (t, x) => t.split(x).length - 1;
+  const fixOnce = (t, lines, fix, own) => count(t, fix) === 1 && count(t, own) === 0 && t.indexOf(fix) > t.lastIndexOf(lines[lines.length - 1])
+    && lines.every((l, i) => t.indexOf(l) >= 0 && (i === 0 || t.indexOf(l, t.indexOf(lines[i - 1]) + lines[i - 1].length) >= 0));
+  const blocksOk = (b, A, K, TEAM, FIX) => b[0].indexOf(A + " " + K) >= 0 && count(b[0], FIX) === 0
+    && fixOnce(b[1], [TEAM, A], FIX, K) && fixOnce(b[2], [TEAM, A, TEAM], FIX, K);
+  const said = async () => ({ join: words(pg.signinJoinRefusedHtml("keyring")), door: words(pg.signinPanelHtml(pg.signinDoor(pg.signinRead(signed)))),
+    acct: words(await acctOf(signed, null, SET)),
+    sync: pg.syncLine({ line: "unavailable", why: "keyring" }, "microsoft"), ai: typeof SET.orgModelWhy === "function" ? SET.orgModelWhy("keyring") : "",
+    winSync: pg.syncLine({ line: "unavailable", why: "" }, "microsoft"), winAi: typeof SET.orgModelWhy === "function" ? SET.orgModelWhy("unsealed") : "" });
+  const en = await said();
+  let pl = null;
+  storage.lsSet("eUiLang", "pl");
+  try { pl = await said(); } finally { storage.lsSet("eUiLang", "en"); }
+  const refusedKind = pg.signinDoorRefusedNow();
+  globalThis.document = { querySelector: q => dom[q] || null };
+  try { pg.signinAct("keep"); } finally { delete globalThis.document; }
+  const both = (a, b) => a + " " + b;
+  const ok = refusedKind === "keyring"
+    && blocksOk(blocks.en, UNKEPT_A_EN, UNKEPT_K_EN, TEAMKEY_EN, KEYRING_FIX_EN) && blocksOk(blocks.pl, UNKEPT_A_PL, UNKEPT_K_PL, TEAMKEY_PL, KEYRING_FIX_PL)
+    && en.join === both(TEAMKEY_EN, KEYRING_FIX_EN) && en.acct.indexOf(TEAMKEY_EN) >= 0
+    && en.sync === both(SYNCKEY_EN, KEYRING_FIX_EN) && en.ai === both(AIKEY_EN, KEYRING_FIX_EN)
+    && pl.join === both(TEAMKEY_PL, KEYRING_FIX_PL) && pl.acct.indexOf(TEAMKEY_PL) >= 0
+    && pl.sync === both(SYNCKEY_PL, KEYRING_FIX_PL) && pl.ai === both(AIKEY_PL, KEYRING_FIX_PL)
+    /* Windows' own lines as they were. */
+    && en.winSync.indexOf("this computer cannot keep it locked for this Windows account") >= 0
+    && en.winAi === "The key was not saved. This computer has no open keyring to store it for this account.";
+  if (!ok && !page && !set) console.log("  ds20f saw " + JSON.stringify({ refusedKind, blocks, en, pl }));
+  return ok;
 };
 /* ---- the door and the sign out agree with the relay (ds21, decision 33; the review of the desk's sign-in, 3, 4 and 6) ----- */
 const OTHER_LEAD = rawPub(crypto.generateKeyPairSync("ed25519").publicKey);
@@ -3004,7 +3235,7 @@ CASES.cancelUnsent = (s, swap) => {
 const SWITCH_DECLS = ["function signinTake(", "function signinHeldIs(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOtherHeld(", "function signinOutNow(",
   "function signinLeave(", "function signinOutWanted(", "async function signinSwitchOut(", "function signinOutSend(", "function signinOutAgain(", "function signinTeamHere(", "function signinFlush(", "async function signinRenewNow("];
 const SWITCH_STANDS = ["ipcMain", "fromEngine", "LINK_CLICK_MS", "signinState", "signinOffered", "signinPreviewing", "signinKnown", "tellSignin", "net",
-  "sealsForReal", "safeStorage", "process", "branchIdentity", "signinIo", "storeOn", "signinFolderApart", "SIGNIN_FOLDER_LAND_MS", "signinAccessFor", "signinRun",
+  "sealsForReal", "safeStorage", "process", "branchIdentity", "signinIdentity", "keyringAbsent", "signinIo", "storeOn", "signinFolderApart", "SIGNIN_FOLDER_LAND_MS", "signinAccessFor", "signinRun",
   "signinSeat", "signinSeatAccess", "storeTokenTake", "storeEndAgain", "storeLeaveNow", "signinFolderAfter", "storeTurn", "signinLanding", "signinSave",
   "signinKeep", "signinKept", "signinSame", "signinSettle", "harnessLaunch", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "pinnedLead",
   "unlinkOwn", "path", "catalogFolder", "SEAT_NAME", "storeForget", "signoutAsk", "signinCertEarly", "signinRevokedHas", "signinCertOk", "folderAnswers",
@@ -3020,7 +3251,8 @@ function switchStand(s, o) {
     ipcMain: { on: (ch, fn) => { st.on = st.on || {}; st.on[ch] = fn; }, handle: (ch, fn) => { st.handle = st.handle || {}; st.handle[ch] = fn; } },
     fromEngine: () => true, LINK_CLICK_MS: 2000, signinState: () => st.store, signinOffered: () => [MS], signinPreviewing: () => false, signinKnown: () => true,
     tellSignin: () => { st.tells++; }, net: { fetch: () => { throw new Error("no network in a leg"); } }, sealsForReal: () => true, safeStorage: {},
-    process: { platform: "win32" }, branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY }), signinIo: () => ({ store: false }), storeOn: () => false,
+    process: { platform: "win32" }, branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY }), signinIdentity: m => st.branchIdentity(m), keyringAbsent: () => false,
+    signinIo: () => ({ store: false }), storeOn: () => false,
     signinFolderApart: () => false, SIGNIN_FOLDER_LAND_MS: 0, signinAccessFor: opt.accessFor || s.signinAccessFor,
     signinRun: async (io, p, key, now, access) => { st.runAccess.push(access); if (st.runGate) await st.runGate; return { ok: true, idToken: "id-" + st.sub, seed: "b".repeat(64), sub: st.sub, refreshToken: "rt-" + st.sub }; },
     signinSeat: async () => { st.order.push("signin/desk " + st.sub); return typeof st.answer === "function" ? st.answer() : st.answer; },
@@ -3278,7 +3510,7 @@ CASES.switchOutWindow = async (s, swap) => {
 CASES.switchShared = () => {
   const outNow = tryDeclText("function signinOutNow("), leave = tryDeclText("function signinLeave("), press = ipcSlice('ipcMain.handle("etiuda:signin",');
   const switchOut = tryDeclText("async function signinSwitchOut(");
-  const shape = /^function signinOutNow\(\) \{\n  if \(signinBusy\) return signinView\(\);\n  const s = signinState\(\), me = branchIdentity\(false\);\n  if \([^\n]*\) return signinView\(\); \/\* plant:out-managed \*\/\n  signinLeave\(s, me\);\n  signinSaid = "";\n  signinSave\(\);\n  tellSignin\(\);\n  return signinView\(\);\n\}$/.test(outNow);
+  const shape = /^function signinOutNow\(\) \{\n  if \(signinBusy\) return signinView\(\);\n  const s = signinState\(\), me = signinIdentity\(false\);\n  if \([^\n]*\) return signinView\(\); \/\* plant:out-managed \*\/\n  signinLeave\(s, me\);\n  signinSaid = "";\n  signinSave\(\);\n  tellSignin\(\);\n  return signinView\(\);\n\}$/.test(outNow);
   const calls = press.match(/signinLeave\([^)]*\)/g) || [], take = press.indexOf("signinTake(");
   const once = calls.length === 2 && calls.every(c => c === "signinLeave(st, me, true)") && press.lastIndexOf("signinLeave(") < take
     && /if \(out === true\) \{ signinLeave/.test(press) && /if \(other && out === null && /.test(press);
@@ -3752,7 +3984,7 @@ CASES.fileMark = (s, swap) => {
   const none = c => !!c && c.held && c.held.cert === null && c.held.code === "" && c.held.provider === "microsoft" && c.held.refresh === "sealed:rt-1";
   const wire = swap && WIRING.split(swap[0]).length === 2 ? WIRING.replace(swap[0], swap[1]) : WIRING;
   const wired = /\n  signinStore = signinFileHeld\(signinStore, text, me \? me\.key : ""\);/.test(wire)
-    && /signinFileMarkText\(signinFileText\(signinState\(\)\), signinSign\)/.test(wire);
+    && /signinFileMarkText\(signinFileText\(signinSaved\(signinState\(\)\)\), signinSign\)/.test(wire);
   return !!whole.held.cert && whole.held.code === CODE && s.signinLapsed(whole.held, NOW) === true && whole.revoked.serial === 2
     && none(dropped) && none(rolled) && none(unmarked) && none(otherKey) && none(plain) && wired
     && !!s.signinFileRead(edit(d => { delete d.revoked; })).held.cert;
@@ -3779,7 +4011,7 @@ CASES.fileMax = (s, swap) => {
     let reads = 0;
     const fsStand = { statSync: () => ({ size }), readFileSync: () => { reads++; return kept; } };
     /* signinState also reads machine policy and pins the provider table by it (the sync line's managed half): no policy here. */
-    const st = new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "branchIdentity", "signinFileHeld",
+    const st = new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld",
       "managedPolicy", "signinPinTable", "signinOffered", "let signinStore, SIGNIN_PROVIDERS = {}, signinTableBase, signinPinStamp = \"\";\n" + text + "\nreturn signinState();")(fsStand, path, { getPath: () => "/ud" }, "signin.json",
       s.SIGNIN_FILE_MAX, s.signinFileRead, true, () => ({ key: DESK_KEY }), s.signinFileHeld, () => ({ any: false }), table => table, () => []);
     return { reads, held: !!st.held, cert: !!(st.held && st.held.cert) };
@@ -4049,6 +4281,8 @@ function landStand(sec, swap, serve, loopQ) {
     ipcMain: { on: (ch, fn) => { st.on[ch] = fn; }, handle: (ch, fn) => { st.handle[ch] = fn; } }, fromEngine: () => true, LINK_CLICK_MS: 2000,
     signinState: () => ({ held: null }), signinLapsed: sec.signinLapsed, signinOffered: () => [MS], signinPreviewing: () => false,
     signinKnown: sec.signinKnown, signinAccessFor: sec.signinAccessFor, SIGNIN_PROVIDERS: sec.SIGNIN_PROVIDERS, branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY }), net: { fetch: () => { throw new Error("no"); } },
+    /* A keyring answers here: the sign-in's key is the branch key (ds20c holds the other case). */
+    keyringAbsent: () => false, signinIdentity: () => ({ id: DESK_ID, key: DESK_KEY }),
     signinRun: sec.signinRun, signinLanding: sec.signinLanding, signinTake: () => true, signinFlush: () => true, signinSave: () => {},
     signinSeat: async () => { if (serve instanceof Error) throw serve; return serve; },
     tellSignin: () => { st.told.push(1); }, signinPageOk: sec.signinPageOk, sealsForReal: () => true,
@@ -4412,7 +4646,7 @@ CASES.clockApart = s => {
 };
 /* The clock's wiring, sliced, with the shell around it stood in: the file's text in st.file, the system clock st.wall, the monotonic
    st.mono, the network st.online; writes, ticks and tells counted. A second clockWire over the same st is the next run. */
-const CLOCK_DECLS = ["const SIGNIN_TICK_MS =", "function signinMono(", "function signinOnlineNow(", "function signinClockNow(", "function signinTick(", "function signinSave("];
+const CLOCK_DECLS = ["const SIGNIN_TICK_MS =", "function signinMono(", "function signinOnlineNow(", "function signinClockNow(", "function signinTick(", "function signinSaved(", "function signinSave("];
 function clockWire(s, st, swap) {
   let text = CLOCK_DECLS.map(d => decl(MAIN, d)).join("\n");
   if (swap) {
@@ -4421,7 +4655,7 @@ function clockWire(s, st, swap) {
   }
   /* B-2b: the run's first clock (signinClockStart), and the stop it arms (signinStopArm, counted in st.arms; its soon in st.soons). The
      desk's key is st.key where a leg sets it, null for no key yet. */
-  const names = ["signinState", "branchIdentity", "Date", "performance", "path", "app", "fs", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinClockRead",
+  const names = ["signinState", "signinIdentity", "Date", "performance", "path", "app", "fs", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinClockRead",
     "signinClockObserve", "signinClockText", "setInterval", "net", "tellSignin", "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console",
     "signinClockStart", "setTimeout", "signinStopArm", "signinResumeRenew"];
   const vals = [() => ({ held: st.held }), () => (st.key === null ? null : { key: st.key || DESK_KEY }), { now: () => st.wall }, { now: () => st.mono }, path, { getPath: () => "/ud" },
@@ -4430,7 +4664,7 @@ function clockWire(s, st, swap) {
     (fn, ms) => { st.ticks.push({ fn, ms }); return { unref() { st.unrefs++; } }; }, { isOnline: () => st.online }, () => { st.tells++; },
     (f, t) => { st.file = t; st.writes++; }, s.signinFileMarkText, s.signinFileText, signWith(signKey), { error: () => {}, log: () => {} },
     s.signinClockStart, (fn, ms) => { st.soons.push({ fn, ms }); return { unref() {} }; }, () => { st.arms++; }, () => { st.resumes++; }];
-  return new Function(...names, "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\";\n" + text
+  return new Function(...names, "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\", runDesk = null;\n" + text
     + "\nreturn { signinClockNow, signinTick, signinSave, SIGNIN_TICK_MS, SIGNIN_CLOCK_KEEP_MS };")(...vals);
 }
 const clockStand = over => Object.assign({ held: null, file: null, wall: NOW, mono: 1000, online: true, ticks: [], unrefs: 0, tells: 0, writes: 0, soons: [], arms: 0, resumes: 0 }, over);
@@ -4758,7 +4992,7 @@ function stopWire(s, st, swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the stop's wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
   }
-  const names = ["signinState", "branchIdentity", "Date", "performance", "path", "app", "fs", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinClockRead",
+  const names = ["signinState", "signinIdentity", "Date", "performance", "path", "app", "fs", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinClockRead",
     "signinClockObserve", "signinClockText", "setInterval", "net", "tellSignin", "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console",
     "signinClockStart", "setTimeout", "clearTimeout", "signinWorksOf", "signinOffered", "signinRenewNow", "require"];
   const vals = [() => ({ held: st.held }), () => ({ key: DESK_KEY }), st.clock || Date, st.mono || performance, path, { getPath: () => "/ud", isReady: () => st.ready === true },
@@ -4767,7 +5001,7 @@ function stopWire(s, st, swap) {
     () => {}, s.signinFileMarkText, s.signinFileText, signWith(signKey), { error: () => {}, log: () => {} },
     s.signinClockStart, st.setTimeout || setTimeout, st.clearTimeout || clearTimeout, s.signinWorksOf, () => st.offered || [MS],
     () => { st.renews++; return Promise.resolve(""); }, m => ({ powerMonitor: { on: (ev, fn) => { st.resumes.push(ev); st.onResume = fn; } } })];
-  const w = new Function(...names, "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\";\n"
+  const w = new Function(...names, "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", runDesk = null;\n"
     + "let signinStopTimer = null, signinStopFor = \"\", signinWorksSeen = null, signinEndAsked = \"\", signinResumeHeard = false, signinRenewing = null;\n" + text
     + "\nreturn { signinClockNow, signinTick, signinStopArm, signinWorksNow, timer: () => signinStopTimer };")(...vals);
   st.view = () => s.signinViewOf(st.held, viewFacts({ deskNow: w.signinClockNow().desk, offered: (st.offered || [MS]).map(p => p.id) }));
@@ -5001,7 +5235,7 @@ CASES.noProvider = (s, swap) => {
   let text = decl(MAIN, "function signinState(");
   if (swap && text.split(swap[0]).length === 2) text = text.replace(swap[0], swap[1]);
   /* signinState over a build's table `base`, machine policy pinning it to `pinned`; signinOffered the section's own over the table given. */
-  const registered = (base, pinned) => new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "branchIdentity", "signinFileHeld",
+  const registered = (base, pinned) => new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld",
     "managedPolicy", "signinPinTable", "signinOffered", "BASE", "let signinStore, SIGNIN_PROVIDERS = BASE, signinTableBase, signinPinStamp = \"\";\n" + text + "\nreturn signinState();")(
       { statSync: () => { throw new Error("ENOENT"); } }, path, { getPath: () => "/ud" }, "signin.json", s.SIGNIN_FILE_MAX, s.signinFileRead, true,
       () => ({ key: DESK_KEY }), s.signinFileHeld, () => ({ any: true, managed: true }), () => pinned, t => s.signinOffered(t, {}), base).registered;
@@ -5120,7 +5354,7 @@ CASES.stateKeyLate = (s, swap) => {
   const initialDisk = s.signinClockText(marked, { desk: NOW + 3 * DAY_MS, wall: NOW + 3 * DAY_MS, last: cert().until, issued: NOW }, signWith(signKey));
   const st = { file: initialDisk, writes: 0, tells: 0, key: null, wall: NOW + 3 * DAY_MS, mono: 1000 };
   const names = ["managedPolicy", "signinPinTable", "signinOffered", "fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX",
-    "signinFileRead", "SIGNIN_DESK_PACKED", "branchIdentity", "signinFileHeld", "signinPreviewing", "signinDoorsShown", "signinRelaySeat",
+    "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld", "signinPreviewing", "signinDoorsShown", "signinRelaySeat",
     "sealsForReal", "safeStorage", "process", "deskKeyStranded", "signinAccountKept", "signinViewOf", "Date", "performance",
     "signinClockRead", "signinClockObserve", "signinClockStart", "signinClockText", "setInterval", "net", "tellSignin",
     "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console", "setTimeout", "signinStopArm"];
@@ -5133,7 +5367,7 @@ CASES.stateKeyLate = (s, swap) => {
     () => ({ unref() {} }), () => {}];
   const w = new Function(...names,
     "let signinStore, SIGNIN_PROVIDERS = { microsoft: {} }, signinTableBase, signinPinStamp = \"\", signinBusy = null, signinRenewing = null, signinOutFlight = null, signinSaid = \"\";\n"
-    + "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\";\n"
+    + "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\", runDesk = null;\n"
     + text + "\nreturn { signinState, signinView, signinClockNow, signinTick, signinSave };")(...vals);
   const before = w.signinView();
   w.signinTick();
@@ -5211,7 +5445,7 @@ CASES.settleClockIssued = async (s, swap) => {
   const runSpliced = fileText => {
     const st = { file: fileText, writes: 0, tells: 0 };
     const names = ["managedPolicy", "signinPinTable", "signinOffered", "fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX",
-      "signinFileRead", "SIGNIN_DESK_PACKED", "branchIdentity", "signinFileHeld", "signinPreviewing", "signinDoorsShown", "signinRelaySeat",
+      "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld", "signinPreviewing", "signinDoorsShown", "signinRelaySeat",
       "sealsForReal", "safeStorage", "process", "deskKeyStranded", "signinAccountKept", "signinViewOf", "Date", "performance",
       "signinClockRead", "signinClockObserve", "signinClockStart", "signinClockText", "setInterval", "net", "tellSignin",
       "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console", "setTimeout", "signinStopArm"];
@@ -5224,7 +5458,7 @@ CASES.settleClockIssued = async (s, swap) => {
       () => ({ unref() {} }), () => {}];
     return new Function(...names,
       "let signinStore, SIGNIN_PROVIDERS = { microsoft: {} }, signinTableBase, signinPinStamp = \"\", signinBusy = null, signinRenewing = null, signinOutFlight = null, signinSaid = \"\";\n"
-      + "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\";\n"
+      + "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\", runDesk = null;\n"
       + wireText + "\nreturn { signinState, signinView, signinTick, signinClockNow };")(...vals);
   };
   const hView = runSpliced(splicedFile), vSplice = hView.signinView();
@@ -5254,7 +5488,7 @@ CASES.stateKeyRestoreAndTell = (s, swap) => {
   const makeWire = key0 => {
     const st = { file: initialDisk, writes: 0, tells: 0, key: key0, wall: NOW + 3 * DAY_MS, mono: 1000 };
     const names = ["managedPolicy", "signinPinTable", "signinOffered", "fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX",
-      "signinFileRead", "SIGNIN_DESK_PACKED", "branchIdentity", "signinFileHeld", "signinPreviewing", "signinDoorsShown", "signinRelaySeat",
+      "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld", "signinPreviewing", "signinDoorsShown", "signinRelaySeat",
       "sealsForReal", "safeStorage", "process", "deskKeyStranded", "signinAccountKept", "signinViewOf", "Date", "performance",
       "signinClockRead", "signinClockObserve", "signinClockStart", "signinClockText", "setInterval", "net", "tellSignin",
       "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console", "setTimeout", "signinStopArm"];
@@ -5267,7 +5501,7 @@ CASES.stateKeyRestoreAndTell = (s, swap) => {
       () => ({ unref() {} }), () => {}];
     const w = new Function(...names,
       "let signinStore, SIGNIN_PROVIDERS = { microsoft: {} }, signinTableBase, signinPinStamp = \"\", signinBusy = null, signinRenewing = null, signinOutFlight = null, signinSaid = \"\";\n"
-      + "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\";\n"
+      + "let signinClock = null, signinClockKept = 0, signinOnline = null, signinTicker = null, signinClockKey = \"\", signinStopFor = \"\", runDesk = null;\n"
       + text + "\nreturn { signinState, signinView, signinClockNow, signinTick, signinSave };")(...vals);
     return { st, w };
   };
@@ -6620,7 +6854,13 @@ const LEGS = [
   ["ds24g", "landWords", "every landing in English and Polish carries the copywriter's headline, line, tab title and foot, no script, no address and nothing a keyboard cannot type; an unknown kind is the could-not-finish page"],
   ["ds24h", "landWired", "the press lands the loopback once with how it ended, after the service's answer: a seat, no seat yet, the service away, the person's Cancel at the provider"],
   ["ds24i", "landAddress", "over real HTTP, following the provider's 302 and the loopback's 303 as a browser does, the page's address is the loopback's own path with no code, no state and no query, and the page is the seat's"],
-  ["ds20b", "noKeyring", "pressing a provider with no keyring open makes no identity and tells the person plainly in the copywriter's English and Polish words; Account's unkept line is retired"],
+  ["ds20b", "noKeyring", "on Windows, pressing a provider where nothing seals makes no identity and tells the person plainly in the copywriter's English and Polish words, as before; Account's old unkept line stays retired"],
+  ["ds20c", "noKeyringLinux", "on Linux with no keyring the press goes ahead under a key made for the run, which signs, never the branch key; the view, Account and the panel say the sign-in is not kept, in the designer's English and Polish"],
+  ["ds20d", "noKeyringKept", "under the run's key signin.json is written with no held seat, code or token, kept in memory alone; with no run key it is written byte for byte as before"],
+  ["ds20h", "noKeyringHeld", "the run's seat, written nowhere, survives the state read again under the same key; with no run key the read is the file's as before"],
+  ["ds20e", "noKeyringJoin", "with no keyring a join by invitation or at a door is refused as needing a keyring; on Windows the refusals are as before"],
+  ["ds20g", "noKeyringStore", "with no keyring a seated look settles sync as unavailable for want of a keyring and runs no look; Windows' reason is as it was"],
+  ["ds20f", "noKeyringWords", "one fix sentence a block where the no-keyring lines meet in the panel; the team key, sync and AI service key lines with no keyring, and the fix that follows each, in the designer's English and Polish; Windows' lines unchanged"],
   ["ds22a", "certSigned", "a seat certificate is taken only where a delegation from the shipped root, one that may sign licences on the day it was issued, names the key that signed it, for this desk, thirty days at most; each forgery of signature, signer, root, licence right, window, field or key id is not"],
   ["ds22b", "certAsDoor", "the desk takes a certificate exactly where the relay's door takes it (relay/core.cjs certWhy), sample by sample, the genuine one by both, a further field's and a must's included, with one named exception: a genuine desk-only certificate, which the door refuses as \"shape\" and the desk takes (no desk-only licence hands a door)"],
   ["ds22c", "certForgedAnswer", "a forged answer, a made-up signature or a stranger's root with a door on the trusted relay, is no seat and offers no door; signin.json edited to a forged certificate holds no seat, while a genuine one, lapsed too, stays"],
@@ -7392,8 +7632,35 @@ if (!PLANTS_OFF) {
     "if (!held || !held.refresh || signinBusy) return \"\";"], "renewAsk");
   await plant("dsp89", ["const got = token && sub ? await signinRenew(io, p, deskKey, token, held.seed, sub, now) : { ok: false, reason: \"signin-ask\" }; /* plant:renew-sub-kept */",
     "const got = token ? await signinRenew(io, p, deskKey, token, held.seed, sub, now) : { ok: false, reason: \"signin-ask\" };"], "renewAsk");
-  await plantWire("dsp90", ["  if (!sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\"; tellSignin(); return signinView(); } /* plant:signin-keyring */\n",
+  await plantWire("dsp90", ["  if (!absent && !sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\"; tellSignin(); return signinView(); } /* plant:signin-keyring */\n",
     ""], "noKeyring");
+  /* Linux with no keyring (ds20c to ds20g): each deciding line planted alone. */
+  await plantWire("dsnk1", ["  return platform === \"linux\" && !sealsForReal(storage, platform); /* plant:keyring-absent */", "  return false;"], "noKeyringLinux");
+  await plantWire("dsnk2", ["  if (!absent && !sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\";", "  if (!sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\";"], "noKeyringLinux");
+  await plantWire("dsnk3", ["  if (runDesk || (make !== false && keyringAbsent(safeStorage, process.platform))) { /* plant:run-key-when */", "  if (runDesk) {"], "noKeyringLinux");
+  await plantWire("dsnk4", ["  if (runDesk) return runDesk.priv; /* plant:run-private */", "  if (runDesk) return null;"], "noKeyringLinux");
+  await plantWire("dsnk5", ["    typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */", "    {},"], "noKeyringLinux");
+  await plantWire("dsnk6", ["  if (absent) { Object.defineProperty(io, \"store\", { value: false }); io.folderFirst = false; delete run.landMs; } /* plant:keyring-no-folder */\n", ""], "noKeyringLinux");
+  await plantWire("dsnk19", ["  const runHeld = typeof runDesk !== \"undefined\" && runDesk && keyOk && signinStore ? signinStore.held : null; /* plant:run-held-kept */", "  const runHeld = null;"], "noKeyringHeld");
+  await plantWire("dsnk7", ["  return runDesk ? Object.assign({}, s, { held: null }) : s; /* plant:run-held-unwritten */", "  return s;"], "noKeyringKept");
+  await plantWire("dsnk8", ["  if (typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform)) return { refused: \"keyring\" }; /* plant:join-keyring */\n", ""], "noKeyringJoin");
+  await plantWire("dsnk9", ["  if (typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform)) return Object.assign({}, joinView(), { refused: \"keyring\" }); /* plant:door-join-keyring */\n", ""], "noKeyringJoin");
+  await plantWire("dsnk10", ["why: keyringAbsent(safeStorage, process.platform) ? \"keyring\" : \"\" }); /* plant:store-keyring */", "why: \"\" });"], "noKeyringStore");
+  await plantPage("dsnk11", ["d.say=signinSay(signinDoorRefused===\"keyring\" ? \"keyring-team\" : \"door\", v);", "d.say=signinSay(\"door\", v);"], "noKeyringWords");
+  await plantPage("dsnk12", ["signinDoorRefused=r && r.refused===\"door\" ? true : r && r.refused===\"keyring\" ? \"keyring\" : false; /* plant:door-keyring-kept */", "signinDoorRefused=!!(r && r.refused===\"door\");"], "noKeyringWords");
+  await plantPage("dsnk13", ["  if(k===\"keyring\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'", "  if(false) return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'"], "noKeyringWords");
+  await plantPage("dsnk14", ["  if(why===\"keyring\") return t(", "  if(false) return t("], "noKeyringWords");
+  await plantPage("dsnk15", ["  const fixOnce=[!!d.sayKeyring, !!d.unkept, joinKeyring].filter(Boolean).length>1; /* plant:fix-once */", "  const fixOnce=false;"], "noKeyringWords");
+  await plantPage("dsnk16", ["  if(d && v.signedIn && v.noKeyring) d.unkept=", "  if(false) d.unkept="], "noKeyringLinux");
+  {
+    const setRed = async (id, swap, name) => {
+      let red = false;
+      try { red = !(await CASES[name](S, undefined, await settingsWith(swap))); } catch (e) { red = !/plant anchor not in/.test(String(e && e.message)); }
+      check(red, id + " plant " + swap[0].replace(/\s+/g, " ").trim().slice(0, 50) + " turns " + name + " red");
+    };
+    await setRed("dsnk17", ["    if(v.noKeyring) h+=", "    if(false) h+="], "noKeyringLinux");
+    await setRed("dsnk18", ["    : why===\"keyring\" ? t(", "    : false ? t("], "noKeyringWords");
+  }
   await plantPage("dsp119", ["    line:t(\"This computer holds a seat. Etiuda works with its own catalog.\"), /* plant:panel-desk-only */",
     "    line:\"\""], "deskOnlyPage");
   {
@@ -7496,7 +7763,7 @@ if (!PLANTS_OFF) {
   await plantWire("dlp2f", ["  if (signinCertEarly(cert, Date.now())) return false; /* plant:flush-early */\n", ""], "certEarly");
   await plant("dlp1a", ["marked = !!d && /^[0-9a-f]{64}$/.test(String(deskKey || \"\")) && signinVerified(String(deskKey), signinMarkBytes(h, store.revoked), d.mark); /* plant:file-mark */", "marked = true;"], "fileMark");
   await plantWire("dlp1b", ["  signinStore = signinFileHeld(signinStore, text, me ? me.key : \"\"); /* plant:file-held */\n", ""], "fileMark");
-  await plantWire("dlp1c", ["signinFileMarkText(signinFileText(signinState()), signinSign)", "signinFileText(signinState())"], "fileMark");
+  await plantWire("dlp1c", ["signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign)", "signinFileText(signinSaved(signinState()))"], "fileMark");
   await plant("dlp4", ["marked = !!d && /^[0-9a-f]{64}$/.test(String(deskKey || \"\")) && signinVerified(String(deskKey), signinMarkBytes(h, store.revoked), d.mark); /* plant:file-mark */", "marked = true;"], "fileOtherPerson");
   await plantWire("dlp7", ["within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */", "within = true;"], "fileMax");
   await plant("dlp5", ["mine = !h.cert || signinCertOk(h.cert, String(deskKey || \"\")); /* plant:file-desk-key */", "mine = true;"], "fileDeskKey");
@@ -7528,7 +7795,7 @@ if (!PLANTS_OFF) {
   await plant("dswp18", ["  if (!/^[0-9a-f]{64}$/.test(String(deskKey || \"\")) || !signinVerified(String(deskKey), signinClockBytes(c), d.clockMark)) return null; /* plant:clock-mark */\n", ""], "clockMark");
   await plant("dswp19", ["Object.assign(d, { clock: c, clockMark: mark })", "Object.assign(d, { clock: c, mark: mark })"], "clockApart");
   await plantWire("dswp20", ["    signinClock = signinClockStart(signinClockRead(text, key), held, key, wall); /* plant:clock-kept-read */","    signinClock = signinClockStart(null, held, key, wall);"], "clockMark");
-  await plantWire("dswp21", ["signinClockText(signinFileMarkText(signinFileText(signinState()), signinSign), signinClock, signinSign)", "signinFileMarkText(signinFileText(signinState()), signinSign)"], "clockFast");
+  await plantWire("dswp21", ["signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign)", "signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign)"], "clockFast");
   await plantWire("dswp22", ["if (c.desk > 0 && (!signinClockKept || c.desk - signinClockKept >= SIGNIN_CLOCK_KEEP_MS)) signinSave(); /* plant:clock-keep */", "if (c.desk > 0 && !signinClockKept) signinSave();"], "clockTick");
   await plantWire("dswp23", ["  if (online !== signinOnline) { signinOnline = online; tellSignin(); } /* plant:online-told */", "  if (online !== signinOnline) { signinOnline = online; }"], "clockTick");
   await plantPage("dswp24", ["    works: o.works===true, /* plant:read-works */", "    works: !!o.works,"], "readFields");
