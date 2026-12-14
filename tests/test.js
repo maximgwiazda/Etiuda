@@ -7597,7 +7597,7 @@ function libraryRowsTests() {
   // The stub above proves the filter only; the real mtReadings and the real list builder prove the wiring.
   let wired;
   try {
-    const readings = new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", extractDecl(mt, "function mtSafe(") + "\n"
+    const readings = new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtDeskBackup(") + "\n"
       + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => []);
     wired = new Function("mtReadings", "navigator", extractDecl(mt, "function mtReportText(") + "\nreturn mtReportText;")(readings, { userAgent: "UA" })();
@@ -7608,7 +7608,7 @@ function libraryRowsTests() {
     const named = new Function(extractDecl(catSrc, "function catalogVersionLabel(") + "\n" + extractDecl(catSrc, "function editionNameOf(")
       + "\nreturn editionNameOf;")();
     const at = (ver, rev) => new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", "E_CATALOG_VERSION", "E_CATALOG_REV", "editionNameOf",
-      extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
+      extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtDeskBackup(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => [], ver, rev, named)()
       .filter(x => x.k === "rev" || x.k === "date").map(x => x.k + ": " + x.v).join(" | ");
     mtEdition = [at("15", 3), at("2026-09-20a", 3), at(null, 3), at("2026-09-20a", null), at(null, null)];
