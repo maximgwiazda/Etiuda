@@ -146,7 +146,7 @@ function eReasonLine(r){
     : c==="no-replies" ? t("It holds no replies.")
     : c==="reply-unread" ? t("Reply {N} cannot be read.")
     : c==="reply-no-title" ? t("Reply {N} has no title.")
-    : c==="reply-no-text" ? t("Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.")
+    : c==="reply-no-text" ? t("Reply {N} (\"{TITLE}\") has no text in {LANG}, the primary language.")
     : "";
   return s.split("{N}").join(String(r.n==null?"":r.n)).split("{TITLE}").join(String(r.title||""))
     .split("{LANG}").join(langInLine(String(r.lang||"")));
