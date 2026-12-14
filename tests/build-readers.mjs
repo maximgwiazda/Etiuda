@@ -124,7 +124,7 @@ function sourceCases() {
   check('the gate refuses stale tracked engine outputs right after the build',
     buildAt > -1 && trackedAt > buildAt && dashAt > trackedAt && gateBody.includes('build and commit first'));
   const stopAt = rel.indexOf("args[args.indexOf('--up-to') + 1] === 'page'");
-  const exitAt = rel.indexOf('process.exit(0)');
+  const exitAt = rel.indexOf('process.exit(0)', stopAt);
   const wallAt = rel.indexOf('windowWallRefusal');
   check('a dry run stops after the page and before the window wall',
     stopAt > -1 && exitAt > stopAt && wallAt > exitAt);
