@@ -11777,8 +11777,8 @@ function signinView() {
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
-    typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}, /* plant:move-turned-view */
-    typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}); /* plant:view-no-keyring */
+    typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */
+    typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */
 }
 /* The held seat's own account of what it pays (board 1020), the portal's address included, which the view hands the page as a yes or no. */
 function signinPaysNow() {

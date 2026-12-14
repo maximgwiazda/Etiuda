@@ -7639,7 +7639,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsnk2", ["  if (!absent && !sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\";", "  if (!sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\";"], "noKeyringLinux");
   await plantWire("dsnk3", ["  if (runDesk || (make !== false && keyringAbsent(safeStorage, process.platform))) { /* plant:run-key-when */", "  if (runDesk) {"], "noKeyringLinux");
   await plantWire("dsnk4", ["  if (runDesk) return runDesk.priv; /* plant:run-private */", "  if (runDesk) return null;"], "noKeyringLinux");
-  await plantWire("dsnk5", ["    typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}); /* plant:view-no-keyring */", "    {});"], "noKeyringLinux");
+  await plantWire("dsnk5", ["    typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */", "    {},"], "noKeyringLinux");
   await plantWire("dsnk6", ["  if (absent) { Object.defineProperty(io, \"store\", { value: false }); io.folderFirst = false; delete run.landMs; } /* plant:keyring-no-folder */\n", ""], "noKeyringLinux");
   await plantWire("dsnk19", ["  const runHeld = typeof runDesk !== \"undefined\" && runDesk && keyOk && signinStore ? signinStore.held : null; /* plant:run-held-kept */", "  const runHeld = null;"], "noKeyringHeld");
   await plantWire("dsnk7", ["  return runDesk ? Object.assign({}, s, { held: null }) : s; /* plant:run-held-unwritten */", "  return s;"], "noKeyringKept");
