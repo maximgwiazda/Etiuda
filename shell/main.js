@@ -7277,10 +7277,19 @@ function keepAside(buf) {
   if (!fs.existsSync(to)) fs.writeFileSync(to, buf);
   return to;
 }
-/* restore: the file kept was a restore's mark, not the desk, which opened as it was. */
+/* restore: the file kept was a restore's mark, not the desk, which opened as it was. A desk file goes before
+   every restore's mark, since the page shows the first and the desk's own is the one that changed what opened. */
 function noteRefused(kept, restored, restore) {
   if (deskRefusedSeen.has(kept) || deskRefused.some(r => r.kept === kept)) return;
-  deskRefused.push(restore ? { kept: kept, restored: "", restore: true } : { kept: kept, restored: restored });
+  if (restore) { deskRefused.push({ kept: kept, restored: "", restore: true }); return; }
+  const at = deskRefused.findIndex(r => r.restore === true); /* plant:refused-desk-first */
+  deskRefused.splice(at < 0 ? deskRefused.length : at, 0, { kept: kept, restored: restored });
+}
+/* The page shows one entry at a time, so its dismissal marks that one seen and leaves the rest for the next start. */
+function seeRefused(kept) {
+  if (typeof kept !== "string" || !kept) return;
+  deskRefused = deskRefused.filter(r => { if (r.kept !== kept) return true; deskRefusedSeen.add(r.kept); return false; }); /* plant:refused-seen-one */
+  persistDeskEnvelope();
 }
 /* Throws while the live file is still neither readable nor kept, so no write can replace it; and while it is a later
    Etiuda's. */
@@ -7945,11 +7954,8 @@ ipcMain.on("etiuda:desk-refused", (e) => {
 ipcMain.on("etiuda:desk-newer", (e) => {
   e.returnValue = fromEngine(e) && deskNewer ? JSON.stringify(deskNewer) : "";
 });
-ipcMain.on("etiuda:desk-refused-seen", (e) => {
-  if (!fromEngine(e)) return;
-  deskRefused.forEach(r => deskRefusedSeen.add(r.kept));
-  deskRefused = [];
-  persistDeskEnvelope();
+ipcMain.on("etiuda:desk-refused-seen", (e, kept) => {
+  if (fromEngine(e)) seeRefused(kept);
 });
 
 /* What the engine is told about its host, answered before the first page script runs. Acrylic

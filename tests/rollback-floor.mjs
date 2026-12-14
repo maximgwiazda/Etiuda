@@ -460,7 +460,7 @@ try {
   };
   const rereadDesk = (D) => {
     D.sync("etiuda:desk");
-    D.sync("etiuda:desk-refused-seen");
+    JSON.parse(D.sync("etiuda:desk-refused") || "[]").forEach(r => D.sync("etiuda:desk-refused-seen", r.kept));
   };
   {
     const SHARE = folder("fresh");
