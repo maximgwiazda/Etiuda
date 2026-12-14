@@ -8060,7 +8060,24 @@ app.on("before-quit", (e) => {
 const QUIT_ON_CLOSE_KEY = "eQuitOnClose";
 let quitOnClose = false;
 let quitOnCloseKnown = false;
+/* A WINDOW CLOSED INTO THE TRAY MUST BE FOUND THERE AGAIN. On Linux an icon shows only where a StatusNotifier host runs,
+   and Electron makes a tray whether or not one does, so there the host's answer decides and no answer is no host: the
+   close quits as Quit on close would, and Settings shows Quit. Asked at start and again when the tray is made. */
+function trayShown(platform, hostAnswers) {
+  if (platform !== "linux") return true; /* plant:tray-shown-platform */
+  let shown = false;
+  try { shown = hostAnswers() === true; } catch { shown = false; } /* plant:tray-shown-host */
+  return shown;
+}
+/* The session bus is asked nothing about a tray host: dbus-send is admitted for the keyring's three questions alone. */
+function trayHostAnswers() { return false; }
+let trayHostSeen = null;
+function trayHostShown(fresh) {
+  if (fresh || trayHostSeen === null) trayHostSeen = trayShown(process.platform, trayHostAnswers);
+  return trayHostSeen;
+}
 function readQuitOnClose() {
+  if (!trayHostShown()) return true; /* plant:tray-host-quit */
   if (!quitOnCloseKnown) {
     if (deskKeys === undefined) deskKeys = readDesk();
     quitOnClose = !!(deskKeys && deskKeys[QUIT_ON_CLOSE_KEY] === "1");
@@ -8230,6 +8247,7 @@ ipcMain.on("etiuda:host", (e) => {
     maximized: !!(win && win.isMaximized()),
     session: sessionEntries,
     ...(testServiceOn ? { testService: true } : {}), /* plant:ts-host */
+    ...(trayHostShown() ? {} : { trayShown: false }),
     // Whether the window is on screen yet, or never will be: a first load is answered before ready-to-show.
     shown: !!(win && (win.etiudaShown || (typeof win.isVisible === "function" && win.isVisible()))),
     /* Which file is loaded and where it was found, because the page cannot look: About prints
@@ -15289,6 +15307,7 @@ function ensureTray() {
       onQuit: () => { trayQuit(); },
       items: trayMenuItems(),
     });
+    trayHostShown(true);
   } catch (e) {
     console.error("etiuda: the tray could not be created - " + e.message);
     deskTray = null;
@@ -15425,6 +15444,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);
       ensureCatalogFolder();
+      trayHostShown(true);
       createWindow();
       armNoteLook();
       armSigninRenew();

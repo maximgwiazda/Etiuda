@@ -557,7 +557,7 @@ function generalGroups(){
   const host=closeHost();
   if(host){
     const plat=(host && host.platform) || (typeof process!=="undefined" && process.platform) || "";
-    const quit=lsGet("eQuitOnClose")==="1";
+    const quit=lsGet("eQuitOnClose")==="1" || host.trayShown===false;
     const rows=[];
     if(plat==="win32"){
       let startOn=false;
