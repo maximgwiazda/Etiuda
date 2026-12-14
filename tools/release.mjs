@@ -48,6 +48,11 @@ const DIST = process.env.ETIUDA_DIST || join(ROOT, 'dist');
 /* ETIUDA_RELEASE_PLATFORM names the platform the plan is made for, as the tests do; it moves only what is planned, never how a command is started. */
 const PLATFORM = process.env.ETIUDA_RELEASE_PLATFORM || process.platform;
 const LINUX = onLinux(PLATFORM);
+/* A real run does not take the Linux plan on Windows: it would stand the Windows gates down and still report a pass. --plan only reads it. */
+if (PLATFORM === 'linux' && process.platform === 'win32' && !flag('--plan')) {
+  console.error('release: ETIUDA_RELEASE_PLATFORM=linux is refused on Windows, where it would skip the Windows gates; only --plan reads that plan here.');
+  process.exit(78);
+}
 /* What this platform runs (tools/release-linux.mjs); every step bound to a platform is asked of it by its id. */
 const PLAN = releasePlan(PLATFORM, { pkg: flag('--package') });
 const on = id => PLAN.includes(id);

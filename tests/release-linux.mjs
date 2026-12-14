@@ -26,7 +26,7 @@ import { releasePlan, planLines, linuxArtifacts, linuxArtifactProblems } from ".
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const LT = require(path.join(ROOT, "tools", "linux-test.cjs"));
-const EXPECTED = 29;
+const EXPECTED = 31;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -73,6 +73,24 @@ try {
     "2b --plan --package under linux prints the linux plan and exits 0");
   check(lg.status === 0 && !planned("linux-package")(lg.out) && planned("harness")(lg.out), "2c --plan under linux without --package names no package");
   check([wp, lp, lg].every(p => fs.readdirSync(p.tmp).length === 0), "2d a plan makes no scratch home and writes nothing to the temp folder");
+  /* A REAL RUN REFUSES THE LINUX OVERRIDE ON WINDOWS: it would stand the Windows gates down and report a pass. The child is made to
+     see win32 by a preload, so this runs the same on any host; --plan, which only reads the plan, still takes the override. */
+  const asWin = path.join(LAB, "as-win32.cjs");
+  fs.writeFileSync(asWin, 'Object.defineProperty(process, "platform", { value: "win32" });\n');
+  const asWinRun = extra => {
+    const tmp = fs.mkdtempSync(path.join(LAB, "tmp-"));
+    const runs = path.join(LAB, "runs-" + path.basename(tmp));
+    const r = spawnSync(process.execPath, ["--require", asWin, path.join(ROOT, "tools", "release.mjs")].concat(extra), {
+      cwd: ROOT, encoding: "utf8", timeout: 60000, env: { ...process.env, ETIUDA_RELEASE_PLATFORM: "linux", ETIUDA_RUNS: runs, TMPDIR: tmp, TEMP: tmp, TMP: tmp } });
+    return { status: r.status, out: String(r.stdout), err: String(r.stderr), tmp, runs };
+  };
+  const refused = asWinRun([]), refusedPkg = asWinRun(["--package"]);
+  check([refused, refusedPkg].every(p => p.status === 78 && p.err.trim().split(/\r?\n/).length === 1 && /ETIUDA_RELEASE_PLATFORM/.test(p.err) && /linux/.test(p.err))
+    && [refused, refusedPkg].every(p => fs.readdirSync(p.tmp).length === 0 && !fs.existsSync(p.runs) && p.out === ""),
+    "2h a real run with the linux override on win32 exits 78 with one line saying why, and makes nothing: " + J([refused.status, refused.err.trim()]));
+  const planWin = asWinRun(["--plan"]);
+  check(planWin.status === 0 && J(idsOf(planWin.out)) === J(releasePlan("linux", { pkg: false })),
+    "2i --plan still takes the linux override on win32 and prints the Linux plan");
   const text = fs.readFileSync(path.join(ROOT, "tools", "release.mjs"), "utf8");
   check(/releasePlan\(PLATFORM,/.test(text) && /PLATFORM = process\.env\.ETIUDA_RELEASE_PLATFORM \|\| process\.platform/.test(text), "2e release.mjs asks for the plan of the platform it runs on, or the one the tests name");
   check(["linux-package", "windows-package", "shell", "acceptance", "window-wall", "scratch-home"].every(id => text.indexOf("on('" + id + "')") > -1),

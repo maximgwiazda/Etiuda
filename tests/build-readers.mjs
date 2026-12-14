@@ -71,12 +71,17 @@ function runRelease(dir, homeRoot, platform) {
   fs.writeFileSync(path.join(hooks, 'pre-commit'), '#!/bin/sh\nexit 0\n', 'utf8');
   try { fs.chmodSync(path.join(hooks, 'pre-commit'), 0o755); } catch {}
   const env = releaseEnv(homeRoot);
-  if (platform) env.ETIUDA_RELEASE_PLATFORM = platform;
+  /* A Linux run is a process that reads linux (a preload), not the override, which a real run refuses on Windows. */
+  const asLinux = platform === 'linux' ? path.join(homeRoot, 'as-linux.cjs') : '';
+  if (asLinux) {
+    delete env.ETIUDA_RELEASE_PLATFORM;
+    fs.writeFileSync(asLinux, 'Object.defineProperty(process, "platform", { value: "linux" });\n', 'utf8');
+  }
   const n = Number(env.GIT_CONFIG_COUNT) || 0;
   env.GIT_CONFIG_COUNT = String(n + 1);
   env['GIT_CONFIG_KEY_' + n] = 'core.hooksPath';
   env['GIT_CONFIG_VALUE_' + n] = hooks.split(path.sep).join('/');
-  const r = spawnSync(process.execPath, ['tools/release.mjs', '--up-to', 'page'], {
+  const r = spawnSync(process.execPath, (asLinux ? ['--require', asLinux] : []).concat(['tools/release.mjs', '--up-to', 'page']), {
     cwd: dir, env, encoding: 'utf8', windowsHide: true,
     maxBuffer: 64 * 1024 * 1024, timeout: 600000,
   });
@@ -234,11 +239,12 @@ function d1Cases(parentDir, homes) {
     'exit ' + current.status + ' ' + oneLine(current.out));
 
   /* The same run asked for the Linux plan (tools/release-linux.mjs): the gates up to the page are the ones Windows runs, no scratch home is made, and the stood-down steps are said. */
-  const homesBefore = fs.readdirSync(homes).length;
+  const scratchHomes = () => fs.readdirSync(homes).filter(d => /^etiuda-release-home-/.test(d)).length;
+  const homesBefore = scratchHomes();
   const onLinux = runRelease(d1, homes, 'linux');
   check('on Linux the same run reaches the page with no scratch home, and says what it stands down',
     onLinux.status === 0 && onLinux.out.includes(DRY) && onLinux.out.includes('No scratch home on Linux') && /stood down on Linux/.test(onLinux.out)
-    && !onLinux.out.includes('The scratch home, which every gate inherits') && fs.readdirSync(homes).length === homesBefore,
+    && !onLinux.out.includes('The scratch home, which every gate inherits') && scratchHomes() === homesBefore,
     'exit ' + onLinux.status + ' ' + oneLine(onLinux.out));
 
   const committedHtml = gitOk(d1, ['show', 'HEAD:engine/etiuda.html']);
