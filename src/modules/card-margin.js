@@ -4,7 +4,9 @@ import { CONTENT_LANGS } from "./content-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { langFieldId, langEndonym } from "./lang-tabs.js";
 import { E_SPRING, M_MS, mgReduceMotion, dismissNode } from "./motion.js";
-import { t } from "./ui-lang.js";
+import { t, uiLang } from "./ui-lang.js";
+import { plBindHtml } from "./pl-bind.js";
+import { wireTokenBubble } from "./token-bubble.js";
 import { esc } from "./esc.js";
 import { sayLive } from "./tabs.js";
 import { modalCard } from "./dom.js";
@@ -127,6 +129,7 @@ function marginWhat(name,known){
     case "ACTION": return t("what was done, for internal comments");
     case "SCENARIO_NOMINATIVE": return t("the chosen scenario in the nominative");
     case "DAYPART": return t("words chosen by the time of day");
+    case "GENDER": return t("words chosen by the customer's gender");
   }
   return "";
 }
@@ -164,8 +167,9 @@ function marginBubbleHtml(f,at,all,known){
     line=esc(marginLine(f));
   }
   acts+='<button type="button" class="btn" data-act="leave">'+esc(t("Leave it as it is"))+'</button>';
-  return '<h3>'+head+'</h3><p>'+line+'</p><div class="tour-actions">'+acts
+  const html='<h3>'+head+'</h3><p>'+line+'</p><div class="tour-actions">'+acts
     +'<span class="e-margin-at">'+esc(t("{AT} of {ALL} · F8: next").replace("{AT}",at).replace("{ALL}",all))+'</span></div>';
+  return uiLang()==="pl" ? plBindHtml(html) : html;
 }
 function marginSay(words){ sayLive(words); }
 // The same finding across edits: a language by its tab, a field by its words and which of them it is.
@@ -186,7 +190,9 @@ function wireCardMargin(base){
   const known=marginKnown(catalogVariables());
   const sil={fields:{}, langs:{}};
   let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false, away=false;
-  let moveAt=null, moveRaf=0;
+  /* THE TOKEN'S BUBBLE GOES FIRST: while it stands, a finding the pause would show waits, and one already shown is hidden;
+     both come back when it closes. A key always closes it first, so F8 is never held. */
+  let tokUp=false, held=null;
   const active=()=>boxes.find(b=>b.ta.closest && b.ta.closest(".lang-pane.on"))||null;
   const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil,
     others:b.base==null ? [] : boxes.filter(o=>o!==b).map(o=>({l:o.l, text:o.ta.value, base:o.base}))});
@@ -236,6 +242,7 @@ function wireCardMargin(base){
     unmarkTabs();
   };
   const show=(b,fl,i,viaKey)=>{
+    if(tokUp && !viaKey){ held=()=>pause(b); return; } /* plant:margin-waits-token */
     const f=fl[i], was=bub&&!folded&&bub.style.visibility!=="hidden" ? bub.getBoundingClientRect() : null;
     if(!bub){
       bub=document.createElement("div");
@@ -308,27 +315,6 @@ function wireCardMargin(base){
     const b=boxes.find(x=>x.ta===e.target);
     if(b) b.mir.scrollTop=b.ta.scrollTop;
     place();
-  };
-  // A chip names its field in the box's own tooltip, since the mirror over the box takes no pointer.
-  const onMove=e=>{
-    moveAt=e;
-    if(moveRaf) return;
-    moveRaf=requestAnimationFrame(()=>{
-      moveRaf=0;
-      const ev=moveAt, b=ev&&boxes.find(x=>x.ta===ev.target);
-      if(!b) return;
-      let tip="";
-      b.mir.querySelectorAll(".me-chip").forEach(c=>{
-        if(tip) return;
-        Array.prototype.some.call(c.getClientRects(),r=>{
-          if(ev.clientX<r.left || ev.clientX>r.right || ev.clientY<r.top || ev.clientY>r.bottom) return false;
-          const raw=c.textContent, m=MARGIN_NAME.exec(raw.slice(1,-1)), what=m?marginWhat(m[1],known):"";
-          tip=what ? raw+": "+what : raw;
-          return true;
-        });
-      });
-      if(tip) b.ta.title=tip; else b.ta.removeAttribute("title");
-    });
   };
   const onKey=e=>{
     if(e.key!=="F8" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
@@ -411,13 +397,12 @@ function wireCardMargin(base){
     dead=true;
     if(MG && MG.down===down) MG=null;
     clearTimeout(pauseT);
-    if(moveRaf) cancelAnimationFrame(moveRaf);
+    tok.down();
     if(bub){ const b=bub; bub=null; b.remove(); }
     unmarkTabs();
     boxes.forEach(b=>{
       b.ta.removeEventListener("input",onInput);
       b.ta.removeEventListener("scroll",onScroll);
-      b.ta.removeEventListener("mousemove",onMove);
       b.ta.removeEventListener("click",onCaret);
       b.ta.removeEventListener("keyup",onCaretKey);
       b.ta.removeEventListener("focus",onFocus);
@@ -433,7 +418,6 @@ function wireCardMargin(base){
   boxes.forEach(b=>{
     b.ta.addEventListener("input",onInput);
     b.ta.addEventListener("scroll",onScroll);
-    b.ta.addEventListener("mousemove",onMove);
     b.ta.addEventListener("click",onCaret);
     b.ta.addEventListener("keyup",onCaretKey);
     b.ta.addEventListener("focus",onFocus);
@@ -441,6 +425,12 @@ function wireCardMargin(base){
     if(b.ta.offsetWidth) metrics(b);
     paint(b);
   });
+  /* A chip names its field in the token's bubble; the mirror over the box takes no pointer, so the box hears it. */
+  const tok=wireTokenBubble({boxes:boxes, own:n=>known.own.has(n), what:n=>marginWhat(n,known),
+    tokens:text=>marginTokens(text,known).filter(x=>x.known),
+    keepsFocus:()=>!!bub && bub.contains(document.activeElement),
+    onOpen:()=>{ tokUp=true; if(bub) bub.classList.add("e-held"); }, /* plant:margin-held-token */
+    onClose:()=>{ tokUp=false; if(bub) bub.classList.remove("e-held"); const h=held; held=null; if(h && !dead) h(); }});
   document.addEventListener("keydown",onKey);
   document.addEventListener("pointerdown",onAway,true);
   addEventListener("blur",onAway);
