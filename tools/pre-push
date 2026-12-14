@@ -15,11 +15,20 @@ if [ "${ETIUDA_PUSH:-}" != "$today" ]; then
   exit 1
 fi
 # The content scan runs here too, so it binds a push however it is spelt and from whatever directory it is started.
-# prepush-scan.py is kept out of the tree (it names what it looks for); where it is present, a failed scan refuses the push.
-top="$(git rev-parse --show-toplevel 2>/dev/null)"
-if [ -n "$top" ] && [ -f "$top/prepush-scan.py" ]; then
-  if ! (cd "$top" && python prepush-scan.py >&2); then
-    echo "etiuda: push refused by the content scan. Run 'python prepush-scan.py' in the tree for detail." >&2
-    exit 1
-  fi
+# prepush-scan.py is kept out of the tree (it names what it looks for), in the main checkout: a linked worktree finds it
+# through the shared git directory. Where it is present, each ref pushed is scanned over its own range (what the remote has
+# up to the sha pushed, or origin/main up to it for a new branch), and a failed scan refuses the push.
+common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+scan=""
+[ -n "$common" ] && [ -f "$(dirname "$common")/prepush-scan.py" ] && scan="$(dirname "$common")/prepush-scan.py"
+if [ -n "$scan" ]; then
+  zero="0000000000000000000000000000000000000000"
+  while read -r lref lsha rref rsha; do
+    [ -n "$lsha" ] && [ "$lsha" != "$zero" ] || continue
+    base="$rsha"; { [ -z "$base" ] || [ "$base" = "$zero" ]; } && base="origin/main"
+    if ! PREPUSH_BASE="$base" PREPUSH_HEAD="$lsha" python "$scan" >&2; then
+      echo "etiuda: push refused by the content scan ($lref). Run 'python prepush-scan.py' in the main checkout for detail." >&2
+      exit 1
+    fi
+  done
 fi
