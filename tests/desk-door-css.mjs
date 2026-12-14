@@ -307,7 +307,7 @@ try {
       ["dcp6", "dc5", ".door-off{display:flex;gap:10px;", ".door-off{display:block;gap:10px;"],
       ["dcp7", "dc6", ".door-on-row{display:flex;gap:8px;flex-wrap:nowrap;margin-top:14px}", ".door-on-row{display:block;margin-top:14px}"],
       ["dcp9", "dc8", "const lone = d.acts && d.acts.length === 1", "const lone = false && d.acts.length === 1"],
-      ["dcp8", "dc2", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:#fff;", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--accent);"],
+      ["dcp8", "dc2", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--bub-main,#fff);", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--accent);"],
     ];
     const html = fs.readFileSync(E.ENGINE_PATH, "utf8");
     for (const [id, which, from, to] of ANCH) {
