@@ -3907,6 +3907,7 @@ async function main() {
       Date: { now: () => w.R.clock.now + (o.skew ? o.skew.ms : 0) }, harnessLaunch: () => false, signinLabHeld: () => false, signinFlush: () => {},
       signinState: () => st, signinOutAgain: async () => {}, storeEndAgain: () => Promise.resolve(false),
       signinOffered: () => [{ id: "microsoft" }], branchIdentity: () => ({ id: d.keyId, key: d.pub }),
+      signinIdentity: () => ({ id: d.keyId, key: d.pub }),
       signinRenewHeld: async (io, p, key, held) => {
         const a = await o.service(++st.renewCalls);
         return { said: a.said, held: a.cert ? Object.assign({}, held, { cert: a.cert }) : a.said === "no-role" ? Object.assign({}, held, { cert: null, said: "no-role" })
