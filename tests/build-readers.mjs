@@ -15,7 +15,7 @@ import { checkoutKnown, restoreAblation, dirty } from '../tools/ablate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLANTS = process.env.ETIUDA_PLANTS !== 'off';
-const BASE_EXPECTED = 28;
+const BASE_EXPECTED = 29;
 const EXPECTED = BASE_EXPECTED + (PLANTS ? 1 : 0);
 const OUTPUT_RELS = ['engine/etiuda.html', 'engine/etiuda.csp.json', 'engine/bubble.css'];
 const OVERLAY = ['tools/release.mjs', 'tools/ablate.mjs'];
@@ -59,7 +59,7 @@ function releaseEnv(homeRoot) {
   delete env.ETIUDA_PRETEND_TODAY;
   return env;
 }
-function runRelease(dir, homeRoot) {
+function runRelease(dir, homeRoot, platform) {
   note('release --up-to page in ' + path.basename(dir));
   /* THE SCAN IS NOT WHAT THIS LEG READS: release's step [3] runs the pre-commit name and quote scan over
      the whole tracked tree, which took 705 s on fold 121 and 709 s on main 638fdcdd under load, and its time grows with the tree's lines.
@@ -71,6 +71,7 @@ function runRelease(dir, homeRoot) {
   fs.writeFileSync(path.join(hooks, 'pre-commit'), '#!/bin/sh\nexit 0\n', 'utf8');
   try { fs.chmodSync(path.join(hooks, 'pre-commit'), 0o755); } catch {}
   const env = releaseEnv(homeRoot);
+  if (platform) env.ETIUDA_RELEASE_PLATFORM = platform;
   const n = Number(env.GIT_CONFIG_COUNT) || 0;
   env.GIT_CONFIG_COUNT = String(n + 1);
   env['GIT_CONFIG_KEY_' + n] = 'core.hooksPath';
@@ -231,6 +232,14 @@ function d1Cases(parentDir, homes) {
   check('a committed page that is current passes gate 4',
     current.status === 0 && current.out.includes(DRY) && !current.out.includes('build and commit first'),
     'exit ' + current.status + ' ' + oneLine(current.out));
+
+  /* The same run asked for the Linux plan (tools/release-linux.mjs): the gates up to the page are the ones Windows runs, no scratch home is made, and the stood-down steps are said. */
+  const homesBefore = fs.readdirSync(homes).length;
+  const onLinux = runRelease(d1, homes, 'linux');
+  check('on Linux the same run reaches the page with no scratch home, and says what it stands down',
+    onLinux.status === 0 && onLinux.out.includes(DRY) && onLinux.out.includes('No scratch home on Linux') && /stood down on Linux/.test(onLinux.out)
+    && !onLinux.out.includes('The scratch home, which every gate inherits') && fs.readdirSync(homes).length === homesBefore,
+    'exit ' + onLinux.status + ' ' + oneLine(onLinux.out));
 
   const committedHtml = gitOk(d1, ['show', 'HEAD:engine/etiuda.html']);
   writeLf(path.join(d1, 'src', 'modules', 'env.js'), 'export const E_VERSION = "2.0.0-dev";\nexport const MARK = 2;\n');
