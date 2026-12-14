@@ -675,7 +675,27 @@ async function run() {
       && /trayHostShown\(\) \? \{\} : \{ trayShown: false \}/.test(mainText) && preloadSrc.includes("host.trayShown === false ? { trayShown: false } : {}")
       && settingsSrc.includes('lsGet("eQuitOnClose")==="1" || host.trayShown===false'),
       "th5 the host is asked at start and again when the tray is made, and a Linux with none shows Quit in Settings through the preload");
-    if (PLANTS_OFF) console.log("  NOT RUN th6 to th8, the tray host's plant proofs (ETIUDA_PLANTS=off)");
+    /* A start with --hidden (the login item's) shows no window only where the tray shows; with no host it opens visible. */
+    const hiddenOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const hid = new Function("process", "trayHostAnswers", ["let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "launchHidden"), "return launchHidden;"].join("\n"))(
+          { platform, argv: ["etiuda", "--hidden"] }, () => { asked++; return answer; });
+        return { hidden: hid(), asked };
+      } catch (err) { return { hidden: "threw: " + err.message, asked }; }
+    };
+    const hid0 = hiddenOf(mainText, "linux", false), hid1 = hiddenOf(mainText, "linux", true), hidW = hiddenOf(mainText, "win32", false);
+    check(hid0.hidden === false, "th9 on Linux with no tray host a start with --hidden opens its window: " + say(hid0));
+    check(hid1.hidden === true, "th10 on Linux with a tray host a start with --hidden stays hidden: " + say(hid1));
+    check(hidW.hidden === true && hidW.asked === 0, "th11 CONTROL: on Windows a start with --hidden stays hidden and the bus is asked nothing: " + say(hidW));
+    check(/function trayHostAnswers\(\) \{\s*return \/\^\\s\*boolean true\\s\*\$\/\.test\(busAsk\(/.test(fnOf(mainText, "trayHostAnswers")),
+      "th12 the shell's answer is the session bus's, the fourth ruled question (tests/shell-office.mjs 14i)");
+    if (!PLANTS_OFF) {
+      const cutH = mainText.split("\n").filter((l) => l.indexOf("plant:hidden-tray") < 0).join("\n"), p4 = hiddenOf(cutH, "linux", false);
+      check(mainText.includes("plant:hidden-tray") && p4.hidden === true, "th13 control: cutting plant:hidden-tray starts hidden into a tray Linux does not show: " + say(p4));
+    }
+    if (PLANTS_OFF) console.log("  NOT RUN th6 to th8 and th13, the tray host's plant proofs (ETIUDA_PLANTS=off)");
     else {
       const cutOf = (tag) => mainText.split("\n").filter((l) => l.indexOf("plant:" + tag) < 0).join("\n");
       const p1 = closeOf(cutOf("tray-host-quit"), "linux", false), p2 = closeOf(cutOf("tray-shown-host"), "linux", true), p3 = closeOf(cutOf("tray-shown-platform"), "win32", false);
