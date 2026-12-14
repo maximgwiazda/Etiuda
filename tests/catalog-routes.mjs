@@ -30,6 +30,23 @@ const CHOST = createRequire(import.meta.url)("./catalog-host.js");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MOD = n => pathToFileURL(resolve(join(HERE, "..", "src", "modules", n))).href;
+/* A PLANT IN A SCRATCH COPY OF ONE MODULE: its tagged line replaced, its imports pointed back at src/modules, so it shares the
+   state a check has set there, and `fn` is given it. A string where the tag is not on exactly one line. */
+const PLANTS_ON = process.env.ETIUDA_PLANTS !== "off";
+const withPlanted = async (file, tag, line, fn) => {
+  const fs = await import("node:fs"), os = await import("node:os");
+  const dir0 = resolve(join(HERE, "..", "src", "modules"));
+  const lines = fs.readFileSync(join(dir0, file), "utf8").split("\n");
+  const hits = lines.map((l, i) => (l.indexOf("/* plant:" + tag + " */") >= 0 ? i : -1)).filter(i => i >= 0);
+  if (hits.length !== 1) return "plant:" + tag + " is on " + hits.length + " lines of " + file + ", not one";
+  lines[hits[0]] = line;
+  const dir = fs.mkdtempSync(join(os.tmpdir(), "etiuda-routes-plant-" + tag + "-"));
+  try {
+    fs.writeFileSync(join(dir, "package.json"), '{"type":"module"}');
+    fs.writeFileSync(join(dir, file), lines.join("\n").replace(/from "\.\//g, 'from "' + pathToFileURL(dir0).href + "/"), "utf8");
+    return await fn(await import(pathToFileURL(join(dir, file)).href));
+  } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
+};
 const CATALOG_JS = MOD("catalog.js");
 const NL = String.fromCharCode(10);
 
@@ -277,10 +294,10 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     apply: () => fake(), set: () => true, has: () => true });
   let written = null;
   globalThis.window = { innerWidth: 1280, innerHeight: 800 };
-  const exportScoped = async () => {
+  const exportScoped = async (from) => {
     CHOST.installCatalogHost({ saveAs: "out.ec" });
     try {
-      await CF.exportCatalog();
+      await (from || CF).exportCatalog();
       const saved = globalThis.window.__catalogHost.saved;
       if (saved.length) written = saved[saved.length - 1];
     } finally { CHOST.removeCatalogHost(); }
@@ -301,7 +318,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const V2R = await import(MOD("catalog-v2.js"));
 
   /* A file loaded as the desk loads one, kept as the desk keeps it, applied, and exported. */
-  async function exportOf(doc, removed) {
+  async function exportOf(doc, removed, from) {
     const cat = CT.parseCatalogFile(JSON.stringify(doc));
     ST.lsSet(CT.E_CATALOG_STORE, JSON.stringify(cat), true);
     CT.eApplyCatalog(cat);
@@ -310,7 +327,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     if (removed) PK.pack.removed = removed.slice();
     AP.setCards(cat.cards.slice());
     written = null;
-    await exportScoped();
+    await exportScoped(from);
     return written === null ? null : JSON.parse(written);
   }
   const doc = () => ({
@@ -362,6 +379,14 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("24b an export keeps the catalog's comment language, and the file reads back with it",
     !!sentC && sentC.commentLang === "pl" && !!backC && backC.commentLang === "pl",
     sentC ? "written " + JSON.stringify(sentC.commentLang) + ", read back " + JSON.stringify(backC && backC.commentLang) : "nothing");
+  if (!PLANTS_ON) console.log("  SKIP 24bp lifting plant:export-comment-lang turns 24b red (ETIUDA_PLANTS=off)");
+  else {
+    const r = await withPlanted("catalog-file.js", "export-comment-lang", "  /* lifted */", async M => {
+      const s = await exportOf(commented(), null, M);
+      return !!s && s.commentLang === "pl";
+    });
+    check("24bp lifting plant:export-comment-lang in a scratch copy exports no comment language, so 24b goes red", r === false, String(r));
+  }
   /* A scenario made at this desk with a name and no instrumental, saved with the agent's own work: its instrumental is its own name in that
      language, never its desk-made id. */
   {
@@ -379,6 +404,22 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     finally { if (wasPack == null) ST.lsDel(ST.E_NS + "Pack"); else ST.lsSet(ST.E_NS + "Pack", wasPack); }
     check("24c a scenario made here with a name and no instrumental leaves in the agent's own work with its name as the instrumental, never its id",
       !!tag && (tag.clause || {}).en === "a named scenario", why || JSON.stringify({ clause: tag.clause, topic: tag.topic }));
+    if (!PLANTS_ON) console.log("  SKIP 24cp lifting plant:own-clause-named turns 24c red (ETIUDA_PLANTS=off)");
+    else {
+      ST.lsSet(ST.E_NS + "Pack", JSON.stringify({ v: 1, overrides: {},
+        custom: [{ id: "u:own-1", c: "gen", t: "Own", en: "Thanks for {SCENARIO_INSTRUMENTAL}.", intents: ["ui:7"] }],
+        intentCustom: [{ id: "ui:7", en: "", topic: "a named scenario" }] }));
+      let r;
+      try {
+        r = await withPlanted("catalog-file.js", "own-clause-named", "            const named=()=>\"\";", M => {
+          const own = M.ownWorkFiles().find(f => /^loose-own/.test(f.name));
+          const t = own ? (JSON.parse(own.text).tags || []).find(x => x && x.kind === "request") : null;
+          return t ? (t.clause || {}).en : "no request";
+        });
+      } finally { if (wasPack == null) ST.lsDel(ST.E_NS + "Pack"); else ST.lsSet(ST.E_NS + "Pack", wasPack); }
+      check("24cp lifting plant:own-clause-named in a scratch copy leaves the desk-made id as the instrumental, so 24c goes red",
+        r !== "a named scenario" && !/^plant:/.test(String(r)), String(r));
+    }
   }
   const datedDoc = () => {
     const d = doc();

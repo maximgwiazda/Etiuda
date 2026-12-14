@@ -363,7 +363,7 @@ function catalogCanary(){
 }
 /* Every declared language's body: a card written only in a third language names its tokens there. */
 function cardFillKey(m){
-  const raw=m ? cardFieldKeys("body").map(k=>String(m[k]||"")).join("") : "";
+  const raw=m ? cardFieldKeys("body").map(k=>String(m[k]||"")).join("") : ""; /* plant:rl-every-lang */
   if(!CARD_TOKEN_RE.test(raw)) return "";
   try{ return fill(TOKEN_CANARY+catalogCanary(),m); }catch(e){ return "?"+ePackEpoch; }
 }

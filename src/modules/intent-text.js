@@ -79,7 +79,7 @@ function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
    drop it and the reply editor call it empty. */
 function intentNavName(i){
   return String(intentFieldAny(i,"topic",uiLang())||"").trim() || intentClauseUi(i)
-    || String(intentFieldAny(i,"clause",uiLang())||"").trim();
+    || String(intentFieldAny(i,"clause",uiLang())||"").trim(); /* plant:nav-name-any */
 }
 /* WHAT A PICK SAYS, in the interface's words: the intents by the names the panel shows them by,
    after a label, so no language has to make a clause agree with a verb it never sees. */

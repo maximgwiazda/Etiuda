@@ -22080,6 +22080,7 @@ What is typed here stays in this browser.`;
   var maintenance_exports = {};
   __export(maintenance_exports, {
     armResetNotice: () => armResetNotice,
+    mtDeskBackup: () => mtDeskBackup,
     mtGridHtml: () => mtGridHtml,
     mtHealthHtml: () => mtHealthHtml,
     mtHealthSpans: () => mtHealthSpans,
@@ -36148,7 +36149,8 @@ What is typed here stays in this browser.`;
             if (!col) return;
             let val = String(ic[col] || "");
             if (f === "clause" && code === primary && !val.trim()) {
-              val = String(ic[intentFieldKey("topic", code)] || "").trim() || codes.map((c) => String(ic[intentFieldKey("clause", c)] || "")).find(Boolean) || ic.en || ic.pl || codes.map((c) => String(ic[intentFieldKey("topic", c)] || "").trim()).find(Boolean) || icId;
+              const named2 = (c) => String(ic[intentFieldKey("topic", c)] || "").trim();
+              val = named2(code) || codes.map((c) => String(ic[intentFieldKey("clause", c)] || "")).find(Boolean) || ic.en || ic.pl || codes.map(named2).find(Boolean) || icId;
             }
             runtime.intents[col].push(val);
           }));
@@ -36456,6 +36458,10 @@ What is typed here stays in this browser.`;
     if (!s || s === "valid") return "-";
     return { none: "unsigned", invalid: "changed since signed", unknown: "key not known here" }[s] || s;
   }
+  function mtDeskBackup(refused) {
+    const r = (refused || []).filter((x) => x && x.restore !== true)[0];
+    return r ? "restored" + (r.restored ? " from " + fileStamp(r.restored) : "") : "not needed";
+  }
   function mtReadings() {
     const S = mtSafe, r = [];
     const sec = (title) => r.push({ sec: title });
@@ -36581,10 +36587,7 @@ What is typed here stays in this browser.`;
       const l = themeTrace().filter((x) => x[1] === "lost").pop();
       return l ? fileStamp(l[4] || l[0]) + ", " + l[2] + (l[3] != null ? " (" + l[3] + ")" : "") : "";
     }));
-    row2("desk backup", S(() => {
-      const r2 = eDeskRefused().filter((x) => x.restore !== true)[0];
-      return r2 ? "restored" + (r2.restored ? " from " + fileStamp(r2.restored) : "") : "not needed";
-    }), eDeskRefused().some((x) => x.restore !== true));
+    row2("desk backup", S(() => mtDeskBackup(eDeskRefused())), mtDeskBackup(eDeskRefused()) !== "not needed");
     row2("statistics", S(() => {
       const days = Object.keys(pack.days || {}).length;
       let n = 0;

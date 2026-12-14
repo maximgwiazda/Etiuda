@@ -38,6 +38,22 @@ import { createRequire } from "node:module";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODDIR = resolve(join(HERE, "..", "src", "modules"));
 const MOD = n => pathToFileURL(join(MODDIR, n)).href;
+/* A PLANT IN A SCRATCH COPY OF ONE MODULE: its tagged line replaced, its imports pointed back at src/modules, so it shares the
+   state a leg has set there, and `fn` is given it. A string, which fails the check, where the tag is not on exactly one line. */
+const PLANTS_ON = process.env.ETIUDA_PLANTS !== "off";
+const withPlanted = async (file, tag, line, fn) => {
+  const fs = await import("node:fs"), os = await import("node:os");
+  const lines = fs.readFileSync(join(MODDIR, file), "utf8").split("\n");
+  const hits = lines.map((l, i) => (l.indexOf("/* plant:" + tag + " */") >= 0 ? i : -1)).filter(i => i >= 0);
+  if (hits.length !== 1) return "plant:" + tag + " is on " + hits.length + " lines of " + file + ", not one";
+  lines[hits[0]] = line;
+  const dir = fs.mkdtempSync(join(os.tmpdir(), "etiuda-mc-plant-" + tag + "-"));
+  try {
+    fs.writeFileSync(join(dir, "package.json"), '{"type":"module"}');
+    fs.writeFileSync(join(dir, file), lines.join("\n").replace(/from "\.\//g, 'from "' + pathToFileURL(MODDIR).href + "/"), "utf8");
+    return await fn(await import(pathToFileURL(join(dir, file)).href));
+  } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
+};
 /* A leg that opens an editor on a stand-in document awaits this before it puts the document back: the editor
    focuses its field again 30 ms later, and a timer that fires into no document throws uncaught and ends the run. */
 const settleTimers = () => new Promise(r => setTimeout(r, 60));
@@ -2350,6 +2366,10 @@ const CARD_B = {
     const k = CF.cardFieldKey("body", "de");
     check("rail-list.js", "a token in a declared third language counts too",
       () => (!k ? "no body key for de" : RL.cardFillKey({ [k]: "Hallo {SCENARIO_NOMINATIVE}." }) === "" ? "took the constant" : true));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP rail-list.js: lifting plant:rl-every-lang turns the third-language leg red (ETIUDA_PLANTS=off)"); }
+    else await check("rail-list.js", "lifting plant:rl-every-lang in a scratch copy reads English and Polish alone, so the third-language leg goes red",
+      () => withPlanted("rail-list.js", "rl-every-lang", "  const raw=String(m&&m.en||\"\")+String(m&&m.pl||\"\");",
+        M => M.cardFillKey({ [k]: "Hallo {SCENARIO_NOMINATIVE}." }) === "" || "the lifted line still counted the token"));
   } finally { CM.setContentLangs(wasLangs); }
 }
 
@@ -2373,6 +2393,9 @@ const CARD_B = {
       () => eq(named("pl"), "an invented clause|an invented clause"));
     check("intent-text.js", "CONTROL: and under an English one, as before",
       () => eq(named("en"), "an invented clause|an invented clause"));
+    if (!PLANTS_ON) { skipped++; console.log("  SKIP intent-text.js: lifting plant:nav-name-any turns the Polish-interface leg red (ETIUDA_PLANTS=off)"); }
+    else await check("intent-text.js", "lifting plant:nav-name-any in a scratch copy leaves the scenario nameless under a Polish interface, so that leg goes red",
+      () => withPlanted("intent-text.js", "nav-name-any", "    || \"\";", M => { ST.lsSet("eUiLang", "pl"); return M.intentNavName(0) === "" || "the lifted line still named it"; }));
   } finally {
     if (had.ui == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had.ui);
     CM.setContentLangs(had.langs);
@@ -2380,6 +2403,20 @@ const CARD_B = {
     CM.SW_STORE.topic.length = 0; had.topic.forEach(v => CM.SW_STORE.topic.push(v));
     CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
   }
+}
+
+/* ------------------------------------------------------------------ maintenance.js, the desk-backup reading.
+   A restore's unreadable mark kept aside left the desk as it was, so the reading says no backup was needed; a desk file kept aside
+   with the desk opened from a backup says restored. */
+{
+  const MT = await import(MOD("maintenance.js"));
+  const MARK = [{ kept: "store/restored.unread-aaaaaaaaaaaa.json", restored: "", restore: true }];
+  check("maintenance.js", "the desk-backup reading leaves out a restore's unreadable mark, and says restored for a desk file kept aside",
+    () => eq([MT.mtDeskBackup(MARK), MT.mtDeskBackup(MARK.concat([{ kept: "desk.unread-bbbbbbbbbbbb.json", restored: "" }])), MT.mtDeskBackup([])].join("|"),
+      "not needed|restored|not needed"));
+  if (!PLANTS_ON) { skipped++; console.log("  SKIP maintenance.js: lifting plant:mt-restore-skip turns the desk-backup leg red (ETIUDA_PLANTS=off)"); }
+  else await check("maintenance.js", "lifting plant:mt-restore-skip in a scratch copy reads a restore's mark as a desk restored from a backup, so that leg goes red",
+    () => withPlanted("maintenance.js", "mt-restore-skip", "  const r=(refused||[])[0];", M => M.mtDeskBackup(MARK) !== "not needed" || "the lifted line still left the mark out"));
 }
 
 /* ------------------------------------------------------------------ rail-list.js, the echo.

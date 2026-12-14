@@ -165,7 +165,7 @@ function currentCatalog(opts){
      and this has to give back what arrived. */
   if(origin&&Array.isArray(origin.langs)&&origin.langs.length) out.langs=origin.langs;
   /* The comment language too: without it the next reader takes the first language, and an {ACTION} falling back writes otherwise. */
-  if(origin&&origin.commentLang) out.commentLang=String(origin.commentLang);
+  if(origin&&origin.commentLang) out.commentLang=String(origin.commentLang); /* plant:export-comment-lang */
   if(origin&&origin.greet&&typeof origin.greet==="object") out.greet=origin.greet;
   if(origin&&origin.stop&&typeof origin.stop==="object") out.stop=origin.stop;
   if(origin&&origin.variables&&typeof origin.variables==="object") out.variables=origin.variables;
@@ -1078,9 +1078,9 @@ function buildLayerOwnDoc(ns, p, isLoose, activeCat, baseById, ownId){
           let val=String(ic[col]||"");
           /* An empty instrumental borrows its own nominative first, as a fill would; never the desk-made id while words exist. */
           if(f==="clause" && code===primary && !val.trim()){
-            val=String(ic[intentFieldKey("topic",code)]||"").trim()
-              || codes.map(c=>String(ic[intentFieldKey("clause",c)]||"")).find(Boolean) || ic.en || ic.pl
-              || codes.map(c=>String(ic[intentFieldKey("topic",c)]||"").trim()).find(Boolean) || icId;
+            const named=c=>String(ic[intentFieldKey("topic",c)]||"").trim(); /* plant:own-clause-named */
+            val=named(code) || codes.map(c=>String(ic[intentFieldKey("clause",c)]||"")).find(Boolean) || ic.en || ic.pl
+              || codes.map(named).find(Boolean) || icId;
           }
           runtime.intents[col].push(val);
         }));
