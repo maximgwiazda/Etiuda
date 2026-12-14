@@ -9741,6 +9741,7 @@ What is typed here stays in this browser.`;
     "Alt+1 to Alt+5 show a scenario's replies": "Alt+1 do Alt+5 pokazują odpowiedzi danej sytuacji",
     "Scenarios suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Sytuacje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
     "Opens Quick replies over any program": "Otwiera Szybkie odpowiedzi nad dowolnym programem",
+    "This desktop does not let programs set their own shortcuts, so {KEYS} could not be set. A shortcut can be set in the system Settings, under Keyboard, Custom Shortcuts, with this command:": "Ten pulpit nie pozwala programom ustawiać własnych skrótów, więc nie udało się ustawić {KEYS}. Skrót można ustawić w Ustawieniach systemu, w części Klawiatura, Własne skróty, z tym poleceniem:",
     "Suggests up to five scenarios from text selected in another program. The text is not kept or sent.": "Proponuje do pięciu sytuacji na podstawie tekstu zaznaczonego w innym programie. Tekst nie jest zapisywany ani wysyłany.",
     "Suggests up to five scenarios from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the replies, and not kept here.": "Proponuje do pięciu sytuacji na podstawie tekstu zaznaczonego w innym programie. W tym celu jego pierwsze 1500 znaków trafia do {HOST} razem z najwyżej 12 krótkimi fragmentami odpowiedzi. To stanowisko nie zachowuje kopii.",
     "Another program uses this combination. Choose another.": "Tej kombinacji używa inny program. Należy wybrać inną.",
@@ -18000,7 +18001,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
       st = null;
     }
-    return st && typeof st === "object" ? { accel: String(st.accel || ""), held: !!st.held, taken: !!st.taken } : null;
+    return st && typeof st === "object" ? { accel: String(st.accel || ""), held: !!st.held, taken: !!st.taken, desktop: !!st.desktop } : null;
   }
   function eHotkeyLabel(accel) {
     return String(accel || "").split("+").map((k) => k === "Control" ? "Ctrl" : k).join("+");
@@ -43035,6 +43036,7 @@ What is typed here stays in this browser.`;
   __export(settings_exports, {
     applyPrefs: () => applyPrefs,
     hotkeyFromEvent: () => hotkeyFromEvent,
+    hotkeyNoteSay: () => hotkeyNoteSay,
     openSettings: () => openSettings,
     repaintScreen: () => repaintScreen,
     resetAllSettings: () => resetAllSettings,
@@ -43060,7 +43062,12 @@ What is typed here stays in this browser.`;
     } catch (e) {
       st = null;
     }
-    return { accel: String(st && st.accel || ""), taken: !!(st && st.taken), def: String(st && st.def || "") };
+    return { accel: String(st && st.accel || ""), taken: !!(st && st.taken), desktop: !!(st && st.desktop), def: String(st && st.def || ""), door: String(st && st.door || HOTKEY_DOOR) };
+  }
+  var HOTKEY_DOOR = "etiuda --pick";
+  function hotkeyNoteSay(st) {
+    if (st.desktop) return t("This desktop does not let programs set their own shortcuts, so {KEYS} could not be set. A shortcut can be set in the system Settings, under Keyboard, Custom Shortcuts, with this command:").split("{KEYS}").join(hotkeyLabel(st.accel));
+    return st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program");
   }
   function hotkeyLabel(accel) {
     return accel ? String(accel).split("+").map((k) => k === "Control" ? "Ctrl" : k).join("+") : t("none");
@@ -43079,17 +43086,18 @@ What is typed here stays in this browser.`;
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program")) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(st.door) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
-    const b = box.querySelector("#setHotkey"), note = box.querySelector("#setHotkeyNote");
+    const b = box.querySelector("#setHotkey"), note = box.querySelector("#setHotkeyNote"), door = box.querySelector("#setHotkeyDoor");
     if (!b) return;
-    const st = typeof now === "string" ? { accel: now, taken: false } : hotkeyState();
+    const st = typeof now === "string" ? { accel: now, taken: false, desktop: false } : hotkeyState();
     b.classList.toggle("listening", hkListening);
     b.classList.toggle("sc-empty", !hkListening && !st.accel);
     b.textContent = hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
-    if (note) note.textContent = st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program");
+    if (note) note.textContent = hotkeyNoteSay(st);
+    if (door) door.hidden = !st.desktop;
     hugDottedGround(box);
   }
   function hotkeyListen(box, on, now) {
@@ -43111,7 +43119,7 @@ What is typed here stays in this browser.`;
     }
     Promise.resolve(h.setHotkey(want)).then((r) => {
       if (!(r && r.ok)) {
-        toast(hotkeyWhy(r && r.why, want));
+        if (!(r && r.why === "desktop")) toast(hotkeyWhy(r && r.why, want));
         return void 0;
       }
       if (accel == null) lsDel(E_HOTKEY_KEY);
@@ -43121,8 +43129,11 @@ What is typed here stays in this browser.`;
     }).catch(() => void 0).then((now) => hotkeyListen(box, false, now));
   }
   function wireHotkeyRow(box) {
-    const b = box.querySelector("#setHotkey");
+    const b = box.querySelector("#setHotkey"), c = box.querySelector("#setHotkeyCopy");
     if (!b || !hotkeyHost()) return;
+    if (c) c.onclick = () => signinCopy(hotkeyState().door).then((ok) => {
+      if (ok) signinCopied(c);
+    });
     b.onclick = () => {
       hotkeyListen(box, true);
       toast(t("Press the new combination (Esc to cancel, Backspace for the default, Delete for none)"));
@@ -47880,7 +47891,7 @@ What is typed here stays in this browser.`;
   }
   function hotkeyNotice() {
     const hk = eHotkey();
-    if (!hk || !hk.accel || !hk.taken || document.getElementById("eHotkeyNote")) return;
+    if (!hk || !hk.accel || !hk.taken || hk.desktop || document.getElementById("eHotkeyNote")) return;
     eNotice(
       "eHotkeyNote",
       t("{KEYS} belongs to another program just now.").split("{KEYS}").join(eHotkeyLabel(hk.accel)),

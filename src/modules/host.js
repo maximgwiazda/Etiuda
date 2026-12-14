@@ -463,14 +463,14 @@ function answerStats(req){
 }
 setStatsFlush(()=>sendStats(false));
 
-/* THE PICKER'S HOTKEY AS THE SHELL HOLDS IT NOW, {accel, held, taken}, or null where the host has no picker. Read
+/* THE PICKER'S HOTKEY AS THE SHELL HOLDS IT NOW, {accel, held, taken, desktop}, or null where the host has no picker. Read
    afresh at each ask, since Settings or the desk file may move it. */
 function eHotkey(){
   const h=eHost();
   if(!h || typeof h.hotkeyState!=="function") return null;
   let st=null;
   try{ st=h.hotkeyState(); }catch(e){ st=null; }
-  return st && typeof st==="object" ? {accel:String(st.accel||""), held:!!st.held, taken:!!st.taken} : null;
+  return st && typeof st==="object" ? {accel:String(st.accel||""), held:!!st.held, taken:!!st.taken, desktop:!!st.desktop} : null;
 }
 // A combination in the host's spelling as the desk names keys: Control reads Ctrl.
 function eHotkeyLabel(accel){ return String(accel||"").split("+").map(k=>k==="Control"?"Ctrl":k).join("+"); }

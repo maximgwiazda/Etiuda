@@ -2878,7 +2878,7 @@ try {
     PICK.hotkeyNotice();
     return byIdEls.eHotkeyNote || null;
   };
-  let taken7, held7, none7, acted = "";
+  let taken7, held7, none7, desk7, acted = "";
   try {
     globalThis.addEventListener = () => {};
     globalThis.removeEventListener = () => {};
@@ -2892,6 +2892,7 @@ try {
     const acts = d ? d.children.find(c => c.className === "tour-actions") : null, go = acts ? acts.children[0] : null;
     if (go && go.onclick) { go.onclick(); acted = (d.gone ? "gone" : "standing") + "/" + settingsAt; }
     held7 = notice7({ accel: "Control+Shift+Space", held: true, taken: false });
+    desk7 = notice7({ accel: "Control+Shift+Space", held: false, taken: true, desktop: true });
     globalThis.window.E_HOST = undefined;
     Object.keys(byIdEls).forEach(k => delete byIdEls[k]);
     PICK.hotkeyNotice();
@@ -2901,9 +2902,9 @@ try {
     if (hostWas === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hostWas;
   }
   check(taken7 === "Ctrl+Shift+Space belongs to another program just now. A combination of Etiuda's own, chosen in Settings, opens Quick replies over any window.Choose a combinationDismiss"
-    && acted === "gone/keys" && held7 === null && none7 === null && H7.eHotkeyLabel("Control+Alt+F9") === "Ctrl+Alt+F9",
+    && acted === "gone/keys" && held7 === null && none7 === null && desk7 === null && H7.eHotkeyLabel("Control+Alt+F9") === "Ctrl+Alt+F9",
     "7h a combination another program holds is said when the desk is up, naming it, with a button to Settings' keys that takes the"
-    + " notice down; one held, or no host, says nothing: " + JSON.stringify([taken7, acted, !!held7, !!none7]));
+    + " notice down; one held, one the desktop refused (Settings says that), or no host, says nothing: " + JSON.stringify([taken7, acted, !!held7, !!none7, !!desk7]));
 
   /* THE MENU'S ROW, where the host has a picker: its name and the combination held, and a click that opens it. */
   const HM = await import(MOD("header-menus.js"));

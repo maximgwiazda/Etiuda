@@ -27,8 +27,23 @@ function hotkeyRefusal(accel) {
   if (ctrl && !shift && (key === "Space" || /^F/.test(key))) return "used";
   return "";
 }
+/* WHO REFUSED A COMBINATION the system would not register: "desktop" where the desktop lets no program set its own
+   shortcuts (Linux under Wayland), so a shortcut of the system's own calls `etiuda --pick`; "taken" otherwise, where
+   another program holds it. Pure: the platform and the session type are given. */
+function hotkeyRefusedBy(platform, session) {
+  return platform === "linux" && String(session || "").toLowerCase() === "wayland" ? "desktop" : "taken"; /* plant:hotkey-desktop */
+}
+/* THE COMMAND a shortcut of the system's own calls to open the picker. An AppImage puts nothing on PATH, so where one runs
+   (APPIMAGE names its own file) the command is that path, single-quoted where it holds a space or a character a shell reads,
+   then --pick. Pure: the environment is given. */
+function pickDoorCommand(env) {
+  const image = String(env && env.APPIMAGE || "");
+  if (!image) return "etiuda --pick"; /* plant:pick-door-appimage */
+  return (/^[\w@%+=:,./-]+$/.test(image) ? image : "'" + image.replace(/'/g, "'\\''") + "'") + " --pick";
+}
 let hotkeyHeld = "";                             // the combination registered now, or ""
-let hotkeyTaken = "";                            // the last one Windows refused, or ""
+let hotkeyTaken = "";                            // the last one the system refused, or ""
+let hotkeyBy = "";                               // hotkeyRefusedBy for that refusal, or ""
 /* Registers `accel` in place of what is held; true where it is now held. On a refusal what was held
    before is put back, so a combination another program owns never leaves the desk with none. */
 function holdHotkey(accel) {
@@ -41,11 +56,13 @@ function holdHotkey(accel) {
     if (globalShortcut.register(accel, pickToggle)) {
       hotkeyHeld = accel;
       hotkeyTaken = "";
+      hotkeyBy = "";
       console.log("etiuda: the hotkey " + accel + " is registered");
       return true;
     }
     hotkeyTaken = accel;
-    console.error("etiuda: Windows refused the hotkey " + accel + ", which another program holds");
+    hotkeyBy = hotkeyRefusedBy(process.platform, process.env.XDG_SESSION_TYPE);
+    console.error("etiuda: the system refused the hotkey " + accel + (hotkeyBy === "desktop" ? ", since this desktop sets shortcuts itself" : ", which another program holds"));
     if (was && globalShortcut.register(was, pickToggle)) hotkeyHeld = was;
   } catch (e) { console.error("etiuda: the hotkey could not be registered - " + e.message); }
   return false;
@@ -1539,12 +1556,13 @@ ipcMain.handle("etiuda:search-prepare", (e, rows) => {
   if (!res || res.skipped) return deskAiConfig() ? { ready: true } : { ready: false, skipped: true };
   return res;
 });
-/* Settings' row: which combination the desk asks for, and whether Windows let the desk hold it. */
+/* Settings' row: which combination the desk asks for, whether the system let the desk hold it, and `desktop` where the
+   last refusal was the desktop's and nothing is held, so no combination can be: the row then says to set one in the system. */
 ipcMain.on("etiuda:hotkey-state", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
   const want = hotkeyWanted();
   e.returnValue = { accel: want, held: !!want && want === hotkeyHeld, taken: !!want && want === hotkeyTaken,
-                   def: HOTKEY_DEFAULT };
+                   desktop: !!want && !hotkeyHeld && hotkeyBy === "desktop", def: HOTKEY_DEFAULT, door: pickDoorCommand(process.env) };
 });
 /* A combination tried before the desk stores it: refused by the rule or by Windows, and then the
    one held before stays held; held, and the page stores it, which syncHotkey then finds in place. */
@@ -1554,7 +1572,7 @@ ipcMain.handle("etiuda:hotkey-set", (e, accel) => {
   const why = want ? hotkeyRefusal(want) : "";
   if (why) return { ok: false, why: why };
   try { globalShortcut.setSuspended(false); } catch { /* not suspended */ }
-  return holdHotkey(want) ? { ok: true, why: "" } : { ok: false, why: "taken" };
+  return holdHotkey(want) ? { ok: true, why: "" } : { ok: false, why: hotkeyBy || "taken" };
 });
 /* While Settings listens for a new combination, the one held must not open the picker instead. */
 ipcMain.on("etiuda:hotkey-hold", (e, on) => {
@@ -1564,7 +1582,7 @@ ipcMain.on("etiuda:hotkey-hold", (e, on) => {
 
 return {
   deskAiFetch, deskAiSendConfig, deskReword, EMBED_BUDGET_MS, EMBED_WARM_DELAY_MS, embedSuggest, holdHotkey, HOTKEY_DEFAULT, HOTKEY_KEY,
-  hotkeyRefusal, orgSuggestRows, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
+  hotkeyRefusal, hotkeyRefusedBy, orgSuggestRows, pickDoorCommand, passagesKeyOf, PICK_SCRIPT, PICK_SIZE, PICK_TOUR_MAX, PICK_TRACE_FILE, PICK_TRACE_MAX_BYTES,
   PICK_TRACE_RUN_LINES, pickAsks, pickClipText, pickerDoc, pickerBubblePlan, pickerGrow, pickerPlace, pickFactLine, pickNoteDoc, pickPage, pickTrace,
   readSelectionFact, REWORD_SIZE, REWORD_TALL, rewordArg, rewordDeclare, rewordHost, rewordShown, rewordSwitchWhy, rewordWanted, warmSuggest,
   warmSuggestSoon

@@ -34,7 +34,7 @@ import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinInviteJoinHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncConsent,
-  deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay } from "./signin.js";
+  deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
 /* THE SETTINGS SCREEN, a screen tab. Opening it shows every section on one page, under its name,
@@ -56,7 +56,16 @@ function hotkeyState(){
   const h=hotkeyHost();
   let st=null;
   try{ st=h && h.hotkeyState(); }catch(e){ st=null; }
-  return {accel:String(st&&st.accel||""), taken:!!(st&&st.taken), def:String(st&&st.def||"")};
+  return {accel:String(st&&st.accel||""), taken:!!(st&&st.taken), desktop:!!(st&&st.desktop), def:String(st&&st.def||""), door:String(st&&st.door||HOTKEY_DOOR)};
+}
+/* The command a shortcut of the system's own calls where the desktop lets no program set one, as the shell hands it with the
+   state (an AppImage's own path), else this; a command, never translated. */
+const HOTKEY_DOOR="etiuda --pick";
+/* The row's note: where the desktop refused, how to set the shortcut in the system, over the command (shown with it);
+   where another program holds the combination, to choose another; else what the row does. */
+function hotkeyNoteSay(st){
+  if(st.desktop) return t("This desktop does not let programs set their own shortcuts, so {KEYS} could not be set. A shortcut can be set in the system Settings, under Keyboard, Custom Shortcuts, with this command:").split("{KEYS}").join(hotkeyLabel(st.accel)); /* plant:hotkey-desktop-say */
+  return st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program");
 }
 function hotkeyLabel(accel){ return accel ? String(accel).split("+").map(k=>k==="Control"?"Ctrl":k).join("+") : t("none"); }
 /* The combination a keydown names, in the host's own spelling, or null for a modifier alone or a key
@@ -83,9 +92,9 @@ function hotkeyRowHtml(){
   const st=hotkeyState();
   return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
     +esc(t("Quick replies"))
-    +'<small id="setHotkeyNote">'+esc(st.taken
-      ? t("Another program uses this combination. Choose another.")
-      : t("Opens Quick replies over any program"))+'</small>'
+    +'<small id="setHotkeyNote">'+esc(hotkeyNoteSay(st))+'</small>'
+    +'<div class="sgn-code" id="setHotkeyDoor"'+(st.desktop?'':' hidden')+'><code>'+esc(st.door)+'</code>'
+    +'<button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>'+esc(t("Copy"))+'</span><span>'+esc(t("Copied"))+'</span></button></div>'
     +'</div><div class="sc-binds"><button type="button" class="sc-bind sc-long'+(st.accel?"":" sc-empty")+'" id="setHotkey"'
     +' style="flex-basis:100%" title="'+esc(t("Click, then press the new combination"))+'">'
     +esc(hotkeyLabel(st.accel))+'</button></div></div></div>';
@@ -93,15 +102,14 @@ function hotkeyRowHtml(){
 /* `now` is a combination just held, which the desk may not have finished storing yet. */
 function syncHotkeyRow(box,now){
   if(!box) return;
-  const b=box.querySelector("#setHotkey"), note=box.querySelector("#setHotkeyNote");
+  const b=box.querySelector("#setHotkey"), note=box.querySelector("#setHotkeyNote"), door=box.querySelector("#setHotkeyDoor");
   if(!b) return;
-  const st=typeof now==="string" ? {accel:now, taken:false} : hotkeyState();
+  const st=typeof now==="string" ? {accel:now, taken:false, desktop:false} : hotkeyState();
   b.classList.toggle("listening",hkListening);
   b.classList.toggle("sc-empty",!hkListening && !st.accel);
   b.textContent=hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
-  if(note) note.textContent=st.taken
-    ? t("Another program uses this combination. Choose another.")
-    : t("Opens Quick replies over any program");
+  if(note) note.textContent=hotkeyNoteSay(st);
+  if(door) door.hidden=!st.desktop;
   hugDottedGround(box);
 }
 function hotkeyListen(box,on,now){
@@ -120,15 +128,17 @@ function hotkeyTry(box,accel,said){
     return;
   }
   Promise.resolve(h.setHotkey(want)).then(r=>{
-    if(!(r && r.ok)){ toast(hotkeyWhy(r&&r.why,want)); return undefined; }
+    /* The desktop's refusal is said by the row itself, with the command beside it. */
+    if(!(r && r.ok)){ if(!(r && r.why==="desktop")) toast(hotkeyWhy(r&&r.why,want)); return undefined; }
     if(accel==null) lsDel(E_HOTKEY_KEY); else lsSet(E_HOTKEY_KEY,accel,true);
     toast(said);
     return want;
   }).catch(()=>undefined).then(now=>hotkeyListen(box,false,now));
 }
 function wireHotkeyRow(box){
-  const b=box.querySelector("#setHotkey");
+  const b=box.querySelector("#setHotkey"), c=box.querySelector("#setHotkeyCopy");
   if(!b || !hotkeyHost()) return;
+  if(c) c.onclick=()=>signinCopy(hotkeyState().door).then(ok=>{ if(ok) signinCopied(c); });
   b.onclick=()=>{
     hotkeyListen(box,true);
     toast(t("Press the new combination (Esc to cancel, Backspace for the default, Delete for none)"));
@@ -1490,6 +1500,7 @@ export {
   applyPrefs,
   repaintScreen,
   hotkeyFromEvent,
+  hotkeyNoteSay,
   wireHotkeyRow,
   settingsBodyHtml,
   settingsSections,
