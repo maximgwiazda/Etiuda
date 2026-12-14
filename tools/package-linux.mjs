@@ -117,6 +117,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   /* Google's client secret, read back from the package's resources as present or absent, never its value (tools/signin-secret.cjs). */
   const secret = require('./signin-secret.cjs'), secretSaid = secret.signinSecretSummary(join(DIST, 'linux-unpacked', 'resources'));
   if (secret.given(process.env) && !/present$/.test(secretSaid)) bad.push(secret.SIGNIN_SECRET_VAR + ' was set and the package says ' + secretSaid);
+  /* THE TEST SERVICE BUILD, read back the same way (tools/test-service.cjs): a package carrying it without the variable, or lacking it
+     with the variable, is refused. */
+  const tsb = require('./test-service.cjs'), serviceSaid = tsb.testServiceSummary(join(DIST, 'linux-unpacked', 'resources'));
+  if (!!tsb.given(process.env) !== /present/.test(serviceSaid))
+    bad.push(tsb.TEST_SERVICE_VAR + ' was ' + (tsb.given(process.env) ? 'set' : 'unset') + ' and the package says ' + serviceSaid);
   const deb = fresh.find(n => n.endsWith('.deb'));
   if (deb) {
     const tree = mkdtempSync(join(tmpdir(), 'etiuda-deb-'));
@@ -135,4 +140,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     + ' fuse(s) read back from ' + exe + ' as asked; the .deb carries its AppArmor profile, its .desktop entry, its MIME type'
     + ' and the ' + ask.dictionaries.length + ' pinned dictionary file(s) with their notice');
   console.log('npm run package:linux: ' + secretSaid);
+  console.log('npm run package:linux: ' + serviceSaid);
 }

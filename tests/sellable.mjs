@@ -41,7 +41,7 @@ import { customerVersion, versionProblems, placeholders, licencePages, licencePr
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 59;
+const EXPECTED = 60;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -634,6 +634,14 @@ try {
   const gateAt = relReal.indexOf("gate('the installer, built from this tree"), gateEnd = relReal.indexOf('\n  });', gateAt);
   check(gateAt > 0 && /testServiceProblems\(\{ resources: join\(DIST, 'win-unpacked', 'resources'\) \}\); \/\* plant:release-ts-file \*\/\r?\n\s+if \(testService\.length\) return/.test(relReal.slice(gateAt, gateEnd)),
     '9e the installer\'s gate refuses a built package carrying the file (read in its body, plant:release-ts-file)');
+  /* 9h, the same for the Linux packages' gate, which reads linux-unpacked's resources for the asar's fields as well as the file;
+     the tagged line put in another form, the structural reading goes red. */
+  const linAt = relReal.indexOf("gate('the Linux test packages, built from this tree"), linEnd = relReal.indexOf('\n  });', linAt);
+  const linBody = relReal.slice(linAt, linEnd);
+  const linStands = body => /testServiceProblems\(\{ resources: join\(DIST, 'linux-unpacked', 'resources'\) \}\); \/\* plant:release-ts-linux \*\/\r?\n\s+if \(testService\.length\) return/.test(body);
+  const linLift = linBody.split('\n').map(l => /plant:release-ts-linux/.test(l) ? '    const testService = []; /* plant:release-ts-linux */' : l).join('\n');
+  check(linAt > 0 && linStands(linBody) && linLift !== linBody && !linStands(linLift) && testServiceProblems({ resources: inAsar9 }).length === 1,
+    '9h the Linux packages\' gate refuses a built package whose asar carries the fields (read in its body, plant:release-ts-linux), and what it asks is the asar check 9g holds');
   /* 9f, the release profile: this tree's own package, where one is built, carries no test service file. */
   if (process.env.ETIUDA_PROFILE === 'release' || process.env.ETIUDA_PROFILE === 'nightly') {
     const own = path.join(path.resolve(ROOT, process.env.ETIUDA_DIST || 'dist'), 'win-unpacked', 'resources');
