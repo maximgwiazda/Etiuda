@@ -75,8 +75,11 @@ function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
    declares no topics is unchanged. The clause stays searchable and exact-matchable (see
    intentRows), and the intent box keeps showing it: the list says WHICH intent, the box
    says what a card will substitute. */
+/* A scenario whose only words are another language's instrumental is named by it rather than left nameless: the panel would
+   drop it and the reply editor call it empty. */
 function intentNavName(i){
-  return String(intentFieldAny(i,"topic",uiLang())||"").trim() || intentClauseUi(i) || "";
+  return String(intentFieldAny(i,"topic",uiLang())||"").trim() || intentClauseUi(i)
+    || String(intentFieldAny(i,"clause",uiLang())||"").trim();
 }
 /* WHAT A PICK SAYS, in the interface's words: the intents by the names the panel shows them by,
    after a label, so no language has to make a clause agree with a verb it never sees. */

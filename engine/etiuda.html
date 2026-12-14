@@ -16454,7 +16454,7 @@ What is typed here stays in this browser.`;
     return intentFieldAt(i, "topic", l);
   }
   function intentNavName(i) {
-    return String(intentFieldAny(i, "topic", uiLang()) || "").trim() || intentClauseUi(i) || "";
+    return String(intentFieldAny(i, "topic", uiLang()) || "").trim() || intentClauseUi(i) || String(intentFieldAny(i, "clause", uiLang()) || "").trim();
   }
   function intentPickedLine() {
     const names = intentIdxs.map(intentNavName).filter(Boolean).join(", ");

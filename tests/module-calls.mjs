@@ -2353,6 +2353,35 @@ const CARD_B = {
   } finally { CM.setContentLangs(wasLangs); }
 }
 
+/* ------------------------------------------------------------------ intent-text.js, a scenario's name.
+   "THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE ... then the clause": a scenario whose only words are an English
+   instrumental still has a name under a Polish interface, so the panel lists it and the reply editor does not call it empty. */
+{
+  const IT = await import(MOD("intent-text.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const ST = await import(MOD("storage.js"));
+  const had = { langs: CM.CONTENT_LANGS.slice(), en: CM.SW_STORE.en.slice(), topic: CM.SW_STORE.topic.slice(), ids: CM.SW_IDS.slice(),
+    order: II.intentOrder, ui: ST.lsGet("eUiLang") };
+  try {
+    CM.setContentLangs(["en"]);
+    CM.SW_STORE.en.length = 0; CM.SW_STORE.en.push("an invented clause");
+    CM.SW_STORE.topic.length = 0; CM.SW_STORE.topic.push("");
+    CM.setIntentIds(["q-only"]); II.snapshotBaseIntents(); II.setIntentOrder([0]);
+    const named = ui => { ST.lsSet("eUiLang", ui); return IT.intentNavName(0) + "|" + IT.intentRows(true).map(r => r.t).join(","); };
+    check("intent-text.js", "a scenario with an English instrumental alone is named by it under a Polish interface, and listed",
+      () => eq(named("pl"), "an invented clause|an invented clause"));
+    check("intent-text.js", "CONTROL: and under an English one, as before",
+      () => eq(named("en"), "an invented clause|an invented clause"));
+  } finally {
+    if (had.ui == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had.ui);
+    CM.setContentLangs(had.langs);
+    CM.SW_STORE.en.length = 0; had.en.forEach(v => CM.SW_STORE.en.push(v));
+    CM.SW_STORE.topic.length = 0; had.topic.forEach(v => CM.SW_STORE.topic.push(v));
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+  }
+}
+
 /* ------------------------------------------------------------------ rail-list.js, the echo.
    While a category is selected, every rail draw asks which intents it holds cards for. Asked
    intent by intent, that walked every card once per intent; the draw is to read each card's
