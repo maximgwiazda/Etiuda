@@ -36,15 +36,16 @@ function joinIntents(list,lg){
    sentence is ungrammatical as well as wrong. The box says WHICH scenario; the card shows the
    sentence, with the agreement already made. */
 /* EACH FORM BORROWS ITS SIBLING in the reply's language: the instrumental its nominative, the
-   nominative its instrumental and then the nominative in the comment language. An instrumental
-   never arrives from another language. A comment action falls back to the comment language. */
+   nominative its instrumental. No form arrives from another language, the comment language's
+   included: an English noun in a Polish reply is wrong text. A comment action falls back to the
+   comment language. */
 function scenarioForm(field,read,l,comment){
   if(field==="cmt") return read(field,l) || read(field,comment);
   const words=(f,lg)=>{ const value=read(f,lg); return String(value).trim() ? value : ""; };
   const own=words(field,l);
   if(own) return own;
   if(field==="clause") return words("topic",l); /* plant:fc-instrumental-sibling */
-  return words("clause",l) || words("topic",comment); /* plant:fc-nominative-sibling */
+  return words("clause",l); /* plant:fc-nominative-sibling */
 }
 function intentValueAt(i,field,l){
   const values=intentArr(field,l);
@@ -65,8 +66,7 @@ function pickedScenarioForm(i,field,l,X){
 }
 function intentClause(i,l){ return intentFieldAt(i,"clause",l); }
 function intentClauseUi(i){ return intentClause(i,uiLang()); }
-/** The topic array for a language, falling back to the comment language where that language
- *  is absent - spec 2.1. */
+/** The nominative for a language, or its instrumental there; never another language's. */
 function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
 /* THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE: a noun phrase ("flight change")
    scans in a list where the clause ("changing your flight") does not - the rail and the

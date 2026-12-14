@@ -199,9 +199,10 @@ eq("fc25", [...[nominativeOnly, instrumentalOnly, change].map(i => say(bothForms
 eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl", { intents: [instrumentalOnly, nominativeOnly] }),
   say(bothForms, "en", { intentText: " typed " }), say(bothForms, "pl", { intents: [intent("t:empty", "", "")] }),
   say(bothForms, "pl", { langs: ["pl", "en"], commentLang: "en", intents: [englishOnly] }),
-  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
-  ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|Mail", 2],
-  "language fallback, mixed picks, typed text and the two marked empty forms");
+  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length,
+  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ commentLang: "en", intents: [englishOnly] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
+  ["|", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|", 2, 2],
+  "no form arrives from another language, the comment language's included: a Polish body with English forms alone is two marked holes; mixed picks and typed text");
 const inline = "z {SCENARIO_INSTRUMENTAL:szkołą|szkołami|mailem}";
 eq("fc27", [say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents: [mail, change] }), say(inline, "pl"),
   say("Ze {SCENARIO_INSTRUMENTAL:mailem|mailami|mailem}", "pl", { intents: [change] }), say(inline, "pl", { intentText: change.clause.pl }),
@@ -409,7 +410,7 @@ const PLANTS = [
   ["fc-gender", "fc13", "src/modules/intent-text.js", "    gender:\"m\","],
   ["fc-intents", "fc08", "src/modules/intent-text.js", "    return joinIntents(X.intents.slice(0,1).map(i=>pickedScenarioForm(i,\"clause\",L,X)).filter(Boolean), L);"],
   ["fc-instrumental-sibling", "fc25", "src/modules/intent-text.js", "  if(field===\"clause\") return \"\";"],
-  ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return read(\"clause\",l);"],
+  ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return words(\"clause\",l) || words(\"topic\",comment);"],
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],

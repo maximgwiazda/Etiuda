@@ -16427,7 +16427,7 @@ What is typed here stays in this browser.`;
     const own = words(field, l);
     if (own) return own;
     if (field === "clause") return words("topic", l);
-    return words("clause", l) || words("topic", comment);
+    return words("clause", l);
   }
   function intentValueAt(i, field, l) {
     const values = intentArr(field, l);
