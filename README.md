@@ -32,7 +32,7 @@ It reads a catalog as data and hands it to the window before the first script th
 looking in three places in turn: the catalog folder, which is `Documents/Etiuda` unless
 Settings names another and where any `.ec` file counts, the most recently changed one
 winning; the application's user-data folder; and the project folder. With no catalog present
-Etiuda starts as a clean slate, which is a normal state rather than a fault.
+Etiuda Desk starts as a clean slate, which is a normal state rather than a fault.
 
 What a prototype is honest about: the window wears the standard frame and menu rather than
 the band 2.x is designed around, nothing is packaged or signed, and the engine inside it is
@@ -73,9 +73,9 @@ written out in full for a tool that does not expand variables. The exit code say
 | Code | Meaning | What to do |
 |---|---|---|
 | 0 | Installed, or uninstalled. A Windows older than 7, or a 32-bit Windows, is refused and can also end with 0 | Nothing, on a supported machine |
-| 1618 | Etiuda was still open after being asked to close for about 20 seconds, or open in another person's session, or its folder or one of its files stayed locked, or a folder left beside it could not be removed or moved back, or another Etiuda installer was running | Retry later |
+| 1618 | Etiuda Desk was still open after being asked to close for about 20 seconds, or open in another person's session, or its folder or one of its files stayed locked, or a folder left beside it could not be removed or moved back, or another Etiuda Desk installer was running | Retry later |
 | 740 | An all-users run could not get administrator rights | Run it elevated, or install per account with `/currentuser` |
-| 2 | The folder already holds other files and no earlier Etiuda, an uninstall could not remove its folder, or another failure the installer caught | Look at that machine |
+| 2 | The folder already holds other files and no earlier Etiuda Desk, an uninstall could not remove its folder, or another failure the installer caught | Look at that machine |
 | 20 | The install folder is a drive root | Name a folder inside it |
 | 21 | The folder beside the install for the new files could not be made in about a minute | Look at that machine |
 | 22 | The program or its uninstaller was not among the files written beside the install | Look at that machine |
@@ -87,12 +87,12 @@ written out in full for a tool that does not expand variables. The exit code say
 
 An upgrade writes the new version into a folder beside the installed one, `<folder>.setup-staging`, while the old
 version stays installed, registered and startable. Only once every file the package lists is there, at its size, does it
-close Etiuda and swap the two folders, so a failed upgrade leaves the old version as it was. Anything in the folder that
+close Etiuda Desk and swap the two folders, so a failed upgrade leaves the old version as it was. Anything in the folder that
 the old version's own list (`etiuda-files.ini`) does not name goes straight back into it. The old version waits in
 `<folder>.setup-previous` until the new one has started; an account that cannot write there, as with an all-users install,
 leaves it for the next upgrade or the uninstall. A locked folder or file is tried for about a minute
 before the run ends with 1618. An upgrade in the same folder keeps each person's shortcuts as they left them; one that
-moves Etiuda to another folder makes them again there, and then deletes from the old folder the files the installer
+moves Etiuda Desk to another folder makes them again there, and then deletes from the old folder the files the installer
 wrote, with its `resources` and `locales` folders whole, leaving anything else in it, and anything locked, without
 failing the run. A deployment tool that names a folder inside or above the registered one keeps the old copy there,
 no longer registered, to be removed by hand.
@@ -106,7 +106,7 @@ per-user copy to its own uninstaller, run silently as that account the next time
 Every other account's per-user copy is left the same way, by Windows' Active Setup, which runs once for each account
 at its next sign-in after an all-users install. A per-user copy newer than the all-users one stays, so nobody is moved
 to an older version. Uninstalling the all-users copy removes that step.
-An installer started already elevated, and an uninstaller running with administrator rights, start no copy of Etiuda
+An installer started already elevated, and an uninstaller running with administrator rights, start no copy of Etiuda Desk
 to ask it to close: they close the installing account's own copy as its window's X would, and where it stays open in the
 notification area the run ends with 1618.
 
@@ -138,7 +138,7 @@ install carries it in `resources\policy` beside the program. Every setting is ma
 
 ### A non-persistent desktop
 
-A desk's identity is two key pairs that Etiuda keeps in the person's profile, in `%APPDATA%\etiuda` (the file
+A desk's identity is two key pairs that Etiuda Desk keeps in the person's profile, in `%APPDATA%\etiuda` (the file
 `desk.json` beside its team's mirrors), sealed by Windows' data protection for that person. The desk is the same desk on
 every host, on its team with its catalog and nobody to let it in again, wherever **the profile keeps that folder and the
 person's Windows data protection keys**:

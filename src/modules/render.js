@@ -149,7 +149,7 @@ function render(){
       : (wholeThingEmpty() && teamJoinShown()) ? teamJoinEmptyHtml()
       : (wholeThingEmpty()
         ? '<div class="empty empty-desk">'
-          + '<h2>' + esc(t("Etiuda is ready for its first replies.")) + '</h2>'
+          + '<h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + '</h2>'
           + (teamCanJoin()
             ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p>' /* plant:empty-lede */
               + '<div class="e-joinp" id="emptyJoinPanel">'

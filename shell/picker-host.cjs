@@ -1169,7 +1169,7 @@ function pickerDoc() {
   const HOW_FIELD = '<input class="rw-how" type="text" maxlength="200" autocomplete="off" spellcheck="false" hidden>'; /* plant:pick-how-cap */
   return '<!DOCTYPE html>\n<html lang="en">\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor([PICK_HASH]) + '">\n'
-    + '<title>Etiuda</title>\n<style>\n'
+    + '<title>Etiuda Desk</title>\n<style>\n'
     + ':root{color-scheme:light;--panel:#fff;--panel-raised:#fff;--ink:#0f172a;--dim:#475569;--line:#e4e8ee;--line-strong:#cbd2dc;'
     + '--accent:#0e67d8;--field:#fdfdfd;--field-line:#e0e4ea;--field-edge:#aab3c0;--radius-sm:8px;'
     + '--intent-type:16.5px;--warn:#c2410c;--fav:#c69a2a;--mono:ui-monospace,Consolas,monospace;'
@@ -1316,7 +1316,7 @@ function pickNoteDoc(text, pasted, said) {
   const icon = pasted ? '<path d="M3.5 8.5l3 3 6-7"/>' : '<rect x="4" y="3" width="8" height="11" rx="1.5"/><path d="M6.5 3V2h3v1"/>';
   return '<!DOCTYPE html>\n<html lang="' + (/^[a-z]{2,3}$/.test(String(said && said.lang)) ? said.lang : "en") + '">\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor(["'none'"]) + '">\n'
-    + '<title>Etiuda</title>\n<style>\n'
+    + '<title>Etiuda Desk</title>\n<style>\n'
     + ':root{color-scheme:' + (look.theme === "dark" ? "dark" : "light") + ';--panel-raised:#fff;--ink:#0f172a;--line:#e4e8ee;'
     + '--accent:#0e67d8;--radius-sm:8px;--sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;' + tokens + '}\n'
     + 'html{height:100%;background:transparent}\n'
@@ -1412,7 +1412,7 @@ const embedSuggest = (() => {
     dir: INSTALLED ? path.join(base, "model") : String(process.env.ETIUDA_EMBED_MODEL || ""),
     runtime: INSTALLED ? path.join(base, "runtime") : String(process.env.ETIUDA_EMBED_RUNTIME || ""),
     fork: file => {
-      const c = utilityProcess.fork(file, [], { serviceName: "Etiuda suggestions", stdio: "ignore" });
+      const c = utilityProcess.fork(file, [], { serviceName: "Etiuda Desk suggestions", stdio: "ignore" });
       return { post: m => c.postMessage(m), onMessage: fn => c.on("message", fn), onExit: fn => c.on("exit", fn), kill: () => c.kill() };
     },
     cacheRead: searchCacheRead,

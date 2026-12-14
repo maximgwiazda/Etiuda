@@ -65,7 +65,7 @@ const WORDS = {
   en: { wait: "Waiting for the service at " + HOST + "…", late: "The service at " + HOST + " did not answer in time. " + TAIL.en,
     busy: "The service at " + HOST + " is busy; a later try may go through. " + TAIL.en, none: "No result came back from " + HOST + ". " + TAIL.en,
     refused: "The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them.",
-    paused: "The service at " + HOST + " failed three times in a row, so Etiuda waits before asking it again; nothing was sent. " + TAIL.en,
+    paused: "The service at " + HOST + " failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. " + TAIL.en,
     toolong: "These words are over 4000 characters, more than can be sent, so nothing was sent. " + TAIL.en,
     switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.",
     model: "The organisation's model is no longer set, so nothing was sent. " + TAIL.en,
@@ -76,7 +76,7 @@ const WORDS = {
     busy: "Usługa pod adresem " + HOST + " jest zajęta; późniejsza próba może się udać. " + TAIL.pl,
     none: "Z adresu " + HOST + " nie nadszedł wynik. " + TAIL.pl,
     refused: "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować.",
-    paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
+    paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda Desk odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
     toolong: "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. " + TAIL.pl,
     switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Ta odpowiedź pozostała bez zmian.",
     model: "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. " + TAIL.pl,
@@ -325,7 +325,7 @@ try {
     /* A click on a block washes it green for a moment (pops.js), a fixed overlay left where the block was; the stand-in waits it out,
        so the Approve below is not shot with that wash still fading over the card's old place. */
     const washLeft = await p.evaluate(async () => { const t0 = performance.now(); while (document.querySelector(".e-copy-wash") && performance.now() - t0 < 3000) await new Promise(r => setTimeout(r, 20)); return Math.round(performance.now() - t0); });
-    check(f.on && f.chip === "Paraphrased: Shorter" && f.unsaved === "Not saved." && f.tip === "Shown until Etiuda is next opened, unless you approve it." && f.dashed
+    check(f.on && f.chip === "Paraphrased: Shorter" && f.unsaved === "Not saved." && f.tip === "Shown until Etiuda Desk is next opened, unless you approve it." && f.dashed
       && f.text.indexOf(MARK) > -1 && f.text.indexOf(NAME.split(" ")[0]) > -1 && f.text.indexOf("{NAME_VOCATIVE}") < 0 && f.buttons.join() === "Approve,Revert"
       && f.right !== null && f.right <= 4 && f.below && f.leftHalf && menuGone && clip.length === 1 && clip[0].indexOf(MARK) > -1 && clip[0].indexOf(NAME.split(" ")[0]) > -1,
       "cr4 the reworded card: the chip and \"Not saved.\", its slabs dashed, the words filled, Approve and Revert at its lower right; a click copies what is on screen", { f, clip, menuGone });

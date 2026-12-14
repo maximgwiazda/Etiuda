@@ -1888,14 +1888,14 @@ async function signinFlow(src, mode) {
 const seatPage = page => page.status === 200 && page.body.indexOf("<h1>Signed in</h1>") >= 0;
 /* The folder's landing pages, the copywriter's words [heading, line, tab title], each closing as the sign-in's own pages close. */
 const FOLDER_WORDS = {
-  en: { on: ["Sync is on", "Etiuda can now use its folder in this account. This tab can be closed.", "Sync on"],
+  en: { on: ["Sync is on", "Etiuda Desk can now use its folder in this account. This tab can be closed.", "Sync on"],
     off: ["Sync stays off", "Nothing changed. It can be turned on in Account at any time. This tab can be closed.", "Sync off"],
-    org: ["Your organisation decides on sync", "Its IT department can allow Etiuda's folder. Etiuda works on this computer as before. This tab can be closed.", "Organisation's decision"] },
-  pl: { on: ["Synchronizacja włączona", "Etiuda może już korzystać ze swojego folderu na tym koncie. Tę kartę można zamknąć.", "Synchronizacja włączona"],
+    org: ["Your organisation decides on sync", "Its IT department can allow Etiuda's folder. Etiuda Desk works on this computer as before. This tab can be closed.", "Organisation's decision"] },
+  pl: { on: ["Synchronizacja włączona", "Etiuda Desk może już korzystać ze swojego folderu na tym koncie. Tę kartę można zamknąć.", "Synchronizacja włączona"],
     off: ["Synchronizacja pozostaje wyłączona", "Nic się nie zmieniło. Można ją włączyć w Koncie w dowolnej chwili. Tę kartę można zamknąć.", "Synchronizacja wyłączona"],
-    org: ["O synchronizacji decyduje organizacja", "Folder Etiudy może dopuścić jej dział IT. Na tym komputerze Etiuda działa jak dotąd. Tę kartę można zamknąć.", "Decyzja organizacji"] },
+    org: ["O synchronizacji decyduje organizacja", "Folder Etiudy może dopuścić jej dział IT. Na tym komputerze Etiuda Desk działa jak dotąd. Tę kartę można zamknąć.", "Decyzja organizacji"] },
 };
-const SEAT_EN = ["Signed in", "This computer has its seat. Etiuda carries on by itself; this tab can be closed.", "Signed in"];
+const SEAT_EN = ["Signed in", "This computer has its seat. Etiuda Desk carries on by itself; this tab can be closed.", "Signed in"];
 const unHtml = h => String(h).replace(/&#39;/g, "'").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const wordsAre = (html, w) => { const x = unHtml(html); return x.indexOf("<h1>" + w[0] + "</h1>") >= 0 && x.indexOf(">" + w[1] + "<") >= 0 && x.indexOf("<title>" + w[2] + " · Etiuda</title>") >= 0; };
 const folderPage = (page, k) => page.status === 200 && wordsAre(page.body, FOLDER_WORDS.en[k]);

@@ -1478,7 +1478,7 @@ try {
   mainTest.closeAnswered(wa, "close");
   const a3 = [wa.closes, H(wa)].join("/");
   check(a1 === "held!" && sentA === "etiuda:ask-close" && quietA === 0 && a2 === "held!" && a3 === "1/free",
-    "1012d1 a close is held and the page asked; once it has asked, nothing closes the window but the person's answer: Cancel leaves the next close held again, Close Etiuda closes it, and that close is let go ("
+    "1012d1 a close is held and the page asked; once it has asked, nothing closes the window but the person's answer: Cancel leaves the next close held again, Close Etiuda Desk closes it, and that close is let go ("
     + [a1, sentA, quietA, a2, a3].join(" ") + ")");
   /* 1012d4, before d2's quit, which leaves the shell quitting for the rest of this file: a window
      already let go is let go again with nothing asked; the hold's own wiring, driven on a window that keeps its listeners
@@ -1783,8 +1783,8 @@ try {
     d6Stay = held === true && e1.prevented === true && hidesSameRun && notesSameRun && w.shows === 1
       && meta.x === 3 && meta.trayTold === undefined
       && restartAsked
-      && title === "Etiuda keeps running in the tray"
-      && body === "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda; Settings, under General, can make closing the window quit instead."
+      && title === "Etiuda Desk keeps running in the tray"
+      && body === "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda Desk; Settings, under General, can make closing the window quit instead."
       && Array.isArray(note.opts.actions) && note.opts.actions.length === 0;
     if (!d6Stay) d6StayWhy = JSON.stringify({ held: held, prevented: e1.prevented, hidesSameRun: hidesSameRun, notesSameRun: notesSameRun, shows: w.shows, restartAsked: restartAsked, next: nextWhy, title: title, x: meta.x, told: meta.trayTold });
   } catch (e) { d6StayWhy = String(e && e.message || e).split("\n")[0]; }
@@ -2019,7 +2019,7 @@ try {
       w.isMinimized = () => false;
       const tray = mainTest.ensureTray();
       const labels = (tray && tray.menu && tray.menu.template || []).map(item => item.type === "separator" ? "|" : item.label);
-      const want = ["Open Etiuda", "Quick replies", "Notifications: on", "Settings", "|", "Quit Etiuda"];
+      const want = ["Open Etiuda Desk", "Quick replies", "Notifications: on", "Settings", "|", "Quit Etiuda Desk"];
       const notes = (tray && tray.menu && tray.menu.template || []).find(item => item.label === "Notifications: on");
       if (notes && notes.click) notes.click();
       const labels2 = (tray && tray.menu && tray.menu.template || []).map(item => item.label);
@@ -2117,7 +2117,7 @@ try {
     const linuxHasStartWin = !!linuxGen && linuxGen.groups.some(g => (g.rows || []).some(r => r && r.key === "startwin"));
     const linuxRow = linuxHasStartWin && linuxGen.groups.flatMap(g => g.rows || []).find(r => r && r.key === "startwin");
     settingsLinuxRow = !!linuxRow && linuxRow.title === "Uruchamiaj po zalogowaniu"
-      && linuxRow.hint === "Etiuda otwiera się przy każdym logowaniu na to konto.";
+      && linuxRow.hint === "Etiuda Desk otwiera się przy każdym logowaniu na to konto.";
 
     loginApplied = null;
     REAL_HOST.setLoginItem(true);
@@ -2383,7 +2383,7 @@ try {
     const pl = { menu: labels(), jump: jump() };
     ipcRenderer.sendSync("etiuda:desk-patch-save", JSON.stringify({ eUiLang: "en" }));
     const en = { menu: labels(), jump: jump() };
-    d8LangTraySync = !!liveTray() && pl.menu.indexOf("Otwórz Etiudę") >= 0 && en.menu.indexOf("Open Etiuda") >= 0
+    d8LangTraySync = !!liveTray() && pl.menu.indexOf("Otwórz Etiudę Desk") >= 0 && en.menu.indexOf("Open Etiuda Desk") >= 0
       && pl.jump !== en.jump && pl.jump !== "null";
     if (!d8LangTraySync) d8LangTraySyncWhy = JSON.stringify({ tray: !!liveTray(), before: before.menu.slice(0, 60), pl: pl.menu.slice(0, 60), en: en.menu.slice(0, 60), jumpChanged: pl.jump !== en.jump });
   } catch (e) { d8LangTraySyncWhy = String(e && e.message || e).split("\n")[0]; }

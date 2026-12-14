@@ -12,12 +12,12 @@ where=0
 if [ "${1:-}" = "--where" ]; then where=1; shift; fi
 exe="${1:-/opt/Etiuda/etiuda}"
 if [ ! -x "$exe" ]; then
-  echo "Etiuda was not found at $exe. Name an AppImage as the argument to preview that one." >&2
+  echo "Etiuda Desk was not found at $exe. Name an AppImage as the argument to preview that one." >&2
   exit 1
 fi
 if [ "$where" = 1 ]; then echo "$exe"; exit 0; fi
 if pgrep -x etiuda >/dev/null 2>&1; then
-  echo "Etiuda is open already, and a second start only brings it forward without the preview. Quit it (the tray menu, Quit Etiuda), then run this again." >&2
+  echo "Etiuda Desk is open already, and a second start only brings it forward without the preview. Quit it (the tray menu, Quit Etiuda Desk), then run this again." >&2
   exit 1
 fi
 ETIUDA_SIGNIN_PREVIEW=1 exec "$exe"

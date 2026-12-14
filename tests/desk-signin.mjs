@@ -2815,9 +2815,9 @@ CASES.renewAsk = async (s, swap) => {
 
 /* ---- a desk with no keyring says so plainly at sign-in (ds21): no identity is made, and the retired Account line is gone ---- */
 const KEYRING_EN = ["Signing in needs a keyring, and none is open on this computer.",
-  "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, lets this computer sign in."];
+  "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, lets this computer sign in."];
 const KEYRING_PL = ["Logowanie wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
-  "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu Etiudy ten komputer będzie mógł się zalogować."];
+  "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu Etiudy Desk ten komputer będzie mógł się zalogować."];
 CASES.noKeyring = async (s, swapOrPage) => {
   const swap = Array.isArray(swapOrPage) ? swapOrPage : undefined;
   const pg = swapOrPage && !Array.isArray(swapOrPage) && typeof swapOrPage.signinDoor === "function" ? swapOrPage : P;
@@ -2846,10 +2846,10 @@ CASES.noKeyring = async (s, swapOrPage) => {
 /* ---- Linux with no keyring signs in all the same (ds20c to ds20f): the run's own key, nothing secret kept, and what needs a kept
    secret says it needs a keyring, in the designer's words ---- */
 const LINUX_PLAIN = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "basic_text" };
-const KEYRING_FIX_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available.";
+const KEYRING_FIX_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.";
 const KEYRING_FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
 const UNKEPT_A_EN = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.";
-const UNKEPT_K_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, keeps it.";
+const UNKEPT_K_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.";
 const UNKEPT_A_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.";
 const UNKEPT_K_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.";
 const UNKEPT_EN = UNKEPT_A_EN + " " + UNKEPT_K_EN, UNKEPT_PL = UNKEPT_A_PL + " " + UNKEPT_K_PL;
@@ -3761,7 +3761,7 @@ CASES.testServiceAsar = async (s0, swap) => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
 /* A DESK-ONLY LICENCE: its certificate says so in a signed field. A seated person without a team gets the same words with either certificate. */
-const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda works with its own catalog."];
+const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda Desk works with its own catalog."];
 /* What Account's Team tile said before a seated person without a team was told the desk works alone. */
 const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here.";
 const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda działa na własnym katalogu."];
@@ -4092,23 +4092,23 @@ const fetchLoop = (port, p) => new Promise(res => {
    not taken from the shell's table, so the two are checked against each other: [headline, line, tab]. */
 const LAND_WORDS = {
   en: {
-    seat: ["Signed in", "This computer has its seat. Etiuda carries on by itself; this tab can be closed.", "Signed in"],
-    noseat: ["Signed in, no seat yet", "Etiuda shows why, and what comes next. This tab can be closed.", "No seat yet"],
-    appfail: ["The sign-in could not be finished", "Etiuda shows why. This tab can be closed.", "Not finished"],
+    seat: ["Signed in", "This computer has its seat. Etiuda Desk carries on by itself; this tab can be closed.", "Signed in"],
+    noseat: ["Signed in, no seat yet", "Etiuda Desk shows why, and what comes next. This tab can be closed.", "No seat yet"],
+    appfail: ["The sign-in could not be finished", "Etiuda Desk shows why. This tab can be closed.", "Not finished"],
     cancelled: ["The sign-in was cancelled", "Nothing was changed. This tab can be closed; signing in can wait until it suits.", "Cancelled"],
     org: ["Not allowed by this organisation", "Its IT department can allow it; meanwhile another account can be tried. This tab can be closed.", "Not allowed"],
     earlier: ["This tab is from an earlier sign-in", "It was not used, and nothing was changed. This tab can be closed.", "An earlier sign-in"],
-    back: ["The sign-in is back with Etiuda", "Etiuda finishes it and shows the result. This tab can be closed.", "Sign-in received"],
-    foot: "Shown by Etiuda on this computer; this page itself sends nothing anywhere." },
+    back: ["The sign-in is back with Etiuda Desk", "Etiuda Desk finishes it and shows the result. This tab can be closed.", "Sign-in received"],
+    foot: "Shown by Etiuda Desk on this computer; this page itself sends nothing anywhere." },
   pl: {
-    seat: ["Zalogowano", "Ten komputer ma już miejsce w licencji. Etiuda sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
-    noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
-    appfail: ["Nie udało się dokończyć logowania", "Etiuda pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
+    seat: ["Zalogowano", "Ten komputer ma już miejsce w licencji. Etiuda Desk sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
+    noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda Desk pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
+    appfail: ["Nie udało się dokończyć logowania", "Etiuda Desk pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
     cancelled: ["Logowanie anulowano", "Nic się nie zmieniło. Tę kartę można zamknąć; z logowaniem można poczekać do dogodnej chwili.", "Anulowano"],
-    org: ["Organizacja nie dopuściła Etiudy", "Może to zmienić jej dział IT. Tymczasem w Etiudzie można użyć innego konta; tę kartę można zamknąć.", "Bez zgody organizacji"],
+    org: ["Organizacja nie dopuściła Etiudy", "Może to zmienić jej dział IT. Tymczasem w Etiudzie Desk można użyć innego konta; tę kartę można zamknąć.", "Bez zgody organizacji"],
     earlier: ["To karta wcześniejszego logowania", "Nie została użyta i nic się nie zmieniło. Tę kartę można zamknąć.", "Wcześniejsze logowanie"],
-    back: ["Logowanie wróciło do Etiudy", "Etiuda je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
-    foot: "Tę stronę wyświetla Etiuda na tym komputerze; sama strona niczego nie wysyła." },
+    back: ["Logowanie wróciło do Etiudy Desk", "Etiuda Desk je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
+    foot: "Tę stronę wyświetla Etiuda Desk na tym komputerze; sama strona niczego nie wysyła." },
 };
 const htmlText = h => String(h).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 /* Whether `page` is the landing for `kind` in `lang`: its headline in the h1, its line, its tab title before the app's name, its foot. */
@@ -6370,7 +6370,7 @@ CASES.browserDoor = async (s, swap) => {
     ST.lsSet("eUiLang", "en");
     pg.paintFirstSignin();
     const enHtml = fsEl.innerHTML;
-    const enOk = enHtml.includes("Etiuda works in its desktop app.") && enHtml.includes("In a browser, no catalog opens.")
+    const enOk = enHtml.includes("Etiuda Desk works on the computer, as a desktop app.") && enHtml.includes("In a browser, no catalog opens.")
       && enHtml.includes("Save your own work as files") && enHtml.includes("data-door-save") && /\bdisabled\b/.test(enHtml)
       && !enHtml.includes("sgn-provs") && !enHtml.includes("data-e-provider")
       && !enHtml.includes("firstSigninSkip") && !enHtml.includes("Not now") && !enHtml.includes("fs-skip");
@@ -6532,7 +6532,7 @@ CASES.signedOutDoor = async (s, page) => {
 /* REMOVED FROM THE LICENCE: the service's "removed" (the record's case "removed") ends the seat as a freeing does and drops the refresh
    token, so the next renewal asks neither the provider nor the service; the door says the designer's words for it, EN and PL, screen and
    panel, and still offers a sign-in, so a person added again returns at once; a sign-in refused so says the same words. */
-const REMOVED_EN = ["This account was removed from this licence, so Etiuda cannot be used with it.",
+const REMOVED_EN = ["This account was removed from this licence, so Etiuda Desk cannot be used with it.",
   "The licence's owner or an administrator can add it again. Your work stays on this computer."];
 const REMOVED_PL = ["To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
   "Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze."];
@@ -6672,7 +6672,7 @@ CASES.renewResume = async (s, swap) => {
 /* NEWEST SIGN-IN WINS DOOR (dsr3): a replaced desk's door says another computer took this one's place (EN and PL),
    shows Sign in again (solid), Sign out and Save your own work as files, no Check now and no Buy; panel moment is replaced with providers;
    Account shows the replaced message with providers; and the two desks refusals are gone from signin.js. */
-const REPLACED_EN = ["Signed out by a newer sign-in", "This account signed in on another computer. Sign in again to use Etiuda here."];
+const REPLACED_EN = ["Signed out by a newer sign-in", "This account signed in on another computer. Sign in again to use Etiuda Desk here."];
 const REPLACED_PL = ["Wylogowano po nowszym logowaniu", "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie."];
 CASES.replacedDoor = async (s, page) => {
   const pg = page || P;
@@ -7625,7 +7625,7 @@ if (!PLANTS_OFF) {
   await plantPage("dsp99i", ["outOwed: !signedIn && o.outOwed===true,", "outOwed: o.outOwed===true,"], "outOwedPage");
   await plantPage("dsp82", ["case \"waiting\": case \"full\": /* plant:wait-say */", "case \"full\":"], "waitPage");
   await plantPage("dsp91", ["\"signin-none\",\"signin-preview\",\"signin-keyring\"];", "\"signin-none\",\"signin-preview\"];"], "noKeyring");
-  await plantPage("dsp92", ["    case \"signin-keyring\":\n      return [t(\"Signing in needs a keyring, and none is open on this computer.\"), t(\"Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, lets this computer sign in.\")];\n", ""], "noKeyring");
+  await plantPage("dsp92", ["    case \"signin-keyring\":\n      return [t(\"Signing in needs a keyring, and none is open on this computer.\"), t(\"Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, lets this computer sign in.\")];\n", ""], "noKeyring");
   await plant("dsp87", ["extra: Object.freeze({ prompt: \"select_account\", access_type: \"offline\" }) }), /* plant:google-offline */",
     "extra: Object.freeze({ prompt: \"select_account\" }) }),"], "renewAsk");
   await plantWire("dsp88", ["if (!held || signinBusy) return \"\"; /* plant:renew-no-token */",
@@ -7661,10 +7661,10 @@ if (!PLANTS_OFF) {
     await setRed("dsnk17", ["    if(v.noKeyring) h+=", "    if(false) h+="], "noKeyringLinux");
     await setRed("dsnk18", ["    : why===\"keyring\" ? t(", "    : false ? t("], "noKeyringWords");
   }
-  await plantPage("dsp119", ["    line:t(\"This computer holds a seat. Etiuda works with its own catalog.\"), /* plant:panel-desk-only */",
+  await plantPage("dsp119", ["    line:t(\"This computer holds a seat. Etiuda Desk works with its own catalog.\"), /* plant:panel-desk-only */",
     "    line:\"\""], "deskOnlyPage");
   {
-    const from = 'if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */';
+    const from = 'if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda Desk works with its own catalog."),""); /* plant:account-desk-only */';
     const swap = [from, from.replace('if(v.seat', 'if(v.deskOnly && v.seat')];
     const r = await plantRed(async () => CASES.deskOnlyPage(S, undefined, await settingsWith(swap)));
     check(r.red, "dsp119a plant:account-desk-only makes ds22j fail" + said(r));

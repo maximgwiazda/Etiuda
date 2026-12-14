@@ -366,7 +366,7 @@ function syncRelayRemoved(){
 /* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
 function relayElsewhereWords(l){
   const team=teamTitle(l); /* plant:elsewhere-words-name */
-  return {lead:t("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body:t("Ask the team leader for a new invitation.")};
+  return {lead:t("{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body:t("Ask the team leader for a new invitation.")};
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
 function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" "+w.body; }

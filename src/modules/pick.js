@@ -225,7 +225,7 @@ function pickWords(){
   const other=CONTENT_LANGS.length>1 ? String(nextContentLang(lang)).toUpperCase() : "";
   return {lang:uiLang(), search:t("Type a word to find a reply"), whoHint:t("customer's name"), list:t("Replies"), again:t("The reply copied last"),
           none:t("A different word may do better."), stamp:t("Commits the firm"), fav:t("Favourite"),
-          empty:wholeThingEmpty() ? t("Etiuda is ready for its first replies.") : t("Nothing here yet."),
+          empty:wholeThingEmpty() ? t("Etiuda Desk is ready for its first replies.") : t("Nothing here yet."),
           who:t("Etiuda fills the reply in for this conversation"),
           langTitle:t("Click to switch replies to the next language"),
           keyCopy:t("{KEY} takes it"), keyOther:other ? t("{KEY}: {LANG}").split("{LANG}").join(other) : "",
@@ -244,7 +244,7 @@ function pickWords(){
           rwBusy:t("The service at {ADDRESS} is busy; a later try may go through. Your words are as you wrote them."),
           /* Each case where nothing was sent says so, never "No result came back": the service paused, words over 4000 characters, the person's
              switch off at the press, the organisation's model gone, and a press the desk cannot say more of. */
-          rwPaused:t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. Your words are as you wrote them."),
+          rwPaused:t("The service at {ADDRESS} failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. Your words are as you wrote them."),
           rwTooLong:t("These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them."),
           rwSwitch:t("Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them."),
           rwModel:t("The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them."),
@@ -469,7 +469,7 @@ function hotkeyNotice(){
   const hk=eHotkey();
   if(!hk || !hk.accel || !hk.taken || hk.desktop || document.getElementById("eHotkeyNote")) return;
   eNotice("eHotkeyNote", t("{KEYS} belongs to another program just now.").split("{KEYS}").join(eHotkeyLabel(hk.accel)),
-    t("A combination of Etiuda's own, chosen in Settings, opens Quick replies over any window."), null,
+    t("A combination of Etiuda Desk's own, chosen in Settings, opens Quick replies over any window."), null,
     {label:t("Choose a combination"), run:()=>hooks.openSettings("keys")});
 }
 function wirePick(){

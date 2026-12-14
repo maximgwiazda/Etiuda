@@ -96,7 +96,7 @@ function hostOff() {
 /* Expected copy literals directly from the copywriter's words files. */
 const W = {
   en: {
-    h1: "Etiuda starts with a sign-in.",
+    h1: "Etiuda Desk starts with a sign-in.",
     /* Board 1017 moved l1, EN and PL: it once said "where its lead has admitted this account". */
     l1: "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.",
     l1o: "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.",
@@ -106,10 +106,10 @@ const W = {
     l3: (d) => `The trial ended on ${d}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs.`,
     l3b: (d) => `It ended on ${d}. Buying a licence opens the catalogs again.`,
     h4: (e) => `This account's seat ended on ${e}.`,
-    l4: (d) => `Etiuda works on this computer until ${d}, then stops. A purchase, or a team leader adding this account, restores the seat.`,
+    l4: (d) => `Etiuda Desk works on this computer until ${d}, then stops. A purchase, or a team leader adding this account, restores the seat.`,
     band4: (e, d) => `Seat ended ${e} · Etiuda stops ${d}`,
     tip4: (d) => `This account's seat has ended; Etiuda stops on ${d}.`,
-    h5: "Etiuda has stopped on this computer.",
+    h5: "Etiuda Desk has stopped on this computer.",
     l5: (d, why) => `Etiuda stopped on ${d}: ${why}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account.`,
     why5: {
       "trial": "its trial ended",
@@ -121,7 +121,7 @@ const W = {
     w6: {
       "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, tIn("en", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
-      "studio-trial": (d, s) => [`Trial · until ${s}`, `This account's one trial covers both Etiuda and Etiuda Studio.`, true],
+      "studio-trial": (d, s) => [`Trial · until ${s}`, `This account's one trial covers both Etiuda Desk and Etiuda Studio.`, true],
       "own": (e) => [`Own licence · paid until ${e}`, `Own licence`, true], /* was: `This account's own licence.` */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
@@ -129,11 +129,11 @@ const W = {
     seat: "Seat",
     aBtn: "Save your own work as files…",
     aCap: "What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.",
-    bH: "This build of Etiuda cannot sign in.",
+    bH: "This build of Etiuda Desk cannot sign in.",
     bL: "It was made without a way to sign in, so no catalog opens here.",
-    cH: "Etiuda works in its desktop app.",
+    cH: "Etiuda Desk works on the computer, as a desktop app.",
     cL: "In a browser, no catalog opens.",
-    dL: "This computer cannot keep a sign-in, so Etiuda asks for one again when the seat renews, at most every thirty days.",
+    dL: "This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days.",
     privDoor: "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address.",
     privAcct: "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join.",
     ask: `Ask ${LEAD}`,
@@ -147,7 +147,7 @@ const W = {
     gone: ["Not now", "The desk opens as it is, and Sign in stays in the bar at the top for later.", "Etiuda for personal use, outside work, needs no sign-in.", "The team's lead sees no name or address from the account.", "Held by this account"]
   },
   pl: {
-    h1: "Etiuda zaczyna się od zalogowania.",
+    h1: "Etiuda Desk zaczyna się od zalogowania.",
     l1: "Należy zalogować się kontem Microsoft lub Google, aby korzystać z miejsca w zespole, jeśli to konto zostało już przyjęte, albo rozpocząć 14-dniowy okres próbny. Tutaj pojawi się zaproszenie od lidera zespołu.",
     l1o: "Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",
     h2: "Prośba o dołączenie czeka.",
@@ -157,10 +157,10 @@ const W = {
     l3b: (d) => `Skończył się ${d}. Katalogi otworzy ponownie zakup licencji.`,
     h4: (e) => `Miejsce tego konta w licencji wygasło ${e}.`,
     l4: (d) => `Etiuda działa na tym komputerze do ${d}, a potem się zatrzyma. Miejsce przywróci zakup albo dodanie tego konta przez lidera zespołu.`,
-    band4: (e, d) => `Miejsce wygasło ${e} · Etiuda zatrzyma się ${d}`,
-    tip4: (d) => `Miejsce tego konta wygasło; Etiuda zatrzyma się ${d}.`,
-    h5: "Etiuda zatrzymała się na tym komputerze.",
-    l5: (d, why) => `Etiuda zatrzymała się ${d}: ${why}. Należy zalogować się kontem z miejscem w licencji, kupić licencję albo poprosić lidera zespołu o dodanie tego konta.`,
+    band4: (e, d) => `Miejsce wygasło ${e} · Etiuda Desk zatrzyma się ${d}`,
+    tip4: (d) => `Miejsce tego konta wygasło; Etiuda Desk zatrzyma się ${d}.`,
+    h5: "Etiuda Desk zatrzymała się na tym komputerze.",
+    l5: (d, why) => `Etiuda Desk zatrzymała się ${d}: ${why}. Należy zalogować się kontem z miejscem w licencji, kupić licencję albo poprosić lidera zespołu o dodanie tego konta.`,
     why5: {
       "trial": "skończył się jej okres próbny",
       "studio-trial": "skończył się jej okres próbny",
@@ -171,7 +171,7 @@ const W = {
     w6: {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, tIn("pl", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
-      "studio-trial": (d, s) => [`Okres próbny · do ${s}`, `Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.`, true],
+      "studio-trial": (d, s) => [`Okres próbny · do ${s}`, `Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.`, true],
       "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja`, true], /* was: `Własna licencja tego konta.` */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
@@ -179,11 +179,11 @@ const W = {
     seat: "Miejsce w licencji",
     aBtn: "Zapisz własną pracę jako pliki…",
     aCap: "To, co powstało tu na tym koncie, można jeszcze zapisać jako pliki w wybranym folderze: własne odpowiedzi, zmiany w odpowiedziach katalogu i zgłoszenia. Same katalogi nie są zapisywane.",
-    bH: "Ta wersja Etiudy nie umożliwia logowania.",
+    bH: "Ta wersja Etiudy Desk nie umożliwia logowania.",
     bL: "Zbudowano ją bez możliwości logowania, więc żaden katalog się tu nie otwiera.",
-    cH: "Etiuda działa w aplikacji na komputer.",
+    cH: "Etiuda Desk działa jako aplikacja na komputer.",
     cL: "W przeglądarce żaden katalog się nie otwiera.",
-    dL: "Ten komputer nie może przechować logowania, więc Etiuda poprosi o nie ponownie przy odnowieniu miejsca, najwyżej co trzydzieści dni.",
+    dL: "Ten komputer nie może przechować logowania, więc Etiuda Desk poprosi o nie ponownie przy odnowieniu miejsca, najwyżej co trzydzieści dni.",
     privDoor: "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza.",
     privAcct: "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko i adres e-mail z tego konta i pokazuje je tylko liderom zespołów i administratorowi licencji, do której konto prosi o dołączenie.",
     ask: `Poproś: ${LEAD}`,
@@ -223,14 +223,14 @@ const DZ = {
     clock: "This computer's clock is more than five minutes wrong. Correct it and try again.",
     noRole: "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.",
     full: "Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.",
-    ended: d => `The licence for this account ended on ${d}. A purchase or a team leader's invitation restores Etiuda.`,
+    ended: d => `The licence for this account ended on ${d}. A purchase or a team leader's invitation restores Etiuda Desk.`,
     stopped: (d, why) => `Etiuda stopped on ${d}: ${why}. A licence, a purchase or a team leader's invitation restores it.`,
     buy: "Buy a licence",
-    gives: "Etiuda on this computer",
+    gives: "Etiuda Desk on this computer",
     trial: d => `Trial, until ${d}`, team: e => `Team's licence, until ${e}`, own: e => `Own licence, paid until ${e}`,
     comps: "Computers", count: (n, of) => `${n} of ${of}`, upTo: "Up to three",
     onTeam: `${TEAM_NAME}, led by ${LEAD}`,
-    managedGives: "Your organisation gave this account its licence and decides who uses Etiuda on this computer."
+    managedGives: "Your organisation gave this account its licence and decides who uses Etiuda Desk on this computer."
   },
   pl: {
     head: "Logowanie do Etiudy",
@@ -254,10 +254,10 @@ const DZ = {
     clock: "Zegar tego komputera różni się o ponad pięć minut. Należy go poprawić i spróbować ponownie.",
     noRole: "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować. Rolę może przypisać dział IT organizacji.",
     full: "Zalogowano. Licencja organizacji nie ma wolnego miejsca. Dostęp włączy się automatycznie, gdy miejsce się zwolni.",
-    ended: d => `Licencja tego konta wygasła ${d}. Etiudę przywróci zakup albo zaproszenie od lidera zespołu.`,
-    stopped: (d, why) => `Etiuda zatrzymała się ${d}: ${why}. Działanie przywróci licencja, zakup albo zaproszenie od lidera zespołu.`,
+    ended: d => `Licencja tego konta wygasła ${d}. Etiudę Desk przywróci zakup albo zaproszenie od lidera zespołu.`,
+    stopped: (d, why) => `Etiuda Desk zatrzymała się ${d}: ${why}. Działanie przywróci licencja, zakup albo zaproszenie od lidera zespołu.`,
     buy: "Kup licencję",
-    gives: "Etiuda na tym komputerze",
+    gives: "Etiuda Desk na tym komputerze",
     trial: d => `Okres próbny, do ${d}`, team: e => `Licencja zespołu, do ${e}`, own: e => `Własna licencja, opłacona do ${e}`,
     comps: "Komputery", count: (n, of) => `${n} z ${of}`, upTo: "Najwyżej trzy",
     onTeam: `${TEAM_NAME}, prowadzi ${LEAD}`,
@@ -618,7 +618,7 @@ for (const lang of ["en", "pl"]) {
 }
 
 /* 7. State 5 ("stopped"), in the copywriter's one line: an own licence ended says so with its day; every other {WHY} says Etiuda stopped and
-   why (was: row 5's heading "Etiuda has stopped on this computer." and its line); Buy a licence filled, quiet presses, way out. */
+   why (was: row 5's heading "Etiuda Desk has stopped on this computer." and its line); Buy a licence filled, quiet presses, way out. */
 for (const lang of ["en", "pl"]) {
   CASES["state5_" + lang] = (pg = P) => {
     const w = W[lang], d = DZ[lang];
@@ -681,7 +681,7 @@ for (const lang of ["en", "pl"]) {
   };
 }
 
-/* 10. Settings' Account: the before-sign-in privacy; What this account gives (was: Team and seat), its first tile Etiuda on this computer
+/* 10. Settings' Account: the before-sign-in privacy; What this account gives (was: Team and seat), its first tile Etiuda Desk on this computer
    (was: Seat) with the ended state's two lines as its words and the dot, each working seat's value (the trial's, the team's and the own licence's
    in the copywriter's words; Studio's trial and the organisation's as before), Team as "{TEAM}, led by {LEAD}" (was: the team's name, and
    "Led by {LEAD}" under the label), and no "Held by this account". */
@@ -887,7 +887,7 @@ for (const lang of ["en", "pl"]) {
     const noTrials = Object.assign({}, v, { trials: null });
     const html = panelHtml(pg, v, lang), txt = textOf(html);
     const plainHtml = panelHtml(pg, noTrials, lang), plain = textOf(plainHtml);
-    const line = lang === "pl" ? `Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.` : `This account's one trial covers both Etiuda and Etiuda Studio.`;
+    const line = lang === "pl" ? `Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.` : `This account's one trial covers both Etiuda Desk and Etiuda Studio.`;
     return footOf(html) === SHORT[lang].studio(sStr) && txt.includes(line)
       && txt.indexOf("ended on") < 0 && txt.indexOf("skończyły") < 0
       && plain.includes(line) && footOf(plainHtml) === SHORT[lang].studio(sStr);
@@ -993,8 +993,8 @@ CASES.noAskPanel = (pg = P) => {
    Buy, in any state and either language, and the copywriter's one sentence stands in its place where the person has no seat (the door's
    states and the ended panel); where one is set Buy draws as before and the sentence is not there. */
 /* Board 1017 moved this: it once said an invitation from the lead brings the seat and Check now looks again. */
-const NOBUY = { en: "Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here.",
-  pl: "W tej wersji Etiudy zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
+const NOBUY = { en: "Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.",
+  pl: "W tej wersji Etiudy Desk zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
 const buyIn = (html) => /data-e-open="buy"/.test(html) || />(Buy|Kup)</.test(html);
 const buyHolds = (pg, render, later) => {
   for (const lang of ["en", "pl"]) for (const noTeam of [false, true]) for (const v of ASK_VIEWS()) {
@@ -1029,8 +1029,8 @@ const RUN_LIST = [
   ["dd16", "state4_pl", "State 4 (PL): no door, band text, dot tooltip, panel heading/line and presses"],
   ["dd17", "state6_en", "State 6 (EN): no band/dot, panel two lines for all six seat variants"],
   ["dd18", "state6_pl", "State 6 (PL): no band/dot, panel two lines for all six seat variants"],
-  ["dd19", "account_en", "Settings Account (EN): full before-signin privacy, What this account gives, its Etiuda on this computer tile with state 4's lines and dot and each state 6 seat's value, Team as {TEAM}, led by {LEAD}, no Held by this account (was: state 4 Seat row + dot, state 6 Seat rows)"],
-  ["dd20", "account_pl", "Settings Account (PL): full before-signin privacy, What this account gives, its Etiuda on this computer tile with state 4's lines and dot and each state 6 seat's value, Team as {TEAM}, led by {LEAD}, no Held by this account (was: state 4 Seat row + dot, state 6 Seat rows)"],
+  ["dd19", "account_en", "Settings Account (EN): full before-signin privacy, What this account gives, its Etiuda Desk on this computer tile with state 4's lines and dot and each state 6 seat's value, Team as {TEAM}, led by {LEAD}, no Held by this account (was: state 4 Seat row + dot, state 6 Seat rows)"],
+  ["dd20", "account_pl", "Settings Account (PL): full before-signin privacy, What this account gives, its Etiuda Desk on this computer tile with state 4's lines and dot and each state 6 seat's value, Team as {TEAM}, led by {LEAD}, no Held by this account (was: state 4 Seat row + dot, state 6 Seat rows)"],
   ["dd70", "computers_en", "Account (EN): Computers reads the service's count as {N} of 3, the rule where it names none or a count that cannot be; on a managed computer the first tile says who gave the licence, no other account and no Buying"],
   ["dd71", "computers_pl", "Account (PL): Computers reads the service's count as {N} z 3, the rule where it names none or a count that cannot be; on a managed computer the first tile says who gave the licence, no other account and no Buying"],
   ["dd72", "failMoments_en", "door (EN), the leg that matters: every refusal, not-reached and wrong-clock moment draws its sentence above both providers' buttons, present and enabled, the one pinned button on a managed computer and none where policy offers none; no connection draws none; the general refusal names the provider pressed"],
@@ -1058,7 +1058,7 @@ const RUN_LIST = [
   ["dd63", "noBuyPanel", "panel (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence on the ended panel, Buy as before where one is set"],
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
   ["dd78", "trialFullDoor", "door and panel (EN & PL): the refusal trial-full is the waiting state with the designer's sentence in place of the request to join, deskDoorState marks it, and a refusal this build does not know is told as before"],
-  ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
+  ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda Desk on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
@@ -1187,7 +1187,7 @@ if (!PLANTS_OFF) {
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}, {act:\"buy\", label:t(\"Buy\")}, acct];"],
     "noBuyPanel");
   await plant("ddp65", SIGNIN_PATH,
-    ["nobuy:buyOffered() ? \"\" : t(\"Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here.\"), /* plant:panel-nobuy-line */", "nobuy:\"\","],
+    ["nobuy:buyOffered() ? \"\" : t(\"Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.\"), /* plant:panel-nobuy-line */", "nobuy:\"\","],
     "noBuyPanel");
   await plant("ddp61", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"ask\", label:t(\"Ask a team's lead…\"), solid:true}, {act:\"check\", label:t(\"Check now\")}, acct];"],
@@ -1238,7 +1238,7 @@ if (!PLANTS_OFF) {
     ["val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-team */", "\"\");"],
     "account_en");
   await plant("ddp35", SETTINGS_PATH,
-    ["if(managed) return row(\"seat\",\"app\",label,t(\"Your organisation gave this account its licence and decides who uses Etiuda on this computer.\"),\"\"); /* plant:gives-managed */", "if(false) return null;"],
+    ["if(managed) return row(\"seat\",\"app\",label,t(\"Your organisation gave this account its licence and decides who uses Etiuda Desk on this computer.\"),\"\"); /* plant:gives-managed */", "if(false) return null;"],
     "computers_en");
   await plant("ddp36", SETTINGS_PATH,
     ["c ? acctFill(acctFill(t(\"{N} of {OF}\"),\"{N}\",String(c.held)),\"{OF}\",String(c.of)) : t(\"Up to three\"))+'</span>'); /* plant:computers-tile */", "t(\"Up to three\"))+'</span>');"],

@@ -59,11 +59,11 @@ function updateAbout(running){
 function syncUpdateOffer(){
   const v=updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
   const btn=$("#settingsBtn"), dot=$("#updDot"), row=$("#menuUpdate"), sep=$("#menuUpdateSep");
-  const words=t("Etiuda {VERSION} is available").split("{VERSION}").join(v);
+  const words=t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
   if(dot){
     dot.hidden=!v;
     if(v){
-      const said=t("A newer Etiuda is available: {VERSION}").split("{VERSION}").join(v);
+      const said=t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
       dot.setAttribute("aria-label", said);
       dot.title=said;
     }

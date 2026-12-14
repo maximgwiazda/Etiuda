@@ -393,7 +393,7 @@ async function signinFrom(text, held) {
   const src = text.replace('from "./catalog-boot.js"', 'from "' + stub + '"').replace(/from "\.\//g, 'from "' + DIR);
   return import("data:text/javascript;base64," + Buffer.from(src).toString("base64"));
 }
-const CATALOG_EN = "Etiuda keeps working with the catalog it has.", CATALOG_PL = "Etiuda działa dalej na katalogu, który już ma.";
+const CATALOG_EN = "Etiuda Desk keeps working with the catalog it has.", CATALOG_PL = "Etiuda Desk działa dalej na katalogu, który już ma.";
 CASES.catalogBothWays = async (s, set, pg, text) => {
   const said = async (held, lang, contact) => {
     const P = await signinFrom(text || SIGNIN, held);
@@ -435,9 +435,9 @@ CASES.heldTo = async (s, set, pg) => {
    computer is managed; English and Polish. With no policy and nothing offered there is no door, as before. */
 const WAIT_ON = { on: true, shared: false, personal: false, provider: "", tenant: false, closed: true, contact: "", waiting: true };
 const WAIT_WORDS = { en: ["Waiting for the organisation's settings",
-  "Etiuda could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before."],
+  "Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before."],
   pl: ["Oczekiwanie na ustawienia organizacji",
-  "Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Sama ponawia próbę, najpierw co kilka sekund, potem raz na minutę, a wszystko, co już jest na tym komputerze, działa jak dotąd."] };
+  "Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Sama ponawia próbę, najpierw co kilka sekund, potem raz na minutę, a wszystko, co już jest na tym komputerze, działa jak dotąd."] };
 CASES.waiting = async (s, set, pg) => {
   for (const lang of ["en", "pl"]) {
     const W = WAIT_WORDS[lang], d = await drawn({ offered: [], managed: WAIT_ON }, lang, set, pg), all = words(d.acct + d.door);
@@ -587,11 +587,11 @@ CASES.managedFloorWords = async (s, set, pg, opts) => {
   const testLineFn = new Function("t", "uiLang", sliceFn(stText, "function orgTestLine(") + "\nreturn orgTestLine;")(langMod.t, langMod.uiLang);
   const B6 = {
     en: {
-      test: "Not sent: Etiuda could not yet read what the organisation's IT set for this computer.",
+      test: "Not sent: Etiuda Desk could not yet read what the organisation's IT set for this computer.",
       otherC: "Your organisation has assigned this computer to a different team leader. Contact: Service desk <4400>.",
       otherN: "Your organisation has assigned this computer to a different team leader. Contact your IT department." },
     pl: {
-      test: "Nie wysłano: Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
+      test: "Nie wysłano: Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
       otherC: "Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: Service desk <4400>.",
       otherN: "Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT." },
   };
@@ -730,8 +730,8 @@ if (!PLANTS_OFF && S) {
   await plantPage("mmp27", ["      +(keeps ? '' : '<span class=\"sgn-acts\">'+(managed ?", "      +(false ? '' : '<span class=\"sgn-acts\">'+(managed ?"], "managedSeat", "settings");
   await plantPage("mmp29", ["  if(reason===\"nolicence\" && signinManaged(v)) /* plant:no-role-managed */", "  if(false)"], "noRole", "signin");
   {
-    const swap = ["      + (catalogLoaded() ? \" \"+t(\"Etiuda keeps working with the catalog it has.\") : \"\")]; /* plant:refused-catalog */",
-      "      + (true ? \" \"+t(\"Etiuda keeps working with the catalog it has.\") : \"\")];"];
+    const swap = ["      + (catalogLoaded() ? \" \"+t(\"Etiuda Desk keeps working with the catalog it has.\") : \"\")]; /* plant:refused-catalog */",
+      "      + (true ? \" \"+t(\"Etiuda Desk keeps working with the catalog it has.\") : \"\")];"];
     let red = false;
     try { red = SIGNIN.split(swap[0]).length === 2 && !(await CASES.catalogBothWays(S, undefined, undefined, SIGNIN.replace(swap[0], swap[1]))); } catch (e) { red = false; }
     check(red, "mmp31 plant the catalog's sentence said without one turns catalogBothWays red");

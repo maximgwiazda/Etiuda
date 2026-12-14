@@ -5572,7 +5572,7 @@ const CARD_B = {
    last closed; a cleared last tab comes back into itself; Escape's wipe of every conversation offers Undo too; a held
    Escape neither asks nor wipes, while a press still asks and a second press still closes (the ladder stays, decisions
    2026-09-16 15:18); Ctrl+C copies the marked reply, from the page and from the search box, and nothing else; the
-   window's close asks the conversations, and the Menu's Close Etiuda stands under the desktop host only; and each
+   window's close asks the conversations, and the Menu's Close Etiuda Desk stands under the desktop host only; and each
    object's own menu (context-menu.js) names what its controls do and presses them, gestures included. Close this
    tab on a tab that is not in front leaves the one in front; selected text keeps the shell's menu and a target
    with no rows stays silent; the arrows walk an open menu, and a pointerdown outside closes it. Driven
@@ -5989,7 +5989,7 @@ const CARD_B = {
     const back = [asking().length, !!(undoBub && undoBub.hidden)].join("/");
     ask(); (asking()[0].btns["#eCloseGo"].onclick || (() => {}))();
     ask(); ((asking()[0].heard || {}).keydown || []).forEach(fn => fn({ key: "Escape", preventDefault() {}, stopPropagation() {} }));
-    check("tabs.js", "1012c1 the window's close asks the conversations: nothing in progress answers at once; else one question names how many, over the Undo bubble, and Cancel, Escape or Close Etiuda answer for the person",
+    check("tabs.js", "1012c1 the window's close asks the conversations: nothing in progress answers at once; else one question names how many, over the Undo bubble, and Cancel, Escape or Close Etiuda Desk answer for the person",
       () => eq([nothing, typedOnly, shown, stayFocused, back, answers.join(), asking().length].join("|"),
         "none/0|asked|1/alertdialog/Conversations in progress will be lost: 2./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
 
@@ -6004,7 +6004,7 @@ const CARD_B = {
     check("host.js", "1012c2 the desktop host's question reaches the conversations, and their answer goes back to the shell",
       () => eq([heardAsk.length, toShell.join()].join("|"), "1|none"));
 
-    /* The Menu's Close Etiuda: hidden without a window to close, shown and pressed under the desktop host. */
+    /* The Menu's Close Etiuda Desk: hidden without a window to close, shown and pressed under the desktop host. */
     const HM = await import(MOD("header-menus.js"));
     const menu = el({ hidden: true }), quit = el({ hidden: true }), sep = el({ hidden: true });
     Object.assign(byId, { "#settingsBtn": el(), "#settingsMenu": menu, "#moreBtn": el(), "#moreMenu": el({ hidden: true }),
@@ -6019,7 +6019,7 @@ const CARD_B = {
     const desk = [quit.hidden, sep.hidden].join("/");
     menu.hidden = false;
     menu.onclick({ target: { closest: () => ({ dataset: { act: "quit" } }) } });
-    check("header-menus.js", "1012m1 the Menu's Close Etiuda is hidden in a browser, and under the desktop host it shows, closes the Menu and closes the window as the band's button does",
+    check("header-menus.js", "1012m1 the Menu's Close Etiuda Desk is hidden in a browser, and under the desktop host it shows, closes the Menu and closes the window as the band's button does",
       () => eq([browser, desk, menu.hidden, quitPressed].join("|"), "true/true|false/false|true|1"));
 
     /* ---- context-menu.js: each object's rows, and what each row presses. Stand-ins that answer closest() for the
@@ -7069,7 +7069,7 @@ const CARD_B = {
           && en.indexOf("Start with Windows") < 0 && en.indexOf("this Windows account") < 0;
         ST.lsSet("eUiLang", "pl");
         const pl = SET.settingsPageHtml("general", "");
-        const plOk = pl.indexOf("Uruchamiaj po zalogowaniu") >= 0 && pl.indexOf("Etiuda otwiera się przy każdym logowaniu na to konto.") >= 0
+        const plOk = pl.indexOf("Uruchamiaj po zalogowaniu") >= 0 && pl.indexOf("Etiuda Desk otwiera się przy każdym logowaniu na to konto.") >= 0
           && pl.indexOf("Windows") < 0;
         ST.lsSet("eUiLang", "en");
         globalThis.window.E_HOST.platform = "win32";

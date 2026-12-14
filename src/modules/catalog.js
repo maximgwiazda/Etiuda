@@ -81,7 +81,7 @@ function storedCatalog(){
 }
 /* The cause, as far as it is known: a desk writes one file, and names it; a browser keeps its own store. */
 function catalogStoreRefusal(file){
-  return file ? t("Could not save the catalog file, because Etiuda cannot write {FILE}.").split("{FILE}").join(file)
+  return file ? t("Could not save the catalog file, because Etiuda Desk cannot write {FILE}.").split("{FILE}").join(file)
     : t("Could not save the catalog, perhaps because the browser's storage is full.");
 }
 /* CHECKED, NOT ATTEMPTED. lsSet swallows the quota throw by design, so a try/catch here can
@@ -129,7 +129,7 @@ function parseCatalogFile(text){
 /* AN EDITION FOR A NEWER ETIUDA IS NOT CALLED UNREADABLE: the agent is told which release it waits for, and that the
    edition in use stays. Every refusal of a file somebody chose says it through here. */
 function eNeedsNewerLine(v){
-  return t("This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.")
+  return t("This revision needs Etiuda Desk {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda Desk is installed, it is offered here.")
     .split("{VERSION}").join(String(v||""));
 }
 function eUnreadableLine(e,name){

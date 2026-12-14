@@ -532,7 +532,7 @@ try {
   onUpdate({ offer: "2.0.2", look: "read" });
   const pl = UP.updateAbout("2.0.0").lines.join(" | ");
   check(els["#menuUpdateT"].textContent === "Dostępna jest Etiuda 2.0.2" && els["#menuUpdateSee"].textContent === "Co nowego"
-    && els["#menuUpdateLater"].textContent === "Później" && dot.getAttribute("aria-label") === "Dostępna jest nowsza Etiuda: 2.0.2"
+    && els["#menuUpdateLater"].textContent === "Później" && dot.getAttribute("aria-label") === "Dostępna jest nowsza Etiuda Desk: 2.0.2"
     && pl === "Ta wersja: 2.0.0 | Najnowsza dostępna: 2.0.2",
     "u6l in Polish the row, the dot and About read the copywriter's words: " + pl);
   store.setItem("eUiLang", "en");

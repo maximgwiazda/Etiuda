@@ -148,9 +148,9 @@ function askClearLocal(){
     : kind==="off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state."
     : "Every change made to the content on this computer is removed: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. The catalog returns to its delivered state."))+'</p>'
     +(eHasBranch() ? '<p>'+esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed."))+'</p>' : '')
-    +'<p>'+esc(t(kind==="on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda closes here; after that, they cannot be restored."
-    : kind==="off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda closes here; after that, they cannot be restored."
-    : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored."))+'</p>'
+    +'<p>'+esc(t(kind==="on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda Desk closes here; after that, they cannot be restored."
+    : kind==="off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda Desk closes here; after that, they cannot be restored."
+    : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eClearGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eClearStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);

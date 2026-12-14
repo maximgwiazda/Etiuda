@@ -198,8 +198,8 @@ const TRUE_LINES = [
     "Not available on this account: your organisation has switched off Google Drive for it. Everything works on this computer as before.",
     "Niedostępna na tym koncie: organizacja wyłączyła dla niego Dysk Google. Na tym komputerze wszystko działa jak dotąd.", "none", "google"],
   ["unavailable on Google, other refusal", { line: "unavailable", why: "refused" },
-    "Not available on this account: the account's provider turned down Etiuda's request; it tries again each time Etiuda opens, and about once a day while it stays open. Everything works on this computer as before.",
-    "Niedostępna na tym koncie: dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta. Na tym komputerze wszystko działa jak dotąd.", "none", "google"],
+    "Not available on this account: the account's provider turned down Etiuda's request; it tries again each time Etiuda Desk opens, and about once a day while it stays open. Everything works on this computer as before.",
+    "Niedostępna na tym koncie: dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy Desk i mniej więcej raz na dobę, gdy pozostaje otwarta. Na tym komputerze wszystko działa jak dotąd.", "none", "google"],
 ];
 /* m4: every row of TRUE_LINES drawn in English (light) and Polish (dark); answers what differed. Each says Not syncing (Syncing for a look
    running or a new store under policy), its reason behind the press where it has one, and offers the delete only beside an On switch. */
@@ -357,14 +357,14 @@ async function main() {
     ["no look yet, one had sync on before", { ...ON, line: "resuming" }, "Syncing", "", "switch", true],
     ["off", { ...ON, line: "off", on: false }, "This computer only", "", "switch", false],
     ["off everywhere, the end still owed", { ...ON, line: "ending", on: false }, "This computer only", "Off everywhere. The synced copy is deleted as soon as this computer reaches our service.", "switch", false],
-    ["off here, the mark not yet written", { ...ON, line: "marking", on: false, why: "refused" }, "This computer only", "Off on this computer, but not yet everywhere: the account's folder refused the change, so your other computers have not been told. Etiuda tries again by itself.", "switch", false],
+    ["off here, the mark not yet written", { ...ON, line: "marking", on: false, why: "refused" }, "This computer only", "Off on this computer, but not yet everywhere: the account's folder refused the change, so your other computers have not been told. Etiuda Desk tries again by itself.", "switch", false],
     ["org-off", { ...ON, line: "org-off", on: false, held: true, say: "" }, "This computer only", "Your organisation has not turned this on.", "none", false],
     ["unavailable, no OneDrive", { ...ON, line: "unavailable", why: "no-drive" }, "Not syncing", "Not available on this account: the account has no OneDrive. Everything works on this computer as before.", "none", false],
     ["unavailable, the folder full", { ...ON, line: "unavailable", why: "full" }, "Not syncing", "Not available on this account: the account's storage is full. Everything works on this computer as before.", "none", false],
     ["unavailable, the organisation's refusal", { ...ON, line: "unavailable", why: "consent" }, "Not syncing", "Not available on this account: your organisation has not allowed it; its IT department decides. Everything works on this computer as before.", "none", false],
     ["the folder's consent never given", { ...ON, line: "ungiven", on: false }, "This computer only", "Turning sync on asks for permission to store Etiuda's files in the Microsoft account.", "switch", false],
     ["taken off the account's list", { ...ON, line: "removed", on: false, why: "other" }, "Not syncing", "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.", "switch", false],
-    ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda retries on next start and daily.", "none", false],
+    ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda Desk retries on next start and daily.", "none", false],
     ["conflict", { ...ON, line: "conflict" }, "Syncing", "Edited on two computers. The newer change is active and the earlier version is kept.", "switch", true],
     ["paused", { ...ON, line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Not syncing", "Paused since 11 November. It resumes when this computer reaches our service.", "switch", true],
     ["the store's room full", { ...ON, line: "full" }, "Not syncing", "Sync is full, so new changes stay on this computer until something is removed.", "switch", true],
@@ -519,7 +519,7 @@ async function main() {
   {
     const bad = [];
     for (const [lang, theme, state, reason] of [
-      ["en", "light", "Not syncing", "Account sync did not complete. Etiuda retries on next start and daily."],
+      ["en", "light", "Not syncing", "Account sync did not complete. Etiuda Desk retries on next start and daily."],
       ["pl", "dark", "Synchronizacja nie działa", "Synchronizacja konta nie została ukończona. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie."]]) {
       const page = await boot({ lang, theme, view: ASK });
       try {

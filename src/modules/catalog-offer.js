@@ -50,7 +50,7 @@ import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCat
    came out of, which is not always the setting - a catalog beside the installation still loads. */
 function eFoundHtml(name,where,builtIn){
   const shown=String(name||"");
-  if(builtIn) return t("{FILE} comes with Etiuda.").split("{FILE}").join('<code>'+esc(shown)+'</code>');
+  if(builtIn) return t("{FILE} comes with Etiuda Desk.").split("{FILE}").join('<code>'+esc(shown)+'</code>');
   /* A PLACEHOLDER KEY, not two halves round a <code>: every other language puts the folder
      somewhere else in the sentence, and a fragment cannot be reordered. split/join rather than
      replace, because a folder may legitimately hold a $ and a replacement string substitutes it. */
@@ -367,7 +367,7 @@ function loadedMeta(stamp,split){
 }
 /* The one copy a row names is the one Etiuda ships; a folder's file of the same name is a plain row. */
 function ecCopyHtml(f){
-  return f.builtIn ? '<span class="ec-copy" data-ec-copy="builtin">'+esc(t("comes with Etiuda"))+'</span>' : "";
+  return f.builtIn ? '<span class="ec-copy" data-ec-copy="builtin">'+esc(t("comes with Etiuda Desk"))+'</span>' : "";
 }
 let paintListSeq=0, listFetchingContent=false;
 /* Whether a row's catalog is the team's: the shell's own answer, teamListedDoc over the file the row is, sent in the content view as

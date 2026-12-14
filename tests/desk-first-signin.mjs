@@ -323,7 +323,7 @@ try {
     check(ui.markHasSvg && ui.markSize && ui.markSize.w === 52 && ui.markSize.h === 52 && ui.noWave && ui.markOwnMask,
       "fs3a 52px mark present with no wavy underline, cut through a mask id of its own while the header's id stands once in the document");
     /* As designed (the sign-in screens): the heading, the one line, the rule, the press, the providers and the account kinds; the steps, the
-       foot and the privacy line are gone from the first sight, the points behind the press. Was: "Etiuda starts with a sign-in.", row 1's line,
+       foot and the privacy line are gone from the first sight, the points behind the press. Was: "Etiuda Desk starts with a sign-in.", row 1's line,
        the three steps, "No licence key to keep", "Signing in", the providers and the short privacy line present, "Sign in to Etiuda" and
        "Your seat belongs to your account, ..." absent. */
     const hasDesigned = ["Sign in to Etiuda",
@@ -331,17 +331,17 @@ try {
       "One person, on up to three computers.", "What signing in does", "Sign in with Microsoft", "Sign in with Google",
       "A work, school or personal account."].every(s => ui.txt.includes(s))
       && ui.rawTxt.includes("The sign-in is checked at etiuda.dev.") && !ui.txt.includes("The sign-in is checked at etiuda.dev")
-      && ["Etiuda starts with a sign-in.", "What happens", "No licence key to keep", "Signing in\n", "Your seat belongs to your account",
+      && ["Etiuda Desk starts with a sign-in.", "What happens", "No licence key to keep", "Signing in\n", "Your seat belongs to your account",
         "Etiuda for personal use, outside work, needs no sign-in.", "Not now", "The desk opens as it is, and Sign in stays in the bar at the top for later.",
         "The team's lead sees no name or address from the account."].every(s => !ui.rawTxt.includes(s.replace("\n", "")) || s === "Signing in\n")
       && ui.steps.length === 0 && ui.listHidden && ui.firstFocus === "microsoft";
     const hasAllEn = [
-      "Etiuda starts with a sign-in.",
+      "Etiuda Desk starts with a sign-in.",
       /* Board 1017 moved this line: once "where its lead has admitted this account". */
       "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.",
       "The browser opens the sign-in page",
       "You choose your account there",
-      "Etiuda carries on here by itself",
+      "Etiuda Desk carries on here by itself",
       "No licence key to keep",
       "Signing in",
       "Sign in with Microsoft",
@@ -385,23 +385,23 @@ try {
       };
     });
     const isPl = cfg.desk.eUiLang === "pl";
-    /* As designed; was: the old heading, steps, foot and privacy line present, "Logowanie do Etiudy" absent (PL), "Etiuda starts with a sign-in." present (EN). */
+    /* As designed; was: the old heading, steps, foot and privacy line present, "Logowanie do Etiudy" absent (PL), "Etiuda Desk starts with a sign-in." present (EN). */
     const designed = isPl
       ? ["Logowanie do Etiudy", "Logowanie kontem służbowym lub osobistym daje dostęp do jego licencji albo rozpoczyna 14-dniowy okres próbny.",
          "Jedna osoba, najwyżej na trzech komputerach.", "Co daje logowanie", "Zaloguj się kontem Microsoft", "Zaloguj się kontem Google", "Konto służbowe, szkolne lub osobiste."].every(s => res.txt.includes(s))
          && !res.txt.includes("Nie teraz") && !res.rawTxt.includes("Co się stanie")
       : res.txt.includes("Sign in to Etiuda") && res.txt.includes("What signing in does") && !res.txt.includes("Not now")
-        && !res.txt.includes("Etiuda starts with a sign-in.");
+        && !res.txt.includes("Etiuda Desk starts with a sign-in.");
     const copyOld = isPl
-      ? ["Etiuda zaczyna się od zalogowania.", "W przeglądarce otwiera się strona logowania",
-         "Tam wybiera się konto", "Etiuda sama przechodzi dalej", "Bez klucza licencji do pilnowania",
+      ? ["Etiuda Desk zaczyna się od zalogowania.", "W przeglądarce otwiera się strona logowania",
+         "Tam wybiera się konto", "Etiuda Desk sama przechodzi dalej", "Bez klucza licencji do pilnowania",
          "Logowanie",
          "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza."].every(s => res.txt.includes(s))
          && res.rawTxt.includes("Co się stanie")
          && ["Logowanie do Etiudy", "Nie teraz",
            "Stanowisko otworzy się bez zmian, a przycisk Zaloguj się zostaje na pasku u góry na później.",
            "Etiuda do użytku prywatnego, poza pracą, nie wymaga logowania."].every(s => !res.txt.includes(s))
-      : res.txt.includes("Etiuda starts with a sign-in.") && !res.txt.includes("Not now")
+      : res.txt.includes("Etiuda Desk starts with a sign-in.") && !res.txt.includes("Not now")
         && !res.txt.includes("Etiuda for personal use, outside work, needs no sign-in.");
     check(designed && !copyOld && res.theme === cfg.desk.eTheme && !res.overflowX && !res.skipVisible && res.h1C !== res.bgC,
       "fs3b theme/lang/viewport clean (" + label + ")");

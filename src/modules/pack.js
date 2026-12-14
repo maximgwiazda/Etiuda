@@ -116,7 +116,7 @@ function syncSaveNotice(){
   if(el || saveNoticeHeld || !document.body) return;
   saveNoticeSeen=true;
   const body=tr.file
-    ? t("Etiuda cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.")
+    ? t("Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.")
     : t("This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.");
   eNotice("eSaveWarn",t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since)),
     body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; });
@@ -128,13 +128,13 @@ function showDeskRefused(){
   const r=eDeskRefused()[0];
   if(!r || document.getElementById("eDeskWarn")) return;
   let body=r.restored
-    ? t("The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.")
-    : t("The file is kept unchanged at {FILE}, and Etiuda has started afresh.");
+    ? t("The file is kept unchanged at {FILE}, and Etiuda Desk has opened the copy saved {TIME}.")
+    : t("The file is kept unchanged at {FILE}, and Etiuda Desk has started afresh.");
   if(r.restore===true) body=t("Only the note of what to bring back from last time could not be read; everything else opened as it was. The unreadable copy is kept at {FILE}."); /* plant:restored-unread-page */
   // The dismissal names the entry shown, so an entry not shown stays to be said at the next start.
   let shown="";
   shown=r.kept; /* plant:refused-seen-shown */
-  eNotice("eDeskWarn",t("Etiuda could not read its saved file."),
+  eNotice("eDeskWarn",t("Etiuda Desk could not read its saved file."),
     body.split("{FILE}").join(eHomeless(r.kept,eDeskHome())).split("{TIME}").join(fileStamp(Date.parse(r.restored)||0)),
     ()=>eDeskRefusedSeen(shown));
 }
@@ -145,11 +145,11 @@ function showDeskNewer(){
   if(!n || document.getElementById("eDeskNewer")) return;
   const v=n.app;
   if(v) eNotice("eDeskNewer",
-    t("This desk's settings were saved by Etiuda {VERSION} or newer, so this version leaves them untouched and does not start over.").split("{VERSION}").join(v),
-    t("Installing Etiuda {VERSION} or newer opens them as they were.").split("{VERSION}").join(v));
+    t("This desk's settings were saved by Etiuda Desk {VERSION} or newer, so this version leaves them untouched and does not start over.").split("{VERSION}").join(v),
+    t("Installing Etiuda Desk {VERSION} or newer opens them as they were.").split("{VERSION}").join(v));
   else eNotice("eDeskNewer",
-    t("This desk's settings were saved by a newer Etiuda, so this version leaves them untouched and does not start over."),
-    t("Installing the newest Etiuda opens them as they were."));
+    t("This desk's settings were saved by a newer Etiuda Desk, so this version leaves them untouched and does not start over."),
+    t("Installing the newest Etiuda Desk opens them as they were."));
 }
 function showDeskNotices(){
   showDeskNewer();

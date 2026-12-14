@@ -3512,8 +3512,8 @@ if (deskOn()) try {
   {
     const LINE_EN = "On this network the team's updates arrive about once a minute, not live.";
     const LINE_PL = "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.";
-    const TIP_EN = "This network blocks the live connection. Etiuda checks for updates about once a minute instead.";
-    const TIP_PL = "Ta sieć blokuje połączenie na żywo. Etiuda sprawdza aktualizacje mniej więcej co minutę.";
+    const TIP_EN = "This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.";
+    const TIP_PL = "Ta sieć blokuje połączenie na żywo. Etiuda Desk sprawdza aktualizacje mniej więcej co minutę.";
     const realNow = Date.now;
     let jump = 0, opens = 0, tries = 0, refuse = true, desk = null;
     const was = { WebSocket: globalThis.WebSocket, document: globalThis.document, window: globalThis.window, style: globalThis.getComputedStyle };

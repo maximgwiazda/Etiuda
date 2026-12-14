@@ -84,7 +84,7 @@ function hotkeyWhy(why,accel){
     : why==="altgr" ? t("{KEYS} types accented letters on many keyboards. Ctrl+Shift with Space or a function key is free.")
     : why==="bare" ? t("{KEYS} alone is needed for typing. Add Ctrl or Alt.")
     : why==="system" ? t("Windows reserves {KEYS}. Ctrl+Shift with Space or a function key is free.")
-    : t("Etiuda takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
+    : t("Etiuda Desk takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
   return says.split("{KEYS}").join(k);
 }
 function hotkeyRowHtml(){
@@ -195,7 +195,7 @@ function teamRowHtml(l,status,bar){
   notes.push(...keptApartNotes(l)); /* plant:kept-apart-shown */
   /* The shell's push socket is down on this network while its asks are answered. */
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),
-    tip:t("This network blocks the live connection. Etiuda checks for updates about once a minute instead.")});
+    tip:t("This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
   /* A team with its own name carries its lead beside it; one never renamed is named "{FIRST}'s team" from its lead. */
   const named=teamNameOf(l);
@@ -309,7 +309,7 @@ function accountCardHtml(v, you){
     else if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
     else if(told && told.kind!=="pressed") h+=say(told.say)+(told.providers ? signinProvidersHtml(v.offered, true) : "");
     /* Linux with no keyring: the sign-in holds for this run and each renewal asks again (shell/main.js keyringAbsent). */
-    if(v.noKeyring) h+='<p class="sgn-cap" data-signin-unkept>'+esc(t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, keeps it."))+'</p>'; /* plant:account-unkept */
+    if(v.noKeyring) h+='<p class="sgn-cap" data-signin-unkept>'+esc(t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it."))+'</p>'; /* plant:account-unkept */
     if(you) h+='<div class="sgn-you">'+you+'</div>';
     return h+'</div>';
   }
@@ -317,7 +317,7 @@ function accountCardHtml(v, you){
   if(v.busy){
     const prov=SIGNIN_NAMES[v.busy]||"Microsoft";
     h+=signinIdentHtml({initial:"", name:t("Finish signing in in the browser"),
-      sub:t("The {PROVIDER} sign-in page is open in the browser. Etiuda completes the sign-in once the account is chosen there.").split("{PROVIDER}").join(prov)})
+      sub:t("The {PROVIDER} sign-in page is open in the browser. Etiuda Desk completes the sign-in once the account is chosen there.").split("{PROVIDER}").join(prov)})
       +'<span class="sgn-acts">'
       +(v.link ? '<button type="button" class="btn" data-signin-act="again">'+esc(t("Open the browser again"))+'</button>' : '') /* plant:card-waiting-again */
       +'<button type="button" class="btn" data-signin-act="stop">'+esc(t("Cancel"))+'</button></span>'+signinPreviewHtml(v)+signinLinkHtml(v.link);
@@ -372,7 +372,7 @@ const acctFill=(s,k,v)=>String(s).split(k).join(v);
    who gave it on a managed computer), Computers (how many of the account's three, where the service counts them, else the rule) and Team. */
 function accountGivesTile(v, ds){
   const val=x=>'<span class="sgn-val">'+esc(x)+'</span>', day=at=>at ? doorDay(at, ds.now) : "", join=pair=>pair.filter(Boolean).join(" ");
-  const label=t("Etiuda on this computer");
+  const label=t("Etiuda Desk on this computer");
   const managed=signinManaged(v) || v.licenceManaged;
   if(v.refused==="trial-full") return row("seat","app",label,join(signinSay("trial-full", v)),""); /* plant:gives-trial-full */
   if(signinNoSeat(v)) return row("seat","app",label,managed
@@ -409,7 +409,7 @@ function accountTeamTile(v, p){
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   /* A managed computer is told how its organisation admits it, whether or not it holds a seat. */
   if(signinManaged(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */,"");
-  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */
+  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda Desk works with its own catalog."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||t("A team leader can invite this account by its email address. The invitation appears here."),"");
 }
 function accountGroups(){
@@ -559,7 +559,7 @@ function wireAccountRows(box){
 }
 function generalGroups(){
   const langSel='<select id="setUiLang" aria-label="'+esc(t("Interface language"))+'"'+
-    ' title="'+esc(t("Changes every label in Etiuda, never the replies themselves"))+'">'+
+    ' title="'+esc(t("Changes every label in Etiuda Desk, never the replies themselves"))+'">'+
     UI_LANGS.map(l=>'<option value="'+esc(l.code)+'"'+(l.code===uiLang()?" selected":"")+'>'+esc(l.label)+'</option>').join("")+
     '</select>';
   const groups=[{rows:[
@@ -576,14 +576,14 @@ function generalGroups(){
       try{ const s=host.loginItemState(); startOn=!!(s && s.openAtLogin); }catch(e){ startOn=false; }
       rows.push(plat==="win32"
         ? row("startwin","forward",t("Start with Windows"),
-            t("Etiuda starts in the tray when this Windows account signs in."),
+            t("Etiuda Desk starts in the tray when this Windows account signs in."),
             onoff("startwin", startOn, "", ""))
         : row("startwin","forward",t("Start on signing in"),
-            t("Etiuda opens each time this account signs in to the desktop."),
+            t("Etiuda Desk opens each time this account signs in to the desktop."),
             onoff("startwin", startOn, "", "")));
     }
     rows.push(row("closehow","desks",t("When the window closes"),
-      t("In the tray, Etiuda still answers its shortcut and shows notifications."),
+      t("In the tray, Etiuda Desk still answers its shortcut and shows notifications."),
       seg("closehow",[{v:"stay",t:t("Stay in the tray")},{v:"quit",t:t("Quit")}], quit?"quit":"stay")));
     groups.push({head:t("Starting and closing"), rows:rows});
   }
@@ -594,7 +594,7 @@ function generalGroups(){
 function sizeRow(){
   const st=eSizeState();
   if(!st) return null;
-  return row("size","expand",t("Size"),t("The size of everything in Etiuda."),
+  return row("size","expand",t("Size"),t("The size of everything in Etiuda Desk."),
     seg("size",st.steps.map(p=>({v:String(p),t:p+"%",cls:p===100?"sz-def":"",tip:p===100?t("Default (Ctrl+0)"):""})),String(st.percent)));
 }
 function appearanceGroups(){
@@ -663,7 +663,7 @@ function keysGroups(){
   return [
     hk ? {head:t("From any program"), rows:[{key:"hotkey", html:hk}]} : null,
     {rows:[{key:"shortcuts", html:'<div class="sc-list sc-groups" id="scListInline"></div>'}]},
-    {after:'<div class="sx-note"><span>'+esc(t("A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts, and the keys Etiuda needs are marked as fixed."))+'</span></div>', rows:[]}
+    {after:'<div class="sx-note"><span>'+esc(t("A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts, and the keys Etiuda Desk needs are marked as fixed."))+'</span></div>', rows:[]}
   ].filter(Boolean);
 }
 /* Whether this desk is on a team now: a lead row that is not removed. What only works on a team is drawn greyed without one. */
@@ -735,8 +735,8 @@ function aiCardHtml(st){
     const params=t("{N} million").split("{N}").join(String(n||""));
     const when=at.length===3 ? new Date(Date.UTC(at[0], at[1]-1, at[2])).toLocaleDateString(lang,{day:"numeric", month:"long", year:"numeric", timeZone:"UTC"}) : "";
     name=String(f.name||"");
-    small=t("{BITS}-bit, {PARAMS} parameters, built into Etiuda").split("{BITS}").join(String(f.bits)).split("{PARAMS}").join(params);
-    by=t("{MAKER}. Converted for Etiuda on {DATE}.").split("{MAKER}").join(String(f.maker||"")).split("{DATE}").join(when);
+    small=t("{BITS}-bit, {PARAMS} parameters, built into Etiuda Desk").split("{BITS}").join(String(f.bits)).split("{PARAMS}").join(params);
+    by=t("{MAKER}. Converted for Etiuda Desk on {DATE}.").split("{MAKER}").join(String(f.maker||"")).split("{DATE}").join(when);
     state=aiStateText(st);
     facts=part(t("Runs"), t("The model runs on this computer's processor."))
       +part(t("Size"), t("{SIZE}, inside the installer").split("{SIZE}").join(Math.round(f.bytes/1e6)+" MB"))
@@ -802,7 +802,7 @@ function orgModelRows(){
   else if(!st.keyNoService) lines.push(t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer."));
   if(st.keyNoService) lines.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
   if(m.choice) lines.push(set, t("Whoever manages Etiuda for the organisation can change this."));
-  (st.ignored||[]).forEach(n=>lines.push(t("Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
+  (st.ignored||[]).forEach(n=>lines.push(t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
   const choice=seg("orgmodel",[{v:"builtin",t:t("Built-in, on this computer")},{v:"organisation",t:t("The organisation's")}], org?"organisation":"builtin", !!m.choice);
   const html='<div class="set-row" data-row="orgmodel">'+sxIcon("ai")+'<div class="set-label">'+esc(t("The model that ranks search and suggestions"))
     +lines.map(l=>'<small>'+esc(l)+'</small>').join("")
@@ -838,10 +838,10 @@ function orgModelFieldsHtml(st, set){
 function orgModelWhy(why, fields){
   const f=fields||{};
   return why==="managed" ? t("The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.")
-    : why==="provider" ? t("Not sent. Etiuda does not know the AI service named in the settings: {NAME}").split("{NAME}").join(String(f.provider||""))
+    : why==="provider" ? t("Not sent. Etiuda Desk does not know the AI service named in the settings: {NAME}").split("{NAME}").join(String(f.provider||""))
     : why==="endpoint" ? t("Not sent. The AI service's address must be a full https address with no user name, query or fragment: {URL}").split("{URL}").join(String(f.endpoint||""))
     : why==="unsealed" ? t("The key was not saved. This computer has no open keyring to store it for this account.")
-    : why==="keyring" ? t("The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available.") /* plant:ai-keyring */
+    : why==="keyring" ? t("The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.") /* plant:ai-keyring */
     : why==="model" ? t("That model name could not be kept, so the one before stands.")
     : why==="key" ? t("The new key could not be saved. The previous key is still in use.")
     : t("The setting could not be saved.");
@@ -859,7 +859,7 @@ function orgTestLine(r){
     : why==="model" ? t("Not sent. No model is named for the AI service. Name it in Settings, under AI.")
     : why==="key" ? t("Not sent. No key is saved for this address.")
     : why==="keyNoService" ? t("Not sent: the organisation set a key without naming its service.")
-    : why==="waiting" ? t("Not sent: Etiuda could not yet read what the organisation's IT set for this computer.")
+    : why==="waiting" ? t("Not sent: Etiuda Desk could not yet read what the organisation's IT set for this computer.")
     : why==="keyAway" ? t("Not sent. The key set in Group Policy is used only with the address the policy sets or the service's own, not an address typed here.")
     : why==="late" ? t("The AI service did not answer in time, so the request was given up.")
     : why==="busy" ? t("The AI service is busy. Try again later.")
@@ -921,7 +921,7 @@ function notificationsGroups(){
   return [
     {rows:[
       row("notesmaster","notifications",t("Notifications"),
-        t("Notifications from Etiuda, also while its window is closed."),
+        t("Notifications from Etiuda Desk, also while its window is closed."),
         onoff("notesmaster", masterOn, "", "")),
       row("notecatalog","desks",t("A new catalog arrives from the team"),"",
         onoff("notecatalog", lsGet("eNotifyCatalogOff")!=="1", "", "", noTeam), noTeam)
@@ -933,7 +933,7 @@ function settingsSections(){
   const teamsG=teamsGroups();
   return [
     {id:"account", icon:"user", name:t("Account"), lede:t("The signed-in account and its licence."), groups:accountGroups()},
-    {id:"general", icon:"general", name:t("General"), lede:t("The language, and how Etiuda starts and closes."), groups:generalGroups()},
+    {id:"general", icon:"general", name:t("General"), lede:t("The language, and how Etiuda Desk starts and closes."), groups:generalGroups()},
     {id:"appearance", icon:"appearance", name:t("Appearance"), lede:t("How the app looks and moves."), groups:appearanceGroups()},
     {id:"layout", icon:"layout", name:t("Layout"), lede:t("How the screen is laid out."), groups:layoutGroups()},
     {id:"keys", icon:"keys", name:t("Keyboard shortcuts"), lede:t("Every shortcut, and how to change it."), groups:keysGroups()},
@@ -993,7 +993,7 @@ function allColumnsHtml(secs, link){
 }
 function onePageHtml(){
   return '<h2>'+esc(t("Settings"))+'</h2>'
-    +'<p class="lede">'+esc(t("Every setting Etiuda has, on one page."))+'</p>'
+    +'<p class="lede">'+esc(t("Every setting Etiuda Desk has, on one page."))+'</p>'
     +allColumnsHtml(settingsSections(), true);
 }
 /* How many columns the desk itself is showing, so the picture can follow. A fixed 1 or 2 is that
@@ -1343,7 +1343,7 @@ function wirePage(box){
           if(quit) lsSet("eQuitOnClose","1"); else lsDel("eQuitOnClose");
           const host=closeHost();
           if(host){ try{ host.setClosePolicy(quit); }catch(e){} }
-          toast(quit?t("Closing the window will quit Etiuda."):t("Stay in the tray"));
+          toast(quit?t("Closing the window will quit Etiuda Desk."):t("Stay in the tray"));
         }
         else if(seg==="notesmaster"){
           const host=eHost();

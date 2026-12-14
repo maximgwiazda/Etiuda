@@ -15,7 +15,7 @@
  *   m7  typing on in the same box brings it back after the pause
  *   h1  a bubble from a card's button goes when a screen comes in front, and when the card leaves the list
  *   h2  a bubble from a Library or Maintenance control goes when another screen comes in front
- *   h3  the questions the window itself holds stay: Close Etiuda?, the proxy's sign-in, the reset the shell waits on (which
+ *   h3  the questions the window itself holds stay: Close Etiuda Desk?, the proxy's sign-in, the reset the shell waits on (which
  *       hangs from the Menu once Maintenance is gone)
  *   h4  every caller of hangBubble either leaves with its view or is one of the named window-level ones
  * No content: the words are invented here.
@@ -303,7 +303,7 @@ const STAYS = {
   "pack.js": "the notices, hung from the window's own controls",
   "proxy-ask.js": "the proxy's sign-in, a question the shell waits on",
   "signin.js": "the account's bubbles, hung from the account button",
-  "tabs.js": "Close Etiuda?, hung from the window's close button",
+  "tabs.js": "Close Etiuda Desk?, hung from the window's close button",
   "settings.js": "the agent's name note, which closes itself with its section"
 };
 const callsOf = () => {
@@ -343,8 +343,8 @@ try {
   const hr = await hangRun("");
   check(h1(hr), "h1a Reword's bubble from a card's button goes when a screen comes in front and does not come back with it", hr);
   check(h1c(hr), "h1b and goes when its card leaves the list", { again: hr.rwAgain, afterCard: hr.rwCard });
-  check(h2(hr), "h2 Clear local changes?, the catalog load's question and Reset Etiuda? go when another screen comes in front", hr);
-  check(h3(hr), "h3 Close Etiuda?, the proxy's sign-in and the reset the shell waits on stay, the last pointing at the Menu once Maintenance is gone", { close: hr.closeStays, proxy: hr.proxyStays, unfinished: hr.unfinished });
+  check(h2(hr), "h2 Clear local changes?, the catalog load's question and Reset Etiuda Desk? go when another screen comes in front", hr);
+  check(h3(hr), "h3 Close Etiuda Desk?, the proxy's sign-in and the reset the shell waits on stay, the last pointing at the Menu once Maintenance is gone", { close: hr.closeStays, proxy: hr.proxyStays, unfinished: hr.unfinished });
   check(h6(hr), "h6 an invitation's confirm goes as Cancel when another view comes in front: the page lets go of the invitation (nothing held, the tour not kept waiting), its Cancel is told, and no confirm comes back with the next paint", { open: hr.invOpen, gone: hr.invGone, held: hr.invHeld, back: hr.invBack });
   const calls = callsOf();
   const unnamed = calls.filter(c => !c.leaves && !STAYS[c.file]);

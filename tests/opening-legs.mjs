@@ -373,7 +373,7 @@ async function run() {
       const ok5 = light.found && dark.found
         && light.figureAbsent && dark.figureAbsent
         && light.inOrder && dark.inOrder
-        && light.h2Text === "Etiuda is ready for its first replies." && dark.h2Text === "Etiuda is ready for its first replies."
+        && light.h2Text === "Etiuda Desk is ready for its first replies." && dark.h2Text === "Etiuda Desk is ready for its first replies."
         && light.btnText === "Load catalog file" && dark.btnText === "Load catalog file"
         && lightContrast >= 4.5 && darkContrast >= 4.5
         && light.folderBranchPresent && dark.folderBranchPresent

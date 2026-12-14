@@ -1005,7 +1005,7 @@ let newKey = "", lnkSm = "", lnkDt = "";
     "1i a file of the sample's name in Documents\\Etiuda is read INSTEAD of the shipped one, and edited it"
     + " stops being special: one byte added and it is the newest file in the folder (" + editedNewer
     + "), so the shell reads " + JSON.stringify(editedRead) + " rather than the deployment's own, and"
-    + " the Library lists it once, at the HEAD, as a plain row of this folder's: no line says it comes with Etiuda or"
+    + " the Library lists it once, at the HEAD, as a plain row of this folder's: no line says it comes with Etiuda Desk or"
     + " takes the shipped copy's place (2a6917dc) - " + JSON.stringify(editedRows));
 
   /* The folder and the pin go back exactly as 1g left them, so phase 2 runs as it always has. */

@@ -7,17 +7,17 @@
       <string id="SUPPORTED_Etiuda">Etiuda</string>
       <string id="EtiudaCat">Etiuda</string>
       <string id="LeadKey">Set the team leader's key</string>
-      <string id="LeadKey_Explain">This policy setting specifies the public key of the team leader whose team file Etiuda trusts on this computer.
+      <string id="LeadKey_Explain">This policy setting specifies the public key of the team leader whose team file Etiuda Desk trusts on this computer.
 
-If you enable this policy setting, enter the team leader's public key as 64 lowercase hexadecimal characters, as it appears in the team file. Etiuda then trusts that key only: a team file signed with any other key is not used, including one handed over to a new team leader. A value in any other form is ignored.
+If you enable this policy setting, enter the team leader's public key as 64 lowercase hexadecimal characters, as it appears in the team file. Etiuda Desk then trusts that key only: a team file signed with any other key is not used, including one handed over to a new team leader. A value in any other form is ignored.
 
-If you disable or do not configure this policy setting, Etiuda trusts the team leader of the team the desk joined.</string>
-      <string id="DeskNoUpdateCheck">Turn off the check for a new version of Etiuda</string>
-      <string id="DeskNoUpdateCheck_Explain">This policy setting stops Etiuda from checking for a new version.
+If you disable or do not configure this policy setting, Etiuda Desk trusts the team leader of the team the desk joined.</string>
+      <string id="DeskNoUpdateCheck">Turn off the check for a new version of Etiuda Desk</string>
+      <string id="DeskNoUpdateCheck_Explain">This policy setting stops Etiuda Desk from checking for a new version.
 
-If you enable this policy setting, Etiuda makes no request for its version note and shows no offer of a new version. Use this where new versions reach the computers by your own distribution.
+If you enable this policy setting, Etiuda Desk makes no request for its version note and shows no offer of a new version. Use this where new versions reach the computers by your own distribution.
 
-If you disable or do not configure this policy setting, Etiuda checks about once an hour and, when a newer version exists, offers it in the header's menu and in Settings.</string>
+If you disable or do not configure this policy setting, Etiuda Desk checks about once an hour and, when a newer version exists, offers it in the header's menu and in Settings.</string>
       <string id="StudioNoUpdateCheck">Turn off the check for a new version of Etiuda Studio</string>
       <string id="StudioNoUpdateCheck_Explain">This policy setting stops Etiuda Studio from checking for a new version.
 
@@ -25,7 +25,7 @@ If you enable this policy setting, Etiuda Studio makes no request for its versio
 
 If you disable or do not configure this policy setting, Etiuda Studio checks about once an hour and, when a newer version exists, offers it on the Overview, in the status bar and in About.</string>
       <string id="AiProvider">Set the AI service</string>
-      <string id="AiProvider_Explain">This policy setting specifies the AI service Etiuda Studio may use to draft new replies and bring in old ones, and Etiuda uses where "Use the organisation's AI model in Etiuda" is enabled. Studio sends text to it only when the team leader starts such a job and confirms what will be sent.
+      <string id="AiProvider_Explain">This policy setting specifies the AI service Etiuda Studio may use to draft new replies and bring in old ones, and Etiuda Desk uses where "Use the organisation's AI model in Etiuda Desk" is enabled. Studio sends text to it only when the team leader starts such a job and confirms what will be sent.
 
 If you enable this policy setting, choose the service, or enter its name: openai, anthropic, google, azure or compatible. It stands over the service chosen in Studio's Settings, which then cannot be changed there. Any other value is ignored.
 
@@ -36,35 +36,35 @@ If you disable or do not configure this policy setting, the service is chosen in
       <string id="AiProvider_azure">Azure OpenAI (azure)</string>
       <string id="AiProvider_compatible">Another OpenAI-compatible service (compatible)</string>
       <string id="AiEndpoint">Set the AI service's address</string>
-      <string id="AiEndpoint_Explain">This policy setting specifies the address to which Etiuda Studio, and Etiuda where "Use the organisation's AI model in Etiuda" is enabled, send their requests to the AI service, such as your organisation's own gateway.
+      <string id="AiEndpoint_Explain">This policy setting specifies the address to which Etiuda Studio, and Etiuda Desk where "Use the organisation's AI model in Etiuda Desk" is enabled, send their requests to the AI service, such as your organisation's own gateway.
 
 If you enable this policy setting, enter a full https address, such as https://ai.example.com/v1/, with no user name, query or fragment. It stands over the address entered in Studio's Settings, and Studio sends to no other. A value in any other form is ignored.
 
 If you disable or do not configure this policy setting, the address entered in Studio's Settings is used, or, where none is entered, the published address of OpenAI, Anthropic or Google. Azure OpenAI and other compatible services need an address.</string>
       <string id="AiModel">Set the AI model</string>
-      <string id="AiModel_Explain">This policy setting specifies the model Etiuda Studio, and Etiuda where "Use the organisation's AI model in Etiuda" is enabled, ask the AI service to use.
+      <string id="AiModel_Explain">This policy setting specifies the model Etiuda Studio, and Etiuda Desk where "Use the organisation's AI model in Etiuda Desk" is enabled, ask the AI service to use.
 
 If you enable this policy setting, enter the model's name exactly as the service lists it. It stands over the model named in Studio's Settings.
 
 If you disable or do not configure this policy setting, the model is named in Studio's Settings. With no model named, Studio sends nothing.</string>
       <string id="AiKey">Set the AI service's key</string>
-      <string id="AiKey_Explain">This policy setting specifies the key Etiuda Studio, and Etiuda where "Use the organisation's AI model in Etiuda" is enabled, present to the AI service.
+      <string id="AiKey_Explain">This policy setting specifies the key Etiuda Studio, and Etiuda Desk where "Use the organisation's AI model in Etiuda Desk" is enabled, present to the AI service.
 
 If you enable this policy setting, enter the key. It stands over the key kept in Studio's Settings. Both apps send this key only to the address set by "Set the AI service's address", or, where that is not set, to the published address of the service, and never to an address entered on the computer.
 
 Warning: a key set by machine policy is stored in the registry, where every user of this computer can read it. Prefer a gateway address that needs no key, or a key that is limited to this use and can be withdrawn on its own.
 
 If you disable or do not configure this policy setting, the key is entered in Studio's Settings and kept sealed for that user's account.</string>
-      <string id="DeskOrganisationModel">Use the organisation's AI model in Etiuda</string>
-      <string id="DeskOrganisationModel_Explain">This policy setting makes Etiuda rank its search and its scenario suggestions with your organisation's AI model, in place of the model built into Etiuda.
+      <string id="DeskOrganisationModel">Use the organisation's AI model in Etiuda Desk</string>
+      <string id="DeskOrganisationModel_Explain">This policy setting makes Etiuda Desk rank its search and its scenario suggestions with your organisation's AI model, in place of the model built into Etiuda Desk.
 
-If you enable this policy setting, Etiuda uses the service, address, model and key set by the four AI service policy settings in this template. The search text and the copied message the suggestions are made from are sent to that address, with up to 12 short pieces of the replies being ranked, and a mark in Etiuda's header shows this on every screen. When the person presses Paraphrase on a reply, or Fix spelling, Paraphrase or Translate in Quick replies, that reply's own text, with its names as the catalog writes them, or the words in Quick replies' box are sent there too. The choice cannot be changed in Etiuda's Settings. The person's own switches, "Suggest scenarios" and "Search by meaning", still turn ranking by meaning off, whichever model it is, and "Paraphrasing and translation" turns paraphrasing, spelling fixes and translation off. When the organisation's model does not answer, the built-in model ranks meanwhile, sending nothing.
+If you enable this policy setting, Etiuda Desk uses the service, address, model and key set by the four AI service policy settings in this template. The search text and the copied message the suggestions are made from are sent to that address, with up to 12 short pieces of the replies being ranked, and a mark in Etiuda Desk's header shows this on every screen. When the person presses Paraphrase on a reply, or Fix spelling, Paraphrase or Translate in Quick replies, that reply's own text, with its names as the catalog writes them, or the words in Quick replies' box are sent there too. The choice cannot be changed in Etiuda Desk's Settings. The person's own switches, "Suggest scenarios" and "Search by meaning", still turn ranking by meaning off, whichever model it is, and "Paraphrasing and translation" turns paraphrasing, spelling fixes and translation off. When the organisation's model does not answer, the built-in model ranks meanwhile, sending nothing.
 
-If you disable this policy setting, Etiuda uses the built-in model only, which works on this computer alone and sends nothing from it, and the choice cannot be changed in its Settings.
+If you disable this policy setting, Etiuda Desk uses the built-in model only, which works on this computer alone and sends nothing from it, and the choice cannot be changed in its Settings.
 
-If you do not configure this policy setting, the model is chosen in Etiuda's Settings. The built-in model, the default, works on this computer alone and sends nothing from it.</string>
+If you do not configure this policy setting, the model is chosen in Etiuda Desk's Settings. The built-in model, the default, works on this computer alone and sends nothing from it.</string>
       <string id="Managed">Manage the accounts on this computer for the organisation</string>
-      <string id="Managed_Explain">This policy setting marks this computer as managed by your organisation, which then decides who signs in to Etiuda and Etiuda Studio here, and with which account.
+      <string id="Managed_Explain">This policy setting marks this computer as managed by your organisation, which then decides who signs in to Etiuda Desk and Etiuda Studio here, and with which account.
 
 If you enable this policy setting, both programs show nothing to buy and no trial; offer no other account and no way to sign out, and keep the account that signed in, unless "Treat this computer as shared" is enabled; and hide everything that only the licence's owner may do. Personal accounts are not offered unless "Allow personal accounts" is enabled. Account, in each program, says that the organisation manages it. Sync across computers is off unless "Set sync across computers" turns it on. Everything else in both programs works as on any computer.
 
@@ -72,13 +72,13 @@ An account once kept on a managed computer stays kept. It stops being kept when 
 
 If you disable or do not configure this policy setting, both programs show their account settings as on any computer.</string>
       <string id="SharedComputer">Treat this computer as shared</string>
-      <string id="SharedComputer_Explain">This policy setting lets more than one person use Etiuda and Etiuda Studio on this computer, one after another.
+      <string id="SharedComputer_Explain">This policy setting lets more than one person use Etiuda Desk and Etiuda Studio on this computer, one after another.
 
 If you enable this policy setting on a computer where "Manage the accounts on this computer for the organisation" is enabled, signing out and signing in with another account are offered again, still within "Set the sign-in provider" and "Set the organisation's sign-in tenant".
 
 If you disable or do not configure this policy setting, a managed computer keeps the account that signed in on it.</string>
       <string id="AllowPersonalAccounts">Allow personal accounts</string>
-      <string id="AllowPersonalAccounts_Explain">This policy setting decides whether a personal Microsoft account, or a Google account outside a Google Workspace domain, may sign in to Etiuda and Etiuda Studio on this computer.
+      <string id="AllowPersonalAccounts_Explain">This policy setting decides whether a personal Microsoft account, or a Google account outside a Google Workspace domain, may sign in to Etiuda Desk and Etiuda Studio on this computer.
 
 If you enable this policy setting, personal accounts may sign in.
 
@@ -86,7 +86,7 @@ If you disable this policy setting, only work and school accounts may sign in: M
 
 If you do not configure this policy setting, personal accounts may sign in, except where "Manage the accounts on this computer for the organisation" is enabled.</string>
       <string id="SigninProvider">Set the sign-in provider</string>
-      <string id="SigninProvider_Explain">This policy setting limits sign-in to Etiuda and Etiuda Studio on this computer to one provider.
+      <string id="SigninProvider_Explain">This policy setting limits sign-in to Etiuda Desk and Etiuda Studio on this computer to one provider.
 
 If you enable this policy setting, choose Microsoft or Google, or enter microsoft or google; only that provider is offered. Any other value offers no sign-in at all.
 
@@ -94,7 +94,7 @@ If you disable or do not configure this policy setting, both Microsoft and Googl
       <string id="SigninProvider_microsoft">Microsoft (microsoft)</string>
       <string id="SigninProvider_google">Google (google)</string>
       <string id="SigninTenant">Set the organisation's sign-in tenant</string>
-      <string id="SigninTenant_Explain">This policy setting limits sign-in to Etiuda and Etiuda Studio on this computer to the accounts of one organisation.
+      <string id="SigninTenant_Explain">This policy setting limits sign-in to Etiuda Desk and Etiuda Studio on this computer to the accounts of one organisation.
 
 If you enable this policy setting, enter your Microsoft Entra tenant ID, such as 00000000-0000-0000-0000-000000000000, or your Google Workspace domain, such as example.com. Microsoft's sign-in then takes place at that tenant and Google's asks for that domain, and an account from anywhere else is refused even where the provider lets it sign in. A tenant ID allows Microsoft alone, and a domain Google alone. A value in any other form, or one that disagrees with "Set the sign-in provider", offers no sign-in at all.
 
@@ -104,15 +104,15 @@ If you disable or do not configure this policy setting, the accounts of any orga
       <string id="SupportContact">Set whom to ask for access</string>
       <string id="SupportContact_Explain">This policy setting names whom a person should ask when the organisation has not given their account access to Etiuda.
 
-If you enable this policy setting, enter up to 200 characters, such as a service desk's name and telephone number. Etiuda and Etiuda Studio show it as written, after "To ask for access:", in place of the line that names the organisation's IT department, and never open it as a link.
+If you enable this policy setting, enter up to 200 characters, such as a service desk's name and telephone number. Etiuda Desk and Etiuda Studio show it as written, after "To ask for access:", in place of the line that names the organisation's IT department, and never open it as a link.
 
 If you disable or do not configure this policy setting, that line names the organisation's IT department.</string>
       <string id="NonPersistent">Keep each desk on a non-persistent desktop</string>
-      <string id="NonPersistent_Explain">This policy setting tells Etiuda that this computer is a pooled or non-persistent desktop, such as a contact centre's virtual desktop, where a person may sign in on a different host each day.
+      <string id="NonPersistent_Explain">This policy setting tells Etiuda Desk that this computer is a pooled or non-persistent desktop, such as a contact centre's virtual desktop, where a person may sign in on a different host each day.
 
-Etiuda keeps a desk's identity in the person's profile, in %APPDATA%\etiuda, under keys Windows protects for that person. Where the profile keeps that folder and the person's Windows data protection keys, with an FSLogix Profile Container or a roaming profile, the desk is the same desk on every host and this setting changes nothing.
+Etiuda Desk keeps a desk's identity in the person's profile, in %APPDATA%\etiuda, under keys Windows protects for that person. Where the profile keeps that folder and the person's Windows data protection keys, with an FSLogix Profile Container or a roaming profile, the desk is the same desk on every host and this setting changes nothing.
 
-If you enable this policy setting, a desk whose own key cannot be opened on this profile is kept rather than replaced: Etiuda says what happened and whom to ask, everything on the desk but signing in works as before, and no new desk is made unless "Let a non-persistent desktop make a new desk" is enabled. Each sign-in also marks the desk as pooled, so a person's pooled desks hold one place among their three computers, the newest taking it over, and their ordinary computers keep theirs.
+If you enable this policy setting, a desk whose own key cannot be opened on this profile is kept rather than replaced: Etiuda Desk says what happened and whom to ask, everything on the desk but signing in works as before, and no new desk is made unless "Let a non-persistent desktop make a new desk" is enabled. Each sign-in also marks the desk as pooled, so a person's pooled desks hold one place among their three computers, the newest taking it over, and their ordinary computers keep theirs.
 
 If you disable or do not configure this policy setting, a desk whose key cannot be opened makes a new desk, as on any computer.</string>
       <string id="NonPersistentNewDesk">Let a non-persistent desktop make a new desk</string>
@@ -120,9 +120,9 @@ If you disable or do not configure this policy setting, a desk whose key cannot 
 
 If you enable this policy setting, a desk whose own key cannot be opened on this profile makes a new desk, as on any computer, and its team may need to let it in again. Its sign-ins still mark it as pooled, so it holds one place among the person's three computers.
 
-If you disable or do not configure this policy setting, such a desk is kept, Etiuda says what happened, and no new desk is made.</string>
+If you disable or do not configure this policy setting, such a desk is kept, Etiuda Desk says what happened, and no new desk is made.</string>
       <string id="PersonalStore">Set sync across computers</string>
-      <string id="PersonalStore_Explain">This policy setting decides whether Etiuda keeps a person's own catalogs, edits and settings in a folder of their own Microsoft or Google account, so that they follow the person to every computer they sign in on ("Sync across computers" in Etiuda's Settings).
+      <string id="PersonalStore_Explain">This policy setting decides whether Etiuda Desk keeps a person's own catalogs, edits and settings in a folder of their own Microsoft or Google account, so that they follow the person to every computer they sign in on ("Sync across computers" in Etiuda Desk's Settings).
 
 If you enable this policy setting, its value decides, and the person cannot change it: "off" turns sync off; "on" turns it on, in the person's own account, and the copy stays theirs whatever happens to the licence; "company" turns it on in the same folder, but ties the copy to the organisation's licence, so when the person is removed from the licence, sync ends at once and nothing on the computer is lost.
 

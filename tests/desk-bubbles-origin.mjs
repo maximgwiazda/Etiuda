@@ -7,15 +7,15 @@
  * the edge it faces and no further than the bubble's gap (10 px) and a pixel from that edge, with the whole bubble
  * inside the window. A bubble with no pointer, off screen, or pointing elsewhere is red; so is a control not on
  * screen. Each check names the bubble.
- *   b1  the questions: Close Etiuda?, loading a catalog over one's own cards (from the Load pressed, and from the
- *       catalog's name when nothing was pressed), Clear local changes?, Reset Etiuda?, the reset left unfinished,
+ *   b1  the questions: Close Etiuda Desk?, loading a catalog over one's own cards (from the Load pressed, and from the
+ *       catalog's name when nothing was pressed), Clear local changes?, Reset Etiuda Desk?, the reset left unfinished,
  *       the proxy's sign-in, the agent's name with no reply to hang from
  *   b2  every Undo, as the toast at the window's foot: the toast's own green, no pointer, centred above the footer, one green and white in both themes, Undo white in light and mint in dark
  *   b3  the notices, from the control of the thing they concern, and a second from one control from the first
  *   b4  the rescue the boot guard draws at a start whose storage refuses, from Etiuda's name
  *   b5  the questions and three Undos in Polish light, English dark and Polish dark
  *   b6  the confirmations' buttons in the family's order, light and dark: the acting choice first, on the fill's dark,
- *       and the way out filled (white; the pale tint of the fill in the dark) and last: Close Etiuda?, loading over one's own cards, Clear local changes?, the
+ *       and the way out filled (white; the pale tint of the fill in the dark) and last: Close Etiuda Desk?, loading over one's own cards, Clear local changes?, the
  *       reset left unfinished
  *   b7  the tour's step for the Quick replies window, carried by that window's own page (the shell's pickerDoc, its
  *       host stood in for and answered by the desk page's own "open"): above the search box, the pointer on the box,
@@ -151,7 +151,7 @@ const tidy = page => page.evaluate(() => {
 
 /* THE QUESTIONS. Each act answers which bubble and which control. */
 const QUESTIONS = [
-  ["Close Etiuda?", () => {
+  ["Close Etiuda Desk?", () => {
     document.body.classList.add("e-host");
     document.getElementById("pax").value = "A traveller"; document.getElementById("pax").dispatchEvent(new Event("input", { bubbles: true }));
     askClose(() => {});
@@ -176,7 +176,7 @@ const QUESTIONS = [
     document.getElementById("mgWipe").click();
     return { name: "clear", bub: "#eClearAsk", ctl: "#mgWipe" };
   }],
-  ["Reset Etiuda?", () => {
+  ["Reset Etiuda Desk?", () => {
     openMaintenance();
     const s = document.querySelector('.sx-sec[data-mt="storage"]'); if (s) s.click();
     document.getElementById("mtReset").click();
@@ -508,7 +508,7 @@ async function runRescue(label) {
 
 /* THE FAMILY'S ORDER. Each act opens one confirmation and names the button that leaves things as they are. */
 const SHAPES = [
-  ["Close Etiuda?", () => { document.body.classList.add("e-host"); document.getElementById("pax").value = "A traveller";
+  ["Close Etiuda Desk?", () => { document.body.classList.add("e-host"); document.getElementById("pax").value = "A traveller";
     document.getElementById("pax").dispatchEvent(new Event("input", { bubbles: true })); askClose(() => {}); return { bub: "#eCloseAsk", out: "eCloseStay" }; }],
   ["loading over one's own cards", () => { askLoose(() => {}); return { bub: "#eLoose", out: "eLooseExport" }; }],
   ["Clear local changes?", () => { { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } openManage(); document.getElementById("mgWipe").click(); return { bub: "#eClearAsk", out: "eClearStay" }; }],

@@ -113,11 +113,11 @@ const OTHER = "cd".repeat(32);
 const policyLead = () => { const s = shellText(ROOT), at = s.indexOf("const POLICY_WORDS = {"), b = s.slice(at, s.indexOf("\n};", at)); return b.split("\n").filter(l => l.startsWith("    lead: \"")).map(l => JSON.parse(l.slice(10, -1))); };
 const EN = {
   lead: policyLead()[0],
-  unread: "The organisation's settings could not be read just now. Etiuda will try again.",
+  unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
 };
 const PL = {
   lead: policyLead()[1],
-  unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda spróbuje ponownie.",
+  unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
 };
 const FILE = "quay/etiuda-team.json";
 const LONG = "D:\\" + "a".repeat(1021);

@@ -4580,7 +4580,7 @@ check(regStand.held(), "rs1 every reg call was answered by the stand-in, the pol
     /* MOVED (the copywriter's words for the desk's own catalog folder, which is no team's): old EN "...where the team's folder should be..." and "...did not open the team's folder just now...", PL "folder zespołu" and "folderu zespołu"; new, "the catalog folder" / "folder z plikami katalogów". */
     ["src/modules/host.js", "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.", "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece."],
     ["src/modules/host.js", "This computer did not open the catalog folder just now. Clicking the link again tries again.", "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik."],
-    ["src/modules/manage.js", "These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered.", "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony."]
+    ["src/modules/manage.js", "These changes stay on this desk until Etiuda Desk closes; when it opens again, the catalog is as delivered.", "Zmiany zostają na tym stanowisku do zamknięcia Etiudy Desk; po ponownym uruchomieniu katalog jest taki, jak został dostarczony."]
   ];
   /* Said in a t() call: as its one literal, or as an arm of a conditional that is t()'s whole argument, t(a ? "..." : "...").
      Between the t( and the literal only ternary arms may stand: no bracket, call, object, comment or other quoting. */
