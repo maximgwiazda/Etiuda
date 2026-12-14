@@ -7,8 +7,10 @@
 const PL_VOWELS = "aąeęioóuy";
 function isVowelPL(ch){ return !!ch && PL_VOWELS.indexOf(ch) > -1; }
 function zForm(phrase){
-  // Markup, a quote mark or a bracket opening the clause is not the sound the preposition meets.
-  const w = String(phrase||"").replace(/<[^<>]*>/g," ").trim().toLowerCase().replace(/^[^\p{L}]+/u,"");
+  // Markup, a quote mark or a bracket opening the clause is not the sound the preposition meets. An inline tag
+  // sits inside a word and splits nothing; a line or block tag ends one.
+  const w = String(phrase||"").replace(/<\/?(?:br|p|div|li|ul|ol|tr|td|th|h[1-6]|hr|table|blockquote)\b[^<>]*>/gi," ")
+    .replace(/<[^<>]*>/g,"").trim().toLowerCase().replace(/^[^\p{L}]+/u,""); /* plant:fc-z-tag-word */
   if(!w) return "z";
   if(/^mn(ą|ie)(?!\p{L})/u.test(w)) return "ze";   // ze mną, ze mnie; not "z mniejszym"
   if(/^sobą(?!\p{L})/u.test(w)) return "ze";       // ze sobą; not "z sobotą"

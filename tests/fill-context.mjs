@@ -19,6 +19,7 @@
  *   fc29           a z joined to a word by a hyphen, left as written
  *   fc30           a z written against the token with no space, left as written
  *   fc31           the import's refusal toast giving the reason a former spelling was refused, in English and Polish
+ *   fc32           z or ze agreeing with the word seen through markup inside it or around the token
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -124,7 +125,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 64;
+const EXPECTED = 65;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -215,6 +216,14 @@ eq("fc29", [say("Plan-Z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), 
 eq("fc30", [say("z{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("Ze{SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
   say("z{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", "pl", { intents: [mail] })],
   ["zzmianą rezerwacji", "Zemailem", "zszkołą"], "a z written against the token with no space is not a preposition and stays as written");
+const tagged = intent("t:tag", "juice", "s<b>okiem</b>");
+eq("fc32", [say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [tagged] }), say("z <b>{SCENARIO_INSTRUMENTAL}</b>", "pl", { intents: [change] }),
+  say("<i>Z</i> <b>{SCENARIO_INSTRUMENTAL}</b>", "pl", { intents: [change] }), say("z <b>{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}</b>", "pl", { intents: [mail] }),
+  say("z {SCENARIO_INSTRUMENTAL:<b>szkołą</b>|szkołami|x}", "pl", { intents: [mail] }), say("z<b>{SCENARIO_INSTRUMENTAL}</b>", "pl", { intents: [change] }),
+  say("a<b>z</b> {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] })],
+  ["z s<b>okiem</b>", "ze <b>zmianą rezerwacji</b>", "<i>Ze</i> <b>zmianą rezerwacji</b>", "ze <b>szkołą</b>", "ze <b>szkołą</b>",
+    "z<b>zmianą rezerwacji</b>", "a<b>z</b> zmianą rezerwacji"],
+  "z or ze agrees with the word the reader sees through markup inside it or around the token, and a z glued to the token or a word through a tag stays as written");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 /* The words a picked file carries: import refuses each former spelling with what to write instead, in a body, a scenario form
    and a rule's words alike; the same file without it reads, and handed over at boot, as a desk's own, it still opens. */
@@ -406,8 +415,11 @@ const PLANTS = [
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
-  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\\S\\r\\n]+(?:<[^<>]*>)*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\\S\\r\\n]*(?:<[^<>]*>)*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-tag-inline", "fc32", "src/modules/intent-text.js", "const SCENARIO_INLINE=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\}/gu;"],
+  ["fc-z-tag-word", "fc32", "src/modules/polish.js", "    .replace(/<[^<>]*>/g,\" \").trim().toLowerCase().replace(/^[^\\p{L}]+/u,\"\");"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],

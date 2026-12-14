@@ -161,9 +161,10 @@ const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
    preposition written directly before the token agrees, and the engine never writes one: it
    supplies the decision and the catalog every word, the rule written beside {DAYPART}. */
 /* A z joined to a word by a hyphen or any dash ("Plan-Z") is part of that word, and one written against the token
-   with no space is not a preposition: both stay as written. */
-const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu; /* plant:fc-z-hyphen */ /* plant:fc-z-glued */
-const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+   with no space is not a preposition: both stay as written. A tag between them is read through: it shows no
+   letter and no space. */
+const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\S\r\n]+(?:<[^<>]*>)*)(?=\{SCENARIO_INSTRUMENTAL\})/gu; /* plant:fc-z-hyphen */ /* plant:fc-z-glued */ /* plant:fc-z-tag-gap */
+const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\S\r\n]+(?:<[^<>]*>)*)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu; /* plant:fc-z-tag-inline */
 function scenarioPreposition(prep,words){
   const form=zForm(words);
   if(form.length===prep.length) return prep;
