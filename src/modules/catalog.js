@@ -112,8 +112,8 @@ function parseCatalogFile(text){
   if(wants){ const e=new Error("needs Etiuda "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
   const c=normaliseCatalog(catalogFromV2(data));
   /* A PICKED FILE ONLY: the handed catalog at boot and the stored one skip this, so a desk keeps what it holds. */
-  const old=v2RetiredTokens(data);
-  if(old.length) throw new Error(old[0]+(old.length>1?" (and "+(old.length-1)+" more)":"")); /* plant:fc-retired-import */
+  const seen=[], old=v2RetiredTokens(data,seen);
+  if(old.length) throw Object.assign(new Error(old[0]+(old.length>1?" (and "+(old.length-1)+" more)":"")), {retired:seen[0]}); /* plant:fc-retired-import */
   catalogDocKeep(c,data);
   return c;
 }
@@ -124,8 +124,18 @@ function eNeedsNewerLine(v){
     .split("{VERSION}").join(String(v||""));
 }
 function eUnreadableLine(e,name){
-  return e&&e.needsEngine ? eNeedsNewerLine(e.needsEngine)
-    : t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name||""));
+  if(e&&e.needsEngine) return eNeedsNewerLine(e.needsEngine);
+  const line=t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name||""));
+  const why=e&&e.retired ? eRetiredLine(e.retired) : ""; /* plant:fc-retired-toast */
+  return why ? line+" "+why : line;
+}
+/* WHY A FORMER SPELLING WAS REFUSED, with no order in it. Outside Polish {Z} has nothing in its place, so only the first sentence
+   of its line is said; both languages end that sentence at the first full stop. */
+function eRetiredLine(r){
+  const old=String(r.old||"");
+  if(r.now) return t("{OLD} is no longer a variable; {NEW} takes its place.").split("{OLD}").join(old).split("{NEW}").join(String(r.now));
+  const s=t("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.");
+  return s.slice(0,s.indexOf(". ")+1).split("{OLD}").join(old);
 }
 /* The code a failed read may carry: "empty" where the read came back with no text, an operating
    system's short code where it named one, and "" where it named none. Anything else is dropped,

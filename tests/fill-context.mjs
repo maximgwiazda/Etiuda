@@ -18,6 +18,7 @@
  *                  opening, and those spellings handed straight to fill() filling nothing
  *   fc29           a z joined to a word by a hyphen, left as written
  *   fc30           a z written against the token with no space, left as written
+ *   fc31           the import's refusal toast giving the reason a former spelling was refused, in English and Polish
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -123,7 +124,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 62;
+const EXPECTED = 64;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -224,6 +225,7 @@ const oldFile = (body, extra) => Object.assign({ format: 2, kind: "etiuda-catalo
   tags: [{ id: "t-op", kind: "shelf", label: { en: "Open" } }, { id: "t-mail", kind: "request", clause: { en: "emailing us" }, topic: { en: "Mail" } }],
   cards: [{ id: "c-one", shelf: "t-op", bodyShape: "plain", title: { en: "One" }, body: { en: "Hello.", pl: body } }] }, extra || {});
 const importSays = doc => { if (!CT) return "no catalog.js"; try { CT.parseCatalogFile(J(doc)); return "read"; } catch (e) { return String(e && e.message); } };
+const enZ = (() => { const d = oldFile("Cześć."); d.cards[0].body.en = "Hello {Z} you."; return d; })();
 const ruleFile = w => oldFile("Cześć.", { variables: { list: [{ name: "WHEN", rules: [{ when: [], write: { en: "soon", pl: w } }] }] } });
 const formFile = topic => { const d = oldFile("Cześć."); d.tags[1].topic = { en: topic }; return d; };
 const handed = doc => {
@@ -233,16 +235,35 @@ const handed = doc => {
 };
 eq("fc28", [say("{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "pl", { intents: [change], vars: retired }), say("{TOPIC} {Z}", "en", { vars: retired }),
   importSays(oldFile("{Z} {INTENT}")), importSays(oldFile("O {TOPIC}")), importSays(oldFile("z {INTENT:a|b}")), importSays(ruleFile("{Z}")),
-  importSays(formFile("{INTENT}")), importSays(oldFile("z {SCENARIO_INSTRUMENTAL}")), importSays(oldFile("Kod {{Z}} i {{INTENT}}")), await handed(oldFile("{Z} {INTENT}"))],
+  importSays(formFile("{INTENT}")), importSays(oldFile("z {SCENARIO_INSTRUMENTAL}")), importSays(oldFile("Kod {{Z}} i {{INTENT}}")), importSays(enZ), await handed(oldFile("{Z} {INTENT}"))],
   ["{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "{TOPIC} {Z}",
     "card c-one (pl): {Z} is no longer a token. Write z in its place.",
     "card c-one (pl): {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.",
     "card c-one (pl): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
     "variables WHEN: rule 1 (pl): {Z} is no longer a token. Write z in its place.",
     "tag t-mail topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
-    "read", "read", "opens"],
-  "a picked file whose body, scenario form or rule writes INTENT, TOPIC or Z is refused with its replacement, the renamed one and a doubled brace read, "
+    "read", "read", "card c-one (en): {Z} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "opens"],
+  "a picked file whose body, scenario form or rule writes INTENT, TOPIC or Z is refused with its replacement, {Z} outside Polish as one to delete, "
+  + "the renamed one and a doubled brace read, "
   + "a desk's own handed catalog still opens, and fill() given the old spellings copies them as written, never filled");
+/* The refusal's toast: the file's line, then the reason with no order in it; outside Polish {Z} has no replacement, so only the first
+   sentence of its line is said. In each interface language. */
+const toastOf = async (doc, lang) => {
+  if (!CT) return "no catalog.js";
+  const ST = await import(MODG(MODDIR, "storage.js"));
+  let e = null;
+  try { CT.parseCatalogFile(J(doc)); } catch (x) { e = x; }
+  ST.lsSet("eUiLang", lang);
+  try { return CT.eUnreadableLine(e, "old.ec"); } finally { ST.lsDel("eUiLang"); }
+};
+eq("fc31", [await toastOf(oldFile("O {TOPIC}"), "en"), await toastOf(oldFile("z {INTENT}"), "pl"), await toastOf(enZ, "en"), await toastOf(enZ, "pl"),
+  await toastOf(oldFile("{Z} {INTENT}"), "en")],
+  ["old.ec is not a catalog file Etiuda can read. {TOPIC} is no longer a variable; {SCENARIO_NOMINATIVE} takes its place.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {INTENT} nie jest już zmienną; zastępuje ją {SCENARIO_INSTRUMENTAL}.",
+    "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną.",
+    "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable; z takes its place."],
+  "the import's refusal says why after the file's line, in English and Polish, and a {Z} outside Polish only that it is no longer a variable");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -384,6 +405,7 @@ const PLANTS = [
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
+  ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],

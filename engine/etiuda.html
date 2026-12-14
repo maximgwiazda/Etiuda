@@ -8630,6 +8630,8 @@ What is typed here stays in this browser.`;
     "Choose the folder Etiuda reads catalog files from": "Wybierz folder, z którego Etiuda czyta pliki katalogów",
     "That setting could not be saved.": "Nie udało się zapisać tego ustawienia.",
     "{FILE} is not a catalog file Etiuda can read.": "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
+    "{OLD} is no longer a variable; {NEW} takes its place.": "{OLD} nie jest już zmienną; zastępuje ją {NEW}.",
+    "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.": "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
     "This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.": "To wydanie wymaga Etiudy w wersji {VERSION} lub nowszej, więc zostało zachowane, ale nie jest jeszcze używane, a obecne wydanie działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy nowe wydanie pojawi się tutaj.",
     "{FILE} could not be read.": "Nie udało się odczytać pliku {FILE}.",
     "This computer has no permission to read {FILE}. A copy in a readable folder, such as Documents, can be chosen instead.": "Brak uprawnień do odczytu pliku {FILE}. Można wybrać kopię z dostępnego folderu, na przykład z Dokumentów.",
@@ -12267,7 +12269,7 @@ What is typed here stays in this browser.`;
       if (last && Array.isArray(last.when) && last.when.length) out.push(where + "the last rule has conditions, and the last is Otherwise");
     });
   }
-  function v2RetiredTokens(data) {
+  function v2RetiredTokens(data, found) {
     const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" }, RE = /\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/g;
     const out = [];
     const first = (s) => {
@@ -12279,8 +12281,10 @@ What is typed here stays in this browser.`;
     const scan = (where, words) => {
       if (!words || typeof words !== "object" || Array.isArray(words)) return;
       Object.keys(words).forEach((code) => {
-        const name = first(v2Str(words[code]));
-        if (name) out.push(where + " (" + code + "): {" + name + "} is no longer a token. Write " + RETIRED[name] + " in its place.");
+        const name = first(v2Str(words[code])), now = name === "Z" && code !== "pl" ? "" : RETIRED[name];
+        if (!name) return;
+        out.push(where + " (" + code + "): {" + name + "} is no longer " + (now ? "a token. Write " + now + " in its place." : "a variable. Outside Polish nothing takes its place, so delete it."));
+        if (Array.isArray(found)) found.push({ old: "{" + name + "}", now });
       });
     };
     (Array.isArray(data && data.cards) ? data.cards : []).forEach((c, i) => scan("card " + (v2Str(c && c.id) || "[" + i + "]"), c && c.body));
@@ -17167,8 +17171,8 @@ What is typed here stays in this browser.`;
       throw e;
     }
     const c = normaliseCatalog(catalogFromV2(data));
-    const old = v2RetiredTokens(data);
-    if (old.length) throw new Error(old[0] + (old.length > 1 ? " (and " + (old.length - 1) + " more)" : ""));
+    const seen = [], old = v2RetiredTokens(data, seen);
+    if (old.length) throw Object.assign(new Error(old[0] + (old.length > 1 ? " (and " + (old.length - 1) + " more)" : "")), { retired: seen[0] });
     catalogDocKeep(c, data);
     return c;
   }
@@ -17176,7 +17180,16 @@ What is typed here stays in this browser.`;
     return t("This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.").split("{VERSION}").join(String(v || ""));
   }
   function eUnreadableLine(e, name) {
-    return e && e.needsEngine ? eNeedsNewerLine(e.needsEngine) : t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name || ""));
+    if (e && e.needsEngine) return eNeedsNewerLine(e.needsEngine);
+    const line = t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name || ""));
+    const why = e && e.retired ? eRetiredLine(e.retired) : "";
+    return why ? line + " " + why : line;
+  }
+  function eRetiredLine(r) {
+    const old = String(r.old || "");
+    if (r.now) return t("{OLD} is no longer a variable; {NEW} takes its place.").split("{OLD}").join(old).split("{NEW}").join(String(r.now));
+    const s = t("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.");
+    return s.slice(0, s.indexOf(". ") + 1).split("{OLD}").join(old);
   }
   function fileReadCode(got) {
     if (!got || typeof got !== "object") return "";

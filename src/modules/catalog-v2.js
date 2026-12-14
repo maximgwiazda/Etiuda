@@ -567,8 +567,9 @@ function v2VarProblems(v,codes,out){
 }
 /* THE FORMER SPELLINGS IN WHAT A FILE WRITES: reply bodies, rule words and scenario forms, which no filler reads, so each
    would reach the clipboard as written. Import alone asks (parseCatalogFile); a catalog a desk already holds is never read
-   through here, and still opens. Self-contained, as v2VarProblems is, because harnesses slice this module's functions. */
-function v2RetiredTokens(data){
+   through here, and still opens. Self-contained, as v2VarProblems is, because harnesses slice this module's functions.
+   `found`, where given, takes each finding as {old, now}, now "" where nothing replaces it. */
+function v2RetiredTokens(data,found){
   const RETIRED={INTENT:"{SCENARIO_INSTRUMENTAL}", TOPIC:"{SCENARIO_NOMINATIVE}", Z:"z"}, RE=/\{(INTENT|TOPIC|Z)(?::[^{}]*)?\}/g;
   const out=[];
   /* A doubled brace, {{Z}}, is text for another platform and passes as written, as Studio's publish scan lets it. */
@@ -576,8 +577,11 @@ function v2RetiredTokens(data){
   const scan=(where,words)=>{
     if(!words||typeof words!=="object"||Array.isArray(words)) return;
     Object.keys(words).forEach(code=>{
-      const name=first(v2Str(words[code]));
-      if(name) out.push(where+" ("+code+"): {"+name+"} is no longer a token. Write "+RETIRED[name]+" in its place.");
+      const name=first(v2Str(words[code])), now=name==="Z"&&code!=="pl" ? "" : RETIRED[name];
+      if(!name) return;
+      /* Outside Polish {Z} has no replacement: it goes, in Studio's sentence for it. */
+      out.push(where+" ("+code+"): {"+name+"} is no longer "+(now ? "a token. Write "+now+" in its place." : "a variable. Outside Polish nothing takes its place, so delete it."));
+      if(Array.isArray(found)) found.push({old:"{"+name+"}", now:now});
     });
   };
   (Array.isArray(data&&data.cards)?data.cards:[]).forEach((c,i)=>scan("card "+(v2Str(c&&c.id)||("["+i+"]")),c&&c.body));
