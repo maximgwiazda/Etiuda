@@ -164,12 +164,17 @@ function eRetiredLine(r){
   const s=t("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.");
   return s.slice(0,s.indexOf(". ")+1).split("{OLD}").join(old);
 }
-/* A REPLY A TEAMMATE SHARED is a picked file of one card: a former spelling in it is refused with the reason import gives, so Keep
-   never puts a token no filler reads on this desk. "" where the reply holds none. */
-function sharedReplyRefusal(card){
+/* A REPLY A TEAMMATE SHARED writing a former spelling is refused, so Keep never puts a token no filler reads on this desk; the
+   receiver cannot edit it, so the line sends them to Decline and to its sender, by name where the item carries one. "" where it holds none. */
+function sharedReplyRefusal(card,name){
   const seen=[];
   v2RetiredTokens({ cards:[card] },seen); /* plant:share-retired */
-  return seen.length ? eRetiredLine(seen[0]) : "";
+  if(!seen.length) return "";
+  const who=String(name||"").trim();
+  const s=who
+    ? t("This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask {NAME}, who shared it, to mend it and share it again.")
+    : t("This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again."); /* plant:share-named */
+  return s.split("{OLD}").join(String(seen[0].old||"")).split("{NAME}").join(who);
 }
 /* The code a failed read may carry: "empty" where the read came back with no text, an operating
    system's short code where it named one, and "" where it named none. Anything else is dropped,

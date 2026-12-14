@@ -21,7 +21,7 @@
  *   fc31           the import's refusal toast giving the reason a former spelling was refused, in English and Polish
  *   fc32           z or ze agreeing with the word seen through markup inside it or around the token
  *   fc33           the marked preview, fences removed, writing what the plain copy writes, a z a variable writes included
- *   fc34           a reply a teammate shared refused for a former spelling with import's reason, in English and Polish
+ *   fc34           a reply a teammate shared refused for a former spelling with one line to Decline and ask its sender, named or not, in English and Polish
  *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
  *   fc36           a file refused for its replies told why in the reader's words, English and Polish, its raw line kept
  *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
@@ -287,22 +287,25 @@ eq("fc31", [await toastOf(oldFile("O {TOPIC}"), "en"), await toastOf(oldFile("z 
     "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną.",
     "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable; z takes its place."],
   "the import's refusal says why after the file's line, in English and Polish, and a {Z} outside Polish only that it is no longer a variable");
-/* A reply a teammate shared is a picked file of one card: a former spelling in it is refused, with the reason import gives, in each
-   interface language; a reply without one is kept. */
-const sharedSays = async (c, lang) => {
+/* A reply a teammate shared writing a former spelling is refused with one line, in each interface language: Decline it and ask its
+   sender, by name where the item names them; a reply without one is kept. */
+const sharedSays = async (c, lang, name) => {
   if (!CT) return "no catalog.js";
   if (typeof CT.sharedReplyRefusal !== "function") return "no sharedReplyRefusal";
   const ST = await import(MODG(MODDIR, "storage.js"));
   ST.lsSet("eUiLang", lang);
-  try { return CT.sharedReplyRefusal(c); } finally { ST.lsDel("eUiLang"); }
+  try { return CT.sharedReplyRefusal(c, name); } finally { ST.lsDel("eUiLang"); }
 };
 const sharedCard = body => ({ id: "c-shared", shelf: "t-op", bodyShape: "plain", title: { en: "Shared" }, body });
-eq("fc34", [await sharedSays(sharedCard({ en: "Hello.", pl: "z {INTENT}" }), "en"), await sharedSays(sharedCard({ en: "On {TOPIC}." }), "pl"),
-  await sharedSays(sharedCard({ en: "Hello {Z} you." }), "en"), await sharedSays(sharedCard({ en: "Hello.", pl: "z {SCENARIO_INSTRUMENTAL}" }), "en"),
-  await sharedSays(sharedCard({ en: "Code {{Z}}." }), "en")],
-  ["{INTENT} is no longer a variable; {SCENARIO_INSTRUMENTAL} takes its place.", "{TOPIC} nie jest już zmienną; zastępuje ją {SCENARIO_NOMINATIVE}.",
-    "{Z} is no longer a variable.", "", ""],
-  "a shared reply writing a former spelling is refused with import's reason in the interface's language; the renamed one and a doubled brace are kept");
+eq("fc34", [await sharedSays(sharedCard({ en: "Hello.", pl: "z {INTENT}" }), "en", "Ewa Nowak"), await sharedSays(sharedCard({ en: "On {TOPIC}." }), "pl", "Ewa Nowak"),
+  await sharedSays(sharedCard({ en: "Hello {Z} you." }), "en"), await sharedSays(sharedCard({ en: "Hello {Z} you." }), "pl", " "),
+  await sharedSays(sharedCard({ en: "Hello.", pl: "z {SCENARIO_INSTRUMENTAL}" }), "en", "Ewa Nowak"), await sharedSays(sharedCard({ en: "Code {{Z}}." }), "en")],
+  ["This reply uses {INTENT}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask Ewa Nowak, who shared it, to mend it and share it again.",
+    "Ta odpowiedź zawiera {TOPIC}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła (Ewa Nowak), o poprawienie i ponowne udostępnienie.",
+    "This reply uses {Z}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again.",
+    "Ta odpowiedź zawiera {Z}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła, o poprawienie i ponowne udostępnienie.",
+    "", ""],
+  "a shared reply writing a former spelling is refused with one line sending the receiver to Decline and its sender, named where the item names them, in English and Polish; the renamed one and a doubled brace are kept");
 /* A picked file whose own variable takes a former name is refused with the same reason after the file's line, in each interface language. */
 const namedFile = name => oldFile("Cześć.", { variables: { list: [{ name, rules: [{ when: [], write: { en: "x", pl: "x" } }] }] } });
 eq("fc35", [await toastOf(namedFile("INTENT"), "en"), await toastOf(namedFile("TOPIC"), "en"), await toastOf(namedFile("Z"), "en"),
@@ -507,6 +510,7 @@ const PLANTS = [
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
   ["share-retired", "fc34", "src/modules/catalog.js", "  void v2RetiredTokens;"],
+  ["share-named", "fc34", "src/modules/catalog.js", "    : t(\"This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask {NAME}, who shared it, to mend it and share it again.\");"],
   ["fc-retired-name", "fc35", "src/modules/catalog.js", "    void named;"],
   ["fc-reason-line", "fc36", "src/modules/catalog.js", "  const c=\"\";"],
   ["v2-no-list", "fc37", "src/modules/catalog-v2.js", "  if(!Array.isArray(data.cards)) throw new Error(\"cards: absent, or not a list\");"],

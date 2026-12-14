@@ -396,7 +396,7 @@ function openInboxBubble(){
       busy(true);
       if(whyEl){ whyEl.hidden=true; whyEl.textContent=""; }
       /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
-      const refused=sharedReplyRefusal(cur.card);
+      const refused=sharedReplyRefusal(cur.card, cur.fromName); /* plant:share-keep-refusal */
       if(refused){
         busy(false);
         if(whyEl){ whyEl.textContent=refused; whyEl.hidden=false; }

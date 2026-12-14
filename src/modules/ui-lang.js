@@ -213,6 +213,8 @@ UI_STRINGS.pl={
   "Reply {N} has no title.":"Odpowiedź {N} nie ma tytułu.",
   "Reply {N} (\"{TITLE}\") has no text in {LANG}, the primary language.":"Odpowiedź {N} (\"{TITLE}\") nie ma treści w języku głównym ({LANG}).",
   "{OLD} is no longer a variable; {NEW} takes its place.":"{OLD} nie jest już zmienną; zastępuje ją {NEW}.",
+  "This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask {NAME}, who shared it, to mend it and share it again.":"Ta odpowiedź zawiera {OLD}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła ({NAME}), o poprawienie i ponowne udostępnienie.",
+  "This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again.":"Ta odpowiedź zawiera {OLD}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła, o poprawienie i ponowne udostępnienie.",
   "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":"{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
   "This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.":"To wydanie wymaga Etiudy w wersji {VERSION} lub nowszej, więc zostało zachowane, ale nie jest jeszcze używane, a obecne wydanie działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy nowe wydanie pojawi się tutaj.",
   "{FILE} could not be read.":"Nie udało się odczytać pliku {FILE}.",
