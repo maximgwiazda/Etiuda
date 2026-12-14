@@ -22,6 +22,7 @@
  *   fc32           z or ze agreeing with the word seen through markup inside it or around the token
  *   fc33           the marked preview, fences removed, writing what the plain copy writes, a z a variable writes included
  *   fc34           a reply a teammate shared refused for a former spelling with import's reason, in English and Polish
+ *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -127,7 +128,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 67;
+const EXPECTED = 68;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -300,6 +301,18 @@ eq("fc34", [await sharedSays(sharedCard({ en: "Hello.", pl: "z {INTENT}" }), "en
   ["{INTENT} is no longer a variable; {SCENARIO_INSTRUMENTAL} takes its place.", "{TOPIC} nie jest już zmienną; zastępuje ją {SCENARIO_NOMINATIVE}.",
     "{Z} is no longer a variable.", "", ""],
   "a shared reply writing a former spelling is refused with import's reason in the interface's language; the renamed one and a doubled brace are kept");
+/* A picked file whose own variable takes a former name is refused with the same reason after the file's line, in each interface language. */
+const namedFile = name => oldFile("Cześć.", { variables: { list: [{ name, rules: [{ when: [], write: { en: "x", pl: "x" } }] }] } });
+eq("fc35", [await toastOf(namedFile("INTENT"), "en"), await toastOf(namedFile("TOPIC"), "en"), await toastOf(namedFile("Z"), "en"),
+  await toastOf(namedFile("INTENT"), "pl"), await toastOf(namedFile("TOPIC"), "pl"), await toastOf(namedFile("Z"), "pl"), importSays(namedFile("WHEN"))],
+  ["old.ec is not a catalog file Etiuda can read. {INTENT} is no longer a variable; {SCENARIO_INSTRUMENTAL} takes its place.",
+    "old.ec is not a catalog file Etiuda can read. {TOPIC} is no longer a variable; {SCENARIO_NOMINATIVE} takes its place.",
+    "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable; z takes its place.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {INTENT} nie jest już zmienną; zastępuje ją {SCENARIO_INSTRUMENTAL}.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {TOPIC} nie jest już zmienną; zastępuje ją {SCENARIO_NOMINATIVE}.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną; zastępuje ją z.",
+    "read"],
+  "a variable named INTENT, TOPIC or Z is refused with what takes its place, in English and Polish; another name reads");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -443,6 +456,7 @@ const PLANTS = [
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
   ["share-retired", "fc34", "src/modules/catalog.js", "  void v2RetiredTokens;"],
+  ["fc-retired-name", "fc35", "src/modules/catalog.js", "    void named;"],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]+(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]*(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],

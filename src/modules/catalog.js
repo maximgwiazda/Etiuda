@@ -110,7 +110,16 @@ function parseCatalogFile(text){
   catch(e){ throw new Error("not a catalog - "+(e&&e.message?e.message:"could not parse")); }
   const wants=v2NeedsEngine(data,E_VERSION);
   if(wants){ const e=new Error("needs Etiuda "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
-  const c=normaliseCatalog(catalogFromV2(data));
+  let c;
+  /* The validator refuses a variable under a former name before the words are read: the refusal carries the reason import gives. */
+  try{ c=normaliseCatalog(catalogFromV2(data)); }
+  catch(e){
+    const seen=[];
+    v2RetiredTokens(data,seen);
+    const named=seen.filter(r=>r.name)[0];
+    if(named && e && typeof e==="object" && !e.retired) e.retired=named; /* plant:fc-retired-name */
+    throw e;
+  }
   /* A PICKED FILE ONLY: the handed catalog at boot and the stored one skip this, so a desk keeps what it holds. */
   const seen=[], old=v2RetiredTokens(data,seen);
   if(old.length) throw Object.assign(new Error(old[0]+(old.length>1?" (and "+(old.length-1)+" more)":"")), {retired:seen[0]}); /* plant:fc-retired-import */

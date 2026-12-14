@@ -590,6 +590,13 @@ function v2RetiredTokens(data,found){
   });
   const list=data&&data.variables&&Array.isArray(data.variables.list)?data.variables.list:[];
   list.forEach(d=>(Array.isArray(d&&d.rules)?d.rules:[]).forEach((r,j)=>scan("variables "+v2Str(d.name)+": rule "+(j+1),r&&r.write)));
+  /* A variable of the file's own under a former name, which the validator refuses first, gives the same reason; marked `name`. */
+  list.forEach(d=>{
+    const name=v2Str(d&&d.name);
+    if(!Object.prototype.hasOwnProperty.call(RETIRED,name)) return;
+    out.push("variables "+name+": {"+name+"} is no longer a token. Write "+RETIRED[name]+" in its place.");
+    if(Array.isArray(found)) found.push({old:"{"+name+"}", now:RETIRED[name], name:true});
+  });
   return out;
 }
 function v2ScenarioForm(tag,field,lang){ return v2Str((tag[field]||{})[lang]).trim(); }

@@ -12318,6 +12318,12 @@ What is typed here stays in this browser.`;
     });
     const list2 = data && data.variables && Array.isArray(data.variables.list) ? data.variables.list : [];
     list2.forEach((d) => (Array.isArray(d && d.rules) ? d.rules : []).forEach((r, j) => scan("variables " + v2Str(d.name) + ": rule " + (j + 1), r && r.write)));
+    list2.forEach((d) => {
+      const name = v2Str(d && d.name);
+      if (!Object.prototype.hasOwnProperty.call(RETIRED, name)) return;
+      out.push("variables " + name + ": {" + name + "} is no longer a token. Write " + RETIRED[name] + " in its place.");
+      if (Array.isArray(found)) found.push({ old: "{" + name + "}", now: RETIRED[name], name: true });
+    });
     return out;
   }
   function v2ScenarioForm(tag, field, lang2) {
@@ -17201,7 +17207,16 @@ What is typed here stays in this browser.`;
       e.needsEngine = wants;
       throw e;
     }
-    const c = normaliseCatalog(catalogFromV2(data));
+    let c;
+    try {
+      c = normaliseCatalog(catalogFromV2(data));
+    } catch (e) {
+      const seen2 = [];
+      v2RetiredTokens(data, seen2);
+      const named2 = seen2.filter((r) => r.name)[0];
+      if (named2 && e && typeof e === "object" && !e.retired) e.retired = named2;
+      throw e;
+    }
     const seen = [], old = v2RetiredTokens(data, seen);
     if (old.length) throw Object.assign(new Error(old[0] + (old.length > 1 ? " (and " + (old.length - 1) + " more)" : "")), { retired: seen[0] });
     catalogDocKeep(c, data);
