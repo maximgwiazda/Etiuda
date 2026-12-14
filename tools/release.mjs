@@ -268,7 +268,9 @@ if (on('window-wall')) {
 /* npm test carries build-fresh, so the artefact and its hash pin are proved to be the build of
    src/ inside this gate rather than beside it. */
 gate('the harness: npm test' + (FIXTURES ? ' with fixtures' : ', WITHOUT fixtures'), () => {
-  if (!FIXTURES) return 'NOT RUN in full: ETIUDA_FIXTURES is unset, so the catalog lint and the search evaluation would say NOT RUN and a release cannot be taken on that';
+  /* A Linux build is a test build and never a release, so it may go on without the catalog the lint and the evaluation need, and says so. */
+  if (!FIXTURES && !LINUX) return 'NOT RUN in full: ETIUDA_FIXTURES is unset, so the catalog lint and the search evaluation would say NOT RUN and a release cannot be taken on that';
+  if (!FIXTURES) console.log('  Linux test build: ETIUDA_FIXTURES is unset, so the catalog lint and the search evaluation say NOT RUN; this build is not a release');
   return npm('test') ? true : 'npm test failed';
 });
 

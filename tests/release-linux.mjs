@@ -26,7 +26,7 @@ import { releasePlan, planLines, linuxArtifacts, linuxArtifactProblems } from ".
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const LT = require(path.join(ROOT, "tools", "linux-test.cjs"));
-const EXPECTED = 28;
+const EXPECTED = 29;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -77,6 +77,8 @@ try {
   check(/releasePlan\(PLATFORM,/.test(text) && /PLATFORM = process\.env\.ETIUDA_RELEASE_PLATFORM \|\| process\.platform/.test(text), "2e release.mjs asks for the plan of the platform it runs on, or the one the tests name");
   check(["linux-package", "windows-package", "shell", "acceptance", "window-wall", "scratch-home"].every(id => text.indexOf("on('" + id + "')") > -1),
     "2f every platform-bound step in release.mjs is behind its plan id");
+  check(/if \(!FIXTURES && !LINUX\) return 'NOT RUN in full/.test(text) && /if \(!FIXTURES\) console\.log\('  Linux test build:/.test(text),
+    "2g without fixtures the harness gate stops on Windows as before, and on Linux goes on and says what it did not run");
 
   /* ---- 3. the test build's names ---- */
   const base = { productName: "Etiuda", appId: "app.etiuda.desktop", directories: { output: "x" }, win: { target: "nsis" },
