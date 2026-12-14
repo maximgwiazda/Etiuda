@@ -2066,7 +2066,9 @@ try {
       fs.writeFileSync(path.join(ud, "desk.bak2.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en", eStale: "older" } }), "utf8");
       return ud;
     };
-    const filesOf = ud => fs.readdirSync(ud).sort().map(f => f + ":" + crypto.createHash("sha256").update(fs.readFileSync(path.join(ud, f))).digest("hex").slice(0, 12)).join(",");
+    /* A folder the desk makes beside desk.json (a lifted plant's key store) is named as a folder, so the leg reads it as a change, not a throw. */
+    const filesOf = ud => fs.readdirSync(ud, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map(e => e.name + ":"
+      + (e.isDirectory() ? "dir" : crypto.createHash("sha256").update(fs.readFileSync(path.join(ud, e.name))).digest("hex").slice(0, 12))).join(",");
     const drive = async (ud, src) => {
       const D = loadDesk(ud, src);
       const before = filesOf(ud);
