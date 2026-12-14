@@ -188,18 +188,26 @@ function chromiumDesktop(env) {
    that is not running starts gnome-keyring by D-Bus activation, and with no keyring made yet it raised a prompt for a
    new password and held the desk (measured on Ubuntu); a locked one would ask to be unlocked. */
 const BUS_TOOL = "/usr/bin/dbus-send";
+/* One read-only question to the session bus, the four ruled ones alone (tests/shell-office.mjs 14h and 14i). Off Linux,
+   and wherever dbus-send fails, times out or is not there, the answer is "". */
+function busAsk(dest, at, method, ...args) {
+  if (process.platform !== "linux") return "";
+  try {
+    return String(execFileSync(BUS_TOOL, ["--session", "--print-reply=literal", "--reply-timeout=1500", "--dest=" + dest, at, method].concat(args),
+      { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }));
+  } catch { return ""; }
+}
 function keyringAnswers() {
-  const ask = (dest, at, method, ...args) => {
-    try {
-      return String(execFileSync(BUS_TOOL, ["--session", "--print-reply=literal", "--reply-timeout=1500", "--dest=" + dest, at, method].concat(args),
-        { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }));
-    } catch { return ""; }
-  };
-  if (!/^\s*boolean true\s*$/.test(ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.secrets"))) return false;
-  const at = ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.ReadAlias", "string:default").trim();
+  if (!/^\s*boolean true\s*$/.test(busAsk("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.secrets"))) return false;
+  const at = busAsk("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.ReadAlias", "string:default").trim();
   if (!/^\/org\/freedesktop\/secrets\/[A-Za-z0-9_/]+$/.test(at)) return false;
-  return /^\s*variant\s+boolean false\s*$/.test(ask("org.freedesktop.secrets", at, "org.freedesktop.DBus.Properties.Get",
+  return /^\s*variant\s+boolean false\s*$/.test(busAsk("org.freedesktop.secrets", at, "org.freedesktop.DBus.Properties.Get",
     "string:org.freedesktop.Secret.Collection", "string:Locked"));
+}
+/* Whether a tray host's watcher has an owner on the session bus: on Linux a tray icon shows only where one runs, and asking
+   whether its name has an owner starts nothing. */
+function trayHostAnswers() {
+  return /^\s*boolean true\s*$/.test(busAsk("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher"));
 }
 function keyringSwitch(platform, env, line) {
   if (platform !== "linux" || !/^(KDE3|LXQT|OTHER)$/.test(chromiumDesktop(env))) return null;
@@ -8060,7 +8068,23 @@ app.on("before-quit", (e) => {
 const QUIT_ON_CLOSE_KEY = "eQuitOnClose";
 let quitOnClose = false;
 let quitOnCloseKnown = false;
+/* A WINDOW CLOSED INTO THE TRAY MUST BE FOUND THERE AGAIN. On Linux an icon shows only where a StatusNotifier host runs,
+   and Electron makes a tray whether or not one does, so there the host's answer decides and no answer is no host: the
+   close quits as Quit on close would, a start with --hidden opens its window, and Settings shows Quit. Asked at start and
+   again when the tray is made (trayHostAnswers, beside the keyring's questions). */
+function trayShown(platform, hostAnswers) {
+  if (platform !== "linux") return true; /* plant:tray-shown-platform */
+  let shown = false;
+  try { shown = hostAnswers() === true; } catch { shown = false; } /* plant:tray-shown-host */
+  return shown;
+}
+let trayHostSeen = null;
+function trayHostShown(fresh) {
+  if (fresh || trayHostSeen === null) trayHostSeen = trayShown(process.platform, trayHostAnswers);
+  return trayHostSeen;
+}
 function readQuitOnClose() {
+  if (!trayHostShown()) return true; /* plant:tray-host-quit */
   if (!quitOnCloseKnown) {
     if (deskKeys === undefined) deskKeys = readDesk();
     quitOnClose = !!(deskKeys && deskKeys[QUIT_ON_CLOSE_KEY] === "1");
@@ -8230,6 +8254,7 @@ ipcMain.on("etiuda:host", (e) => {
     maximized: !!(win && win.isMaximized()),
     session: sessionEntries,
     ...(testServiceOn ? { testService: true } : {}), /* plant:ts-host */
+    ...(trayHostShown() ? {} : { trayShown: false }),
     // Whether the window is on screen yet, or never will be: a first load is answered before ready-to-show.
     shown: !!(win && (win.etiudaShown || (typeof win.isVisible === "function" && win.isVisible()))),
     /* Which file is loaded and where it was found, because the page cannot look: About prints
@@ -14935,7 +14960,8 @@ function spellingFromPackage(s) {
 /* THE TRAY. One icon for the desk. A harness launch and a shell with no tray stay without one.
    Notifications in the menu are a master switch kept in the place file; which notices fire is not this run's. */
 function launchHidden() {
-  return Array.isArray(process.argv) && process.argv.indexOf("--hidden") > -1;
+  return Array.isArray(process.argv) && process.argv.indexOf("--hidden") > -1
+    && trayHostShown(); /* plant:hidden-tray */
 }
 function trayWords() {
   try { return shellWords(); }
@@ -15289,6 +15315,7 @@ function ensureTray() {
       onQuit: () => { trayQuit(); },
       items: trayMenuItems(),
     });
+    trayHostShown(true);
   } catch (e) {
     console.error("etiuda: the tray could not be created - " + e.message);
     deskTray = null;
@@ -15430,6 +15457,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);
       ensureCatalogFolder();
+      trayHostShown(true);
       createWindow();
       armNoteLook();
       armSigninRenew();

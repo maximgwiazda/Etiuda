@@ -637,6 +637,74 @@ async function run() {
     }
   }
 
+  /* 12. THE TRAY THAT IS NOT SHOWN: on Linux an icon shows only where a StatusNotifier host runs, and Electron makes a
+     tray whether or not one does, so a close into it could strand the person. The shell's own trayShown, trayHostShown
+     and readQuitOnClose, run with the platform and the bus's answer stood in, then decideClose: Linux with no host, or
+     no answer to be had, quits; Linux with a host stays; Windows stays and asks nothing. Settings shows the same. */
+  {
+    const mainText = shellText(ROOT);
+    const fnOf = (src, name) => {
+      const head = new RegExp("^function " + name + "\\(", "m");
+      try { src = fileOf(src, t => head.test(t), "function " + name); } catch { return ""; }
+      const at = src.search(head);
+      const end = at < 0 ? -1 : src.indexOf("\n}", at);
+      return end < 0 ? "" : src.slice(at, end + 2);
+    };
+    const NO_BUS = new Error("no session bus");
+    const closeOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const read = new Function("process", "trayHostAnswers", [
+          "let deskKeys = {};", "const readDesk = () => ({});", "const QUIT_ON_CLOSE_KEY = \"eQuitOnClose\";",
+          "let quitOnClose = false;", "let quitOnCloseKnown = false;", "let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "readQuitOnClose"), "return readQuitOnClose;"].join("\n"))(
+          { platform }, () => { asked++; if (answer === NO_BUS) throw NO_BUS; return answer; });
+        return { decision: trayMod.decideClose({ stayInTray: !read() }), asked };
+      } catch (err) { return { decision: "threw: " + err.message, asked }; }
+    };
+    const say = (r) => JSON.stringify(r);
+    const lin0 = closeOf(mainText, "linux", false), lin1 = closeOf(mainText, "linux", true), linX = closeOf(mainText, "linux", NO_BUS);
+    const win = closeOf(mainText, "win32", false);
+    check(lin0.decision === "quit" && lin0.asked === 1, "th1 on Linux with no tray host on the session bus a close quits, as Quit on close would: " + say(lin0));
+    check(lin1.decision === "hide" && lin1.asked === 1, "th2 on Linux with a tray host a close stays in the tray, as today: " + say(lin1));
+    check(linX.decision === "quit", "th3 on Linux where the bus cannot be asked a close quits: " + say(linX));
+    check(win.decision === "hide" && win.asked === 0, "th4 CONTROL: on Windows a close stays in the tray and the bus is asked nothing: " + say(win));
+    const ens = fnOf(mainText, "ensureTray"), settingsSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
+    const preloadSrc = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
+    check(/deskTray = createTray\([\s\S]*?\);\s*trayHostShown\(true\);/.test(ens) && /trayHostShown\(true\);\s*createWindow\(\);/.test(mainText)
+      && /trayHostShown\(\) \? \{\} : \{ trayShown: false \}/.test(mainText) && preloadSrc.includes("host.trayShown === false ? { trayShown: false } : {}")
+      && settingsSrc.includes('lsGet("eQuitOnClose")==="1" || host.trayShown===false'),
+      "th5 the host is asked at start and again when the tray is made, and a Linux with none shows Quit in Settings through the preload");
+    /* A start with --hidden (the login item's) shows no window only where the tray shows; with no host it opens visible. */
+    const hiddenOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const hid = new Function("process", "trayHostAnswers", ["let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "launchHidden"), "return launchHidden;"].join("\n"))(
+          { platform, argv: ["etiuda", "--hidden"] }, () => { asked++; return answer; });
+        return { hidden: hid(), asked };
+      } catch (err) { return { hidden: "threw: " + err.message, asked }; }
+    };
+    const hid0 = hiddenOf(mainText, "linux", false), hid1 = hiddenOf(mainText, "linux", true), hidW = hiddenOf(mainText, "win32", false);
+    check(hid0.hidden === false, "th9 on Linux with no tray host a start with --hidden opens its window: " + say(hid0));
+    check(hid1.hidden === true, "th10 on Linux with a tray host a start with --hidden stays hidden: " + say(hid1));
+    check(hidW.hidden === true && hidW.asked === 0, "th11 CONTROL: on Windows a start with --hidden stays hidden and the bus is asked nothing: " + say(hidW));
+    check(/function trayHostAnswers\(\) \{\s*return \/\^\\s\*boolean true\\s\*\$\/\.test\(busAsk\(/.test(fnOf(mainText, "trayHostAnswers")),
+      "th12 the shell's answer is the session bus's, the fourth ruled question (tests/shell-office.mjs 14i)");
+    if (!PLANTS_OFF) {
+      const cutH = mainText.split("\n").filter((l) => l.indexOf("plant:hidden-tray") < 0).join("\n"), p4 = hiddenOf(cutH, "linux", false);
+      check(mainText.includes("plant:hidden-tray") && p4.hidden === true, "th13 control: cutting plant:hidden-tray starts hidden into a tray Linux does not show: " + say(p4));
+    }
+    if (PLANTS_OFF) console.log("  NOT RUN th6 to th8 and th13, the tray host's plant proofs (ETIUDA_PLANTS=off)");
+    else {
+      const cutOf = (tag) => mainText.split("\n").filter((l) => l.indexOf("plant:" + tag) < 0).join("\n");
+      const p1 = closeOf(cutOf("tray-host-quit"), "linux", false), p2 = closeOf(cutOf("tray-shown-host"), "linux", true), p3 = closeOf(cutOf("tray-shown-platform"), "win32", false);
+      check(mainText.includes("plant:tray-host-quit") && p1.decision === "hide", "th6 control: cutting plant:tray-host-quit hides into a tray Linux does not show: " + say(p1));
+      check(mainText.includes("plant:tray-shown-host") && p2.decision === "quit", "th7 control: cutting plant:tray-shown-host quits where a host answers: " + say(p2));
+      check(mainText.includes("plant:tray-shown-platform") && (p3.decision !== "hide" || p3.asked > 0), "th8 control: cutting plant:tray-shown-platform asks the bus on Windows: " + say(p3));
+    }
+  }
+
   console.log("\n#counts checks=" + checks + " failures=" + failed);
   process.exit(failed ? 1 : 0);
 }
