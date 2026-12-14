@@ -24,6 +24,7 @@
  *   fc34           a reply a teammate shared refused for a former spelling with import's reason, in English and Polish
  *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
  *   fc36           a file refused for its replies told why in the reader's words, English and Polish, its raw line kept
+ *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -129,7 +130,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 69;
+const EXPECTED = 70;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -333,13 +334,13 @@ const refusals = async lang => [await toastE(() => CT.parseCatalogFile(J(noCards
   await toastE(() => MJ.parseMacrosData({ cards: [{ en: "a" }] }), lang), await toastE(() => MJ.parseMacrosData({ cards: [{ t: "Hi" }] }), lang),
   ...(lang === "pl" ? [await toastE(() => MJ.parseMacrosData({ langs: [{ code: "xq", label: "XQ" }], cards: [{ title: "Hi" }] }), lang)] : [])];
 eq("fc36", [await refusals("en"), await refusals("pl")],
-  [[["old.ec is not a catalog file Etiuda can read. It holds no replies.", "no cards in file"],
+  [[["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "cards: absent, or not a list"],
     ["old.ec is not a catalog file Etiuda can read. It holds no replies.", "no cards in file"],
     ["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "expected { cards: [...] } or an array of cards"],
     ["old.ec is not a catalog file Etiuda can read. Reply 2 cannot be read.", "card 2: not an object"],
     ["old.ec is not a catalog file Etiuda can read. Reply 1 has no title.", "card 1: title (t) is required"],
     ["old.ec is not a catalog file Etiuda can read. Reply 1 (\"Hi\") has no text in English, the primary language.", "card 1 (\"Hi\"): EN (en) is required"]],
-   [["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.", "no cards in file"],
+   [["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.", "cards: absent, or not a list"],
     ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.", "no cards in file"],
     ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.", "expected { cards: [...] } or an array of cards"],
     ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi 2.", "card 2: not an object"],
@@ -347,6 +348,22 @@ eq("fc36", [await refusals("en"), await refusals("pl")],
     ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\"Hi\") nie ma treści w języku głównym (angielski).", "card 1 (\"Hi\"): EN (en) is required"],
     ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\"Hi\") nie ma treści w języku głównym (XQ).", "card 1 (\"Hi\"): XQ (body:xq) is required"]]],
   "a file refused for its replies is told why in English and Polish, by number, title and language name, lower case inside a Polish line and a code as the code, its raw line kept as the message");
+/* The same reasons reach a picked catalog file, whose replies the validator reads before any reader does: a list that is not one, a
+   reply that is not an object, one with no title and one with no text in the primary language. */
+const fileWith = edit => { const d = oldFile("Cześć."); edit(d); return d; };
+const fileRefusals = async lang => [await toastE(() => CT.parseCatalogFile(J(fileWith(d => { d.cards = "c-one"; }))), lang),
+  await toastE(() => CT.parseCatalogFile(J(fileWith(d => { d.cards.push(5); }))), lang),
+  await toastE(() => CT.parseCatalogFile(J(fileWith(d => { d.cards[0].title = {}; }))), lang),
+  await toastE(() => CT.parseCatalogFile(J(fileWith(d => { delete d.cards[0].body.en; }))), lang)].map(r => r[0]);
+eq("fc37", [await fileRefusals("en"), await fileRefusals("pl")],
+  [["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "old.ec is not a catalog file Etiuda can read. Reply 2 cannot be read.",
+    "old.ec is not a catalog file Etiuda can read. Reply 1 has no title.",
+    "old.ec is not a catalog file Etiuda can read. Reply 1 (\"One\") has no text in English, the primary language."],
+   ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi 2.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 nie ma tytułu.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\"One\") nie ma treści w języku głównym (angielski)."]],
+  "a picked catalog file refused for its replies is told why in English and Polish: no list, a reply unread, no title, no text in the primary language");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -492,6 +509,8 @@ const PLANTS = [
   ["share-retired", "fc34", "src/modules/catalog.js", "  void v2RetiredTokens;"],
   ["fc-retired-name", "fc35", "src/modules/catalog.js", "    void named;"],
   ["fc-reason-line", "fc36", "src/modules/catalog.js", "  const c=\"\";"],
+  ["v2-no-list", "fc37", "src/modules/catalog-v2.js", "  if(!Array.isArray(data.cards)) throw new Error(\"cards: absent, or not a list\");"],
+  ["v2-card-reason", "fc37", "src/modules/catalog-v2.js", "    if(false){"],
   ["fc-lang-lower", "fc36", "src/modules/catalog.js", "  return name;"],
   ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]+(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]*(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
