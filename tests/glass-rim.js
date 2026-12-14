@@ -121,7 +121,7 @@ async function bootAndDismiss(pg, url) {
   await pg.waitForFunction(() => document.querySelectorAll(".card").length > 0 || !!document.querySelector("#eCatalogOffer")
     || [...document.querySelectorAll("#tourRoot button")].some(x => x.offsetWidth > 0), { timeout: 30000 }).catch(() => {});
   for (const [sc, rx, n] of [["#tourRoot", "skip|not now|close|pomi", 1],
-                             ["#eCatalogOffer", "^(load|yes|tak)([^a-z]|$)|load it|load the catalog|sample catalog|update", 4],
+                             ["#eCatalogOffer", "^(load|yes|tak|confirm|potwierdź)([^a-z]|$)|load it|load the catalog|sample catalog|update", 4],
                              ["#tourRoot", "skip|not now|close|pomi", 3]]) {
     if (sc === "#eCatalogOffer") await pg.waitForSelector(sc, { timeout: 2500 }).catch(() => {});
     for (let i = 0; i < n; i++) { if (!(await press(rx, sc))) break; await sleep(1200); }
