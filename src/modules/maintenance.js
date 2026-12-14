@@ -88,6 +88,11 @@ function mtSignature(){
   if(!s || s==="valid") return "-";
   return {none:"unsigned",invalid:"changed since signed",unknown:"key not known here"}[s]||s;
 }
+/* The desk-backup reading from the host's refused files: a restore's unreadable mark left the desk as it was, so it is no backup. */
+function mtDeskBackup(refused){
+  const r=(refused||[]).filter(x=>x && x.restore!==true)[0]; /* plant:mt-restore-skip */
+  return r ? "restored"+(r.restored?" from "+fileStamp(r.restored):"") : "not needed";
+}
 function mtReadings(){
   const S=mtSafe, r=[];
   /* `title`, not `t`: t() is the translation function and the rows below now use it. */
@@ -221,10 +226,7 @@ function mtReadings(){
     const l=themeTrace().filter(x=>x[1]==="lost").pop();
     return l ? fileStamp(l[4]||l[0])+", "+l[2]+(l[3]!=null?" ("+l[3]+")":"") : "";
   }));
-  row("desk backup",S(()=>{
-    const r=eDeskRefused()[0];
-    return r ? "restored"+(r.restored?" from "+fileStamp(r.restored):"") : "not needed";
-  }),eDeskRefused().length>0);
+  row("desk backup",S(()=>mtDeskBackup(eDeskRefused())),mtDeskBackup(eDeskRefused())!=="not needed");
   row("statistics",S(()=>{
     const days=Object.keys(pack.days||{}).length;
     let n=0; Object.values(pack.useCounts||{}).forEach(v=>{ n+=(+v||0); });
@@ -720,5 +722,6 @@ export {
   mtHealthHtml,
   mtReportText,
   mtTeamLine,
-  mtMaintBody
+  mtMaintBody,
+  mtDeskBackup
 };

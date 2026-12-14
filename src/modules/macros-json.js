@@ -59,7 +59,8 @@ function parseMacrosData(data){
   let items=null;
   if(Array.isArray(data)) items=data;
   else if(data&&typeof data==="object"&&Array.isArray(data.cards)) items=data.cards;
-  else throw new Error("expected { cards: [...] } or an array of cards");
+  /* Each refusal keeps its line as written, which Studio matches, and carries `reason` for the desk's sentence (catalog.js eReasonLine). */
+  else throw Object.assign(new Error("expected { cards: [...] } or an array of cards"), {reason:{code:"no-list"}});
   if(data&&typeof data==="object"&&!Array.isArray(data)&&data.kind!=null&&!isMacrosJsonKind(data.kind)){
     throw new Error("unexpected kind (want playbook-cards)");
   }
@@ -74,16 +75,16 @@ function parseMacrosData(data){
   const bodyKeys=cardFieldKeys("body",codes);
   const out=[];
   items.forEach((rawM,bi)=>{
-    if(!rawM||typeof rawM!=="object") throw new Error("card "+(bi+1)+": not an object");
+    if(!rawM||typeof rawM!=="object") throw Object.assign(new Error("card "+(bi+1)+": not an object"), {reason:{code:"reply-unread", n:bi+1}});
     const title=String(rawM[tKey]!=null?rawM[tKey]:(rawM.title!=null?rawM.title:"")).trim();
     const cat=String(rawM.c!=null?rawM.c:(rawM.category!=null?rawM.category:"open")).trim()||"open";
     const body=String(rawM[bodyKey]!=null?rawM[bodyKey]:"");
-    if(!title) throw new Error("card "+(bi+1)+": title ("+tKey+") is required");
+    if(!title) throw Object.assign(new Error("card "+(bi+1)+": title ("+tKey+") is required"), {reason:{code:"reply-no-title", n:bi+1}});
     /* ONLY THE PRIMARY IS REQUIRED, the rule the editor states and the reader relies on: a
        missing translation falls back (see cardLang). Demanding both here refused a file this
        app had just written, since a card with no Polish is exported with an empty one. */
-    if(!body.trim()) throw new Error("card "+(bi+1)+' ("'+title+'"): '
-      +codes[0].toUpperCase()+" ("+bodyKey+") is required");
+    if(!body.trim()) throw Object.assign(new Error("card "+(bi+1)+' ("'+title+'"): '
+      +codes[0].toUpperCase()+" ("+bodyKey+") is required"), {reason:{code:"reply-no-text", n:bi+1, title:title, lang:codes[0]}});
     let id=String(rawM.id!=null?rawM.id:"").trim();
     /* THE ENGINE'S ONE MINTING, and its shape is a contract rather than a choice: the same
        string pack.js catalogCardId derives, and the one a 1.16.7 desk keyed its stars, hides

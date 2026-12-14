@@ -151,6 +151,8 @@ function pureFns() {
     "function splitWords(",
     "const PL_VOWELS",
     "function isVowelPL(",
+    "const BLOCK_TAGS=",
+    "const BLOCK_TAG_RE=",
     "function zForm(",
     "const PL_NAME_FORMS",
     "function plNameTable(",
@@ -2804,7 +2806,7 @@ function catalogLangTests() {
   V.setCatalogStop(null);
   eq("and dropping it puts the built-in back", V.affinityStop("pl").twoje, 1);
 
-  /* Spec 2.1: the card language supplies the default; commentLang is the fallback. */
+  /* The card language supplies the default; commentLang is the fallback for an action alone, and no scenario form arrives from it. */
   eq("comment language defaults to the primary", V.commentLang(), "en");
   V.setCommentLang("pl");
   eq("a code the catalog speaks is honoured", V.commentLang(), "pl");
@@ -2816,14 +2818,14 @@ function catalogLangTests() {
   eq("a topic the card language carries stays in that language",
      V.intentFieldAt(0, "topic", "pl"), "beta");
   V.SW_TOPIC_PL[0] = "";
-  eq("and a missing one falls back to the comment language",
-     V.intentFieldAt(0, "topic", "pl"), "alpha");
+  eq("and a missing one stays missing: no nominative arrives from the comment language",
+     V.intentFieldAt(0, "topic", "pl"), "");
   eq("and a missing action falls back the same way",
      V.intentFieldAt(0, "cmt", "pl"), "done-en");
   V.setContentLangs(["pl", "en"]);
   V.setCommentLang("en");
   eq("even when the comment language is not the primary",
-     V.intentFieldAt(0, "topic", "pl"), "alpha");
+     V.intentFieldAt(0, "topic", "pl"), "");
   V.SW_STORE.en.length = 0; V.SW_STORE.pl.length = 0;
   V.SW_STORE.en.push(""); V.SW_STORE.pl.push("beta-clause");
   V.setCommentLang("pl");
@@ -7214,6 +7216,15 @@ function lintCatalogTests() {
   const tokens = (en, pl) => { const c = toy(); c.cards[0].title.pl = "Witaj";
     c.cards[0].body = { en: en, pl: pl }; return c; };
   const TOK_WARN = / is not a token the desk fills/;
+  /* A catalog that defines its own WHO fills {WHO} with its rules, as the desk does: no rename error and no unknown-token line. */
+  {
+    const own = tokens("Hello {WHO}.", "Witaj {WHO}.");
+    own.variables = { list: [{ name: "WHO", rules: [{ when: [], write: { en: "X", pl: "X" } }] }] };
+    const r = lintCatalog(own), bare = lintCatalog(tokens("Hello {WHO}.", "Witaj."));
+    eq("lint a catalog defining its own WHO says nothing of {WHO}, while one that does not keeps the rename error",
+       [r.errors.filter(e => /WHO/.test(e)).length, r.warnings.filter(w => /WHO/.test(w)).length, bare.errors.filter(e => /\{WHO\} token in/.test(e)).length],
+       [0, 0, 1]);
+  }
   eq("lint a body carrying {FOO} warns once, naming the card, the language and the token",
      lintCatalog(tokens("Hello there.", "Dzien dobry {FOO}.")).warnings,
      ["card 1: {FOO} in the PL body is not a token the desk fills, so it is copied as written"]);
@@ -7586,7 +7597,7 @@ function libraryRowsTests() {
   // The stub above proves the filter only; the real mtReadings and the real list builder prove the wiring.
   let wired;
   try {
-    const readings = new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", extractDecl(mt, "function mtSafe(") + "\n"
+    const readings = new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtDeskBackup(") + "\n"
       + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => []);
     wired = new Function("mtReadings", "navigator", extractDecl(mt, "function mtReportText(") + "\nreturn mtReportText;")(readings, { userAgent: "UA" })();
@@ -7597,7 +7608,7 @@ function libraryRowsTests() {
     const named = new Function(extractDecl(catSrc, "function catalogVersionLabel(") + "\n" + extractDecl(catSrc, "function editionNameOf(")
       + "\nreturn editionNameOf;")();
     const at = (ver, rev) => new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", "E_CATALOG_VERSION", "E_CATALOG_REV", "editionNameOf",
-      extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
+      extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtDeskBackup(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => [], ver, rev, named)()
       .filter(x => x.k === "rev" || x.k === "date").map(x => x.k + ": " + x.v).join(" | ");
     mtEdition = [at("15", 3), at("2026-09-20a", 3), at(null, 3), at("2026-09-20a", null), at(null, null)];
@@ -8049,8 +8060,8 @@ function lintCatalog(c, at) {
   /* {WHO} was renamed {ROLE} in 1.5.0; the engine resolved both until 2026-08-14, when the
      migration was declared complete and the shim removed. A catalog still carrying {WHO} now
      shows the literal token to whoever the macro is pasted at - which is exactly the class of
-     thing errors exist for. */
-  {
+     thing errors exist for. A catalog that defines its own WHO fills it with its rules, and is not told to rename it. */
+  if (!catVar("WHO")) {
     const legacy = [];
     (c.cards || c.macros || []).forEach((m, i) => {
       if (!m) return;

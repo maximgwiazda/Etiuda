@@ -235,8 +235,8 @@ function eDeskNewer(){
     return (v && typeof v==="object" && Number.isInteger(v.schema)) ? { app:String(v.app||""), schema:v.schema } : null;
   }catch(e){ return null; }
 }
-function eDeskRefusedSeen(){
-  try{ if(E_DESK && typeof E_DESK.host.deskRefusedSeen==="function") E_DESK.host.deskRefusedSeen(); }catch(e){}
+function eDeskRefusedSeen(kept){
+  try{ if(E_DESK && typeof E_DESK.host.deskRefusedSeen==="function") E_DESK.host.deskRefusedSeen(String(kept||"")); }catch(e){}
 }
 /* A desk IS working storage, so the question storeCatalog asks - can anything be kept here -
    is answered yes without probing a localStorage the desk is not using. */

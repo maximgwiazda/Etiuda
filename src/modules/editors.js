@@ -243,7 +243,7 @@ function openCategoryEditor(k,fromPill){
 const IE_HINT={
   clause:{en:"e.g. (help with) booking a seat", pl:"np. (pomoc z) rezerwacją miejsca"},
   topic: {en:"e.g. seat booking",               pl:"np. rezerwacja miejsca"},
-  cmt:   {en:"e.g. flight changed",       pl:"np. zmieniono lot"}
+  cmt:   {en:"e.g. seat booked",          pl:"np. zarezerwowano miejsce"}
 };
 function iePane(l,i,v,showComments){
   const id=f=>langFieldId("ie",f,l);
@@ -404,5 +404,6 @@ function openIntentEditor(idx, fromManage){
 
 export {
   openCategoryEditor,
-  openIntentEditor
+  openIntentEditor,
+  IE_HINT
 };

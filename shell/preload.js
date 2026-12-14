@@ -181,7 +181,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* The home folder, so a path the page shows can be written %USERPROFILE% rather than by name. */
   home: host.home,
   deskRefused: () => ipcRenderer.sendSync("etiuda:desk-refused"),
-  deskRefusedSeen: () => ipcRenderer.send("etiuda:desk-refused-seen"),
+  deskRefusedSeen: kept => ipcRenderer.send("etiuda:desk-refused-seen", String(kept || "")),
   /* A desk a later Etiuda saved, which this one leaves alone: {app, schema} as text, or "". */
   deskNewer: () => ipcRenderer.sendSync("etiuda:desk-newer"),
   /* A refused file somebody double-clicked, {name, why}, answered once. */

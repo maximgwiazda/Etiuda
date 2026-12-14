@@ -73,7 +73,7 @@ globalThis.document = {
   createRange: () => ({})
 };
 
-let D, S, A, I, R, CM, T, E;
+let D, S, A, I, R, CM, T, E, U;
 try {
   D = await import(MOD("dom.js"));
   S = await import(MOD("storage.js"));
@@ -81,6 +81,7 @@ try {
   CM = await import(MOD("content-model.js"));
   I = await import(MOD("intent-text.js"));
   R = await import(MOD("rail-list.js"));
+  U = await import(MOD("ui-lang.js"));
   T = require("./test.js");
   E = require("./engine.js");
   D.grabDom();
@@ -273,8 +274,10 @@ check("2b", "cardFillKey sees a token in every card carrying a form fill() fills
   for (const v of ["a new time", ""]) {
     intent(v);
     const outs = [copies(EN, "en"), shows(EN, "en")];
+    /* Whole, shown and copied: the written preposition, then the scenario or, on screen alone, its hole named in the interface's word. */
+    const hole = U.t("SCENARIO");
     check("3e", "English keeps the written preposition, " + (v ? "with" : "without") + " a scenario",
-      outs[0] === "ze " + v && outs[1].startsWith("ze "), "gave " + JSON.stringify(outs));
+      hole !== "" && outs[0] === "ze " + v && outs[1] === "ze " + (v || hole), "gave " + JSON.stringify(outs));
   }
   setWorld(false);
 }

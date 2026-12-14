@@ -11,7 +11,7 @@ import { E_VERSION } from "./env.js";
 import { setCatalogGreet } from "./greeting.js";
 import { setCatalogVariables } from "./variables.js";
 import { setCatalogStop } from "./affinity.js";
-import { fileStamp, toastRefusal, t } from "./ui-lang.js";
+import { fileStamp, toastRefusal, t, langName, uiLang } from "./ui-lang.js";
 
 /* ---- catalog: Etiuda ships empty - a catalog supplies cards, intents, categories and
    facts, playing the role built-in content used to, and personal edits layer on top.
@@ -110,7 +110,16 @@ function parseCatalogFile(text){
   catch(e){ throw new Error("not a catalog - "+(e&&e.message?e.message:"could not parse")); }
   const wants=v2NeedsEngine(data,E_VERSION);
   if(wants){ const e=new Error("needs Etiuda "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
-  const c=normaliseCatalog(catalogFromV2(data));
+  let c;
+  /* The validator refuses a variable under a former name before the words are read: the refusal carries the reason import gives. */
+  try{ c=normaliseCatalog(catalogFromV2(data)); }
+  catch(e){
+    const seen=[];
+    v2RetiredTokens(data,seen);
+    const named=seen.filter(r=>r.name)[0];
+    if(named && e && typeof e==="object" && !e.retired) e.retired=named; /* plant:fc-retired-name */
+    throw e;
+  }
   /* A PICKED FILE ONLY: the handed catalog at boot and the stored one skip this, so a desk keeps what it holds. */
   const seen=[], old=v2RetiredTokens(data,seen);
   if(old.length) throw Object.assign(new Error(old[0]+(old.length>1?" (and "+(old.length-1)+" more)":"")), {retired:seen[0]}); /* plant:fc-retired-import */
@@ -126,8 +135,26 @@ function eNeedsNewerLine(v){
 function eUnreadableLine(e,name){
   if(e&&e.needsEngine) return eNeedsNewerLine(e.needsEngine);
   const line=t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(String(name||""));
-  const why=e&&e.retired ? eRetiredLine(e.retired) : ""; /* plant:fc-retired-toast */
+  const why=e&&e.retired ? eRetiredLine(e.retired) : e&&e.reason ? eReasonLine(e.reason) : ""; /* plant:fc-retired-toast */
   return why ? line+" "+why : line;
+}
+/* WHY A FILE WAS REFUSED, in the reader's words: the refusal's `reason`, {code, n, title, lang}, beside its line as written.
+   Never a key; a language by its name where the interface has one. "" for a code with no sentence. */
+function eReasonLine(r){
+  const c=r&&r.code; /* plant:fc-reason-line */
+  const s=c==="no-list" ? t("It holds no list of replies.")
+    : c==="no-replies" ? t("It holds no replies.")
+    : c==="reply-unread" ? t("Reply {N} cannot be read.")
+    : c==="reply-no-title" ? t("Reply {N} has no title.")
+    : c==="reply-no-text" ? t("Reply {N} (\"{TITLE}\") has no text in {LANG}, the primary language.")
+    : "";
+  return s.split("{N}").join(String(r.n==null?"":r.n)).split("{TITLE}").join(String(r.title||""))
+    .split("{LANG}").join(langInLine(String(r.lang||"")));
+}
+/* A language named inside a Polish sentence is written in lower case ("angielski"); a code stands as the code. */
+function langInLine(code){
+  const name=langName(code);
+  return uiLang()==="pl" && name!==code.toUpperCase() ? name.toLocaleLowerCase("pl") : name; /* plant:fc-lang-lower */
 }
 /* WHY A FORMER SPELLING WAS REFUSED, with no order in it. Outside Polish {Z} has nothing in its place, so only the first sentence
    of its line is said; both languages end that sentence at the first full stop. */
@@ -136,6 +163,18 @@ function eRetiredLine(r){
   if(r.now) return t("{OLD} is no longer a variable; {NEW} takes its place.").split("{OLD}").join(old).split("{NEW}").join(String(r.now));
   const s=t("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.");
   return s.slice(0,s.indexOf(". ")+1).split("{OLD}").join(old);
+}
+/* A REPLY A TEAMMATE SHARED writing a former spelling is refused, so Keep never puts a token no filler reads on this desk; the
+   receiver cannot edit it, so the line sends them to Decline and to its sender, by name where the item carries one. "" where it holds none. */
+function sharedReplyRefusal(card,name){
+  const seen=[];
+  v2RetiredTokens({ cards:[card] },seen); /* plant:share-retired */
+  if(!seen.length) return "";
+  const who=String(name||"").trim();
+  const s=who
+    ? t("This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask {NAME}, who shared it, to mend it and share it again.")
+    : t("This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again."); /* plant:share-named */
+  return s.split("{OLD}").join(String(seen[0].old||"")).split("{NAME}").join(who);
 }
 /* The code a failed read may carry: "empty" where the read came back with no text, an operating
    system's short code where it named one, and "" where it named none. Anything else is dropped,
@@ -170,7 +209,7 @@ function fileReadLine(name, code){
  *  here, so two catalogs are the same exactly when this returns the same thing. */
 function normaliseCatalog(data){
   const cardsOut=parseMacrosData(data);            // validates every card, dedupes ids
-  if(!cardsOut.length) throw new Error("no cards in file");
+  if(!cardsOut.length) throw Object.assign(new Error("no cards in file"), {reason:{code:"no-replies"}});
   const cat={ format:1, kind:"playbook-catalog",
               categories:{}, intents:null, cards:cardsOut,
               facts:(data&&typeof data.facts==="string")?data.facts:"" };
@@ -474,6 +513,7 @@ export {
   parseCatalogFile,
   eNeedsNewerLine,
   eUnreadableLine,
+  sharedReplyRefusal,
   fileReadCode,
   fileReadLine,
   catalogDocOf,

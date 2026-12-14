@@ -122,16 +122,21 @@ function syncSaveNotice(){
     body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; });
 }
 /* A desk file the host could not read was copied aside rather than lost, and this says where.
-   It stays until dismissed, across launches, because the host keeps the record in the desk. */
+   It stays until dismissed, across launches, because the host keeps the record in the desk.
+   A restore's mark kept aside left the desk as it was, so neither a copy nor a fresh start is said. */
 function showDeskRefused(){
   const r=eDeskRefused()[0];
   if(!r || document.getElementById("eDeskWarn")) return;
-  const body=r.restored
+  let body=r.restored
     ? t("The file is kept unchanged at {FILE}, and Etiuda has opened the copy saved {TIME}.")
     : t("The file is kept unchanged at {FILE}, and Etiuda has started afresh.");
+  if(r.restore===true) body=t("Only the note of what to bring back from last time could not be read; everything else opened as it was. The unreadable copy is kept at {FILE}."); /* plant:restored-unread-page */
+  // The dismissal names the entry shown, so an entry not shown stays to be said at the next start.
+  let shown="";
+  shown=r.kept; /* plant:refused-seen-shown */
   eNotice("eDeskWarn",t("Etiuda could not read its saved file."),
     body.split("{FILE}").join(eHomeless(r.kept,eDeskHome())).split("{TIME}").join(fileStamp(Date.parse(r.restored)||0)),
-    eDeskRefusedSeen);
+    ()=>eDeskRefusedSeen(shown));
 }
 /* A desk a later Etiuda saved is left as it is, and this says which Etiuda opens it. The number is the release that
    saved it, where the file names one. */

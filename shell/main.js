@@ -7237,9 +7237,10 @@ let deskRestored = "";                         // when the backup this run opene
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
 /* The items a backup gave, by hash (sync.cjs restoredOf), until the store's sync has taken back what the store holds past them (restoredBack);
    kept in store/restored.json meanwhile, so a run that merges nothing hands them to the next start. A file that does not read as one is
-   kept aside beside it, named by its bytes, and the start goes on with no restore. */
+   kept aside beside it, named by its bytes, and said to the page as a refused desk file is; the start goes on with no restore. */
 const DESK_RESTORED_KIND = "etiuda-desk-restored";
 let deskFromBackup = null;
+let restoredUnread = "";                       // the copy this run kept of a restore file it could not read: every read of the desk says it
 function deskRestoredKept() {
   const file = storeSyncDir("restored.json");
   let buf;
@@ -7252,6 +7253,7 @@ function deskRestoredKept() {
     const to = storeSyncDir("restored.unread-" + crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12) + ".json");
     if (!fs.existsSync(to)) fs.writeFileSync(to, buf);
     fs.unlinkSync(file);
+    restoredUnread = to;
     console.error("etiuda: store/restored.json is not a restore this version can read, kept aside as " + path.basename(to));
   } catch (e) { console.error("etiuda: store/restored.json could not be read or kept aside - " + e.message); }
   return null;
@@ -7275,9 +7277,19 @@ function keepAside(buf) {
   if (!fs.existsSync(to)) fs.writeFileSync(to, buf);
   return to;
 }
-function noteRefused(kept, restored) {
+/* restore: the file kept was a restore's mark, not the desk, which opened as it was. A desk file goes before
+   every restore's mark, since the page shows the first and the desk's own is the one that changed what opened. */
+function noteRefused(kept, restored, restore) {
   if (deskRefusedSeen.has(kept) || deskRefused.some(r => r.kept === kept)) return;
-  deskRefused.push({ kept: kept, restored: restored });
+  if (restore) { deskRefused.push({ kept: kept, restored: "", restore: true }); return; }
+  const at = deskRefused.findIndex(r => r.restore === true); /* plant:refused-desk-first */
+  deskRefused.splice(at < 0 ? deskRefused.length : at, 0, { kept: kept, restored: restored });
+}
+/* The page shows one entry at a time, so its dismissal marks that one seen and leaves the rest for the next start.
+   The envelope is written either way, as a dismissal always wrote it. */
+function seeRefused(kept) {
+  deskRefused = deskRefused.filter(r => { if (r.kept !== kept) return true; deskRefusedSeen.add(r.kept); return false; }); /* plant:refused-seen-one */
+  persistDeskEnvelope();
 }
 /* Throws while the live file is still neither readable nor kept, so no write can replace it; and while it is a later
    Etiuda's. */
@@ -7290,7 +7302,7 @@ function keepUnkept() {
 function settleRefused(refused, unread, live, doc) {
   deskRefused = [];
   if (doc && Array.isArray(doc.refused))
-    doc.refused.forEach(r => { if (r && typeof r.kept === "string" && r.kept) noteRefused(r.kept, String(r.restored || "")); });
+    doc.refused.forEach(r => { if (r && typeof r.kept === "string" && r.kept) noteRefused(r.kept, String(r.restored || ""), r.restore === true); });
   deskUnkept = unread ? live : "";
   for (const r of refused) {
     try { noteRefused(keepAside(r.buf), deskRestored); }
@@ -7299,6 +7311,7 @@ function settleRefused(refused, unread, live, doc) {
       if (r.file === live) deskUnkept = live;
     }
   }
+  if (restoredUnread) noteRefused(restoredUnread, "", true); /* plant:restored-unread-said */
 }
 /* The live file first, then the backups oldest-last, so a desk that will not parse costs the
    last run's state rather than all of it. A refused file is left where it is and kept aside. */
@@ -7941,11 +7954,8 @@ ipcMain.on("etiuda:desk-refused", (e) => {
 ipcMain.on("etiuda:desk-newer", (e) => {
   e.returnValue = fromEngine(e) && deskNewer ? JSON.stringify(deskNewer) : "";
 });
-ipcMain.on("etiuda:desk-refused-seen", (e) => {
-  if (!fromEngine(e)) return;
-  deskRefused.forEach(r => deskRefusedSeen.add(r.kept));
-  deskRefused = [];
-  persistDeskEnvelope();
+ipcMain.on("etiuda:desk-refused-seen", (e, kept) => {
+  if (fromEngine(e)) seeRefused(kept);
 });
 
 /* What the engine is told about its host, answered before the first page script runs. Acrylic

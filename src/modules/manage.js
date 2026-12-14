@@ -12,7 +12,7 @@ import { catToggle, closeModal, dressDialogInputs, modalFront, openCover, wireFo
 import { markCutText } from "./cut-text.js";
 import { openIntentEditor, openCategoryEditor } from "./editors.js";
 import { ICON_FOLDER, ICON_CHEVRON_R, ICON_EYE_SHUT, ICON_EYE_OPEN, ICON_EDIT, ICON_TRASH, ICON_STAR_ON, ICON_STAR_OFF, ICON_PLUS, ICON_ROLE_ALWAYS } from "./icons.js";
-import { intentNavName } from "./intent-text.js";
+import { intentNavName, varMark } from "./intent-text.js";
 import { syncClearKind } from "./signin.js";
 import { askClearLocal, bringBackCleared, clearedHeld, localChangesHeld } from "./local-memory.js";
 import { mgReduceMotion, mgPinCard, E_EASE } from "./motion.js";
@@ -1301,13 +1301,14 @@ function roleUsesCards(){
   });
 }
 
-/* Only {ROLE} is filled, with the marked name; every other token is shown by its name as a hole, the way the
-   desk draws a {NAME_VOCATIVE} it has no name for, so the page shows the ROLE and nothing the agent set elsewhere. */
+/* Only {ROLE} is filled, with the marked name; every other token is shown as a hole named as the desk names it,
+   the way it draws a {NAME_VOCATIVE} it has no name for, so the page shows the ROLE and nothing the agent set elsewhere. */
+const holeName = k => varMark(k)!==k ? varMark(k) : t(k); /* plant:role-preview-hole */
 function fillCardReply(m, markedName){
   const raw = cardText(m, "body", cardLang(m));
   return esc(raw).replace(/\{([A-Z_]+)(?::[^{}]*)?\}/g, (all, k) => k === "ROLE"
     ? '<span class="fillx">' + esc(markedName) + '</span>'
-    : '<span class="fillmiss">' + esc(t(k)) + '</span>');
+    : '<span class="fillmiss">' + esc(holeName(k)) + '</span>');
 }
 
 function roleWheelHtml(names, markedName){
@@ -2130,6 +2131,7 @@ export {
   mgRefreshAround,
   libraryBodyHtml,
   openManage,
+  fillCardReply,
   closeToLibrary,
   wireManageDrag,
   libraryActionsHtml,

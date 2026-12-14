@@ -58,7 +58,7 @@ Date.now = () => REAL_NOW() + skew;
 /* ---- the shell, evaluated whole; `fsWrap` stands in front of its file system ---- */
 const TAIL = "\n__test.T = { patchDesk, sealCatalog, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
   + " held: () => storeSyncHeld, storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
-  + " keys: () => { if (deskKeys === undefined) deskKeys = readDesk(); return deskKeys; } };";
+  + " keys: () => { if (deskKeys === undefined) deskKeys = readDesk(); return deskKeys; }, refused: () => deskRefused, seen: seeRefused };";
 function boot(ud, fsWrap) {
   const noop = () => {};
   const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined, construct: () => inert });
@@ -213,7 +213,8 @@ function d2hashed() {
   check(ok, "D2 hashed the restore kept in store/restored.json names the backup's items by hash, holding no card's text, and still takes the card back: "
     + brief({ kept, carries, a: ownIds(A), b: ownIds(B) }));
 }
-/* (D2 unread) A RESTORE FILE THAT DOES NOT READ AS ONE is kept aside beside itself, named by its bytes, and said; the start goes on. */
+/* (D2 unread) A RESTORE FILE THAT DOES NOT READ AS ONE is kept aside beside itself, named by its bytes, and said, to the page as a desk
+   file kept aside is, and across a start until seen; the start goes on. */
 function d2unread() {
   let { A, B, all } = pair();
   const store = path.join(A.ud, "store"), bytes = "{\"not\": \"a restore";
@@ -223,9 +224,41 @@ function d2unread() {
   const aside = fs.readdirSync(store).filter(n => /^restored\.unread-[0-9a-f]{12}\.json$/.test(n));
   const same = aside.length === 1 && fs.readFileSync(path.join(store, aside[0]), "utf8") === bytes;
   const left = fs.existsSync(path.join(store, "restored.json")), said = A.said.some(l => /restored\.json/.test(l) && /kept aside/.test(l));
-  const ok = same && !left && said && ownIds(A).join() === "u1" && ownIds(B).join() === "u1";
-  check(ok, "D2 unread a store/restored.json that does not read as a restore is kept aside beside itself and said, and the start goes on: "
-    + brief({ aside: aside.length, same, left, said, a: ownIds(A), b: ownIds(B) }));
+  const toPage = r => (r || []).filter(x => x && x.restore === true && aside.length === 1 && x.kept === path.join(store, aside[0])).length;
+  const page = toPage(A.T.refused());
+  A.T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  A = restart(A); all = [A, B];
+  const again = toPage(A.T.refused());
+  const ok = same && !left && said && page === 1 && again === 1 && ownIds(A).join() === "u1" && ownIds(B).join() === "u1";
+  check(ok, "D2 unread a store/restored.json that does not read as a restore is kept aside beside itself and said, to the page and again at the next start, and the start goes on: "
+    + brief({ aside: aside.length, same, left, said, page, again, a: ownIds(A), b: ownIds(B) }));
+}
+
+/* (D2 order) A DESK OPENED FROM ITS BACKUP WHILE A RESTORE'S MARK IS STILL UNSEEN: the page shows the first entry, so the desk's own
+   comes first, and dismissing it marks only it seen; the mark's entry stays, and is said again at the next start. A backup is
+   rotated once a run, so the mark reaches desk.bak1.json in the second run's write. */
+function d2order() {
+  let { A, B, all } = pair();
+  fs.writeFileSync(path.join(A.ud, "store", "restored.json"), "{\"not\": \"a restore");
+  A = restart(A); all = [A, B];
+  A.T.keys();
+  A.T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  A = restart(A); all = [A, B];
+  A.T.keys();
+  A.T.patchDesk(JSON.stringify({ eTheme: "light" }));
+  fs.writeFileSync(path.join(A.ud, "desk.json"), "{\"keys\": {\"ePack\": \"{\\\"cus");
+  A = restart(A); all = [A, B];
+  A.T.keys();
+  const kinds = () => A.T.refused().map(r => (r.restore === true ? "mark" : r.restored ? "backup" : "fresh"));
+  const first = kinds(), shown = A.T.refused()[0];
+  A.T.seen(shown ? shown.kept : "");
+  const left = kinds();
+  A = restart(A); all = [A, B];
+  A.T.keys();
+  const next = kinds();
+  const ok = first.join() === "backup,mark" && left.join() === "mark" && next.join() === "mark";
+  check(ok, "D2 order a desk opened from its backup while a restore's mark is unseen is said first, and its dismissal leaves the mark's entry to be said: "
+    + brief({ first, left, next }));
 }
 
 /* (R1) A BACKUP OLDER THAN A REMOVAL: B removes own card u2 and A takes the removal; A's desk.json is damaged and A opens from the
@@ -564,7 +597,7 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")], ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)],
   ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
@@ -576,6 +609,14 @@ const PLANTS = [
   ["D2", "shell/main.js", swap("writeReplacing(storeSyncDir(\"restored.json\"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup }));", "void 0;"), "the restore held in memory alone, so a run that merges nothing forgets it"],
   ["D2 hashed", "shell/main.js", swap("JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })", "JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: Object.assign({}, keys) })"), "the restore kept as the backup's own text, a copy of the desk"],
   ["D2 unread", "shell/main.js", swap("  try { /* plant:restored-unread */", "  if (false) try { /* plant:restored-unread */"), "a restore file that does not read as one left where it is, unsaid"],
+  ["D2 unread", "shell/main.js", swap("  if (restoredUnread) noteRefused(restoredUnread, \"\", true); /* plant:restored-unread-said */", "  /* plant:restored-unread-said */"),
+    "a restore file kept aside said only to the log, not to the page"],
+  ["D2 unread", "shell/main.js", swap("noteRefused(r.kept, String(r.restored || \"\"), r.restore === true); });", "noteRefused(r.kept, String(r.restored || \"\")); });"),
+    "the kept restore file said at the next start as the desk's own file"],
+  ["D2 order", "shell/main.js", swap("const at = deskRefused.findIndex(r => r.restore === true); /* plant:refused-desk-first */", "const at = -1; /* plant:refused-desk-first */"),
+    "the desk file's entry put after a carried restore's mark, so the page says everything else opened as it was"],
+  ["D2 order", "shell/main.js", swap("if (r.kept !== kept) return true; deskRefusedSeen.add(r.kept); return false; }); /* plant:refused-seen-one */",
+    "deskRefusedSeen.add(r.kept); return false; }); /* plant:refused-seen-one */"), "one dismissal marks every entry seen, the one not shown with it"],
   ["D2", "shell/main.js", swap("  try { fs.unlinkSync(storeSyncDir(\"restored.json\")); }", "  try { void 0; }"), "the restore's mark left once a merge has taken it"],
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
   ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],

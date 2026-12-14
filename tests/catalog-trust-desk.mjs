@@ -720,6 +720,12 @@ async function launch(plan) {
     // Past the boot's own wait for its toasts (1.4 s), and a little more.
     wait: ms => settle(+ms || 1700),
     // The desk's notices as the boot shows them, each by its id and its words.
+    // Dismiss on the notice of this id, pressed by its own handler.
+    dismiss: id => {
+      const n = doc.getElementById(id), b = n ? n.querySelectorAll("button").pop() : null;
+      if (!b) throw new Error("no Dismiss on " + id);
+      b.click();
+    },
     notices: () => {
       PACK.showDeskNotices();
       obs.notices = doc.querySelectorAll(".e-notice").map(n => ({ id: n.id, text: n.textContent.replace(/\s+/g, " ").trim() }));
@@ -757,7 +763,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 142 + 6 + 10 + (PLANTS_OFF ? 0 : 3 + 7 + 8); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on */
+  const EXPECTED = 143 + 6 + 11 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on; 1150gp and 1150hp with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2623,6 +2629,58 @@ async function parent() {
       && shown.text.indexOf("Installing Etiuda 2.4.0 or newer opens them as they were.") > 0 && !(d1.notices || []).some(n => n.id === "eDeskWarn") && !errsU(d1).length,
       "1150f the page names the release a later desk was saved by, in the copywriter's words, and does not call it a file it could not read: "
       + JSON.stringify({ notices: d1.notices || null, errors: errsU(d1) }));
+    /* A restore's mark that does not read is kept aside and said as a desk file kept aside is, naming the copy, and the desk that opened as
+       it was is not said to have started afresh or opened a copy. */
+    const lab1150g = scenario([]);
+    fs.writeFileSync(path.join(lab1150g, "userdata", "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1,
+      keys: { eCatalogFolder: path.join(lab1150g, "catalogs"), eUiLang: "en" } }), "utf8");
+    fs.mkdirSync(path.join(lab1150g, "userdata", "store"), { recursive: true });
+    fs.writeFileSync(path.join(lab1150g, "userdata", "store", "restored.json"), "{\"not\": \"a restore", "utf8");
+    const g1 = run(lab1150g, ["notices"]);
+    const warn = (g1.notices || []).find(n => n.id === "eDeskWarn") || null;
+    check(!!warn && warn.text.indexOf("Etiuda could not read its saved file.") === 0 && /restored\.unread-[0-9a-f]{12}\.json/.test(warn.text)
+      && warn.text.indexOf("started afresh") < 0 && warn.text.indexOf("opened the copy") < 0 && !errsU(g1).length,
+      "1150g a restore's mark that does not read is said on the page as a file kept aside, naming the copy, without saying the desk started afresh: "
+      + JSON.stringify({ notices: g1.notices || null, errors: errsU(g1) }));
+    /* plant:restored-unread-page lifted from a copy of src/ in the lab: the restore's copy is said as the desk's own file, started afresh. */
+    if (PLANTS_OFF) console.log("  SKIP  1150gp lifting plant:restored-unread-page says the desk started afresh (ETIUDA_PLANTS=off)");
+    else {
+      const labGp = scenario([]);
+      fs.writeFileSync(path.join(labGp, "userdata", "desk.json"), fs.readFileSync(path.join(lab1150g, "userdata", "desk.json")));
+      fs.mkdirSync(path.join(labGp, "userdata", "store"), { recursive: true });
+      fs.writeFileSync(path.join(labGp, "userdata", "store", "restored.json"), "{\"not\": \"a restore", "utf8");
+      fs.cpSync(path.join(ROOT, "src"), path.join(labGp, "src"), { recursive: true });
+      const liftedGp = liftInto(path.join(labGp, "src", "modules", "pack.js"), "plant:restored-unread-page");
+      const gp = run(labGp, ["notices"], false, { modRoot: labGp });
+      const warnGp = (gp.notices || []).find(n => n.id === "eDeskWarn") || null;
+      check(liftedGp && !!warnGp && warnGp.text.indexOf("started afresh") > 0,
+        "1150gp lifting plant:restored-unread-page says the desk started afresh (FAIL 1150g): " + JSON.stringify({ lifted: liftedGp, notices: gp.notices || null }));
+    }
+    /* 1150h: A DESK OPENED FROM A BACKUP WHILE A RESTORE'S MARK IS UNSEEN is said first, though the record carries the mark first,
+       and dismissing it leaves the mark's entry to be said at the next start. */
+    const deskH = lab => JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: path.join(lab, "catalogs"), eUiLang: "en" },
+      refused: [{ kept: path.join(lab, "userdata", "store", "restored.unread-aaaaaaaaaaaa.json"), restored: "", restore: true },
+        { kept: path.join(lab, "userdata", "desk.unread-bbbbbbbbbbbb.json"), restored: "2026-12-01T10:00:00.000Z" }] });
+    const lab1150h = scenario([]);
+    fs.writeFileSync(path.join(lab1150h, "userdata", "desk.json"), deskH(lab1150h), "utf8");
+    const h1 = run(lab1150h, ["notices", "dismiss:eDeskWarn"]), h2 = run(lab1150h, ["notices"]);
+    const warnOf = d => ((d.notices || []).find(n => n.id === "eDeskWarn") || { text: "" }).text;
+    check(/desk\.unread-b{12}\.json/.test(warnOf(h1)) && warnOf(h1).indexOf("opened the copy saved") > 0
+      && /restored\.unread-a{12}\.json/.test(warnOf(h2)) && warnOf(h2).indexOf("everything else opened as it was") > 0 && !errsU(h1).length && !errsU(h2).length,
+      "1150h a desk opened from its backup is said before a restore's unseen mark, and its dismissal leaves the mark to be said at the next start: "
+      + JSON.stringify({ first: warnOf(h1), next: warnOf(h2), errors: errsU(h1).concat(errsU(h2)) }));
+    /* plant:refused-seen-shown lifted from a copy of src/ in the lab: the dismissal names no entry, so the one shown is said again. */
+    if (PLANTS_OFF) console.log("  SKIP  1150hp lifting plant:refused-seen-shown says the dismissed entry again (ETIUDA_PLANTS=off)");
+    else {
+      const labHp = scenario([]);
+      fs.writeFileSync(path.join(labHp, "userdata", "desk.json"), deskH(labHp), "utf8");
+      fs.cpSync(path.join(ROOT, "src"), path.join(labHp, "src"), { recursive: true });
+      const liftedHp = liftInto(path.join(labHp, "src", "modules", "pack.js"), "plant:refused-seen-shown");
+      run(labHp, ["notices", "dismiss:eDeskWarn"], false, { modRoot: labHp });
+      const hp = run(labHp, ["notices"], false, { modRoot: labHp });
+      check(liftedHp && /desk\.unread-b{12}\.json/.test(warnOf(hp)),
+        "1150hp lifting plant:refused-seen-shown says the dismissed entry again (FAIL 1150h): " + JSON.stringify({ lifted: liftedHp, notices: hp.notices || null }));
+    }
     }
     /* 987n: A FILE ASKED FOR BY NAME TAKES THE PLACE OF THE SAME FILE FOUND AND LEFT STANDING, where it loads at once on an empty
        desk: as a relay desk's page opens its team's catalog (team-join.js) while the folder's watch has offered it. */

@@ -2,7 +2,7 @@ import { cardLang, parts } from "./card-model.js";
 import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
-import { zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
+import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
 import { formatPaxName, paxFirstName } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
@@ -36,15 +36,16 @@ function joinIntents(list,lg){
    sentence is ungrammatical as well as wrong. The box says WHICH scenario; the card shows the
    sentence, with the agreement already made. */
 /* EACH FORM BORROWS ITS SIBLING in the reply's language: the instrumental its nominative, the
-   nominative its instrumental and then the nominative in the comment language. An instrumental
-   never arrives from another language. A comment action falls back to the comment language. */
+   nominative its instrumental. No form arrives from another language, the comment language's
+   included: an English noun in a Polish reply is wrong text. A comment action falls back to the
+   comment language. */
 function scenarioForm(field,read,l,comment){
   if(field==="cmt") return read(field,l) || read(field,comment);
   const words=(f,lg)=>{ const value=read(f,lg); return String(value).trim() ? value : ""; };
   const own=words(field,l);
   if(own) return own;
   if(field==="clause") return words("topic",l); /* plant:fc-instrumental-sibling */
-  return words("clause",l) || words("topic",comment); /* plant:fc-nominative-sibling */
+  return words("clause",l); /* plant:fc-nominative-sibling */
 }
 function intentValueAt(i,field,l){
   const values=intentArr(field,l);
@@ -65,18 +66,20 @@ function pickedScenarioForm(i,field,l,X){
 }
 function intentClause(i,l){ return intentFieldAt(i,"clause",l); }
 function intentClauseUi(i){ return intentClause(i,uiLang()); }
-/** The topic array for a language, falling back to the comment language where that language
- *  is absent - spec 2.1. */
+/** The nominative for a language, or its instrumental there; never another language's. */
 function topicAt(i,l){ return intentFieldAt(i,"topic",l); }
-/* THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE: a noun phrase ("flight change")
-   scans in a list where the clause ("changing your flight") does not - the rail and the
+/* THE NAVIGATION SURFACES NAME A SCENARIO BY ITS NOMINATIVE: a noun phrase ("seat booking")
+   scans in a list where the clause ("booking a seat") does not - the rail and the
    dropdown are read at a glance, down a column, against a reply clock. The topic in the
    interface language wins, then the other language's, then the clause - so a catalog that
    declares no topics is unchanged. The clause stays searchable and exact-matchable (see
    intentRows), and the intent box keeps showing it: the list says WHICH intent, the box
    says what a card will substitute. */
+/* A scenario whose only words are another language's instrumental is named by it rather than left nameless: the panel would
+   drop it and the reply editor call it empty. */
 function intentNavName(i){
-  return String(intentFieldAny(i,"topic",uiLang())||"").trim() || intentClauseUi(i) || "";
+  return String(intentFieldAny(i,"topic",uiLang())||"").trim() || intentClauseUi(i)
+    || String(intentFieldAny(i,"clause",uiLang())||"").trim(); /* plant:nav-name-any */
 }
 /* WHAT A PICK SAYS, in the interface's words: the intents by the names the panel shows them by,
    after a label, so no language has to make a clause agree with a verb it never sees. */
@@ -161,9 +164,12 @@ const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
    preposition written directly before the token agrees, and the engine never writes one: it
    supplies the decision and the catalog every word, the rule written beside {DAYPART}. */
 /* A z joined to a word by a hyphen or any dash ("Plan-Z") is part of that word, and one written against the token
-   with no space is not a preposition: both stay as written. */
-const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu; /* plant:fc-z-hyphen */ /* plant:fc-z-glued */
-const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+   with no space is not a preposition: both stay as written. An inline tag, or a fill's fence round a variable's
+   words, between them is read through; a line or block tag ends the look, as it ends the word zForm reads. */
+const Z_ANYCASE=w=>w.replace(/[a-z]/g,c=>"["+c+c.toUpperCase()+"]");
+const Z_GAP="(?:<(?!/?(?:"+Z_ANYCASE(BLOCK_TAGS)+")\\b)[^<>]*>|[\\u0001\\u0002])*"; /* plant:fc-z-fence */ /* plant:fc-z-block */
+const SCENARIO_PREPOSITION=new RegExp("(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}]"+Z_GAP+")([zZ][eE]?)("+Z_GAP+"[^\\S\\r\\n]+"+Z_GAP+")(?=\\{SCENARIO_INSTRUMENTAL\\})","gu"); /* plant:fc-z-hyphen */ /* plant:fc-z-glued */ /* plant:fc-z-tag-gap */
+const SCENARIO_INLINE=new RegExp("(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}]"+Z_GAP+")([zZ][eE]?)("+Z_GAP+"[^\\S\\r\\n]+"+Z_GAP+")\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\}","gu"); /* plant:fc-z-tag-inline */
 function scenarioPreposition(prep,words){
   const form=zForm(words);
   if(form.length===prep.length) return prep;
@@ -242,7 +248,7 @@ function fillVariables(s,m,L,M,facts,X){
   const vars=X.vars||null; /* plant:fc-vars */
   return s.replace(VAR_TOKEN_RE,(raw,name,arg)=>{
     if(arg!=null){
-      if(name==="DAYPART") return raw;
+      if(name==="DAYPART" || name==="SCENARIO_INSTRUMENTAL") return raw; /* plant:fc-z-inline-late */
       const def=catalogVariable(name,vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
       if(!def) return raw;
       return M(varInlinePick(name,def,arg.split("|"),facts()),varMark(name));
@@ -278,14 +284,18 @@ function fill(s,m,mark,inL,X){
     : (v=>String(v==null?"":v));
   let VF=null;
   const facts=()=>VF||(VF=varFacts(m,L,X));
-  /* The inline form writes the card's own words, so its z or ze agrees with the words it writes, picked
-     here as fillVariables below picks them. */
-  if(L==="pl" && s.includes("{SCENARIO_INSTRUMENTAL:")) s=s.replace(SCENARIO_INLINE, (all,prep,sp,arg)=>{
-    const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null) || varBuiltin("SCENARIO_INSTRUMENTAL");
-    const written=varInlinePick("SCENARIO_INSTRUMENTAL",def,arg.split("|"),facts());
-    return written ? scenarioPreposition(prep,written)+sp+"{SCENARIO_INSTRUMENTAL:"+arg+"}" : all; /* plant:fc-z-inline */
-  });
   s=fillVariables(s,m,L,M,facts,X);
+  /* The inline form writes the card's own words, so its z or ze agrees with the words it writes; after the catalog's variables,
+     so a z a variable writes agrees as it does before the bare token. */
+  if(s.includes("{SCENARIO_INSTRUMENTAL:")){
+    const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null) || varBuiltin("SCENARIO_INSTRUMENTAL");
+    const pick=arg=>varInlinePick("SCENARIO_INSTRUMENTAL",def,arg.split("|"),facts());
+    if(L==="pl") s=s.replace(SCENARIO_INLINE, (all,prep,sp,arg)=>{
+      const written=pick(arg);
+      return written ? scenarioPreposition(prep,written)+sp+"{SCENARIO_INSTRUMENTAL:"+arg+"}" : all; /* plant:fc-z-inline */
+    });
+    s=s.replace(/\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/g, (_,arg)=>M(pick(arg),varMark("SCENARIO_INSTRUMENTAL")));
+  }
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
   s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));
   s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),t("GREET")));
@@ -498,6 +508,7 @@ export {
   intentFieldAt, intentKeywords, dropIntentKeywords,
   topicAt,
   intentNavName,
+  varMark,
   intentFor,
   intentPickedLine,
   commentTokensInUse,

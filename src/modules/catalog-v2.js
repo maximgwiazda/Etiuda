@@ -590,13 +590,20 @@ function v2RetiredTokens(data,found){
   });
   const list=data&&data.variables&&Array.isArray(data.variables.list)?data.variables.list:[];
   list.forEach(d=>(Array.isArray(d&&d.rules)?d.rules:[]).forEach((r,j)=>scan("variables "+v2Str(d.name)+": rule "+(j+1),r&&r.write)));
+  /* A variable of the file's own under a former name, which the validator refuses first, gives the same reason; marked `name`. */
+  list.forEach(d=>{
+    const name=v2Str(d&&d.name);
+    if(!Object.prototype.hasOwnProperty.call(RETIRED,name)) return;
+    out.push("variables "+name+": {"+name+"} is no longer a token. Write "+RETIRED[name]+" in its place.");
+    if(Array.isArray(found)) found.push({old:"{"+name+"}", now:RETIRED[name], name:true});
+  });
   return out;
 }
 function v2ScenarioForm(tag,field,lang){ return v2Str((tag[field]||{})[lang]).trim(); }
 /** Section 2.5 of the specification, and the body rules of 2.6. Every problem rather than the
  *  first, because a maintainer fixing a file wants the whole list, and every message names the
- *  field and what it belongs to. */
-function v2Problems(data){
+ *  field and what it belongs to. `reasons`, where given, takes each reply's first fault as a refusal's reason. */
+function v2Problems(data,reasons){
   if(!isV2(data)) return ["not an Etiuda catalog (format 2)"];
   if(!Array.isArray(data.cards)) return ["cards: absent, or not a list"];
   const out=[];
@@ -633,8 +640,14 @@ function v2Problems(data){
       if(!tagSeen[rid]) out.push("card "+id+": requests names "+rid+", which is no tag");
       else if(kind[rid]!=="request") out.push("card "+id+": requests names "+rid+", a "+(kind[rid]||"tag of no kind"));
     });
-    if(!v2Str(((c&&c.title)||{})[primary])) out.push("card "+id+": no title in "+primary+", the primary language");
-    if(!v2Str(((c&&c.body)||{})[primary])) out.push("card "+id+": no body in "+primary+", the primary language");
+    const title=v2Str(((c&&c.title)||{})[primary]), body=v2Str(((c&&c.body)||{})[primary]);
+    if(!title) out.push("card "+id+": no title in "+primary+", the primary language");
+    if(!body) out.push("card "+id+": no body in "+primary+", the primary language");
+    if(reasons){ /* plant:v2-card-reason */
+      if(!c || typeof c!=="object" || Array.isArray(c)) reasons.push({code:"reply-unread", n:i+1});
+      else if(!title) reasons.push({code:"reply-no-title", n:i+1});
+      else if(!body) reasons.push({code:"reply-no-text", n:i+1, title:title, lang:primary});
+    }
     v2BodyProblems(c,id,primary,out);
     v2FlagProblem(c,"retired",id,out);
     v2FlagProblem(c,"commits",id,out);
@@ -659,11 +672,11 @@ function v2NeedsEngine(data,have){
  *  the runtime has no home for yet is carried untouched so that an export gives it back. */
 function catalogFromV2(data){
   if(!isV2(data)) throw new Error("not an Etiuda catalog (format 2)");
-  if(!Array.isArray(data.cards)) throw new Error("no cards in file");
+  if(!Array.isArray(data.cards)) throw Object.assign(new Error("cards: absent, or not a list"), {reason:{code:"no-list"}}); /* plant:v2-no-list */
   /* NEVER A PARTIAL LOAD. A card whose shelf names nothing would map to a category that does not
      exist and land nowhere, which reads as content lost rather than a file refused. */
-  const bad=v2Problems(data);
-  if(bad.length) throw new Error(bad[0]+(bad.length>1?" (and "+(bad.length-1)+" more)":""));
+  const why=[], bad=v2Problems(data,why);
+  if(bad.length) throw Object.assign(new Error(bad[0]+(bad.length>1?" (and "+(bad.length-1)+" more)":"")), why.length ? {reason:why[0]} : {});
   const codes=v2Codes(data);
   const tags=Array.isArray(data.tags)?data.tags:[];
   const shelves=tags.filter(t=>t&&t.kind==="shelf");

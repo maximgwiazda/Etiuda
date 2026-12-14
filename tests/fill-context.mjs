@@ -19,6 +19,13 @@
  *   fc29           a z joined to a word by a hyphen, left as written
  *   fc30           a z written against the token with no space, left as written
  *   fc31           the import's refusal toast giving the reason a former spelling was refused, in English and Polish
+ *   fc32           z or ze agreeing with the word seen through markup inside it or around the token
+ *   fc33           the marked preview, fences removed, writing what the plain copy writes, a z a variable writes included
+ *   fc34           a reply a teammate shared refused for a former spelling with one line to Decline and ask its sender, named or not, in English and Polish
+ *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
+ *   fc36           a file refused for its replies told why in the reader's words, English and Polish, its raw line kept
+ *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
+ *   fc38           a z stopping at a line or block tag, before it and after it, as zForm stops
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -124,7 +131,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 64;
+const EXPECTED = 71;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -198,9 +205,10 @@ eq("fc25", [...[nominativeOnly, instrumentalOnly, change].map(i => say(bothForms
 eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl", { intents: [instrumentalOnly, nominativeOnly] }),
   say(bothForms, "en", { intentText: " typed " }), say(bothForms, "pl", { intents: [intent("t:empty", "", "")] }),
   say(bothForms, "pl", { langs: ["pl", "en"], commentLang: "en", intents: [englishOnly] }),
-  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
-  ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|Mail", 2],
-  "language fallback, mixed picks, typed text and the two marked empty forms");
+  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length,
+  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ commentLang: "en", intents: [englishOnly] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
+  ["|", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|", 2, 2],
+  "no form arrives from another language, the comment language's included: a Polish body with English forms alone is two marked holes; mixed picks and typed text");
 const inline = "z {SCENARIO_INSTRUMENTAL:szkołą|szkołami|mailem}";
 eq("fc27", [say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents: [mail, change] }), say(inline, "pl"),
   say("Ze {SCENARIO_INSTRUMENTAL:mailem|mailami|mailem}", "pl", { intents: [change] }), say(inline, "pl", { intentText: change.clause.pl }),
@@ -215,6 +223,30 @@ eq("fc29", [say("Plan-Z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), 
 eq("fc30", [say("z{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("Ze{SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
   say("z{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", "pl", { intents: [mail] })],
   ["zzmianą rezerwacji", "Zemailem", "zszkołą"], "a z written against the token with no space is not a preposition and stays as written");
+const tagged = intent("t:tag", "juice", "s<b>okiem</b>");
+eq("fc32", [say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [tagged] }), say("z <b>{SCENARIO_INSTRUMENTAL}</b>", "pl", { intents: [change] }),
+  say("<i>Z</i> <b>{SCENARIO_INSTRUMENTAL}</b>", "pl", { intents: [change] }), say("z <b>{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}</b>", "pl", { intents: [mail] }),
+  say("z {SCENARIO_INSTRUMENTAL:<b>szkołą</b>|szkołami|x}", "pl", { intents: [mail] }), say("z<b>{SCENARIO_INSTRUMENTAL}</b>", "pl", { intents: [change] }),
+  say("a<b>z</b> {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] })],
+  ["z s<b>okiem</b>", "ze <b>zmianą rezerwacji</b>", "<i>Ze</i> <b>zmianą rezerwacji</b>", "ze <b>szkołą</b>", "ze <b>szkołą</b>",
+    "z<b>zmianą rezerwacji</b>", "a<b>z</b> zmianą rezerwacji"],
+  "z or ze agrees with the word the reader sees through markup inside it or around the token, and a z glued to the token or a word through a tag stays as written");
+/* A line or block tag ends what a z reads across, as it ends the word zForm reads: a z before one stays as written, and a z after one
+   starts a word of its own; an inline tag is still read through. */
+eq("fc38", [say("<p>Pomogę z</p> <p>{SCENARIO_INSTRUMENTAL}</p>", "pl", { intents: [change] }), say("z<br> {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }),
+  say("z <BR/>{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("<li>z</li> <li>{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}</li>", "pl", { intents: [mail] }),
+  say("a<br>z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("z <i>{SCENARIO_INSTRUMENTAL}</i>", "pl", { intents: [change] })],
+  ["<p>Pomogę z</p> <p>zmianą rezerwacji</p>", "z<br> zmianą rezerwacji", "z <BR/>zmianą rezerwacji", "<li>z</li> <li>szkołą</li>",
+    "a<br>ze zmianą rezerwacji", "ze <i>zmianą rezerwacji</i>"],
+  "a z stops at a line or block tag on either side, as zForm does: before one it stays as written, after one it agrees; an inline tag is read through");
+/* What the preview marks is what the clipboard takes: the marked fill with its fences removed is the plain one, a z a variable writes included. */
+const prepVar = { list: [{ name: "PREP", rules: [{ when: [], write: { en: "with", pl: "z" } }] }] };
+const marks = (text, over) => [tryFill(text, card(text), true, "pl", ctx(over)).replace(/[\u0001-\u0004]/g, ""), say(text, "pl", over)];
+eq("fc33", [marks("{PREP} {SCENARIO_INSTRUMENTAL}", { vars: prepVar, intents: [change] }), marks("{PREP} {SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", { vars: prepVar, intents: [mail] }),
+  marks("z <b>{SCENARIO_INSTRUMENTAL}</b>", { intents: [change] }), marks("Z {SCENARIO_INSTRUMENTAL}", { intents: [mail, change] })],
+  [["ze zmianą rezerwacji", "ze zmianą rezerwacji"], ["ze szkołą", "ze szkołą"], ["ze <b>zmianą rezerwacji</b>", "ze <b>zmianą rezerwacji</b>"],
+    ["Z mailem oraz ze zmianą rezerwacji", "Z mailem oraz ze zmianą rezerwacji"]],
+  "the marked preview with its fences removed writes the plain copy's words, a z written by a variable agreeing in both");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 /* The words a picked file carries: import refuses each former spelling with what to write instead, in a body, a scenario form
    and a rule's words alike; the same file without it reads, and handed over at boot, as a desk's own, it still opens. */
@@ -264,6 +296,86 @@ eq("fc31", [await toastOf(oldFile("O {TOPIC}"), "en"), await toastOf(oldFile("z 
     "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną.",
     "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable; z takes its place."],
   "the import's refusal says why after the file's line, in English and Polish, and a {Z} outside Polish only that it is no longer a variable");
+/* A reply a teammate shared writing a former spelling is refused with one line, in each interface language: Decline it and ask its
+   sender, by name where the item names them; a reply without one is kept. */
+const sharedSays = async (c, lang, name) => {
+  if (!CT) return "no catalog.js";
+  if (typeof CT.sharedReplyRefusal !== "function") return "no sharedReplyRefusal";
+  const ST = await import(MODG(MODDIR, "storage.js"));
+  ST.lsSet("eUiLang", lang);
+  try { return CT.sharedReplyRefusal(c, name); } finally { ST.lsDel("eUiLang"); }
+};
+const sharedCard = body => ({ id: "c-shared", shelf: "t-op", bodyShape: "plain", title: { en: "Shared" }, body });
+eq("fc34", [await sharedSays(sharedCard({ en: "Hello.", pl: "z {INTENT}" }), "en", "Ewa Nowak"), await sharedSays(sharedCard({ en: "On {TOPIC}." }), "pl", "Ewa Nowak"),
+  await sharedSays(sharedCard({ en: "Hello {Z} you." }), "en"), await sharedSays(sharedCard({ en: "Hello {Z} you." }), "pl", " "),
+  await sharedSays(sharedCard({ en: "Hello.", pl: "z {SCENARIO_INSTRUMENTAL}" }), "en", "Ewa Nowak"), await sharedSays(sharedCard({ en: "Code {{Z}}." }), "en")],
+  ["This reply uses {INTENT}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask Ewa Nowak, who shared it, to mend it and share it again.",
+    "Ta odpowiedź zawiera {TOPIC}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła (Ewa Nowak), o poprawienie i ponowne udostępnienie.",
+    "This reply uses {Z}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again.",
+    "Ta odpowiedź zawiera {Z}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła, o poprawienie i ponowne udostępnienie.",
+    "", ""],
+  "a shared reply writing a former spelling is refused with one line sending the receiver to Decline and its sender, named where the item names them, in English and Polish; the renamed one and a doubled brace are kept");
+/* A picked file whose own variable takes a former name is refused with the same reason after the file's line, in each interface language. */
+const namedFile = name => oldFile("Cześć.", { variables: { list: [{ name, rules: [{ when: [], write: { en: "x", pl: "x" } }] }] } });
+eq("fc35", [await toastOf(namedFile("INTENT"), "en"), await toastOf(namedFile("TOPIC"), "en"), await toastOf(namedFile("Z"), "en"),
+  await toastOf(namedFile("INTENT"), "pl"), await toastOf(namedFile("TOPIC"), "pl"), await toastOf(namedFile("Z"), "pl"), importSays(namedFile("WHEN"))],
+  ["old.ec is not a catalog file Etiuda can read. {INTENT} is no longer a variable; {SCENARIO_INSTRUMENTAL} takes its place.",
+    "old.ec is not a catalog file Etiuda can read. {TOPIC} is no longer a variable; {SCENARIO_NOMINATIVE} takes its place.",
+    "old.ec is not a catalog file Etiuda can read. {Z} is no longer a variable; z takes its place.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {INTENT} nie jest już zmienną; zastępuje ją {SCENARIO_INSTRUMENTAL}.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {TOPIC} nie jest już zmienną; zastępuje ją {SCENARIO_NOMINATIVE}.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. {Z} nie jest już zmienną; zastępuje ją z.",
+    "read"],
+  "a variable named INTENT, TOPIC or Z is refused with what takes its place, in English and Polish; another name reads");
+/* A file refused for its replies is told why in the reader's words after the file's line, never by a key, the raw line kept as the error's
+   message for whoever matches it. */
+let MJ = null;
+try { MJ = await import(MODG(MODDIR, "macros-json.js")); } catch (e) { MJ = null; }
+const toastE = async (go, lang) => {
+  if (!CT || !MJ) return "no catalog.js or macros-json.js";
+  const ST = await import(MODG(MODDIR, "storage.js"));
+  let e = null;
+  try { go(); } catch (x) { e = x; }
+  ST.lsSet("eUiLang", lang);
+  try { return [CT.eUnreadableLine(e, "old.ec"), e && e.message]; } finally { ST.lsDel("eUiLang"); }
+};
+const noCards = () => { const d = oldFile("Cześć."); delete d.cards; return d; };
+const emptyCards = () => { const d = oldFile("Cześć."); d.cards = []; return d; };
+const refusals = async lang => [await toastE(() => CT.parseCatalogFile(J(noCards())), lang), await toastE(() => CT.parseCatalogFile(J(emptyCards())), lang),
+  await toastE(() => MJ.parseMacrosData({ format: 1 }), lang), await toastE(() => MJ.parseMacrosData({ cards: [{ t: "A", en: "a" }, 5] }), lang),
+  await toastE(() => MJ.parseMacrosData({ cards: [{ en: "a" }] }), lang), await toastE(() => MJ.parseMacrosData({ cards: [{ t: "Hi" }] }), lang),
+  ...(lang === "pl" ? [await toastE(() => MJ.parseMacrosData({ langs: [{ code: "xq", label: "XQ" }], cards: [{ title: "Hi" }] }), lang)] : [])];
+eq("fc36", [await refusals("en"), await refusals("pl")],
+  [[["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "cards: absent, or not a list"],
+    ["old.ec is not a catalog file Etiuda can read. It holds no replies.", "no cards in file"],
+    ["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "expected { cards: [...] } or an array of cards"],
+    ["old.ec is not a catalog file Etiuda can read. Reply 2 cannot be read.", "card 2: not an object"],
+    ["old.ec is not a catalog file Etiuda can read. Reply 1 has no title.", "card 1: title (t) is required"],
+    ["old.ec is not a catalog file Etiuda can read. Reply 1 (\"Hi\") has no text in English, the primary language.", "card 1 (\"Hi\"): EN (en) is required"]],
+   [["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.", "cards: absent, or not a list"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.", "no cards in file"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.", "expected { cards: [...] } or an array of cards"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi 2.", "card 2: not an object"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 nie ma tytułu.", "card 1: title (t) is required"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\"Hi\") nie ma treści w języku głównym (angielski).", "card 1 (\"Hi\"): EN (en) is required"],
+    ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\"Hi\") nie ma treści w języku głównym (XQ).", "card 1 (\"Hi\"): XQ (body:xq) is required"]]],
+  "a file refused for its replies is told why in English and Polish, by number, title and language name, lower case inside a Polish line and a code as the code, its raw line kept as the message");
+/* The same reasons reach a picked catalog file, whose replies the validator reads before any reader does: a list that is not one, a
+   reply that is not an object, one with no title and one with no text in the primary language. */
+const fileWith = edit => { const d = oldFile("Cześć."); edit(d); return d; };
+const fileRefusals = async lang => [await toastE(() => CT.parseCatalogFile(J(fileWith(d => { d.cards = "c-one"; }))), lang),
+  await toastE(() => CT.parseCatalogFile(J(fileWith(d => { d.cards.push(5); }))), lang),
+  await toastE(() => CT.parseCatalogFile(J(fileWith(d => { d.cards[0].title = {}; }))), lang),
+  await toastE(() => CT.parseCatalogFile(J(fileWith(d => { delete d.cards[0].body.en; }))), lang)].map(r => r[0]);
+eq("fc37", [await fileRefusals("en"), await fileRefusals("pl")],
+  [["old.ec is not a catalog file Etiuda can read. It holds no list of replies.", "old.ec is not a catalog file Etiuda can read. Reply 2 cannot be read.",
+    "old.ec is not a catalog file Etiuda can read. Reply 1 has no title.",
+    "old.ec is not a catalog file Etiuda can read. Reply 1 (\"One\") has no text in English, the primary language."],
+   ["old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi 2.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 nie ma tytułu.",
+    "old.ec nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 1 (\"One\") nie ma treści w języku głównym (angielski)."]],
+  "a picked catalog file refused for its replies is told why in English and Polish: no list, a reply unread, no title, no text in the primary language");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
@@ -400,14 +512,27 @@ const PLANTS = [
   ["fc-gender", "fc13", "src/modules/intent-text.js", "    gender:\"m\","],
   ["fc-intents", "fc08", "src/modules/intent-text.js", "    return joinIntents(X.intents.slice(0,1).map(i=>pickedScenarioForm(i,\"clause\",L,X)).filter(Boolean), L);"],
   ["fc-instrumental-sibling", "fc25", "src/modules/intent-text.js", "  if(field===\"clause\") return \"\";"],
-  ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return read(\"clause\",l);"],
+  ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return words(\"clause\",l) || words(\"topic\",comment);"],
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
-  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["share-retired", "fc34", "src/modules/catalog.js", "  void v2RetiredTokens;"],
+  ["share-named", "fc34", "src/modules/catalog.js", "    : t(\"This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask {NAME}, who shared it, to mend it and share it again.\");"],
+  ["fc-retired-name", "fc35", "src/modules/catalog.js", "    void named;"],
+  ["fc-reason-line", "fc36", "src/modules/catalog.js", "  const c=\"\";"],
+  ["v2-no-list", "fc37", "src/modules/catalog-v2.js", "  if(!Array.isArray(data.cards)) throw new Error(\"cards: absent, or not a list\");"],
+  ["v2-card-reason", "fc37", "src/modules/catalog-v2.js", "    if(false){"],
+  ["fc-lang-lower", "fc36", "src/modules/catalog.js", "  return name;"],
+  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_]\"+Z_GAP+\")([zZ][eE]?)(\"+Z_GAP+\"[^\\\\S\\\\r\\\\n]+\"+Z_GAP+\")(?=\\\\{SCENARIO_INSTRUMENTAL\\\\})\",\"gu\");"],
+  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_\\\\p{Pd}]\"+Z_GAP+\")([zZ][eE]?)(\"+Z_GAP+\"[^\\\\S\\\\r\\\\n]*\"+Z_GAP+\")(?=\\\\{SCENARIO_INSTRUMENTAL\\\\})\",\"gu\");"],
+  ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_\\\\p{Pd}])([zZ][eE]?)([^\\\\S\\\\r\\\\n]+)(?=\\\\{SCENARIO_INSTRUMENTAL\\\\})\",\"gu\");"],
+  ["fc-z-tag-inline", "fc32", "src/modules/intent-text.js", "const SCENARIO_INLINE=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_\\\\p{Pd}])([zZ][eE]?)([^\\\\S\\\\r\\\\n]+)\\\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\\\}\",\"gu\");"],
+  ["fc-z-tag-word", "fc32", "src/modules/polish.js", "    .replace(/<[^<>]*>/g,\" \").trim().toLowerCase().replace(/^[^\\p{L}]+/u,\"\");"],
+  ["fc-z-fence", "fc33", "src/modules/intent-text.js", "const Z_GAP=\"(?:<(?!/?(?:\"+Z_ANYCASE(BLOCK_TAGS)+\")\\\\b)[^<>]*>)*\";"],
+  ["fc-z-block", "fc38", "src/modules/intent-text.js", "const Z_GAP=\"(?:<[^<>]*>|[\\\\u0001\\\\u0002])*\";"],
+  ["fc-z-inline-late", "fc33", "src/modules/intent-text.js", "      if(name===\"DAYPART\") return raw;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],

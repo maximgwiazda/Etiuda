@@ -19,7 +19,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 35;
+const EXPECTED = 38;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -560,6 +560,42 @@ try {
     await closePage(p);
   }
 
+  /* 4b. Keep refused for a former spelling: one line sends the receiver to Decline and to the sender, named where the item names them;
+     nothing is kept or written. The first item names its sender, the second does not. */
+  const KEEP_REFUSED = {
+    en: ["This reply uses {Z}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask Ewa Nowak, who shared it, to mend it and share it again.",
+      "This reply uses {TOPIC}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again."],
+    pl: ["Ta odpowiedź zawiera {Z}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła (Ewa Nowak), o poprawienie i ponowne udostępnienie.",
+      "Ta odpowiedź zawiera {TOPIC}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła, o poprawienie i ponowne udostępnienie."],
+  };
+  const retiredInbox = () => [
+    { id: "e".repeat(32), from: "k-1111111111111111", fromName: "Ewa Nowak", team: "t-0123456789abcdef", note: "",
+      card: { id: "u:shared-old", shelf: FIRST_SHELF, bodyShape: "plain", title: { en: "Old" }, body: { en: "Hello {Z} you." } } },
+    { id: "f".repeat(32), from: "k-2222222222222222", team: "t-0123456789abcdef", note: "",
+      card: { id: "u:shared-old2", shelf: FIRST_SHELF, bodyShape: "plain", title: { en: "Old two" }, body: { en: "On {TOPIC}." } } },
+  ];
+  const keepRefused = async (pageUrl, lang, n = 2) => {
+    const p = await boot(pageUrl, { lang, onTeam: true, inbox: retiredInbox() });
+    try {
+      const said = [];
+      for (let i = 0; i < n; i++) {
+        await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
+        await p.evaluate(() => { window.__writes.length = 0; });
+        await p.click('.e-share-in-bub [data-share-in="keep"]');
+        await sleep(100);
+        said.push(await p.evaluate(() => ({ why: (document.querySelector(".e-share-in-why") || {}).textContent || "",
+          kept: (pack.custom || []).length, writes: window.__writes.length })));
+        if (i + 1 < n) { await p.click('.e-share-in-bub [data-share-in="decline"]'); await sleep(100); }
+      }
+      return said;
+    } finally { await closePage(p); }
+  };
+  for (const lang of ["en", "pl"]) {
+    const said = await keepRefused(url, lang);
+    check(said.length === 2 && said.every((x, i) => x.why === KEEP_REFUSED[lang][i] && x.kept === 0 && x.writes === 0),
+      "1013ur (" + lang + ") Keep on a reply writing a former spelling keeps nothing and says one line: Decline it and ask its sender, by name where the item names them", said);
+  }
+
   /* 5. Plants on the page's deciding lines (inline on scratch copy of built page, never touching src/) */
   if (PLANTS_OFF) {
     skip("1013up1 lifting plant:share-verdict-first adds card when verdict refuses");
@@ -567,6 +603,7 @@ try {
     skip("1013sw8 lifting plant:share-off-page draws Share while the switch is off");
     skip("1013kp1 lifting the several-keepers count shows one name");
     skip("1013kp2 moving the receipt before the write sends it with nothing written");
+    skip("1013urp lifting plant:share-keep-refusal keeps a reply writing a former spelling");
   } else {
     const plant = (tag, re, rep) => {
       const m = RAW.match(re);
@@ -638,6 +675,10 @@ try {
       } finally { await closePage(p); }
     }
     check(!!u3 && red3 === true, "1013sw8 lifting the page's off guard draws the Share button while the switch is off", { located: !!u3, red3 });
+
+    const ur = plant("keep-refusal", /sharedReplyRefusal\(cur\.card, cur\.fromName\)/, "\"\"");
+    const redUr = ur ? await keepRefused(ur, "en", 1) : null;
+    check(!!ur && !!redUr && redUr[0].why === "" && redUr[0].kept > 0, "1013urp lifting plant:share-keep-refusal keeps a reply writing a former spelling", { located: !!ur, redUr });
   }
 } finally {
   if (browser) await Promise.race([browser.close().catch(() => {}), sleep(5000)]);
