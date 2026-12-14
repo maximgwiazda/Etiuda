@@ -1,5 +1,7 @@
 import { placeBubble } from "./bubble.js";
-import { findCard, noteFor, cardTitle } from "./card-model.js";
+import { findCard, noteFor, cardTitle, cardText } from "./card-model.js";
+import { uiLang } from "./ui-lang.js";
+import { plBindHtml } from "./pl-bind.js";
 import { esc } from "./esc.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { deckReach } from "./deck.js";
@@ -35,7 +37,10 @@ function openNotePane(card, id, btn){
   pane.id="notePane"; pane.setAttribute("role","note");
   // A token named in a note wears the chip the macro gives it, not its braces.
   cutLeaves();
-  pane.innerHTML='<h3>'+esc(cardTitle(m))+'</h3><p>'+esc(note).replace(/\{([A-Z_]+)\}/g,'<span class="fillmiss">$1</span>')+'</p>';
+  /* Each line is Polish only where the card holds it in Polish; one falling back to the primary language is left as written. */
+  const pl=f=>uiLang()==="pl" && !!cardText(m,f,"pl");
+  const head=esc(cardTitle(m)), body=esc(note).replace(/\{([A-Z_]+)\}/g,'<span class="fillmiss">$1</span>');
+  pane.innerHTML='<h3>'+(pl("t") ? plBindHtml(head) : head)+'</h3><p>'+(pl("note") ? plBindHtml(body) : body)+'</p>';
   document.body.appendChild(pane);
   // A few pixels of air around the card, so the pointer lands off its edge rather than on it; an
   // open deck counts down to its last reply.

@@ -4908,6 +4908,17 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-margin .tour-actions{justify-content:flex-start}
 .e-margin .e-margin-at{margin-left:auto;font:12px var(--mono);color:var(--bub-dim)}
 .e-margin .e-margin-said{margin:0;color:var(--bub-ink)}
+/* THE TOKEN'S BUBBLE (token-bubble.js): the token's name in the code face, what it fills, an example, and the scenario pair's
+   lines under a rule. It holds nothing to press and takes no pointer, so the box under it keeps the focus and the typing. */
+.bub.e-tok{pointer-events:none;max-width:min(320px,calc(100vw - 24px))}
+.e-tok h3{margin:0 0 5px;font:700 13px var(--mono);letter-spacing:.2px}
+.e-tok h3 code{font:inherit}
+.e-tok p{margin:0;font-size:12.5px;line-height:1.45;color:var(--bub-ink)}
+.e-tok .e-tok-what{font-weight:600}
+.e-tok .e-tok-ex{margin-top:6px}
+.e-tok .e-tok-ex b{font-weight:700}
+.e-tok .e-tok-rule{margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.28)}
+.e-tok .e-tok-rule p+p{margin-top:4px}
 /* THE NOTICES THAT OUTLAST A MOMENT: the rescue at a start that failed (the boot guard) and the
    save and desk notices (pack.js), hung from the control of what they concern. */
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}

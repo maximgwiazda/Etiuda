@@ -4908,6 +4908,17 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-margin .tour-actions{justify-content:flex-start}
 .e-margin .e-margin-at{margin-left:auto;font:12px var(--mono);color:var(--bub-dim)}
 .e-margin .e-margin-said{margin:0;color:var(--bub-ink)}
+/* THE TOKEN'S BUBBLE (token-bubble.js): the token's name in the code face, what it fills, an example, and the scenario pair's
+   lines under a rule. It holds nothing to press and takes no pointer, so the box under it keeps the focus and the typing. */
+.bub.e-tok{pointer-events:none;max-width:min(320px,calc(100vw - 24px))}
+.e-tok h3{margin:0 0 5px;font:700 13px var(--mono);letter-spacing:.2px}
+.e-tok h3 code{font:inherit}
+.e-tok p{margin:0;font-size:12.5px;line-height:1.45;color:var(--bub-ink)}
+.e-tok .e-tok-what{font-weight:600}
+.e-tok .e-tok-ex{margin-top:6px}
+.e-tok .e-tok-ex b{font-weight:700}
+.e-tok .e-tok-rule{margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.28)}
+.e-tok .e-tok-rule p+p{margin-top:4px}
 /* THE NOTICES THAT OUTLAST A MOMENT: the rescue at a start that failed (the boot guard) and the
    save and desk notices (pack.js), hung from the control of what they concern. */
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}
@@ -9247,6 +9258,12 @@ What is typed here stays in this browser.`;
     "the chosen scenario in the nominative": "wybrana sytuacja w mianowniku",
     "words chosen by the time of day": "słowa dobrane do pory dnia",
     "filled by this catalog": "wypełnia je katalog",
+    "words chosen by the customer's gender": "słowa dobrane do płci klienta",
+    "In this catalog, for example:": "W tym katalogu na przykład:",
+    "Now:": "Teraz:",
+    "Write a plain z before it in Polish; Etiuda turns it into ze where needed.": "Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.",
+    "A scenario with no instrumental puts its nominative here.": "Sytuacja bez narzędnika wstawi tu swój mianownik.",
+    "A scenario with no nominative puts its instrumental here.": "Sytuacja bez mianownika wstawi tu swój narzędnik.",
     "Perhaps {SUGGESTED}, {WHAT}?": "Może chodzi o {SUGGESTED}, czyli {WHAT}?",
     "{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.": "Zmiennej {TOKEN} katalog nie wypełnia, więc klient zobaczyłby ją dosłownie, razem z nawiasami.",
     "{TOKEN} goes out exactly as typed": "{TOKEN} trafi do klienta dosłownie",
@@ -13209,7 +13226,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-13";
+  var E_BUILT = "2026-12-14";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -27642,6 +27659,14 @@ What is typed here stays in this browser.`;
     toggleNotePane: () => toggleNotePane,
     wireNotePane: () => wireNotePane
   });
+
+  // src/modules/pl-bind.js
+  var PL_BIND_HTML = /(<[^>]*>)|(?<=^|[\s(„>])([aiouwzAIOUWZ]) (?=\S)/g;
+  function plBindHtml(h) {
+    return String(h == null ? "" : h).replace(PL_BIND_HTML, (all, tag, letter) => tag ? tag : letter + " ");
+  }
+
+  // src/modules/note-pane.js
   var notePaneEl = null;
   var notePaneBtn = null;
   function notePaneOpen() {
@@ -27674,7 +27699,9 @@ What is typed here stays in this browser.`;
     pane.id = "notePane";
     pane.setAttribute("role", "note");
     cutLeaves();
-    pane.innerHTML = "<h3>" + esc(cardTitle(m)) + "</h3><p>" + esc(note).replace(/\{([A-Z_]+)\}/g, '<span class="fillmiss">$1</span>') + "</p>";
+    const pl = (f) => uiLang() === "pl" && !!cardText(m, f, "pl");
+    const head = esc(cardTitle(m)), body = esc(note).replace(/\{([A-Z_]+)\}/g, '<span class="fillmiss">$1</span>');
+    pane.innerHTML = "<h3>" + (pl("t") ? plBindHtml(head) : head) + "</h3><p>" + (pl("note") ? plBindHtml(body) : body) + "</p>";
     document.body.appendChild(pane);
     const pad = 4, cr = card.getBoundingClientRect(), reach = deckReach(card);
     placeBubble(
@@ -37358,6 +37385,242 @@ What is typed here stays in this browser.`;
     marginTokens: () => marginTokens,
     wireCardMargin: () => wireCardMargin
   });
+
+  // src/modules/token-bubble.js
+  var TOK_REST_MS = 400;
+  var TOK_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
+  var TOK_WANTED = "[words wanted]";
+  var TOK_FRAME = { en: "help with", pl: "pomoc z" };
+  var TOK_FIXED = {
+    PAX: { en: "Anna", pl: "Anno" },
+    NAME_VOCATIVE: { en: "Anna", pl: "Anno" },
+    NAME_GENITIVE: { en: "Anna", pl: "Anny" },
+    NAME_NOMINATIVE: { en: "Anna", pl: "Anna" },
+    NAME: { en: "Anna Nowak", pl: "Anna Nowak" },
+    AGENT: { en: "Ola", pl: "Ola" },
+    INIT: { en: "O", pl: "O" }
+  };
+  function tokSentence(s) {
+    const w = String(s || "").trim();
+    if (!w) return "";
+    const c = w.charAt(0).toUpperCase() + w.slice(1);
+    return /[.?!]$/.test(c) ? c : c + ".";
+  }
+  function tokenLines(inner, L, own, what, src) {
+    const m = TOK_NAME.exec(String(inner || "")), name = m ? m[1] : String(inner || ""), args = m ? m[2] : null;
+    const out = { name, what: tokSentence(what), lead: "", pre: "", words: "", rules: [] };
+    const now = () => src.now("{" + inner + "}", L);
+    const fixed = (k) => TOK_FIXED[k] ? TOK_FIXED[k][L] || TOK_FIXED[k].en : "";
+    if (own) {
+      out.lead = t("In this catalog, for example:");
+      out.words = now();
+    } else switch (name) {
+      case "SCENARIO_INSTRUMENTAL":
+      case "SCENARIO_NOMINATIVE": {
+        const inst = name === "SCENARIO_INSTRUMENTAL";
+        let words = "";
+        if (src.picked()) words = now();
+        if (!words) words = src.first(inst ? "clause" : "topic", L);
+        if (words) {
+          out.lead = t("In this catalog, for example:");
+          out.words = words;
+          if (inst && TOK_FRAME[L]) out.pre = L === "pl" ? TOK_FRAME.pl.replace(/z$/, () => zForm(words)) : TOK_FRAME[L];
+        } else out.lead = TOK_WANTED;
+        if (inst && L === "pl") out.rules.push(t("Write a plain z before it in Polish; Etiuda turns it into ze where needed."));
+        out.rules.push(inst ? t("A scenario with no instrumental puts its nominative here.") : t("A scenario with no nominative puts its instrumental here."));
+        break;
+      }
+      case "GREET":
+      case "DAYPART":
+        out.lead = t("Now:");
+        out.words = now();
+        break;
+      case "ROLE":
+        out.lead = t("In this catalog, for example:");
+        out.words = now() || src.role();
+        break;
+      case "ACTION":
+        out.lead = t("In this catalog, for example:");
+        out.words = src.picked() && now() || src.first("cmt", L);
+        break;
+      case "GENDER":
+        out.lead = TOK_WANTED;
+        out.words = (args == null ? [] : args.split("|").map((s) => s.trim()).filter(Boolean)).join(" / ");
+        break;
+      case "AGENT":
+      case "INIT":
+        out.lead = TOK_WANTED;
+        out.words = now() || fixed(name);
+        break;
+      default:
+        if (TOK_FIXED[name]) {
+          out.lead = TOK_WANTED;
+          out.words = fixed(name);
+        }
+    }
+    if (!out.words && out.lead !== TOK_WANTED) out.lead = "";
+    return out;
+  }
+  function tokenBubbleHtml(o, L) {
+    let ui = (h2) => h2, tab = (h2) => h2;
+    if (uiLang() === "pl") ui = plBindHtml;
+    if (L === "pl") tab = plBindHtml;
+    let h = "<h3><code>" + esc(o.name) + "</code></h3>";
+    if (o.what) h += '<p class="e-tok-what">' + ui(esc(o.what)) + "</p>";
+    if (o.lead) {
+      h += '<p class="e-tok-ex"><span class="e-tok-lead">' + (o.lead === TOK_WANTED ? esc(o.lead) : ui(esc(o.lead))) + "</span>";
+      if (o.words) h += "<br>" + tab((o.pre ? esc(o.pre) + " " : "") + "<b>" + esc(o.words) + "</b>");
+      h += "</p>";
+    }
+    if (o.rules.length) h += '<div class="e-tok-rule">' + o.rules.map((r) => "<p>" + ui(esc(r)) + "</p>").join("") + "</div>";
+    return h;
+  }
+  function tokenDeskSource() {
+    return {
+      now: (raw, L) => {
+        const v = String(fill(raw, null, false, L) || "").trim();
+        return v === raw ? "" : v;
+      },
+      picked: () => {
+        const X = deskContext();
+        return X.intents.length > 0 || !!String(X.intentText || "").trim();
+      },
+      first: (field, L) => {
+        const n = intentCount(), col = intentArr(field, L) || [];
+        const order = intentOrder && intentOrder.length ? intentOrder : Array.from({ length: n }, (_, i) => i);
+        for (const i of order) {
+          if (isIntentHiddenIdx(i)) continue;
+          const v = String(col[i] == null ? "" : col[i]).trim();
+          if (v) return v;
+        }
+        return "";
+      },
+      role: () => (whoOptions() || []).map((x) => String(x || "").trim()).find(Boolean) || ""
+    };
+  }
+  function wireTokenBubble(o) {
+    const boxes = o.boxes;
+    let bub = null, on = null, restT = 0, dead = false;
+    const boxOf = (el) => boxes.find((b) => b.ta === el) || null;
+    const chipsOf = (b) => Array.from(b.mir.querySelectorAll(".me-chip"));
+    const hit = (b, x, y) => {
+      const cs = chipsOf(b);
+      for (let k = 0; k < cs.length; k++) for (const r of cs[k].getClientRects()) {
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { k, r };
+      }
+      return null;
+    };
+    const atCaret = (b) => {
+      const ta = b.ta;
+      if (ta.selectionStart !== ta.selectionEnd) return -1;
+      const p = ta.selectionStart, list2 = o.tokens(ta.value);
+      let k = list2.findIndex((x) => p > x.at && p < x.end);
+      if (k < 0) k = list2.findIndex((x) => p === x.end);
+      if (k < 0) k = list2.findIndex((x) => p === x.at);
+      return k;
+    };
+    const cancel = () => {
+      clearTimeout(restT);
+      restT = 0;
+    };
+    const close = () => {
+      if (bub) {
+        const el = bub;
+        bub = null;
+        dismissNode(el);
+      }
+      on = null;
+    };
+    const open = (b, k, r, viaKey) => {
+      const tok = o.tokens(b.ta.value)[k];
+      if (!tok || !r) return;
+      close();
+      const m = TOK_NAME.exec(tok.inner), name = m ? m[1] : tok.inner;
+      bub = document.createElement("div");
+      bub.className = "bub bub-ask e-tok";
+      bub.setAttribute("role", "tooltip");
+      bub.innerHTML = tokenBubbleHtml(tokenLines(tok.inner, b.l, o.own(name), o.what(name), tokenDeskSource()), b.l);
+      document.body.appendChild(bub);
+      placeBubble(bub, { left: r.left, top: r.top, width: r.width, height: r.height }, { prefer: "below" });
+      on = { b, k };
+      if (viaKey) sayLive(bub.textContent);
+    };
+    const onMove = (e) => {
+      const b = boxOf(e.target);
+      if (!b) return;
+      const h = hit(b, e.clientX, e.clientY);
+      if (on && h && on.b === b && on.k === h.k) return;
+      close();
+      cancel();
+      if (!h) return;
+      const x = e.clientX, y = e.clientY;
+      restT = setTimeout(() => {
+        restT = 0;
+        if (dead || !b.ta.isConnected) return;
+        const a = hit(b, x, y);
+        if (a && a.k === h.k) open(b, a.k, a.r, false);
+      }, TOK_REST_MS);
+    };
+    const shut = () => {
+      cancel();
+      close();
+    };
+    const onKey = (e) => {
+      const b = e.key === "F1" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey ? boxOf(e.target) : null;
+      if (b) {
+        e.preventDefault();
+        cancel();
+        const k = atCaret(b);
+        if (k < 0) {
+          close();
+          return;
+        }
+        if (on && on.b === b && on.k === k) return;
+        const c = chipsOf(b)[k];
+        open(b, k, c && c.getClientRects()[0], true);
+        return;
+      }
+      cancel();
+      if (!bub) return;
+      close();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    function down() {
+      if (dead) return;
+      dead = true;
+      cancel();
+      if (bub) {
+        const el = bub;
+        bub = null;
+        el.remove();
+      }
+      on = null;
+      boxes.forEach((b) => {
+        b.ta.removeEventListener("mousemove", onMove);
+        b.ta.removeEventListener("mouseleave", shut);
+        b.ta.removeEventListener("input", shut);
+      });
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", shut, true);
+      document.removeEventListener("pointerdown", shut, true);
+      removeEventListener("blur", shut);
+    }
+    boxes.forEach((b) => {
+      b.ta.addEventListener("mousemove", onMove);
+      b.ta.addEventListener("mouseleave", shut);
+      b.ta.addEventListener("input", shut);
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", shut, true);
+    document.addEventListener("pointerdown", shut, true);
+    addEventListener("blur", shut);
+    return { down };
+  }
+
+  // src/modules/card-margin.js
   var MARGIN_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "SCENARIO_INSTRUMENTAL", "ACTION", "SCENARIO_NOMINATIVE"];
   var MARGIN_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE", "DAYPART"];
   var MARGIN_KEPT = ["PAX"];
@@ -37469,6 +37732,8 @@ What is typed here stays in this browser.`;
         return t("the chosen scenario in the nominative");
       case "DAYPART":
         return t("words chosen by the time of day");
+      case "GENDER":
+        return t("words chosen by the customer's gender");
     }
     return "";
   }
@@ -37510,7 +37775,8 @@ What is typed here stays in this browser.`;
       line = esc(marginLine(f));
     }
     acts += '<button type="button" class="btn" data-act="leave">' + esc(t("Leave it as it is")) + "</button>";
-    return "<h3>" + head + "</h3><p>" + line + '</p><div class="tour-actions">' + acts + '<span class="e-margin-at">' + esc(t("{AT} of {ALL} · F8: next").replace("{AT}", at).replace("{ALL}", all)) + "</span></div>";
+    const html = "<h3>" + head + "</h3><p>" + line + '</p><div class="tour-actions">' + acts + '<span class="e-margin-at">' + esc(t("{AT} of {ALL} · F8: next").replace("{AT}", at).replace("{ALL}", all)) + "</span></div>";
+    return uiLang() === "pl" ? plBindHtml(html) : html;
   }
   function marginSay(words) {
     sayLive(words);
@@ -37535,7 +37801,6 @@ What is typed here stays in this browser.`;
     const known = marginKnown(catalogVariables());
     const sil = { fields: {}, langs: {} };
     let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
-    let moveAt = null, moveRaf = 0;
     const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
     const findings = (b) => marginFindings({
       text: b.ta.value,
@@ -37713,27 +37978,6 @@ What is typed here stays in this browser.`;
       if (b) b.mir.scrollTop = b.ta.scrollTop;
       place();
     };
-    const onMove = (e) => {
-      moveAt = e;
-      if (moveRaf) return;
-      moveRaf = requestAnimationFrame(() => {
-        moveRaf = 0;
-        const ev = moveAt, b = ev && boxes.find((x) => x.ta === ev.target);
-        if (!b) return;
-        let tip = "";
-        b.mir.querySelectorAll(".me-chip").forEach((c) => {
-          if (tip) return;
-          Array.prototype.some.call(c.getClientRects(), (r) => {
-            if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return false;
-            const raw = c.textContent, m = MARGIN_NAME.exec(raw.slice(1, -1)), what = m ? marginWhat(m[1], known) : "";
-            tip = what ? raw + ": " + what : raw;
-            return true;
-          });
-        });
-        if (tip) b.ta.title = tip;
-        else b.ta.removeAttribute("title");
-      });
-    };
     const onKey = (e) => {
       if (e.key !== "F8" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       const b = active();
@@ -37838,7 +38082,7 @@ What is typed here stays in this browser.`;
       dead = true;
       if (MG && MG.down === down) MG = null;
       clearTimeout(pauseT);
-      if (moveRaf) cancelAnimationFrame(moveRaf);
+      tok.down();
       if (bub) {
         const b = bub;
         bub = null;
@@ -37848,7 +38092,6 @@ What is typed here stays in this browser.`;
       boxes.forEach((b) => {
         b.ta.removeEventListener("input", onInput);
         b.ta.removeEventListener("scroll", onScroll);
-        b.ta.removeEventListener("mousemove", onMove);
         b.ta.removeEventListener("click", onCaret);
         b.ta.removeEventListener("keyup", onCaretKey);
         b.ta.removeEventListener("focus", onFocus);
@@ -37867,13 +38110,18 @@ What is typed here stays in this browser.`;
     boxes.forEach((b) => {
       b.ta.addEventListener("input", onInput);
       b.ta.addEventListener("scroll", onScroll);
-      b.ta.addEventListener("mousemove", onMove);
       b.ta.addEventListener("click", onCaret);
       b.ta.addEventListener("keyup", onCaretKey);
       b.ta.addEventListener("focus", onFocus);
       if (ro) ro.observe(b.ta);
       if (b.ta.offsetWidth) metrics(b);
       paint(b);
+    });
+    const tok = wireTokenBubble({
+      boxes,
+      own: (n) => known.own.has(n),
+      what: (n) => marginWhat(n, known),
+      tokens: (text) => marginTokens(text, known).filter((x) => x.known)
     });
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onAway, true);

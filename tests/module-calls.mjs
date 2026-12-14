@@ -4275,7 +4275,8 @@ const CARD_B = {
       try { pl2 = say("WHAT"); }
       finally { if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had); }
       return eq(en + " || " + pl2, "Perhaps {WHAT}, filled by this catalog? ; Perhaps {WHAT}, filled by this catalog? | Perhaps {CITY}, filled by this catalog? ; Perhaps {CITY}, filled by this catalog?"
-        + " || Może chodzi o {WHAT}, czyli wypełnia je katalog? ; Może chodzi o {WHAT}, czyli wypełnia je katalog?");
+        /* The bubble binds a Polish one-letter word to the next (pl-bind.js); the spoken heading is left as written. */
+        + " || Może chodzi o {WHAT}, czyli wypełnia je katalog? ; Może chodzi o\u00a0{WHAT}, czyli wypełnia je katalog?");
     });
   check("card-margin.js", "1007mg10 two slips in the same words are two findings, each still itself after an edit before it, so F8 walks on",
     () => {
