@@ -66,6 +66,7 @@ const { pathToFileURL } = require("node:url");
 const E = require("./engine.js");
 const { shellText, shellWrite } = require("./shell-code.cjs");
 const LW = require("./launch-wait.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const KEEP = process.argv.indexOf("--keep") > -1;
@@ -390,8 +391,32 @@ async function escOffer(p) {
   await p.keyboard.press("Escape");
 }
 
+/* THE SEATED LAUNCH'S APP. The packaged desk cannot be seated (the shell reads the sign-in lab only unpackaged), so a launch
+   that asks for waitOpts.seated runs the release's shell and the built page from a folder of the lab's own under this tree's
+   Electron, with its one browser call turned into a line the seat reads. Built once, on first use. */
+let SEATED_APP = "";
+function seatedApp() {
+  if (SEATED_APP) return SEATED_APP;
+  const dir = path.join(LAB, "seated-app");
+  for (const d of ["shell", "engine"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  E.copyShellApp(dir);
+  if (stubShellBrowser(dir) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "etiuda-seated-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
+  E.ensureOutputs();
+  for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(dir, "engine", f));
+  SEATED_APP = dir;
+  return dir;
+}
+function seatedElectron() {
+  const dir = path.join(E.ROOT, "node_modules", "electron");
+  return path.join(dir, "dist", fs.readFileSync(path.join(dir, "path.txt"), "utf8").trim());
+}
+
 async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   port++;
+  const seated = !!(waitOpts && waitOpts.seated);
+  const seat = seated ? await openShellSeat({ dir: path.join(LAB, "signin-lab-" + port) }) : null;
+  if (seated) { env = Object.assign({}, env, seat.env); args = [seatedApp()].concat(args || []); }
   /* OFF SCREEN BY DEFAULT, board item 385: E.offscreenEnv() writes ETIUDA_TEST_OFFSCREEN=1 over
      whatever the ambient environment says, and a caller's own value wins over that. The five
      launches below that pass "" are the ones whose subject IS the window, and each says so where
@@ -403,15 +428,15 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   /* realCatalogFolder is 2k's and nothing else's, board item 467: every launch here is refused
      unless something confines the catalog folder, and 2k's subject is the folder a first run
      picks when nothing does. The sentence it passes is printed by the guard. */
-  const child = E.shellLaunch("tests/shell-smoke.js", assocExe || path.join(APPDIR, "Etiuda.exe"),
-    ["--remote-debugging-port=" + port, "--user-data-dir=" + ud].concat(args || []),
+  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda.exe"),
+    (seated ? args.slice(0, 1) : []).concat(["--remote-debugging-port=" + port, "--user-data-dir=" + ud], seated ? args.slice(1) : (args || [])),
     { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(env),
       windowsVerbatimArguments: !!assocExe, realCatalogFolder: realCatalogFolder });
   live.add(child.pid);
   const said = [];
-  child.stdout.on("data", d => said.push(String(d).trim()));
-  child.stderr.on("data", d => said.push(String(d).trim()));
-  const b = await E.connectShell({ port, child, said, beforeExit: () => killPid(child.pid) });
+  child.stdout.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
+  const b = await E.connectShell({ port, child, said, beforeExit: () => { killPid(child.pid); if (seat) seat.close(); } });
   /* The debugging port answers before the window's page is attached, so the page is waited for (2026-11-02,
      [8/8] threw on p.on). A page that is not about:blank is preferred for up to 5 s: 5f2's decoy is one. */
   let p = null;
@@ -420,7 +445,7 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
     p = pages.find(pg => pg.url().indexOf("about:blank") !== 0) || (i >= 20 ? pages[0] : null) || null;
     if (!p) await sleep(250);
   }
-  if (!p) { killPid(child.pid); throw new Error("the packaged app answered on the debugging port but opened no page within 10 s: " + said.join(" | ")); }
+  if (!p) { killPid(child.pid); if (seat) seat.close(); throw new Error("the packaged app answered on the debugging port but opened no page within 10 s: " + said.join(" | ")); }
   const errs = [];
   p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
   p.on("pageerror", e => errs.push("pageerror " + String(e && e.message || e)));
@@ -437,11 +462,14 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
     boundMs: w.boundMs,
     unbooted: !!w.unbooted,
   });
+  if (seat) {
+    try { await seat.seat(p); } catch (e) { try { b.disconnect(); } catch (x) {} killPid(child.pid); seat.close(); throw e; }
+  }
   await sleep(3500);
   return {
     b, p, said, errs, pid: child.pid, earlyFacts,
     inline: () => errs.filter(t => /inline script/i.test(t)),
-    stop: async () => { try { b.disconnect(); } catch (x) {} killPid(child.pid); await sleep(1000); },
+    stop: async () => { try { b.disconnect(); } catch (x) {} killPid(child.pid); if (seat) seat.close(); await sleep(1000); },
   };
 }
 
@@ -1019,7 +1047,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await step("[2/7] the catalog on screen", async () => {
   phase("[2/7] the catalog on screen");
   const udB = newUserData("b", withFixture);
-  s = await launch(udB);
+  s = await launch(udB, [], null, null, undefined, { seated: true });
   const offerUp = await s.p.evaluate(() => !!document.querySelector("#ecYes"));
   clicked = await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (!y) return false; y.click(); return true; });
   await sleep(6000);
@@ -1074,7 +1102,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      which is the other half of 497 - what a file is called decides nothing. */
   placeEc(catFolder("folder"), SAMPLE_NOED, "sample-catalog.ec", 60);
   placeEc(catFolder("folder"), FIX, "newer-edition.ec", 1);
-  s = await launch(udF);
+  s = await launch(udF, [], null, null, undefined, { seated: true });
   const folderSeen = await s.p.evaluate(SEEN);
   check(folderSeen.catalogCards === FIXTURE_CARDS && folderSeen.catalogCards !== SAMPLE_CARDS,
     "2e the newest .ec in the catalog folder is the one that loads: " + folderSeen.catalogCards

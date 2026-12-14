@@ -30,6 +30,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* THE PORT BLOCK AND THE LEASE, board item 628. A fixed debugging port is not a failed
@@ -71,6 +72,8 @@ function buildApp() {
   fs.mkdirSync(path.join(dir, "engine"));
   fs.mkdirSync(path.join(dir, "userdata"), { recursive: true });
   E.copyShellApp(dir); /* the release's shell, as tools/release.mjs lists it */
+  /* The desk is seated before the leg aims at it (tests/seat-shell.mjs), so its one browser call becomes a line on stdout. */
+  if (stubShellBrowser(dir) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
   fs.writeFileSync(path.join(dir, "package.json"),
     JSON.stringify({ name: "etiuda-watch-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
   E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
@@ -95,17 +98,21 @@ const CATFOLDER = E.pinCatalogFolder(UD, path.join(APP, "catalogs"));
 }
 const CATALOG = path.join(CATFOLDER, "etiuda-catalog.ec");
 
+let seat = null;
+
 async function startShell() {
+  seat = await openShellSeat({ dir: path.join(APP, "signin-lab") });
   /* OFF SCREEN, board item 385: nothing in this file measures the window, so no launch of it has
      any business taking the screen. E.offscreenEnv() is the one place the flag is set. */
   child = E.shellLaunch("tests/catalog-watch.js", electronExe(),
     [APP, "--remote-debugging-port=" + PORT, "--user-data-dir=" + UD],
-    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv() });
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(seat.env) });
   const said = [];
-  child.stdout.on("data", d => said.push(String(d).trim()));
-  child.stderr.on("data", d => said.push(String(d).trim()));
+  child.stdout.on("data", d => { said.push(String(d).trim()); seat.hear(String(d)); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); seat.hear(String(d)); });
   const b = await E.connectShell({ port: PORT, child, said });
   await require("./launch-wait.js").waitLaunchGone((await b.pages())[0], { who: "tests/catalog-watch.js startShell", ready: "typeof window.E_VERSION === \"string\"" });
+  await seat.seat((await b.pages())[0]);
   await sleep(3000);
   /* Asked once, of this file's own first launch, and asked of the machine rather than of the
      variable: what the environment carried is not evidence that a window stayed off the screen.
@@ -125,6 +132,7 @@ function stopShell(b) {
   E.killTree(child && child.pid);
   try { if (child) child.kill(); } catch (x) {}
   child = null;
+  if (seat) { seat.close(); seat = null; }
 }
 
 /* Accepting the offer reloads the document, so the page handle is taken fresh every time
