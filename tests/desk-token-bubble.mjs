@@ -24,6 +24,7 @@
  *   t1-t6  tokenLines, called in node: the designer's leads and fixed words where the catalog or the desk has nothing
  *   w1  a margin finding that falls due while the token's bubble stands waits, and shows when it closes
  *   w2  a margin finding already shown is hidden while the token's bubble stands, and comes back as it was
+ *   f1  a chip at the box's left edge and one at its right: the bubble lies within the box, its arrow on the chip's centre
  *   w3  the pointer moved from one chip to the next and a key pressed before the rest completes: the margin is shown, nothing held
  * No content: the reply text is invented here; the example words are the shipped sample catalog's.
  */
@@ -47,7 +48,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 6 + 6 + 6 + 6 + 2 + 3 + 12;
+const EXPECTED = 6 + 6 + 6 + 6 + 2 + 3 + 1 + 13;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NB = "\u00a0";
 
@@ -361,6 +362,47 @@ const waitRun = async url => {
 };
 const STALE = /still has the earlier text/;
 const w1 = r => r.during.tok && !r.during.shown && !r.after.tok && r.after.shown && STALE.test(r.after.head);
+/* The bubble kept to the reply box: one chip opens the box's first line, and filler words push another to the end of it. */
+const fitRun = async url => {
+  const { ctx, page } = await deskPage(browser, url, "en");
+  const o = { left: null, right: null, lastOnLine: false };
+  const step = stepOf(o);
+  await openEditor(page);
+  await step(async () => {
+    o.lastOnLine = await page.evaluate(() => {
+      const ta = document.getElementById("me_body_en"), box = ta.getBoundingClientRect();
+      ta.focus();
+      for (let n = 1; n < 80; n++) {
+        ta.value = "{GREET} " + "word ".repeat(n) + "{ROLE} and on";
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        const cs = [...ta.nextElementSibling.querySelectorAll(".me-chip")], g = cs[0].getClientRects()[0], r = cs[1].getClientRects()[0];
+        if (Math.abs(r.top - g.top) > 2) {
+          ta.value = "{GREET} " + "word ".repeat(n - 1) + "{ROLE} and on";
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+          const r2 = [...ta.nextElementSibling.querySelectorAll(".me-chip")][1].getClientRects()[0];
+          return box.right - r2.right < 120;
+        }
+      }
+      return false;
+    });
+    await sleep(300);
+    const read = () => page.evaluate(raw => {
+      const ta = document.getElementById("me_body_en"), box = ta.getBoundingClientRect();
+      const c = [...ta.nextElementSibling.querySelectorAll(".me-chip")].find(x => x.textContent === raw).getClientRects()[0];
+      const b = document.querySelector(".bub.e-tok"), tip = b && b.querySelector(".bub-tip");
+      if (!b || !tip) return null;
+      const br = b.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+      return { boxL: box.left, boxR: box.right, bubL: br.left, bubR: br.right, chipX: c.left + c.width / 2, tipX: tr.left + tr.width / 2, side: b.getAttribute("data-side") };
+    }, raw);
+    let raw = "{GREET}"; await rest(page, raw); o.left = await read();
+    raw = "{ROLE}"; await rest(page, raw); o.right = await read();
+  });
+  await ctx.close();
+  return o;
+};
+const inBox = m => !!m && m.bubL >= m.boxL - 0.5 && m.bubR <= m.boxR + 0.5 && Math.abs(m.tipX - m.chipX) <= 1 && m.side === "below";
+const f1 = r => r.lastOnLine && inBox(r.left) && inBox(r.right);
+
 const w3 = r => !r.keyed.tok && r.keyed.shown && !r.keyed.held && !r.keyedLater.tok && r.keyedLater.shown && !r.keyedLater.held;
 const b5b = r => r.focusBefore.active === "BUTTON[leave]" && r.focus.active === "BUTTON[leave]" && !r.focus.tok && r.focus.shown;
 const w2 = r => r.again.tok && r.again.margin && !r.again.shown && !r.back.tok && r.back.shown && STALE.test(r.back.head);
@@ -441,6 +483,8 @@ try {
   const wr = await waitRun("");
   check(w1(wr), "w1 the margin's language warning that falls due while the token's bubble stands waits, and shows when the bubble closes", wr);
   check(w2(wr), "w2 a margin warning already shown is hidden while the token's bubble stands, and comes back as it was when it closes", wr);
+  const fit = await fitRun("");
+  check(f1(fit), "f1 a chip at the box's left edge and one at the end of its line: the bubble lies within the box and its arrow sits on the chip's centre", fit);
   check(w3(wr), "w3 the pointer moved from one chip to the next and a key pressed within the rest: the margin's warning is shown and nothing is held", { keyed: wr.keyed, later: wr.keyedLater });
   check(b5b(wr), "b5b with the focus on the margin's Leave it as it is, the pointer resting on a chip opens nothing and the button keeps the focus", { before: wr.focusBefore, after: wr.focus });
   check(typeof mr.r650.name === "string" && mr.r650.editor === true, "l6 the legs drove the real card editor: it was open when the bubble was read");
@@ -467,6 +511,7 @@ try {
   await run("p10 lifting plant:margin-held-token turns w2 red", "src/modules/card-margin.js", lift("margin-held-token"), waitRun, w2);
   await run("p11 a key with no bubble standing that lets nothing go turns w3 red", TB, swap("if(!bub){ close(); return; } /* plant:tok-key-releases */", "if(!bub) return;"), waitRun, w3);
   await run("p12 lifting plant:tok-focus-kept turns b5b red", TB, lift("tok-focus-kept"), waitRun, b5b);
+  await run("p13 lifting plant:tok-fit-box turns f1 red", TB, lift("tok-fit-box"), fitRun, f1);
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
 } finally {

@@ -37553,6 +37553,12 @@ What is typed here stays in this browser.`;
       role: () => (whoOptions() || []).map((x) => String(x || "").trim()).find(Boolean) || ""
     };
   }
+  function tokFit(el, box, cx) {
+    const w = el.offsetWidth, left = Math.max(box.left, Math.min(el.getBoundingClientRect().left, box.right - w));
+    el.style.left = left + "px";
+    const tip = el.querySelector(":scope > .bub-tip");
+    if (tip) tip.style.left = cx - left - tip.offsetWidth / 2 + "px";
+  }
   function wireTokenBubble(o) {
     const boxes = o.boxes;
     let bub = null, on = null, restT = 0, dead = false, told = false;
@@ -37601,7 +37607,8 @@ What is typed here stays in this browser.`;
       bub.setAttribute("role", "tooltip");
       bub.innerHTML = tokenBubbleHtml(tokenLines(tok.inner, b.l, o.own(name), o.what(name), tokenDeskSource()), b.l);
       document.body.appendChild(bub);
-      placeBubble(bub, { left: r.left, top: r.top, width: r.width, height: r.height }, { prefer: "below" });
+      const at = placeBubble(bub, { left: r.left, top: r.top, width: r.width, height: r.height }, { prefer: "below" });
+      if (at.side === "below" || at.side === "above") tokFit(bub, b.ta.getBoundingClientRect(), r.left + r.width / 2);
       on = { b, k };
       if (!told) {
         told = true;
