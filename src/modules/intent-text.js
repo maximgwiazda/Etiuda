@@ -2,7 +2,7 @@ import { cardLang, parts } from "./card-model.js";
 import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
-import { zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
+import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
 import { formatPaxName, paxFirstName } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
@@ -164,10 +164,12 @@ const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
    preposition written directly before the token agrees, and the engine never writes one: it
    supplies the decision and the catalog every word, the rule written beside {DAYPART}. */
 /* A z joined to a word by a hyphen or any dash ("Plan-Z") is part of that word, and one written against the token
-   with no space is not a preposition: both stay as written. A tag, or a fill's fence round a variable's words,
-   between them is read through: it shows no letter and no space. */
-const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>|[\u0001\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\u0001\u0002])*[^\S\r\n]+(?:<[^<>]*>|[\u0001\u0002])*)(?=\{SCENARIO_INSTRUMENTAL\})/gu; /* plant:fc-z-hyphen */ /* plant:fc-z-glued */ /* plant:fc-z-tag-gap */ /* plant:fc-z-fence */
-const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>|[\u0001\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\u0001\u0002])*[^\S\r\n]+(?:<[^<>]*>|[\u0001\u0002])*)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu; /* plant:fc-z-tag-inline */
+   with no space is not a preposition: both stay as written. An inline tag, or a fill's fence round a variable's
+   words, between them is read through; a line or block tag ends the look, as it ends the word zForm reads. */
+const Z_ANYCASE=w=>w.replace(/[a-z]/g,c=>"["+c+c.toUpperCase()+"]");
+const Z_GAP="(?:<(?!/?(?:"+Z_ANYCASE(BLOCK_TAGS)+")\\b)[^<>]*>|[\\u0001\\u0002])*"; /* plant:fc-z-fence */ /* plant:fc-z-block */
+const SCENARIO_PREPOSITION=new RegExp("(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}]"+Z_GAP+")([zZ][eE]?)("+Z_GAP+"[^\\S\\r\\n]+"+Z_GAP+")(?=\\{SCENARIO_INSTRUMENTAL\\})","gu"); /* plant:fc-z-hyphen */ /* plant:fc-z-glued */ /* plant:fc-z-tag-gap */
+const SCENARIO_INLINE=new RegExp("(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}]"+Z_GAP+")([zZ][eE]?)("+Z_GAP+"[^\\S\\r\\n]+"+Z_GAP+")\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\}","gu"); /* plant:fc-z-tag-inline */
 function scenarioPreposition(prep,words){
   const form=zForm(words);
   if(form.length===prep.length) return prep;

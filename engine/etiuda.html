@@ -6118,6 +6118,7 @@ What is typed here stays in this browser.`;
   // src/modules/polish.js
   var polish_exports = {};
   __export(polish_exports, {
+    BLOCK_TAGS: () => BLOCK_TAGS,
     plFirstName: () => plFirstName,
     plGenitive: () => plGenitive,
     plVocative: () => plVocative,
@@ -6127,8 +6128,10 @@ What is typed here stays in this browser.`;
   function isVowelPL(ch) {
     return !!ch && PL_VOWELS.indexOf(ch) > -1;
   }
+  var BLOCK_TAGS = "br|p|div|li|ul|ol|tr|td|th|h[1-6]|hr|table|blockquote";
+  var BLOCK_TAG_RE = new RegExp("<\\/?(?:" + BLOCK_TAGS + ")\\b[^<>]*>", "gi");
   function zForm(phrase) {
-    const w = String(phrase || "").replace(/<\/?(?:br|p|div|li|ul|ol|tr|td|th|h[1-6]|hr|table|blockquote)\b[^<>]*>/gi, " ").replace(/<[^<>]*>/g, "").trim().toLowerCase().replace(/^[^\p{L}]+/u, "");
+    const w = String(phrase || "").replace(BLOCK_TAG_RE, " ").replace(/<[^<>]*>/g, "").trim().toLowerCase().replace(/^[^\p{L}]+/u, "");
     if (!w) return "z";
     if (/^mn(ą|ie)(?!\p{L})/u.test(w)) return "ze";
     if (/^sobą(?!\p{L})/u.test(w)) return "ze";
@@ -16524,8 +16527,10 @@ What is typed here stays in this browser.`;
   var FILL_M_A = "";
   var FILL_M_B = "";
   var FILL_STRIP = /[\u0001\u0002\u0003\u0004]/g;
-  var SCENARIO_PREPOSITION = /(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>|[\u0001\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\u0001\u0002])*[^\S\r\n]+(?:<[^<>]*>|[\u0001\u0002])*)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
-  var SCENARIO_INLINE = /(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>|[\u0001\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\u0001\u0002])*[^\S\r\n]+(?:<[^<>]*>|[\u0001\u0002])*)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+  var Z_ANYCASE = (w) => w.replace(/[a-z]/g, (c) => "[" + c + c.toUpperCase() + "]");
+  var Z_GAP = "(?:<(?!/?(?:" + Z_ANYCASE(BLOCK_TAGS) + ")\\b)[^<>]*>|[\\u0001\\u0002])*";
+  var SCENARIO_PREPOSITION = new RegExp("(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}]" + Z_GAP + ")([zZ][eE]?)(" + Z_GAP + "[^\\S\\r\\n]+" + Z_GAP + ")(?=\\{SCENARIO_INSTRUMENTAL\\})", "gu");
+  var SCENARIO_INLINE = new RegExp("(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}]" + Z_GAP + ")([zZ][eE]?)(" + Z_GAP + "[^\\S\\r\\n]+" + Z_GAP + ")\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\}", "gu");
   function scenarioPreposition(prep, words) {
     const form = zForm(words);
     if (form.length === prep.length) return prep;

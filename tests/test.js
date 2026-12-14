@@ -151,6 +151,8 @@ function pureFns() {
     "function splitWords(",
     "const PL_VOWELS",
     "function isVowelPL(",
+    "const BLOCK_TAGS=",
+    "const BLOCK_TAG_RE=",
     "function zForm(",
     "const PL_NAME_FORMS",
     "function plNameTable(",

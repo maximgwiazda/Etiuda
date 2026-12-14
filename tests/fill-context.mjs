@@ -25,6 +25,7 @@
  *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
  *   fc36           a file refused for its replies told why in the reader's words, English and Polish, its raw line kept
  *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
+ *   fc38           a z stopping at a line or block tag, before it and after it, as zForm stops
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -130,7 +131,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 70;
+const EXPECTED = 71;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -230,6 +231,14 @@ eq("fc32", [say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [tagged] }), say("
   ["z s<b>okiem</b>", "ze <b>zmianą rezerwacji</b>", "<i>Ze</i> <b>zmianą rezerwacji</b>", "ze <b>szkołą</b>", "ze <b>szkołą</b>",
     "z<b>zmianą rezerwacji</b>", "a<b>z</b> zmianą rezerwacji"],
   "z or ze agrees with the word the reader sees through markup inside it or around the token, and a z glued to the token or a word through a tag stays as written");
+/* A line or block tag ends what a z reads across, as it ends the word zForm reads: a z before one stays as written, and a z after one
+   starts a word of its own; an inline tag is still read through. */
+eq("fc38", [say("<p>Pomogę z</p> <p>{SCENARIO_INSTRUMENTAL}</p>", "pl", { intents: [change] }), say("z<br> {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }),
+  say("z <BR/>{SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("<li>z</li> <li>{SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}</li>", "pl", { intents: [mail] }),
+  say("a<br>z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("z <i>{SCENARIO_INSTRUMENTAL}</i>", "pl", { intents: [change] })],
+  ["<p>Pomogę z</p> <p>zmianą rezerwacji</p>", "z<br> zmianą rezerwacji", "z <BR/>zmianą rezerwacji", "<li>z</li> <li>szkołą</li>",
+    "a<br>ze zmianą rezerwacji", "ze <i>zmianą rezerwacji</i>"],
+  "a z stops at a line or block tag on either side, as zForm does: before one it stays as written, after one it agrees; an inline tag is read through");
 /* What the preview marks is what the clipboard takes: the marked fill with its fences removed is the plain one, a z a variable writes included. */
 const prepVar = { list: [{ name: "PREP", rules: [{ when: [], write: { en: "with", pl: "z" } }] }] };
 const marks = (text, over) => [tryFill(text, card(text), true, "pl", ctx(over)).replace(/[\u0001-\u0004]/g, ""), say(text, "pl", over)];
@@ -516,12 +525,13 @@ const PLANTS = [
   ["v2-no-list", "fc37", "src/modules/catalog-v2.js", "  if(!Array.isArray(data.cards)) throw new Error(\"cards: absent, or not a list\");"],
   ["v2-card-reason", "fc37", "src/modules/catalog-v2.js", "    if(false){"],
   ["fc-lang-lower", "fc36", "src/modules/catalog.js", "  return name;"],
-  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]+(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]*(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-tag-inline", "fc32", "src/modules/intent-text.js", "const SCENARIO_INLINE=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\}/gu;"],
+  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_]\"+Z_GAP+\")([zZ][eE]?)(\"+Z_GAP+\"[^\\\\S\\\\r\\\\n]+\"+Z_GAP+\")(?=\\\\{SCENARIO_INSTRUMENTAL\\\\})\",\"gu\");"],
+  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_\\\\p{Pd}]\"+Z_GAP+\")([zZ][eE]?)(\"+Z_GAP+\"[^\\\\S\\\\r\\\\n]*\"+Z_GAP+\")(?=\\\\{SCENARIO_INSTRUMENTAL\\\\})\",\"gu\");"],
+  ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_\\\\p{Pd}])([zZ][eE]?)([^\\\\S\\\\r\\\\n]+)(?=\\\\{SCENARIO_INSTRUMENTAL\\\\})\",\"gu\");"],
+  ["fc-z-tag-inline", "fc32", "src/modules/intent-text.js", "const SCENARIO_INLINE=new RegExp(\"(?<![\\\\p{L}\\\\p{M}\\\\p{N}_\\\\p{Pd}])([zZ][eE]?)([^\\\\S\\\\r\\\\n]+)\\\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\\\}\",\"gu\");"],
   ["fc-z-tag-word", "fc32", "src/modules/polish.js", "    .replace(/<[^<>]*>/g,\" \").trim().toLowerCase().replace(/^[^\\p{L}]+/u,\"\");"],
-  ["fc-z-fence", "fc33", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\\S\\r\\n]+(?:<[^<>]*>)*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-fence", "fc33", "src/modules/intent-text.js", "const Z_GAP=\"(?:<(?!/?(?:\"+Z_ANYCASE(BLOCK_TAGS)+\")\\\\b)[^<>]*>)*\";"],
+  ["fc-z-block", "fc38", "src/modules/intent-text.js", "const Z_GAP=\"(?:<[^<>]*>|[\\\\u0001\\\\u0002])*\";"],
   ["fc-z-inline-late", "fc33", "src/modules/intent-text.js", "      if(name===\"DAYPART\") return raw;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
