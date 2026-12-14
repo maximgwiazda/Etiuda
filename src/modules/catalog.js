@@ -11,7 +11,7 @@ import { E_VERSION } from "./env.js";
 import { setCatalogGreet } from "./greeting.js";
 import { setCatalogVariables } from "./variables.js";
 import { setCatalogStop } from "./affinity.js";
-import { fileStamp, toastRefusal, t, langName } from "./ui-lang.js";
+import { fileStamp, toastRefusal, t, langName, uiLang } from "./ui-lang.js";
 
 /* ---- catalog: Etiuda ships empty - a catalog supplies cards, intents, categories and
    facts, playing the role built-in content used to, and personal edits layer on top.
@@ -149,7 +149,12 @@ function eReasonLine(r){
     : c==="reply-no-text" ? t("Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.")
     : "";
   return s.split("{N}").join(String(r.n==null?"":r.n)).split("{TITLE}").join(String(r.title||""))
-    .split("{LANG}").join(langName(String(r.lang||"")));
+    .split("{LANG}").join(langInLine(String(r.lang||"")));
+}
+/* A language named inside a Polish sentence is written in lower case ("angielski"); a code stands as the code. */
+function langInLine(code){
+  const name=langName(code);
+  return uiLang()==="pl" && name!==code.toUpperCase() ? name.toLocaleLowerCase("pl") : name; /* plant:fc-lang-lower */
 }
 /* WHY A FORMER SPELLING WAS REFUSED, with no order in it. Outside Polish {Z} has nothing in its place, so only the first sentence
    of its line is said; both languages end that sentence at the first full stop. */

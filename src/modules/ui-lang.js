@@ -211,7 +211,7 @@ UI_STRINGS.pl={
   "It holds no replies.":"Nie zawiera żadnej odpowiedzi.",
   "Reply {N} cannot be read.":"Nie da się odczytać odpowiedzi {N}.",
   "Reply {N} has no title.":"Odpowiedź {N} nie ma tytułu.",
-  "Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.":"Odpowiedź {N} („{TITLE}”) nie ma treści w języku głównym, {LANG}.",
+  "Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.":"Odpowiedź {N} („{TITLE}”) nie ma treści w języku głównym ({LANG}).",
   "{OLD} is no longer a variable; {NEW} takes its place.":"{OLD} nie jest już zmienną; zastępuje ją {NEW}.",
   "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":"{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
   "This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.":"To wydanie wymaga Etiudy w wersji {VERSION} lub nowszej, więc zostało zachowane, ale nie jest jeszcze używane, a obecne wydanie działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy nowe wydanie pojawi się tutaj.",
