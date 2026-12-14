@@ -6,7 +6,7 @@ import { M, normWhoList, setCatalogFacts, setCatalogWho, resetStock } from "./st
 import { lsGet, lsSet, nsKey, E_LS_OK, eDeskFileShown } from "./storage.js";
 import { BASE_CATS } from "./pack.js";
 import { hueIsOffered } from "./cat-identity.js";
-import { catalogFromV2, isV2, v2CatKey, v2NeedsEngine, v2ChangedAt } from "./catalog-v2.js";
+import { catalogFromV2, isV2, v2CatKey, v2NeedsEngine, v2ChangedAt, v2RetiredTokens } from "./catalog-v2.js";
 import { E_VERSION } from "./env.js";
 import { setCatalogGreet } from "./greeting.js";
 import { setCatalogVariables } from "./variables.js";
@@ -111,6 +111,9 @@ function parseCatalogFile(text){
   const wants=v2NeedsEngine(data,E_VERSION);
   if(wants){ const e=new Error("needs Etiuda "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
   const c=normaliseCatalog(catalogFromV2(data));
+  /* A PICKED FILE ONLY: the handed catalog at boot and the stored one skip this, so a desk keeps what it holds. */
+  const old=v2RetiredTokens(data);
+  if(old.length) throw new Error(old[0]+(old.length>1?" (and "+(old.length-1)+" more)":"")); /* plant:fc-retired-import */
   catalogDocKeep(c,data);
   return c;
 }
