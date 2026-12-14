@@ -9,21 +9,24 @@ import { intentArr, intentCount } from "./content-model.js";
 import { intentOrder, isIntentHiddenIdx } from "./intent-id.js";
 import { whoOptions } from "./pack.js";
 import { sayLive } from "./tabs.js";
+import { agentParts } from "./agent.js";
 
 /* A TOKEN EXPLAINS ITSELF: a chip in the card editor's reply box opens the program's blue bubble, pointing at it, after the
    pointer rests on it or on F1 with the caret in or beside it. It holds nothing to press, so it never takes the focus and typing
    goes on under it; a key, a scroll, a press, Escape or the pointer leaving the chip closes it. It replaces the box's tooltip. */
 const TOK_REST_MS=400;
 const TOK_NAME=/^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
-/* A line no designer has written yet, shown as it is so the gap is seen and not shipped unnoticed. */
-const TOK_WANTED="[words wanted]";
 /* The frame that makes the instrumental read as one, in the TAB's language: content, not interface. */
 const TOK_FRAME={en:"help with", pl:"pomoc z"};
-/* Where the catalog holds nothing to show: a customer's name, and the name customers see on a desk that has none. */
+/* Where the catalog holds nothing to show: a customer's name, by the tab's language. */
 const TOK_FIXED={
   PAX:{en:"Anna", pl:"Anno"}, NAME_VOCATIVE:{en:"Anna", pl:"Anno"}, NAME_GENITIVE:{en:"Anna", pl:"Anny"},
-  NAME_NOMINATIVE:{en:"Anna", pl:"Anna"}, NAME:{en:"Anna Nowak", pl:"Anna Nowak"}, AGENT:{en:"Ola", pl:"Ola"}, INIT:{en:"O", pl:"O"}
+  NAME_NOMINATIVE:{en:"Anna", pl:"Anna"}, NAME:{en:"Anna Nowak", pl:"Anna Nowak"}
 };
+/* The name customers see on a desk that has none; its initials are what fill() would write for it. */
+const TOK_AGENT="Ola";
+/* A scenario for a catalog with none in the tab's language; another language has no words of its own and shows no example. */
+const TOK_SCENARIO={en:{clause:"booking a seat", topic:"seat booking"}, pl:{clause:"rezerwacją miejsca", topic:"rezerwacja miejsca"}};
 function tokSentence(s){
   const w=String(s||"").trim();
   if(!w) return "";
@@ -43,14 +46,14 @@ function tokenLines(inner, L, own, what, src){
     case "SCENARIO_INSTRUMENTAL":
     case "SCENARIO_NOMINATIVE": {
       const inst=name==="SCENARIO_INSTRUMENTAL";
+      const field=inst ? "clause" : "topic";
       let words="";
       if(src.picked()) words=now(); /* plant:tok-chosen */
-      if(!words) words=src.first(inst ? "clause" : "topic",L);
-      if(words){
-        out.lead=t("In this catalog, for example:");
-        out.words=words;
-        if(inst && TOK_FRAME[L]) out.pre=L==="pl" ? TOK_FRAME.pl.replace(/z$/,()=>zForm(words)) : TOK_FRAME[L];
-      } else out.lead=TOK_WANTED;
+      if(!words) words=src.first(field,L);
+      out.lead=t("In this catalog, for example:");
+      if(!words && TOK_SCENARIO[L]){ words=TOK_SCENARIO[L][field]; out.lead=t("For example:"); }
+      out.words=words;
+      if(words && inst && TOK_FRAME[L]) out.pre=L==="pl" ? TOK_FRAME.pl.replace(/z$/,()=>zForm(words)) : TOK_FRAME[L];
       if(inst && L==="pl") out.rules.push(t("Write a plain z before it in Polish; Etiuda turns it into ze where needed.")); /* plant:tok-z-polish-tab */
       out.rules.push(inst ? t("A scenario with no instrumental puts its nominative here.") : t("A scenario with no nominative puts its instrumental here."));
       break;
@@ -59,12 +62,18 @@ function tokenLines(inner, L, own, what, src){
     case "DAYPART": out.lead=t("Now:"); out.words=now(); break;
     case "ROLE": out.lead=t("In this catalog, for example:"); out.words=now() || src.role(); break;
     case "ACTION": out.lead=t("In this catalog, for example:"); out.words=(src.picked() && now()) || src.first("cmt",L); break;
-    case "GENDER": out.lead=TOK_WANTED; out.words=(args==null ? [] : args.split("|").map(s=>s.trim()).filter(Boolean)).join(" / "); break;
+    case "GENDER": out.lead=t("Its options:"); out.words=(args==null ? [] : args.split("|").map(s=>s.trim()).filter(Boolean)).join(" · "); break;
     case "AGENT":
-    case "INIT": out.lead=TOK_WANTED; out.words=now() || fixed(name); break;
-    default: if(TOK_FIXED[name]){ out.lead=TOK_WANTED; out.words=fixed(name); }
+    case "INIT": {
+      out.words=now();
+      if(out.words){ out.lead=t("On this desk:"); break; }
+      const a=agentParts(TOK_AGENT);
+      out.lead=t("For example:"); out.words=name==="AGENT" ? a.display : a.init;
+      break;
+    }
+    default: if(TOK_FIXED[name]){ out.lead=t("For a customer named Anna Nowak:"); out.words=fixed(name); }
   }
-  if(!out.words && out.lead!==TOK_WANTED) out.lead="";
+  if(!out.words) out.lead="";
   return out;
 }
 /** The bubble's markup. Polish is bound where it is set: the interface's lines when the interface is Polish, the example
@@ -76,7 +85,7 @@ function tokenBubbleHtml(o, L){
   let h='<h3><code>'+esc(o.name)+'</code></h3>';
   if(o.what) h+='<p class="e-tok-what">'+ui(esc(o.what))+'</p>';
   if(o.lead){
-    h+='<p class="e-tok-ex"><span class="e-tok-lead">'+(o.lead===TOK_WANTED ? esc(o.lead) : ui(esc(o.lead)))+'</span>';
+    h+='<p class="e-tok-ex"><span class="e-tok-lead">'+ui(esc(o.lead))+'</span>';
     if(o.words) h+='<br>'+tab((o.pre ? esc(o.pre)+" " : "")+'<b>'+esc(o.words)+'</b>');
     h+='</p>';
   }
@@ -106,7 +115,7 @@ function tokenDeskSource(){
  *  the order the mirror draws their chips, `own(name)` whether the catalog fills it, `what(name)` its hint. Answers {down}. */
 function wireTokenBubble(o){
   const boxes=o.boxes;
-  let bub=null, on=null, restT=0, dead=false;
+  let bub=null, on=null, restT=0, dead=false, told=false;
   const boxOf=el=>boxes.find(b=>b.ta===el)||null;
   const chipsOf=b=>Array.from(b.mir.querySelectorAll(".me-chip"));
   const hit=(b,x,y)=>{
@@ -127,11 +136,16 @@ function wireTokenBubble(o){
     return k;
   };
   const cancel=()=>{ clearTimeout(restT); restT=0; };
-  const close=()=>{ if(bub){ const el=bub; bub=null; dismissNode(el); } on=null; };
+  /* `quiet` is a close on the way to another chip: what waits for the bubble (onOpen) waits on until a close that is not. */
+  const close=quiet=>{
+    if(bub){ const el=bub; bub=null; dismissNode(el); }
+    on=null;
+    if(told && !quiet){ told=false; if(o.onClose) o.onClose(); }
+  };
   const open=(b,k,r,viaKey)=>{
     const tok=o.tokens(b.ta.value)[k];
     if(!tok || !r) return;
-    close();
+    close(true);
     const m=TOK_NAME.exec(tok.inner), name=m ? m[1] : tok.inner;
     bub=document.createElement("div");
     bub.className="bub bub-ask e-tok";
@@ -140,6 +154,7 @@ function wireTokenBubble(o){
     document.body.appendChild(bub);
     placeBubble(bub,{left:r.left, top:r.top, width:r.width, height:r.height},{prefer:"below"});
     on={b:b, k:k};
+    if(!told){ told=true; if(o.onOpen) o.onOpen(); }
     if(viaKey) sayLive(bub.textContent);
   };
   const onMove=e=>{
@@ -147,7 +162,7 @@ function wireTokenBubble(o){
     if(!b) return;
     const h=hit(b,e.clientX,e.clientY);
     if(on && h && on.b===b && on.k===h.k) return;
-    close();
+    close(!!h);
     cancel();
     if(!h) return;
     const x=e.clientX, y=e.clientY;
@@ -201,7 +216,6 @@ function wireTokenBubble(o){
 }
 
 export {
-  TOK_WANTED,
   tokenLines,
   tokenBubbleHtml,
   wireTokenBubble

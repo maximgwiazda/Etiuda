@@ -190,6 +190,9 @@ function wireCardMargin(base){
   const known=marginKnown(catalogVariables());
   const sil={fields:{}, langs:{}};
   let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false, away=false;
+  /* THE TOKEN'S BUBBLE GOES FIRST: while it stands, a finding the pause would show waits, and one already shown is hidden;
+     both come back when it closes. A key always closes it first, so F8 is never held. */
+  let tokUp=false, held=null;
   const active=()=>boxes.find(b=>b.ta.closest && b.ta.closest(".lang-pane.on"))||null;
   const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil,
     others:b.base==null ? [] : boxes.filter(o=>o!==b).map(o=>({l:o.l, text:o.ta.value, base:o.base}))});
@@ -239,6 +242,7 @@ function wireCardMargin(base){
     unmarkTabs();
   };
   const show=(b,fl,i,viaKey)=>{
+    if(tokUp && !viaKey){ held=()=>pause(b); return; } /* plant:margin-waits-token */
     const f=fl[i], was=bub&&!folded&&bub.style.visibility!=="hidden" ? bub.getBoundingClientRect() : null;
     if(!bub){
       bub=document.createElement("div");
@@ -423,7 +427,9 @@ function wireCardMargin(base){
   });
   /* A chip names its field in the token's bubble; the mirror over the box takes no pointer, so the box hears it. */
   const tok=wireTokenBubble({boxes:boxes, own:n=>known.own.has(n), what:n=>marginWhat(n,known),
-    tokens:text=>marginTokens(text,known).filter(x=>x.known)});
+    tokens:text=>marginTokens(text,known).filter(x=>x.known),
+    onOpen:()=>{ tokUp=true; if(bub) bub.classList.add("e-held"); }, /* plant:margin-held-token */
+    onClose:()=>{ tokUp=false; if(bub) bub.classList.remove("e-held"); const h=held; held=null; if(h && !dead) h(); }});
   document.addEventListener("keydown",onKey);
   document.addEventListener("pointerdown",onAway,true);
   addEventListener("blur",onAway);

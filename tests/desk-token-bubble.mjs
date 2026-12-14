@@ -19,6 +19,9 @@
  *   l4  the example is the scenario chosen on the desk, in the tab's language; with none chosen, the catalog's own
  *   l5  a Polish interface binds its one-letter words; English words in the same bubble keep their plain spaces
  *   n1  a card's note in English keeps its plain spaces; n2  in Polish its one-letter words are bound
+ *   t1-t6  tokenLines, called in node: the designer's leads and fixed words where the catalog or the desk has nothing
+ *   w1  a margin finding that falls due while the token's bubble stands waits, and shows when it closes
+ *   w2  a margin finding already shown is hidden while the token's bubble stands, and comes back as it was
  * No content: the reply text is invented here; the example words are the shipped sample catalog's.
  */
 process.removeAllListeners("warning");
@@ -41,7 +44,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 4 + 5 + 6 + 2 + 8;
+const EXPECTED = 4 + 6 + 5 + 6 + 2 + 2 + 10;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NB = "\u00a0";
 
@@ -73,6 +76,38 @@ function notRun(line) {
     "u3 text already bound stays as it is, a run of them is bound through, after a bracket or a Polish quote too, and a closing one stays", bind("i w domu"));
   check(bindHtml('pomoc z <b class="a b">zmianą</b> <i>w domu</i>') === 'pomoc z' + NB + '<b class="a b">zmianą</b> <i>w' + NB + 'domu</i>',
     "u4 in markup only the text between tags is read: the tag's own attributes stay as written", bindHtml('<b class="a b">w domu</b>'));
+}
+
+/* ---- the bubble's lines, called: the desk's answers stood in for, the interface's language set through storage.js ---------------- */
+{
+  globalThis.window = globalThis.window || { innerWidth: 1280, innerHeight: 800 };
+  globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || (fn => setTimeout(fn, 0));
+  globalThis.cancelAnimationFrame = globalThis.cancelAnimationFrame || (id => clearTimeout(id));
+  if (typeof globalThis.navigator === "undefined" || !globalThis.navigator.languages)
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language: "en-US", languages: ["en-US"] } });
+  let TB = null, ST = null;
+  try { TB = await import(pathToFileURL(path.join(ROOT, "src", "modules", "token-bubble.js")).href); ST = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href); } catch (e) { TB = null; }
+  const src = o => Object.assign({ now: () => "", picked: () => false, first: () => "", role: () => "" }, o || {});
+  const say = (inner, L, s) => { if (!TB) return "no module"; const r = TB.tokenLines(inner, L, false, "x", s || src()); return [r.lead, r.pre, r.words].join("|"); };
+  const ui = (l, fn) => { const had = ST.lsGet("eUiLang"); ST.lsSet("eUiLang", l); try { return fn(); } finally { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } };
+  const NAME_LEAD = "For a customer named Anna Nowak:";
+  const t1 = TB ? ui("en", () => [say("NAME_GENITIVE", "pl"), say("NAME_VOCATIVE", "pl"), say("PAX", "en"), say("NAME_NOMINATIVE", "pl"), say("NAME", "en")]) : [];
+  check(JSON.stringify(t1) === JSON.stringify([NAME_LEAD + "||Anny", NAME_LEAD + "||Anno", NAME_LEAD + "||Anna", NAME_LEAD + "||Anna", NAME_LEAD + "||Anna Nowak"]),
+    "t1 the customer's name tokens: the designer's lead and the fixed name, declined in the tab's language", t1);
+  const t2 = TB ? ui("en", () => [say("AGENT", "en", src({ now: () => "Bench Agent" })), say("INIT", "en", src({ now: () => "ba" })), say("AGENT", "pl"), say("INIT", "pl")]) : [];
+  check(JSON.stringify(t2) === JSON.stringify(["On this desk:||Bench Agent", "On this desk:||ba", "For example:||Ola", "For example:||o"]),
+    "t2 AGENT and INIT: the desk's own after On this desk:, else Ola and its initial exactly as fill() writes it, after For example:", t2);
+  const t3 = TB ? ui("en", () => [say("GENDER:sir|madam|you", "en"), say("GENDER", "en")]) : [];
+  check(JSON.stringify(t3) === JSON.stringify(["Its options:||sir · madam · you", "||"]), "t3 GENDER lists the chip's own options after Its options:, and says nothing where it has none", t3);
+  const t4 = TB ? ui("en", () => [say("SCENARIO_INSTRUMENTAL", "en"), say("SCENARIO_NOMINATIVE", "en"), say("SCENARIO_INSTRUMENTAL", "pl"), say("SCENARIO_NOMINATIVE", "pl")]) : [];
+  check(JSON.stringify(t4) === JSON.stringify(["For example:|help with|booking a seat", "For example:||seat booking", "For example:|pomoc z|rezerwacją miejsca", "For example:||rezerwacja miejsca"]),
+    "t4 a catalog with no scenario in the tab's language: the designer's fixed scenario after For example:, framed in the instrumental", t4);
+  const t5 = TB ? ui("en", () => { const r = TB.tokenLines("SCENARIO_INSTRUMENTAL", "de", false, "x", src()); return [say("SCENARIO_INSTRUMENTAL", "de", src({ first: () => "Sitzplatzbuchung" })), say("SCENARIO_INSTRUMENTAL", "de"), r.rules.length]; }) : [];
+  check(JSON.stringify(t5) === JSON.stringify(["In this catalog, for example:||Sitzplatzbuchung", "||", 1]),
+    "t5 another tab language: the catalog's bare form with no frame, and with none, no example line, the borrowing line kept", t5);
+  const t6 = TB ? ui("pl", () => [say("NAME", "pl"), say("AGENT", "pl", src({ now: () => "Ola K." })), say("INIT", "pl"), say("GENDER:pan|pani", "pl"), say("SCENARIO_NOMINATIVE", "pl")]) : [];
+  check(JSON.stringify(t6) === JSON.stringify(["Gdy klientka nazywa się Anna Nowak:||Anna Nowak", "Na tym stanowisku:||Ola K.", "Na przykład:||o", "Do wyboru:||pan · pani", "Na przykład:||rezerwacja miejsca"]),
+    "t6 a Polish interface takes the designer's Polish leads", t6);
 }
 
 /* ---- the page --------------------------------------------------------------------------------------------------------------------- */
@@ -273,6 +308,34 @@ const mainRun = async url => {
   await ctx.close();
   return o;
 };
+/* The margin and the token's bubble together: the Polish reply changed and the English not, so the margin has a finding to show. */
+const marginRead = page => page.evaluate(() => {
+  const m = [...document.querySelectorAll(".bub.e-margin")].filter(x => !x.classList.contains("e-gone")).pop();
+  const t = [...document.querySelectorAll(".bub.e-tok")].filter(x => !x.classList.contains("e-gone")).pop();
+  return { margin: !!m, shown: !!m && getComputedStyle(m).visibility !== "hidden", head: m ? (m.querySelector("h3") || m).textContent : "", tok: !!t };
+});
+const waitRun = async url => {
+  const { ctx, page } = await deskPage(browser, url, "en");
+  const o = { during: {}, after: {}, again: {}, back: {} };
+  const step = stepOf(o);
+  await openEditor(page);
+  await step(async () => {
+    await paneTo(page, "pl"); await sleep(200);
+    await typeIn(page, T_PL);
+    await rest(page, "{GREET}");
+    await sleep(900); o.during = await marginRead(page);
+    const q = await plainAt(page); await page.mouse.move(q.x, q.y); await sleep(200);
+    o.after = await marginRead(page);
+    await rest(page, "{GREET}"); o.again = await marginRead(page);
+    await away(page); await sleep(150); o.back = await marginRead(page);
+  });
+  await ctx.close();
+  return o;
+};
+const STALE = /still has the earlier text/;
+const w1 = r => r.during.tok && !r.during.shown && !r.after.tok && r.after.shown && STALE.test(r.after.head);
+const w2 = r => r.again.tok && r.again.margin && !r.again.shown && !r.back.tok && r.back.shown && STALE.test(r.back.head);
+
 /* A scenario chosen on the rail first, then the editor; `ui` is the interface's language. */
 const pickRun = async (url, ui) => {
   const { ctx, page } = await deskPage(browser, url, ui);
@@ -346,6 +409,9 @@ try {
     "n1 a card's note in an English interface is drawn as written, plain spaces kept", mr.note);
   check(!!pp.note.note && pp.note.note.split(NB).join(" ") === noteOf(pp.note.id, "pl") && pp.note.note.indexOf(NB) > -1 && !ONE_LETTER.test(pp.note.note),
     "n2 a card's Polish note in a Polish interface has every one-letter word bound to the next", pp.note);
+  const wr = await waitRun("");
+  check(w1(wr), "w1 the margin's language warning that falls due while the token's bubble stands waits, and shows when the bubble closes", wr);
+  check(w2(wr), "w2 a margin warning already shown is hidden while the token's bubble stands, and comes back as it was when it closes", wr);
   check(typeof mr.r650.name === "string" && mr.r650.editor === true, "l6 the legs drove the real card editor: it was open when the bubble was read");
 
   const run = async (label, rel, edit, runner, judge) => {
@@ -366,6 +432,8 @@ try {
   await run("p6 lifting plant:tok-z-polish-tab turns l3 red", TB, lift("tok-z-polish-tab"), mainRun, l3);
   await run("p7 lifting plant:tok-chosen turns l4 red", TB, lift("tok-chosen"), r => pickRun(r, "en"), l4);
   await run("p8 lifting plant:tok-bind turns l5 red", TB, lift("tok-bind"), r => pickRun(r, "pl"), l5);
+  await run("p9 lifting plant:margin-waits-token turns w1 red", "src/modules/card-margin.js", lift("margin-waits-token"), waitRun, w1);
+  await run("p10 lifting plant:margin-held-token turns w2 red", "src/modules/card-margin.js", lift("margin-held-token"), waitRun, w2);
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
 } finally {

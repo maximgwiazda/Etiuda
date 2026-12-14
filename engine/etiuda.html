@@ -4908,6 +4908,8 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-margin .tour-actions{justify-content:flex-start}
 .e-margin .e-margin-at{margin-left:auto;font:12px var(--mono);color:var(--bub-dim)}
 .e-margin .e-margin-said{margin:0;color:var(--bub-ink)}
+/* Hidden while the token's bubble stands (card-margin.js), kept in place so it comes back as it was. */
+.bub.e-margin.e-held{visibility:hidden}
 /* THE TOKEN'S BUBBLE (token-bubble.js): the token's name in the code face, what it fills, an example, and the scenario pair's
    lines under a rule. It holds nothing to press and takes no pointer, so the box under it keeps the focus and the typing. */
 .bub.e-tok{pointer-events:none;max-width:min(320px,calc(100vw - 24px))}
@@ -9261,6 +9263,10 @@ What is typed here stays in this browser.`;
     "words chosen by the customer's gender": "słowa dobrane do płci klienta",
     "In this catalog, for example:": "W tym katalogu na przykład:",
     "Now:": "Teraz:",
+    "For example:": "Na przykład:",
+    "For a customer named Anna Nowak:": "Gdy klientka nazywa się Anna Nowak:",
+    "On this desk:": "Na tym stanowisku:",
+    "Its options:": "Do wyboru:",
     "Write a plain z before it in Polish; Etiuda turns it into ze where needed.": "Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.",
     "A scenario with no instrumental puts its nominative here.": "Sytuacja bez narzędnika wstawi tu swój mianownik.",
     "A scenario with no nominative puts its instrumental here.": "Sytuacja bez mianownika wstawi tu swój narzędnik.",
@@ -37389,17 +37395,16 @@ What is typed here stays in this browser.`;
   // src/modules/token-bubble.js
   var TOK_REST_MS = 400;
   var TOK_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
-  var TOK_WANTED = "[words wanted]";
   var TOK_FRAME = { en: "help with", pl: "pomoc z" };
   var TOK_FIXED = {
     PAX: { en: "Anna", pl: "Anno" },
     NAME_VOCATIVE: { en: "Anna", pl: "Anno" },
     NAME_GENITIVE: { en: "Anna", pl: "Anny" },
     NAME_NOMINATIVE: { en: "Anna", pl: "Anna" },
-    NAME: { en: "Anna Nowak", pl: "Anna Nowak" },
-    AGENT: { en: "Ola", pl: "Ola" },
-    INIT: { en: "O", pl: "O" }
+    NAME: { en: "Anna Nowak", pl: "Anna Nowak" }
   };
+  var TOK_AGENT = "Ola";
+  var TOK_SCENARIO = { en: { clause: "booking a seat", topic: "seat booking" }, pl: { clause: "rezerwacją miejsca", topic: "rezerwacja miejsca" } };
   function tokSentence(s) {
     const w = String(s || "").trim();
     if (!w) return "";
@@ -37418,14 +37423,17 @@ What is typed here stays in this browser.`;
       case "SCENARIO_INSTRUMENTAL":
       case "SCENARIO_NOMINATIVE": {
         const inst = name === "SCENARIO_INSTRUMENTAL";
+        const field = inst ? "clause" : "topic";
         let words = "";
         if (src.picked()) words = now();
-        if (!words) words = src.first(inst ? "clause" : "topic", L);
-        if (words) {
-          out.lead = t("In this catalog, for example:");
-          out.words = words;
-          if (inst && TOK_FRAME[L]) out.pre = L === "pl" ? TOK_FRAME.pl.replace(/z$/, () => zForm(words)) : TOK_FRAME[L];
-        } else out.lead = TOK_WANTED;
+        if (!words) words = src.first(field, L);
+        out.lead = t("In this catalog, for example:");
+        if (!words && TOK_SCENARIO[L]) {
+          words = TOK_SCENARIO[L][field];
+          out.lead = t("For example:");
+        }
+        out.words = words;
+        if (words && inst && TOK_FRAME[L]) out.pre = L === "pl" ? TOK_FRAME.pl.replace(/z$/, () => zForm(words)) : TOK_FRAME[L];
         if (inst && L === "pl") out.rules.push(t("Write a plain z before it in Polish; Etiuda turns it into ze where needed."));
         out.rules.push(inst ? t("A scenario with no instrumental puts its nominative here.") : t("A scenario with no nominative puts its instrumental here."));
         break;
@@ -37444,21 +37452,28 @@ What is typed here stays in this browser.`;
         out.words = src.picked() && now() || src.first("cmt", L);
         break;
       case "GENDER":
-        out.lead = TOK_WANTED;
-        out.words = (args == null ? [] : args.split("|").map((s) => s.trim()).filter(Boolean)).join(" / ");
+        out.lead = t("Its options:");
+        out.words = (args == null ? [] : args.split("|").map((s) => s.trim()).filter(Boolean)).join(" · ");
         break;
       case "AGENT":
-      case "INIT":
-        out.lead = TOK_WANTED;
-        out.words = now() || fixed(name);
+      case "INIT": {
+        out.words = now();
+        if (out.words) {
+          out.lead = t("On this desk:");
+          break;
+        }
+        const a = agentParts(TOK_AGENT);
+        out.lead = t("For example:");
+        out.words = name === "AGENT" ? a.display : a.init;
         break;
+      }
       default:
         if (TOK_FIXED[name]) {
-          out.lead = TOK_WANTED;
+          out.lead = t("For a customer named Anna Nowak:");
           out.words = fixed(name);
         }
     }
-    if (!out.words && out.lead !== TOK_WANTED) out.lead = "";
+    if (!out.words) out.lead = "";
     return out;
   }
   function tokenBubbleHtml(o, L) {
@@ -37468,7 +37483,7 @@ What is typed here stays in this browser.`;
     let h = "<h3><code>" + esc(o.name) + "</code></h3>";
     if (o.what) h += '<p class="e-tok-what">' + ui(esc(o.what)) + "</p>";
     if (o.lead) {
-      h += '<p class="e-tok-ex"><span class="e-tok-lead">' + (o.lead === TOK_WANTED ? esc(o.lead) : ui(esc(o.lead))) + "</span>";
+      h += '<p class="e-tok-ex"><span class="e-tok-lead">' + ui(esc(o.lead)) + "</span>";
       if (o.words) h += "<br>" + tab((o.pre ? esc(o.pre) + " " : "") + "<b>" + esc(o.words) + "</b>");
       h += "</p>";
     }
@@ -37500,7 +37515,7 @@ What is typed here stays in this browser.`;
   }
   function wireTokenBubble(o) {
     const boxes = o.boxes;
-    let bub = null, on = null, restT = 0, dead = false;
+    let bub = null, on = null, restT = 0, dead = false, told = false;
     const boxOf = (el) => boxes.find((b) => b.ta === el) || null;
     const chipsOf = (b) => Array.from(b.mir.querySelectorAll(".me-chip"));
     const hit = (b, x, y) => {
@@ -37523,18 +37538,22 @@ What is typed here stays in this browser.`;
       clearTimeout(restT);
       restT = 0;
     };
-    const close = () => {
+    const close = (quiet) => {
       if (bub) {
         const el = bub;
         bub = null;
         dismissNode(el);
       }
       on = null;
+      if (told && !quiet) {
+        told = false;
+        if (o.onClose) o.onClose();
+      }
     };
     const open = (b, k, r, viaKey) => {
       const tok = o.tokens(b.ta.value)[k];
       if (!tok || !r) return;
-      close();
+      close(true);
       const m = TOK_NAME.exec(tok.inner), name = m ? m[1] : tok.inner;
       bub = document.createElement("div");
       bub.className = "bub bub-ask e-tok";
@@ -37543,6 +37562,10 @@ What is typed here stays in this browser.`;
       document.body.appendChild(bub);
       placeBubble(bub, { left: r.left, top: r.top, width: r.width, height: r.height }, { prefer: "below" });
       on = { b, k };
+      if (!told) {
+        told = true;
+        if (o.onOpen) o.onOpen();
+      }
       if (viaKey) sayLive(bub.textContent);
     };
     const onMove = (e) => {
@@ -37550,7 +37573,7 @@ What is typed here stays in this browser.`;
       if (!b) return;
       const h = hit(b, e.clientX, e.clientY);
       if (on && h && on.b === b && on.k === h.k) return;
-      close();
+      close(!!h);
       cancel();
       if (!h) return;
       const x = e.clientX, y = e.clientY;
@@ -37801,6 +37824,7 @@ What is typed here stays in this browser.`;
     const known = marginKnown(catalogVariables());
     const sil = { fields: {}, langs: {} };
     let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
+    let tokUp = false, held = null;
     const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
     const findings = (b) => marginFindings({
       text: b.ta.value,
@@ -37889,6 +37913,10 @@ What is typed here stays in this browser.`;
       unmarkTabs();
     };
     const show = (b, fl, i, viaKey) => {
+      if (tokUp && !viaKey) {
+        held = () => pause(b);
+        return;
+      }
       const f = fl[i], was = bub && !folded && bub.style.visibility !== "hidden" ? bub.getBoundingClientRect() : null;
       if (!bub) {
         bub = document.createElement("div");
@@ -38121,7 +38149,19 @@ What is typed here stays in this browser.`;
       boxes,
       own: (n) => known.own.has(n),
       what: (n) => marginWhat(n, known),
-      tokens: (text) => marginTokens(text, known).filter((x) => x.known)
+      tokens: (text) => marginTokens(text, known).filter((x) => x.known),
+      onOpen: () => {
+        tokUp = true;
+        if (bub) bub.classList.add("e-held");
+      },
+      /* plant:margin-held-token */
+      onClose: () => {
+        tokUp = false;
+        if (bub) bub.classList.remove("e-held");
+        const h = held;
+        held = null;
+        if (h && !dead) h();
+      }
     });
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onAway, true);
