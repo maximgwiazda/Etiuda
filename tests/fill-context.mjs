@@ -20,6 +20,7 @@
  *   fc30           a z written against the token with no space, left as written
  *   fc31           the import's refusal toast giving the reason a former spelling was refused, in English and Polish
  *   fc32           z or ze agreeing with the word seen through markup inside it or around the token
+ *   fc33           the marked preview, fences removed, writing what the plain copy writes, a z a variable writes included
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -125,7 +126,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 65;
+const EXPECTED = 66;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -225,6 +226,14 @@ eq("fc32", [say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [tagged] }), say("
   ["z s<b>okiem</b>", "ze <b>zmianą rezerwacji</b>", "<i>Ze</i> <b>zmianą rezerwacji</b>", "ze <b>szkołą</b>", "ze <b>szkołą</b>",
     "z<b>zmianą rezerwacji</b>", "a<b>z</b> zmianą rezerwacji"],
   "z or ze agrees with the word the reader sees through markup inside it or around the token, and a z glued to the token or a word through a tag stays as written");
+/* What the preview marks is what the clipboard takes: the marked fill with its fences removed is the plain one, a z a variable writes included. */
+const prepVar = { list: [{ name: "PREP", rules: [{ when: [], write: { en: "with", pl: "z" } }] }] };
+const marks = (text, over) => [tryFill(text, card(text), true, "pl", ctx(over)).replace(/[\u0001-\u0004]/g, ""), say(text, "pl", over)];
+eq("fc33", [marks("{PREP} {SCENARIO_INSTRUMENTAL}", { vars: prepVar, intents: [change] }), marks("{PREP} {SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", { vars: prepVar, intents: [mail] }),
+  marks("z <b>{SCENARIO_INSTRUMENTAL}</b>", { intents: [change] }), marks("Z {SCENARIO_INSTRUMENTAL}", { intents: [mail, change] })],
+  [["ze zmianą rezerwacji", "ze zmianą rezerwacji"], ["ze szkołą", "ze szkołą"], ["ze <b>zmianą rezerwacji</b>", "ze <b>zmianą rezerwacji</b>"],
+    ["Z mailem oraz ze zmianą rezerwacji", "Z mailem oraz ze zmianą rezerwacji"]],
+  "the marked preview with its fences removed writes the plain copy's words, a z written by a variable agreeing in both");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 /* The words a picked file carries: import refuses each former spelling with what to write instead, in a body, a scenario form
    and a rule's words alike; the same file without it reads, and handed over at boot, as a desk's own, it still opens. */
@@ -416,11 +425,13 @@ const PLANTS = [
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-retired-import", "fc28", "src/modules/catalog.js", ""],
   ["fc-retired-toast", "fc31", "src/modules/catalog.js", "  const why=\"\";"],
-  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\\S\\r\\n]+(?:<[^<>]*>)*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
-  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\\S\\r\\n]*(?:<[^<>]*>)*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]+(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-glued", "fc30", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>|[\\u0001\\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\\u0001\\u0002])*[^\\S\\r\\n]*(?:<[^<>]*>|[\\u0001\\u0002])*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-tag-gap", "fc32", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-z-tag-inline", "fc32", "src/modules/intent-text.js", "const SCENARIO_INLINE=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}])([zZ][eE]?)([^\\S\\r\\n]+)\\{SCENARIO_INSTRUMENTAL:([^{}]*)\\}/gu;"],
   ["fc-z-tag-word", "fc32", "src/modules/polish.js", "    .replace(/<[^<>]*>/g,\" \").trim().toLowerCase().replace(/^[^\\p{L}]+/u,\"\");"],
+  ["fc-z-fence", "fc33", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_\\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\\S\\r\\n]+(?:<[^<>]*>)*)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
+  ["fc-z-inline-late", "fc33", "src/modules/intent-text.js", "      if(name===\"DAYPART\") return raw;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],

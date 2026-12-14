@@ -16501,8 +16501,8 @@ What is typed here stays in this browser.`;
   var FILL_M_A = "";
   var FILL_M_B = "";
   var FILL_STRIP = /[\u0001\u0002\u0003\u0004]/g;
-  var SCENARIO_PREPOSITION = /(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\S\r\n]+(?:<[^<>]*>)*)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
-  var SCENARIO_INLINE = /(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>)*)([zZ][eE]?)((?:<[^<>]*>)*[^\S\r\n]+(?:<[^<>]*>)*)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+  var SCENARIO_PREPOSITION = /(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>|[\u0001\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\u0001\u0002])*[^\S\r\n]+(?:<[^<>]*>|[\u0001\u0002])*)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
+  var SCENARIO_INLINE = /(?<![\p{L}\p{M}\p{N}_\p{Pd}](?:<[^<>]*>|[\u0001\u0002])*)([zZ][eE]?)((?:<[^<>]*>|[\u0001\u0002])*[^\S\r\n]+(?:<[^<>]*>|[\u0001\u0002])*)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
   function scenarioPreposition(prep, words) {
     const form = zForm(words);
     if (form.length === prep.length) return prep;
@@ -16618,7 +16618,7 @@ What is typed here stays in this browser.`;
     const vars = X.vars || null;
     return s.replace(VAR_TOKEN_RE, (raw, name, arg) => {
       if (arg != null) {
-        if (name === "DAYPART") return raw;
+        if (name === "DAYPART" || name === "SCENARIO_INSTRUMENTAL") return raw;
         const def2 = catalogVariable(name, vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
         if (!def2) return raw;
         return M2(varInlinePick(name, def2, arg.split("|"), facts()), varMark(name));
@@ -16640,12 +16640,16 @@ What is typed here stays in this browser.`;
     }) : ((v) => String(v == null ? "" : v));
     let VF = null;
     const facts = () => VF || (VF = varFacts(m, L, X));
-    if (L === "pl" && s.includes("{SCENARIO_INSTRUMENTAL:")) s = s.replace(SCENARIO_INLINE, (all, prep, sp, arg) => {
-      const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null) || varBuiltin("SCENARIO_INSTRUMENTAL");
-      const written = varInlinePick("SCENARIO_INSTRUMENTAL", def, arg.split("|"), facts());
-      return written ? scenarioPreposition(prep, written) + sp + "{SCENARIO_INSTRUMENTAL:" + arg + "}" : all;
-    });
     s = fillVariables(s, m, L, M2, facts, X);
+    if (s.includes("{SCENARIO_INSTRUMENTAL:")) {
+      const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null) || varBuiltin("SCENARIO_INSTRUMENTAL");
+      const pick = (arg) => varInlinePick("SCENARIO_INSTRUMENTAL", def, arg.split("|"), facts());
+      if (L === "pl") s = s.replace(SCENARIO_INLINE, (all, prep, sp, arg) => {
+        const written = pick(arg);
+        return written ? scenarioPreposition(prep, written) + sp + "{SCENARIO_INSTRUMENTAL:" + arg + "}" : all;
+      });
+      s = s.replace(/\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/g, (_, arg) => M2(pick(arg), varMark("SCENARIO_INSTRUMENTAL")));
+    }
     s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("NAME")));
     s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
