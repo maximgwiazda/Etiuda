@@ -111,6 +111,14 @@ function tokenDeskSource(){
     role:()=>(whoOptions()||[]).map(x=>String(x||"").trim()).find(Boolean) || ""
   };
 }
+/* KEPT TO THE REPLY BOX, never past its left or right edge, with the arrow moved back onto the chip's centre; covering the
+   next line is accepted. Here and not in placeBubble, which every other bubble and a second program share. */
+function tokFit(el, box, cx){
+  const w=el.offsetWidth, left=Math.max(box.left, Math.min(el.getBoundingClientRect().left, box.right-w));
+  el.style.left=left+"px";
+  const tip=el.querySelector(":scope > .bub-tip");
+  if(tip) tip.style.left=(cx-left-tip.offsetWidth/2)+"px";
+}
 /** Wires the token bubble onto the reply boxes the margin drew: `boxes` [{l, ta, mir}], `tokens(text)` the known tokens in
  *  the order the mirror draws their chips, `own(name)` whether the catalog fills it, `what(name)` its hint. Answers {down}. */
 function wireTokenBubble(o){
@@ -154,7 +162,8 @@ function wireTokenBubble(o){
     bub.setAttribute("role","tooltip");
     bub.innerHTML=tokenBubbleHtml(tokenLines(tok.inner,b.l,o.own(name),o.what(name),tokenDeskSource()),b.l);
     document.body.appendChild(bub);
-    placeBubble(bub,{left:r.left, top:r.top, width:r.width, height:r.height},{prefer:"below"});
+    const at=placeBubble(bub,{left:r.left, top:r.top, width:r.width, height:r.height},{prefer:"below"});
+    if(at.side==="below" || at.side==="above") tokFit(bub,b.ta.getBoundingClientRect(),r.left+r.width/2); /* plant:tok-fit-box */
     on={b:b, k:k};
     if(!told){ told=true; if(o.onOpen) o.onOpen(); }
     if(viaKey) sayLive(bub.textContent);
