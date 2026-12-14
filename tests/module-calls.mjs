@@ -2340,6 +2340,17 @@ const CARD_B = {
     () => RL.cardFillKey({ en: "Hello {AGENT}.", pl: "" }) === "" ? "took the constant" : true);
   check("rail-list.js", "a token in the other language counts too",
     () => RL.cardFillKey({ en: "Plain.", pl: "Witaj {AGENT}." }) === "" ? "took the constant" : true);
+  /* Every declared language's body is read, not English and Polish alone: a German-only card naming the scenario is priced per pick,
+     so the preview never keeps the last scenario's words while the copy writes the new one's. */
+  const CM = await import(MOD("content-model.js"));
+  const CF = await import(MOD("card-fields.js"));
+  const wasLangs = CM.CONTENT_LANGS.slice();
+  try {
+    CM.setContentLangs(["de"]);
+    const k = CF.cardFieldKey("body", "de");
+    check("rail-list.js", "a token in a declared third language counts too",
+      () => (!k ? "no body key for de" : RL.cardFillKey({ [k]: "Hallo {SCENARIO_NOMINATIVE}." }) === "" ? "took the constant" : true));
+  } finally { CM.setContentLangs(wasLangs); }
 }
 
 /* ------------------------------------------------------------------ rail-list.js, the echo.

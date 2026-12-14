@@ -22,6 +22,7 @@ import { dragState, cats, setRailOrder, setRailMatch, setRailMarkIdx, railMatch,
 import { captureSettle, glideSettle } from "./paint.js";
 import { hooks } from "./hooks.js";
 import { catalogVariables } from "./variables.js";
+import { cardFieldKeys } from "./card-fields.js";
 import { mixIntentRows, searchOnSettle } from "./search-meaning.js";
 
 // The rail's rows: the order they sit in, what each one says, how the list is painted and
@@ -360,8 +361,9 @@ function catalogCanary(){
     return n ? "{"+n+"}{"+n+":"+Array.from({length:k},(_,i)=>i).join("|")+"}" : "";
   }).join("");
 }
+/* Every declared language's body: a card written only in a third language names its tokens there. */
 function cardFillKey(m){
-  const raw=String(m&&m.en||"")+String(m&&m.pl||"");
+  const raw=m ? cardFieldKeys("body").map(k=>String(m[k]||"")).join("") : "";
   if(!CARD_TOKEN_RE.test(raw)) return "";
   try{ return fill(TOKEN_CANARY+catalogCanary(),m); }catch(e){ return "?"+ePackEpoch; }
 }

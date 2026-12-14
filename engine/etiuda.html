@@ -26764,7 +26764,7 @@ What is typed here stays in this browser.`;
     }).join("");
   }
   function cardFillKey(m) {
-    const raw = String(m && m.en || "") + String(m && m.pl || "");
+    const raw = m ? cardFieldKeys("body").map((k) => String(m[k] || "")).join("") : "";
     if (!CARD_TOKEN_RE.test(raw)) return "";
     try {
       return fill(TOKEN_CANARY + catalogCanary(), m);
