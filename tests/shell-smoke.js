@@ -1256,7 +1256,8 @@ const placeEc = (dir, from, as, minutesOld) => {
     + JSON.stringify(setBar));
   moved = await s.p.evaluate(dir => window.lsSet("eCatalogFolder", dir), other);
   await sleep(4000);
-  const afterMove = await (await s.b.pages())[0].evaluate(SEEN);
+  /* The engine's page by its URL, not the first page by order: a seated launch may hold another page beside it. */
+  const afterMove = await ((await s.b.pages()).filter(p => /etiuda\.html$/i.test(p.url()))[0] || s.p).evaluate(SEEN);
   check(moved !== false && before2.cards === 0 && !before2.offer && afterMove.offer,
     "2i changing the folder re-scans at once: " + before2.cards + " cards and offer "
     + before2.offer + " on the empty folder, offer " + afterMove.offer + " after the change");
@@ -1641,8 +1642,13 @@ const placeEc = (dir, from, as, minutesOld) => {
     const item = document.querySelector('#settingsMenu [data-act="manage"]');
     if (!item) return { step: "no Library item in the menu" };
     item.click(); await wait(1200);
-    const imp = document.getElementById("mgImportCatalog");
-    if (!imp) return { step: "no Load catalog button" };
+    /* Where nothing is loaded and the folder is empty, the folder's panel carries Load catalog file and the row below gives way
+       (.ec-void), so the act on screen is whichever of the two is shown: exactly one of them must be. */
+    const shown = el => { if (!el) return false; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0; };
+    const row = document.getElementById("mgImportCatalog"), pane = document.querySelector(".ec-void button[data-ec-import]");
+    if (!row && !pane) return { step: "no Load catalog button" };
+    if (shown(row) === shown(pane)) return { step: "Load catalog shown " + (shown(row) ? "twice" : "nowhere") };
+    const imp = shown(row) ? row : pane;
     const r = imp.getBoundingClientRect();
     return { step: "open", box: [Math.round(r.width), Math.round(r.height)],
              wired: typeof imp.onclick === "function",
@@ -1843,7 +1849,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(fiveCounts(edRow.meta) && fiveCounts(noEdRow.meta)
         && metaParts(edRow.meta)[0] === edLine
         && metaParts(noEdRow.meta)[0] === noLine
-        && metaParts(edRow.meta)[1] === FIXTURE_CARDS + NBSP + "cards",
+        && metaParts(edRow.meta)[1] === FIXTURE_CARDS + NBSP + "replies",
     "2q1 and every row reads the five values the loaded row reads, board 425: the rev line and then"
     + " cards, macros, intents and categories, counted off the file by the host - "
     + JSON.stringify(edRow.meta) + " and " + JSON.stringify(noEdRow.meta));
@@ -1947,7 +1953,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      sentence stays clickable, because putting a file there is the usual answer. MOVED: the sentence was "2P2 an empty folder is one
      row-shaped placeholder with no button in it, naming the folder it means". */
   check(noRows.phButtons === 2 && noRows.phFolder === catFolder("emptylist")
-        && noRows.empty.indexOf("load one") > 0,
+        && noRows.empty.indexOf("appear here") > 0,
     "2P2 an empty folder is one panel carrying Load catalog file and Open folder, naming the folder it"
     + " means: " + JSON.stringify(noRows));
   await s.stop();
@@ -2155,7 +2161,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const offLine = await rowPage.evaluate(REV_LINE, hostRevOf(SAMPLE_NOED), "");
   check(tookRow && libL.step === "open" && onRow.name === "one-edition.ec"
         && fiveCounts(onRow.meta) && onParts[0] === onLine
-        && onParts[1] === FIXTURE_CARDS + NBSP + "cards"
+        && onParts[1] === FIXTURE_CARDS + NBSP + "replies"
         && stampLeads(onRow.meta, onLine),
     "2q7 the loaded row's small print is the rev line the page renders for that catalog's rev"
     + " and edition, and then the four counts the summary line above used to carry, and no"
@@ -2170,7 +2176,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const offParts = metaParts(offRow.meta);
   check(libL.rows.length === 2 && offRow.name === "another.ec"
         && offLine !== "" && stampLeads(offRow.meta, offLine)
-        && offParts.indexOf(SAMPLE_CARDS + NBSP + "cards") > -1,
+        && offParts.indexOf(SAMPLE_CARDS + NBSP + "replies") > -1,
     "2q8 and the row beside it, which keeps its rev and names no edition, reads that rev line"
     + " and its size, not a write time: " + JSON.stringify(offRow.meta) + " in " + offParts.length
     + " parts split on the middot, against the page's line " + JSON.stringify(offLine)
