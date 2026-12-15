@@ -38,7 +38,7 @@ if (!PLANTS_OFF && process.env.ETIUDA_PLANTS_COPY !== "1") {
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 92;
+const EXPECTED = 93;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -65,7 +65,7 @@ const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRA
 
 /* Every desk below that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the folder a leg calls the share
    stands for the relay's copy of the team, and carrying it to a desk's mirror, and the desk's own files back, is the stand-in's. */
-import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf, relayMirrorProgram } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 import { dropLabWhenGreen } from "./lab-owner.mjs";
 const allDesks = [];
@@ -262,7 +262,7 @@ try {
 
   /* ---- the kept keys are gone, the removal file stands, then the older file is put back ----------- */
   {
-    const SHARE = folder("wrap");
+    const SHARE = folder("wrap-share");
     const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
     put(SHARE, "etiuda-ring.json", RING);
     const D = newDesk("wrap", SHARE, TEAM);
@@ -290,6 +290,23 @@ try {
     check(back.kind === "etiuda-sealed" && ep === "-",
       "888h restoring the older team file does not open that catalog and does not keep its epoch: kind "
       + (back.kind || "-") + ", rev " + back.rev + ", epochs " + ep);
+  }
+
+  /* ---- the stand-in relay with a mirror inside its store, the two spelt differently ----------------- */
+  {
+    const store = folder("mirrorinside"), mirror = path.join(store, "relay", "rt");
+    const same = p => { try { return fs.realpathSync.native(p) === fs.realpathSync.native(store); } catch { return false; } };
+    const short = process.platform === "win32" ? [1, 2, 3, 4].map(n => path.join(LAB, "MIRROR~" + n)).find(same) : undefined;
+    if (!short) skip("888bg the stand-in relay skips a mirror inside its store spelt short: no 8.3 short name on this disk");
+    else {
+      fs.writeFileSync(path.join(store, "board.ec"), "x");
+      const relay = relayMirrorProgram({ store: short, mirror });
+      for (let i = 0; i < 3; i++) relay.syncOnce();
+      const nested = fs.existsSync(path.join(mirror, "relay"));
+      check(!nested && fs.existsSync(path.join(mirror, "board.ec")),
+        "888bg the stand-in relay carries the store to a mirror inside it and never the mirror into itself, the store spelt short ("
+        + path.basename(short) + ") and the mirror long: " + (nested ? "the mirror nested in itself" : "board.ec carried, nothing nested"));
+    }
   }
 
   /* ---- a colleague reads a desk file whose older bytes were put back ------------------------------ */

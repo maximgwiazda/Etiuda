@@ -111,20 +111,22 @@ export const teamChannelField = team => relayChannelOf(team);
 
 const OWN_RE = /^desks\//;
 /* `skip` names top-level entries of `dir` not to be walked: where a leg's store is its desk's own userData folder (a leg that names both
-   alike), the relay mirror sits inside it and is not the store's file. */
+   alike), the relay mirror sits inside it and is not the store's file. Past depth 16 it does not descend, as the relay channel's own
+   walk does not, so a mirror nested in its store cannot grow without bound. */
 function filesUnder(dir, skip) {
   const out = [];
-  const walk = d => {
+  const walk = (d, depth) => {
+    if (depth > 16) return;
     let ents = [];
     try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of ents) {
       const p = path.join(d, e.name);
       if (d === dir && skip && skip.has(e.name)) continue;
-      if (e.isDirectory()) walk(p);
+      if (e.isDirectory()) walk(p, depth + 1);
       else if (!e.name.startsWith(".") && !/\.tmp$/i.test(e.name)) out.push(path.relative(dir, p).split(path.sep).join("/"));
     }
   };
-  walk(dir);
+  walk(dir, 0);
   return out;
 }
 const bytesOf = file => { try { return fs.readFileSync(file); } catch { return null; } };
@@ -144,7 +146,10 @@ export function relayMirrorProgram({ store, mirror }) {
     store: store, mirror: mirror,
     syncOnce() {
       fs.mkdirSync(mirror, { recursive: true });
-      const inside = path.relative(path.resolve(store), path.resolve(mirror));
+      /* Compared as the disk names them: a short 8.3 spelling of the store against the mirror's long one slips past path.resolve,
+         and the store then carries the mirror into itself, one level deeper at each carry. */
+      const real = p => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
+      const inside = path.relative(real(store), real(mirror));
       const skip = new Set(["desk.json"]);
       if (inside && !inside.startsWith("..") && !path.isAbsolute(inside)) skip.add(inside.split(path.sep)[0]);
       const inStore = filesUnder(store, skip), inMirror = filesUnder(mirror);
