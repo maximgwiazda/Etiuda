@@ -10,12 +10,12 @@ import { E_CATALOG_KEY, catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, c
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
 import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
-  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder } from "./host.js";
-import { ejectCatalog } from "./local-memory.js";
+  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile } from "./host.js";
+import { ejectCatalog, putCatalogDown } from "./local-memory.js";
 import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
-import { placeBubble } from "./bubble.js";
+import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
 import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
@@ -26,7 +26,7 @@ import { cardFieldKey } from "./card-fields.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
-import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC } from "./icons.js";
+import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
 import { leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
@@ -211,6 +211,7 @@ function ecRowHtml(o){
       ?ecActHtml("Load",ICON_LOAD,' data-ec-kept-load="'+esc(o.kept)+'"')
         +ecActHtml("Remove from list",ICON_X,' data-ec-kept-remove="'+esc(o.kept)+'" title="'+esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept."))+'"') /* plant:kept-remove-word */
       :ecActHtml("Load",ICON_LOAD,' data-ec-load="'+esc(o.name)+'" data-ec-at="'+(+o.mtime||0)+'"'))
+    +(o.file&&o.own?ecActHtml("Delete",ICON_TRASH,' data-ec-delete="'+esc(o.file)+'"'+(o.changes?' data-ec-changes="1"':'')):'')
     +'</span></div>';
 }
 // The loaded row's Export as ecRowHtml writes it inline, which tests/test.js slices with no helper beside it.
@@ -286,6 +287,7 @@ function wireEcRows(box){
   if(box._ecRows) return;
   box._ecRows=true;
   box.addEventListener("focusin",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) ecRowsRove(box,r); });
+  box.addEventListener("ec-delete",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) askDeleteCatalog(r.getAttribute("data-ec-file")||"",false); });
   box.addEventListener("dblclick",e=>{
     const row=e.target.closest&&e.target.closest(".ec-row");
     if(!row || e.target.closest("button,input,a,[role=button],[data-tip]")) return;
@@ -300,6 +302,12 @@ function wireEcRows(box){
       if(!act) return;
       e.preventDefault(); e.stopPropagation();
       act.click();
+      return;
+    }
+    if(e.key==="Delete" && e.target===row){
+      if(!row.querySelector("button[data-ec-delete]")) return;
+      e.preventDefault(); e.stopPropagation();
+      askDeleteCatalog(row.getAttribute("data-ec-file")||"",false);
       return;
     }
     if(["ArrowDown","ArrowUp","Home","End"].indexOf(e.key)<0) return;
@@ -508,7 +516,7 @@ function paintCatalogList(){
       const stamp=catalogStamp(f.edition,f.mtime,f.rev);
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
-      return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
+      return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
         sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
@@ -596,6 +604,7 @@ function paintCatalogList(){
     });
     const out=box.querySelector("button[data-ec-eject]");
     if(out) out.onclick=ejectCatalog;
+    box.querySelectorAll("button[data-ec-delete]").forEach(b=>{ b.onclick=()=>askDeleteCatalog(b.getAttribute("data-ec-delete")||"",true); });
     box.querySelectorAll("button[data-ec-kept-load]").forEach(b=>{ b.onclick=()=>loadKept(b.getAttribute("data-ec-kept-load")); });
     box.querySelectorAll("button[data-ec-kept-remove]").forEach(b=>{
       b.onclick=()=>removeKept(b.getAttribute("data-ec-kept-remove"),originOf(b,()=>document.getElementById("catNow")));
@@ -607,6 +616,56 @@ function paintCatalogList(){
     const dir=box.querySelector("[data-ec-open]");
     if(dir) wireFolderLink(dir);
   },()=>{ listFetchingContent=false; });
+}
+/* DELETE asks first, in a bubble on its button, or on the row where the menu or the key asked; Cancel holds the focus. The file
+   goes before the catalog in use is put down, so a refusal changes nothing; the desk's own changes stay. The bubble finds its
+   row again by the file's name, since a repaint replaces the row. */
+const ecRowOf=name=>Array.from(document.querySelectorAll("#mgCatList .ec-row[data-ec-file]")).find(r=>r.getAttribute("data-ec-file")===name)||null;
+function binWords(){
+  const linux=eHost() && eHost().platform==="linux";
+  return linux
+    ? {goes:"The file goes to the Trash.", first:"It is ejected first, and the file goes to the Trash.",
+       done:"{FILE} is in the Trash.", failed:"{FILE} could not be moved to the Trash, so it stays where it is."}
+    : {goes:"The file goes to the Recycle Bin.", first:"It is ejected first, and the file goes to the Recycle Bin.",
+       done:"{FILE} is in the Recycle Bin.", failed:"{FILE} could not be moved to the Recycle Bin, so it stays where it is."};
+}
+function askDeleteCatalog(name,onButton){
+  const row=ecRowOf(name), b=row&&row.querySelector("button[data-ec-delete]");
+  if(!b) return;
+  const was=document.getElementById("eDeleteAsk");
+  if(was) was.remove();
+  const loaded=row.classList.contains("is-loaded"), w=binWords();
+  const el=document.createElement("div");
+  el.className="bub bub-ask e-undo e-clear-ask";
+  el.id="eDeleteAsk";
+  el.setAttribute("role","alertdialog");
+  el.setAttribute("data-side","none");
+  el.setAttribute("aria-labelledby","eDeleteAskT");
+  el.innerHTML='<h3 id="eDeleteAskT">'+esc(t("Delete {FILE}?").split("{FILE}").join(name))+'</h3>'
+    +'<p>'+esc(t(loaded?w.first:w.goes))+'</p>'
+    +(b.hasAttribute("data-ec-changes")?'<p>'+esc(t("The changes made to it on this desk are kept, and come back if the catalog is loaded again."))+'</p>':'')
+    +'<div class="tour-actions"><button type="button" class="btn" id="eDeleteGo">'+esc(t("Confirm"))+'</button>'
+    +'<button type="button" class="btn primary" id="eDeleteStay">'+esc(t("Cancel"))+'</button></div>';
+  document.body.appendChild(el);
+  hangBubble(el, ()=>{ const r=ecRowOf(name); return r && (onButton ? r.querySelector("button[data-ec-delete]") : r); }, {leave:()=>dismissNode(el)});
+  el.querySelector("#eDeleteGo").onclick=()=>{ dismissNode(el); deleteCatalogFile(name,loaded); };
+  el.querySelector("#eDeleteStay").onclick=()=>dismissNode(el);
+  el.addEventListener("keydown",e=>{
+    if(e.key!=="Escape") return;
+    e.preventDefault(); e.stopPropagation(); dismissNode(el);
+  });
+  try{ el.querySelector("#eDeleteStay").focus({preventScroll:true}); }catch(_){}
+}
+function deleteCatalogFile(name,loaded){
+  const w=binWords();
+  return eDeleteCatalogFile(name,loaded).then(r=>{
+    if(r && r.ok){
+      if(loaded) putCatalogDown();
+      toast(t(w.done).split("{FILE}").join(name));
+    } else toastRefusal(t(w.failed).split("{FILE}").join(name));
+    paintCatalogList();
+    return r;
+  });
 }
 /* LOOK, from a colleague's row: the panel stands where the Library was, and its way out goes back to the Library. */
 function lookAtDesk(f,files,held){

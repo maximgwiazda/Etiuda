@@ -170,6 +170,11 @@ function ejectKeys(){ return catalogKeep().concat([nsKey("CatalogNo"),nsKey("Cat
 function ejectCatalog(e){
   const at=e && e.currentTarget && e.currentTarget.nodeType===1 ? e.currentTarget : null;
   const from=originOf(at, ()=>document.getElementById("catNow"));
+  const was=putCatalogDown();
+  offerUndo("Catalog ejected", ()=>undoEject(was), null, from);
+}
+/* The eject itself, with no Undo: Delete's, once the file is in the Recycle Bin. Answers what Undo would put back. */
+function putCatalogDown(){
   const keys=ejectKeys();
   const was=keepKeys(keys);
   keys.forEach(k=>lsDel(k));
@@ -179,7 +184,7 @@ function ejectCatalog(e){
   if(typeof eCatalogEject==="function") eCatalogEject();
   edCatalogTaken(false);
   hooks.restartDesk();
-  offerUndo("Catalog ejected", ()=>undoEject(was), null, from);
+  return was;
 }
 function undoEject(was){
   const put=was.keys[E_CATALOG_STORE];
@@ -200,5 +205,6 @@ export {
   clearLocalMemory,
   clearedHeld,
   localChangesHeld,
-  ejectCatalog
+  ejectCatalog,
+  putCatalogDown
 };

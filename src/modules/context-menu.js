@@ -98,9 +98,12 @@ function ctxRowsFor(target){
   return null;
 }
 
-/* A catalog's row in the Library offers the acts its buttons already are, in their own words. */
+/* A catalog's row in the Library offers the acts its buttons already are, in their own words. Delete stands last, under a line,
+   and asks on the row (catalog-offer.js askDeleteCatalog). */
 function catalogRows(row){
-  const rows=Array.from(row.querySelectorAll("button.ec-act")).map(b=>({ label:label(b,b.textContent), act:()=>press(b) }));
+  const acts=Array.from(row.querySelectorAll("button.ec-act")), del=acts.find(b=>b.hasAttribute("data-ec-delete"));
+  const rows=acts.filter(b=>b!==del).map(b=>({ label:label(b,b.textContent), act:()=>press(b) }));
+  if(del) rows.push("-", { label:label(del,del.textContent), act:()=>row.dispatchEvent(new CustomEvent("ec-delete",{ bubbles:true })) });
   return rows.length ? rows : null;
 }
 

@@ -8666,7 +8666,7 @@ function teamsCatalog(file, x) {
   try { const d = catalogPayload(catalogFileText(file)).data; return !!d && d.kind === SEALED_KIND; } catch { return false; }
 }
 /* Why a file of the folder may not be deleted, or "": a name outside the folder, a team's folder or catalog, the copy Etiuda
-   ships, and the catalog in use, which the page ejects first. */
+   ships, and the catalog in use unless the page lets it go. */
 function catalogDeleteRefusal(base) {
   if (!base || base !== path.basename(base) || !/\.ec$/i.test(base)) return "refused";
   if (relayWorks() || catalogFolder() !== rawCatalogFolder()) return "team";
@@ -8680,18 +8680,20 @@ function catalogDeleteRefusal(base) {
   return "";
 }
 /* DELETE moves a file of the person's own folder to the Recycle Bin, never further; the desk's own changes stay where an
-   eject leaves them. */
-ipcMain.handle("etiuda:catalog-delete", async (e, name) => {
+   eject leaves them. The catalog in use goes only where the page says `eject`, and is put down once the file has gone, so a
+   refusal changes nothing. */
+ipcMain.handle("etiuda:catalog-delete", async (e, name, eject) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
   const base = String(name || "");
   const why = catalogDeleteRefusal(base);
-  if (why) return { ok: false, reason: why };
+  if (why && !(why === "in-use" && eject === true)) return { ok: false, reason: why };
   const file = path.join(catalogFolder(), base);
   try { await shell.trashItem(file); }
   catch (err) {
     console.error("etiuda: " + file + " could not be moved to the Recycle Bin - " + err.message);
     return { ok: false, reason: "failed" };
   }
+  if (why === "in-use") ejectLoadedCatalog();
   return { ok: true };
 });
 /* The page asks. The files stay until the next start: this process still holds them. The catalog

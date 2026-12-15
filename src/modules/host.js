@@ -149,7 +149,9 @@ function mapListing(v){
                                            // The hash of the file's bytes, by which a row's key is kept (catalog-offer.js ecFileTrust).
                                            bytesSha:String(f&&f.bytesSha||""),
                                            // The copy Etiuda ships, rather than a folder's own file.
-                                           builtIn:!!(f&&f.builtIn)}))
+                                           builtIn:!!(f&&f.builtIn),
+                                           // A file of the person's own the shell would delete: not shipped, not a team's.
+                                           own:!!(f&&f.own===true)}))
                                  .filter(f=>f.name):[];
 }
 function eCatalogFiles(){
@@ -157,6 +159,14 @@ function eCatalogFiles(){
   if(!h || typeof h.catalogFiles!=="function") return Promise.resolve([]);
   try{ return Promise.resolve(h.catalogFiles()).then(mapListing).catch(()=>[]); }
   catch(e){ return Promise.resolve([]); }
+}
+/* A file of the folder to the Recycle Bin, by name: {ok}, or {ok:false, reason} with the shell's reason. `eject` lets the
+   catalog in use go, put down by the shell once the file has gone. */
+function eDeleteCatalogFile(name,eject){
+  const h=eHost();
+  if(!h || typeof h.deleteCatalogFile!=="function") return Promise.resolve({ok:false, reason:"no-host"});
+  try{ return Promise.resolve(h.deleteCatalogFile(String(name||""),!!eject)).then(r=>(r&&typeof r==="object")?r:{ok:false, reason:"failed"}).catch(()=>({ok:false, reason:"failed"})); }
+  catch(e){ return Promise.resolve({ok:false, reason:"failed"}); }
 }
 /* The shell's own sending of the listing, in the same shape; nothing in a browser. */
 function eOnCatalogListing(fn){
@@ -678,6 +688,7 @@ export {
   eCatalogFolder,
   eCatalogFolderShort,
   eCatalogFiles,
+  eDeleteCatalogFile,
   eOnCatalogListing,
   eFolderHoldsCatalog,
   eFolderCatalogPick,

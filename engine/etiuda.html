@@ -9198,6 +9198,16 @@ What is typed here stays in this browser.`;
     "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają bez zmian. Cofnij przywraca zmiany do zamknięcia Etiudy Desk. Po ponownym uruchomieniu nie można ich już przywrócić.",
     "Eject catalog": "Odłącz katalog",
     "Catalog ejected": "Odłączono katalog",
+    "Delete {FILE}?": "Usunąć {FILE}?",
+    "The file goes to the Recycle Bin.": "Plik trafi do Kosza.",
+    "The file goes to the Trash.": "Plik trafi do Kosza.",
+    "It is ejected first, and the file goes to the Recycle Bin.": "Najpierw zostanie odłączony, a plik trafi do Kosza.",
+    "It is ejected first, and the file goes to the Trash.": "Najpierw zostanie odłączony, a plik trafi do Kosza.",
+    "The changes made to it on this desk are kept, and come back if the catalog is loaded again.": "Zmiany wprowadzone w nim na tym stanowisku zostają i wrócą po ponownym wczytaniu katalogu.",
+    "{FILE} is in the Recycle Bin.": "{FILE} jest w Koszu.",
+    "{FILE} is in the Trash.": "{FILE} jest w Koszu.",
+    "{FILE} could not be moved to the Recycle Bin, so it stays where it is.": "Nie udało się przenieść pliku {FILE} do Kosza, więc został na miejscu.",
+    "{FILE} could not be moved to the Trash, so it stays where it is.": "Nie udało się przenieść pliku {FILE} do Kosza, więc został na miejscu.",
     "{TITLE} is off the list; its file is untouched.": "Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
     "Removed from the list; the file is untouched.": "Usunięto z listy; plik pozostaje bez zmian.",
     "Local changes cleared": "Wyczyszczono zmiany lokalne",
@@ -12878,6 +12888,7 @@ What is typed here stays in this browser.`;
     eCatalogRing: () => eCatalogRing,
     eCatalogTaken: () => eCatalogTaken,
     eChooseCatalogFolder: () => eChooseCatalogFolder,
+    eDeleteCatalogFile: () => eDeleteCatalogFile,
     eFolderCatalogPick: () => eFolderCatalogPick,
     eFolderHoldsCatalog: () => eFolderHoldsCatalog,
     eHasBranch: () => eHasBranch,
@@ -17702,7 +17713,9 @@ What is typed here stays in this browser.`;
       // The hash of the file's bytes, by which a row's key is kept (catalog-offer.js ecFileTrust).
       bytesSha: String(f && f.bytesSha || ""),
       // The copy Etiuda ships, rather than a folder's own file.
-      builtIn: !!(f && f.builtIn)
+      builtIn: !!(f && f.builtIn),
+      // A file of the person's own the shell would delete: not shipped, not a team's.
+      own: !!(f && f.own === true)
     })).filter((f) => f.name) : [];
   }
   function eCatalogFiles() {
@@ -17712,6 +17725,15 @@ What is typed here stays in this browser.`;
       return Promise.resolve(h.catalogFiles()).then(mapListing).catch(() => []);
     } catch (e) {
       return Promise.resolve([]);
+    }
+  }
+  function eDeleteCatalogFile(name, eject) {
+    const h = eHost();
+    if (!h || typeof h.deleteCatalogFile !== "function") return Promise.resolve({ ok: false, reason: "no-host" });
+    try {
+      return Promise.resolve(h.deleteCatalogFile(String(name || ""), !!eject)).then((r) => r && typeof r === "object" ? r : { ok: false, reason: "failed" }).catch(() => ({ ok: false, reason: "failed" }));
+    } catch (e) {
+      return Promise.resolve({ ok: false, reason: "failed" });
     }
   }
   function eOnCatalogListing(fn) {
@@ -39002,7 +39024,8 @@ What is typed here stays in this browser.`;
     clearLocalMemory: () => clearLocalMemory,
     clearedHeld: () => clearedHeld,
     ejectCatalog: () => ejectCatalog,
-    localChangesHeld: () => localChangesHeld
+    localChangesHeld: () => localChangesHeld,
+    putCatalogDown: () => putCatalogDown
   });
   function catalogKeep() {
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogLed"), nsKey("CatalogFrom")];
@@ -39195,6 +39218,10 @@ What is typed here stays in this browser.`;
   function ejectCatalog(e) {
     const at = e && e.currentTarget && e.currentTarget.nodeType === 1 ? e.currentTarget : null;
     const from = originOf(at, () => document.getElementById("catNow"));
+    const was = putCatalogDown();
+    offerUndo("Catalog ejected", () => undoEject(was), null, from);
+  }
+  function putCatalogDown() {
     const keys = ejectKeys();
     const was = keepKeys(keys);
     keys.forEach((k) => lsDel(k));
@@ -39202,7 +39229,7 @@ What is typed here stays in this browser.`;
     if (typeof eCatalogEject === "function") eCatalogEject();
     edCatalogTaken(false);
     hooks.restartDesk();
-    offerUndo("Catalog ejected", () => undoEject(was), null, from);
+    return was;
   }
   function undoEject(was) {
     const put = was.keys[E_CATALOG_STORE];
@@ -39919,7 +39946,7 @@ What is typed here stays in this browser.`;
     return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
   }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -39982,6 +40009,10 @@ What is typed here stays in this browser.`;
       const r = e.target.closest && e.target.closest(".ec-row");
       if (r) ecRowsRove(box, r);
     });
+    box.addEventListener("ec-delete", (e) => {
+      const r = e.target.closest && e.target.closest(".ec-row");
+      if (r) askDeleteCatalog(r.getAttribute("data-ec-file") || "", false);
+    });
     box.addEventListener("dblclick", (e) => {
       const row2 = e.target.closest && e.target.closest(".ec-row");
       if (!row2 || e.target.closest("button,input,a,[role=button],[data-tip]")) return;
@@ -39997,6 +40028,13 @@ What is typed here stays in this browser.`;
         e.preventDefault();
         e.stopPropagation();
         act.click();
+        return;
+      }
+      if (e.key === "Delete" && e.target === row2) {
+        if (!row2.querySelector("button[data-ec-delete]")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        askDeleteCatalog(row2.getAttribute("data-ec-file") || "", false);
         return;
       }
       if (["ArrowDown", "ArrowUp", "Home", "End"].indexOf(e.key) < 0) return;
@@ -40150,6 +40188,8 @@ What is typed here stays in this browser.`;
         return { id: f.id, sha: f.sha, on, team: f.leadSigned === true, html: ecRowHtml({
           name: f.name,
           file: f.name,
+          own: f.own === true,
+          changes: on ? !!(ownEntry || holdsEdits || catalogEdited()) : !!(f.id && ownOf(f.id)),
           mtime: f.mtime,
           loaded: on,
           newer: at > 0 && f.mtime > at,
@@ -40272,6 +40312,9 @@ What is typed here stays in this browser.`;
       });
       const out = box.querySelector("button[data-ec-eject]");
       if (out) out.onclick = ejectCatalog;
+      box.querySelectorAll("button[data-ec-delete]").forEach((b) => {
+        b.onclick = () => askDeleteCatalog(b.getAttribute("data-ec-delete") || "", true);
+      });
       box.querySelectorAll("button[data-ec-kept-load]").forEach((b) => {
         b.onclick = () => loadKept(b.getAttribute("data-ec-kept-load"));
       });
@@ -40284,6 +40327,66 @@ What is typed here stays in this browser.`;
       if (dir) wireFolderLink(dir);
     }, () => {
       listFetchingContent = false;
+    });
+  }
+  var ecRowOf = (name) => Array.from(document.querySelectorAll("#mgCatList .ec-row[data-ec-file]")).find((r) => r.getAttribute("data-ec-file") === name) || null;
+  function binWords() {
+    const linux = eHost() && eHost().platform === "linux";
+    return linux ? {
+      goes: "The file goes to the Trash.",
+      first: "It is ejected first, and the file goes to the Trash.",
+      done: "{FILE} is in the Trash.",
+      failed: "{FILE} could not be moved to the Trash, so it stays where it is."
+    } : {
+      goes: "The file goes to the Recycle Bin.",
+      first: "It is ejected first, and the file goes to the Recycle Bin.",
+      done: "{FILE} is in the Recycle Bin.",
+      failed: "{FILE} could not be moved to the Recycle Bin, so it stays where it is."
+    };
+  }
+  function askDeleteCatalog(name, onButton) {
+    const row2 = ecRowOf(name), b = row2 && row2.querySelector("button[data-ec-delete]");
+    if (!b) return;
+    const was = document.getElementById("eDeleteAsk");
+    if (was) was.remove();
+    const loaded = row2.classList.contains("is-loaded"), w = binWords();
+    const el = document.createElement("div");
+    el.className = "bub bub-ask e-undo e-clear-ask";
+    el.id = "eDeleteAsk";
+    el.setAttribute("role", "alertdialog");
+    el.setAttribute("data-side", "none");
+    el.setAttribute("aria-labelledby", "eDeleteAskT");
+    el.innerHTML = '<h3 id="eDeleteAskT">' + esc(t("Delete {FILE}?").split("{FILE}").join(name)) + "</h3><p>" + esc(t(loaded ? w.first : w.goes)) + "</p>" + (b.hasAttribute("data-ec-changes") ? "<p>" + esc(t("The changes made to it on this desk are kept, and come back if the catalog is loaded again.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="eDeleteGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eDeleteStay">' + esc(t("Cancel")) + "</button></div>";
+    document.body.appendChild(el);
+    hangBubble(el, () => {
+      const r = ecRowOf(name);
+      return r && (onButton ? r.querySelector("button[data-ec-delete]") : r);
+    }, { leave: () => dismissNode(el) });
+    el.querySelector("#eDeleteGo").onclick = () => {
+      dismissNode(el);
+      deleteCatalogFile(name, loaded);
+    };
+    el.querySelector("#eDeleteStay").onclick = () => dismissNode(el);
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      dismissNode(el);
+    });
+    try {
+      el.querySelector("#eDeleteStay").focus({ preventScroll: true });
+    } catch (_) {
+    }
+  }
+  function deleteCatalogFile(name, loaded) {
+    const w = binWords();
+    return eDeleteCatalogFile(name, loaded).then((r) => {
+      if (r && r.ok) {
+        if (loaded) putCatalogDown();
+        toast(t(w.done).split("{FILE}").join(name));
+      } else toastRefusal(t(w.failed).split("{FILE}").join(name));
+      paintCatalogList();
+      return r;
     });
   }
   function lookAtDesk(f, files, held) {
@@ -45279,7 +45382,9 @@ What is typed here stays in this browser.`;
     return null;
   }
   function catalogRows(row2) {
-    const rows = Array.from(row2.querySelectorAll("button.ec-act")).map((b) => ({ label: label(b, b.textContent), act: () => press(b) }));
+    const acts = Array.from(row2.querySelectorAll("button.ec-act")), del = acts.find((b) => b.hasAttribute("data-ec-delete"));
+    const rows = acts.filter((b) => b !== del).map((b) => ({ label: label(b, b.textContent), act: () => press(b) }));
+    if (del) rows.push("-", { label: label(del, del.textContent), act: () => row2.dispatchEvent(new CustomEvent("ec-delete", { bubbles: true })) });
     return rows.length ? rows : null;
   }
   function replyRows(id, target, o) {

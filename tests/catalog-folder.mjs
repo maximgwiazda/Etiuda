@@ -12,7 +12,8 @@
  *   f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one
  *   d1 the listing marks the person's own files as theirs, and neither the shipped sample nor a sealed team catalog
  *   d2 Delete hands the file to the Recycle Bin and the listing no longer holds it; the desk's own changes stay
- *   d3 the catalog in use is refused until it is ejected, then goes
+ *   d3 the catalog in use is refused unless the page lets it go; then the file goes first and the catalog is put down after
+ *   d5 where the Recycle Bin refuses the file, the catalog in use stays in use and the file stays where it was
  *   d4 the shipped sample and a team's sealed catalog are refused, and nothing reaches the Recycle Bin
  */
 process.removeAllListeners("warning");
@@ -27,7 +28,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 10;
+const EXPECTED = 11;
 
 let asserted = 0, failed = 0;
 function check(ok, line, detail) {
@@ -54,13 +55,17 @@ const safeStorage = {
   decryptString: b => Buffer.from(Buffer.from(b).map(x => x ^ 0x5a)).toString("utf8"),
 };
 const dialogSaw = [], trashed = [];
-let pickAnswer = null;
+let pickAnswer = null, binRefuses = false, inUseNow = null;
 const dialog = {
   showOpenDialog: async opts => { dialogSaw.push(opts); return pickAnswer ? { canceled: false, filePaths: [pickAnswer] } : { canceled: true, filePaths: [] }; },
   showSaveDialog: async opts => { dialogSaw.push(opts); return { canceled: true }; },
 };
 const shell = {
-  trashItem: async file => { trashed.push(file); fs.renameSync(file, path.join(BIN, trashed.length + "-" + path.basename(file))); },
+  trashItem: async file => {
+    if (binRefuses) throw new Error("the bin refused it");
+    trashed.push({ file: file, inUse: inUseNow ? inUseNow() : null });
+    fs.renameSync(file, path.join(BIN, trashed.length + "-" + path.basename(file)));
+  },
   openPath: async () => "",
 };
 function boot() {
@@ -78,6 +83,7 @@ function boot() {
     shellMain(base)
     + "\n__test.offerFile = (file) => offerFile(__test.win, file);"
     + " __test.signedSha = text => signedSha(catalogDocIn(text));"
+    + " __test.inUse = () => loadedText !== \"\";"
     + " __test.setFolder = v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; };")(
     shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), base, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
@@ -174,21 +180,29 @@ try {
   const mineWas = mineFile && fs.existsSync(mineFile) ? fs.readFileSync(mineFile, "utf8") : "";
   const d2 = await C.ask("etiuda:catalog-delete", "shop.ec");
   const rows2 = (await C.ask("etiuda:catalog-files")) || [];
-  check(!!d2 && d2.ok === true && trashed.length === 1 && trashed[0] === path.join(FOLDER, "shop.ec") && !fs.existsSync(path.join(FOLDER, "shop.ec"))
+  check(!!d2 && d2.ok === true && trashed.length === 1 && trashed[0].file === path.join(FOLDER, "shop.ec") && !fs.existsSync(path.join(FOLDER, "shop.ec"))
     && !rows2.some(r => r.name === "shop.ec") && !!wrote && wrote.ok === true && !!mineWas && fs.readFileSync(mineFile, "utf8") === mineWas,
     "d2 Delete hands the file to the Recycle Bin, the listing no longer holds it, and the desk's own changes stay",
     { d2, trashed, wrote, listed: rows2.map(r => r.name), mine: !!mineFile && fs.existsSync(mineFile) });
 
   const PRESENT = path.join(FOLDER, "lamps.ec");
+  inUseNow = C.test.inUse;
   C.read();
   C.send("etiuda:catalog-taken", lampsPin, lampsText);
+  const wasInUse = C.test.inUse();
+  binRefuses = true;
+  const binSaidNo = await C.ask("etiuda:catalog-delete", "lamps.ec", true);
+  binRefuses = false;
+  check(wasInUse && !!binSaidNo && binSaidNo.ok === false && binSaidNo.reason === "failed" && C.test.inUse() && fs.existsSync(PRESENT) && trashed.length === 1,
+    "d5 where the Recycle Bin refuses the file, the catalog in use stays in use and the file stays where it was", { wasInUse, binSaidNo, inUse: C.test.inUse() });
   const refusedInUse = await C.ask("etiuda:catalog-delete", "lamps.ec");
   const stillThere = fs.existsSync(PRESENT), binBefore = trashed.length;
-  C.send("etiuda:catalog-eject");
-  const afterEjectDel = await C.ask("etiuda:catalog-delete", "lamps.ec");
+  const letGo = await C.ask("etiuda:catalog-delete", "lamps.ec", true);
+  const last = trashed[trashed.length - 1] || {};
   check(!!refusedInUse && refusedInUse.ok === false && refusedInUse.reason === "in-use" && stillThere && binBefore === 1
-    && !!afterEjectDel && afterEjectDel.ok === true && !fs.existsSync(PRESENT) && trashed.length === 2,
-    "d3 the catalog in use is refused until it is ejected, then goes to the Recycle Bin", { refusedInUse, afterEjectDel });
+    && !!letGo && letGo.ok === true && !fs.existsSync(PRESENT) && trashed.length === 2 && last.inUse === true && !C.test.inUse(),
+    "d3 the catalog in use is refused unless the page lets it go; then the file goes first and the catalog is put down after",
+    { refusedInUse, letGo, inUseAtTrash: last.inUse, inUseAfter: C.test.inUse() });
 
   const builtIn = await C.ask("etiuda:catalog-delete", sample ? sample.name : "sample-catalog.ec");
   const team = await C.ask("etiuda:catalog-delete", "team.ec");

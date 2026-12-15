@@ -113,6 +113,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
      what is there now, and the folder may have moved since this load began. */
   catalogFiles: () => ipcRenderer.invoke("etiuda:catalog-files"),
   openCatalogFolder: () => ipcRenderer.invoke("etiuda:open-catalog-folder"),
+  /* A file of the folder to the Recycle Bin, by its name: {ok} or {ok:false, reason}. `eject` lets the catalog in use go. */
+  deleteCatalogFile: (name, eject) => ipcRenderer.invoke("etiuda:catalog-delete", String(name || ""), eject === true),
   /* The listing again, sent by the shell once at boot and whenever the files in it change place, id, edition or hash. */
   onCatalogListing: (fn) => ipcRenderer.on("etiuda:catalog-listing", (_e, rows) => fn(Array.isArray(rows) ? rows : [])),
   /* The ring beside the catalogs as text, read afresh each time the page verifies a signature. */
