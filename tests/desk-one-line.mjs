@@ -79,22 +79,23 @@ function check(ok, what, detail) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* Unmodified base bounding boxes at DPR 1 and DPR 2 (recorded on unmodified base commit f9d5cd8e). */
+/* Base bounding boxes at DPR 1 and DPR 2 on the invented catalog the leg boots with. The card's height (lines of its text),
+   the facts panel's width (max-content) and the pills' height (rows of pills) follow that catalog's content. */
 const BASE_BOXES = {
   1: {
-    card:       { w: 435.33, h: 45 },
+    card:       { w: 435.33, h: 66 },
     menu:       { w: 232, h: 201 },
     dialog:     { w: 560, h: 673 },
-    facts:      { w: 720, h: 806 },
-    pills:      { w: 822, h: 193.5 },
+    facts:      { w: 377.56, h: 806 },
+    pills:      { w: 822, h: 156 },
     intentRail: { w: 228, h: 711 },
   },
   2: {
-    card:       { w: 435.33, h: 45 },
+    card:       { w: 435.33, h: 66 },
     menu:       { w: 232, h: 201 },
     dialog:     { w: 560, h: 673 },
-    facts:      { w: 720, h: 806 },
-    pills:      { w: 822, h: 193.5 },
+    facts:      { w: 377.56, h: 806 },
+    pills:      { w: 822, h: 156 },
     intentRail: { w: 228, h: 711 },
   },
 };
@@ -405,7 +406,10 @@ async function captureAllSurfaces(browser, url, dpr) {
     await p1.evaluate(() => { document.activeElement?.blur?.(); });
     await p1.mouse.move(10, 10);
     await sleep(450);
+    /* The pills row sits behind the dialog's top edge; its chips would read as a run beside the rim. */
+    await p1.evaluate(() => { document.getElementById("pillsSlot").style.visibility = "hidden"; });
     results.dialog = await measureSurface(p1, ".modal:not([hidden]) .modal-card", { dpr, corner: "tl", testScroll: true });
+    await p1.evaluate(() => { document.getElementById("pillsSlot").style.visibility = ""; });
     await p1.keyboard.press("Escape");
     await sleep(250);
 
