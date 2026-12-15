@@ -31,7 +31,7 @@ import { shellText } from './shell-code.cjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 31;
+const EXPECTED = 32;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -244,6 +244,21 @@ try {
 } finally {
   try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* reported below */ }
   check(!fs.existsSync(LAB), '4a the lab is gone');
+}
+
+/* 5a A .deb refuses to build without a homepage, and electron-builder falls back to the git remote, which a clean clone
+   with a local remote lacks: a Linux build carries the product's site, and a Windows build's packed package.json is as it was. */
+{
+  const load = linux => {
+    const at = require.resolve('../electron-builder.js');
+    delete require.cache[at];
+    if (linux) process.argv.push('--linux');
+    try { return require('../electron-builder.js'); } finally { if (linux) process.argv.pop(); delete require.cache[at]; }
+  };
+  const onLinux = load(true).extraMetadata || {}, onWindows = load(false).extraMetadata || {};
+  check(onLinux.homepage === 'https://etiuda.dev' && onWindows.homepage === undefined,
+    '5a a Linux build carries the product site as its homepage, and a Windows build carries none: linux ' + JSON.stringify(onLinux.homepage)
+    + ', windows ' + JSON.stringify(onWindows.homepage));
 }
 
 console.log('#counts checks=' + asserted + ' failed=' + failed + ' expected=' + EXPECTED);
