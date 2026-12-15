@@ -12,6 +12,8 @@
  *   f3 another file of the same name takes the next number, and the first copy is left as it was
  *   f4 a catalog double-clicked elsewhere is copied too once taken, and the shell reads the copy from then on
  *   f8 a catalog double-clicked and never taken copies nothing
+ *   f9 a file changed between the offer and the take is not copied: the copy is of the catalog taken or nothing
+ *   f10 an offer declined is forgotten: the same catalog taken later, by some other route, copies nothing
  *   f7 a desk's file under desks/, beside the default's catalogs/, opened by a double click, is read where it is and not copied
  *   f5 once ejected, the copy is still in the Library's listing
  *   f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one
@@ -37,7 +39,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 18;
+const EXPECTED = 20;
 
 let asserted = 0, failed = 0;
 function check(ok, line, detail) {
@@ -185,6 +187,23 @@ try {
   const afterEject = (await A.ask("etiuda:catalog-files")) || [];
   check(afterEject.some(r => r.name === "lamps.ec") && afterEject.some(r => r.name === "shop.ec"),
     "f5 once ejected, the copy is still in the Library's listing", afterEject.map(r => r.name));
+
+  /* ---- the take is of what was offered ---- */
+  const MOVED = path.join(ELSEWHERE, "moved.ec"), movedA = catalog("moved", 1, "First"), movedB = catalog("moved", 2, "Second");
+  fs.writeFileSync(MOVED, movedA);
+  A.test.offerFile(MOVED);
+  fs.writeFileSync(MOVED, movedB);
+  take(movedA);
+  check(listing(FOLDER).indexOf("moved.ec") < 0,
+    "f9 a file rewritten between the offer and the take is not copied, the bytes on disk being another catalog than the one taken", { folder: listing(FOLDER) });
+
+  const LEFT = path.join(ELSEWHERE, "left.ec"), leftText = catalog("left", 1, "Left");
+  fs.writeFileSync(LEFT, leftText);
+  A.test.offerFile(LEFT);
+  A.send("etiuda:catalog-declined", A.test.signedSha(leftText));
+  take(leftText);
+  check(listing(FOLDER).indexOf("left.ec") < 0,
+    "f10 an offer declined is forgotten, so the same catalog taken afterwards copies nothing", { folder: listing(FOLDER) });
 
   dialogSaw.length = 0;
   await A.ask("etiuda:choose-catalog-save", "Export", "shop.ec", "Etiuda catalog");

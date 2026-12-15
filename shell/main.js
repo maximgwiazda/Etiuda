@@ -326,8 +326,9 @@ function catalogFileNamed(base) {
 /* A CATALOG OPENED FROM ANYWHERE ELSE IS COPIED INTO THE PERSON'S OWN FOLDER, so it stays in the Library after an eject.
    Never over a file: the same bytes already there are that copy, and another file of the name takes the next number.
    A chosen folder is written only while it is the one being read, since only that one has been asked whether it answers.
-   Answers the copy, or "" where none was made or needed, a file that is not a catalog included. */
-function keepCatalogCopy(file) {
+   Answers the copy, or "" where none was made or needed, a file that is not a catalog included. Given `pin`, the file must
+   still hold that catalog (an envelope opened), so a file changed between the offer and the take is not copied. */
+function keepCatalogCopy(file, pin) {
   if (!file || isBuiltIn(file) || !/\.ec$/i.test(file)) return "";
   const dir = rawCatalogFolder();
   if ((dir !== catalogFolder() && dir !== defaultCatalogFolder()) || !folderAnswers(dir)) return "";
@@ -340,6 +341,7 @@ function keepCatalogCopy(file) {
     bytes = fs.readFileSync(file);
     const data = catalogPayload(bytes.toString("utf8")).data;
     if (!isV2(data) && !(data && data.kind === SEALED_KIND)) return "";
+    if (pin && signedSha(data.kind === SEALED_KIND ? catalogRead(bytes.toString("utf8")).data : data) !== pin) return "";
     if (dir === defaultCatalogFolder()) fs.mkdirSync(dir, { recursive: true });
   } catch { return ""; }
   for (const f of ecFilesIn(dir)) {
@@ -358,22 +360,27 @@ function keepCatalogCopy(file) {
   return "";
 }
 /* The file a load names: the copy where it sits in the folder the Library lists, else the file opened. */
-function keptOrOpened(file) {
-  const kept = keepCatalogCopy(file);
+function keptOrOpened(file, pin) {
+  const kept = keepCatalogCopy(file, pin);
   return kept && path.dirname(kept) === catalogFolder() ? kept : file;
 }
 /* THE COPY IS MADE WHEN THE PAGE TAKES THE CATALOG (etiuda:catalog-taken), by its pin: an offer declined copies nothing, so a
    higher edition opened and left never becomes the folder's newest. */
-const keepOnTake = new Map();
+const keepOnTake = new Map(), KEEP_ON_TAKE_MAX = 16;
 function keepWhenTaken(file, json) {
   const doc = catalogDocIn(json || "");
-  if (file && doc && doc.kind === "etiuda-catalog") keepOnTake.set(signedSha(doc), file);
+  if (!file || !doc || doc.kind !== "etiuda-catalog") return;
+  const pin = signedSha(doc);
+  keepOnTake.delete(pin);
+  keepOnTake.set(pin, file);
+  // Offers never answered are dropped oldest first; a declined one goes at once (etiuda:catalog-declined).
+  while (keepOnTake.size > KEEP_ON_TAKE_MAX) keepOnTake.delete(keepOnTake.keys().next().value);
 }
 function keepTaken(pin) {
   const file = keepOnTake.get(pin);
   if (!file) return;
   keepOnTake.delete(pin);
-  const kept = keptOrOpened(file);
+  const kept = keptOrOpened(file, pin);
   if (kept === file) return;
   if (openedWith === file) openedWith = kept;
   if (catalogFrom === file) catalogFrom = kept;
@@ -1554,7 +1561,9 @@ ipcMain.on("etiuda:catalog-taken", (e, pin, text) => {
 /* The agent declined the offer of the catalog pinned `pin`: where that is the file this launch was opened with, it is let go,
    so the folder's own catalog is read again and the team's editions reach the page unasked. */
 ipcMain.on("etiuda:catalog-declined", (e, pin) => {
-  if (!fromEngine(e) || !openedWith || catalogFrom !== openedWith) return;
+  if (!fromEngine(e)) return;
+  keepOnTake.delete(String(pin || ""));
+  if (!openedWith || catalogFrom !== openedWith) return;
   let mine = "";
   try { const doc = catalogDocIn(catalogJson || ""); mine = doc ? signedSha(doc) : ""; } catch { mine = ""; }
   if (mine && String(pin || "") === mine) releaseOpened();

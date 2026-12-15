@@ -1837,7 +1837,9 @@ const placeEc = (dir, from, as, minutesOld) => {
                tags: Array.from(r.querySelectorAll(".ec-tag")).map(t => t.textContent),
                /* The loaded row says so in words since board 1019 (7): a green In use beside its name. */
                tick: (r.querySelector(".ec-inuse") || {}).textContent || "",
-               act: Array.from(r.querySelectorAll("button.btn")).map(b => b.getAttribute("aria-label") || b.textContent).join("|"),
+               /* Delete, on every file of the person's own folder, is read apart: `act` is the load acts. */
+               act: Array.from(r.querySelectorAll("button.btn")).filter(b => !b.hasAttribute("data-ec-delete")).map(b => b.getAttribute("aria-label") || b.textContent).join("|"),
+               del: !!r.querySelector("button[data-ec-delete]"),
                box: (() => { const b = r.querySelector("button").getBoundingClientRect();
                              return [Math.round(b.width), Math.round(b.height)]; })(),
              })),
@@ -1856,7 +1858,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(lib.step === "open" && lib.rows.length === 2
         && lib.rows.filter(r => r.name === "one-edition.ec").length === 1
         && lib.rows.filter(r => r.name === "another.ec").length === 1
-        && lib.rows.every(r => r.act === "Load" && r.box[0] > 0 && r.box[1] > 0 && !r.loaded)
+        && lib.rows.every(r => r.act === "Load" && r.del && r.box[0] > 0 && r.box[1] > 0 && !r.loaded)
         && edLine !== "" && noLine !== "" && emptyLine === ""
         && stamped === edLine && DATE_RE.test(neitherTime)
         && stampLeads(edRow.meta, edLine) && stampLeads(noEdRow.meta, noLine)
@@ -1866,7 +1868,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + ", the page's line for the fixture being " + JSON.stringify(edLine)
     + ") and the file's write time only where it has neither (" + JSON.stringify(noEdRow.meta)
     + "; a file with neither reads " + JSON.stringify(neitherTime)
-    + "), its size and a Load button, and the folder's own two controls beside them: "
+    + "), its size, a Load button and a Delete, and the folder's own two controls beside them: "
     + JSON.stringify(lib));
   check(fiveCounts(edRow.meta) && fiveCounts(noEdRow.meta)
         && metaParts(edRow.meta)[0] === edLine
@@ -2079,7 +2081,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* EXPORT IS NOT ON THAT ROW, and this desk is why: the catalog was loaded a moment ago and
      nothing has been edited on top of it, so the file it came out of already holds every word an
      export would write. The mark, not a word, is what says which row is loaded. */
-  check(lib2.step === "open" && loadedRow.loaded && loadedRow.act === "Eject"
+  check(lib2.step === "open" && loadedRow.loaded && loadedRow.act === "Eject" && loadedRow.del
         && loadedRow.tick === "In use" && loadedRow.tags.length === 0
         && !otherRow.loaded && otherRow.act === "Load" && otherRow.tags.indexOf("Newer") > -1,
     "2q4 the loaded file is the marked row, and the only one carrying the acts that belong to a"
