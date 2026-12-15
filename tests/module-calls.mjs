@@ -6948,7 +6948,7 @@ const CARD_B = {
       const zzzPl = SET.settingsPageHtml("general", "zzz");
       ST.lsDel("eUiLang");
       const ok = blur.indexOf('data-seg="glass"') >= 0 && blur.indexOf("Blur effects") >= 0 && blur.indexOf('data-seg="theme"') < 0
-        && zzz.indexOf("No setting matches this search.") >= 0 && zzz.indexOf("set-row") < 0 && zzz.indexOf("zzz") < 0
+        && zzz.indexOf("No setting matches this search.") >= 0 && zzz.indexOf("set-row") < 0 && zzz.indexOf('<h2 class="sx-found" data-i18n-skip>zzz</h2>') >= 0
         && zzzPl.indexOf("Żadne ustawienie nie pasuje do tego wyszukiwania.") >= 0;
       return ok || [blur.slice(0, 120), zzz.slice(0, 120), zzzPl.slice(0, 120)].join(" | ");
     });
@@ -7630,7 +7630,7 @@ const CARD_B = {
     // 15. In each of the three screen tabs the bar and the Menu button are visible and the Menu opens
     check("screen-tabs.js", "D1-15 in each of the three screen tabs the bar and the Menu button are visible and the Menu opens", () => {
       const srcTmpl = fs.readFileSync(join(HERE, "..", "src", "template.html"), "utf8");
-      const screenOnHidden = (srcTmpl.match(/body\.screen-on\s+[^{]+{[\s\S]*?display:\s*none\s*!important/g) || []).join("\n");
+      const screenOnHidden = (srcTmpl.match(/body\.screen-on\s+[^{}]+\{[^}]*display:\s*none\s*!important[^}]*\}/g) || []).join("\n");
       const fillsHidden = screenOnHidden.indexOf(".fills") >= 0;
 
       const testScreen = sid => {
@@ -7669,10 +7669,11 @@ const CARD_B = {
         const countOk = countBefore === countAfter && countAfter === 3;
         const words = STAB.screenFind(sid) && STAB.screenFind(sid).query() === letter;
         const chatsKept = T.tabs.every(x => x.intentBox !== letter);
+        const inBar = box.value === letter;
         if (STAB.screenFind(sid)) STAB.screenFind(sid).set("");
         STAB.clearScreenOn();
         STAB.screens.length = 0;
-        return (stayed && countOk && words && chatsKept && box.value === letter) || JSON.stringify({ stayed, countOk, words, chatsKept });
+        return (stayed && countOk && words && chatsKept && inBar) || JSON.stringify({ stayed, countOk, words, chatsKept, inBar });
       };
       const sOk = testScreen("settings", "s");
       const lOk = testScreen("library", "l");
@@ -7770,8 +7771,8 @@ const CARD_B = {
       return kept || why;
     });
 
-    // 21. Converting a screen tab with multiple screen tabs resets search state before render and lands at strip end
-    check("search-box.js", "D1-21 converting a screen tab with multiple screen tabs resets search state before render and lands at strip end", () => {
+    // 21. Typing in a screen tab with several screen tabs open searches the one in front and leaves the chat's state alone
+    check("search-box.js", "D1-21 typing in a screen tab with several open searches the one in front, opens no chat, and leaves the chat's rail mark and marked reply alone", () => {
       start([["t-a", "Anna"], ["t-b", "Bartek"]], "t-a");
       SET.openSettings();
       MG.openManage();
@@ -7780,16 +7781,16 @@ const CARD_B = {
       AS.putEntrySel({ id: "card-1", vi: 0 });
       box.value = "refund";
       if (box.oninput) box.oninput();
-      const curTab = T.tabs.find(x => x.id === T.getActiveTabId());
-      const turned = STAB.screenOn === "" && !body.classList.contains("screen-on");
-      const screensLeft = STAB.screens.slice();
-      const tabCountOk = T.tabs.length === 3 && screensLeft.length === 1 && screensLeft[0] === "settings";
-      const isCards = curTab && curTab.intentBox === "refund";
-      const posOk = T.tabs.indexOf(curTab) === 2;
-      const resetsOk = AS.railSel === -1 && AS.entrySel === null;
+      const stayed = STAB.screenOn === "library" && body.classList.contains("screen-on");
+      const screensKept = STAB.screens.slice().sort().join() === "library,settings";
+      const tabCountOk = T.tabs.length === 2 && T.tabs.every(x => x.intentBox !== "refund");
+      const found = STAB.screenFind("library").query() === "refund" && STAB.screenFind("settings").query() === "";
+      const keptOk = AS.railSel === 2 && !!AS.entrySel && AS.entrySel.id === "card-1";
+      STAB.screenFind("library").set("");
+      AS.setRailSel(-1); AS.putEntrySel(null);
       STAB.clearScreenOn();
       STAB.screens.length = 0;
-      return (turned && tabCountOk && isCards && posOk && resetsOk) || JSON.stringify({ turned, tabCountOk, isCards, posOk, resetsOk, railSel: AS.railSel, entrySel: AS.entrySel });
+      return (stayed && screensKept && tabCountOk && found && keptOk) || JSON.stringify({ stayed, screensKept, tabCountOk, found, keptOk, railSel: AS.railSel, entrySel: AS.entrySel });
     });
 
     // 22. On a screen tab, header shortcuts and type-to-search are active

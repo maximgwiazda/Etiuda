@@ -50,7 +50,7 @@ wireScreenTabsChange(() => {
       const paxClear = $("#paxClear");
       if (paxClear) paxClear.disabled = true;
     }
-    hooks.updateIntentPlaceholder();
+    if (typeof hooks.updateIntentPlaceholder === "function") hooks.updateIntentPlaceholder();
   }
   barScreen = screenOn;
   syncScreenOff();
