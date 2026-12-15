@@ -19,6 +19,8 @@
  *   f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one
  *   s1 Show in folder and Copy the path reach the shell for a file of the folder, the path kept in the shell; a missing file is
  *      refused and nothing is shown or copied
+ *   d8 the yes names the deleted catalog's id, so the page lets go of the body it keeps of it; an envelope this desk cannot open
+ *      names none
  *   d1 the listing marks the person's own files as theirs, a sealed one and one a pinned lead signed included; not the shipped
  *      sample, nor a catalog the team file lists
  *   d2 Delete hands the file to the Recycle Bin and the listing no longer holds it; the desk's own changes stay
@@ -39,7 +41,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 20;
+const EXPECTED = 21;
 
 let asserted = 0, failed = 0;
 function check(ok, line, detail) {
@@ -275,6 +277,8 @@ try {
   const sealedGone = await C.ask("etiuda:catalog-delete", "sealed.ec");
   check(!!sealedGone && sealedGone.ok === true && !fs.existsSync(path.join(FOLDER, "sealed.ec")),
     "d7 a sealed catalog in the person's own folder goes to the Recycle Bin like any other", sealedGone);
+  check(!!d2 && d2.id === "shop" && !!sealedGone && sealedGone.id === "",
+    "d8 the yes names the deleted catalog's id for the page to let go of what it keeps, and an envelope this desk cannot open names none", { d2, sealedGone });
 
   /* A folder chosen in Settings: its desks/ inside it, as before. */
   const D = boot();

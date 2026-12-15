@@ -40478,6 +40478,7 @@ What is typed here stays in this browser.`;
     const w = binWords();
     return eDeleteCatalogFile(name, loaded).then((r) => {
       if (r && r.ok) {
+        if (r.id && keptCatalog(String(r.id))) dropKept(String(r.id));
         if (loaded) putCatalogDown();
         toast(t(w.done).split("{FILE}").join(name));
       } else toastRefusal(t(w.failed).split("{FILE}").join(name));
