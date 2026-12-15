@@ -735,7 +735,7 @@ function ejectUndoTests() {
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(",
     "function keepKeys(", "function putBack(", "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(",
     "function mergeById(", "function heldInto(", "function tabsInto(", "function bringBackCleared(",
-    "function ejectKeys(", "function ejectCatalog(", "function undoEject("];
+    "function ejectKeys(", "function ejectCatalog(", "function putCatalogDown(", "function undoEject("];
   const OWN_PACK = JSON.stringify({ overrides: { c1: { t: "mine" } }, custom: [{ id: "u1" }], favourites: ["c1"], hidden: ["c2"],
     intentFavourites: ["i1"], intentHidden: ["i2"], searchMisses: 3, editBases: { c1: "b" }, cardOrder: ["c1"] });
   const LAYER = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=")

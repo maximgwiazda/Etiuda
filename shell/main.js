@@ -333,7 +333,10 @@ function keepCatalogCopy(file) {
   if ((dir !== catalogFolder() && dir !== defaultCatalogFolder()) || !folderAnswers(dir)) return "";
   let bytes;
   try {
-    if (path.resolve(path.dirname(file)).toLowerCase() === path.resolve(dir).toLowerCase()) return "";
+    /* A file the Library already lists where it is, a desk's under desks/ or a relay team's, is never copied. */
+    const at = path.resolve(file).toLowerCase();
+    const under = d => { const r = path.resolve(d).toLowerCase(); return at.startsWith(r.endsWith(path.sep) ? r : r + path.sep); };
+    if ([dir, desksOf(dir), catalogFolder(), desksOf(catalogFolder())].some(under)) return "";
     bytes = fs.readFileSync(file);
     const data = catalogPayload(bytes.toString("utf8")).data;
     if (!isV2(data) && !(data && data.kind === SEALED_KIND)) return "";

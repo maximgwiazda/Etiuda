@@ -11,6 +11,7 @@
  *   f2 the same bytes picked again are not copied a second time
  *   f3 another file of the same name takes the next number, and the first copy is left as it was
  *   f4 a catalog double-clicked elsewhere is copied too, and offered as the copy
+ *   f7 a desk's file under desks/, beside the default's catalogs/, opened by a double click, is read where it is and not copied
  *   f5 once ejected, the copy is still in the Library's listing
  *   f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one
  *   s1 Show in folder and Copy the path reach the shell for a file of the folder, the path kept in the shell; a missing file is
@@ -35,7 +36,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 16;
+const EXPECTED = 17;
 
 let asserted = 0, failed = 0;
 function check(ok, line, detail) {
@@ -159,6 +160,15 @@ try {
   const offered = A.sent.filter(m => m[0] === "etiuda:catalog-file").pop() || [];
   check(listing(FOLDER).indexOf("lamps.ec") > -1 && offered[2] === "lamps.ec" && path.resolve(String(offered[3] || "")) === path.resolve(FOLDER),
     "f4 a catalog double-clicked elsewhere is copied in too, and offered as the copy in the folder", { folder: listing(FOLDER), offered: offered.slice(2, 4) });
+
+  const DESK_FILE = path.join(ROOT_DIR, "desks", "k-0123456789abcdef", "colleague.ec");
+  fs.mkdirSync(path.dirname(DESK_FILE), { recursive: true });
+  fs.writeFileSync(DESK_FILE, catalog("colleague", 1, "Colleague"));
+  const before7 = listing(FOLDER).join();
+  A.test.offerFile(DESK_FILE);
+  const offered7 = A.sent.filter(m => m[0] === "etiuda:catalog-file").pop() || [];
+  check(listing(FOLDER).join() === before7 && path.resolve(String(offered7[3] || "")) === path.resolve(path.dirname(DESK_FILE)),
+    "f7 a desk's file under desks/, opened by a double click, is read where it is and not copied into catalogs/", { folder: listing(FOLDER), offered: offered7.slice(2, 4) });
 
   /* The page takes it, as a load does, then ejects it. */
   const lampsPin = A.test.signedSha(lampsText);

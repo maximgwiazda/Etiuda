@@ -1510,7 +1510,7 @@ try {
     /* ejectCatalog tells a resting editor the catalog is another one (Editors stage 2, edCatalogTaken(false)); a stand-in here. */
     const runEject = new Function("eCatalogEject", "ejectKeys", "keepKeys", "lsDel", "ssDel", "TAB_KEY", "hooks", "offerUndo", "undoEject",
       "edCatalogTaken", "originOf",
-      declOf(pageSrc, "function ejectCatalog(") + "\nreturn ejectCatalog;")(
+      declOf(pageSrc, "function ejectCatalog(") + "\n" + declOf(pageSrc, "function putCatalogDown(") + "\nreturn ejectCatalog;")(
       tell, () => ["eCatalog"], () => ({ keys: {}, tabs: null }),
       (k) => { delete ls[k]; }, () => {}, "tabs",
       { flushPillState() {}, restartDesk() { restarts++; } }, () => {}, () => {}, () => {}, () => () => null);
@@ -2826,6 +2826,7 @@ try {
         return [];
       },
       querySelector() { return null; },
+      addEventListener() {},   /* the list's row keys and right-click acts, wired once on the box */
     };
     Object.defineProperty(box, "innerHTML", {
       get() { return html; },
