@@ -1647,10 +1647,11 @@ const placeEc = (dir, from, as, minutesOld) => {
   pristine();
   /* THE INK IS WHAT THE EYE SEES, board 498 (f): how much of the ground is covered and by how
      much, not the darkest pixel. The field's look at 150% is the one to hold at every
-     display scale, so the target is that render's ink as it stood (1.30 light, 0.54 dark): each
+     display scale, so the target is that render's ink as the designer's values draw it at 150%,
+     the look approved on the person's own laptop (0.806 light, 0.477 dark): each
      scale within 15 per cent of it, where a dot that paints whole pixels read 2.25 times it at
      100% and 0.36 at 125%, and 150% itself within 3 per cent, the spread between two renderers. */
-  const INK_150 = { light: 1.30, dark: 0.54 };
+  const INK_150 = { light: 0.806, dark: 0.477 };
   const INK_LIGHT = 0.75 * INK_150.light, INK_DARK = 0.75 * INK_150.dark;
   check(flat && darkField.colours > 1 && darkField.ink >= INK_DARK
         && darkFlat.colours === 1 && darkFlat.ink === 0
