@@ -1903,29 +1903,37 @@ Module.prototype._compile = function (content, filename) {
 /* 33. THE RELEASE HANDS EVERY GATE A SCRATCH HOME (2026-09-25). tools/release.mjs builds one and
    sets it in its own environment before the first gate, so every npm child inherits it; that was
    driven in a lab whose npm scripts were stubs recording what they were handed (10 of 10 calls in
-   the home, and 0 of 10 on the script it replaced). What can quietly undo it is one line, so this
-   holds that line: HOME_ENV, which names USERPROFILE, is assigned into process.env at the top level
-   before the first gate. Read as text with block comments blanked and anchored at the line start,
-   so neither a quotation nor a commented-out copy counts. 33b is the same reader over the same
-   file with the assignment taken out, and with it moved below the first gate. */
+   the home, and 0 of 10 on the script it replaced). The home is made inside the plan's
+   scratch-home block, which the plan opens on Windows alone (tests/release-linux.mjs holds that).
+   What can quietly undo it is one line, so this holds that line: HOME_ENV, which names
+   USERPROFILE, is declared in that block and assigned into process.env at the block's own level,
+   not inside a branch of it, and the block closes before the first gate. Read as text with block
+   comments blanked and anchored at the line start, so neither a quotation nor a commented-out copy
+   counts. 33b is the same reader over the same file with the assignment taken out, moved below
+   the first gate, and moved into the block's Windows branch. */
 {
   const homeFirst = text => {
     const lines = text.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, " ")).split(/\r?\n/);
-    const at = re => lines.findIndex(l => re.test(l));
-    const decl = at(/^const HOME_ENV = \{ USERPROFILE: HOME, /);
-    const assign = at(/^Object\.assign\(process\.env, HOME_ENV\);\s*$/);
+    const at = (re, from) => { for (let i = from || 0; i < lines.length; i++) if (re.test(lines[i])) return i; return -1; };
+    const open = at(/^if \(on\('scratch-home'\)\) \{\s*$/);
+    if (open < 0) return false;
+    const close = at(/^\}/, open + 1);
+    const decl = at(/^ {2}const HOME_ENV = \{ USERPROFILE: HOME, /, open + 1);
+    const assign = at(/^ {2}Object\.assign\(process\.env, HOME_ENV\);\s*$/, open + 1);
     const first = at(/^gate\(/);
-    return decl > -1 && assign > decl && first > assign;
+    return close > open && decl > open && assign > decl && close > assign && first > close;
   };
   const rel = fs.readFileSync(path.join(E.ROOT, "tools", "release.mjs"), "utf8");
   ok(homeFirst(rel), "33a tools/release.mjs sets its scratch home, USERPROFILE included, in its own"
-     + " environment before its first gate, so every gate inherits it");
-  const line = "Object.assign(process.env, HOME_ENV);";
+     + " environment inside its scratch-home block and before its first gate, so every gate inherits it");
+  const line = "  Object.assign(process.env, HOME_ENV);";
   const gone = rel.split(line).join("");
-  const after = rel.split(line).join("").replace(/(\ngate\([^\n]*\n)/, "$1" + line + "\n");
-  ok(rel.split(line).length === 2 && !homeFirst(gone) && !homeFirst(after),
+  const after = gone.replace(/(\ngate\([^\n]*\n)/, "$1" + line.trim() + "\n");
+  const nested = gone.replace(/(\n {2}if \(process\.platform === 'win32'\) \{\n)/, "$1  " + line + "\n");
+  ok(rel.split(line).length === 2 && !homeFirst(gone) && !homeFirst(after) && nested !== gone && !homeFirst(nested),
      "33b control: the same reader refuses the file with that line taken out (" + !homeFirst(gone)
-     + ") and with it moved below the first gate (" + !homeFirst(after) + ")");
+     + "), moved below the first gate (" + !homeFirst(after) + ") and moved into the Windows branch ("
+     + (nested !== gone && !homeFirst(nested)) + ")");
 }
 
 /* 34. A PUBLIC COPY IS NOT A HELD-BACK CATALOG (board 767, 2026-09-25). tools/pre-commit used to
