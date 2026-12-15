@@ -4228,11 +4228,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
   .ai-name small{display:block;margin:2px 0 0}
 }
-/* The one page: categories flow row by row from left to right across however many columns the
-   width allows. A line that would overflow a narrow page stacks its control under the label. */
+/* The one page, here and the Library's All sections: the columns the width allows, each section placed by flowColumns
+   (dom.js). A line that would overflow a narrow page stacks its control under the label. */
 .sx:not(.lm) .sx-page{container-type:inline-size;container-name:sxpage}
-.sx:not(.lm) .sx-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));
-  gap:26px 28px;align-items:start;width:100%}
+.sx:not(.lm) .sx-all,.sx.lm-lib.is-all #libPage>.sx-card:has(>details.manage-sec){display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:26px 28px;align-items:start;width:100%}
 .sx:not(.lm) .sx-block{margin:0;min-width:0}
 .sx:not(.lm) .sx-block>h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink);margin:0 0 10px}
 .sx:not(.lm) .sx-block>h3 button{display:inline;font:inherit;color:inherit;background:var(--bg);box-shadow:0 0 0 3px var(--bg);
@@ -4329,11 +4329,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib details.manage-sec{margin:0;padding:0;border:0}
 .sx.lm-lib details.manage-sec>summary{display:none}
 .sx.lm-lib.is-find details.manage-sec>summary{display:flex}
-.sx.lm-lib.is-all details.manage-sec{margin:0 0 26px}
-.sx.lm-lib.is-all details.manage-sec:last-child{margin-bottom:0}
+/* A search draws the sections on the card's panel, so a patch All sections laid under words on the dots would lie under the panel. */
+.sx.lm-lib.is-find #libPage>.sx-card :is(.e-dot-hug,.e-dot-ic){z-index:auto!important;background:none;box-shadow:none}
+/* Each section is the box its own width rules read, so a list in a column lays out for the column. */
+.sx.lm-lib.is-all details.manage-sec{margin:0;min-width:0;container-type:inline-size}
+.sx.lm-lib.is-all details.manage-sec[data-mg="catmac"]{container-name:lwtree}
 .sx.lm-lib.is-all details.manage-sec>summary{display:flex;padding:0;margin:0 0 10px;width:fit-content}
 .sx.lm-lib.is-all details.manage-sec>summary .acc-tw{display:none}
-.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none}
+.sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary h3{color:var(--ink)}
 .sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary:hover h3{color:var(--accent)}
 .sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
 .sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}

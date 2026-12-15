@@ -127,6 +127,46 @@ function focusRingOn(el){
   if(!focusRingWired) return !!el.matches(":focus-visible");
   return focusRingEl===el && el.isConnected!==false;
 }
+/* ALL SETTINGS AND ALL SECTIONS: as many columns as the grid's CSS allows, each section in turn to the column standing
+   shortest (the leftmost on a tie), so they read left to right with no hole under a short one. Each stands in the grid's
+   first row, lowered by its margin, so the order in the document stays the order read; one column keeps the grid's rows. */
+const flowWatch=new WeakMap();
+function flowColumns(grid){
+  if(!grid || !grid.children || typeof getComputedStyle!=="function") return;
+  const kids=[...grid.children], cs=getComputedStyle(grid);
+  const n=cs.display==="grid" ? String(cs.gridTemplateColumns||"").split(" ").filter(Boolean).length : 0;
+  const put=(k,row,col,top)=>{
+    if(k.style.gridRow!==row) k.style.gridRow=row;
+    if(k.style.gridColumn!==col) k.style.gridColumn=col;
+    if(k.style.marginTop!==top) k.style.marginTop=top;
+  };
+  if(n<2) kids.forEach(k=>put(k,"","",""));
+  else {
+    const shown=kids.filter(k=>!k.hidden && k.getClientRects().length), hs=shown.map(k=>k.offsetHeight);
+    const gap=parseFloat(cs.rowGap)||0, tops=new Array(n).fill(0);
+    shown.forEach((k,i)=>{
+      let c=0;
+      for(let j=1;j<n;j++) if(tops[j]<tops[c]) c=j;
+      put(k,"1",String(c+1),tops[c]?tops[c]+"px":"");
+      tops[c]+=hs[i]+gap;
+    });
+  }
+  /* A section's height and the page's width move the columns: a fold opened, a row added, the window resized. */
+  if(flowWatch.has(grid) || typeof ResizeObserver!=="function") return;
+  let queued=false;
+  const ro=new ResizeObserver(()=>{
+    if(queued) return;
+    queued=true;
+    requestAnimationFrame(()=>{
+      queued=false;
+      if(grid.isConnected) flowColumns(grid);
+      else { ro.disconnect(); flowWatch.delete(grid); }
+    });
+  });
+  ro.observe(grid);
+  kids.forEach(k=>ro.observe(k));
+  flowWatch.set(grid, ro);
+}
 function grabDom(){
   list=$("#list"); pax=$("#pax"); intentEl=$("#intent");
   roleSel=$("#roleSel");
@@ -157,5 +197,6 @@ export {
   originAmong,
   wireFocusRing,
   focusRingOn,
+  flowColumns,
   grabDom
 };

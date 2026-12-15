@@ -30,7 +30,7 @@ import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intent
 import { applyCatsToGlobal, removeCategory } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { syncRoleDrum } from "./role-drum.js";
-import { $, focusKey, focusRingOn, focusSame, originOf } from "./dom.js";
+import { $, flowColumns, focusKey, focusRingOn, focusSame, originOf } from "./dom.js";
 import { macroBlockCount, recountMacros, totalMacroCount } from "./card-counts.js";
 import { rebuildCards } from "./rebuild.js";
 import { render } from "./render.js";
@@ -1033,23 +1033,21 @@ function libraryRelayLead(){
   if(relay.length===1 && !normCatalogFolder(relay[0].folder)) return relay[0]
   return null
 }
-/* The page starts on All sections (or whichever section a person opened), so a redraw stays put; on Catalog & data while no catalog is in use. */
+/* The page starts on All sections (or whichever section a person opened), so a redraw stays put. */
 let libOn="all";
 let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
 const libFind=()=>t("Search the library");
-/* With no catalog in use, every section but Catalog & data stays greyed and inaccessible like Teams in Settings, and
-   Catalog & data comes first, so the page opens on it. */
+/* With no catalog in use, every section but All sections and Catalog & data stays greyed and inaccessible like Teams in
+   Settings, in its own place in the order. */
 const libHasCatalog=()=>catalogLoaded() || !!storedCatalog();
 function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();
-  const all={key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the Library, on one page."), off:noCat};
-  const data={key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")};
   return [
-  noCat ? data : all,
-  noCat ? all : data,
+  {key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the Library, on one page.")},
+  {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")},
   {key:"catmac", icon:"categories", name:t("Categories & replies"), lede:t("Each category with its replies, its place in the order, and whether it supports every scenario."), off:noCat},
   {key:"intents", icon:"intents", name:t("Scenarios"), lede:t("Favourites first, hidden scenarios at the foot.")+" "+t("Beside each, the replies linked to it."), off:noCat},
   {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off:noCat}
@@ -1059,7 +1057,7 @@ function libFold(s){
   return foldAccents(s).trim();
 }
 function rememberedLib(){
-  if(!libHasCatalog()) return "data";
+  if(!libHasCatalog() && libOn!=="data") return "all";
   /* The page left on is the page again, whatever folds were shut on it: a shut fold, or All sections kept among the open
      marks, never sends a person to another page. */
   return libOn; /* plant:library-page-kept */
@@ -1195,6 +1193,7 @@ function applyLibView(page){
     lede.textContent=!sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede;
   }
   hugDottedGround(page.querySelector("#libPage") || page);
+  flowColumns(page.querySelector("#libPage>.sx-card"));
 }
 /* The fades are measured where the page is drawn: the nav and the section shown, or every section a search shows. */
 function markLibCut(page){

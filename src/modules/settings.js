@@ -28,7 +28,7 @@ import { openUpdatePage, updateAbout } from "./update-offer.js";
 import { accOpen } from "./dialog.js";
 import { E_VERSION } from "./env.js";
 import { sxIcon } from "./sx-icons.js";
-import { focusKey, focusSame, originOf } from "./dom.js";
+import { flowColumns, focusKey, focusSame, originOf } from "./dom.js";
 import { orgModel, orgRanks, orgSaid, rewordSent, syncOrgMark } from "./org-model.js";
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinInviteJoinHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
@@ -1206,6 +1206,7 @@ function paintSettings(){
   translateTree(box);
   syncAgentNameBubble(box); /* plant:agent-note-show */
   if (whyWas) syncWhyOpen(box.querySelector('[data-sync-act="why"]'));
+  flowColumns(box.querySelector(".sx-all"));
 }
 function syncDeskLook(){
   const host=settingsHost(), cols=host && host.querySelector(".sx-mini .cols");
