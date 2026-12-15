@@ -337,7 +337,7 @@ const UNDOS = [
     return { name: "settings-reset", bub: "#eUndo", ctl: "#setReset" };
   }],
   ["Settings reset, from All settings with the page scrolled to it", () => {
-    openSettings();
+    openSettings("all");
     const b = document.getElementById("setReset"); b.scrollIntoView({ block: "center" });
     b.click();
     return { name: "settings-reset-all", bub: "#eUndo", ctl: "#setReset" };

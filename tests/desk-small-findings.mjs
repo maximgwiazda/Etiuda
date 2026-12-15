@@ -843,7 +843,7 @@ try {
       await page.evaluate(() => { openManage(); });
       await sleep(600);
       const lib = await read(page, "#libPage>.sx-card>details.manage-sec", "#libPage>.sx-card");
-      await page.evaluate(() => { openSettings(); });
+      await page.evaluate(() => { openSettings("all"); });
       await sleep(400);
       const set = await read(page, "#setBody .sx-block", "#setBody .sx-all");
       await ctx.close();

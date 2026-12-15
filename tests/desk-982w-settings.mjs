@@ -18,7 +18,7 @@
  *   s9 from 1100 to 2560 px no row's words run under its control, on the one page and three sections opened alone
  *   s10 sections on the one page read left to right with no hole under one, at every column count (1, 2, 3 and 4 columns)
  *   s7 a search in the header's bar on the one page leaves only the matching rows, each under its heading
- *   s8 openSettings("general") opens General alone, and the agent's name is in Account, not General; openSettings() opens the one page
+ *   s8 openSettings("general") opens General alone, and the agent's name is in Account, not General; openSettings("all") opens the one page
  *   s11 in Polish, 546 to 2560 px: a row's words keep 260 px beside their control or the control stands under them at
  *       the row's width, its options one line in equal shares; nothing scrolls sideways
  *   s12 Account's sign-in card at 560 px in Polish, wherever the providers' buttons stand (not signed in, the preview's press,
@@ -153,7 +153,7 @@ try {
   });
 
   const page = await boot({ width: 2000, height: 900 });
-  await page.evaluate(() => openSettings());
+  await page.evaluate(() => openSettings("all"));
   await sleep(200);
 
   /* s1. The one page, Appearance alone and General alone, at each window width. */
@@ -163,7 +163,7 @@ try {
     await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
     await sleep(120);
     for (const mode of ["all", "appearance", "general"]) {
-      await page.evaluate(m => { if (m === "all") openSettings(); else openSettings(m); }, mode);
+      await page.evaluate(m => { if (m === "all") openSettings("all"); else openSettings(m); }, mode);
       await sleep(80);
       const fit = await page.evaluate(() => {
         const box = document.getElementById("setBody");
@@ -196,7 +196,7 @@ try {
   for (const w of [2000, 1280, 900]) {
     await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
     await sleep(120);
-    await page.evaluate(() => openSettings());
+    await page.evaluate(() => openSettings("all"));
     await sleep(80);
     const st = await readPage(page);
     const edges = edgesOf(st.blocks);
@@ -215,7 +215,7 @@ try {
   /* s3. Row width against its column, on the one page at 2000. */
   await page.setViewport({ width: 2000, height: 900, deviceScaleFactor: 1 });
   await sleep(100);
-  await page.evaluate(() => openSettings());
+  await page.evaluate(() => openSettings("all"));
   const s3res = await page.evaluate(() => {
     const box = document.getElementById("setBody");
     const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Reset defaults", "About"];
@@ -375,7 +375,7 @@ try {
 
   /* s6. Heading, crumb, All settings, Escape. */
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
-  await page.evaluate(() => openSettings());
+  await page.evaluate(() => openSettings("all"));
   await sleep(80);
   const s6open = await page.evaluate(() => {
     const box = document.getElementById("setBody");
@@ -433,7 +433,7 @@ try {
   for (const sec of ["", "appearance", "layout", "general"]) {
     for (const w of [1100, 1280, 1440, 1700, 2000, 2560]) {
       await page.setViewport({ width: w, height: 1000, deviceScaleFactor: 1 });
-      await page.evaluate(x => (x ? openSettings(x) : openSettings()), sec);
+      await page.evaluate(x => (x ? openSettings(x) : openSettings("all")), sec);
       await sleep(80);
       const bad = await page.evaluate(() => {
         const out = [];
@@ -452,7 +452,7 @@ try {
   const s10 = [];
   for (const w of [900, 1280, 2000, 2560]) {
     await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
-    await page.evaluate(() => openSettings());
+    await page.evaluate(() => openSettings("all"));
     await sleep(80);
     const got = await page.evaluate(() => {
       const grid = document.querySelector("#setBody .sx-all");
@@ -476,7 +476,7 @@ try {
     "s10 sections on the one page read left to right with no hole under one: Account, General, Appearance across the top at 3 columns, each later one in the column standing shortest, one gap under the section above, at 1, 2, 3 and 4 columns", s10);
 
   /* s7. Search on the one page. */
-  await page.evaluate(() => openSettings());
+  await page.evaluate(() => openSettings("all"));
   await sleep(40);
   const s7before = await readPage(page);
   await page.click("#intent");
@@ -501,7 +501,7 @@ try {
   check(s7ok, "s7 typing in the header's bar on the one page leaves only the matching rows, each under its section heading",
     { before: { h2: s7before.h2, chosen: s7before.chosen, n: s7before.blocks.length }, after: s7res });
 
-  /* s8. openSettings with a section, and with none. */
+  /* s8. openSettings with a section, and with All named; a road naming none keeps an open tab as it was (desk-search-bar sb29). */
   const s8res = await page.evaluate(() => {
     openSettings("general");
     const aloneBox = document.getElementById("setBody");
@@ -510,7 +510,7 @@ try {
     const nameInGeneral = !!aloneBox.querySelector("#setAgentName");
     openSettings("account");
     const name = !nameInGeneral && !!document.getElementById("setBody").querySelector("#setAgentName");
-    openSettings();
+    openSettings("all");
     const allBox = document.getElementById("setBody");
     const allH2 = (allBox.querySelector("h2") || {}).textContent.trim();
     const lede = (allBox.querySelector("p") || {}).textContent.trim();
@@ -524,7 +524,7 @@ try {
     && s8res.allH2 === "Settings" && s8res.lede === "Every setting Etiuda Desk has, on one page."
     && s8res.heads.indexOf("General") >= 0 && s8res.heads.indexOf("Appearance") >= 0
     && s8res.chosen.length === 1 && s8res.chosen[0] === "All settings";
-  check(s8ok, "s8 openSettings(\"general\") opens General alone, the agent's name is in Account and not General, and openSettings() opens the one page", s8res);
+  check(s8ok, "s8 openSettings(\"general\") opens General alone, the agent's name is in Account and not General, and openSettings(\"all\") opens the one page", s8res);
 
   /* s11 (the designer, dark Polish): "where a row's words would get under 200 px beside its control, the
      control goes under the words at the row's full width, its options equal shares on one line", at 260 px (the designer:
@@ -537,7 +537,7 @@ try {
   for (const w of [546, 900, 1100, 1280, 1440, 2000, 2560]) {
     await pl.setViewport({ width: w, height: 1000, deviceScaleFactor: 1 });
     for (const sec of ["", "general", "appearance", "layout", "notifications", "teams", "reset", "about", "ai"]) {
-      await pl.evaluate(x => (x ? openSettings(x) : openSettings()), sec);
+      await pl.evaluate(x => (x ? openSettings(x) : openSettings("all")), sec);
       await sleep(60);
       const bad = await pl.evaluate(() => {
         const out = [];
@@ -576,7 +576,7 @@ try {
   /* her instance of it: on the one page at 1280 Theme, Blur effects and Animations stand under their words, and the
      interface language, short words beside a short list, stays beside them */
   await pl.setViewport({ width: 1280, height: 1000, deviceScaleFactor: 1 });
-  await pl.evaluate(() => openSettings());
+  await pl.evaluate(() => openSettings("all"));
   await sleep(60);
   const at1280 = await pl.evaluate(() => Object.fromEntries(["theme", "glass", "motion", "uilang"].map(k => {
     const row = document.querySelector('#setBody .set-row[data-row="' + k + '"]');
