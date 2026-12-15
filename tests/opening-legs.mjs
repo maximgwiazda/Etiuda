@@ -13,6 +13,9 @@
  *   957o8 reduced motion: a ready that never comes gives way by the failsafe
  *   1110o9 a folder that holds nothing does not say a catalog is offered; a listing that holds one does, in English and in Polish
  *   1001o10 the corner mark, the opening gone, is drawn at its size: its canvas's ink spans most of the tile, at ratio 1 and 1.5
+ *   1071o11 the landing is seamless, light and dark: from the landing every screencast frame of the corner shows the mark
+ *           as it will stand (strength, place, size, colour), with no step between frames, and its phase turns on unbroken
+ *   1071o12 the same when a key or a click cuts the opening short, in the flight and just after the landing
  *
  * Exit code is the number of failed checks.
  */
@@ -70,6 +73,139 @@ async function waitLaunchGone(page) {
     await sleep(100);
   }
   return false;
+}
+
+/* THE SEAM AT THE CORNER, read from the compositor's own frames (the screencast). The corner's box is the tile and 4 px
+   round it; each frame's ground there is the median of the box's rim, and the mark is what differs from it: its strength
+   the summed colour distance, its place the distance-weighted centre, its size the weighted spread, its colour the mean
+   of its strongest pixels. The reference is the corner after the opening has gone. */
+const SEAM_W0 = 2 * Math.PI * 0.007;
+const SEAM_BY_MS = 100;    // the corner must stand as it will within this long of the landing or the give-way
+async function seamRun(browser, decoder, theme, press, when) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1024, height: 700 });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
+  await page.evaluateOnNewDocument(() => {
+    window.__seam = { log: [], press: 0 };
+    const tick = ts => {
+      setTimeout(() => {
+        const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
+        if (s) window.__seam.log.push({ t: performance.timeOrigin + ts, cx: s.cx, cy: s.cy, size: s.size, ended: s.ended,
+          phase: typeof window.fifthPhase === "function" ? window.fifthPhase() : null });
+      }, 0);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    const mark = () => { if (!window.__seam.press) window.__seam.press = Date.now(); };
+    addEventListener("keydown", mark, true);
+    addEventListener("pointerdown", mark, true);
+  });
+  await seatPage(page);
+  const cdp = await page.createCDPSession();
+  const frames = [];
+  cdp.on("Page.screencastFrame", async f => {
+    frames.push({ t: f.metadata.timestamp * 1000, data: f.data });
+    try { await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); } catch (x) {}
+  });
+  await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+  await page.goto("file://" + ENGINE_HTML);
+  const readLog = () => page.evaluate(() => window.__seam.log.slice());
+  const landedIn = (log, c) => log.find(e => Math.abs(e.cx - c.cx) < 0.01 && Math.abs(e.cy - c.cy) < 0.01 && Math.abs(e.size - c.size) < 0.01);
+  const corner = () => page.evaluate(() => {
+    const svg = document.querySelector(".brand-tile svg"), r = svg.getBoundingClientRect();
+    const vb = (svg.getAttribute("viewBox") || "0 0 256 256").trim().split(/[\s,]+/).map(Number);
+    const p = svg.querySelector("path"), tr = (p && p.parentElement && p.parentElement.getAttribute("transform")) || "";
+    const sc = +((/scale\(\s*([-\d.]+)/.exec(tr) || [])[1] || 1), tm = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)/.exec(tr) || [0, 0, 0];
+    const u = r.width / vb[2];
+    return { cx: r.left + (128 * sc + +tm[1] - vb[0]) * u, cy: r.top + (128 * sc + +tm[2] - vb[1]) * (r.height / vb[3]),
+      size: u * sc / (150 / 212) * 256 };
+  });
+  const why = [];
+  if (press) {
+    const t0 = Date.now();
+    let go = false;
+    while (!go && Date.now() - t0 < 8000) {
+      const log = await readLog();
+      if (when === "flight") go = log.length > 0 && log[log.length - 1].t - log[0].t >= 1500;
+      else go = !!landedIn(log, await corner());
+      if (!go) await sleep(5);
+    }
+    if (!go) why.push("the moment to press never came");
+    if (press === "key") await page.keyboard.press("Escape");
+    else await page.mouse.click(980, 660);
+  }
+  await waitLaunchGone(page);
+  await sleep(900);
+  await cdp.send("Page.stopScreencast");
+  await cdp.detach();
+  const c0 = await corner();
+  const seam = await page.evaluate(() => window.__seam);
+  const tile = await page.evaluate(() => { const r = document.querySelector(".brand-tile").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.close();
+  const landing = landedIn(seam.log, c0);
+  const event = press && when === "flight" ? seam.press : landing ? landing.t : 0;
+  if (!event) why.push("no " + (press && when === "flight" ? "press" : "landing") + " was read");
+  const box = { x: Math.floor(tile.x) - 4, y: Math.floor(tile.y) - 4, w: Math.ceil(tile.w) + 8, h: Math.ceil(tile.h) + 8 };
+  const read = data => decoder.evaluate((b64, box) => new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+      const c = cv.getContext("2d"); c.drawImage(img, 0, 0);
+      const d = c.getImageData(box.x, box.y, box.w, box.h).data, W = box.w, H = box.h;
+      const rim = [[], [], []];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (x && y && x < W - 1 && y < H - 1) continue;
+        for (let k = 0; k < 3; k++) rim[k].push(d[(y * W + x) * 4 + k]);
+      }
+      const g = rim.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+      const dist = new Float64Array(W * H);
+      let S = 0, sx = 0, sy = 0, mx = 0;
+      for (let i = 0; i < W * H; i++) {
+        const v = Math.hypot(d[i * 4] - g[0], d[i * 4 + 1] - g[1], d[i * 4 + 2] - g[2]);
+        dist[i] = v; S += v; sx += v * (i % W); sy += v * Math.floor(i / W); mx = Math.max(mx, v);
+      }
+      const cx = S ? sx / S : 0, cy = S ? sy / S : 0;
+      let r2 = 0; const ink = [0, 0, 0]; let n = 0;
+      for (let i = 0; i < W * H; i++) {
+        r2 += dist[i] * ((i % W - cx) ** 2 + (Math.floor(i / W) - cy) ** 2);
+        if (mx && dist[i] >= 0.6 * mx) { for (let k = 0; k < 3; k++) ink[k] += d[i * 4 + k]; n++; }
+      }
+      res({ S, cx, cy, spread: S ? Math.sqrt(r2 / S) : 0, ink: ink.map(v => n ? v / n : 0), px: Array.from(d.filter((v, i) => i % 4 < 3)) });
+    };
+    img.src = "data:image/png;base64," + b64;
+  }), data, box);
+  const ref = await read(frames[frames.length - 1].data);
+  const at = frames.filter(f => f.t >= event - 150);
+  const rows = [];
+  for (const f of at) rows.push(Object.assign({ t: f.t }, await read(f.data)));
+  const fits = m => ref.S > 0 && m.S / ref.S >= 0.85 && m.S / ref.S <= 1.15 && Math.hypot(m.cx - ref.cx, m.cy - ref.cy) <= 0.5
+    && Math.abs(m.spread / ref.spread - 1) <= 0.05 && m.ink.every((v, k) => Math.abs(v - ref.ink[k]) <= 20);
+  const first = rows.findIndex(fits);
+  let bad = null;
+  if (first < 0) why.push("no frame shows the corner as it stands");
+  else {
+    if (rows[first].t - event > SEAM_BY_MS) why.push("the corner first stands as it will " + Math.round(rows[first].t - event) + " ms after the " + (press && when === "flight" ? "press" : "landing"));
+    for (let i = first; i < rows.length && !bad; i++) {
+      const m = rows[i];
+      if (!fits(m)) bad = "at +" + Math.round(m.t - event) + " ms the mark reads strength " + (m.S / ref.S).toFixed(2) + ", centre off by "
+        + Math.hypot(m.cx - ref.cx, m.cy - ref.cy).toFixed(2) + " px, spread " + (m.spread / ref.spread).toFixed(3) + ", ink " + m.ink.map(Math.round).join(",")
+        + " against " + ref.ink.map(Math.round).join(",");
+      else if (i > first) {
+        const a = rows[i - 1].px, b = m.px;
+        let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]);
+        if (s / a.length > 4) bad = "at +" + Math.round(m.t - event) + " ms the corner steps by " + (s / a.length).toFixed(1) + " levels a pixel from the frame before";
+      }
+    }
+  }
+  if (bad) why.push(bad);
+  /* the corner's phase from the event on: never back, never faster than its turning */
+  const after = seam.log.filter(e => e.t >= event && e.phase != null);
+  for (let i = 1; i < after.length; i++) {
+    const dp = after[i].phase - after[i - 1].phase, dt = (after[i].t - after[i - 1].t) / 1000;
+    if (dp < -1e-9 || dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6) { why.push("the corner's phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
+  }
+  if (after.length < 10) why.push("only " + after.length + " phases read after the event");
+  return { why, frames: rows.length, first: first < 0 ? null : Math.round(rows[first].t - event) };
 }
 
 async function run() {
@@ -510,6 +646,22 @@ async function run() {
       const ok10 = seen.every(s => s.gone && !s.why && s.w >= 0.8 * s.tile && s.h >= 0.8 * s.tile && s.w <= s.tile && s.h <= s.tile);
       check(ok10, "1001o10 the corner mark, the opening gone, is drawn at its size: its ink spans most of the tile both ways "
         + seen.map(s => "(ratio " + s.dpr + ": " + (s.why || s.w + " by " + s.h + " px of " + s.tile + ", bitmap " + s.bitmap) + ")").join(" "));
+    }
+
+    /* -------------------------------------------------------------------------
+     * 1071o11 and 1071o12: the corner from the landing, or from a press that cuts the opening short, on screencast frames
+     * ------------------------------------------------------------------------- */
+    {
+      const decoder = await browser.newPage();
+      const said = r => r.why.length ? r.why.join("; ") : "stands from +" + r.first + " ms over " + r.frames + " frames";
+      const light = await seamRun(browser, decoder, "light", null, null);
+      const dark = await seamRun(browser, decoder, "dark", null, null);
+      check(!light.why.length && !dark.why.length, "1071o11 the landing is seamless: from the landing every frame of the corner shows the mark as it stands, with no step between frames and its phase turning on (light: " + said(light) + "; dark: " + said(dark) + ")");
+      const cuts = [["key", "flight", "light"], ["click", "flight", "dark"], ["key", "landed", "dark"], ["click", "landed", "light"]];
+      const seen = [];
+      for (const [press, when, theme] of cuts) seen.push([press + " in the " + when + ", " + theme, await seamRun(browser, decoder, theme, press, when)]);
+      check(seen.every(([, r]) => !r.why.length), "1071o12 a key or a click that cuts the opening short brings no gap: the corner stands as it will from the give-way or the landing on (" + seen.map(([k, r]) => k + ": " + said(r)).join("; ") + ")");
+      await decoder.close();
     }
 
     /* -------------------------------------------------------------------------
