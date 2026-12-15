@@ -2407,12 +2407,16 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
 :root[data-theme=dark] .e-launch-veil>canvas.e-opening,:root[data-theme=dark] .e-launch-veil>canvas.e-fifth{color:#cfe3ff;--fifth-halo:#409afc}
 .e-launch-veil.e-going{opacity:0;pointer-events:none}
 @keyframes e-launch-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-body.e-launch .row-main,body.e-launch #intentComboWrap,body.e-launch #intentRail,body.e-launch #main{visibility:hidden!important;pointer-events:none!important}
+body.e-launch .row-main,body.e-launch .row>.cat-now,body.e-launch .row>.win-ctl,body.e-launch #intentComboWrap,body.e-launch #intentRail,body.e-launch #main{visibility:hidden!important;pointer-events:none!important}
+/* THE LANDING HANDS OVER IN ONE FRAME: from it the veil leaves the band's strip, where the corner mark itself stands and
+   turns, and the mark never rides the window's arrival; what else stands on the strip arrives with the rest. */
+body.e-launch-landed .e-launch-veil{clip-path:inset(var(--e-launch-strip,0px) 0 0 0)}
+body.e-launch-landed .brand-tile{visibility:visible}
 body.e-launch #pageScroll,body.e-launch #pillsSlot{opacity:.001;pointer-events:none} /* plant:launch-work-painted */
-body.e-launch-out .row-main,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
+body.e-launch-out .brand-long,body.e-launch-out .row-main>.tabs-wrap,body.e-launch-out .row>.cat-now,body.e-launch-out .row>.win-ctl,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
 body.e-launch-out #pageScroll,body.e-launch-out #pillsSlot{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
 :root.e-still .e-launch-veil{transition:none}
-:root.e-still body.e-launch-out .row-main,:root.e-still body.e-launch-out #intentComboWrap,:root.e-still body.e-launch-out #intentRail,:root.e-still body.e-launch-out #main,:root.e-still body.e-launch-out #pageScroll,:root.e-still body.e-launch-out #pillsSlot{animation:none}
+:root.e-still body.e-launch-out .brand-long,:root.e-still body.e-launch-out .row-main>.tabs-wrap,:root.e-still body.e-launch-out .row>.cat-now,:root.e-still body.e-launch-out .row>.win-ctl,:root.e-still body.e-launch-out #intentComboWrap,:root.e-still body.e-launch-out #intentRail,:root.e-still body.e-launch-out #main,:root.e-still body.e-launch-out #pageScroll,:root.e-still body.e-launch-out #pillsSlot{animation:none}
 /* THE ONE PLACE A BUTTON STANDS ON THE DOT FIELD. .btn's ground is 4% of the ink over whatever
    is behind it, which everywhere else is a panel; here it is the field, and the dots read
    THROUGH the control. The same colour mixed against the canvas instead of against transparency
