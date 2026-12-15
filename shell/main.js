@@ -14881,7 +14881,13 @@ function createWindow() {
      that anchor break every time the body changes. */
   /* A window closed maximised is SHOWN by maximize(); built at that size, its first frame is already maximised. */
   /* The page is told once the window is on screen, or will never be, and its opening waits for that word. */
-  const showWhenReady = () => {
+  /* SHOWN ON WHICHEVER COMES FIRST, ready-to-show or the page's did-finish-load, and once, with one line on standard output
+     naming the event: a launch whose pin is refused reaches no ready-to-show before its first reload. */
+  let shownOn = "";
+  const showWhenReady = (event) => {
+    if (shownOn) return;
+    shownOn = event === "did-finish-load" ? event : "ready-to-show";
+    console.log("etiuda: window shown on " + shownOn);
     win.etiudaShown = true;
     if (OFFSCREEN_SHOWN) win.showInactive();
     else if (OFFSCREEN) { win.webContents.send("etiuda:shown"); return; }
@@ -14891,6 +14897,7 @@ function createWindow() {
     win.webContents.send("etiuda:shown"); /* plant:shown-told */
   };
   win.once("ready-to-show", showWhenReady);
+  win.webContents.once("did-finish-load", () => showWhenReady("did-finish-load"));
 
   /* The maximise glyph is a picture of the window's state, and the window can reach that state
      without the button: a double-click on the drag band, Windows key and an arrow, a snap. */
