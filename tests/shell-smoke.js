@@ -163,6 +163,8 @@ const step = async (label, body, opts) => {
  *     The same anchored grep returns 132 here.
  *   - 128 SINCE THE 1.x KEY CARRY WENT: phase 4's four sites (4a, 4b, 4c, 4C) are retired with
  *     eCarryOldKeys(), and the same anchored grep returns 128 here.
+ *   - 130: 1a0 and 5f0 are the two sites added, the shell's own line naming the event that showed the window, on an
+ *     ordinary launch and on the refused pin's. The same anchored grep returns 130 here.
  *
  *     THE METHOD FIRST WRITTEN HERE DID NOT SURVIVE THIS PARAGRAPH, corrected 2026-09-20 under
  *     board item 630. It was `grep -n "check(" | grep -v "const check = "`, said to return 111
@@ -181,7 +183,7 @@ const step = async (label, body, opts) => {
  * it is what the count now sees: a mismatch is NO VERDICT, exit 78, not a tally.
  */
 const PHASE_MAJORS = ["0", "1", "2", "3", "5", "6", "7"];
-const EXPECTED = KEEP ? null : 128;
+const EXPECTED = KEEP ? null : 130;
 /* 1g3 may record NOT RUN instead of calling its check (board 655). NOT RUN only when an early
    sample, taken straight after connect, was on a display and not iconic, and the late sample
    is iconic. iconic is the window pickWindow chose. Already iconic at the early sample is a
@@ -728,6 +730,11 @@ const placeEc = (dir, from, as, minutesOld) => {
      one launch here that still reaches a display, because proving that is its whole subject. */
   s = await launch(udA, [], { ETIUDA_TEST_OFFSCREEN: "2" });
   let seen = await s.p.evaluate(SEEN);
+  /* THE SHELL SAYS WHICH EVENT SHOWED THE WINDOW. The engine's page is shown on ready-to-show alone: on did-finish-load the
+     frameless, transparent window could come up before its first paint, an empty frame. */
+  const shownA = s.said.join("\n").split("\n").filter(l => /etiuda: window shown on /.test(l));
+  check(shownA.length === 1 && /on ready-to-show$/.test(shownA[0].trim()),
+    "1a0 an ordinary launch's window is shown once, on ready-to-show: " + JSON.stringify(shownA));
   const facts = windowFacts(s.pid, wantOf(seen));
 
   check(seen.ctl.every(c => c && c.w > 0 && c.h > 0 && c.top === 0),
@@ -3305,6 +3312,12 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* SHOWN AND ON NO DISPLAY: this launch serves 5d and 5f, and 5f measures the refusal window's
      caption, which board item 384 put there. */
   s = await launch(newUserData("unreadable"), [], { ETIUDA_TEST_OFFSCREEN: "2" }, null, null, REFUSAL_WAIT);
+  /* Read before the reload: the refusal's first load is the one a person sees, and the one that once showed nothing. */
+  const shownLines = () => s.said.join("\n").split("\n").filter(l => /etiuda: window shown on /.test(l));
+  for (let waited = 0; !shownLines().length && waited < 5000; waited += 100) await sleep(100);
+  const shownNopin = shownLines();
+  check(shownNopin.length === 1,
+    "5f0 the refused pin's window is shown on its first load, before any reload, once: " + JSON.stringify(shownNopin));
   await s.p.reload({ waitUntil: "load" });
   await sleep(3000);
   const nopin = await s.p.evaluate(SEEN);
