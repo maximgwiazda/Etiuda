@@ -1739,36 +1739,51 @@ export function sweepStepScratch(base = STEP_SCRATCH_BASE, now = Date.now(), ali
     try { rec = JSON.parse(fs.readFileSync(path.join(dir, STEP_SCRATCH_OWNER), "utf8")); } catch { /* read as unknown */ }
     if (aliveOf(rec) === true) { kept.push(name); continue; }
     let left = 1;
-    left = scratchRemove(dir); /* plant:scratch-sweep */
+    left = removeTree(dir); /* plant:scratch-sweep */
     (left === 0 ? removed : kept).push(name);
   }
   return { removed, kept };
 }
-/* Removes what it can under p, never following a link or junction (lstat sees one as a link; it goes by unlink or
-   rmdir of the link itself), and answers how many entries stayed (a file a live process still holds). */
-function scratchRemove(p) {
+/** Removes the file or folder at p and answers how many entries stayed (a file a live process still holds). A link or
+ *  junction met anywhere is unlinked itself and never entered, so its target is untouched. An explicit stack and Windows'
+ *  long-path form let a nest hundreds deep, its path thousands of characters long, go too. */
+export function removeTree(p) {
+  const at = q => (process.platform === "win32" ? path.toNamespacedPath(q) : q);
+  const dropLink = q => { try { fs.unlinkSync(at(q)); return 0; } catch { try { fs.rmdirSync(at(q)); return 0; } catch { return 1; } } };
+  const dropFile = q => {
+    try { fs.unlinkSync(at(q)); return 0; } catch { /* read-only, tried below */ }
+    try { fs.chmodSync(at(q), 0o666); fs.unlinkSync(at(q)); return 0; } catch { return 1; }
+  };
   let st;
-  try { st = fs.lstatSync(p); } catch { return 0; }
-  if (st.isSymbolicLink()) {
-    try { fs.unlinkSync(p); return 0; } catch { try { fs.rmdirSync(p); return 0; } catch { return 1; } }
+  try { st = fs.lstatSync(at(p)); } catch { return 0; }
+  if (st.isSymbolicLink()) return dropLink(p);
+  if (!st.isDirectory()) return dropFile(p);
+  let left = 0;
+  const stack = [p], order = [];
+  while (stack.length) {
+    const d = stack.pop();
+    order.push(d);
+    let names = [];
+    try { names = fs.readdirSync(at(d)); } catch { /* its rmdir below counts it */ }
+    for (const n of names) {
+      const q = path.join(d, n);
+      let s;
+      try { s = fs.lstatSync(at(q)); } catch { continue; }
+      if (s.isSymbolicLink()) left += dropLink(q);
+      else if (s.isDirectory()) stack.push(q);
+      else left += dropFile(q);
+    }
   }
-  if (st.isDirectory()) {
-    let left = 0, names = [];
-    try { names = fs.readdirSync(p); } catch { return 1; }
-    for (const n of names) left += scratchRemove(path.join(p, n));
-    try { fs.rmdirSync(p); } catch { left += 1; }
-    return left;
-  }
-  try { fs.unlinkSync(p); return 0; } catch {}
-  try { fs.chmodSync(p, 0o666); fs.unlinkSync(p); return 0; } catch { return 1; }
+  for (let k = order.length - 1; k >= 0; k--) { try { fs.rmdirSync(at(order[k])); } catch { left++; } }
+  return left;
 }
 async function stepScratchEnd(dir, green) {
   if (!dir || path.dirname(dir) !== STEP_SCRATCH_BASE || !path.basename(dir).startsWith(STEP_SCRATCH_PREFIX)) return;
   if (process.env.ETIUDA_KEEP_TMP === "1") { console.log("gate-run: kept the step's scratch " + dir + " (ETIUDA_KEEP_TMP=1)"); return; }
   if (!green) { console.log("gate-run: kept the step's scratch " + dir + " for its reader, as the step was not green; a run's sweep removes it once it is a day old"); return; }
-  let left = scratchRemove(dir);
+  let left = removeTree(dir);
   /* A process the step started may still be letting a file go: ten more tries, 0.2 s longer each, about 11 s in all. */
-  for (let i = 1; left && i <= 10; i++) { await new Promise(r => setTimeout(r, 200 * i)); left = scratchRemove(dir); }
+  for (let i = 1; left && i <= 10; i++) { await new Promise(r => setTimeout(r, 200 * i)); left = removeTree(dir); }
   if (left) console.log("gate-run: the step's scratch " + dir + " kept " + left + " entr" + (left === 1 ? "y" : "ies") + " it could not remove");
 }
 
