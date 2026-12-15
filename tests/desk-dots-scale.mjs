@@ -1,4 +1,4 @@
-/* THE DOT FIELD CARRIES ONE INK AT EVERY DISPLAY SCALE.
+/* THE DOTS CARRY ONE INK AT EVERY DISPLAY SCALE: THE DESK'S FIELD AND THE DOTTED PAGE OF SETTINGS, THE LIBRARY AND MAINTENANCE.
  *
  *   node tests/desk-dots-scale.mjs [--engine <file>]
  *
@@ -6,11 +6,11 @@
  *
  * THE CRITERION, the designer's rule: one look at every display scale, within 15 per cent, the 150% render being the reference.
  * HOW IT IS HELD, as shell-smoke 2k5 to 2K6 hold it in the desk's window, so a second tool can redo it. The empty desk boots in
- * each theme; at each device scale factor (1, 1.25, 1.5) a second field of the desk's own class is set on the page's ground, its origin
- * on a whole device pixel, and a 48x48 CSS pixel patch of it is shot. INK is the mean
+ * each theme; at each device scale factor (1, 1.25, 1.5) a second field of the desk's own class is set on the page's ground, and a
+ * screen's page (.sx .sx-page) on its own, each origin on a whole device pixel, and a 48x48 CSS pixel patch of each is shot. INK is the mean
  * distance from the ground over every pixel of the patch, each pixel's distance its largest channel step from the commonest colour.
- * Held: 100% and 125% within 15 per cent of the same run's 150%, and 150% within 3 per cent of the look the designer approved
- * (0.806 light, 0.477 dark), so the reference itself cannot drift. The first sign-in's dotted half draws the same field: its
+ * Held for each: 100% and 125% within 15 per cent of the same run's 150%, and 150% within 3 per cent of the field's look the designer
+ * approved (0.806 light, 0.477 dark), so the reference itself cannot drift. The first sign-in's dotted half draws the same field: its
  * computed background must equal the field's at every scale. Exit code is the number of failed checks; 78 when the run could
  * not complete.
  */
@@ -33,7 +33,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
-const EXPECTED = 2 * 3 + 2 * 2 + 2 + 2;
+const GROUNDS = [["field", 124], ["page", 324]];
+const EXPECTED = 2 * (GROUNDS.length * (3 + 2 + 1) + 1);
 
 const SCALES = [1, 1.25, 1.5];
 const INK_150 = { light: 0.806, dark: 0.477 };
@@ -53,8 +54,8 @@ const INK = async (b64) => {
   return { px: img.width, colours: counts.size, ink: Math.round(ink / (img.width * img.height) * 1000) / 1000 };
 };
 
-/* A SECOND FIELD OF THE SAME CLASS at (100,100) CSS px, a whole device pixel at each scale held, so the page's own rule paints it;
-   only its place is set here. */
+/* A SECOND FIELD OF THE SAME CLASS at (100,100) CSS px and a screen's page at (100,300), whole device pixels at each scale held,
+   so the page's own rules paint them; only their place is set here. */
 const LAY = () => {
   let pr = document.getElementById("inkProbe");
   if (!pr) {
@@ -63,13 +64,23 @@ const LAY = () => {
     pr.firstChild.style.cssText = "margin:0;height:100%";
     document.body.appendChild(pr);
   }
+  let sx = document.getElementById("inkPage");
+  if (!sx) {
+    sx = document.createElement("div"); sx.id = "inkPage"; sx.className = "sx"; sx.appendChild(document.createElement("div"));
+    sx.firstChild.className = "sx-page";
+    sx.style.cssText = "position:fixed;z-index:2147483647;left:100px;top:300px;width:96px;height:96px";
+    sx.firstChild.style.cssText = "padding:0;width:96px;height:96px;flex:none";
+    document.body.appendChild(sx);
+  }
   const f = getComputedStyle(document.querySelector("#dotField>div")), g = getComputedStyle(pr.firstChild);
+  const q = getComputedStyle(sx.firstChild);
   /* the first sign-in builds its half only when it opens: a stand-in of that class answers what the rule draws */
   let fl = document.getElementById("inkSignin");
   if (!fl) { fl = document.createElement("div"); fl.id = "inkSignin"; fl.className = "fs-left"; fl.hidden = true; document.body.appendChild(fl); }
   const s = getComputedStyle(fl);
   return { dpr: devicePixelRatio, image: f.backgroundImage, signin: s.backgroundImage,
-    dotted: f.backgroundImage.indexOf("radial-gradient") > -1 && g.backgroundImage === f.backgroundImage && g.backgroundSize === f.backgroundSize };
+    dotted: f.backgroundImage.indexOf("radial-gradient") > -1 && g.backgroundImage === f.backgroundImage && g.backgroundSize === f.backgroundSize,
+    pageDotted: q.backgroundImage.indexOf("radial-gradient") > -1 && q.backgroundSize === "16px 16px" };
 };
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-dots-scale-"));
@@ -99,7 +110,7 @@ try {
     await p.waitForFunction(() => !!document.querySelector(".empty-desk") && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
     const th = await p.evaluate(() => document.documentElement.dataset.theme || null);
     if (th !== theme) throw new Error("the desk opened in " + th + " where " + theme + " was set");
-    const rows = [];
+    const rows = { field: [], page: [] };
     for (const dsf of SCALES) {
       await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: dsf });
       await sleep(300);
@@ -108,20 +119,24 @@ try {
       await p.screenshot({ encoding: "base64" });
       const laid = await p.evaluate(LAY);
       await p.screenshot({ encoding: "base64" });
-      const b64 = await p.screenshot({ encoding: "base64", clip: { x: 124, y: 124, width: 48, height: 48 } });
-      const m = await decoder.evaluate(INK, b64);
-      rows.push({ dsf, ...laid, ...m });
-      check(laid.dotted && Math.abs(laid.dpr - dsf) < 0.001 && m.px === Math.round(48 * dsf) && m.colours > 1,
-        theme + " " + dsf * 100 + "%: the field is drawn at that scale (ratio " + laid.dpr + ", " + m.px + " px patch, " + m.colours + " colours)");
+      for (const [ground, y] of GROUNDS) {
+        const b64 = await p.screenshot({ encoding: "base64", clip: { x: 124, y, width: 48, height: 48 } });
+        const m = await decoder.evaluate(INK, b64);
+        rows[ground].push({ dsf, ...laid, ...m });
+        check((ground === "field" ? laid.dotted : laid.pageDotted) && Math.abs(laid.dpr - dsf) < 0.001 && m.px === Math.round(48 * dsf) && m.colours > 1,
+          theme + " " + ground + " " + dsf * 100 + "%: drawn at that scale (ratio " + laid.dpr + ", " + m.px + " px patch, " + m.colours + " colours)");
+      }
     }
     await closePage(p);
-    const ref = rows.find((r) => r.dsf === 1.5);
-    for (const r of rows.filter((r) => r.dsf !== 1.5)) {
-      const q = Math.round(r.ink / ref.ink * 100) / 100;
-      check(q >= 0.85 && q <= 1.15, theme + " " + r.dsf * 100 + "% carries " + r.ink + " ink, " + q + " of the 150% render's " + ref.ink + ", within 15 per cent");
+    for (const [ground] of GROUNDS) {
+      const ref = rows[ground].find((r) => r.dsf === 1.5);
+      for (const r of rows[ground].filter((r) => r.dsf !== 1.5)) {
+        const q = Math.round(r.ink / ref.ink * 100) / 100;
+        check(q >= 0.85 && q <= 1.15, theme + " " + ground + " " + r.dsf * 100 + "% carries " + r.ink + " ink, " + q + " of the 150% render's " + ref.ink + ", within 15 per cent");
+      }
+      check(Math.abs(ref.ink / INK_150[theme] - 1) <= 0.03, theme + " " + ground + " 150% carries " + ref.ink + " ink, within 3 per cent of the approved " + INK_150[theme]);
     }
-    check(Math.abs(ref.ink / INK_150[theme] - 1) <= 0.03, theme + " 150% carries " + ref.ink + " ink, within 3 per cent of the approved " + INK_150[theme]);
-    check(rows.every((r) => r.signin === r.image), theme + ": the first sign-in's dotted half draws the field's own dots at every scale");
+    check(rows.field.every((r) => r.signin === r.image), theme + ": the first sign-in's dotted half draws the field's own dots at every scale");
   }
   await closePage(decoder);
   done = true;
