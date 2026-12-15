@@ -2798,7 +2798,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   /* THE OTHER HALF, and the one that makes the leg above a rule rather than a blanket
      suppression: what a dialog opened FROM THE KEYBOARD hands back. It was ruled
-     that the rings go and that keyboard focus wears the button's OWN HOVER LOOK (452,
+     that keyboard focus wears the button's OWN HOVER LOOK (452,
      9223193), so the fact to assert is an equality with hover rather than a difference from it,
      and the leg used to assert the difference.
 
@@ -2810,13 +2810,14 @@ const placeEc = (dir, from, as, minutesOld) => {
        held    focus by a click, pointer still on it      a click shows nothing beyond hover
        kbd     focus handed back after a chord opened the card editor and Escape shut it
 
-     kbd == hover == held, outline none in all four, and rest DIFFERENT from every one of them:
-     that last clause is the liveness, and it is what a collapse would break. Measured against
+     kbd == hover == held, and rest DIFFERENT from every one of them: that last clause is the
+     liveness, and it is what a collapse would break. The keyboard's ring is the page's rule for
+     every control focused by a key (*:focus-visible), so kbd alone wears an outline. Measured against
      the packaged app of 2026-09-17 08:49 before this leg was written - rest
      `color(srgb 0.890196 0.901961 0.917647 / 0.04)`, the other three `rgb(27, 34, 49)`, which is
      --accent-soft - and the red control was the pre-ruling look planted back over the sheet
      (`#settingsBtn:focus-visible` on the resting colour with a 2px outline), which turns this
-     clause false on kbd.outline and kbd.bg both. */
+     clause false on kbd.bg. */
   const btnAt = await rp.evaluate(() => {
     const el = document.querySelector("#settingsBtn");
     if (!el) return null;
@@ -2903,11 +2904,11 @@ const placeEc = (dir, from, as, minutesOld) => {
         && rest.there && !rest.active && rest.outline === "none"
         && !hover.active && hover.outline === "none"
         && held.active && !held.ring && held.outline === "none"
-        && afterKbd.active && afterKbd.ring && afterKbd.outline === "none"
+        && afterKbd.active && afterKbd.ring && afterKbd.outline === "solid"
         && hover.bg !== rest.bg && held.bg === hover.bg
         && afterKbd.bg === hover.bg && afterKbd.bg !== rest.bg,
-    "2n2 a dialog opened by a key hands the HOVER LOOK back with the focus and paints no ring,"
-    + " which is what a click shows too, and the plain button wears neither: "
+    "2n2 a dialog opened by a key hands the HOVER LOOK back with the focus and the keyboard's ring over it, where a click"
+    + " shows the hover look alone, and the plain button wears neither: "
     + JSON.stringify(looks));
   await s.stop();
 
@@ -3297,8 +3298,6 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* SHOWN AND ON NO DISPLAY: this launch serves 5d and 5f, and 5f measures the refusal window's
      caption, which board item 384 put there. */
   s = await launch(newUserData("unreadable"), [], { ETIUDA_TEST_OFFSCREEN: "2" }, null, null, REFUSAL_WAIT);
-  { const pre = windowFacts(s.pid); note("PROBE 5f before its reload: " + pre.windows + " visible window(s), client areas "
-    + JSON.stringify((pre.all || []).map(w => w.cliW + "x" + w.cliH)) + "; the shell said " + JSON.stringify(s.said.slice(-6))); }
   await s.p.reload({ waitUntil: "load" });
   await sleep(3000);
   const nopin = await s.p.evaluate(SEEN);
