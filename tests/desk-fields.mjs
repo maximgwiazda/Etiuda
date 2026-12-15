@@ -2,7 +2,7 @@
  *
  *   node tests/desk-fields.mjs [--engine <file>]
  *
- * Every text field the desk draws (the main search, PAX, the Settings search, a Settings text field,
+ * Every text field the desk draws (the main search, PAX, a Settings text field,
  * the card editor's title and body, and a dialog's field), in both themes (light and dark):
  *   (1) the edge colour against the field's own background and against the ground it sits on is at least 3:1 (WCAG)
  *   (2) at rest a 1 px inset foot in --field-edge; in focus no outline ring and a 2 px inset underline in --accent
@@ -258,7 +258,7 @@ try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
 
   for (const theme of ["light", "dark"]) {
-    EXPECTED += 15; /* 7 fields * 2 checks + 1 shared-token check per theme */
+    EXPECTED += 13; /* 6 fields * 2 checks + 1 shared-token check per theme */
     const p = await boot(browser, url, theme);
     const borders = [];
 
@@ -268,15 +268,13 @@ try {
     /* 2. PAX field */
     borders.push(verifyField("pax field", theme, await readField(p, ".field-wrap.paxrole", "#pax")));
 
-    /* 3 & 4. Settings search + Settings text field */
+    /* 3. Settings text field */
     await p.evaluate(() => window.openScreenTab("settings"));
-    await p.waitForSelector("#sxSearch", { timeout: 10000 });
     await p.waitForSelector("#setAgentName", { timeout: 10000 });
     await sleep(200);
-    borders.push(verifyField("Settings search", theme, await readField(p, ".sx-search", "#sxSearch")));
     borders.push(verifyField("Settings text field", theme, await readField(p, "#setAgentName", "#setAgentName")));
 
-    /* 5 & 6. Card editor's title and body */
+    /* 4 & 5. Card editor's title and body */
     await p.evaluate(() => window.openManage());
     await p.waitForSelector("#screenHost [data-edit-card]", { timeout: 10000 });
     await p.evaluate(() => {
@@ -300,7 +298,7 @@ try {
     await p.keyboard.press("Escape");
     await sleep(200);
 
-    /* 7. A dialog's field (Intent editor) */
+    /* 6. A dialog's field (Intent editor) */
     await p.evaluate(() => window.openManage());
     await p.waitForSelector("#mgAddIntent", { timeout: 10000 });
     await p.evaluate(() => {
@@ -319,7 +317,7 @@ try {
 
     /* (3) Shared border colour across every field in this theme */
     const cleanBorders = borders.filter(Boolean);
-    check(cleanBorders.length === 7 && cleanBorders.every((c) => c === cleanBorders[0]),
+    check(cleanBorders.length === 6 && cleanBorders.every((c) => c === cleanBorders[0]),
       theme + " (3) all text fields share one border colour token", cleanBorders);
 
     await closePage(p);
@@ -337,8 +335,7 @@ try {
     /\.fill \.field-wrap,\.fill \.combo\{[^}]*border:1px solid var\(--edge\)/.test(tpl)
     && /\.set-row input\[type=text\][^{]*\{[^}]*border:1px solid var\(--edge\)/.test(tpl)
     && /\.mf input:[^{]*\{[^}]*border:1px solid var\(--edge\)/.test(tpl)
-    && /\.mf \.field-wrap\{[^}]*border:1px solid var\(--edge\)/.test(tpl)
-    && /\.sx-search\{[^}]*border:1px solid var\(--edge\)/.test(tpl);
+    && /\.mf \.field-wrap\{[^}]*border:1px solid var\(--edge\)/.test(tpl);
   check(hasThemeTokens && rulesUseEdge, "src/template.html defines --edge in all four theme blocks and uses it on all field rules",
     { hasThemeTokens, rulesUseEdge });
 

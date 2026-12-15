@@ -568,35 +568,32 @@ await checkAsync("L8 the Maintenance tab lists its sections and shows one page, 
 check("L9 searching in the Library opens matching sections, reveals cards, matches category names and shows empty state when nothing matches", () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
-  const search = host().querySelector("#libSearch");
-  if (!search) return "no #libSearch";
+  /* The header's bar hands its words to the screen in front: the same call it makes. */
+  const find = STAB.screenFind && STAB.screenFind("library");
+  if (!find) return "the Library takes no words from the bar";
 
   /* 1. Type a query matching nothing */
-  search.value = "xyz_no_match_here";
-  search.oninput();
+  find.set("xyz_no_match_here");
   const emptyP = host().querySelector("#libEmptySearch");
   const emptyText = emptyP ? emptyP.textContent.trim() : "";
   const allHidden = [...host().querySelectorAll("details.manage-sec")].every(d => d.hasAttribute("hidden"));
   const emptyOk = !!emptyP && emptyText.length > 0 && allHidden;
 
   /* 2. Clear search: restores sections and removes empty message */
-  search.value = "";
-  search.oninput();
+  find.set("");
   const emptyGone = !host().querySelector("#libEmptySearch");
   const shownCat = host().querySelector('details.manage-sec[data-mg="catmac"]');
 
   /* 3. Search for a category name */
   const catInput = host().querySelector(".mg-cat-lab2");
   const catName = catInput ? catInput.value : "Cat";
-  search.value = catName.slice(0, 3);
-  search.oninput();
+  find.set(catName.slice(0, 3));
   const catSec = host().querySelector('details.manage-sec[data-mg="catmac"]');
   const catSecOpen = catSec && catSec.open && !catSec.hasAttribute("hidden");
   const catBody = host().querySelector(".mg-cat-body");
   const catBodyExpanded = catBody && !catBody.hasAttribute("hidden");
 
-  search.value = "";
-  search.oninput();
+  find.set("");
 
   return emptyOk && emptyGone && catSecOpen && catBodyExpanded
     || JSON.stringify({ emptyOk, emptyText, allHidden, emptyGone, catSecOpen, catBodyExpanded });
@@ -624,7 +621,7 @@ await checkAsync("L11 Saved copies preserves the Library navigation rail, and op
   door.click();
   await settle();
 
-  /* Left rail (#libSecs, #libSearch, #libSettings) must be preserved in .sx-nav */
+  /* Left rail (#libSecs, #libSettings) must be preserved in .sx-nav */
   const nav = host().querySelector(".sx-nav");
   const secs = host().querySelector("#libSecs");
   const maint = host().querySelector("#libSettings");
@@ -1243,7 +1240,7 @@ await checkAsync("L20 a card titled Settings keeps that title through an interfa
   }
 });
 
-/* Library search (#libSearch) folds Polish l-stroke on both sides across cards, categories,
+/* Library search, through the header's bar, folds Polish l-stroke on both sides across cards, categories,
    intents and ROLE suggestions, while rows without it stay hidden. */
 await checkAsync("L21 searching the Library with plain l finds Polish rows with l-stroke, and excludes rows without it", async () => {
   if (wired) return wired;
@@ -1278,9 +1275,9 @@ await checkAsync("L21 searching the Library with plain l finds Polish rows with 
     PK.pack.who = ["Dział", "Konto"];
     MG.openManage();
     await settle();
-    const search = host().querySelector("#libSearch");
-    if (!search) return "no #libSearch";
-    const run = q => { search.value = q; search.oninput(); };
+    const find = STAB.screenFind && STAB.screenFind("library");
+    if (!find) return "the Library takes no words from the bar";
+    const run = q => find.set(q);
     const visCard = id => {
       const r = host().querySelector('.mg-card-row[data-cardrow="' + id + '"]');
       return !!r && !r.hasAttribute("hidden");

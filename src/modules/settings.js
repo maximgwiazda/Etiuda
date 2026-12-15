@@ -22,7 +22,7 @@ import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
 import { pack } from "./pack.js";
-import { openScreenTab, registerScreen, screenOn } from "./screen-tabs.js";
+import { openScreenTab, registerScreen, screenFindChanged, screenOn } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
 import { openUpdatePage, updateAbout } from "./update-offer.js";
 import { accOpen } from "./dialog.js";
@@ -959,13 +959,16 @@ function settingsBodyHtml(){
 /* Empty is the one page. A section id is that section alone. A search narrows the rows and keeps the headings. */
 let sxOn="", sxQuery="";
 const SX_ALIAS={personal:"account", data:"reset"};
-/* The rows whose title or hint holds the search, section by section, and the shortcuts whose name or hint does. */
+/* The rows whose title or hint holds the search, section by section, and the shortcuts whose name or hint does. A
+   section whose own name holds it comes whole. */
 function settingsFound(query){
   const q=scFold(query).trim();
   if(!q) return [];
-  return settingsSections().map(s=>({sec:s, rows:[].concat(...s.groups.map(g=>g.rows.concat(g.more||[])))
-    .filter(r=>r.key==="shortcuts" ? shortcutsShown(q)>0 : scFold(rowWords(r)).indexOf(q)>=0)}))
-    .filter(x=>x.rows.length);
+  return settingsSections().map(s=>{
+    const rows=[].concat(...s.groups.map(g=>g.rows.concat(g.more||[])));
+    if(!s.off && scFold(s.name).indexOf(q)>=0) return {sec:s, rows};
+    return {sec:s, rows:rows.filter(r=>r.key==="shortcuts" ? shortcutsShown(q)>0 : scFold(rowWords(r)).indexOf(q)>=0)};
+  }).filter(x=>x.rows.length);
 }
 function navOn(){
   if(sxQuery.trim()) return "";
@@ -1028,11 +1031,10 @@ function deskLookHtml(){
 function settingsPageHtml(on,query){
   const q=String(query||"").trim();
   if(q){
-    const found=settingsFound(q);
-    if(!found.length) return '<div class="sx-crumb">'+esc(t("Settings"))+'</div>'
-      +'<p class="sx-none">'+esc(t("No setting matches this search."))+'</p>';
+    const found=settingsFound(q), head='<div class="sx-crumb">'+esc(t("Settings"))+'</div><h2 class="sx-found" data-i18n-skip>'+esc(q)+'</h2>';
+    if(!found.length) return head+'<p class="sx-none">'+esc(t("No setting matches this search."))+'</p>';
     const secs=found.map(f=>({id:f.sec.id, name:f.sec.name, groups:[{rows:f.rows}]}));
-    return '<div class="sx-crumb">'+esc(t("Settings"))+'</div>'+allColumnsHtml(secs, false);
+    return head+allColumnsHtml(secs, false);
   }
   if(!on || on==="all") return onePageHtml();
   const secs=settingsSections(), s=secs.find(x=>x.id===on)||secs[0];
@@ -1052,8 +1054,6 @@ function settingsHost(){
 function settingsScreenHtml(){
   return '<div class="sx"><nav class="sx-nav" aria-label="'+esc(t("Settings"))+'">'
     +'<h1>'+esc(t("Settings"))+'</h1>'
-    +'<label class="sx-search">'+sxIcon("search")+'<input type="search" id="sxSearch" autocomplete="off" spellcheck="false"'
-    +' placeholder="'+esc(t("Search settings"))+'" aria-label="'+esc(t("Search settings"))+'" value="'+esc(sxQuery)+'"></label>'
     +'<div class="sx-secs" id="sxSecs">'+settingsNavHtml(navOn())+'</div>'
     +'<div class="sx-foot"><button type="button" class="sx-maint" id="sxLibrary">'+sxIcon("cards")+esc(t("Library"))+'</button></div></nav>'
     +'<div class="sx-page" id="setBody"></div></div>';
@@ -1090,16 +1090,6 @@ function renderSettings(host){
     if(!b) return;
     showSection(b.getAttribute("data-sx"));
   };
-  const find=host.querySelector("#sxSearch");
-  if(find){
-    find.oninput=()=>{ sxQuery=find.value; paintNav(); paintSettings(); };
-    /* Escape empties the search and stays on the screen; the tab's cross and Ctrl+W are what close it. */
-    find.addEventListener("keydown",e=>{
-      if(e.key!=="Escape" || !find.value) return;
-      e.preventDefault(); e.stopPropagation();
-      find.value=""; sxQuery=""; paintNav(); paintSettings();
-    });
-  }
   const lib=host.querySelector("#sxLibrary");
   if(lib) lib.onclick=()=>hooks.openManage();  /* plant:sx-library-open */
   paintSettings();
@@ -1109,10 +1099,10 @@ function paintNav(){
   if(secs) secs.innerHTML=settingsNavHtml(navOn());
 }
 function showAll(){
-  const was=sxOn;
+  const was=sxOn, had=!!sxQuery;
   sxOn=""; sxQuery="";
-  const host=settingsHost(), find=host && host.querySelector("#sxSearch");
-  if(find) find.value="";
+  const host=settingsHost();
+  if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
   paintNav(); paintSettings();
   const page=host && host.querySelector("#setBody");
@@ -1121,9 +1111,10 @@ function showAll(){
 }
 function showSection(id){
   if(!id || id==="all"){ showAll(); return; }
+  const had=!!sxQuery;
   sxOn=id; sxQuery="";
-  const host=settingsHost(), find=host && host.querySelector("#sxSearch");
-  if(find) find.value="";
+  const host=settingsHost();
+  if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
   paintNav(); paintSettings();
   const page=host && host.querySelector("#setBody");
@@ -1372,7 +1363,9 @@ function wirePage(box){
 }
 function paintKeysInline(){
   const host=settingsHost(), box=host && host.querySelector("#scListInline");
-  if(box) wireShortcutsList(box, paintKeysInline, scFold(sxQuery).trim());
+  const q=scFold(sxQuery).trim();
+  /* The section's own name brings every shortcut, as settingsFound brings the section whole. */
+  if(box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q)>=0 ? "" : q);
 }
 
 /* The floor decides how many columns AUTO fits, and nothing at all when the count is fixed. Greyed and
@@ -1477,7 +1470,13 @@ function applyPrefs(){
 }
 registerScreen("settings", {
   title: () => t("Settings"),
-  render: host => renderSettings(host)
+  render: host => renderSettings(host),
+  find: {
+    words: () => t("Search settings"),
+    query: () => sxQuery,
+    set: q => { sxQuery=String(q||""); paintNav(); paintSettings(); },
+    forget: () => { sxQuery=""; }
+  }
 });
 /* Opened at a section when something sends you there, and on the one page when nothing is named.
    A second open fronts the one tab there is. */

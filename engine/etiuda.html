@@ -3785,6 +3785,9 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* WHAT ONLY WORKS ON A TEAM, on a desk with none: present, faded, inert, never missing. One fade for all of it (--off is .btn[disabled]'s and
    .set-row-off's), and nothing changes size, so joining a team only lifts it. The element keeps pointer events, so its title can say why. */
 :root{--off:.45}
+/* A chat's own controls in a screen tab, where they would do nothing: faded, inert (tabs.js syncScreenOff), never removed. */
+body.screen-on .fills .paxrole,body.screen-on #seg{opacity:var(--off)}
+body.screen-on .fills .paxrole{background:transparent;box-shadow:none}
 /* A whole section: its rail entry, and on the page its heading and lede, which sit on the dotted ground behind their own patch, so they take
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
@@ -4071,12 +4074,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* THE HEAD OF A RAIL is Studio's small capitals label: the tab and the page already name the screen in large type. */
 .sx-nav h1,.sx.lm .sx-nav .screen-head h2,.sx-nav .sx-nav-title h2{font:600 11px var(--sans);letter-spacing:.7px;
   text-transform:uppercase;color:var(--dim);margin:0;padding:6px 10px 5px}
-.sx-search{display:flex;align-items:center;gap:8px;margin:0 4px 12px;padding:0 10px;border:1px solid var(--edge);
-  border-radius:var(--radius-xs);background:var(--field);color:var(--dim);box-shadow:inset 0 -1px 0 0 var(--field-edge);outline:none}
-.sx-search:focus-within{outline:none;box-shadow:inset 0 -2px 0 0 var(--accent)}
-.sx-search .sx-ic{width:15px;height:15px}
-.sx-search input{flex:1 1 auto;min-width:0;padding:7px 0;border:0;outline:0;background:transparent;color:var(--ink);
-  font:13.5px var(--sans);cursor:text}
 .sx-secs{display:flex;flex-direction:column;gap:2px}
 .sx-sec{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:var(--radius-sm);
   background:transparent;color:var(--ink);font:14px var(--sans);text-align:left}
@@ -4199,6 +4196,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-keys{display:inline-flex;gap:4px}
 .sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
+.sx-page h2.sx-found{margin-bottom:18px}
 /* The organisation's model's fields, inside its row on the AI page while it is chosen, on a line of their own under
    the words (settings.js); the values out-specify the settings row's one-field width. */
 .om-fields{flex:1 1 100%;margin-left:42px;display:grid;grid-template-columns:max-content minmax(0,440px);gap:8px 12px;align-items:center;padding:2px 0}
@@ -4332,9 +4330,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .sx.lm-lib details.manage-sec{margin:0;padding:0;border:0}
 .sx.lm-lib details.manage-sec>summary{display:none}
-.sx.lm-lib.is-find details.manage-sec>summary{display:flex}
-/* A search draws the sections on the card's panel, so a patch All sections laid under words on the dots would lie under the panel. */
-.sx.lm-lib.is-find #libPage>.sx-card :is(.e-dot-hug,.e-dot-ic){z-index:auto!important;background:none;box-shadow:none}
+.sx.lm-lib.is-find details.manage-sec>summary{display:flex;cursor:default}
+.sx.lm-lib.is-find details.manage-sec:not(.team-off)>summary:hover h3{color:var(--ink)}
 /* Each section is the box its own width rules read, so a list in a column lays out for the column. */
 .sx.lm-lib.is-all details.manage-sec{margin:0;min-width:0;container-type:inline-size}
 .sx.lm-lib.is-all details.manage-sec[data-mg="catmac"]{container-name:lwtree}
@@ -4533,7 +4530,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 #mgCatList>*{grid-column:1/-1;min-width:0}
 #mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:grid;grid-template-columns:subgrid}
 .sx.lm-lib .ec-here{margin-top:14px;container-type:inline-size}
-.sx.lm-lib.is-find details[data-mg="data"] .manage-secbody{padding:0 12px 12px}
 .ec-pn{position:relative}
 .ec-pn>.ec-group{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0;padding:12px 16px 10px}
 .ec-pn>.ec-group small{font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
@@ -4687,6 +4683,12 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-mt .mt-sec h3+.mt-row,.sx.lm-mt .mt-sec h3+.mt-tab{border-top:0}
 .sx.lm-mt .mt-row .v{font:12.5px var(--mono)}
 .sx.lm-mt .mt-tab{padding:10px 16px;border-top:1px solid var(--line)}
+/* The found page (maintenance.js mtApplyFind): the sections that hold the words, packed in the grid's columns. */
+.sx.lm-mt[data-page="find"] #mtLede{display:none}
+.sx.lm-mt[data-page="find"] .mt-grid{row-gap:16px}
+.sx.lm-mt[data-page="find"] .mt-sec.mt-hit{display:block;margin:0}
+.sx.lm-mt[data-page="find"] .mt-reset.mt-hit{display:grid}
+.sx.lm-mt[data-page="find"] .mt-miss{display:none}
 @media (max-width:720px){
   .sx.lm-mt .mt-grid{grid-template-columns:minmax(0,1fr)}
 }
@@ -9746,6 +9748,8 @@ What is typed here stays in this browser.`;
     "Needs a team": "Wymaga zespołu",
     "Needs a catalog": "Wymaga katalogu",
     "No setting matches this search.": "Żadne ustawienie nie pasuje do tego wyszukiwania.",
+    "Search maintenance": "Szukaj w Konserwacji",
+    "Nothing in Maintenance matches this search.": "Nic w Konserwacji nie pasuje do tego wyszukiwania.",
     "Open": "Otwórz",
     "Starting and closing": "Uruchamianie i zamykanie",
     "Start with Windows": "Uruchamiaj razem z systemem Windows",
@@ -13788,7 +13792,6 @@ What is typed here stays in this browser.`;
     tabSaveTimer: () => tabSaveTimer,
     tabSessionPayload: () => tabSessionPayload,
     tabs: () => tabs,
-    turnScreenTabToCards: () => turnScreenTabToCards,
     watchTabPath: () => watchTabPath,
     wireTabDrag: () => wireTabDrag,
     wireTabListBeforeOpen: () => wireTabListBeforeOpen
@@ -14552,9 +14555,12 @@ What is typed here stays in this browser.`;
     isScreenOn: () => isScreenOn,
     openScreenTab: () => openScreenTab,
     registerScreen: () => registerScreen,
+    screenFind: () => screenFind,
+    screenFindChanged: () => screenFindChanged,
     screenOn: () => screenOn,
     screens: () => screens,
     setPrevTabId: () => setPrevTabId,
+    wireScreenFind: () => wireScreenFind,
     wireScreenTabsChange: () => wireScreenTabsChange,
     wireScreenTabsReturn: () => wireScreenTabsReturn
   });
@@ -14564,6 +14570,7 @@ What is typed here stays in this browser.`;
   var prevTabId = null;
   var onScreenChange = null;
   var onScreenReturn = null;
+  var onFindSync = null;
   function registerScreen(id, def) {
     REGISTRY[id] = def;
   }
@@ -14575,6 +14582,20 @@ What is typed here stays in this browser.`;
   }
   function wireScreenTabsReturn(fn) {
     onScreenReturn = fn;
+  }
+  function screenFind(id = screenOn) {
+    const def = id ? REGISTRY[id] : null;
+    return def && def.find ? def.find : null;
+  }
+  function wireScreenFind(fn) {
+    onFindSync = fn;
+  }
+  function screenFindChanged() {
+    if (onFindSync) onFindSync();
+  }
+  function forgetFind(id) {
+    const f = screenFind(id);
+    if (f && typeof f.forget === "function") f.forget();
   }
   function setPrevTabId(id) {
     if (id && !screens.includes(id)) prevTabId = id;
@@ -14599,6 +14620,7 @@ What is typed here stays in this browser.`;
   function closeScreenTab(id) {
     const idx = screens.indexOf(id);
     if (idx >= 0) screens.splice(idx, 1);
+    forgetFind(id);
     if (screenOn === id) {
       screenOn = "";
       if (typeof document !== "undefined" && document.body && document.body.classList) {
@@ -14616,6 +14638,7 @@ What is typed here stays in this browser.`;
   function dropScreenTab(id) {
     const idx = screens.indexOf(id);
     if (idx >= 0) screens.splice(idx, 1);
+    forgetFind(id);
     if (screenOn === id) {
       screenOn = "";
       if (typeof document !== "undefined" && document.body && document.body.classList) {
@@ -14659,12 +14682,14 @@ What is typed here stays in this browser.`;
   var tabSaveTimer = null;
   var tabOrder = [];
   var editingTabId = null;
+  var barScreen = "";
   wireScreenTabsChange(() => {
     if (screenOn) {
-      snapshotActiveTab(true);
+      if (!barScreen) snapshotActiveTab(true);
       if (intentEl) {
-        intentEl.value = "";
-        intentEl.classList.remove("set");
+        const f = screenFind();
+        intentEl.value = f ? String(f.query() || "") : "";
+        intentEl.classList.toggle("set", !!intentEl.value.trim());
         syncIntentClearBtns();
       }
       if (pax) {
@@ -14672,11 +14697,23 @@ What is typed here stays in this browser.`;
         const paxClear = $("#paxClear");
         if (paxClear) paxClear.disabled = true;
       }
+      hooks.updateIntentPlaceholder();
     }
+    barScreen = screenOn;
+    syncScreenOff();
     drawTabs();
     if (typeof hooks.syncRailGeometry === "function") hooks.syncRailGeometry();
     if (typeof hooks.syncAddFab === "function") hooks.syncAddFab();
   });
+  function syncScreenOff() {
+    try {
+      document.querySelectorAll(".fills .paxrole, #seg").forEach((el) => {
+        if (screenOn) el.setAttribute("inert", "");
+        else el.removeAttribute("inert");
+      });
+    } catch (_) {
+    }
+  }
   wireScreenTabsReturn((id) => {
     if (id && tabs.some((x) => x.id === id)) switchTab(id, true);
     else if (tabs[0]) switchTab(tabs[0].id, true);
@@ -14990,39 +15027,8 @@ What is typed here stays in this browser.`;
       }
     });
   }
-  function turnScreenTabToCards(val, paxVal) {
-    const sid = screenOn;
-    if (!sid) return;
-    dropScreenTab(sid);
-    const tb = blankTab(roleSel ? roleSel.value : "");
-    tb.intentBox = String(val != null ? val : "");
-    if (paxVal) tb.pax = String(paxVal);
-    tabs.push(tb);
-    activeTabId = tb.id;
-    setPrevTabId(tb.id);
-    applyTab(tb);
-    saveTabSession();
-    try {
-      const inPax = Boolean(paxVal) || typeof document !== "undefined" && document.activeElement === pax;
-      if (inPax && pax) {
-        pax.focus({ preventScroll: true });
-        const len = pax.value.length;
-        if (typeof pax.setSelectionRange === "function") pax.setSelectionRange(len, len);
-      } else if (intentEl) {
-        intentEl.focus({ preventScroll: true });
-        const len = intentEl.value.length;
-        if (typeof intentEl.setSelectionRange === "function") intentEl.setSelectionRange(len, len);
-      }
-    } catch (_) {
-    }
-  }
   function scheduleTabSave() {
-    if (screenOn) {
-      if (pax && pax.value) {
-        turnScreenTabToCards("", pax.value);
-      }
-      return;
-    }
+    if (screenOn) return;
     wirePaxBlur();
     paxTabId = activeTabId;
     const tb = tabs.find((x) => x.id === activeTabId);
@@ -36948,7 +36954,9 @@ What is typed here stays in this browser.`;
         if (head) head.textContent = t("Readings");
       }
       g.outerHTML = mtGridHtml();
-      if (root) hugDottedGround(root);
+      const sx = mtRoot();
+      if (sx) mtApplyFind(sx);
+      else if (root) hugDottedGround(root);
     }, 120);
   }
   function wireMaintenanceWatch() {
@@ -36990,6 +36998,58 @@ What is typed here stays in this browser.`;
     if (cp) cp.onclick = () => copy(mtReportText(), "Report copied");
   }
   var mtOn = "health";
+  var mtQuery = "";
+  function mtRoot() {
+    const sh = typeof document !== "undefined" ? document.getElementById("screenHost") : null;
+    return sh && !sh.hidden ? sh.querySelector(".sx.lm-mt") : null;
+  }
+  function mtApplyFind(root) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    const q = foldAccents(mtQuery).trim(), has = (w) => foldAccents(w).indexOf(q) >= 0;
+    root.setAttribute("data-page", q ? "find" : mtOn);
+    root.querySelectorAll(".sx-sec[data-mt]").forEach((b) => {
+      const on = !q && b.getAttribute("data-mt") === mtOn;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+    const page = mtPages().filter((p) => p.key === mtOn)[0];
+    const title = root.querySelector("#mtTitle");
+    if (title) title.textContent = q ? String(mtQuery).trim() : page ? page.name : "";
+    const lede = root.querySelector("#mtLede");
+    if (lede) lede.textContent = q || mtOn === "health" ? "" : mtLede()[mtOn] || "";
+    let any = false;
+    root.querySelectorAll(".mt-sec").forEach((sec) => {
+      const h = sec.querySelector("h3"), whole = !!q && has(h ? h.textContent : "");
+      let hit = whole;
+      Array.from(sec.children).forEach((c) => {
+        if (c === h) return;
+        const ok = !q || whole || has(c.textContent);
+        c.classList.toggle("mt-miss", !ok);
+        if (ok) hit = true;
+      });
+      sec.classList.toggle("mt-hit", !!q && hit);
+      if (q && hit) any = true;
+    });
+    const reset = root.querySelector("#mtResetRow");
+    if (reset) {
+      const ok = !!q && has(reset.textContent);
+      reset.classList.toggle("mt-hit", ok);
+      if (ok) any = true;
+    }
+    let none = root.querySelector("#mtNone");
+    if (q && !any) {
+      if (!none) {
+        none = document.createElement("p");
+        none.className = "sx-none";
+        none.id = "mtNone";
+        (root.querySelector("#mtPage") || root).appendChild(none);
+      }
+      none.textContent = t("Nothing in Maintenance matches this search.");
+    } else if (none) none.remove();
+    flowColumns(root.querySelector(".mt-grid"));
+    hugDottedGround(root);
+  }
   var mtPages = () => [
     { key: "health", icon: "health", name: t("Health") },
     { key: "engine", icon: "desks", name: t("Engine and display") },
@@ -37154,19 +37214,10 @@ What is typed here stays in this browser.`;
     if (!buttons || !buttons.length) return;
     const show = (key) => {
       mtOn = key || "health";
-      root.setAttribute("data-page", mtOn);
-      root.querySelectorAll(".sx-sec[data-mt]").forEach((b) => {
-        const on = b.getAttribute("data-mt") === mtOn;
-        if (b.classList) b.classList.toggle("on", on);
-        if (on) b.setAttribute("aria-current", "page");
-        else b.removeAttribute("aria-current");
-      });
-      const page = mtPages().filter((p) => p.key === mtOn)[0];
-      const title = root.querySelector("#mtTitle");
-      if (title && page) title.textContent = page.name;
-      const lede = root.querySelector("#mtLede");
-      if (lede) lede.textContent = mtOn === "health" ? "" : mtLede()[mtOn] || "";
-      hugDottedGround(root);
+      const had = !!mtQuery;
+      mtQuery = "";
+      if (had) screenFindChanged();
+      mtApplyFind(root);
     };
     buttons.forEach((b) => {
       b.onclick = () => show(b.getAttribute("data-mt"));
@@ -37179,8 +37230,21 @@ What is typed here stays in this browser.`;
     render: (host, closeFn) => {
       host.innerHTML = mtShellHtml();
       wireMaintenanceActions(host);
-      wireMtShell(host.querySelector ? host.querySelector(".sx.lm-mt") : null);
+      const root = host.querySelector ? host.querySelector(".sx.lm-mt") : null;
+      wireMtShell(root);
+      if (root) mtApplyFind(root);
       hugDottedGround(host);
+    },
+    find: {
+      words: () => t("Search maintenance"),
+      query: () => mtQuery,
+      set: (q) => {
+        mtQuery = String(q || "");
+        mtApplyFind(mtRoot());
+      },
+      forget: () => {
+        mtQuery = "";
+      }
     }
   });
   function openMaintenance(backFn) {
@@ -42297,20 +42361,26 @@ What is typed here stays in this browser.`;
     if (page.classList) {
       if (q) page.classList.add("is-find");
       else page.classList.remove("is-find");
-      if (isAll) page.classList.add("is-all");
+      if (isAll || q) page.classList.add("is-all");
       else page.classList.remove("is-all");
     }
     let countEl = null;
     let totalHits = 0;
+    const names = {};
+    if (q) libSections().forEach((s) => {
+      names[s.key] = s.name;
+    });
     page.querySelectorAll("details.manage-sec").forEach((d) => {
       const key = d.getAttribute("data-mg");
-      if (!q) {
-        const show = isAll || key === libOn;
+      const whole = !!q && !(d.classList && d.classList.contains("team-off")) && libFold(names[key]).indexOf(q) >= 0;
+      if (whole) totalHits++;
+      if (!q || whole) {
+        const show = whole || isAll || key === libOn;
         const off = d.classList && d.classList.contains("team-off");
         if (show) d.removeAttribute("hidden");
         else d.setAttribute("hidden", "");
         d.open = show && !off;
-        if (key === libOn) {
+        if (!q && key === libOn) {
           const c = d.querySelector(".mg-count");
           if (c) countEl = c;
         }
@@ -42369,8 +42439,8 @@ What is typed here stays in this browser.`;
             } else r.setAttribute("hidden", "");
           });
         } else if (key === "who") {
-          const names = whoOptions().join(" ");
-          hit = libFold(d.textContent).indexOf(q) >= 0 || libFold(names).indexOf(q) >= 0;
+          const names2 = whoOptions().join(" ");
+          hit = libFold(d.textContent).indexOf(q) >= 0 || libFold(names2).indexOf(q) >= 0;
           d.querySelectorAll(".lw-name[data-wrow]").forEach((r) => {
             const name = r.getAttribute("data-wrow") || "";
             if (!q || libFold(name).indexOf(q) >= 0) r.removeAttribute("hidden");
@@ -42460,43 +42530,18 @@ What is typed here stays in this browser.`;
     if (!page || typeof page.querySelectorAll !== "function") return;
     const buttons = page.querySelectorAll(".sx-sec[data-lm]");
     if (!buttons || !buttons.length) return;
-    const find = page.querySelector("#libSearch");
     buttons.forEach((b) => {
       b.onclick = () => {
-        const wasList = libView === "list";
+        const wasList = libView === "list", had = !!libQuery;
         libView = "list";
         libOn = b.getAttribute("data-lm") || libOn;
         libQuery = "";
         mgOpen.add(libOn);
-        if (find) find.value = "";
+        if (had) screenFindChanged();
         if (wasList && showLibSection(page)) return;
         paintLibrary();
       };
     });
-    if (find) {
-      find.oninput = () => {
-        libQuery = find.value;
-        if (filterLibPage(page)) return;
-        const at2 = find.selectionStart;
-        paintLibrary();
-        const again = document.getElementById("libSearch");
-        if (!again) return;
-        try {
-          again.focus();
-          if (at2 != null && again.setSelectionRange) again.setSelectionRange(at2, at2);
-        } catch (e) {
-        }
-      };
-      find.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !find.value) return;
-        e.preventDefault();
-        if (e.stopPropagation) e.stopPropagation();
-        libQuery = "";
-        find.value = "";
-        if (filterLibPage(page)) return;
-        paintLibrary();
-      });
-    }
     const st = page.querySelector("#libSettings");
     if (st) st.onclick = () => hooks.openSettings();
     const at = page.querySelector("#libPage");
@@ -42802,12 +42847,10 @@ What is typed here stays in this browser.`;
     ].join("");
     const kept = !isHist && libDrawn && libDrawn.key === key && libDrawn.page.isConnected === false ? libDrawn.page : null;
     if (kept) host.replaceChildren(kept);
-    else host.innerHTML = '<div class="sx lm lm-lib lib-screen lib-list' + (isHist ? " is-history" : "") + '" tabindex="-1"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Library")) + '">' + libraryHeadHtml() + '<label class="sx-search">' + lmIcon("search") + '<input type="search" id="libSearch" autocomplete="off" spellcheck="false" placeholder="' + esc(libFind()) + '" aria-label="' + esc(libFind()) + '" value="' + esc(libQuery) + '"></label><div class="sx-secs" id="libSecs">' + libNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">' + lmIcon("general") + esc(t("Settings")) + "</button></div></nav>" + (isHist ? '<div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + " · <span data-i18n-skip>" + esc(t("Saved copies")) + '</span></div><div class="screen-head"><h2>' + esc(t("Saved copies")) + '</h2></div><div class="sx-card"><div id="ehView"></div></div></div>' : '<div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + (name ? " · <span data-i18n-skip>" + esc(name) + "</span>" : "") + '</div><h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p><div class="sx-card">' + bodyHtml + "</div></div>") + "</div>" + (isHist ? '<div class="screen-actions"><div class="mf-left"></div><button type="button" class="btn primary" id="ehClose">' + esc(t("Back to the Library")) + "</button></div>" : "") + "</div>";
+    else host.innerHTML = '<div class="sx lm lm-lib lib-screen lib-list' + (isHist ? " is-history" : "") + '" tabindex="-1"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Library")) + '">' + libraryHeadHtml() + '<div class="sx-secs" id="libSecs">' + libNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">' + lmIcon("general") + esc(t("Settings")) + "</button></div></nav>" + (isHist ? '<div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + " · <span data-i18n-skip>" + esc(t("Saved copies")) + '</span></div><div class="screen-head"><h2>' + esc(t("Saved copies")) + '</h2></div><div class="sx-card"><div id="ehView"></div></div></div>' : '<div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + (name ? " · <span data-i18n-skip>" + esc(name) + "</span>" : "") + '</div><h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p><div class="sx-card">' + bodyHtml + "</div></div>") + "</div>" + (isHist ? '<div class="screen-actions"><div class="mf-left"></div><button type="button" class="btn primary" id="ehClose">' + esc(t("Back to the Library")) + "</button></div>" : "") + "</div>";
     const page = kept || host.querySelector(".lib-list");
     libDrawn = isHist ? null : { key, page };
     if (kept) {
-      const findEl = page.querySelector("#libSearch");
-      if (findEl && findEl.value !== libQuery) findEl.value = libQuery;
       applyLibView(page);
       const at2 = page.querySelector("#libPage");
       if (at2) at2.scrollTop = 0;
@@ -42835,13 +42878,27 @@ What is typed here stays in this browser.`;
     if (fk) focusSame(host, fk);
     libAddSync();
     const at = document.activeElement;
-    if (!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard")))
+    if (!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard, #intentComboWrap")))
       try {
         page.focus({ preventScroll: true });
       } catch (e) {
       }
   }
-  registerScreen(LIB_SCREEN, { title: () => t("Library"), render: (host) => paintLibrary(host) });
+  registerScreen(LIB_SCREEN, {
+    title: () => t("Library"),
+    render: (host) => paintLibrary(host),
+    find: {
+      words: libFind,
+      query: () => libQuery,
+      forget: () => {
+        libQuery = "";
+      },
+      set: (q) => {
+        libQuery = String(q || "");
+        if (!filterLibPage(libPage())) paintLibrary();
+      }
+    }
+  });
   var CHIP_COL_NARROW = 320;
   var CHIP_COL_DATE = 520;
   var chipOverflowRO = null;
@@ -43054,7 +43111,11 @@ What is typed here stays in this browser.`;
     );
     if (page && page.querySelectorAll) page.querySelectorAll("details.manage-sec > summary").forEach((sum) => {
       sum.onclick = (e) => {
-        if (libOn !== "all" || libFold(libQuery)) return;
+        if (libFold(libQuery)) {
+          e.preventDefault();
+          return;
+        }
+        if (libOn !== "all") return;
         e.preventDefault();
         const d = sum.parentElement;
         if (!d || d.classList && d.classList.contains("team-off")) return;
@@ -44332,7 +44393,11 @@ What is typed here stays in this browser.`;
   function settingsFound(query) {
     const q = scFold(query).trim();
     if (!q) return [];
-    return settingsSections().map((s) => ({ sec: s, rows: [].concat(...s.groups.map((g) => g.rows.concat(g.more || []))).filter((r) => r.key === "shortcuts" ? shortcutsShown(q) > 0 : scFold(rowWords(r)).indexOf(q) >= 0) })).filter((x) => x.rows.length);
+    return settingsSections().map((s) => {
+      const rows = [].concat(...s.groups.map((g) => g.rows.concat(g.more || [])));
+      if (!s.off && scFold(s.name).indexOf(q) >= 0) return { sec: s, rows };
+      return { sec: s, rows: rows.filter((r) => r.key === "shortcuts" ? shortcutsShown(q) > 0 : scFold(rowWords(r)).indexOf(q) >= 0) };
+    }).filter((x) => x.rows.length);
   }
   function navOn() {
     if (sxQuery.trim()) return "";
@@ -44383,10 +44448,10 @@ What is typed here stays in this browser.`;
   function settingsPageHtml(on, query) {
     const q = String(query || "").trim();
     if (q) {
-      const found = settingsFound(q);
-      if (!found.length) return '<div class="sx-crumb">' + esc(t("Settings")) + '</div><p class="sx-none">' + esc(t("No setting matches this search.")) + "</p>";
+      const found = settingsFound(q), head = '<div class="sx-crumb">' + esc(t("Settings")) + '</div><h2 class="sx-found" data-i18n-skip>' + esc(q) + "</h2>";
+      if (!found.length) return head + '<p class="sx-none">' + esc(t("No setting matches this search.")) + "</p>";
       const secs2 = found.map((f) => ({ id: f.sec.id, name: f.sec.name, groups: [{ rows: f.rows }] }));
-      return '<div class="sx-crumb">' + esc(t("Settings")) + "</div>" + allColumnsHtml(secs2, false);
+      return head + allColumnsHtml(secs2, false);
     }
     if (!on || on === "all") return onePageHtml();
     const secs = settingsSections(), s = secs.find((x) => x.id === on) || secs[0];
@@ -44400,7 +44465,7 @@ What is typed here stays in this browser.`;
     return document.getElementById("screenHost");
   }
   function settingsScreenHtml() {
-    return '<div class="sx"><nav class="sx-nav" aria-label="' + esc(t("Settings")) + '"><h1>' + esc(t("Settings")) + '</h1><label class="sx-search">' + sxIcon("search") + '<input type="search" id="sxSearch" autocomplete="off" spellcheck="false" placeholder="' + esc(t("Search settings")) + '" aria-label="' + esc(t("Search settings")) + '" value="' + esc(sxQuery) + '"></label><div class="sx-secs" id="sxSecs">' + settingsNavHtml(navOn()) + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="sxLibrary">' + sxIcon("cards") + esc(t("Library")) + '</button></div></nav><div class="sx-page" id="setBody"></div></div>';
+    return '<div class="sx"><nav class="sx-nav" aria-label="' + esc(t("Settings")) + '"><h1>' + esc(t("Settings")) + '</h1><div class="sx-secs" id="sxSecs">' + settingsNavHtml(navOn()) + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="sxLibrary">' + sxIcon("cards") + esc(t("Library")) + '</button></div></nav><div class="sx-page" id="setBody"></div></div>';
   }
   var sxEscWired = false;
   function onSectionEscape(e) {
@@ -44435,23 +44500,6 @@ What is typed here stays in this browser.`;
       if (!b) return;
       showSection(b.getAttribute("data-sx"));
     };
-    const find = host.querySelector("#sxSearch");
-    if (find) {
-      find.oninput = () => {
-        sxQuery = find.value;
-        paintNav();
-        paintSettings();
-      };
-      find.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !find.value) return;
-        e.preventDefault();
-        e.stopPropagation();
-        find.value = "";
-        sxQuery = "";
-        paintNav();
-        paintSettings();
-      });
-    }
     const lib = host.querySelector("#sxLibrary");
     if (lib) lib.onclick = () => hooks.openManage();
     paintSettings();
@@ -44461,11 +44509,11 @@ What is typed here stays in this browser.`;
     if (secs) secs.innerHTML = settingsNavHtml(navOn());
   }
   function showAll() {
-    const was = sxOn;
+    const was = sxOn, had = !!sxQuery;
     sxOn = "";
     sxQuery = "";
-    const host = settingsHost(), find = host && host.querySelector("#sxSearch");
-    if (find) find.value = "";
+    const host = settingsHost();
+    if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
     paintNav();
     paintSettings();
@@ -44478,10 +44526,11 @@ What is typed here stays in this browser.`;
       showAll();
       return;
     }
+    const had = !!sxQuery;
     sxOn = id;
     sxQuery = "";
-    const host = settingsHost(), find = host && host.querySelector("#sxSearch");
-    if (find) find.value = "";
+    const host = settingsHost();
+    if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
     paintNav();
     paintSettings();
@@ -44790,7 +44839,8 @@ What is typed here stays in this browser.`;
   }
   function paintKeysInline() {
     const host = settingsHost(), box = host && host.querySelector("#scListInline");
-    if (box) wireShortcutsList(box, paintKeysInline, scFold(sxQuery).trim());
+    const q = scFold(sxQuery).trim();
+    if (box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q) >= 0 ? "" : q);
   }
   function syncColFloorRow() {
     const sl = document.querySelector("#setColFloor");
@@ -44998,7 +45048,19 @@ What is typed here stays in this browser.`;
   }
   registerScreen("settings", {
     title: () => t("Settings"),
-    render: (host) => renderSettings(host)
+    render: (host) => renderSettings(host),
+    find: {
+      words: () => t("Search settings"),
+      query: () => sxQuery,
+      set: (q) => {
+        sxQuery = String(q || "");
+        paintNav();
+        paintSettings();
+      },
+      forget: () => {
+        sxQuery = "";
+      }
+    }
   });
   function openSettings(section) {
     const id = SX_ALIAS[section] || section;
@@ -45179,8 +45241,14 @@ What is typed here stays in this browser.`;
   // src/modules/search-box.js
   function updateIntentPlaceholder() {
     if (!intentEl) return;
+    const ph = $("#intentPh"), f = screenFind();
+    if (f) {
+      const w = f.words();
+      intentEl.placeholder = w;
+      if (ph) ph.innerHTML = "<span>" + esc(w) + "</span>";
+      return;
+    }
     intentEl.placeholder = t("Search scenarios and replies");
-    const ph = $("#intentPh");
     if (ph) ph.innerHTML = "<span>" + t("Search scenarios and replies") + '</span><span class="ph-keys">' + t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several") + "</span>";
   }
   function clearSearchQuery() {
@@ -45200,23 +45268,27 @@ What is typed here stays in this browser.`;
     railDecorate(false);
     railScheduleSort();
   }
+  function screenBarShow() {
+    const f = screenFind();
+    if (!f || !intentEl) return;
+    intentEl.value = String(f.query() || "");
+    intentEl.classList.toggle("set", !!intentEl.value.trim());
+    syncIntentClearBtns();
+  }
+  function screenBarSet(v) {
+    const f = screenFind();
+    if (!f) return;
+    f.set(String(v || ""));
+    screenBarShow();
+  }
   function wireSearchBox() {
+    wireScreenFind(screenBarShow);
     intentEl.oninput = () => {
-      noteSearchTyping();
       if (screenOn) {
-        setRailSettled(false);
-        putEntrySel(null);
-        markEntrySel();
-        setRailSel(-1);
-        setRailMarkUsed(false);
-        setSemiKind(null);
-        kbdNav(true);
-        turnScreenTabToCards(intentEl.value);
-        intentEl.classList.toggle("set", !!String(intentEl.value || "").trim());
-        syncIntentClearBtns();
-        queueSearchSettle();
+        screenBarSet(intentEl.value);
         return;
       }
+      noteSearchTyping();
       intentEl.classList.toggle("set", !!String(intentEl.value || "").trim());
       syncIntentClearBtns();
       putEntrySel(null);
@@ -45229,7 +45301,7 @@ What is typed here stays in this browser.`;
       scheduleTabSave();
     };
     intentEl.addEventListener("beforeinput", (e) => {
-      if (!cats.length) return;
+      if (screenOn || !cats.length) return;
       if (e.inputType && e.inputType.indexOf("insert") !== 0) return;
       const q = String(intentEl.value || "");
       if (q.trim() && !(intentEl.selectionStart === 0 && intentEl.selectionEnd === q.length)) return;
@@ -45239,12 +45311,13 @@ What is typed here stays in this browser.`;
       if (e.altKey || e.metaKey) return;
       if (e.key === "Escape") {
         if (screenOn) {
-          try {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (intentEl.value) screenBarSet("");
+          else try {
             intentEl.blur();
           } catch (_) {
           }
-          e.preventDefault();
-          e.stopImmediatePropagation();
           return;
         }
         e.preventDefault();
@@ -45254,6 +45327,7 @@ What is typed here stays in this browser.`;
         escapeHeld(false);
         return;
       }
+      if (screenOn) return;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         const v = intentEl.value || "";
         const atEdge = !v || (e.key === "ArrowLeft" ? intentEl.selectionStart === 0 && intentEl.selectionEnd === 0 : intentEl.selectionStart === v.length && intentEl.selectionEnd === v.length);
@@ -45395,6 +45469,14 @@ What is typed here stays in this browser.`;
       intentClearBtn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (screenOn) {
+          screenBarSet("");
+          try {
+            intentEl.focus();
+          } catch (_) {
+          }
+          return;
+        }
         clearSearchQuery();
         try {
           intentEl.focus();
@@ -46360,7 +46442,7 @@ What is typed here stays in this browser.`;
       if (row2) laneCopy(+row2.dataset.k, false, txt && txt.dataset.b != null ? +txt.dataset.b : 0);
     });
     if (intentEl) intentEl.addEventListener("input", () => {
-      if (lanesOn && String(intentEl.value || "")) toggleLanes(false);
+      if (lanesOn && !screenOn && String(intentEl.value || "")) toggleLanes(false);
     });
     if (typeof ResizeObserver === "function") {
       laneRO = new ResizeObserver(() => {

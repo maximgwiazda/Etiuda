@@ -17,7 +17,7 @@
  *   s6 a section heading opens that section; the crumb (All settings, absent on the one page) and All settings return; Escape returns
  *   s9 from 1100 to 2560 px no row's words run under its control, on the one page and three sections opened alone
  *   s10 sections on the one page read left to right with no hole under one, at every column count (1, 2, 3 and 4 columns)
- *   s7 a search on the one page leaves only the matching rows, each under its heading
+ *   s7 a search in the header's bar on the one page leaves only the matching rows, each under its heading
  *   s8 openSettings("general") opens General alone, and the agent's name is in Account, not General; openSettings() opens the one page
  *   s11 in Polish, 546 to 2560 px: a row's words keep 260 px beside their control or the control stands under them at
  *       the row's width, its options one line in equal shares; nothing scrolls sideways
@@ -348,7 +348,7 @@ try {
     return { inside, stops, note: note ? note.textContent.trim() : "", hidden: picture.getAttribute("aria-hidden") };
   });
   let tabHit = false;
-  await page.focus("#sxSearch");
+  await page.focus("#sxSecs .sx-sec.on");
   for (let i = 0; i < 30 && !tabHit; i++) {
     await page.keyboard.press("Tab");
     tabHit = await page.evaluate(() => {
@@ -479,7 +479,7 @@ try {
   await page.evaluate(() => openSettings());
   await sleep(40);
   const s7before = await readPage(page);
-  await page.click("#sxSearch");
+  await page.click("#intent");
   await page.keyboard.type("blur");
   await sleep(80);
   const s7res = await page.evaluate(() => {
@@ -498,7 +498,7 @@ try {
   const s7ok = s7before.h2 === "Settings" && s7before.chosen[0] === "All settings" && s7before.blocks.length >= 3
     && s7res.blur >= 1 && s7res.theme === 0 && s7res.under && s7res.heads.indexOf("Appearance") >= 0
     && s7res.heads.indexOf("General") < 0;
-  check(s7ok, "s7 typing in the rail's search on the one page leaves only the matching rows, each under its section heading",
+  check(s7ok, "s7 typing in the header's bar on the one page leaves only the matching rows, each under its section heading",
     { before: { h2: s7before.h2, chosen: s7before.chosen, n: s7before.blocks.length }, after: s7res });
 
   /* s8. openSettings with a section, and with none. */

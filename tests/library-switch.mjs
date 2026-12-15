@@ -22,8 +22,9 @@
  *        budget, so ls1 to ls3 would see the fault
  *   ls5  a change made while the Library is away reaches it: a card starred from the desk is starred in the Library
  *        when its tab is fronted again, so a page put back is never a stale one
- *   ls6  each search keystroke in #libSearch and Escape to clear draws at most 10 elements (only the filtered list)
- *   ls7  typing a search filters to matching rows with focus held on #libSearch, and Escape restores the section
+ *   ls6  each search keystroke in the header's bar (#intent) and Escape to clear draws at most 30 elements: the filtered list,
+ *        and the patches the found page's section names and counts wear on the dots, as All sections' do
+ *   ls7  typing a search in the bar filters to matching rows with focus held on the bar, and Escape restores the section
  *   ls8  after several Library repaints, one ResizeObserver lives for the tree's card box and one for the intents list,
  *        and the packed columns keep at most one, counted apart since it also watches .sx-card sections
  *   ls9  hover-title updates touch only shown rows (0 when collapsed, 1 on pointerenter, not all 248)
@@ -44,7 +45,7 @@ const puppeteer = require("puppeteer-core");
 let fails = 0, checks = 0;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 14, REPS = 5, BUDGET = 1000, KEY_BUDGET = 10;
+const EXPECTED = 14, REPS = 5, BUDGET = 1000, KEY_BUDGET = 30;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -180,10 +181,10 @@ try {
     + " in the Library fronted again (wanted " + star.want + ")");
   await p.evaluate(id => window.toggleFavourite(id), star.id);
 
-  /* Search keystrokes in #libSearch and Escape to clear: only the filtered list updates, never a full redraw. */
+  /* Search keystrokes in the bar and Escape to clear: only the filtered list updates, never a full redraw. */
   await (await p.$('#libSecs .sx-sec[data-lm="data"]')).click();
   await sleep(200);
-  await p.focus("#libSearch");
+  await p.focus("#intent");
   const keyRows = [];
   for (const k of ["o", "r", "d", "e", "r", "z", "Backspace", "Escape"]) {
     await mark();
@@ -196,13 +197,13 @@ try {
     keyRows.push({ drawn, paint: d });
   }
   const keySay = keyRows.map(r => r.drawn + "/" + r.paint).join(" ");
-  check(most(keyRows) <= KEY_BUDGET, "ls6 search keystrokes and Escape in #libSearch: most drawn " + most(keyRows)
+  check(most(keyRows) <= KEY_BUDGET, "ls6 search keystrokes and Escape in the bar: most drawn " + most(keyRows)
     + ", median " + median(keyRows.map(r => r.paint)) + " ms to paint (" + keySay + "); at most " + KEY_BUDGET + " drawn");
 
-  await p.focus("#libSearch");
+  await p.focus("#intent");
   for (const k of ["o", "r", "d", "e", "r"]) { await p.keyboard.press(k); await sleep(80); }
   const midSearch = await p.evaluate(() => ({
-    focused: document.activeElement && document.activeElement.id === "libSearch",
+    focused: document.activeElement && document.activeElement.id === "intent",
     title: (document.getElementById("libTitle") || {}).textContent || "",
     shownIntents: [...document.querySelectorAll(".mg-intents .manage-row[data-introw]")].filter(r => !r.hasAttribute("hidden")).length,
     totalIntents: document.querySelectorAll(".mg-intents .manage-row[data-introw]").length,
@@ -211,15 +212,15 @@ try {
   await p.keyboard.press("Escape");
   await sleep(200);
   const afterEsc = await p.evaluate(() => ({
-    focused: document.activeElement && document.activeElement.id === "libSearch",
-    val: (document.getElementById("libSearch") || {}).value,
+    focused: document.activeElement && document.activeElement.id === "intent",
+    val: (document.getElementById("intent") || {}).value,
     isFind: document.querySelector(".lib-list") && document.querySelector(".lib-list").classList.contains("is-find"),
     dataHidden: document.querySelector('details.manage-sec[data-mg="data"]').hasAttribute("hidden"),
   }));
   check(midSearch.focused && midSearch.title === "order" && midSearch.isFind
     && midSearch.shownIntents > 0 && midSearch.shownIntents < midSearch.totalIntents
     && afterEsc.focused && afterEsc.val === "" && !afterEsc.isFind && !afterEsc.dataHidden,
-    "ls7 search filters to matching rows with focus held on #libSearch, and Escape clears back to the section");
+    "ls7 search in the bar filters to matching rows with focus held on the bar, and Escape clears back to the section");
 
   /* Observers alive after N fresh Library paints: one ResizeObserver for the card box and one for intents. */
   const roRes = await p.evaluate(() => {

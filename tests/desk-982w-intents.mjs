@@ -606,7 +606,7 @@ try {
   const i15Res = await page.evaluate(async () => {
     const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const wait = ms => new Promise(r => setTimeout(r, ms));
-    const q = document.getElementById("libSearch");
+    const q = document.getElementById("intent");
     if (!document.querySelector(".sx-card:has(.mg-intents)") || !q) return { ok: false, reason: "no intents box or search" };
     const nameOf = r => ((r.querySelector(".mg-int-t") || r).textContent || "").trim();
     const search = async s => { q.value = s; q.dispatchEvent(new Event("input", { bubbles: true })); await wait(400); };
@@ -744,7 +744,7 @@ try {
     const target = rows.find(r => { const n = nameOf(r); return n.length > 3 && rows.filter(x => nameOf(x).indexOf(n) >= 0).length === 1; });
     if (!target) return { ok: false, why: "no intent with a unique name" };
     const id = target.getAttribute("data-introw"), name = nameOf(target);
-    const q = document.getElementById("libSearch");
+    const q = document.getElementById("intent");
     if (!q) return { ok: false, why: "no search field" };
     q.value = name; q.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise(r => setTimeout(r, 400));
@@ -753,7 +753,7 @@ try {
     const t = now.find(r => r.getAttribute("data-introw") === id);
     const shown = r => !!r && !r.hasAttribute("hidden") && !r.closest("[hidden]");
     const otherHidden = now.filter(r => r !== t && r.hasAttribute("hidden")).length;
-    const q2 = document.getElementById("libSearch");
+    const q2 = document.getElementById("intent");
     if (q2) { q2.value = ""; q2.dispatchEvent(new Event("input", { bubbles: true })); }
     await new Promise(r => setTimeout(r, 200));
     return { ok: !!sec && !sec.hasAttribute("hidden") && shown(t) && otherHidden > 0, name, sec: !!sec && !sec.hasAttribute("hidden"), row: shown(t), otherHidden };

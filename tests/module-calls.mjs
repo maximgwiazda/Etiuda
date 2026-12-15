@@ -6968,7 +6968,7 @@ const CARD_B = {
         const scOk = [scPlain, scStroke].every(
           h => h.indexOf('id="scListInline"') >= 0 && h.indexOf('data-seg="theme"') < 0
         );
-        /* Exercise paintKeysInline -> wireShortcutsList via #sxSearch as the real screen does. */
+        /* Exercise paintKeysInline -> wireShortcutsList through the words the header's bar hands Settings. */
         const origQs = screenHost.querySelector;
         const inlineBox = el({ id: "scListInline" });
         screenHost.querySelector = s => s === "#scListInline" ? inlineBox : origQs.call(screenHost, s);
@@ -6976,14 +6976,12 @@ const CARD_B = {
         try {
           shutAll();
           SET.openSettings("all");
-          const sxSearch = screenHost.querySelector("#sxSearch");
-          if (sxSearch && typeof sxSearch.oninput === "function") {
-            sxSearch.value = "przelacz";
-            sxSearch.oninput();
+          const find = STAB.screenFind("settings");
+          if (find) {
+            find.set("przelacz");
             const ih = inlineBox.innerHTML || "";
             inlineOk = ih.indexOf('data-sc="langToggle"') >= 0 && ih.indexOf('data-sc="clearIntent"') < 0;
-            sxSearch.value = "";
-            sxSearch.oninput();
+            find.set("");
           }
         } finally {
           screenHost.querySelector = origQs;
@@ -7653,8 +7651,8 @@ const CARD_B = {
       return ok || ("fillsHidden: " + fillsHidden);
     });
 
-    // 16. Typing a letter in the main search on each turns that tab into a cards tab with the letter in the field, the tab count unchanged and no other tab fronted
-    check("screen-tabs.js", "D1-16 typing a letter in the main search on each turns that tab into a cards tab with the letter in the field, the tab count unchanged and no other tab fronted", () => {
+    // 16. Typing a letter in the main search on each searches that tab: it stays in front, keeps the letter, and no chat opens
+    check("screen-tabs.js", "D1-16 typing a letter in the main search on each searches that tab: it stays in front with the letter as its words, the tab count unchanged and no chat opened", () => {
       const testScreen = (sid, letter) => {
         STAB.clearScreenOn();
         STAB.screens.length = 0;
@@ -7666,17 +7664,15 @@ const CARD_B = {
         const countBefore = T.tabs.length + STAB.screens.length;
         box.value = letter;
         if (box.oninput) box.oninput();
-        const turned = STAB.screenOn === "" && !body.classList.contains("screen-on");
-        const notInScreens = !STAB.screens.includes(sid);
+        const stayed = STAB.screenOn === sid && body.classList.contains("screen-on") && STAB.screens.includes(sid);
         const countAfter = T.tabs.length + STAB.screens.length;
         const countOk = countBefore === countAfter && countAfter === 3;
-        const curTab = T.tabs.find(x => x.id === T.getActiveTabId());
-        const tabIsCards = curTab && curTab.id !== "t-a" && curTab.id !== "t-b" && curTab.intentBox === letter;
-        const stripPos = T.tabs.indexOf(curTab);
-        const posOk = stripPos === 2;
+        const words = STAB.screenFind(sid) && STAB.screenFind(sid).query() === letter;
+        const chatsKept = T.tabs.every(x => x.intentBox !== letter);
+        if (STAB.screenFind(sid)) STAB.screenFind(sid).set("");
         STAB.clearScreenOn();
         STAB.screens.length = 0;
-        return turned && notInScreens && countOk && tabIsCards && posOk && box.value === letter;
+        return (stayed && countOk && words && chatsKept && box.value === letter) || JSON.stringify({ stayed, countOk, words, chatsKept });
       };
       const sOk = testScreen("settings", "s");
       const lOk = testScreen("library", "l");
@@ -7684,23 +7680,23 @@ const CARD_B = {
       return (sOk === true && lOk === true && mOk === true) || JSON.stringify({ sOk, lOk, mOk });
     });
 
-    // 17. Settings' own search still filters settings and turns nothing
-    check("screen-tabs.js", "D1-17 Settings' own search still filters settings and turns nothing", () => {
+    // 17. The bar over Settings filters settings and turns nothing
+    check("screen-tabs.js", "D1-17 the bar over Settings filters settings and turns nothing", () => {
       start([["t-a", "Anna"], ["t-b", "Bartek"]], "t-a");
       SET.openSettings();
       const countBefore = T.tabs.length + STAB.screens.length;
       const blurHtml = SET.settingsPageHtml("general", "blur");
       const filters = blurHtml.indexOf("Blur effects") >= 0;
-      const find = screenHost.querySelector("#sxSearch");
-      if (find && find.oninput) {
-        find.value = "blur";
-        find.oninput();
-      }
+      box.value = "blur";
+      if (box.oninput) box.oninput();
       const stillSettings = STAB.screenOn === "settings" && body.classList.contains("screen-on");
       const countAfter = T.tabs.length + STAB.screens.length;
       const countOk = countBefore === countAfter;
+      const found = String((screenHost.querySelector("#setBody") || {}).innerHTML || "").indexOf("Blur effects") >= 0;
+      STAB.screenFind("settings").set("");
+      box.value = "";
       STAB.clearScreenOn();
-      return filters && stillSettings && countOk;
+      return (filters && stillSettings && countOk && found) || JSON.stringify({ filters, stillSettings, countOk, found });
     });
 
     // 18. Leaving a screen tab via clearScreenOn restores #pax and #intent on the active conversation tab
@@ -7722,21 +7718,21 @@ const CARD_B = {
         || JSON.stringify({ pax: pax ? pax.value : null, box: box ? box.value : null, id: activeAfter ? activeAfter.id : null });
     });
 
-    // 19. Typing a name into #pax on a screen tab keeps focus and caret in #pax
-    check("tabs.js", "D1-19 typing a name into #pax on a screen tab keeps focus and caret in #pax", () => {
+    // 19. #pax is out of reach on a screen tab; a name reaching it there turns nothing and lands in no chat
+    check("tabs.js", "D1-19 a name reaching #pax on a screen tab, where the page makes it inert, turns nothing and lands in no chat", () => {
       start([["t-a", "Anna"], ["t-b", "Bartek"]], "t-a");
       SET.openSettings();
       if (!pax) return "no pax";
       document.activeElement = pax;
       pax.value = "Jan";
       if (pax.oninput) pax.oninput();
-      const turned = STAB.screenOn === "" && !body.classList.contains("screen-on");
-      const inPax = document.activeElement === pax;
-      const curTab = T.tabs.find(x => x.id === T.getActiveTabId());
-      const paxSaved = curTab && curTab.pax === "Jan";
+      const stayed = STAB.screenOn === "settings" && body.classList.contains("screen-on");
+      const count = T.tabs.length;
+      const saved = T.tabs.some(x => x.pax === "Jan");
+      pax.value = "";
       STAB.clearScreenOn();
       STAB.screens.length = 0;
-      return (turned && inPax && paxSaved) || JSON.stringify({ turned, inPax, paxSaved });
+      return (stayed && count === 2 && !saved) || JSON.stringify({ stayed, count, saved });
     });
 
     // 20. Ctrl+Shift+M while a modal is open closes the modal and fronts Maintenance tab

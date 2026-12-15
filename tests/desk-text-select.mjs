@@ -784,10 +784,10 @@ try {
   });
   await sleep(40);
 
-  // 4.2 Settings search (#sxSearch) and 4.3 Settings text field (#setAgentName)
+  // 4.2 The bar over Settings (#intent) and 4.3 Settings text field (#setAgentName)
   await openMenuItem(page, "settings");
-  await page.waitForFunction(() => !!document.getElementById("sxSearch") && !!document.getElementById("setAgentName"), { timeout: 10000 });
-  await checkFieldEmptyAndTyped(page, "#sxSearch", "Settings search (#sxSearch)");
+  await page.waitForFunction(() => !!document.getElementById("setAgentName"), { timeout: 10000 });
+  await checkFieldEmptyAndTyped(page, "#intent", "the bar over Settings (#intent)");
   await checkFieldEmptyAndTyped(page, "#setAgentName", "Settings text field (#setAgentName)", async () => {
     await page.evaluate(() => {
       const el = document.getElementById("setAgentName");

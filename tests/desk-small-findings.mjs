@@ -853,8 +853,9 @@ try {
     check(seen.every(r => r.n === 4 && r.first === "data" && r.libCols >= 2 && r.libCols === r.setCols && r.gap === 26 && !r.faults.length),
       "fh23h the Library's All sections lays its sections out as All settings does, at 1600 and 2400 px with the sample catalog and at 1600 with none: as many columns, read left to right, each in the column standing shortest right under the one above", seen);
   }
-  /* fh23i: words typed in the Library's search after All sections was drawn: the found block's heading is painted, its words
-     standing out from the panel behind them, read off the screen, dark and light. */
+  /* fh23i: words typed in the bar over the Library after All sections was drawn: the found block's heading is painted, its
+     words standing out from the ground behind them, the panel's or, where the found page has none, the page's, read off the
+     screen, dark and light. */
   {
     const decoder = await browser.newPage();
     const inked = async (png, ground) => decoder.evaluate(async (b64, ground) => {
@@ -869,14 +870,16 @@ try {
       const { ctx, page } = await sampleDeskPage(browser, { width: 1600, height: 900 });
       await page.evaluate(t => { document.documentElement.setAttribute("data-theme", t); openManage(); }, theme);
       await sleep(500);
-      await page.click("#libSearch");
+      await page.click("#intent");
       await page.keyboard.type("order");
       await sleep(600);
       const at = await page.evaluate(() => {
         const d = document.querySelector('#libPage details.manage-sec[data-mg="catmac"]'), h = d && !d.hidden && d.querySelector("summary h3");
         if (!h) return null;
         const r = h.getBoundingClientRect(), cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
-        cx.fillStyle = getComputedStyle(document.querySelector("#libPage>.sx-card")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+        const panel = getComputedStyle(document.querySelector("#libPage>.sx-card")).backgroundColor;
+        cx.fillStyle = /^rgba\(.*,\s*0\)$|^transparent$/.test(panel) ? getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() : panel;
+        cx.fillRect(0, 0, 1, 1);
         return { name: h.textContent.trim(), x: r.left, y: r.top, w: r.width, h: r.height, ground: Array.from(cx.getImageData(0, 0, 1, 1).data).slice(0, 3) };
       });
       let ink = 0;
@@ -886,7 +889,7 @@ try {
     }
     await decoder.close();
     check(seen.every(r => r.name === "Categories & replies" && r.ink >= 40),
-      "fh23i with words typed in the Library's search after All sections, the found Categories & replies block carries its section's name, painted over the panel, dark and light", seen);
+      "fh23i with words typed in the bar over the Library after All sections, the found Categories & replies block carries its section's name, painted over the ground behind it, dark and light", seen);
   }
 
   /* fh34: Clear local changes stands in the Library only while the desk holds something it would clear. */

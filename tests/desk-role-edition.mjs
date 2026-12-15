@@ -7,7 +7,7 @@
  *   ROLE_EDITION_ONLY=<id> node tests/desk-role-edition.mjs   (one check, which is how a plant's scratch copy runs)
  *
  * ntr1  with several roles, a new tab opens with the role of the tab in front: the tab, the hidden value and the drum
- * ntr2  the same from a screen tab in front (the + pressed on Maintenance), and from a screen turned into cards by typing
+ * ntr2  the same from a screen tab in front (the + pressed on Maintenance)
  * ntr3  a catalog with exactly one role: every tab has it, the first, a new one and a cleared one, and the drum shows it
  * ntr4  with several roles and none ever chosen, a new tab has none, and a reply naming the role is refused as it was
  * ntr5  a role alone is not work, inherited, chosen or the catalog's one: closing the window asks nothing and closing all tabs keeps nothing; a name typed is work
@@ -195,14 +195,8 @@ async function ntr2() {
   const fromScreen = { screen: STAB.screenOn, who: front().who, held: roleEl.value, count: T.tabs.length };
   check(fromScreen.count === 2 && fromScreen.screen === "" && fromScreen.who === "Anna" && fromScreen.held === "Anna",
     "ntr2 the + pressed with a screen tab in front opens a conversation with the role of the conversation that was in front", fromScreen);
-  start(SEVERAL, [["t-a", "Ola", "Bartek"]], "t-a");
-  STAB.openScreenTab("maintenance");
-  T.turnScreenTabToCards("hello");
-  const typed = { screen: STAB.screenOn, count: T.tabs.length, who: front().who, held: roleEl.value };
-  check(typed.screen === "" && typed.count === 2 && typed.who === "Bartek" && typed.held === "Bartek",
-    "ntr2b typing on a screen tab turns it into cards with the role of the conversation that was in front", typed);
 }
-if (want("ntr2")) { EXPECTED += 2; await ntr2(); }
+if (want("ntr2")) { EXPECTED += 1; await ntr2(); }
 
 /* ---- ntr3 ----------------------------------------------------------------------------------------------------------------------- */
 async function ntr3() {
@@ -365,8 +359,6 @@ if (want("ntr10")) { EXPECTED += 1; await ntr10(); }
 const PLANTS = [
   { name: "new-tab-front-role", leg: "ntr1", rel: "src/modules/tabs.js",
     line: "  const t=blankTab();" },
-  { name: "new-tab-screen-role", leg: "ntr2", rel: "src/modules/tabs.js",
-    line: "  const tb = blankTab();" },
   { name: "sole-role-fill", leg: "ntr3", rel: "src/modules/tabs.js",
     line: "    who:\"\"," },
   { name: "sole-role-only", leg: "ntr4", rel: "src/modules/role-drum.js",

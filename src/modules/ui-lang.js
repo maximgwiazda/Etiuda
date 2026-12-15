@@ -1235,6 +1235,8 @@ UI_STRINGS.pl={
   "Needs a team":"Wymaga zespołu",
   "Needs a catalog":"Wymaga katalogu",
   "No setting matches this search.":"Żadne ustawienie nie pasuje do tego wyszukiwania.",
+  "Search maintenance":"Szukaj w Konserwacji",
+  "Nothing in Maintenance matches this search.":"Nic w Konserwacji nie pasuje do tego wyszukiwania.",
   "Open":"Otwórz",
   "Starting and closing":"Uruchamianie i zamykanie",
   "Start with Windows":"Uruchamiaj razem z systemem Windows",
