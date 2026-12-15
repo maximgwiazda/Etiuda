@@ -3788,6 +3788,8 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* A chat's own controls in a screen tab, where they would do nothing: faded, inert (tabs.js syncScreenOff), never removed. */
 body.screen-on .fills .paxrole,body.screen-on #seg{opacity:var(--off)}
 body.screen-on .fills .paxrole{background:transparent;box-shadow:none}
+/* Nor does EN | PL carry the chat's choice there: neither language reads as chosen. */
+body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(--dim);outline:none}
 /* A whole section: its rail entry, and on the page its heading and lede, which sit on the dotted ground behind their own patch, so they take
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
@@ -7900,6 +7902,7 @@ What is typed here stays in this browser.`;
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
     offerUndo: () => offerUndo,
+    setGroundText: () => setGroundText,
     systemUiLang: () => systemUiLang,
     t: () => t,
     takeStandingUndo: () => takeStandingUndo,
@@ -10778,6 +10781,16 @@ What is typed here stays in this browser.`;
       if (n.nodeType === 1 && n.textContent && n.textContent.trim()) return true;
     }
     return false;
+  }
+  function setGroundText(el, s) {
+    if (!el) return;
+    s = String(s == null ? "" : s);
+    const k = el.children, w = s && k && k.length === 1 && k[0].classList && k[0].classList.contains("e-dot-hug") ? k[0].querySelector(":scope>.e-dot-t") : null;
+    if (w && w.childNodes.length <= 1) {
+      if (w.textContent !== s) w.textContent = s;
+      return;
+    }
+    if (el.textContent !== s) el.textContent = s;
   }
   function hugDottedGround(root) {
     hugDottedGround.cardIn = 0;
@@ -37015,9 +37028,9 @@ What is typed here stays in this browser.`;
     });
     const page = mtPages().filter((p) => p.key === mtOn)[0];
     const title = root.querySelector("#mtTitle");
-    if (title) title.textContent = q ? String(mtQuery).trim() : page ? page.name : "";
+    if (title) setGroundText(title, q ? String(mtQuery).trim() : page ? page.name : "");
     const lede = root.querySelector("#mtLede");
-    if (lede) lede.textContent = q || mtOn === "health" ? "" : mtLede()[mtOn] || "";
+    if (lede) setGroundText(lede, q || mtOn === "health" ? "" : mtLede()[mtOn] || "");
     let any = false;
     root.querySelectorAll(".mt-sec").forEach((sec) => {
       const h = sec.querySelector("h3"), whole = !!q && has(h ? h.textContent : "");
@@ -42480,15 +42493,42 @@ What is typed here stays in this browser.`;
     const sec = libSections().filter((s) => s.key === libOn)[0];
     const title = page.querySelector("#libTitle");
     const lede = page.querySelector("#libLede");
-    if (title) title.textContent = q ? String(libQuery || "").trim() : sec ? sec.name : "";
+    if (title) setGroundText(title, q ? String(libQuery || "").trim() : sec ? sec.name : "");
     if (lede) {
       const n = countEl && countEl.textContent ? countEl.textContent.trim() : "";
       const every = sec && sec.key === "intents" ? allIntentCardCount() : 0;
       const everyLine = every ? t("Replies linked to every scenario: {N}.").replace("{N}", every) + " " : "";
-      lede.textContent = !sec || q ? "" : sec.key === "catmac" && n ? n + ". " + sec.lede : sec.key === "intents" ? (n ? t("Scenarios: {N}.").replace("{N}", n) + " " : "") + everyLine + sec.lede : sec.lede;
+      setGroundText(lede, !sec || q ? "" : sec.key === "catmac" && n ? n + ". " + sec.lede : sec.key === "intents" ? (n ? t("Scenarios: {N}.").replace("{N}", n) + " " : "") + everyLine + sec.lede : sec.lede);
     }
+    libCountsShown(page, q, names);
     hugDottedGround(page.querySelector("#libPage") || page);
     flowColumns(page.querySelector("#libPage>.sx-card"));
+  }
+  function libCountsShown(page, q, names) {
+    page.querySelectorAll("details.manage-sec").forEach((d) => {
+      const c = d.querySelector(":scope>summary>.mg-count");
+      if (!c) return;
+      if (!c.hasAttribute("data-all")) {
+        if (!q) return;
+        c.setAttribute("data-all", c.textContent);
+      }
+      const key = d.getAttribute("data-mg"), all = c.getAttribute("data-all");
+      let say = all;
+      if (q && !d.hasAttribute("hidden") && libFold(names[key]).indexOf(q) < 0) {
+        const shown2 = (sel) => Array.prototype.filter.call(d.querySelectorAll(sel), (r) => !r.closest("[hidden]"));
+        if (key === "catmac") {
+          const rows = shown2(".mg-card-row:not(.is-hidden)");
+          const texts = rows.reduce((n, r) => {
+            const m = findCard(r.getAttribute("data-cardrow"));
+            return n + (m && !m._hidden ? macroBlockCount(m) : 0);
+          }, 0);
+          say = catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}", rows.length, texts, 0, shown2(".mg-cat").length);
+        } else if (key === "intents") say = String(shown2(".manage-row[data-introw]").length);
+        else if (key === "who") say = String(shown2(".lw-name[data-wrow]").length);
+      }
+      if (!q) c.removeAttribute("data-all");
+      setGroundText(c, say);
+    });
   }
   function markLibCut(page) {
     const nav = page.querySelector(".sx-nav");
@@ -45064,14 +45104,19 @@ What is typed here stays in this browser.`;
   });
   function openSettings(section) {
     const id = SX_ALIAS[section] || section;
+    const had = !!sxQuery;
     if (id && id !== "all") {
       sxOn = id;
       sxQuery = "";
-    } else {
+    } else if (!screens.includes("settings")) {
+      sxOn = "";
+      sxQuery = "";
+    } else if (id === "all") {
       sxOn = "";
       sxQuery = "";
     }
     openScreenTab("settings");
+    if (had && !sxQuery) screenFindChanged();
     const host = settingsHost(), on = host && host.querySelector(".sx-sec.on");
     if (on) try {
       on.focus({ preventScroll: true });
@@ -45245,10 +45290,12 @@ What is typed here stays in this browser.`;
     if (f) {
       const w = f.words();
       intentEl.placeholder = w;
+      intentEl.removeAttribute("title");
       if (ph) ph.innerHTML = "<span>" + esc(w) + "</span>";
       return;
     }
     intentEl.placeholder = t("Search scenarios and replies");
+    intentEl.title = t("One search: scenarios rank in the panel, replies filter below");
     if (ph) ph.innerHTML = "<span>" + t("Search scenarios and replies") + '</span><span class="ph-keys">' + t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several") + "</span>";
   }
   function clearSearchQuery() {

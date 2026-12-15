@@ -9,7 +9,7 @@
  * left marked; a word that is a section's own name brings the whole section. Typing in a screen tab never opens a
  * chat. The class, the customer's name and EN | PL are faded, inert and empty in a screen tab, and live in a chat.
  *
- *   sb1  no small field stands in the left panel of Settings, the Library or Maintenance
+ *   sb1  no small field stands in the left panel of Settings, the Library or Maintenance, whose sections stand there
  *   sb2  the bar says what it searches in each screen tab, without the chat's keys; a chat shows its words and keys
  *   sb3  a word typed in Settings: the found page, crumb Settings, the words as heading, the Layout section, nothing
  *        on the left marked, and no chat opened
@@ -23,14 +23,30 @@
  *   sb11 the Library's found page: the words as heading, nothing marked, sections in the All page's columns
  *   sb12 the Library: a section's own name brings every row; nothing found, the one line
  *   sb13 a section chosen in the Library clears the words
- *   sb14 Maintenance finds readings on every page, a section by its own name whole, in two columns, nothing marked
- *   sb15 Maintenance finds Reset; nothing found, the one line
+ *   sb14 Maintenance finds readings on every page, a section by its own name whole, in two columns, nothing marked;
+ *        a reading without the words stands hidden
+ *   sb15 Maintenance finds Reset, and hides it where the words are not in it; nothing found, the one line
  *   sb16 a section chosen in Maintenance clears the words
  *   sb17 in a screen tab the class, the customer's name and EN | PL are faded, inert, take no focus and no press, and
- *        show no value from the chat; quick facts, the account, the theme and the menu stay live
+ *        show no value from the chat; quick facts, the account, the theme and the menu stay live. The class drum is
+ *        hidden on the headless desk while it waits for a role, so its own fade is not measured; its inertness is
  *   sb18 back in the chat they are live again and the chat's name is back
  *   sb19 in Polish, the bar's words in the three tabs
  *   sb20 in Polish, the line when nothing is found in the three tabs
+ *   sb21 Enter in the bar on each screen tab opens no chat, not for an instant: the strip is watched through the press
+ *   sb22 Escape in the Library and Maintenance clears the words, and a second leaves the bar
+ *   sb23 Tab and Shift+Tab from the bar in each screen tab never land in the class, the name or EN | PL, and typing
+ *        where the name stands writes nothing into it
+ *   sb24 each tab keeps its words when fronted by its tab in the strip
+ *   sb25 a screen tab closed and opened again starts with no words
+ *   sb26 in a screen tab EN | PL marks neither language; in a chat the chosen one is marked
+ *   sb27 the bar has no tooltip in a screen tab; in a chat it has its own
+ *   sb28 the Library's found page counts what it shows under Categories & replies and Scenarios, and the catalog's
+ *        totals come back with the words gone
+ *   sb29 Settings and the Library reached from the Menu, and Maintenance by its opener, show the tab as it was left,
+ *        words kept
+ *   sb30 a road that names a Settings section (a shortcut, or a link into Keyboard shortcuts) clears the words and
+ *        shows that section
  *
  * The catalog is the shipped sample. Exit code is the number of failed checks; 78 when the run could not complete.
  */
@@ -50,7 +66,7 @@ const check = (ok, what, seen) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 20;
+const EXPECTED = 30;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -119,14 +135,16 @@ try {
   const press = async sel => { await p.evaluate(sel => { const el = document.querySelector(sel); if (el) el.click(); }, sel); await sleep(350); };
 
   /* sb1, sb2: the three screens */
-  const fields = {}, words = {};
+  const fields = {}, words = {}, rails = {};
   for (const id of ["settings", "library", "maintenance"]) {
     await front(id);
     fields[id] = await p.evaluate(() => document.getElementById("screenHost").querySelectorAll("#sxSearch, #libSearch, #sxQ, .sx-search, .sx-nav input").length);
+    rails[id] = await p.evaluate(() => document.getElementById("screenHost").querySelectorAll(".sx-nav .sx-sec").length);
     const b = await bar();
     words[id] = { words: b.words, keys: b.keys };
   }
-  check(Object.values(fields).every(n => n === 0), "sb1 no small field stands in the left panel of Settings, the Library or Maintenance", fields);
+  check(Object.values(fields).every(n => n === 0) && Object.values(rails).every(n => n >= 4),
+    "sb1 no small field stands in the left panel of Settings, the Library or Maintenance, and their sections stand there", { fields, rails });
   await front("chat");
   const chatBar = await bar();
   check(Object.keys(EN).every(id => words[id].words === EN[id] && !words[id].keys)
@@ -176,7 +194,7 @@ try {
   check(s6.head === NOTHING && s6.none === NONE_EN.settings, "sb6 nothing found in Settings: the words as heading and the one line", s6);
 
   await front("settings");
-  await p.evaluate(() => window.openSettings());
+  await p.evaluate(() => window.openSettings("all"));
   await sleep(300);
   await typeBar("column");
   await p.keyboard.press("Escape");
@@ -267,17 +285,30 @@ try {
       crumb: (root.querySelector("#mtPage .sx-crumb") || {}).textContent,
       marked: root.querySelectorAll("#mtSecs .sx-sec.on").length, hits,
       whole: !!cat && cat.querySelectorAll(".mt-miss").length === 0 && cat.querySelectorAll(".mt-row").length > 3,
-      cols: [cat, file].map(s => s && s.style.gridColumn).join() };
+      cols: [cat, file].map(s => s && s.style.gridColumn).join(),
+      /* outside a section that came whole by its name, a reading without the word is hidden and one with it shown */
+      wrong: [...root.querySelectorAll(".mt-sec .mt-row")].filter(r => !/catalog/i.test((r.closest(".mt-sec").querySelector("h3") || {}).textContent)
+        && (r.getClientRects().length > 0) !== /catalog/i.test(r.textContent)).length,
+      hidden: [...root.querySelectorAll(".mt-sec .mt-row")].filter(r => !r.getClientRects().length).length,
+      wrongRows: [...root.querySelectorAll(".mt-sec .mt-row")].filter(r => !/catalog/i.test((r.closest(".mt-sec").querySelector("h3") || {}).textContent)
+        && (r.getClientRects().length > 0) !== /catalog/i.test(r.textContent)).map(r => r.closest(".mt-sec").getAttribute("data-mt-sec") + ": " + r.textContent.slice(0, 60)) };
   });
   check(s14.page === "find" && s14.head === "catalog" && s14.crumb === "Maintenance" && s14.marked === 0
-    && s14.hits.includes("Catalog") && s14.hits.includes("Catalog file") && s14.hits.includes("Desk") && s14.whole && s14.cols === "1,2",
+    && s14.hits.includes("Catalog") && s14.hits.includes("Catalog file") && s14.hits.includes("Desk") && s14.whole && s14.cols === "1,2"
+    && s14.wrong === 0 && s14.hidden > 5,
     "sb14 Maintenance finds readings on every page, the Catalog section whole by its name, in two columns, nothing marked", s14);
 
+  const resetShown = () => p.evaluate(() => { const r = document.getElementById("mtResetRow"); return !!r && r.getClientRects().length > 0; });
+  const resetHas = w => p.evaluate(w => { const r = document.getElementById("mtResetRow"); return !!r && r.textContent.toLowerCase().includes(w); }, w);
   await typeBar("reset");
-  const reset15 = await p.evaluate(() => { const r = document.getElementById("mtResetRow"); return !!r && r.getClientRects().length > 0; });
+  const reset15 = await resetShown();
+  await typeBar("rev");
+  const rev15 = { shown: await resetShown(), has: await resetHas("rev") };
   await typeBar(NOTHING);
   const none15 = await p.evaluate(() => { const n = document.getElementById("mtNone"); return n && n.getClientRects().length ? n.textContent : ""; });
-  check(reset15 && none15 === NONE_EN.maintenance, "sb15 Maintenance finds Reset; nothing found, the one line", { reset15, none15 });
+  const nothing15 = await resetShown();
+  check(reset15 && !rev15.has && !rev15.shown && !nothing15 && none15 === NONE_EN.maintenance,
+    "sb15 Maintenance finds Reset and hides it where the words are not in it; nothing found, the one line", { reset15, rev15, nothing15, none15 });
 
   await typeBar("catalog");
   await press('#mtSecs .sx-sec[data-mt="engine"]');
@@ -300,7 +331,8 @@ try {
       const live = ["#factsBtn", "#signinBtn", "#theme", "#settingsBtn"].map(s => document.querySelector(s))
         .filter(el => el && el.getClientRects().length)
         .map(el => !el.closest("[inert]") && getComputedStyle(el.closest(".fill-tools > *") || el).opacity === "1");
-      return { inert: !!box.closest("[inert]") && !!seg.closest("[inert]"),
+      const cls = ["#roleDrum", "#roleSel", "#genderDrum", "#paxClear"].map(s => document.querySelector(s)).filter(Boolean);
+      return { inert: !!box.closest("[inert]") && !!seg.closest("[inert]") && cls.length >= 3 && cls.every(el => !!el.closest("[inert]")),
         faded: [getComputedStyle(box).opacity, getComputedStyle(seg).opacity],
         paxFocus: document.activeElement === pax, pax: pax.value, live };
     });
@@ -323,6 +355,172 @@ try {
       pax: document.getElementById("pax").value };
   });
   check(!s18.inert && s18.faded.every(o => o === "1") && s18.pax === "Ada", "sb18 back in the chat they are live, and the chat's name is back", s18);
+
+  /* sb21: Enter in the bar on each screen tab; the strip is watched through the press, so a chat opened and taken
+     back in the same turn still shows */
+  const enter = {};
+  for (const id of ["settings", "library", "maintenance"]) {
+    await front(id);
+    await typeBar("order");
+    await p.evaluate(() => {
+      window.__chatAdds = 0;
+      window.__chatObs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+        if (n.nodeType === 1 && (n.matches(".tab:not(.screen)") || n.querySelector(".tab:not(.screen)"))) window.__chatAdds++;
+      })));
+      window.__chatObs.observe(document.getElementById("tabsBar"), { childList: true, subtree: true });
+      window.__chatsAt = window.tabs.length;
+    });
+    await p.keyboard.press("Enter");
+    const now = await p.evaluate(() => ({ chats: window.tabs.length, screen: window.screenOn }));
+    await sleep(400);
+    enter[id] = Object.assign(now, await p.evaluate(() => {
+      window.__chatObs.disconnect();
+      return { before: window.__chatsAt, adds: window.__chatAdds, after: window.tabs.length, screenAfter: window.screenOn };
+    }));
+    await typeBar("");
+  }
+  check(Object.entries(enter).every(([id, e]) => e.chats === e.before && e.after === e.before && e.adds === 0 && e.screen === id && e.screenAfter === id),
+    "sb21 Enter in the bar on each screen tab opens no chat, at the press or after, and the tab stays in front", enter);
+
+  /* sb22: Escape in the Library and Maintenance */
+  const esc22 = {};
+  for (const [id, title] of [["library", "libTitle"], ["maintenance", "mtTitle"]]) {
+    await front(id);
+    await typeBar("order");
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    const one = Object.assign(await bar(), await p.evaluate(t => ({ head: (document.getElementById(t) || {}).textContent }), title));
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    esc22[id] = { one, two: await bar() };
+  }
+  check(Object.entries(esc22).every(([id, e]) => e.one.value === "" && e.one.focused && e.one.screen === id && e.one.head !== "order"
+    && !e.two.focused && e.two.screen === id),
+    "sb22 Escape in the Library and Maintenance clears the words and keeps the bar, and a second Escape leaves it", esc22);
+
+  /* sb23: the keyboard never reaches what a screen tab greys */
+  const walk = {};
+  for (const id of ["settings", "library", "maintenance"]) {
+    await front(id);
+    const landed = [];
+    for (const dir of ["Tab", "Shift+Tab"]) {
+      await p.focus("#intent");
+      for (let i = 0; i < 30; i++) {
+        if (dir === "Tab") await p.keyboard.press("Tab");
+        else { await p.keyboard.down("Shift"); await p.keyboard.press("Tab"); await p.keyboard.up("Shift"); }
+        const where = await p.evaluate(() => { const a = document.activeElement; return a && a.closest(".fills .paxrole, #seg") ? (a.id || a.className || a.tagName) : ""; });
+        if (where) landed.push(dir + ":" + where);
+      }
+    }
+    const r = await (await p.$("#pax")).boundingBox();
+    if (r) await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await p.keyboard.type("Zed", { delay: 5 });
+    await sleep(300);
+    walk[id] = { landed, pax: await p.evaluate(() => document.getElementById("pax").value) };
+    await typeBar("");
+  }
+  await front("chat");
+  const chatPax = await p.evaluate(() => document.getElementById("pax").value);
+  check(Object.values(walk).every(w => !w.landed.length && w.pax === "") && chatPax === "Ada",
+    "sb23 Tab and Shift+Tab from the bar never land in the class, the name or EN | PL in a screen tab, and typing where the name stands writes nothing",
+    { walk, chatPax });
+
+  /* sb24: fronted by the tab strip */
+  for (const [id, w] of [["settings", "column"], ["library", "order"], ["maintenance", "catalog"]]) { await front(id); await typeBar(w); }
+  const strip = {};
+  for (const id of ["chat", "settings", "library", "maintenance", "settings"]) {
+    const sel = id === "chat" ? "#tabsBar .tab:not(.screen) .tab-label" : '#tabsBar .tab.screen[data-sid="' + id + '"] .tab-label';
+    const h = await p.$(sel);
+    if (h) { await h.click(); await sleep(400); }
+    strip[id] = (await bar()).value;
+  }
+  check(strip.chat === "wrapping" && strip.settings === "column" && strip.library === "order" && strip.maintenance === "catalog",
+    "sb24 each tab keeps its words when fronted by its tab in the strip", strip);
+
+  /* sb25: closed and opened again */
+  const fresh = {};
+  for (const id of ["settings", "library", "maintenance"]) {
+    await front(id);
+    await typeBar("order");
+    await p.evaluate(id => window.closeScreenTab(id), id);
+    await sleep(300);
+    await front(id);
+    fresh[id] = Object.assign(await bar(), await p.evaluate(() => ({ found: !!document.querySelector("#setBody .sx-found, .lib-list.is-find, .sx.lm-mt[data-page=find]") })));
+  }
+  check(Object.entries(fresh).every(([id, f]) => f.screen === id && f.value === "" && !f.found),
+    "sb25 a screen tab closed and opened again starts with no words", fresh);
+
+  /* sb26, sb27: EN | PL and the tooltip */
+  const marks = async () => p.evaluate(() => {
+    const b = [...document.querySelectorAll("#seg button")].map(x => ({ on: x.classList.contains("on"), color: getComputedStyle(x).color,
+      outline: getComputedStyle(x).outlineStyle }));
+    const on = b.filter(x => x.on), off = b.filter(x => !x.on);
+    return { same: !!on.length && !!off.length && on.every(x => off.every(y => y.color === x.color)), b,
+      title: document.getElementById("intent").getAttribute("title") };
+  });
+  const look = {};
+  for (const id of ["settings", "library", "maintenance", "chat"]) { await front(id); look[id] = await marks(); }
+  check(["settings", "library", "maintenance"].every(id => look[id].same) && !look.chat.same,
+    "sb26 in a screen tab EN | PL marks neither language; in a chat the chosen one is marked", look);
+  check(["settings", "library", "maintenance"].every(id => !look[id].title) && !!look.chat.title,
+    "sb27 the bar has no tooltip in a screen tab; in a chat it has its own", Object.fromEntries(Object.entries(look).map(([k, v]) => [k, v.title])));
+
+  /* sb28: the Library's counts */
+  const counts = () => p.evaluate(() => {
+    const c = k => ((document.querySelector('details.manage-sec[data-mg="' + k + '"] > summary > .mg-count') || {}).textContent || "").trim();
+    const shown = (k, sel) => [...document.querySelectorAll('details.manage-sec[data-mg="' + k + '"] ' + sel)].filter(r => !r.closest("[hidden]")).length;
+    return { cat: c("catmac"), int: c("intents"), rows: shown("catmac", ".mg-card-row:not(.is-hidden)"), cats: shown("catmac", ".mg-cat"),
+      ints: shown("intents", ".manage-row[data-introw]") };
+  });
+  await front("library");
+  await typeBar("");
+  await press('#libSecs .sx-sec[data-lm="all"]');
+  const total28 = await counts();
+  await typeBar("delivery");
+  const found28 = await counts();
+  await typeBar("");
+  const back28 = await counts();
+  const lead = s => (String(s).match(/\d+/g) || []).map(Number);
+  const cat28 = lead(found28.cat);
+  check(found28.int === String(found28.ints) && found28.ints < lead(total28.int)[0]
+    && cat28.length === 3 && cat28[1] === found28.rows && cat28[2] === found28.cats && found28.rows < lead(total28.cat)[1]
+    && back28.cat === total28.cat && back28.int === total28.int,
+    "sb28 the Library's found page counts what it shows under Categories & replies and Scenarios, and the totals come back with the words gone",
+    { total28, found28, back28 });
+
+  /* sb29, sb30: one tab is one place */
+  const viaMenu = async act => { await press("#settingsBtn"); await press('#settingsMenu button[data-act="' + act + '"]'); };
+  for (const [id, w] of [["settings", "column"], ["library", "order"], ["maintenance", "catalog"]]) { await front(id); await typeBar(w); }
+  await front("chat");
+  const road = {};
+  await viaMenu("settings");
+  road.settings = Object.assign(await bar(), await p.evaluate(() => ({ head: (document.querySelector("#setBody h2") || {}).textContent })));
+  await front("chat");
+  await viaMenu("manage");
+  road.library = Object.assign(await bar(), await p.evaluate(() => ({ head: (document.getElementById("libTitle") || {}).textContent })));
+  await front("chat");
+  await p.evaluate(() => window.openMaintenance());
+  await sleep(400);
+  road.maintenance = Object.assign(await bar(), await p.evaluate(() => ({ head: (document.getElementById("mtTitle") || {}).textContent })));
+  check(road.settings.screen === "settings" && road.settings.value === "column" && road.settings.head === "column"
+    && road.library.screen === "library" && road.library.value === "order" && road.library.head === "order"
+    && road.maintenance.screen === "maintenance" && road.maintenance.value === "catalog" && road.maintenance.head === "catalog",
+    "sb29 Settings and the Library reached from the Menu, and Maintenance by its opener, show the tab as it was left, words kept", road);
+
+  const named = {};
+  await front("chat");
+  await p.evaluate(() => window.openSettings("keys"));
+  await sleep(400);
+  named.shortcut = Object.assign(await bar(), await p.evaluate(() => ({ head: (document.querySelector("#setBody h2") || {}).textContent,
+    on: [...document.querySelectorAll("#sxSecs .sx-sec.on")].map(b => b.getAttribute("data-sx")).join() })));
+  await typeBar("column");
+  await front("chat");
+  await viaMenu("about");
+  named.about = Object.assign(await bar(), await p.evaluate(() => ({ head: (document.querySelector("#setBody h2") || {}).textContent,
+    on: [...document.querySelectorAll("#sxSecs .sx-sec.on")].map(b => b.getAttribute("data-sx")).join() })));
+  check(named.shortcut.screen === "settings" && named.shortcut.value === "" && named.shortcut.on === "keys" && named.shortcut.head === "Keyboard shortcuts"
+    && named.about.screen === "settings" && named.about.value === "" && named.about.on === "about",
+    "sb30 a road that names a Settings section clears the words and shows that section", named);
 
   /* sb19, sb20: Polish */
   await p.evaluate(() => localStorage.setItem("eUiLang", "pl"));

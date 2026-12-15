@@ -14,7 +14,7 @@ import { lsGet, lsKeys, nsGet, E_NS, E_LS_OK, E_SS_OK, eDeskFileShown, eSaveTrou
   eDeskRefused } from "./storage.js";
 import { tabs } from "./tabs.js";
 import { mgSystemStill, M_STILL_Q } from "./motion.js";
-import { tc, fileStamp, t, toast, hugDottedGround } from "./ui-lang.js";
+import { tc, fileStamp, t, toast, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hangBubble } from "./bubble.js";
 import { openScreenTab, registerScreen, screenFindChanged } from "./screen-tabs.js";
@@ -533,9 +533,9 @@ function mtApplyFind(root){
   });
   const page=mtPages().filter(p=>p.key===mtOn)[0];
   const title=root.querySelector("#mtTitle");
-  if(title) title.textContent=q ? String(mtQuery).trim() : (page ? page.name : "");
+  if(title) setGroundText(title, q ? String(mtQuery).trim() : (page ? page.name : ""));
   const lede=root.querySelector("#mtLede");
-  if(lede) lede.textContent=q || mtOn==="health" ? "" : (mtLede()[mtOn]||"");
+  if(lede) setGroundText(lede, q || mtOn==="health" ? "" : (mtLede()[mtOn]||""));
   let any=false;
   root.querySelectorAll(".mt-sec").forEach(sec=>{
     const h=sec.querySelector("h3"), whole=!!q && has(h ? h.textContent : "");

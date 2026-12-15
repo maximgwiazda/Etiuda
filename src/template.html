@@ -3788,6 +3788,8 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* A chat's own controls in a screen tab, where they would do nothing: faded, inert (tabs.js syncScreenOff), never removed. */
 body.screen-on .fills .paxrole,body.screen-on #seg{opacity:var(--off)}
 body.screen-on .fills .paxrole{background:transparent;box-shadow:none}
+/* Nor does EN | PL carry the chat's choice there: neither language reads as chosen. */
+body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(--dim);outline:none}
 /* A whole section: its rail entry, and on the page its heading and lede, which sit on the dotted ground behind their own patch, so they take
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}

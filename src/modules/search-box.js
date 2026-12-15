@@ -25,10 +25,12 @@ function updateIntentPlaceholder(){
   if(f){
     const w=f.words();
     intentEl.placeholder=w;
+    intentEl.removeAttribute("title");
     if(ph) ph.innerHTML='<span>'+esc(w)+'</span>';
     return;
   }
   intentEl.placeholder=t("Search scenarios and replies");
+  intentEl.title=t("One search: scenarios rank in the panel, replies filter below");
   /* Two whole sentences, the lead and the keys, so a language can place the keys on its own. */
   if(ph) ph.innerHTML='<span>'+t("Search scenarios and replies")+'</span><span class="ph-keys">'+
     t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several")+'</span>';

@@ -21,7 +21,7 @@ import { drawIntentRail } from "./rail-list.js";
 import { normWhoList, WHO_BASE } from "./stock.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
-import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, uiLang, hugDottedGround } from "./ui-lang.js";
+import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, uiLang, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { isFavourite, isIntentFavourite, pack, whoOptions, savePack } from "./pack.js";
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
 import { primaryCatKeys, intentCardCounts, allIntentCardCount, normalizeCardIntents } from "./card-intent.js";
@@ -1190,16 +1190,39 @@ function applyLibView(page){
   const sec=libSections().filter(s=>s.key===libOn)[0];
   const title=page.querySelector("#libTitle");
   const lede=page.querySelector("#libLede");
-  if(title) title.textContent=q?String(libQuery||"").trim():(sec?sec.name:"");
+  if(title) setGroundText(title, q?String(libQuery||"").trim():(sec?sec.name:""));
   if(lede){
     const n=countEl&&countEl.textContent?countEl.textContent.trim():"";
     /* Cards linked to every intent are said once here, not on each row, and only when there are any. */
     const every=sec&&sec.key==="intents"?allIntentCardCount():0;
     const everyLine=every?t("Replies linked to every scenario: {N}.").replace("{N}",every)+" ":"";
-    lede.textContent=!sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede;
+    setGroundText(lede, !sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede);
   }
+  libCountsShown(page, q, names);
   hugDottedGround(page.querySelector("#libPage") || page);
   flowColumns(page.querySelector("#libPage>.sx-card"));
+}
+/* While words stand, a section's count is what the found page shows under it; with the words gone, the catalog's own
+   totals come back. A count is written only when it changes, so a keystroke that moves no count draws no patch. */
+function libCountsShown(page, q, names){
+  page.querySelectorAll("details.manage-sec").forEach(d=>{
+    const c=d.querySelector(":scope>summary>.mg-count");
+    if(!c) return;
+    if(!c.hasAttribute("data-all")){ if(!q) return; c.setAttribute("data-all", c.textContent); }
+    const key=d.getAttribute("data-mg"), all=c.getAttribute("data-all");
+    let say=all;
+    if(q && !d.hasAttribute("hidden") && libFold(names[key]).indexOf(q)<0){
+      const shown=sel=>Array.prototype.filter.call(d.querySelectorAll(sel), r=>!r.closest("[hidden]"));
+      if(key==="catmac"){
+        const rows=shown(".mg-card-row:not(.is-hidden)");
+        const texts=rows.reduce((n,r)=>{ const m=findCard(r.getAttribute("data-cardrow")); return n+(m && !m._hidden ? macroBlockCount(m) : 0); },0);
+        say=catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}", rows.length, texts, 0, shown(".mg-cat").length);
+      } else if(key==="intents") say=String(shown(".manage-row[data-introw]").length);
+      else if(key==="who") say=String(shown(".lw-name[data-wrow]").length);
+    }
+    if(!q) c.removeAttribute("data-all");
+    setGroundText(c, say);
+  });
 }
 /* The fades are measured where the page is drawn: the nav and the section shown, or every section a search shows. */
 function markLibCut(page){

@@ -22,7 +22,7 @@ import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
 import { pack } from "./pack.js";
-import { openScreenTab, registerScreen, screenFindChanged, screenOn } from "./screen-tabs.js";
+import { openScreenTab, registerScreen, screenFindChanged, screenOn, screens } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
 import { openUpdatePage, updateAbout } from "./update-offer.js";
 import { accOpen } from "./dialog.js";
@@ -1482,9 +1482,14 @@ registerScreen("settings", {
    A second open fronts the one tab there is. */
 function openSettings(section){
   const id=SX_ALIAS[section]||section;
+  /* One tab is one place: a road that names no section shows an open Settings as it was left, its words kept; a road
+     that names one clears the words to show it. */
+  const had=!!sxQuery;
   if(id && id!=="all"){ sxOn=id; sxQuery=""; }
-  else { sxOn=""; sxQuery=""; }
+  else if(!screens.includes("settings")){ sxOn=""; sxQuery=""; }
+  else if(id==="all"){ sxOn=""; sxQuery=""; }
   openScreenTab("settings");
+  if(had && !sxQuery) screenFindChanged();
   const host=settingsHost(), on=host && host.querySelector(".sx-sec.on");
   if(on) try{ on.focus({preventScroll:true}); }catch(e){}
 }

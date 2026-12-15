@@ -22,8 +22,9 @@
  *        budget, so ls1 to ls3 would see the fault
  *   ls5  a change made while the Library is away reaches it: a card starred from the desk is starred in the Library
  *        when its tab is fronted again, so a page put back is never a stale one
- *   ls6  each search keystroke in the header's bar (#intent) and Escape to clear draws at most 30 elements: the filtered list,
- *        and the patches the found page's section names and counts wear on the dots, as All sections' do
+ *   ls6  each search keystroke in the header's bar (#intent) and Escape to clear: the filtered list draws at most 10
+ *        elements; the patches stand only on the found page's head and in the sections it shows, no more than those wear,
+ *        read off the page, and none on a keystroke that moves no section's count
  *   ls7  typing a search in the bar filters to matching rows with focus held on the bar, and Escape restores the section
  *   ls8  after several Library repaints, one ResizeObserver lives for the tree's card box and one for the intents list,
  *        and the packed columns keep at most one, counted apart since it also watches .sx-card sections
@@ -45,7 +46,7 @@ const puppeteer = require("puppeteer-core");
 let fails = 0, checks = 0;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 14, REPS = 5, BUDGET = 1000, KEY_BUDGET = 30;
+const EXPECTED = 14, REPS = 5, BUDGET = 1000, KEY_BUDGET = 10;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -185,20 +186,44 @@ try {
   await (await p.$('#libSecs .sx-sec[data-lm="data"]')).click();
   await sleep(200);
   await p.focus("#intent");
+  /* Two counts per keystroke: the filtered list (whatever is new and is not a patch), and the patches the found page's
+     section names and counts wear on the dots. Each section's shown count is read before and after the keystroke. */
+  const split = () => p.evaluate(() => {
+    const fresh = Array.from(document.getElementById("screenHost").querySelectorAll("*")).filter(e => !e.__seen);
+    const isPatch = e => !!e.closest(".e-dot-hug, .e-dot-flex");
+    /* where a found page's patches belong: its heading, lede and empty line, and the sections it shows (their names and
+       counts, and a section's own headings the first time it stands on the dots) */
+    const HEAD = "#libTitle, #libLede, #libEmptySearch, details.manage-sec:not([hidden])";
+    const hugs = fresh.filter(e => e.classList.contains("e-dot-hug"));
+    return { list: fresh.filter(e => !isPatch(e)).length, patches: hugs.length, astray: hugs.filter(e => !e.closest(HEAD)).length,
+      worn: document.querySelectorAll(HEAD.split(", ").map(s => s + " .e-dot-hug").join(", ")).length,
+      what: fresh.filter(e => !isPatch(e)).slice(0, 6).map(e => e.tagName + "." + e.className) };
+  });
+  const sectionCounts = () => p.evaluate(() => [...document.querySelectorAll("details.manage-sec")]
+    .map(d => d.getAttribute("data-mg") + "=" + (d.hasAttribute("hidden") ? "-" : ((d.querySelector(":scope>summary>.mg-count") || {}).textContent || "")))
+    .join("|"));
   const keyRows = [];
   for (const k of ["o", "r", "d", "e", "r", "z", "Backspace", "Escape"]) {
     await mark();
+    const before = await sectionCounts();
     await p.evaluate(() => { window.__ev = []; });
     await p.keyboard.press(k);
     await sleep(200);
-    const drawn = await count();
+    const got = await split();
+    const after = await sectionCounts();
+    got.moved = before !== after;
+    got.key = k;
     await mark();
-    const d = await p.evaluate(() => window.__ev.filter(e => /key|input/.test(e.n)).reduce((m, e) => Math.max(m, e.d), 0));
-    keyRows.push({ drawn, paint: d });
+    got.paint = await p.evaluate(() => window.__ev.filter(e => /key|input/.test(e.n)).reduce((m, e) => Math.max(m, e.d), 0));
+    keyRows.push(got);
   }
-  const keySay = keyRows.map(r => r.drawn + "/" + r.paint).join(" ");
-  check(most(keyRows) <= KEY_BUDGET, "ls6 search keystrokes and Escape in the bar: most drawn " + most(keyRows)
-    + ", median " + median(keyRows.map(r => r.paint)) + " ms to paint (" + keySay + "); at most " + KEY_BUDGET + " drawn");
+  const keySay = keyRows.map(r => r.key + " " + r.list + "+" + r.patches + (r.astray ? " astray " + r.astray : "") + " of " + r.worn + (r.moved ? "" : " still") + "/" + r.paint).join(" ");
+  const listOk = keyRows.every(r => r.list <= KEY_BUDGET);
+  const patchOk = keyRows.every(r => r.moved ? r.patches <= r.worn && r.astray === 0 : r.patches === 0);
+  check(listOk && patchOk, "ls6 search keystrokes and Escape in the bar: the list draws at most " + KEY_BUDGET
+    + ", the patches only on the found page's head and the sections it shows, at most as many as they wear,"
+    + " and none where no section's count moved (key list+patches/ms: " + keySay + ")"
+    + (listOk ? "" : "; list drew " + JSON.stringify(keyRows.filter(r => r.list > KEY_BUDGET).map(r => r.what))));
 
   await p.focus("#intent");
   for (const k of ["o", "r", "d", "e", "r"]) { await p.keyboard.press(k); await sleep(80); }
