@@ -24,7 +24,7 @@ const HOST = fs.readFileSync(path.join(ROOT, "src", "modules", "host.js"), "utf8
 const UILANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
 const PACKAGE = fs.readFileSync(path.join(ROOT, "tools", "package.mjs"), "utf8");
 const PACKAGE_LINUX = fs.readFileSync(path.join(ROOT, "tools", "package-linux.mjs"), "utf8");
-const EXPECTED = 27;
+const EXPECTED = 29;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -147,6 +147,23 @@ try {
     return namePlanted !== tsSrc && N.testServiceConfig({ productName: "Etiuda Desk", deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}" }, nsis: {} }, { ETIUDA_PACK_TEST_SERVICE: write("lab5.json", labText) }, ROOT)
       .deb.artifactName !== LN;
   }, "ts2e with plant:ts-linux-name put in another form, the .deb keeps the ordinary name, so ts2d has teeth");
+  /* The shown name is Etiuda Desk, and the packed package.json must still carry no productName: Electron keys userData on productName where
+     there is one, and the settings folder stays %APPDATA%\etiuda only while it has none. extraMetadata is what the build packs over
+     package.json, so neither it nor package.json may name one, in any build this file's wrappers make. */
+  const packsProductName = (cfg, pkg) => [
+    cfg && cfg.extraMetadata && "productName" in cfg.extraMetadata ? "extraMetadata.productName" : "",
+    pkg && "productName" in pkg ? "package.json productName" : "",
+    cfg && cfg.extraMetadata && cfg.extraMetadata.name !== undefined && cfg.extraMetadata.name !== pkg.name ? "extraMetadata.name" : ""].filter(Boolean);
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const lin = cfgOf({ ETIUDA_PACK_LINUX_TEST: "1" });
+  check([plain, tested, lin, both].every(c => c && !c.error && packsProductName(c, pkgJson).length === 0) && pkgJson.name === "etiuda" && plain.productName === "Etiuda Desk",
+    "ts2f the shown name is Etiuda Desk and no build's packed package.json gets a productName, so userData stays keyed to etiuda: " + [plain, tested, lin, both].map(c => packsProductName(c, pkgJson).join("+") || "none").join(", "));
+  plantCheck(() => {
+    const withName = Object.assign({}, tested, { extraMetadata: Object.assign({}, tested.extraMetadata, { productName: "Etiuda Desk" }) });
+    return packsProductName(withName, pkgJson).length === 1 && packsProductName(plain, Object.assign({}, pkgJson, { productName: "Etiuda Desk" })).length === 1
+      && packsProductName(Object.assign({}, plain, { extraMetadata: { name: "etiuda-desk" } }), pkgJson).length === 1;
+  }, "ts2g a productName in extraMetadata, in package.json, or a renamed package name is found, so ts2f has teeth");
+
 
   /* ---- ts3, the step before packing and the summary read back from the asar ------------------------------------------- */
   const absent = TS.testServiceStep({}, ROOT, "win32");

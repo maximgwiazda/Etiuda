@@ -620,7 +620,7 @@ start Electron, but on a throwaway folder of loose files, and that is not the de
 
 `shell-smoke.js` builds the real thing. `electron-builder --win --dir` into a temp lab, which
 costs about 7 seconds because the electron binaries are already in `node_modules`, and then
-drives `win-unpacked/Etiuda.exe` over `--remote-debugging-port` with `--user-data-dir` pointed
+drives `win-unpacked/Etiuda Desk.exe` over `--remote-debugging-port` with `--user-data-dir` pointed
 inside the lab, so no catalog and no desk of the machine it runs on is in reach. The asar is
 five files and 900 KB, so a variant of the app costs a repack rather than a rebuild: that is what
 makes a control per leg affordable. Thirty-four checks and fifteen launches, about 120
@@ -821,12 +821,12 @@ alone until one is added.
 ## The fuses, read out of the program rather than the config
 
     node tests/fuses.mjs
-    node tools/fuses.mjs <Etiuda.exe>        one program's fuses against what electron-builder.js asks
+    node tools/fuses.mjs <Etiuda Desk.exe>        one program's fuses against what electron-builder.js asks
 
 `test.js` [2f/5] holds `electronFuses` in `electron-builder.js` and cannot see a binary, so a
-program that lost a fuse on the way to `Etiuda.exe` stayed green there: a copy of a packaged
+program that lost a fuse on the way to `Etiuda Desk.exe` stayed green there: a copy of a packaged
 program with `runAsNode` turned back on went through `tools/package.mjs` with exit 0 (2026-09-29).
-`npm run package` now reads the fuse wire back out of `win-unpacked/Etiuda.exe` with
+`npm run package` now reads the fuse wire back out of `win-unpacked/Etiuda Desk.exe` with
 `@electron/fuses` and exits 1 on any difference, on a missing program and on an empty ask, so the
 release gate stops at its installer gate through it. The installed copy is not read: the
 installer packs `win-unpacked` after the flip.

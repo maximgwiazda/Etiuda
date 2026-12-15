@@ -10,7 +10,7 @@
  * the renderer's own localStorage and the policy does not exist. `tests/csp.js` and
  * `tests/desk.js` do start Electron, but on a throwaway folder of loose files, which is not the
  * delivery: the customer gets an asar inside an executable. Everything below runs against
- * `win-unpacked/Etiuda.exe` and its `resources/app.asar`.
+ * `win-unpacked/Etiuda Desk.exe` and its `resources/app.asar`.
  *
  * THE LAB. `electron-builder --win --dir` into a temp folder, 8 seconds, and the asar is eight
  * files and 900 KB, so a variant costs a repack rather than a rebuild. The tree is never written
@@ -479,7 +479,7 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   /* realCatalogFolder is 2k's and nothing else's, board item 467: every launch here is refused
      unless something confines the catalog folder, and 2k's subject is the folder a first run
      picks when nothing does. The sentence it passes is printed by the guard. */
-  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda.exe"),
+  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda Desk.exe"),
     (seated ? args.slice(0, 1) : []).concat(["--remote-debugging-port=" + port, "--user-data-dir=" + ud], seated ? args.slice(1) : (args || [])),
     { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(env),
       windowsVerbatimArguments: !!assocExe, realCatalogFolder: realCatalogFolder });
@@ -3001,10 +3001,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   await step("[2f/7] the shape the .ec association launches", async () => {
   phase("[2f/7] the shape the .ec association launches");
   const SPACED = path.join(LAB, "Etiuda Program");
-  let assocExe = path.join(APPDIR, "Etiuda.exe");
+  let assocExe = path.join(APPDIR, "Etiuda Desk.exe");
   try {
     execFileSync("cmd", ["/c", "mklink", "/J", SPACED, APPDIR], { stdio: "ignore" });
-    if (fs.existsSync(path.join(SPACED, "Etiuda.exe"))) assocExe = path.join(SPACED, "Etiuda.exe");
+    if (fs.existsSync(path.join(SPACED, "Etiuda Desk.exe"))) assocExe = path.join(SPACED, "Etiuda Desk.exe");
   } catch (e) { /* a desk that refuses a junction still gets the shape, without the split */ }
   note("the association's exe here is " + assocExe + ", whose path "
     + (assocExe.indexOf(" ") > -1 ? "HOLDS a space, so the child's argv splits at it as a real"
@@ -3392,7 +3392,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* One launch with the switch and no page to drive: it waits for the port file or the shell's own line, then
      four seconds more, which is longer than the control takes to write the file. */
   const withSwitch = async (ud, door) => {
-    const child = E.shellLaunch("tests/shell-smoke.js 6d", path.join(APPDIR, "Etiuda.exe"),
+    const child = E.shellLaunch("tests/shell-smoke.js 6d", path.join(APPDIR, "Etiuda Desk.exe"),
       ["--remote-debugging-port=0", "--user-data-dir=" + ud],
       Object.assign({ stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv() }, door ? {} : { noDoor: true }));
     live.add(child.pid);

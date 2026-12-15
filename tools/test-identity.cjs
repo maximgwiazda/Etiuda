@@ -10,7 +10,7 @@ const path = require("node:path");
 /* The shipped apps, as their electron-builder.js names them. testConfig refuses a base that disagrees, so a rename
    there cannot leave the guard watching names nothing installs. */
 const SHIPPED = Object.freeze({
-  desk: Object.freeze({ appId: "app.etiuda.desktop", productName: "Etiuda Desk", packageName: "etiuda",
+  desk: Object.freeze({ appId: "app.etiuda.desktop", productName: "Etiuda Desk", formerNames: Object.freeze(["Etiuda"]), packageName: "etiuda",
     ext: "ec", catalogClass: "Etiuda catalog", scheme: "etiuda" }),
   studio: Object.freeze({ appId: "app.etiuda.studio", productName: "Etiuda Studio", packageName: "etiuda-studio" }),
 });
@@ -32,7 +32,7 @@ function shippedLeft(cfg) {
   const names = new Set(), ids = new Set(), exts = new Set();
   for (const s of Object.values(SHIPPED)) {
     ids.add(s.appId);
-    for (const n of [s.productName, s.packageName, s.catalogClass, s.scheme]) if (n) names.add(n.toLowerCase());
+    for (const n of [s.productName, ...(s.formerNames || []), s.packageName, s.catalogClass, s.scheme]) if (n) names.add(n.toLowerCase());
     if (s.ext) exts.add(s.ext.toLowerCase());
   }
   const n = cfg.nsis || {}, meta = cfg.extraMetadata || {};
