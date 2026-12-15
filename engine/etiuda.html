@@ -30116,6 +30116,9 @@ What is typed here stays in this browser.`;
       body.appendChild(canvas);
       body.classList.add("e-launch-finishing");
       if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
+      setTimeout(() => {
+        if (finishing) finished();
+      }, 600);
       return true;
     }
     function finished() {

@@ -19,7 +19,7 @@
  *   1071o13 the flight becomes the corner mark by degrees, light and dark, played through and cut by a key or a click
  *           just after the landing: from 1000 ms before the landing, no frame steps the mark's colour or the band's by
  *           more than 4 (CIE76) a 60 Hz frame, its place by 3 px or its size by 3 per cent, over 15 or more frames with
- *           the mark inside the corner; its phase never goes back, nor runs fast once the turn has come to rest; the mark
+ *           the mark inside the corner; its phase never goes back, nor runs fast from the turn's end at 2.05 s; the mark
  *           stays 12 or more from what lies under it; the hand-over steps the corner by under 2 levels
  *   1071o14 a key or a click in the flight's last stretch, light and dark: the window usable within 200 ms of the press
  *           while the corner finishes its blend within 1071o13's limits; earlier in the flight it lands within 150 ms
@@ -223,7 +223,7 @@ async function seamRun(browser, decoder, theme, press, when) {
    A step is scaled to one 60 Hz frame, so a dropped frame counts as the two it spans. */
 const BLEND_DE = 4;        // CIE76 per 60 Hz frame: under twice the 2.3 that is just noticed, so no frame reads as a change of state
 const BLEND_PX = 3, BLEND_SIZE = 0.03, BLEND_FLOOR = 12, BLEND_HAND = 2, BLEND_INSIDE = 15, BLEND_FROM = 1000;
-const BLEND_USABLE = 200, BLEND_LANDS = 150;
+const BLEND_USABLE = 200, BLEND_LANDS = 150, BLEND_TURNED = 850;
 function cieLab(c) {
   const [r, g, b] = c.map(sRGBtoLin);
   const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
@@ -373,13 +373,13 @@ async function blendRun(browser, decoder, theme, press, when) {
   if (inside < BLEND_INSIDE) why.push("only " + inside + " frames with the mark inside the corner");
   if (floor < BLEND_FLOOR) why.push("the mark comes within " + floor.toFixed(1) + " of what lies under it");
   /* the window opens on the turn's tail, which may still run faster than the corner turns: fast is judged from the
-     first step at the corner's own pace on */
+     turn's end (2.05 s, BLEND_TURNED before the landing at 2.90 s) on */
   const ph = log.filter(e => e.phase != null && e.t >= landing - BLEND_FROM && e.t <= landing + 300);
-  let rest = false;
+  if (!ph.some(e => e.t > landing - BLEND_TURNED)) why.push("no phase was read after the turn");
   for (let i = 1; i < ph.length; i++) {
-    const dp = ph[i].phase - ph[i - 1].phase, dt = (ph[i].t - ph[i - 1].t) / 1000, fast = dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6;
-    if (!fast) rest = true;
-    if (dp < -1e-9 || (rest && fast)) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
+    const dp = ph[i].phase - ph[i - 1].phase, dt = (ph[i].t - ph[i - 1].t) / 1000;
+    const fast = ph[i - 1].t >= landing - BLEND_TURNED && dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6;
+    if (dp < -1e-9 || fast) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
   return { why, worst, floor, inside, usable, frames: rows.length };
 }

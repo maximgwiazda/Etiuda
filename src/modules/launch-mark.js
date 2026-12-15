@@ -442,6 +442,8 @@ function launchMark(opts) {
     body.appendChild(canvas);
     body.classList.add("e-launch-finishing");
     if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
+    // a window hidden mid-blend gets no frames, so the corner is given its mark by the clock as well
+    setTimeout(() => { if (finishing) finished(); }, 600);
     return true;
   }
   function finished() {
