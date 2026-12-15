@@ -4,7 +4,7 @@
  *   xvfb-run -a node tests/linux-keyring.js <program>
  *
  * with the window wall's variable (E.WINDOWS_VAR) set to today's date for that one command, as an ordinary user.
- * <program> is /opt/Etiuda/etiuda after the .deb is installed. Each scenario runs in a session bus of its own
+ * <program> is /opt/Etiuda Desk/etiuda after the .deb is installed. Each scenario runs in a session bus of its own
  * (dbus-run-session), with a fresh XDG_DATA_HOME, so a keyring one scenario makes is never another's. In each the desk
  * is launched twice on one lab profile and asked for its branch key through the page's own door (E_HOST.branchIdentity),
  * and what it kept is read from the lab's desk.json: "djEx" (v11) is sealed with the keyring's key, "djEw" (v10) with

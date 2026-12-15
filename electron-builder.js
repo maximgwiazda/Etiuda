@@ -105,7 +105,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   appId: "app.etiuda.desktop",
   // The display name: the Start menu entry, Add or remove programs, and the install folder.
   // Lowercase everywhere else in 2.x, capital here because it is the product's name on screen.
-  productName: "Etiuda",
+  productName: "Etiuda Desk",
   copyright: "Copyright (c) 2026 Maxim Gwiazda",
   extraMetadata: { version },
   directories: { output, buildResources: "shell" },
@@ -233,8 +233,8 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // release with all three fixed, its makensis, plug-ins and stubs in one archive pinned by SHA-256 in app-builder-lib.
   // tests/install-plan-selftest.js 15a reads the pin, tests/nsis-compile.mjs the version the compiler prints.
   toolsets: { nsis: "1.2.1" },
-  deb: { artifactName: "etiuda_${version}_amd64.${ext}" },
-  appImage: { artifactName: "etiuda-${version}-x86_64.${ext}" },
+  deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}" },
+  appImage: { artifactName: "etiuda-desk-${version}-x86_64.${ext}" },
   nsis: {
     oneClick: false,
     perMachine: false,
@@ -248,9 +248,9 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     installerSidebar: "installer/installerSidebar.bmp",
     uninstallerSidebar: "installer/installerSidebar.bmp",
     installerHeader: "installer/installerHeader.bmp",
-    artifactName: "etiuda-${version}-setup.${ext}",
-    shortcutName: "Etiuda",
-    uninstallDisplayName: "Etiuda",
+    artifactName: "etiuda-desk-${version}-setup.${ext}",
+    shortcutName: "Etiuda Desk",
+    uninstallDisplayName: "Etiuda Desk",
     // NO elevate.exe IN THE INSTALL. electron-builder copies it to resources\ for electron-updater's per-machine updates,
     // and this product has no electron-updater; the all-users route elevates through the UAC plug-in, and the per-user
     // copy's uninstaller runs through UAC_AsUser_Call (shell/installer.nsh). perMachine true would override this.

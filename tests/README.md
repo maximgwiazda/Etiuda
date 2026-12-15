@@ -847,7 +847,7 @@ program. Since the model guard the lab also holds that an installer pack with no
 `tools/package-linux.mjs` is the Linux twin of `tools/package.mjs` and leaves the Windows one alone.
 It refuses unless a fresh `.deb` and `.AppImage` are in the folder, the program in `linux-unpacked`
 carries its fuses, and the unpacked `.deb` holds the AppArmor profile allowing `userns` for
-`/opt/Etiuda/etiuda` (Ubuntu 24.04 refuses Chromium's sandbox a user namespace without one), the
+`/opt/Etiuda Desk/etiuda` (Ubuntu 24.04 refuses Chromium's sandbox a user namespace without one), the
 `chrome-sandbox` beside it (made SUID by the after-install only where no user namespace works), a `.desktop` entry that names `application/x-etiuda-catalog` and
 hands the program its file, the MIME file giving that type to `*.ec`, and no updater's file.
 `linux-package.mjs` holds that judge with each of those taken out alone, 24 checks, under 1 s; it
@@ -855,7 +855,7 @@ runs in `npm test` on both platforms. Since the model guard it is 31 checks: the
 `resources/embed`, the same place the Windows block copies and the place the shell reads once installed.
 
 `linux-desk.js` is a window gate and runs by hand on a Linux machine, never as root: `<program>` is
-`/opt/Etiuda/etiuda` after `apt install ./etiuda_<version>_amd64.deb`, or the AppImage. It launches
+`/opt/Etiuda Desk/etiuda` after `apt install ./etiuda-desk_<version>_amd64.deb`, or the AppImage. It launches
 through `E.shellLaunch`, so the window wall and the lab rules hold, with Documents moved into the lab,
 and reads the result off the display and `/proc`: the window paints (distinct colours over every
 pixel of an `xwd` capture), the first run puts the shipped sample in Documents/Etiuda, no process

@@ -10,7 +10,7 @@ const path = require("node:path");
 /* The shipped apps, as their electron-builder.js names them. testConfig refuses a base that disagrees, so a rename
    there cannot leave the guard watching names nothing installs. */
 const SHIPPED = Object.freeze({
-  desk: Object.freeze({ appId: "app.etiuda.desktop", productName: "Etiuda", packageName: "etiuda",
+  desk: Object.freeze({ appId: "app.etiuda.desktop", productName: "Etiuda Desk", packageName: "etiuda",
     ext: "ec", catalogClass: "Etiuda catalog", scheme: "etiuda" }),
   studio: Object.freeze({ appId: "app.etiuda.studio", productName: "Etiuda Studio", packageName: "etiuda-studio" }),
 });

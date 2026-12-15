@@ -1,6 +1,6 @@
 /* WHAT A PACKAGED PROGRAM'S FUSES SAY, against what electron-builder.js asks for.
  *
- *     node tools/fuses.mjs <path to Etiuda.exe>
+ *     node tools/fuses.mjs <path to Etiuda Desk.exe>
  *
  * tests/test.js [2f/5] holds the ask, and this reads the answer back out of the binary, so a
  * program whose wire disagrees is refused by tools/package.mjs rather than shipped: one whose
@@ -48,7 +48,7 @@ export async function fuseProblems(exe, want) {
 export async function packagedFuseProblems(dist, want, program) {
   const ask = want || wantedFuses();
   if (!Object.keys(ask).length) return ["electron-builder.js asks for no fuse, so there is nothing to read the program against"];
-  const exe = join(dist, "win-unpacked", program || "Etiuda.exe");
+  const exe = join(dist, "win-unpacked", program || "Etiuda Desk.exe");
   if (!existsSync(exe)) return [exe + " is not there, so no fuse was read from it"];
   try { return await fuseProblems(exe, ask); }
   catch (e) { return [exe + ": " + ((e && e.message) || e)]; }

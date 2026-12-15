@@ -44,7 +44,7 @@ look at 2.0.0.
 Which command to use depends on the account the deployment tool runs as:
 
 - **From the system account, or elevated with nobody signed in:** `etiuda-<version>-setup.exe /S /allusers` installs
-  once for every account on the machine, into `C:\Program Files\Etiuda`. Bare `/S` does the same here: a silent run
+  once for every account on the machine, into `C:\Program Files\Etiuda Desk`. Bare `/S` does the same here: a silent run
   with neither switch, by the system account or by an administrator's elevated process in session 0, where no person's
   desktop is, installs for all users. Tested on GitHub's Windows runner, under a test identity (this installer under
   another app id): pushed silently as the system account into Program Files, a standard account's first start, and the
@@ -67,7 +67,7 @@ install then ends with exit code 27 before anything is copied, and its failure l
 holds.
 
 The uninstaller takes `/S` the same way, as the `QuietUninstallString` the installer registers, and keeps each
-person's data. For an all-users install that is `"C:\Program Files\Etiuda\Uninstall Etiuda.exe" /allusers /S`,
+person's data. For an all-users install that is `"C:\Program Files\Etiuda Desk\Uninstall Etiuda Desk.exe" /allusers /S`,
 written out in full for a tool that does not expand variables. The exit code says what to do next:
 
 | Code | Meaning | What to do |

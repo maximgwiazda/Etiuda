@@ -13,7 +13,7 @@ const TEST_SERVICE_KEY = "etiudaTestService";
 /* A file of this name beside the asar is what an earlier shape packed; nothing reads it now, and the release still refuses it. */
 const TEST_SERVICE_FILE = "test-service.json";
 const SUFFIX = " Test Service";
-const FILE_NAME = "Etiuda-Test-Service-${version}-Setup.${ext}";
+const FILE_NAME = "Etiuda-Desk-Test-Service-${version}-Setup.${ext}";
 const FIELDS = ["service", "root", "order", "clientIds", "serviceIds", "provider"];
 
 function given(env) { const v = env && env[TEST_SERVICE_VAR]; return typeof v === "string" ? v : ""; }

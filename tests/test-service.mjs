@@ -111,24 +111,24 @@ try {
     try { return JSON.parse(r.stdout).c; } catch { return { error: String(r.stderr).slice(0, 300) }; }
   };
   const plain = cfgOf({}), tested = cfgOf({ ETIUDA_PACK_TEST_SERVICE: write("lab.json", labText) });
-  const base = { productName: "Etiuda" };
+  const base = { productName: "Etiuda Desk" };
   const loose = c => [].concat(c.win.extraResources || [], c.linux.extraResources || []).some(r => /test-service/.test(String(r.to)));
-  check(plain.productName === "Etiuda" && plain.executableName === undefined && plain.nsis.artifactName === "etiuda-${version}-setup.${ext}"
-    && plain.nsis.shortcutName === "Etiuda" && plain.nsis.uninstallDisplayName === "Etiuda" && plain.extraMetadata[TS.TEST_SERVICE_KEY] === undefined
+  check(plain.productName === "Etiuda Desk" && plain.executableName === undefined && plain.nsis.artifactName === "etiuda-desk-${version}-setup.${ext}"
+    && plain.nsis.shortcutName === "Etiuda Desk" && plain.nsis.uninstallDisplayName === "Etiuda Desk" && plain.extraMetadata[TS.TEST_SERVICE_KEY] === undefined
     && !loose(plain) && TS.testServiceConfig(base, {}, ROOT) === base && TS.testServiceConfig(base, { ETIUDA_PACK_TEST_SERVICE: "" }, ROOT) === base,
-    "ts2a without the variable the config is the ordinary one: Etiuda, etiuda-${version}-setup, no test service fields, the very object");
+    "ts2a without the variable the config is the ordinary one: Etiuda Desk, etiuda-desk-${version}-setup, no test service fields, the very object");
   const { [TS.TEST_SERVICE_KEY]: packed, ...restMeta } = tested.extraMetadata || {};
-  check(tested.productName === "Etiuda Test Service" && tested.executableName === "Etiuda" && tested.nsis.artifactName === "Etiuda-Test-Service-${version}-Setup.${ext}"
-    && tested.nsis.shortcutName === "Etiuda Test Service" && tested.nsis.uninstallDisplayName === "Etiuda Test Service"
+  check(tested.productName === "Etiuda Desk Test Service" && tested.executableName === "Etiuda Desk" && tested.nsis.artifactName === "Etiuda-Desk-Test-Service-${version}-Setup.${ext}"
+    && tested.nsis.shortcutName === "Etiuda Desk Test Service" && tested.nsis.uninstallDisplayName === "Etiuda Desk Test Service"
     && tested.appId === plain.appId && JSON.stringify(restMeta) === JSON.stringify(plain.extraMetadata) && JSON.stringify(packed) === JSON.stringify(fields)
     && !loose(tested) && JSON.stringify(tested.files) === JSON.stringify(plain.files),
-    "ts2b with it: \"Etiuda Test Service\" and Etiuda-Test-Service-<version>-Setup.exe, the program still Etiuda.exe, the same app id " + tested.appId
+    "ts2b with it: \"Etiuda Desk Test Service\" and Etiuda-Desk-Test-Service-<version>-Setup.exe, the program still Etiuda Desk.exe, the same app id " + tested.appId
     + " and version, the fields in extraMetadata (packed into the asar's package.json) and nothing beside the asar");
   plantCheck(() => {
     const defPlanted = tsSrc.split("\n").map(l => /plant:ts-default/.test(l) ? "  void 0; /* plant:ts-default */" : l).join("\n");
     const D = require(write("test-service-default.cjs", defPlanted));
     let named = false;
-    try { named = D.testServiceConfig({ productName: "Etiuda", win: {}, nsis: {} }, {}, ROOT).productName === "Etiuda Test Service"; } catch { named = true; }
+    try { named = D.testServiceConfig({ productName: "Etiuda Desk", win: {}, nsis: {} }, {}, ROOT).productName === "Etiuda Desk Test Service"; } catch { named = true; }
     return defPlanted !== tsSrc && named;
   }, "ts2c with plant:ts-default put in another form, the build without the variable is no longer the ordinary one, so ts2a has teeth");
 

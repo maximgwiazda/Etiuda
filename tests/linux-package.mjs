@@ -83,7 +83,7 @@ try {
 
   /* ---- 3. the unpacked .deb ---- */
   const real = linuxAsk();
-  check(real.product === 'Etiuda' && real.exe === 'etiuda' && J(real.types) === J([{ ext: 'ec', mime: 'application/x-etiuda-catalog' }]),
+  check(real.product === 'Etiuda Desk' && real.exe === 'etiuda' && J(real.types) === J([{ ext: 'ec', mime: 'application/x-etiuda-catalog' }]),
     '3a what the .deb is held to is read from electron-builder.js: ' + J({ product: real.product, exe: real.exe, types: real.types }));
   /* The planted trees carry invented dictionary bytes, and the ask they are held to carries those bytes' hashes. */
   const sha = b => createHash('sha256').update(b).digest('hex');
@@ -92,9 +92,9 @@ try {
   const ask = Object.assign({}, real, { dictionaries: SYN, notice: Buffer.from('planted NOTICE') });
   const opt = 'opt/' + ask.product + '/';
   const GOOD = {
-    [opt + 'resources/apparmor-profile']: 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile "etiuda" "/opt/Etiuda/etiuda" flags=(unconfined) {\n  userns,\n}\n',
+    [opt + 'resources/apparmor-profile']: 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile "etiuda" "/opt/Etiuda Desk/etiuda" flags=(unconfined) {\n  userns,\n}\n',
     [opt + 'chrome-sandbox']: '',
-    'usr/share/applications/etiuda.desktop': '[Desktop Entry]\nName=Etiuda\nExec=/opt/Etiuda/etiuda %U\nType=Application\nMimeType=application/x-etiuda-catalog;\n',
+    'usr/share/applications/etiuda.desktop': '[Desktop Entry]\nName=Etiuda Desk\nExec="/opt/Etiuda Desk/etiuda" %U\nType=Application\nMimeType=application/x-etiuda-catalog;\n',
     'usr/share/mime/packages/etiuda.xml': '<?xml version="1.0" encoding="utf-8"?>\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n'
       + '<mime-type type="application/x-etiuda-catalog">\n  <glob pattern="*.ec"/>\n</mime-type>\n</mime-info>',
     [opt + 'resources/dictionaries/xx-XX-1-0.bdic']: 'planted dictionary',
@@ -119,7 +119,7 @@ try {
   const desk = GOOD['usr/share/applications/etiuda.desktop'];
   const MUTANTS = [
     ['3c', 'a profile without userns', { [opt + 'resources/apparmor-profile']: prof.replace('  userns,\n', '') }, 'does not allow userns'],
-    ['3d', 'a profile for another program', { [opt + 'resources/apparmor-profile']: prof.replace('/opt/Etiuda/etiuda', '/opt/Other/other') }, 'does not attach'],
+    ['3d', 'a profile for another program', { [opt + 'resources/apparmor-profile']: prof.replace('/opt/Etiuda Desk/etiuda', '/opt/Other/other') }, 'does not attach'],
     ['3e', 'no chrome-sandbox', { [opt + 'chrome-sandbox']: null }, 'chrome-sandbox is missing'],
     ['3f', 'a .desktop entry with no MIME type', { 'usr/share/applications/etiuda.desktop': desk.replace(/^MimeType=.*\n/m, '') }, 'does not name application/x-etiuda-catalog'],
     ['3g', 'a .desktop entry handing the program no file', { 'usr/share/applications/etiuda.desktop': desk.replace(' %U', '') }, 'passes no file'],
@@ -133,7 +133,7 @@ try {
     const r = named(change, want);
     check(r.ok, id + ' ' + what + ' is named, and nothing else: ' + J(r.p));
   }
-  const none = debTreeProblems(path.join(LAB, 'nowhere'), ask), empty = debTreeProblems(path.join(LAB, 'tree1'), { product: 'Etiuda', exe: 'etiuda', types: [] });
+  const none = debTreeProblems(path.join(LAB, 'nowhere'), ask), empty = debTreeProblems(path.join(LAB, 'tree1'), { product: 'Etiuda Desk', exe: 'etiuda', types: [] });
   check(none.length === 1 && /is not there/.test(none[0]) && empty.length === 1 && /no Linux program or no MIME type/.test(empty[0]),
     '3j no tree, and an ask naming no MIME type, are refused rather than passed: ' + J(none.concat(empty)));
 

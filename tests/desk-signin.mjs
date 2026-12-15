@@ -1799,7 +1799,7 @@ CASES.previewCmd = () => {
   const shipped = p => { let inc = false; for (const pat of files) { const neg = pat.startsWith("!"); if (minimatch(p, neg ? pat.slice(1) : pat, { dot: true })) inc = !neg; } return inc; };
   const at = path.join(ROOT, "tools", "signin-preview.cmd"), text = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^rem\b/i.test(l) && l !== "@echo off");
-  const ORDER = ["setlocal", 'set "EXE=%LOCALAPPDATA%\\Programs\\Etiuda\\Etiuda.exe"', 'if not exist "%EXE%" set "EXE=%ProgramFiles%\\Etiuda\\Etiuda.exe"',
+  const ORDER = ["setlocal", 'set "EXE=%LOCALAPPDATA%\\Programs\\Etiuda Desk\\Etiuda Desk.exe"', 'if not exist "%EXE%" set "EXE=%ProgramFiles%\\Etiuda Desk\\Etiuda Desk.exe"',
     'if not exist "%EXE%" exit /b 1', 'if /i "%~1"=="--where" exit /b 0', 'set "ETIUDA_SIGNIN_PREVIEW=1"', 'start "" "%EXE%"', "endlocal"];
   const idx = ORDER.map(s => lines.indexOf(s));
   return !!text && files.length > 5 && shipped("shell/main.js") && shipped("engine/etiuda.html") && !shipped("tools/release.mjs")
@@ -2168,7 +2168,7 @@ CASES.previewSh = () => {
   const shipped = p => { let inc = false; for (const pat of files) { const neg = pat.startsWith("!"); if (minimatch(p, neg ? pat.slice(1) : pat, { dot: true })) inc = !neg; } return inc; };
   const at = path.join(ROOT, "tools", "signin-preview.sh"), text = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
   const lines = text.split("\n").map(l => l.trim()).filter(l => l && !/^#/.test(l));
-  const ORDER = ["set -u", 'if [ "${1:-}" = "--where" ]; then where=1; shift; fi', 'exe="${1:-/opt/Etiuda/etiuda}"', 'if [ ! -x "$exe" ]; then', "exit 1",
+  const ORDER = ["set -u", 'if [ "${1:-}" = "--where" ]; then where=1; shift; fi', 'exe="${1:-/opt/Etiuda Desk/etiuda}"', 'if [ ! -x "$exe" ]; then', "exit 1",
     'if [ "$where" = 1 ]; then echo "$exe"; exit 0; fi', "if pgrep -x etiuda >/dev/null 2>&1; then", "exit 1", 'ETIUDA_SIGNIN_PREVIEW=1 exec "$exe"'];
   let from = -1;
   const inOrder = ORDER.every(s => { const i = lines.indexOf(s, from + 1); if (i < 0) return false; from = i; return true; });
