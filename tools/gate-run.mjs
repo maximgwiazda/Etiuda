@@ -364,6 +364,7 @@ export const VISUAL_LEGS = [
   "tests/fade-off.mjs",
   "tests/desk-dots-hug.mjs",
   "tests/desk-dots-ground-only.mjs",
+  "tests/desk-dots-scale.mjs",
   "tests/desk-bubbles-origin.mjs",
   "tests/desk-one-line.mjs",
 ];
