@@ -422,6 +422,28 @@ function seatedElectron() {
   const dir = path.join(E.ROOT, "node_modules", "electron");
   return path.join(dir, "dist", fs.readFileSync(path.join(dir, "path.txt"), "utf8").trim());
 }
+/* THE ASSOCIATION'S SHAPE, SEATED: a split argv would hand electron.exe a fragment for its app, so this tree's Electron runs from
+   a folder whose name holds a space, by hard links (the lab is removed whole), with the seated app as resources/app, which it
+   loads with no argument. Null where a link cannot be made. */
+let SEATED_ASSOC;
+function seatedAssocExe() {
+  if (SEATED_ASSOC !== undefined) return SEATED_ASSOC;
+  const exe = seatedElectron(), dist = path.dirname(exe), dir = path.join(LAB, "Etiuda Program");
+  const linkAll = (from, to) => {
+    fs.mkdirSync(to, { recursive: true });
+    for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+      if (from === dist && e.name === "resources") continue;
+      if (e.isDirectory()) linkAll(path.join(from, e.name), path.join(to, e.name));
+      else fs.linkSync(path.join(from, e.name), path.join(to, e.name));
+    }
+  };
+  try {
+    linkAll(dist, dir);
+    linkAll(seatedApp(), path.join(dir, "resources", "app"));
+    SEATED_ASSOC = path.join(dir, path.basename(exe));
+  } catch (e) { SEATED_ASSOC = null; }
+  return SEATED_ASSOC;
+}
 
 /* ONE SEAT, ONE SERVICE, PER PROFILE. A profile a seated launch signed in holds that sign-in against the service that gave it, so a
    later launch of the same profile is handed the same lab file and the same live service and finds the desk working, where a service
@@ -467,7 +489,10 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   port++;
   const seated = !!(waitOpts && waitOpts.seated);
   const seat = seated ? await seatOf(ud) : null;
-  if (seated) { env = Object.assign({}, env, seat.env); args = [seatedApp()].concat(args || []); }
+  /* A seated assocExe is seatedAssocExe(), which carries its app and is handed none. */
+  const appArg = seated && !assocExe;
+  if (seated) env = Object.assign({}, env, seat.env);
+  if (appArg) args = [seatedApp()].concat(args || []);
   /* OFF SCREEN BY DEFAULT, board item 385: E.offscreenEnv() writes ETIUDA_TEST_OFFSCREEN=1 over
      whatever the ambient environment says, and a caller's own value wins over that. The five
      launches below that pass "" are the ones whose subject IS the window, and each says so where
@@ -479,8 +504,8 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   /* realCatalogFolder is 2k's and nothing else's, board item 467: every launch here is refused
      unless something confines the catalog folder, and 2k's subject is the folder a first run
      picks when nothing does. The sentence it passes is printed by the guard. */
-  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda Desk.exe"),
-    (seated ? args.slice(0, 1) : []).concat(["--remote-debugging-port=" + port, "--user-data-dir=" + ud], seated ? args.slice(1) : (args || [])),
+  const child = E.shellLaunch("tests/shell-smoke.js", assocExe || (seated ? seatedElectron() : path.join(APPDIR, "Etiuda Desk.exe")),
+    (appArg ? args.slice(0, 1) : []).concat(["--remote-debugging-port=" + port, "--user-data-dir=" + ud], appArg ? args.slice(1) : (args || [])),
     { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(env),
       windowsVerbatimArguments: !!assocExe, realCatalogFolder: realCatalogFolder });
   live.add(child.pid);
@@ -898,6 +923,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(resizedW != null && resizedW >= 546,
     "1x asking the window to 300 by its height leaves it at least 546 wide: "
     + JSON.stringify(resizedHit ? resizedHit[0] : s.said.slice(0, 6)));
+  await s.stop();
+  pristine();
+  /* A launch of its own, seated: a packaged desk with no sign-in hides the footer behind its door. */
+  s = await seatedLaunch(newUserData("footer"));
   /* 1y AND 1y2: HOW THE LICENCE NAME ENDS, AND WHERE ITS INK SITS.
      Nothing in Etiuda ends in an ellipsis now: a cut line fades.
      This leg asserted the ellipsis, which was the truth before and the opposite of the
@@ -1029,7 +1058,8 @@ const placeEc = (dir, from, as, minutesOld) => {
   const dm = JSON.parse(fs.readFileSync(deskM, "utf8"));
   dm.keys.eUiLang = "pl";
   fs.writeFileSync(deskM, JSON.stringify(dm), "utf8");
-  s = await launch(udM, [], { ETIUDA_TEST_CONTEXT_MENU: "1" });
+  /* Seated: a packaged desk with no sign-in hides the search box behind its door. */
+  s = await seatedLaunch(udM, [], { ETIUDA_TEST_CONTEXT_MENU: "1" });
   const cdp = await s.p.target().createCDPSession();
   const at = await s.p.evaluate(() => { const r = document.getElementById("intent").getBoundingClientRect();
     return { x: r.x + 20, y: r.y + r.height / 2 }; });
@@ -1544,14 +1574,15 @@ const placeEc = (dir, from, as, minutesOld) => {
      captureScreenshot simply times out. Value 2 composites it where it stands, beyond the edge
      of every screen, and puts nothing on anybody's desk. This leg patched the shipped
      ready-to-show line to do that for itself until board item 537 gave the flag the value; the
-     patch is gone and the shipped build is what is photographed.
+     patch is gone and the shipped shell and page are what is photographed.
      THE CONTROL IS THE FIELD SWITCHED OFF in the same patch of the same launch, which is what
      makes this a measurement of the dots rather than of the sampler. */
   });
   await step("[2e/7] the ground the cards stand on", async () => {
   phase("[2e/7] the ground the cards stand on");
   pristine();
-  s = await launch(newUserData("dots"), [], { ETIUDA_TEST_OFFSCREEN: "2" });
+  /* Seated: a packaged desk with no sign-in hides the card area behind its door. */
+  s = await seatedLaunch(newUserData("dots"), [], { ETIUDA_TEST_OFFSCREEN: "2" });
   /* Not now: the offer is answered, so nothing of it stands in the patch of ground pictured below. */
   await s.p.evaluate(() => { const n = document.querySelector("#ecNo"); if (n) n.click(); });
   await sleep(1200);
@@ -1620,7 +1651,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(flat && darkField.colours > 1 && darkField.ink >= INK_DARK
         && darkFlat.colours === 1 && darkFlat.ink === 0
         && lightField.colours > 1 && lightField.ink >= INK_LIGHT && themeNow === "light",
-    "2k5 the card area stands on the dot field in the packaged app, in both themes: a 48x48 patch"
+    "2k5 the card area stands on the dot field under the shell, in both themes: a 48x48 patch"
     + " of the ground carries " + lightField.ink + " levels of ink per pixel in " + themeNow
     + " against a floor of " + INK_LIGHT + ", and " + darkField.ink + " in dark against "
     + INK_DARK + " (" + lightField.colours + " and " + darkField.colours + " colours, the darkest "
@@ -2680,11 +2711,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(afterLater.gone && afterLater.copied === 1 && afterLater.asked === "1" && !afterLater.name,
     "2n4 Later closes it, lets the copy through, records the answer and writes no name: " + JSON.stringify(afterLater));
 
-  /* Settings and the Library are screen tabs, not dialogs: Escape leaves a tab standing, and a tab
-     closes by its cross or Ctrl+W and hands the screen back to the conversation. So the dialog legs
-     drive the Menu's dialog, About, and the tabs are read apart: open, closed, the focus handed to
+  /* Settings and the Library are screen tabs, not dialogs, and About is Settings' About page: Escape leaves a tab standing, and a
+     tab closes by its cross or Ctrl+W and hands the screen back to the conversation. Each is read open, closed, the focus handed to
      the search box so typing lands there, and no outline on the Menu button or on the box. */
-  const SCREEN_OF = { settings: "settings", manage: "library" };
+  const SCREEN_OF = { settings: "settings", manage: "library", about: "settings" };
   const isOpen = act => rp.evaluate((a, sid) => sid ? screenOn === sid : !document.getElementById("modal").hidden,
     act, SCREEN_OF[act] || "");
   const shut = async (act, how) => {
@@ -2713,10 +2743,11 @@ const placeEc = (dir, from, as, minutesOld) => {
              btn: await rp.evaluate(RING, "#settingsBtn") };
   };
   const noRing = [await mouseTrip("about", "esc"), await mouseTrip("about", "x")];
-  check(noRing.every(r => r.open && r.closed && r.btn.active && !r.btn.ring && r.btn.outline === "none"),
-    "2n a dialog opened with the mouse gives the Menu button its focus back without a ring,"
-    + " whichever way it is closed - Escape is a key and used to be enough to paint one: "
-    + JSON.stringify(noRing));
+  check(noRing.every(r => r.open && r.closed && r.focus.on === "intent" && !r.btn.ring && r.btn.outline === "none"
+                         && r.focus.outline === "none"),
+    "2n About opened with the mouse is a tab that closes by Ctrl+W and by its cross, hands the focus to the search box,"
+    + " and leaves no ring on the Menu button nor an outline on the box - Ctrl+W is a key and a key used to be enough"
+    + " to paint one: " + JSON.stringify(noRing));
   const tabRing = [await mouseTrip("manage", "esc"), await mouseTrip("manage", "x"),
                    await mouseTrip("settings", "esc"), await mouseTrip("settings", "x")];
   check(tabRing.every(r => r.open && r.closed && r.focus.on === "intent" && !r.btn.ring && r.btn.outline === "none"
@@ -2755,10 +2786,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   for (const how of ["esc", "x"]) byKey.push(await keyTrip("about", how));
   for (const act of ["settings", "manage"])
     for (const how of ["esc", "x"]) tabKey.push(await keyTrip(act, how));
-  check(byKey.every(r => r.reached && r.open && r.closed && r.btn.active
-                         && r.btn.outline === "none"),
-    "2n5 a dialog opened from a Menu row by the keyboard gives the Menu button its focus back,"
-    + " without an outline, whichever way it is closed: " + JSON.stringify(byKey));
+  check(byKey.every(r => r.reached && r.open && r.closed && r.focus.on === "intent" && r.btn.outline === "none"
+                         && r.focus.outline === "none"),
+    "2n5 About opened from a Menu row by the keyboard closes by Ctrl+W and by its cross and hands the focus to the"
+    + " search box, with no outline on the Menu button nor on the box: " + JSON.stringify(byKey));
   check(tabKey.every(r => r.reached && r.open && r.closed && r.focus.on === "intent" && r.btn.outline === "none"
                          && r.focus.outline === "none"),
     "2n7 the Settings and Library tabs opened from a Menu row by the keyboard close by Ctrl+W and by"
@@ -3000,12 +3031,9 @@ const placeEc = (dir, from, as, minutesOld) => {
   });
   await step("[2f/7] the shape the .ec association launches", async () => {
   phase("[2f/7] the shape the .ec association launches");
-  const SPACED = path.join(LAB, "Etiuda Program");
-  let assocExe = path.join(APPDIR, "Etiuda Desk.exe");
-  try {
-    execFileSync("cmd", ["/c", "mklink", "/J", SPACED, APPDIR], { stdio: "ignore" });
-    if (fs.existsSync(path.join(SPACED, "Etiuda Desk.exe"))) assocExe = path.join(SPACED, "Etiuda Desk.exe");
-  } catch (e) { /* a desk that refuses a junction still gets the shape, without the split */ }
+  /* Seated, because a packaged desk with no sign-in stands behind its door and holds every offer back until it lowers. */
+  const assocExe = seatedAssocExe();
+  if (!assocExe) throw new Error("the association's exe could not be linked into a folder whose name holds a space");
   note("the association's exe here is " + assocExe + ", whose path "
     + (assocExe.indexOf(" ") > -1 ? "HOLDS a space, so the child's argv splits at it as a real"
        + " install under Program Files does" : "holds NO space, so this leg is the quoting shape"
@@ -3031,7 +3059,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + stillHost + ") over " + stillNo.cards + " cards. So what 2x adds below is the argument");
   await s.stop();
 
-  s = await launch(udS, ['"' + assocEc + '"'], null, assocExe);
+  s = await launch(udS, ['"' + assocEc + '"'], null, assocExe, undefined, { seated: true });
   const assocCold = await s.p.evaluate(SEEN);
   const assocLine = await s.p.evaluate(() => {
     const subs = document.querySelectorAll("#eCatalogOffer .ec-sub");
@@ -3046,7 +3074,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + " named: offer " + assocCold.offer + ", line " + JSON.stringify(assocLine));
   await s.stop();
 
-  s = await launch(udS);
+  s = await seatedLaunch(udS);
   /* The launch\'s own question, dismissed with Escape, which records no refusal: what this leg is
      about is the offer a SECOND copy causes, so the screen has to be clear before it starts. */
   await escOffer(s.p);
@@ -3079,7 +3107,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      what is loaded, so there is nothing to offer. An explicit act is still answered. */
   const udT = newUserData("assoc2");
   const assocEc2 = placeEc(catFolder("assoc2"), FIX, "already-loaded.ec", 3);
-  s = await launch(udT);
+  s = await seatedLaunch(udT);
   const tookIt = await s.p.evaluate(() => {
     const y = document.querySelector("#ecYes");
     if (!y) return false;
@@ -3091,7 +3119,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   /* The page is taken from the browser rather than from the launch: accepting reloads the
      document, so the handle this leg opened with is detached by the time it is asked. */
-  s = await launch(udT, ['"' + assocEc2 + '"'], null, assocExe);
+  s = await launch(udT, ['"' + assocEc2 + '"'], null, assocExe, undefined, { seated: true });
   matched = await (await s.b.pages())[0].evaluate(() => ({
     offer: !!document.querySelector("#ecYes"),
     cards: document.querySelectorAll("#list .card").length,
