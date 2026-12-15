@@ -40,6 +40,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { shellText, shellFiles, shellJoin, fileOf } from "./shell-code.cjs";
+import { dropLabWhenGreen } from "./lab-owner.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -111,6 +112,7 @@ const SEAL = {
   },
 };
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-own-ai-"));
+dropLabWhenGreen(scratch, "desk-own-ai");
 let dirN = 0;
 /* One shell per scenario: a fresh user-data folder, the policy text as reg export would write it, and the door's stand-in. */
 function shell(policyText, opts) {
@@ -335,6 +337,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-own-ai-page-"));
+dropLabWhenGreen(lab, "desk-own-ai");
 fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
 const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -48,6 +48,7 @@ function skip(line) {
    14cf to 14ci and 962s5t6, and the lifts 14br to 14bu, 14bx, 14cc and 14cj), the folder channel being gone. */
 
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-team-desk-"));
+dropLabWhenGreen(LAB, "team-desk");
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
 if (process.env.ETIUDA_SHELL_MAIN) fs.copyFileSync(process.env.ETIUDA_SHELL_MAIN, path.join(APP, "shell", "main.js"));
@@ -60,6 +61,7 @@ const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRA
 
 import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
+import { dropLabWhenGreen } from "./lab-owner.mjs";
 const allDesks = [];
 const knownTeamKeys = new Map();
 const deskProgs = new Map();
