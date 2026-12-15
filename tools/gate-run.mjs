@@ -19,7 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { acquire as takeLock, release as freeLock, holderAlive, LOCK_PATH } from "./machine-lock.mjs";
+import { acquire as takeLock, release as freeLock, holderAlive, processStart, LOCK_PATH } from "./machine-lock.mjs";
 
 async function loadGatesFor() {
   try {
@@ -1695,39 +1695,95 @@ function countsOf(out, exit) {
   return { counts, from, clashed };
 }
 
-/* EACH STEP'S SCRATCH IS ITS OWN, AND GOES WITH IT. A leg makes its labs under
-   os.tmpdir(), and most never remove them: one night left 757 folders in %TEMP%, one kind 89 MB apiece. So each step runs
-   with TEMP, TMP and TMPDIR set to a folder this runner makes for it (a step or a caller that names its own TEMP keeps it),
-   and that folder is removed when the step ends, pass or fail, by the literal path made here, a link inside it removed and
-   never followed. ETIUDA_KEEP_TMP=1 keeps it for a red being read, and the run names where. This is a wrapper's clean-up
-   of its own temporary files: only what this runner made is removed, never a file it did not create, so the clean-up is not a delete of anyone's work. */
+/* EACH STEP'S SCRATCH IS ITS OWN, AND GOES WITH IT. A leg makes its labs under os.tmpdir(), and most never remove them: one
+   night left 757 folders in %TEMP%, one kind 89 MB apiece. So each step runs with TEMP, TMP and TMPDIR set to a folder this runner
+   makes for it (a step or a caller that names its own TEMP keeps it), removed when the step ends green, by the literal path made
+   here, a link inside it removed and never followed. A red keeps it for its reader, as ETIUDA_KEEP_TMP=1 keeps any, and the run
+   names where; the sweep at a run's start takes it once a day old and its run has ended. This is a wrapper's clean-up of its own
+   temporary files: only what this runner made is removed, never a file it did not create, so it is not a delete of anyone's work. */
 const STEP_SCRATCH_PREFIX = "egr-";
 const STEP_SCRATCH_BASE = os.tmpdir();
+const STEP_SCRATCH_NAME = /^egr-[A-Za-z0-9]{6}$/;
+const STEP_SCRATCH_OWNER = "gate-run.json";
+export const STEP_SCRATCH_SWEEP_MS = 24 * 3600 * 1000;
 function stepScratch() {
-  try { return fs.mkdtempSync(path.join(STEP_SCRATCH_BASE, STEP_SCRATCH_PREFIX)); } catch { return null; }
+  let dir;
+  try { dir = fs.mkdtempSync(path.join(STEP_SCRATCH_BASE, STEP_SCRATCH_PREFIX)); } catch { return null; }
+  try { fs.writeFileSync(path.join(dir, STEP_SCRATCH_OWNER), JSON.stringify({ pid: process.pid, born: Math.round(performance.timeOrigin) }) + "\n"); }
+  catch { /* the sweep then judges the folder by its age alone */ }
+  return dir;
 }
-/* Removes what it can under p, never following a link or junction (lstat sees one as a link; it goes by unlink or
-   rmdir of the link itself), and answers how many entries stayed (a file a live process still holds). */
-function scratchRemove(p) {
+/** Whether the runner a step folder's record names still runs: true, false, or null where that cannot be read. A PID with
+ *  another start is another process (machine-lock's rule); a start is read to the second off Windows, hence the 10 s. */
+export function scratchOwnerAlive(rec, startOf = processStart) {
+  const pid = Number(rec && rec.pid), born = Number(rec && rec.born);
+  if (!Number.isSafeInteger(pid) || pid <= 0 || !Number.isFinite(born)) return null;
+  try { process.kill(pid, 0); } catch (e) { if (!e || e.code !== "EPERM") return false; }
+  const started = Date.parse(startOf(pid));
+  if (!Number.isFinite(started)) return null;
+  return Math.abs(started - born) < 10000;
+}
+/** At a run's start: removes each step folder in `base` a day old or more whose run has ended or cannot be read; a younger
+ *  one stays whatever its record says. Answers the names removed and the names kept. */
+export function sweepStepScratch(base = STEP_SCRATCH_BASE, now = Date.now(), aliveOf = scratchOwnerAlive) {
+  const removed = [], kept = [];
+  let names = [];
+  try { names = fs.readdirSync(base); } catch { return { removed, kept }; }
+  for (const name of names) {
+    if (!STEP_SCRATCH_NAME.test(name)) continue;
+    const dir = path.join(base, name);
+    let st;
+    try { st = fs.lstatSync(dir); } catch { continue; }
+    if (!st.isDirectory() || now - st.mtimeMs < STEP_SCRATCH_SWEEP_MS) continue;
+    let rec = null;
+    try { rec = JSON.parse(fs.readFileSync(path.join(dir, STEP_SCRATCH_OWNER), "utf8")); } catch { /* read as unknown */ }
+    if (aliveOf(rec) === true) { kept.push(name); continue; }
+    let left = 1;
+    left = removeTree(dir); /* plant:scratch-sweep */
+    (left === 0 ? removed : kept).push(name);
+  }
+  return { removed, kept };
+}
+/** Removes the file or folder at p and answers how many entries stayed (a file a live process still holds). A link or
+ *  junction met anywhere is unlinked itself and never entered, so its target is untouched. An explicit stack and Windows'
+ *  long-path form let a nest hundreds deep, its path thousands of characters long, go too. */
+export function removeTree(p) {
+  const at = q => (process.platform === "win32" ? path.toNamespacedPath(q) : q);
+  const dropLink = q => { try { fs.unlinkSync(at(q)); return 0; } catch { try { fs.rmdirSync(at(q)); return 0; } catch { return 1; } } };
+  const dropFile = q => {
+    try { fs.unlinkSync(at(q)); return 0; } catch { /* read-only, tried below */ }
+    try { fs.chmodSync(at(q), 0o666); fs.unlinkSync(at(q)); return 0; } catch { return 1; }
+  };
   let st;
-  try { st = fs.lstatSync(p); } catch { return 0; }
-  if (st.isSymbolicLink()) {
-    try { fs.unlinkSync(p); return 0; } catch { try { fs.rmdirSync(p); return 0; } catch { return 1; } }
+  try { st = fs.lstatSync(at(p)); } catch { return 0; }
+  if (st.isSymbolicLink()) return dropLink(p);
+  if (!st.isDirectory()) return dropFile(p);
+  let left = 0;
+  const stack = [p], order = [];
+  while (stack.length) {
+    const d = stack.pop();
+    order.push(d);
+    let names = [];
+    try { names = fs.readdirSync(at(d)); } catch { /* its rmdir below counts it */ }
+    for (const n of names) {
+      const q = path.join(d, n);
+      let s;
+      try { s = fs.lstatSync(at(q)); } catch { continue; }
+      if (s.isSymbolicLink()) left += dropLink(q);
+      else if (s.isDirectory()) stack.push(q);
+      else left += dropFile(q);
+    }
   }
-  if (st.isDirectory()) {
-    let left = 0, names = [];
-    try { names = fs.readdirSync(p); } catch { return 1; }
-    for (const n of names) left += scratchRemove(path.join(p, n));
-    try { fs.rmdirSync(p); } catch { left += 1; }
-    return left;
-  }
-  try { fs.unlinkSync(p); return 0; } catch {}
-  try { fs.chmodSync(p, 0o666); fs.unlinkSync(p); return 0; } catch { return 1; }
+  for (let k = order.length - 1; k >= 0; k--) { try { fs.rmdirSync(at(order[k])); } catch { left++; } }
+  return left;
 }
-function stepScratchEnd(dir) {
+async function stepScratchEnd(dir, green) {
   if (!dir || path.dirname(dir) !== STEP_SCRATCH_BASE || !path.basename(dir).startsWith(STEP_SCRATCH_PREFIX)) return;
   if (process.env.ETIUDA_KEEP_TMP === "1") { console.log("gate-run: kept the step's scratch " + dir + " (ETIUDA_KEEP_TMP=1)"); return; }
-  const left = scratchRemove(dir);
+  if (!green) { console.log("gate-run: kept the step's scratch " + dir + " for its reader, as the step was not green; a run's sweep removes it once it is a day old"); return; }
+  let left = removeTree(dir);
+  /* A process the step started may still be letting a file go: ten more tries, 0.2 s longer each, about 11 s in all. */
+  for (let i = 1; left && i <= 10; i++) { await new Promise(r => setTimeout(r, 200 * i)); left = removeTree(dir); }
   if (left) console.log("gate-run: the step's scratch " + dir + " kept " + left + " entr" + (left === 1 ? "y" : "ies") + " it could not remove");
 }
 
@@ -1809,9 +1865,9 @@ function runStep(step, customEnv = {}) {
     const wall = setTimeout(() => { overWall = true; stopTree(child.pid); }, limit); /* plant:step-wall */
     child.stdout.on("data", d => { out += d; process.stdout.write(d); });
     child.stderr.on("data", d => { out += d; process.stderr.write(d); });
-    child.on("close", code => {
+    child.on("close", async code => {
       clearTimeout(wall);
-      stepScratchEnd(scratch);
+      await stepScratchEnd(scratch, code === 0 && !overWall);
       if (overWall) {
         const said = "  FAIL gate-run: " + step.file + " was still running at the wall-clock limit (" + Math.round(limit / 1000) + " s) and was stopped with its process tree";
         out += "\n" + said + "\n";
@@ -1905,6 +1961,8 @@ async function main() {
   }
 
   { const gone = modulesGone(); if (gone) refuse(gone, MODULES_HOW); }
+  { const swept = sweepStepScratch();
+    if (swept.removed.length) console.log("gate-run: removed " + swept.removed.length + " step scratch folder(s) a day old whose run had ended, in " + STEP_SCRATCH_BASE); }
   const inTemp = /\\AppData\\Local\\Temp\\/i.test(ROOT) || inside(os.tmpdir(), ROOT);
   if (mode === "nightly") {
     if (inTemp && process.env.ETIUDA_NIGHTLY_ALLOW_TEMP !== "1" && !asked.includes("--dry-run")) {

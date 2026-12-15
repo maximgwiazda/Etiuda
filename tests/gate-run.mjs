@@ -35,7 +35,7 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const E = createRequire(import.meta.url)("./engine.js");
 
 /* The floor: every leg below runs or is skipped by name, or the tally says so rather than reading as a short green. */
-const EXPECTED = 47;  /* +2 visual and harness legs left to the release profile (20a, 20b); +3 plants run where they earn their cost (19a to 19c); +1 a shard whose only red is a flake (18g); +6 the local area going on past a red (18a to 18f); 14, +2 each step's own scratch (15a, 15b), +2 a customer's roots (15c, 15d), +4 the gate wall and the area lane (16a to 16d), +1 a walled gate's node arm (16e), +1 a zombie read as gone (16f), +4 which AppData the run sees (17a to 17d), +7 the registry keys this product owns (21a to 21g) */
+const EXPECTED = 53;  /* +2 a link unlinked and never entered, a nest 300 deep (15i, 15j); +4 a step's own folder in its env, kept on red, and the sweep (15e to 15h); +2 visual and harness legs left to the release profile (20a, 20b); +3 plants run where they earn their cost (19a to 19c); +1 a shard whose only red is a flake (18g); +6 the local area going on past a red (18a to 18f); 14, +2 each step's own scratch (15a, 15b), +2 a customer's roots (15c, 15d), +4 the gate wall and the area lane (16a to 16d), +1 a walled gate's node arm (16e), +1 a zombie read as gone (16f), +4 which AppData the run sees (17a to 17d), +7 the registry keys this product owns (21a to 21g) */
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
@@ -732,8 +732,114 @@ function main() {
         if (!d) continue;
         try { fs.unlinkSync(path.join(d, "link")); } catch { try { fs.rmdirSync(path.join(d, "link")); } catch {} }
       }
+
+      /* 15e to 15h. A step's TEMP, TMP and TMPDIR all name its own folder, which holds this runner's record; a red keeps the
+         folder for its reader and says where; the sweep at a run's start takes a day-old folder whose run has ended, and
+         nothing younger, nothing whose run still runs, nothing of another name. */
+      fs.writeFileSync(path.join(lab.lab, "tests", "d.mjs"), [
+        'import fs from "node:fs";',
+        'import os from "node:os";',
+        'import path from "node:path";',
+        'const t = os.tmpdir();',
+        'fs.mkdirSync(path.join(t, "lab-d"));',
+        'let rec = {}; try { rec = JSON.parse(fs.readFileSync(path.join(t, "gate-run.json"), "utf8")); } catch {}',
+        'console.log("LEGD " + JSON.stringify({ TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR, t, owner: rec.pid === process.ppid }));',
+        'console.log(process.env.LEG_D_RED ? "  FAIL leg d" : "  ok   leg d");',
+        'process.exit(process.env.LEG_D_RED ? 1 : 0);',
+        '',
+      ].join("\n"));
+      pkgNow.scripts.d = "node tests/d.mjs";
+      fs.writeFileSync(pkgFile, JSON.stringify(pkgNow, null, 2) + "\n");
+      const legD = out => { try { return JSON.parse(said(out, "LEGD")); } catch { return {}; } };
+      const g = runTool(lab, ["file", "tests/d.mjs"], env), gd = legD(g.out);
+      check(g.exit === 0 && !!gd.t && gd.TEMP === gd.t && gd.TMP === gd.t && gd.TMPDIR === gd.t && path.dirname(gd.t) === tmp
+        && /^egr-[A-Za-z0-9]{6}$/.test(path.basename(gd.t)) && gd.owner === true && !fs.existsSync(gd.t),
+        "15e a step's TEMP, TMP and TMPDIR all name the folder made for it, under the run's own temp, holding the runner's record,"
+        + " and a green step's folder is gone after it: exit " + g.exit + ", " + JSON.stringify({ TEMP: gd.TEMP && path.relative(lab.root, gd.TEMP),
+          same: gd.TEMP === gd.TMP && gd.TMP === gd.TMPDIR, owner: gd.owner, left: !!gd.t && fs.existsSync(gd.t) }));
+      const red = runTool(lab, ["file", "tests/d.mjs"], Object.assign({ LEG_D_RED: "1" }, env)), rd = legD(red.out);
+      const redKept = !!rd.t && fs.existsSync(path.join(rd.t, "lab-d"));
+      check(red.exit !== 0 && redKept && red.out.indexOf("kept the step's scratch " + rd.t) >= 0 && /for its reader/.test(red.out),
+        "15f a red step keeps its folder for its reader and the run names it: exit " + red.exit + ", the lab " + (redKept ? "kept" : "gone")
+        + ", named " + (red.out.indexOf("kept the step's scratch " + rd.t) >= 0));
+      if (rd.t) fs.rmSync(rd.t, { recursive: true, force: true });
+
+      const dayAgo = new Date(Date.now() - 2 * 24 * 3600 * 1000);
+      const deadPid = spawnSync(process.execPath, ["-e", "0"], { windowsHide: true }).pid;
+      const scratchAt = (name, rec, old) => {
+        const d = path.join(tmp, name);
+        fs.mkdirSync(path.join(d, "lab-x"), { recursive: true });
+        if (rec) fs.writeFileSync(path.join(d, "gate-run.json"), JSON.stringify(rec) + "\n");
+        if (old) fs.utimesSync(d, dayAgo, dayAgo);
+        return d;
+      };
+      const ended = { pid: deadPid, born: dayAgo.getTime() };
+      const oldDead = scratchAt("egr-Dead01", ended, true), oldBare = scratchAt("egr-Bare01", null, true);
+      const young = scratchAt("egr-Young1", ended, false), other = scratchAt("egx-Other1", ended, true);
+      const oldAlive = scratchAt("egr-Alive1", { pid: process.pid, born: Math.round(performance.timeOrigin) }, true);
+      const sw = runTool(lab, ["file", "tests/b.mjs"], env);
+      const there = { oldDead: fs.existsSync(oldDead), oldBare: fs.existsSync(oldBare), young: fs.existsSync(young),
+        oldAlive: fs.existsSync(oldAlive), other: fs.existsSync(other) };
+      check(sw.exit === 0 && !there.oldDead && !there.oldBare && there.young && there.oldAlive && there.other
+        && /removed 2 step scratch folder\(s\)/.test(sw.out),
+        "15g the sweep at a run's start removes a day-old step folder whose run has ended or names none, and keeps a young one, one"
+        + " whose run still runs and one of another name: exit " + sw.exit + ", " + JSON.stringify(there));
+      if (PLANTS_OFF) skip("15h lifting plant:scratch-sweep leaves 15g's day-old folder of an ended run in place (ETIUDA_PLANTS=off)");
+      else {
+        const toolFile = path.join(lab.lab, "tools", "gate-run.mjs"), toolSrc = fs.readFileSync(toolFile, "utf8");
+        const planted = toolSrc.replace(/^[^\n]*\/\*\s*plant:scratch-sweep\s*\*\/[^\n]*$/m, "    /* plant:scratch-sweep removed */");
+        const again = scratchAt("egr-Dead02", ended, true);
+        fs.writeFileSync(toolFile, planted);
+        const p = runTool(lab, ["file", "tests/b.mjs"], env);
+        fs.writeFileSync(toolFile, toolSrc);
+        check(planted !== toolSrc && p.exit === 0 && fs.existsSync(again),
+          "15h lifting plant:scratch-sweep leaves 15g's day-old folder of an ended run in place, so 15g sees its fault: the plant "
+          + (planted !== toolSrc ? "found" : "MISSING") + ", exit " + p.exit + ", the folder " + (fs.existsSync(again) ? "left" : "gone"));
+      }
+      /* 15i, 15j. The removal never enters a link: a junction in a step's folder, or in a day-old one the sweep takes, is unlinked
+         and the folder it points at stays whole. And it walks by a stack: a nest 300 deep, its path past 260 characters, goes. */
+      const far = path.join(lab.root, "far");
+      fs.mkdirSync(path.join(far, "sub"), { recursive: true });
+      fs.writeFileSync(path.join(far, "sub", "kept.txt"), "stays\n");
+      fs.writeFileSync(path.join(lab.lab, "tests", "e.mjs"), [
+        'import fs from "node:fs";',
+        'import os from "node:os";',
+        'import path from "node:path";',
+        'const t = os.tmpdir();',
+        'if (process.platform === "win32") fs.symlinkSync(process.env.LEG_E_FAR, path.join(t, "k-link"), "junction");',
+        'let d = path.join(t, "wrap");',
+        'for (let i = 0; i < 300; i++) d = path.join(d, i % 2 ? "relay" : "0123456789abcdef");',
+        'fs.mkdirSync(d, { recursive: true });',
+        'fs.writeFileSync(path.join(d, "f.txt"), "x");',
+        'console.log("LEGE " + JSON.stringify({ t, deepest: d.length }));',
+        'console.log("  ok   leg e");',
+        '',
+      ].join("\n"));
+      pkgNow.scripts.e = "node tests/e.mjs";
+      fs.writeFileSync(pkgFile, JSON.stringify(pkgNow, null, 2) + "\n");
+      const e = runTool(lab, ["file", "tests/e.mjs"], Object.assign({ LEG_E_FAR: far }, env));
+      let ed = {};
+      try { ed = JSON.parse(said(e.out, "LEGE")); } catch { /* read as nothing below */ }
+      const farWhole = () => fs.existsSync(path.join(far, "sub", "kept.txt"));
+      if (process.platform !== "win32") skip("15i a junction in a step's folder is unlinked and its target kept (junctions are Windows')");
+      else {
+        const linked = scratchAt("egr-Link01", ended, false);
+        fs.symlinkSync(far, path.join(linked, "lab-x", "k-aaaaaaaaaaaaaaaa"), "junction");
+        fs.utimesSync(linked, dayAgo, dayAgo);
+        const s2 = runTool(lab, ["file", "tests/b.mjs"], env);
+        check(e.exit === 0 && !!ed.t && !fs.existsSync(ed.t) && s2.exit === 0 && !fs.existsSync(linked) && farWhole(),
+          "15i a junction to a folder outside, in a green step's folder and in a day-old one the sweep takes, is unlinked and the folder"
+          + " it points at stays whole: exit " + e.exit + ", the step's folder " + (ed.t && fs.existsSync(ed.t) ? "left" : "gone")
+          + ", the swept one " + (fs.existsSync(linked) ? "left" : "gone") + ", the target " + (farWhole() ? "whole" : "TOUCHED"));
+      }
+      check(e.exit === 0 && ed.deepest > 260 && !!ed.t && !fs.existsSync(ed.t),
+        "15j a nest 300 deep in a step's folder, its deepest path " + ed.deepest + " characters, goes with the folder: exit " + e.exit
+        + ", the folder " + (ed.t && fs.existsSync(ed.t) ? "left" : "gone"));
+      for (const d of fs.readdirSync(tmp)) fs.rmSync(path.join(tmp, d), { recursive: true, force: true });
       fs.writeFileSync(pkgFile, pkgWas);
       fs.rmSync(path.join(lab.lab, "tests", "c.mjs"), { force: true });
+      fs.rmSync(path.join(lab.lab, "tests", "d.mjs"), { force: true });
+      fs.rmSync(path.join(lab.lab, "tests", "e.mjs"), { force: true });
     }
 
     {
