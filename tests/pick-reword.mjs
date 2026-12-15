@@ -98,7 +98,7 @@ const TAIL = { en: "Your words are as you wrote them.", pl: "Zaznaczony tekst po
 const WORDS = {
   en: { wait: "Waiting for the service at " + HOST + "…", late: "The service at " + HOST + " did not answer in time. " + TAIL.en,
     busy: "The service at " + HOST + " is busy; a later try may go through. " + TAIL.en, none: "No result came back from " + HOST + ". " + TAIL.en,
-    paused: "The service at " + HOST + " failed three times in a row, so Etiuda waits before asking it again; nothing was sent. " + TAIL.en,
+    paused: "The service at " + HOST + " failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. " + TAIL.en,
     toolong: "These words are over 4000 characters, more than can be sent, so nothing was sent. " + TAIL.en,
     switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. " + TAIL.en,
     model: "The organisation's model is no longer set, so nothing was sent. " + TAIL.en,
@@ -106,7 +106,7 @@ const WORDS = {
   pl: { wait: "Oczekiwanie na usługę pod adresem " + HOST + "…", late: "Usługa pod adresem " + HOST + " nie odpowiedziała na czas. " + TAIL.pl,
     busy: "Usługa pod adresem " + HOST + " jest zajęta; późniejsza próba może się udać. " + TAIL.pl,
     none: "Z adresu " + HOST + " nie nadszedł wynik. " + TAIL.pl,
-    paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
+    paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda Desk odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
     toolong: "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. " + TAIL.pl,
     switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. " + TAIL.pl,
     model: "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. " + TAIL.pl,

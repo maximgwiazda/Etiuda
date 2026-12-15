@@ -1,4 +1,4 @@
-/* Reset Etiuda on Maintenance, and the uninstaller's Remove my data.
+/* Reset Etiuda Desk on Maintenance, and the uninstaller's Remove my data.
  *
  *   node tests/desk-reset.mjs
  *
@@ -40,35 +40,35 @@ function skip(line) {
 
 /* What goes, the copywriter's: with no account held; and with one, which the reset signs out first (4e). Was, for both: "...Catalog files
    in any other folder stay, and so does the licence." */
-const GOES = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.";
-const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.";
+const GOES = "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.";
+const GOES_SIGNED = "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.";
 const WARN = "This cannot be undone. Joining the team again needs a new invitation from its team leader.";
 const ASK = "Type RESET to confirm.";
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
 const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
-const AGAIN = "Etiuda is starting again as freshly installed.";
+const AGAIN = "Etiuda Desk is starting again as freshly installed.";
 const BOX_EN = "Remove my data";
-const LINE_EN = "Also removes Etiuda's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay.";
+const LINE_EN = "Also removes Etiuda Desk's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay.";
 const BOX_PL = "Usuń także dane z tego komputera";
-const LINE_PL = "Usuwa również dane Etiudy z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają.";
-const UNFINISHED = "The reset of Etiuda did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
+const LINE_PL = "Usuwa również dane Etiudy Desk z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają.";
+const UNFINISHED = "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
 const UNFINISHED_NEXT = "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
 const TRY_AGAIN = "Try again";
 const STOP_RESET = "Stop the reset";
 const UNFINISHED_PL = {
-  [UNFINISHED]: "Reset Etiudy nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
+  [UNFINISHED]: "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
   [UNFINISHED_NEXT]: "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
   [TRY_AGAIN]: "Spróbuj ponownie",
   [STOP_RESET]: "Przerwij reset"
 };
 const PL = {
   [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
-  "Reset Etiuda?": "Zresetować Etiudę?",
-  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
-  [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
+  "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
+  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
+  [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
   [WARN]: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
   [ASK]: "Do potwierdzenia trzeba wpisać RESET.",
-  [AGAIN]: "Etiuda uruchamia się ponownie jak po świeżej instalacji."
+  [AGAIN]: "Etiuda Desk uruchamia się ponownie jak po świeżej instalacji."
 };
 
 /* A page small enough to press the buttons Maintenance renders. */
@@ -289,7 +289,7 @@ async function uiLeg() {
     const sheet = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
     const pageSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "maintenance.js"), "utf8");
     check(!!row && text.indexOf(ROW) >= 0 && page && page.getAttribute("data-page") === "storage",
-      "4d1 Maintenance's Storage page has Reset Etiuda and the fresh-install line: " + (row ? "row" : "no row"));
+      "4d1 Maintenance's Storage page has Reset Etiuda Desk and the fresh-install line: " + (row ? "row" : "no row"));
     check(/\.sx\.lm-mt:not\(\[data-page="storage"\]\) \.mt-reset\{display:none\}/.test(sheet),
       "4d1 the row is hidden off the Storage page");
     check(!/\b(unlink|rmSync|writeFileSync|rmdir)\b/.test(pageSrc),
@@ -299,7 +299,7 @@ async function uiLeg() {
     const said = card ? card.textContent : "";
     let go = doc.getElementById("mtResetGo");
     let word = doc.getElementById("mtResetWord");
-    check(said.indexOf("Reset Etiuda?") >= 0 && said.indexOf(GOES) >= 0 && said.indexOf(WARN) >= 0 && said.indexOf(ASK) >= 0
+    check(said.indexOf("Reset Etiuda Desk?") >= 0 && said.indexOf(GOES) >= 0 && said.indexOf(WARN) >= 0 && said.indexOf(ASK) >= 0
       && !(card && card.querySelector("#eUndoBtn")),
       "4d2 the confirm names what goes and what stays, says there is no Undo, and offers no way back");
     /* An account held: the confirm says the computer is signed out first and signs in again afterwards. */
@@ -824,7 +824,7 @@ async function noticePage(mod) {
   const sent = mod.deliverResetNotice(win, { paths: ["stuck.txt"] });
   const card = globalThis.document.getElementById("eResetAsk");
   const said = card ? card.textContent : "";
-  check(sent === true && said.indexOf("The reset of Etiuda did not finish") >= 0 && said.indexOf("stuck.txt") >= 0
+  check(sent === true && said.indexOf("The reset of Etiuda Desk did not finish") >= 0 && said.indexOf("stuck.txt") >= 0
     && said.indexOf(UNFINISHED_NEXT) >= 0 && said.indexOf(TRY_AGAIN) >= 0 && said.indexOf(STOP_RESET) >= 0,
     "4d10 the page carries the notice through the shell's channel");
   const again = globalThis.document.getElementById("mtResetAgain");
@@ -841,7 +841,7 @@ async function noticePage(mod) {
   mod.deliverResetNotice(win, { paths: ["stuck.txt"] });
   const plCard = globalThis.document.getElementById("eResetAsk");
   const plSaid = plCard ? plCard.textContent : "";
-  check(plSaid.indexOf("Reset Etiudy nie został dokończony") >= 0 && plSaid.indexOf("stuck.txt") >= 0
+  check(plSaid.indexOf("Reset Etiudy Desk nie został dokończony") >= 0 && plSaid.indexOf("stuck.txt") >= 0
     && plSaid.indexOf(UNFINISHED_PL[TRY_AGAIN]) >= 0 && plSaid.indexOf(UNFINISHED_PL[STOP_RESET]) >= 0,
     "4d10 the Polish notice is the copywriter's, with the path");
   if (globalThis.localStorage) globalThis.localStorage.setItem("eUiLang", "en");

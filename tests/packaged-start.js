@@ -102,11 +102,11 @@ async function dropLab(lab, child) {
 
 async function main() {
   const packagedDir = path.resolve(process.env.ETIUDA_PACKAGED_DIR || path.join(E.ROOT, "dist", "win-unpacked"));
-  const exePath = path.join(packagedDir, "Etiuda.exe");
+  const exePath = path.join(packagedDir, "Etiuda Desk.exe");
 
   if (!fs.existsSync(exePath)) {
     console.log("#refused no-package");
-    console.log("no verdict: Etiuda.exe not found at " + exePath);
+    console.log("no verdict: Etiuda Desk.exe not found at " + exePath);
     E.refuse("packaged application is not built at " + exePath);
   }
 

@@ -1173,10 +1173,10 @@ function emptyDeskTests() {
    joining a team, Load catalog file the other way; the pasted invitation is removed).
    The block is drawn over a model of each host, in both languages, and its text read in order. */
 const EMPTY_DESK_WORDS = {
-  en: { head: "Etiuda is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
+  en: { head: "Etiuda Desk is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
     panel: "Join your team", line: "The team leader invites this account by its email address. The invitation appears here.",
     hint: "No invitation yet? The team leader sends one.", quiet: "Working on your own?", load: "Load catalog file" },
-  pl: { head: "Etiuda czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
+  pl: { head: "Etiuda Desk czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
     panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
     hint: "Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.", quiet: "Praca bez zespołu?", load: "Wczytaj plik katalogu" }
 };
@@ -3248,8 +3248,8 @@ function shippedFileTests() {
       extractDecl(offer, "function eFoundHtml(") + "\nreturn eFoundHtml;")(s => s, s => s, () => own, s => s);
   } catch (e) { found = null; }
   const said = found ? found("sample-catalog.ec", inAsar, true) : "";
-  eq("the offer says a shipped file comes with Etiuda and names no folder, even one it is handed",
-    [/comes with Etiuda/.test(said), said.indexOf("asar") < 0, said.indexOf("sample-catalog.ec") > -1], [true, true, true]);
+  eq("the offer says a shipped file comes with Etiuda Desk and names no folder, even one it is handed",
+    [/comes with Etiuda Desk/.test(said), said.indexOf("asar") < 0, said.indexOf("sample-catalog.ec") > -1], [true, true, true]);
   eq("a file from the catalog folder is still located in it",
     found ? /Located as .*sample-catalog\.ec.* in .*Documents/.test(found("sample-catalog.ec", own, false)) : "no eFoundHtml", true);
 }
@@ -4853,8 +4853,8 @@ function ecTypeNameTests() {
       /const commandText = `"Open with \$\{[^`]*productName\)\}"`/.test(target), product,
       verb && verb[1], verb && verb[2], !!verb && branch.indexOf("SHChangeNotify") > branch.indexOf(verb[0])];
   } catch (e) { got = "the installer's include could not be read: " + e.message; }
-  eq("the right-click entry for a .ec file is electron-builder's \"Open with Etiuda\" under the class's open verb, and a Polish installer writes \"Otwórz w Etiudzie\" there before telling the shell",
-    got, [true, true, "Etiuda", "Etiuda catalog", "Otwórz w Etiudzie", true]);
+  eq("the right-click entry for a .ec file is electron-builder's \"Open with Etiuda Desk\" under the class's open verb, and a Polish installer writes \"Otwórz w Etiudzie Desk\" there before telling the shell",
+    got, [true, true, "Etiuda Desk", "Etiuda catalog", "Otwórz w Etiudzie Desk", true]);
   /* Read as makensis reads it: the desk's installer writes the Polish over its own type only when
      Polish, and a build that declares no type, which is how Studio includes this file, writes
      nothing under Classes in any language while customInstall's other work still runs. */
@@ -4869,7 +4869,7 @@ function ecTypeNameTests() {
     written(desk).every(w => own.has(w.key.split("\\")[2])), classes(desk).filter(w => /^Delete/.test(w.op)).map(w => [w.op, w.root, w.key, w.when])];
   eq("makensis reads the desk's installer writing only its own type's keys, and in Polish the name and the open verb; under Classes it takes away only an earlier build's etiuda: link, and only where it opens this desk",
     got, [[["Software\\Classes\\Etiuda catalog", "Plik katalogu Etiudy", "$LANGUAGE==1045"],
-      ["Software\\Classes\\Etiuda catalog\\shell\\open", "Otwórz w Etiudzie", "$LANGUAGE==1045"]], true,
+      ["Software\\Classes\\Etiuda catalog\\shell\\open", "Otwórz w Etiudzie Desk", "$LANGUAGE==1045"]], true,
       [["DeleteRegKey", "SHELL_CONTEXT", "Software\\Classes\\etiuda", OPENS_DESK], ["DeleteRegKey", "HKCU", "Software\\Classes\\etiuda", OPENS_DESK]]]);
   const bare = nsisInstallWrites(root, Object.assign({}, cfgNow, { fileAssociations: [] }));
   got = typeof bare === "string" ? bare : [bare.assoc, classes(bare).map(w => [w.key, w.value, w.when]),
@@ -5231,8 +5231,8 @@ function recoveryWindowTests() {
     show() { this.shown = "show"; }
     showInactive() { this.shown = "inactive"; }
   }
-  const EN = { lang: "en", gone: "Etiuda stopped unexpectedly.", restart: "Restart", close: "Close Etiuda" };
-  const PL = { lang: "pl", gone: "Etiuda niespodziewanie się zatrzymała.", restart: "Uruchom ponownie", close: "Zamknij Etiudę" };
+  const EN = { lang: "en", gone: "Etiuda Desk stopped unexpectedly.", restart: "Restart", close: "Close Etiuda Desk" };
+  const PL = { lang: "pl", gone: "Etiuda Desk niespodziewanie się zatrzymała.", restart: "Uruchom ponownie", close: "Zamknij Etiudę Desk" };
   const load = (words, dark, aside, fsUsed) => {
     try {
       const W = pageWatchModule(fsUsed);
@@ -5253,10 +5253,10 @@ function recoveryWindowTests() {
     [1, true, true, false, false, 500, 444, 400, 112, false, true, false]);
   const d = doc(a.w);
   const links = [...d.matchAll(/<a href="\?answer-(\d)"( class="go" autofocus)?>([^<]*)<\/a>/g)].map(m => [+m[1], !!m[2], m[3]]);
-  eq("its page is a file of the desk's language titled Etiuda, carries no script under a policy refusing any, and asks in one line with the two choices as links, the leading one filled, focused and last",
+  eq("its page is a file of the desk's language titled Etiuda Desk, carries no script under a policy refusing any, and asks in one line with the two choices as links, the leading one filled, focused and last",
     [a.w && a.w.file === path.join(tmp, "etiuda-recovery-4242.html"), /^<!DOCTYPE html>\n<html lang="pl">\n<meta charset="utf-8">/.test(d),
      (/<title>([^<]*)<\/title>/.exec(d) || [])[1], o.title, /script-src 'none'/.test(d), /<script/i.test(d), (/<h1>([^<]*)<\/h1>/.exec(d) || [])[1], links],
-    [true, true, "Etiuda", "Etiuda", true, false, PL.gone, [[1, false, PL.close], [0, true, PL.restart]]]);
+    [true, true, "Etiuda Desk", "Etiuda Desk", true, false, PL.gone, [[1, false, PL.close], [0, true, PL.restart]]]);
   eq("the page keeps the arrow, cannot be selected, drags by its ground, has a dark face and a high-contrast ring, and the desk's own blue",
     [/body\{[^}]*cursor:default/.test(d), /a\{[^}]*cursor:default/.test(d), /user-select:none/.test(d), /-webkit-app-region:drag/.test(d),
      /@media \(prefers-color-scheme:dark\)/.test(d), /@media \(forced-colors:active\)/.test(d), /--fill:#0e67d8;/.test(d), /--fill:#136adc;/.test(d)],
@@ -5467,7 +5467,7 @@ function shippedFlagTests() {
         () => inHost, () => own, (c, o) => { seen.said = o.foundHtml; o.accept("sig"); return true; }, found, () => {}, "k",
         (c, o) => { seen.file = o.file; }, () => 5, () => "sig", () => {})(given, file, where, true, false, builtIn);
     } catch (e) { return "eOfferCatalog did not run: " + e.message; }
-    return [/comes with Etiuda/.test(seen.said), seen.said.indexOf("Documents") > -1, seen.file];
+    return [/comes with Etiuda Desk/.test(seen.said), seen.said.indexOf("Documents") > -1, seen.file];
   };
   eq("the offer of the shipped sample, at boot or from the watch, names no folder and marks no row of the catalog folder as loaded", [
     offers(null, true, "", "", "", false), offers({ cards: [] }, false, "", "sample-catalog.ec", inAsar, true)],
@@ -5481,7 +5481,7 @@ function shippedFlagTests() {
   };
   eq("a Library row names the copy Etiuda ships and says nothing of a folder's file of the same name, changed or not",
     [copyOf({ builtIn: true }), copyOf({ builtIn: false, replaces: true }), copyOf({})],
-    ['<span class="ec-copy" data-ec-copy="builtin">comes with Etiuda</span>', "", ""]);
+    ['<span class="ec-copy" data-ec-copy="builtin">comes with Etiuda Desk</span>', "", ""]);
 
   const langSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "ui-lang.js"), "utf8");
   const plAt = langSrc.indexOf("UI_STRINGS.pl={"), plEnd = langSrc.indexOf("\n};", plAt);

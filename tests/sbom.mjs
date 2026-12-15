@@ -350,7 +350,7 @@ async function main() {
     "  fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.writeFileSync(path.join(src, f), 'x\\n'); }",
     "fs.mkdirSync(path.join(dist, 'win-unpacked', 'resources'), { recursive: true });",
     "await asar.createPackage(src, path.join(dist, 'win-unpacked', 'resources', 'app.asar'));",
-    "fs.writeFileSync(path.join(dist, 'win-unpacked', 'Etiuda.exe'), 'stub-program');",
+    "fs.writeFileSync(path.join(dist, 'win-unpacked', 'Etiuda Desk.exe'), 'stub-program');",
     "fs.writeFileSync(path.join(dist, 'etiuda-0.0.0-setup.exe'), 'stub-installer');",
   ].join('\n') + '\n';
   function releaseLab(name, deps) {

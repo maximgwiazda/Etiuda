@@ -58,7 +58,7 @@ function rewordChipHtml(r){
     : r.act==="translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to))
     : t("Paraphrased as described");
   return '<div class="rw-chip"><span class="rw-badge">'+esc(chip)+'</span><span class="rw-unsaved" title="'
-    +esc(t("Shown until Etiuda is next opened, unless you approve it."))+'">'+esc(t("Not saved."))+'</span></div>';
+    +esc(t("Shown until Etiuda Desk is next opened, unless you approve it."))+'">'+esc(t("Not saved."))+'</span></div>';
 }
 function rewordAnswersHtml(){
   return '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="'+esc(t("Keep these words as your own edit of the reply"))+'">'
@@ -152,7 +152,7 @@ function rewordPress(id,act,how,say){
   const why=r=>r && r.why;
   const fail=r=>say(why(r)==="late" ? t("The service at {ADDRESS} did not answer in time. The reply is as it was.")
     : why(r)==="busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The reply is as it was.")
-    : why(r)==="paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The reply is as it was.")
+    : why(r)==="paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. The reply is as it was.")
     : why(r)==="toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The reply is as it was.")
     : why(r)==="switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.")
     : why(r)==="model" ? t("The organisation's model is no longer set, so nothing was sent. The reply is as it was.")

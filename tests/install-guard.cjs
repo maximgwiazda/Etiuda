@@ -85,14 +85,18 @@ function ownedPlan(places) {
       add(app + " " + hive + " uninstall key", "reg", hive + "\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + g, app, "registered");
       add(app + " " + hive + " Software\\" + g, "reg", hive + "\\Software\\" + g, app, "registered");
     }
-    for (const [where, dir] of [["Desktop", places.desktop], ["Start Menu", places.programs],
-      ["public Desktop", places.commonDesktop], ["all-users Start Menu", places.commonPrograms]])
-      add(app + " shortcut on the " + where, "file", path.join(dir, s.productName + ".lnk"), app, "shortcut");
-    add(app + " per-user install folder", "folder", path.join(places.localAppData, "Programs", s.productName), app, "folder");
-    add(app + " all-users install folder", "folder", path.join(places.programFiles, s.productName), app, "folder");
-    if (places.lab) {
-      add(app + " stand-in per-user install folder", "folder", path.join(places.lab, "Programs", s.productName), app, "folder");
-      add(app + " stand-in all-users install folder", "folder", path.join(places.lab, "Program Files", s.productName), app, "folder");
+    /* A copy installed under an earlier product name stands where it was until it is upgraded, so those names are read too. */
+    for (const name of [s.productName].concat(s.formerNames || [])) {
+      const tag = name === s.productName ? "" : " (as " + name + ")";
+      for (const [where, dir] of [["Desktop", places.desktop], ["Start Menu", places.programs],
+        ["public Desktop", places.commonDesktop], ["all-users Start Menu", places.commonPrograms]])
+        add(app + " shortcut on the " + where + tag, "file", path.join(dir, name + ".lnk"), app, "shortcut");
+      add(app + " per-user install folder" + tag, "folder", path.join(places.localAppData, "Programs", name), app, "folder");
+      add(app + " all-users install folder" + tag, "folder", path.join(places.programFiles, name), app, "folder");
+      if (places.lab) {
+        add(app + " stand-in per-user install folder" + tag, "folder", path.join(places.lab, "Programs", name), app, "folder");
+        add(app + " stand-in all-users install folder" + tag, "folder", path.join(places.lab, "Program Files", name), app, "folder");
+      }
     }
     add(app + " profile", "profile", path.join(places.appData, s.packageName), app, "profile");
   }
@@ -197,7 +201,7 @@ function setupRefusal(id, app) {
   const t = I.TEST[app];
   if (!t) return "no test identity for " + JSON.stringify(app);
   const shipped = Object.values(I.SHIPPED);
-  const asShipped = shipped.find(s => s.productName === id.productName || s.appId === id.appId);
+  const asShipped = shipped.find(s => s.productName === id.productName || (s.formerNames || []).includes(id.productName) || s.appId === id.appId);
   if (!id.productName) return "the setup's version resource names no product, so its app id cannot be read; only the test build runs";
   if (asShipped) return "the setup is the shipped " + asShipped.productName + " (app id " + asShipped.appId
     + "): its install would write, and its uninstall remove, what the real install owns";

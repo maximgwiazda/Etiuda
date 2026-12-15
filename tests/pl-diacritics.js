@@ -163,7 +163,7 @@ const ALLOWED_IN = [
      copywriter changed how that sentence ends ("tries again each day" was untrue of a desk closed overnight) and the
      allowance did not follow it; it names the sentence as it now stands, the one before being nowhere in the tree. */
   { fold: "kolejna", since: "2026-11-17",
-    within: "dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta" },
+    within: "dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy Desk i mniej więcej raz na dobę, gdy pozostaje otwarta" },
   /* 2026-11-13. A managed computer's shared line (decision 49) says "inna osoba", the nominative, not "inną". */
   { fold: "inna", since: "2026-11-13",
     within: "Wspólny komputer: może się tu zalogować inna osoba, kontem organizacji." },

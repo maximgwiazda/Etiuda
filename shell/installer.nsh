@@ -693,7 +693,7 @@
   !ifmacrodef registerFileAssociations
   ${If} $LANGUAGE == 1045
     WriteRegStr SHELL_CONTEXT "Software\Classes\Etiuda catalog" "" "Plik katalogu Etiudy"
-    WriteRegStr SHELL_CONTEXT "Software\Classes\Etiuda catalog\shell\open" "" "Otwórz w Etiudzie"
+    WriteRegStr SHELL_CONTEXT "Software\Classes\Etiuda catalog\shell\open" "" "Otwórz w Etiudzie Desk"
     System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
   ${EndIf}
   !endif
@@ -2482,10 +2482,10 @@ Var RemoveDataBox
 # A language added upstream and missing here is warning 6030, and -WX fails the build.
 !macro TurnLang ID
   !if ${ID} == 1045
-    LangString TurnWelcomeTitle ${ID} "Witamy w Etiudzie"
-    LangString TurnWelcomeText ${ID} "Etiuda trzyma odpowiedzi zespołu pod ręką, gotowe do skopiowania do każdej rozmowy z klientem.$\r$\n$\r$\nEtiudę można zainstalować dla tego konta Windows, bez uprawnień administratora w folderze proponowanym przez instalator, albo dla wszystkich użytkowników tego komputera, co ich wymaga. Jeśli Etiuda jest otwarta, instalator najpierw poprosi o jej zamknięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
-    LangString TurnUnWelcomeTitle ${ID} "Usuwanie: Etiuda"
-    LangString TurnUnWelcomeText ${ID} "Program Etiuda zostanie usunięty z tego komputera. Jego katalogi i ustawienia zostają na miejscu, więc po ponownej instalacji będą takie jak wcześniej.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
+    LangString TurnWelcomeTitle ${ID} "Witamy w Etiudzie Desk"
+    LangString TurnWelcomeText ${ID} "Etiuda Desk trzyma odpowiedzi zespołu pod ręką, gotowe do skopiowania do każdej rozmowy z klientem.$\r$\n$\r$\nEtiudę Desk można zainstalować dla tego konta Windows, bez uprawnień administratora w folderze proponowanym przez instalator, albo dla wszystkich użytkowników tego komputera, co ich wymaga. Jeśli Etiuda Desk jest otwarta, instalator najpierw poprosi o jej zamknięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
+    LangString TurnUnWelcomeTitle ${ID} "Usuwanie: Etiuda Desk"
+    LangString TurnUnWelcomeText ${ID} "Program Etiuda Desk zostanie usunięty z tego komputera. Jego katalogi i ustawienia zostają na miejscu, więc po ponownej instalacji będą takie jak wcześniej.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
 
 
     !ifndef BUILD_UNINSTALLER
@@ -2493,19 +2493,19 @@ Var RemoveDataBox
     LangString RecogniseSameText ${ID} "Na tym komputerze jest już program ${PRODUCT_NAME} w wersji $InstalledVersion, tej samej co w instalatorze. Zainstalować go ponownie?$\r$\n$\r$\nDane na tym komputerze i licencja zostają bez zmian."
     LangString RecogniseNewerText ${ID} "Na tym komputerze jest już program ${PRODUCT_NAME} w wersji $InstalledVersion, nowszej niż wersja ${VERSION} z tego instalatora. Zainstalować w jej miejsce wersję ${VERSION}?$\r$\n$\r$\nDane na tym komputerze i licencja zostają bez zmian."
     LangString RecogniseUnreadableText ${ID} "Na tym komputerze jest już program ${PRODUCT_NAME}, ale nie da się odczytać jego wersji. Zainstalować w jego miejsce wersję ${VERSION}?$\r$\n$\r$\nDane na tym komputerze i licencja zostają bez zmian."
-    LangString etiudaOldCopyGoes ${ID} "Program Etiuda jest zainstalowany dla wszystkich użytkowników. Wcześniejsza kopia tylko dla tego konta zostanie usunięta przy jego następnym logowaniu do Windows; dane konta zostają." ; the copywriter's words
-    LangString etiudaFolderNotOurs ${ID} "Nie zainstalowano programu Etiuda: w folderze $etiudaBase są już inne pliki. Program instaluje się tylko w pustym folderze albo w miejsce swojej wcześniejszej kopii, więc należy uruchomić instalator ponownie i wybrać inny folder." ; the copywriter's words
+    LangString etiudaOldCopyGoes ${ID} "Program Etiuda Desk jest zainstalowany dla wszystkich użytkowników. Wcześniejsza kopia tylko dla tego konta zostanie usunięta przy jego następnym logowaniu do Windows; dane konta zostają." ; the copywriter's words
+    LangString etiudaFolderNotOurs ${ID} "Nie zainstalowano programu Etiuda Desk: w folderze $etiudaBase są już inne pliki. Program instaluje się tylko w pustym folderze albo w miejsce swojej wcześniejszej kopii, więc należy uruchomić instalator ponownie i wybrać inny folder." ; the copywriter's words
     !endif
     LangString etiudaSetupNotFinished ${ID} "Instalacja programu ${PRODUCT_NAME} nie została ukończona. Pomóc może ponowne uruchomienie instalatora; jeśli znów się zatrzyma, ten kod pomoże ustalić przyczynę: $2."
 
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera należy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Usuń także dane z tego komputera"
-    LangString RemoveDataLine ${ID} "Usuwa również dane Etiudy z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają."
+    LangString RemoveDataLine ${ID} "Usuwa również dane Etiudy Desk z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają."
   !else
-    LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda"
-    LangString TurnWelcomeText ${ID} "Etiuda keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
-    LangString TurnUnWelcomeTitle ${ID} "Removing Etiuda"
-    LangString TurnUnWelcomeText ${ID} "This removes Etiuda from this computer. Its catalogs and settings stay where they are, so installing it again finds them as they were.$\r$\n$\r$\nPress Next to go on."
+    LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
+    LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
+    LangString TurnUnWelcomeTitle ${ID} "Removing Etiuda Desk"
+    LangString TurnUnWelcomeText ${ID} "This removes Etiuda Desk from this computer. Its catalogs and settings stay where they are, so installing it again finds them as they were.$\r$\n$\r$\nPress Next to go on."
 
 
     !ifndef BUILD_UNINSTALLER
@@ -2513,14 +2513,14 @@ Var RemoveDataBox
     LangString RecogniseSameText ${ID} "${PRODUCT_NAME} $InstalledVersion is already installed on this computer, the same version as this installer. Reinstall it?$\r$\n$\r$\nData on this computer and the licence stay as they are."
     LangString RecogniseNewerText ${ID} "${PRODUCT_NAME} $InstalledVersion is installed on this computer, which is newer than this installer's ${VERSION}. Reinstall ${VERSION} in its place?$\r$\n$\r$\nData on this computer and the licence stay as they are."
     LangString RecogniseUnreadableText ${ID} "${PRODUCT_NAME} is already installed on this computer, but its version cannot be read. Reinstall ${VERSION} in its place?$\r$\n$\r$\nData on this computer and the licence stay as they are."
-    LangString etiudaOldCopyGoes ${ID} "Etiuda is installed for all users. The copy installed earlier for this account alone is removed at its next Windows sign-in; the account's data stays." ; the copywriter's words
-    LangString etiudaFolderNotOurs ${ID} "Etiuda was not installed: $etiudaBase already holds other files. It installs only into an empty folder or over an earlier copy of itself, so run the installer again and choose another folder." ; the copywriter's words
+    LangString etiudaOldCopyGoes ${ID} "Etiuda Desk is installed for all users. The copy installed earlier for this account alone is removed at its next Windows sign-in; the account's data stays." ; the copywriter's words
+    LangString etiudaFolderNotOurs ${ID} "Etiuda Desk was not installed: $etiudaBase already holds other files. It installs only into an empty folder or over an earlier copy of itself, so run the installer again and choose another folder." ; the copywriter's words
     !endif
     LangString etiudaSetupNotFinished ${ID} "The installation of ${PRODUCT_NAME} did not finish. Running the installer again may help; if it stops again, this code helps find the cause: $2."
 
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Remove my data"
-    LangString RemoveDataLine ${ID} "Also removes Etiuda's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay."
+    LangString RemoveDataLine ${ID} "Also removes Etiuda Desk's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay."
   !endif
 !macroend
 !insertmacro TurnLang 1033

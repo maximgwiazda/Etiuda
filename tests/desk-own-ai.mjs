@@ -516,7 +516,7 @@ try {
     const LOCAL = /this computer|your computer|leaves|never kept|never sent|not sent|nothing is sent|sends nothing|sending nothing|stays|kept here|local/i;
     const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia|zostaje|pozostaje|przechowywan|lokaln/i;
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
-    /* The AI page's lede was "The model built into Etiuda, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
+    /* The AI page's lede was "The model built into Etiuda Desk, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
     const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions on this computer",
       "The model that suggests scenarios and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the model on this computer.",
       "The model ranks the search beside word matches, on this computer"];

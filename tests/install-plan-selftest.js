@@ -2302,7 +2302,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(honest(NSH, cfg), "17a the welcome names both installs the next page offers, this account or everyone on this computer, and no"
     + " \"only\", in English and Polish: " + JSON.stringify({ modeOffered: modeOffered(cfg), welcomes: welcomes(NSH).map(l => l.slice(0, 170)) }));
   const ONE = "Setup installs it for this Windows account only, so no administrator rights are needed for the folder it suggests. ";
-  ok(!honest(NSH.replace(/(LangString TurnWelcomeText \$\{ID\} "Etiuda keeps[^"\n]*?\$\\r\$\\n\$\\r\$\\n)[^"\n]*?(If Etiuda is open)/, "$1" + ONE + "$2"), cfg),
+  ok(!honest(NSH.replace(/(LangString TurnWelcomeText \$\{ID\} "Etiuda Desk keeps[^"\n]*?\$\\r\$\\n\$\\r\$\\n)[^"\n]*?(If Etiuda Desk is open)/, "$1" + ONE + "$2"), cfg),
     "17a control: the English sentence of 2026-11-10 put back reads red");
   ok(!!cfg && !honest(NSH, Object.assign({}, cfg, { nsis: Object.assign({}, cfg.nsis, { perMachine: true }) })),
     "17a control: with perMachine true there is no choice to name, and the leg reads red rather than pass on words alone");

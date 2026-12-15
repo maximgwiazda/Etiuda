@@ -7,17 +7,17 @@
       <string id="SUPPORTED_Etiuda">Etiuda</string>
       <string id="EtiudaCat">Etiuda</string>
       <string id="LeadKey">Ustaw klucz lidera zespołu</string>
-      <string id="LeadKey_Explain">To ustawienie zasad określa klucz publiczny lidera zespołu, którego plikowi zespołu Etiuda ufa na tym komputerze.
+      <string id="LeadKey_Explain">To ustawienie zasad określa klucz publiczny lidera zespołu, którego plikowi zespołu Etiuda Desk ufa na tym komputerze.
 
-Jeśli to ustawienie zasad zostanie włączone, należy podać klucz publiczny lidera zespołu jako 64 małe znaki szesnastkowe, tak jak zapisano go w pliku zespołu. Etiuda ufa wtedy wyłącznie temu kluczowi: plik zespołu podpisany innym kluczem nie jest używany, także po przekazaniu zespołu nowemu liderowi zespołu. Wartość w innej postaci jest ignorowana.
+Jeśli to ustawienie zasad zostanie włączone, należy podać klucz publiczny lidera zespołu jako 64 małe znaki szesnastkowe, tak jak zapisano go w pliku zespołu. Etiuda Desk ufa wtedy wyłącznie temu kluczowi: plik zespołu podpisany innym kluczem nie jest używany, także po przekazaniu zespołu nowemu liderowi zespołu. Wartość w innej postaci jest ignorowana.
 
-Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, Etiuda ufa liderowi zespołu, do którego dołączyło stanowisko.</string>
-      <string id="DeskNoUpdateCheck">Wyłącz sprawdzanie nowej wersji Etiudy</string>
-      <string id="DeskNoUpdateCheck_Explain">To ustawienie zasad wyłącza sprawdzanie przez Etiudę, czy jest nowa wersja.
+Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, Etiuda Desk ufa liderowi zespołu, do którego dołączyło stanowisko.</string>
+      <string id="DeskNoUpdateCheck">Wyłącz sprawdzanie nowej wersji Etiudy Desk</string>
+      <string id="DeskNoUpdateCheck_Explain">To ustawienie zasad wyłącza sprawdzanie przez Etiudę Desk, czy jest nowa wersja.
 
-Jeśli to ustawienie zasad zostanie włączone, Etiuda nie pobiera informacji o wersji i nie proponuje nowej wersji. Przydaje się to tam, gdzie nowe wersje trafiają na komputery przez własną dystrybucję organizacji.
+Jeśli to ustawienie zasad zostanie włączone, Etiuda Desk nie pobiera informacji o wersji i nie proponuje nowej wersji. Przydaje się to tam, gdzie nowe wersje trafiają na komputery przez własną dystrybucję organizacji.
 
-Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, Etiuda sprawdza to mniej więcej co godzinę, a gdy jest nowsza wersja, proponuje ją w menu w nagłówku i w Ustawieniach.</string>
+Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, Etiuda Desk sprawdza to mniej więcej co godzinę, a gdy jest nowsza wersja, proponuje ją w menu w nagłówku i w Ustawieniach.</string>
       <string id="StudioNoUpdateCheck">Wyłącz sprawdzanie nowej wersji Etiudy Studio</string>
       <string id="StudioNoUpdateCheck_Explain">To ustawienie zasad wyłącza sprawdzanie przez Etiudę Studio, czy jest nowa wersja.
 
@@ -25,7 +25,7 @@ Jeśli to ustawienie zasad zostanie włączone, Etiuda Studio nie pobiera inform
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, Etiuda Studio sprawdza to mniej więcej co godzinę, a gdy jest nowsza wersja, proponuje ją w Przeglądzie, na pasku stanu i w oknie O Etiudzie Studio.</string>
       <string id="AiProvider">Ustaw usługę AI</string>
-      <string id="AiProvider_Explain">To ustawienie zasad określa usługę AI, z której Etiuda Studio może korzystać, by szkicować nowe odpowiedzi i wczytywać dawne, a Etiuda wtedy, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie”. Studio wysyła do niej tekst tylko wtedy, gdy lider zespołu rozpocznie takie zadanie i potwierdzi, co zostanie wysłane.
+      <string id="AiProvider_Explain">To ustawienie zasad określa usługę AI, z której Etiuda Studio może korzystać, by szkicować nowe odpowiedzi i wczytywać dawne, a Etiuda Desk wtedy, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie Desk”. Studio wysyła do niej tekst tylko wtedy, gdy lider zespołu rozpocznie takie zadanie i potwierdzi, co zostanie wysłane.
 
 Jeśli to ustawienie zasad zostanie włączone, należy wybrać usługę albo wpisać jej nazwę: openai, anthropic, google, azure lub compatible. Ma ono pierwszeństwo przed usługą wybraną w Ustawieniach Studia, której nie można już tam zmienić. Każda inna wartość jest ignorowana.
 
@@ -36,35 +36,35 @@ Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane,
       <string id="AiProvider_azure">Azure OpenAI (azure)</string>
       <string id="AiProvider_compatible">Usługa zgodna z OpenAI (compatible)</string>
       <string id="AiEndpoint">Ustaw adres usługi AI</string>
-      <string id="AiEndpoint_Explain">To ustawienie zasad określa adres, pod który Etiuda Studio, a także Etiuda, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie”, wysyłają zapytania do usługi AI, na przykład własną bramę organizacji.
+      <string id="AiEndpoint_Explain">To ustawienie zasad określa adres, pod który Etiuda Studio, a także Etiuda Desk, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie Desk”, wysyłają zapytania do usługi AI, na przykład własną bramę organizacji.
 
 Jeśli to ustawienie zasad zostanie włączone, należy podać pełny adres https, na przykład https://ai.example.com/v1/, bez nazwy użytkownika, zapytania i fragmentu. Ma ono pierwszeństwo przed adresem podanym w Ustawieniach Studia, a Studio nie wysyła pod żaden inny. Wartość w innej postaci jest ignorowana.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, używany jest adres podany w Ustawieniach Studia, a gdy go nie podano, opublikowany adres OpenAI, Anthropic lub Google. Azure OpenAI i inne usługi zgodne wymagają podania adresu.</string>
       <string id="AiModel">Ustaw model AI</string>
-      <string id="AiModel_Explain">To ustawienie zasad określa model, którego Etiuda Studio, a także Etiuda, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie”, proszą usługę AI o użycie.
+      <string id="AiModel_Explain">To ustawienie zasad określa model, którego Etiuda Studio, a także Etiuda Desk, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie Desk”, proszą usługę AI o użycie.
 
 Jeśli to ustawienie zasad zostanie włączone, należy podać nazwę modelu dokładnie taką, jak podaje ją usługa. Ma ono pierwszeństwo przed modelem wskazanym w Ustawieniach Studia.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, model wskazuje się w Ustawieniach Studia. Gdy żaden model nie jest wskazany, Studio niczego nie wysyła.</string>
       <string id="AiKey">Ustaw klucz usługi AI</string>
-      <string id="AiKey_Explain">To ustawienie zasad określa klucz, który Etiuda Studio, a także Etiuda, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie”, przedstawiają usłudze AI.
+      <string id="AiKey_Explain">To ustawienie zasad określa klucz, który Etiuda Studio, a także Etiuda Desk, gdy włączone jest ustawienie „Używaj modelu AI organizacji w Etiudzie Desk”, przedstawiają usłudze AI.
 
 Jeśli to ustawienie zasad zostanie włączone, należy podać klucz. Ma ono pierwszeństwo przed kluczem zachowanym w Ustawieniach Studia. Obie aplikacje wysyłają ten klucz tylko pod adres ustawiony w „Ustaw adres usługi AI”, a gdy go nie ustawiono, pod opublikowany adres usługi, i nigdy pod adres podany na komputerze.
 
 Uwaga: klucz ustawiony w zasadach komputera jest zapisany w rejestrze, gdzie może go odczytać każdy użytkownik tego komputera. Lepiej użyć adresu bramy, która nie wymaga klucza, albo klucza ograniczonego do tego zastosowania, który można unieważnić osobno.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, klucz podaje się w Ustawieniach Studia i jest przechowywany zapieczętowany dla konta danego użytkownika.</string>
-      <string id="DeskOrganisationModel">Używaj modelu AI organizacji w Etiudzie</string>
-      <string id="DeskOrganisationModel_Explain">To ustawienie zasad sprawia, że Etiuda ustala kolejność wyszukiwania i propozycji sytuacji przy użyciu modelu AI organizacji zamiast modelu wbudowanego w Etiudę.
+      <string id="DeskOrganisationModel">Używaj modelu AI organizacji w Etiudzie Desk</string>
+      <string id="DeskOrganisationModel_Explain">To ustawienie zasad sprawia, że Etiuda Desk ustala kolejność wyszukiwania i propozycji sytuacji przy użyciu modelu AI organizacji zamiast modelu wbudowanego w Etiudę Desk.
 
-Jeśli to ustawienie zasad zostanie włączone, Etiuda korzysta z usługi, adresu, modelu i klucza określonych przez cztery ustawienia zasad usługi AI w tym szablonie. Tekst wyszukiwania i skopiowana wiadomość, z której powstają propozycje, trafiają pod ten adres razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi, a znak w nagłówku Etiudy pokazuje to na każdym ekranie. Trafia tam też, gdy osoba korzystająca z Etiudy kliknie Sparafrazuj przy odpowiedzi albo Popraw pisownię, Sparafrazuj lub Przetłumacz w Szybkich odpowiedziach, treść tej odpowiedzi, z nazwami zapisanymi tak jak w katalogu, albo tekst z pola Szybkich odpowiedzi. Tego wyboru nie można zmienić w Ustawieniach Etiudy. Własne przełączniki osoby korzystającej z Etiudy, „Propozycje sytuacji” i „Wyszukiwanie według znaczenia”, nadal wyłączają porządkowanie według znaczenia, niezależnie od modelu, a przełącznik „Parafrazowanie i tłumaczenie” wyłącza parafrazowanie, poprawianie pisowni i tłumaczenie. Gdy model organizacji nie odpowiada, kolejność ustala w tym czasie model wbudowany, niczego nie wysyłając.
+Jeśli to ustawienie zasad zostanie włączone, Etiuda Desk korzysta z usługi, adresu, modelu i klucza określonych przez cztery ustawienia zasad usługi AI w tym szablonie. Tekst wyszukiwania i skopiowana wiadomość, z której powstają propozycje, trafiają pod ten adres razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi, a znak w nagłówku Etiudy Desk pokazuje to na każdym ekranie. Trafia tam też, gdy osoba korzystająca z Etiudy Desk kliknie Sparafrazuj przy odpowiedzi albo Popraw pisownię, Sparafrazuj lub Przetłumacz w Szybkich odpowiedziach, treść tej odpowiedzi, z nazwami zapisanymi tak jak w katalogu, albo tekst z pola Szybkich odpowiedzi. Tego wyboru nie można zmienić w Ustawieniach Etiudy Desk. Własne przełączniki osoby korzystającej z Etiudy Desk, „Propozycje sytuacji” i „Wyszukiwanie według znaczenia”, nadal wyłączają porządkowanie według znaczenia, niezależnie od modelu, a przełącznik „Parafrazowanie i tłumaczenie” wyłącza parafrazowanie, poprawianie pisowni i tłumaczenie. Gdy model organizacji nie odpowiada, kolejność ustala w tym czasie model wbudowany, niczego nie wysyłając.
 
-Jeśli to ustawienie zasad zostanie wyłączone, Etiuda korzysta wyłącznie z modelu wbudowanego, który działa tylko na tym komputerze i niczego z niego nie wysyła, a tego wyboru nie można zmienić w jej Ustawieniach.
+Jeśli to ustawienie zasad zostanie wyłączone, Etiuda Desk korzysta wyłącznie z modelu wbudowanego, który działa tylko na tym komputerze i niczego z niego nie wysyła, a tego wyboru nie można zmienić w jej Ustawieniach.
 
-Jeśli to ustawienie zasad nie zostanie skonfigurowane, model wybiera się w Ustawieniach Etiudy. Model wbudowany, domyślny, działa wyłącznie na tym komputerze i niczego z niego nie wysyła.</string>
+Jeśli to ustawienie zasad nie zostanie skonfigurowane, model wybiera się w Ustawieniach Etiudy Desk. Model wbudowany, domyślny, działa wyłącznie na tym komputerze i niczego z niego nie wysyła.</string>
       <string id="Managed">Zarządzaj kontami na tym komputerze w imieniu organizacji</string>
-      <string id="Managed_Explain">To ustawienie zasad oznacza ten komputer jako zarządzany przez organizację, która decyduje wtedy, kto i jakim kontem loguje się tu do Etiudy i Etiudy Studio.
+      <string id="Managed_Explain">To ustawienie zasad oznacza ten komputer jako zarządzany przez organizację, która decyduje wtedy, kto i jakim kontem loguje się tu do Etiudy Desk i Etiudy Studio.
 
 Jeśli to ustawienie zasad zostanie włączone, obie aplikacje nie proponują zakupu ani okresu próbnego; nie oferują innego konta ani wylogowania i zostają przy koncie, które się zalogowało, chyba że włączone jest „Traktuj ten komputer jako wspólny”; nie pokazują też niczego, co może zrobić tylko osoba, do której należy licencja. Konta osobiste nie są oferowane, chyba że włączone jest „Zezwalaj na konta osobiste”. W części Konto obu aplikacji widać, że zarządza nimi organizacja. Synchronizacja między komputerami jest wyłączona, chyba że włączy ją ustawienie „Ustaw synchronizację między komputerami”. Wszystko inne w obu aplikacjach działa tak jak na każdym komputerze.
 
@@ -72,13 +72,13 @@ Konto raz zachowane na komputerze zarządzanym pozostaje zachowane. Przestaje ni
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, obie aplikacje pokazują ustawienia konta tak jak na każdym komputerze.</string>
       <string id="SharedComputer">Traktuj ten komputer jako wspólny</string>
-      <string id="SharedComputer_Explain">To ustawienie zasad pozwala kolejno korzystać z Etiudy i Etiudy Studio na tym komputerze więcej niż jednej osobie.
+      <string id="SharedComputer_Explain">To ustawienie zasad pozwala kolejno korzystać z Etiudy Desk i Etiudy Studio na tym komputerze więcej niż jednej osobie.
 
 Jeśli to ustawienie zasad zostanie włączone na komputerze, na którym włączone jest „Zarządzaj kontami na tym komputerze w imieniu organizacji”, znów można się wylogować i zalogować innym kontem, nadal w granicach ustawień „Ustaw dostawcę logowania” i „Ustaw dzierżawę logowania organizacji”.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, komputer zarządzany zostaje przy koncie, które się na nim zalogowało.</string>
       <string id="AllowPersonalAccounts">Zezwalaj na konta osobiste</string>
-      <string id="AllowPersonalAccounts_Explain">To ustawienie zasad określa, czy do Etiudy i Etiudy Studio na tym komputerze może się zalogować osobiste konto Microsoft albo konto Google spoza domeny Google Workspace.
+      <string id="AllowPersonalAccounts_Explain">To ustawienie zasad określa, czy do Etiudy Desk i Etiudy Studio na tym komputerze może się zalogować osobiste konto Microsoft albo konto Google spoza domeny Google Workspace.
 
 Jeśli to ustawienie zasad zostanie włączone, konta osobiste mogą się logować.
 
@@ -86,7 +86,7 @@ Jeśli to ustawienie zasad zostanie wyłączone, logować się mogą tylko konta
 
 Jeśli to ustawienie zasad nie zostanie skonfigurowane, konta osobiste mogą się logować, z wyjątkiem komputerów, na których włączone jest „Zarządzaj kontami na tym komputerze w imieniu organizacji”.</string>
       <string id="SigninProvider">Ustaw dostawcę logowania</string>
-      <string id="SigninProvider_Explain">To ustawienie zasad ogranicza logowanie do Etiudy i Etiudy Studio na tym komputerze do jednego dostawcy.
+      <string id="SigninProvider_Explain">To ustawienie zasad ogranicza logowanie do Etiudy Desk i Etiudy Studio na tym komputerze do jednego dostawcy.
 
 Jeśli to ustawienie zasad zostanie włączone, należy wybrać Microsoft lub Google albo wpisać microsoft lub google; oferowany jest wtedy tylko ten dostawca. Każda inna wartość wyłącza logowanie całkowicie.
 
@@ -94,7 +94,7 @@ Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane,
       <string id="SigninProvider_microsoft">Microsoft (microsoft)</string>
       <string id="SigninProvider_google">Google (google)</string>
       <string id="SigninTenant">Ustaw dzierżawę logowania organizacji</string>
-      <string id="SigninTenant_Explain">To ustawienie zasad ogranicza logowanie do Etiudy i Etiudy Studio na tym komputerze do kont jednej organizacji.
+      <string id="SigninTenant_Explain">To ustawienie zasad ogranicza logowanie do Etiudy Desk i Etiudy Studio na tym komputerze do kont jednej organizacji.
 
 Jeśli to ustawienie zasad zostanie włączone, należy podać identyfikator dzierżawy Microsoft Entra, na przykład 00000000-0000-0000-0000-000000000000, albo domenę Google Workspace, na przykład example.com. Logowanie Microsoft odbywa się wtedy w tej dzierżawie, logowanie Google dotyczy tej domeny, a konto spoza nich zostaje odrzucone, nawet jeśli dostawca pozwoli mu się zalogować. Identyfikator dzierżawy dopuszcza wyłącznie Microsoft, a domena wyłącznie Google. Wartość w innej postaci albo niezgodna z „Ustaw dostawcę logowania” wyłącza logowanie całkowicie.
 
@@ -104,15 +104,15 @@ Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane,
       <string id="SupportContact">Ustaw, kogo prosić o dostęp</string>
       <string id="SupportContact_Explain">To ustawienie zasad wskazuje, kogo należy poprosić o dostęp, gdy organizacja nie przyznała kontu dostępu do Etiudy.
 
-Jeśli to ustawienie zasad zostanie włączone, należy podać najwyżej 200 znaków, na przykład nazwę i numer telefonu działu wsparcia. Etiuda i Etiuda Studio pokazują ten tekst bez zmian, po słowach „W sprawie dostępu:”, w miejscu wiersza, który wskazuje dział IT organizacji, i nigdy nie otwierają go jako łącza.
+Jeśli to ustawienie zasad zostanie włączone, należy podać najwyżej 200 znaków, na przykład nazwę i numer telefonu działu wsparcia. Etiuda Desk i Etiuda Studio pokazują ten tekst bez zmian, po słowach „W sprawie dostępu:”, w miejscu wiersza, który wskazuje dział IT organizacji, i nigdy nie otwierają go jako łącza.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, ten wiersz wskazuje dział IT organizacji.</string>
       <string id="NonPersistent">Zachowuj stanowisko na pulpicie nietrwałym</string>
-      <string id="NonPersistent_Explain">To ustawienie zasad informuje Etiudę, że ten komputer jest pulpitem współdzielonym lub nietrwałym, na przykład pulpitem wirtualnym centrum obsługi klienta, na którym dana osoba może każdego dnia logować się na innym hoście.
+      <string id="NonPersistent_Explain">To ustawienie zasad informuje Etiudę Desk, że ten komputer jest pulpitem współdzielonym lub nietrwałym, na przykład pulpitem wirtualnym centrum obsługi klienta, na którym dana osoba może każdego dnia logować się na innym hoście.
 
-Etiuda przechowuje tożsamość stanowiska w profilu użytkownika, w folderze %APPDATA%\etiuda, pod kluczami, które Windows chroni dla tej osoby. Jeśli profil zachowuje ten folder i klucze ochrony danych Windows tej osoby, dzięki kontenerowi profilu FSLogix lub profilowi mobilnemu, stanowisko jest tym samym stanowiskiem na każdym hoście, a to ustawienie niczego nie zmienia.
+Etiuda Desk przechowuje tożsamość stanowiska w profilu użytkownika, w folderze %APPDATA%\etiuda, pod kluczami, które Windows chroni dla tej osoby. Jeśli profil zachowuje ten folder i klucze ochrony danych Windows tej osoby, dzięki kontenerowi profilu FSLogix lub profilowi mobilnemu, stanowisko jest tym samym stanowiskiem na każdym hoście, a to ustawienie niczego nie zmienia.
 
-Jeśli to ustawienie zasad zostanie włączone, stanowisko, którego klucza nie można otworzyć w tym profilu, zostaje zachowane, a nie zastąpione: Etiuda wyjaśnia, co się stało i do kogo się zwrócić, wszystko na stanowisku poza logowaniem działa jak dotąd, a nowe stanowisko nie powstaje, chyba że włączone jest ustawienie „Pozwól pulpitowi nietrwałemu tworzyć nowe stanowisko”. Każde logowanie oznacza też stanowisko jako współdzielone, więc współdzielone stanowiska danej osoby zajmują jedno miejsce spośród jej trzech komputerów, które przejmuje najnowsze z nich, a jej zwykłe komputery zachowują swoje.
+Jeśli to ustawienie zasad zostanie włączone, stanowisko, którego klucza nie można otworzyć w tym profilu, zostaje zachowane, a nie zastąpione: Etiuda Desk wyjaśnia, co się stało i do kogo się zwrócić, wszystko na stanowisku poza logowaniem działa jak dotąd, a nowe stanowisko nie powstaje, chyba że włączone jest ustawienie „Pozwól pulpitowi nietrwałemu tworzyć nowe stanowisko”. Każde logowanie oznacza też stanowisko jako współdzielone, więc współdzielone stanowiska danej osoby zajmują jedno miejsce spośród jej trzech komputerów, które przejmuje najnowsze z nich, a jej zwykłe komputery zachowują swoje.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, stanowisko, którego klucza nie można otworzyć, tworzy nowe stanowisko, tak jak na każdym komputerze.</string>
       <string id="NonPersistentNewDesk">Pozwól pulpitowi nietrwałemu tworzyć nowe stanowisko</string>
@@ -120,11 +120,11 @@ Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane,
 
 Jeśli to ustawienie zasad zostanie włączone, stanowisko, którego klucza nie można otworzyć w tym profilu, tworzy nowe stanowisko, tak jak na każdym komputerze, i może być konieczne ponowne przyjęcie go do zespołu. Jego logowania nadal oznaczają je jako współdzielone, więc zajmuje jedno miejsce spośród trzech komputerów danej osoby.
 
-Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, takie stanowisko zostaje zachowane, Etiuda wyjaśnia, co się stało, a nowe stanowisko nie powstaje.</string>
+Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, takie stanowisko zostaje zachowane, Etiuda Desk wyjaśnia, co się stało, a nowe stanowisko nie powstaje.</string>
       <string id="PersonalStore">Ustaw synchronizację między komputerami</string>
-      <string id="PersonalStore_Explain">To ustawienie zasad określa, czy Etiuda przechowuje własne katalogi, zmiany i ustawienia danej osoby w folderze na jej własnym koncie Microsoft lub Google, tak by towarzyszyły jej na każdym komputerze, na którym się zaloguje („Synchronizacja między komputerami” w Ustawieniach Etiudy).
+      <string id="PersonalStore_Explain">To ustawienie zasad określa, czy Etiuda Desk synchronizuje własne katalogi, zmiany i ustawienia danej osoby przez nasz przekaźnik, zapieczętowane, z kluczem w folderze na jej własnym koncie Microsoft lub Google, tak by towarzyszyły jej na każdym komputerze, na którym się zaloguje („Synchronizacja między komputerami” w Ustawieniach Etiudy Desk).
 
-Jeśli to ustawienie zasad zostanie włączone, decyduje jego wartość, a osoba korzystająca z Etiudy nie może jej zmienić: „off” wyłącza synchronizację; „on” ją włącza, na własnym koncie tej osoby, a kopia pozostaje jej niezależnie od losów licencji; „company” włącza ją w tym samym folderze, ale wiąże kopię z licencją organizacji, więc gdy osoba zostanie usunięta z licencji, synchronizacja od razu się kończy, a na komputerze nic nie zostaje utracone.
+Jeśli to ustawienie zasad zostanie włączone, decyduje jego wartość, a osoba korzystająca z Etiudy Desk nie może jej zmienić: „off” wyłącza synchronizację; „on” ją włącza, z kluczem na własnym koncie tej osoby, a kopia pozostaje jej niezależnie od losów licencji; „company” włącza ją z kluczem w tym samym folderze, ale wiąże kopię z licencją organizacji, więc gdy osoba zostanie usunięta z licencji, synchronizacja od razu się kończy, a na komputerze nic nie zostaje utracone.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, synchronizacja jest włączona od zalogowania i osoba może ją wyłączyć, z wyjątkiem komputerów, na których włączone jest „Zarządzaj kontami na tym komputerze w imieniu organizacji”: tam synchronizacja jest wyłączona.</string>
       <string id="PersonalStore_off">Wyłączona (off)</string>

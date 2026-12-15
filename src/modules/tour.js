@@ -146,7 +146,7 @@ function loadStepBody(){
   if(!dir) return t("Replies are stored in a catalog. Select <b>Load catalog file</b> and choose the file. <b>Next</b> is available once a catalog is loaded. The catalog stays in this browser for the next visit.");
   const pick=typeof eFolderCatalogPick==="function" ? eFolderCatalogPick() : null;
   if(pick && pick.kind==="sample"){
-    return t("Replies come in a catalog. Click <b>Next</b> to open the practice catalog in {FOLDER} and try Etiuda before your team's own arrives, or <b>Load catalog file</b> to choose another.")
+    return t("Replies come in a catalog. Click <b>Next</b> to open the practice catalog in {FOLDER} and try Etiuda Desk before your team's own arrives, or <b>Load catalog file</b> to choose another.")
       .split("{FOLDER}").join(esc(dir));
   }
   if(pick && pick.file){
@@ -265,7 +265,7 @@ const TOUR_STEPS=[
   {
     id:"name",
     sel:".brand",
-    title:"Welcome to Etiuda",
+    title:"Welcome to Etiuda Desk",
     body:"To begin, the name your replies are signed with. Customers see it at the foot of each one, and it can be changed at any time in Settings, under Account.",
     name:true,
     pad:10
@@ -434,7 +434,7 @@ const TOUR_STEPS=[
     id:"theme",
     sel:"#theme",
     title:"Light and dark",
-    body:"This switches between light and dark. Etiuda follows the system until the first click, and keeps the choice from then on.",
+    body:"This switches between light and dark. Etiuda Desk follows the system until the first click, and keeps the choice from then on.",
     pad:8
   },
   {
@@ -444,7 +444,7 @@ const TOUR_STEPS=[
     sel:()=>menuTarget(""),
     side:menuSide,
     title:"Menu",
-    body:"Click <b>Menu</b>: the rest of Etiuda opens from there.",
+    body:"Click <b>Menu</b>: the rest of Etiuda Desk opens from there.",
     done:()=>menuOpen(),
     open:()=>openSettingsMenu(),
     pad:8

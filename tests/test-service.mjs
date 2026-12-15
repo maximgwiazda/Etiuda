@@ -24,7 +24,7 @@ const HOST = fs.readFileSync(path.join(ROOT, "src", "modules", "host.js"), "utf8
 const UILANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
 const PACKAGE = fs.readFileSync(path.join(ROOT, "tools", "package.mjs"), "utf8");
 const PACKAGE_LINUX = fs.readFileSync(path.join(ROOT, "tools", "package-linux.mjs"), "utf8");
-const EXPECTED = 27;
+const EXPECTED = 29;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -112,41 +112,58 @@ try {
     try { return JSON.parse(r.stdout).c; } catch { return { error: String(r.stderr).slice(0, 300) }; }
   };
   const plain = cfgOf({}), tested = cfgOf({ ETIUDA_PACK_TEST_SERVICE: write("lab.json", labText) });
-  const base = { productName: "Etiuda" };
+  const base = { productName: "Etiuda Desk" };
   const loose = c => [].concat(c.win.extraResources || [], c.linux.extraResources || []).some(r => /test-service/.test(String(r.to)));
-  check(plain.productName === "Etiuda" && plain.executableName === undefined && plain.nsis.artifactName === "etiuda-${version}-setup.${ext}"
-    && plain.nsis.shortcutName === "Etiuda" && plain.nsis.uninstallDisplayName === "Etiuda" && plain.extraMetadata[TS.TEST_SERVICE_KEY] === undefined
+  check(plain.productName === "Etiuda Desk" && plain.executableName === undefined && plain.nsis.artifactName === "etiuda-desk-${version}-setup.${ext}"
+    && plain.nsis.shortcutName === "Etiuda Desk" && plain.nsis.uninstallDisplayName === "Etiuda Desk" && plain.extraMetadata[TS.TEST_SERVICE_KEY] === undefined
     && !loose(plain) && TS.testServiceConfig(base, {}, ROOT) === base && TS.testServiceConfig(base, { ETIUDA_PACK_TEST_SERVICE: "" }, ROOT) === base,
-    "ts2a without the variable the config is the ordinary one: Etiuda, etiuda-${version}-setup, no test service fields, the very object");
+    "ts2a without the variable the config is the ordinary one: Etiuda Desk, etiuda-desk-${version}-setup, no test service fields, the very object");
   const { [TS.TEST_SERVICE_KEY]: packed, ...restMeta } = tested.extraMetadata || {};
-  check(tested.productName === "Etiuda Test Service" && tested.executableName === "Etiuda" && tested.nsis.artifactName === "Etiuda-Test-Service-${version}-Setup.${ext}"
-    && tested.nsis.shortcutName === "Etiuda Test Service" && tested.nsis.uninstallDisplayName === "Etiuda Test Service"
+  check(tested.productName === "Etiuda Desk Test Service" && tested.executableName === "Etiuda Desk" && tested.nsis.artifactName === "Etiuda-Desk-Test-Service-${version}-Setup.${ext}"
+    && tested.nsis.shortcutName === "Etiuda Desk Test Service" && tested.nsis.uninstallDisplayName === "Etiuda Desk Test Service"
     && tested.appId === plain.appId && JSON.stringify(restMeta) === JSON.stringify(plain.extraMetadata) && JSON.stringify(packed) === JSON.stringify(fields)
     && !loose(tested) && JSON.stringify(tested.files) === JSON.stringify(plain.files),
-    "ts2b with it: \"Etiuda Test Service\" and Etiuda-Test-Service-<version>-Setup.exe, the program still Etiuda.exe, the same app id " + tested.appId
+    "ts2b with it: \"Etiuda Desk Test Service\" and Etiuda-Desk-Test-Service-<version>-Setup.exe, the program still Etiuda Desk.exe, the same app id " + tested.appId
     + " and version, the fields in extraMetadata (packed into the asar's package.json) and nothing beside the asar");
   plantCheck(() => {
     const defPlanted = tsSrc.split("\n").map(l => /plant:ts-default/.test(l) ? "  void 0; /* plant:ts-default */" : l).join("\n");
     const D = require(write("test-service-default.cjs", defPlanted));
     let named = false;
-    try { named = D.testServiceConfig({ productName: "Etiuda", win: {}, nsis: {} }, {}, ROOT).productName === "Etiuda Test Service"; } catch { named = true; }
+    try { named = D.testServiceConfig({ productName: "Etiuda Desk", win: {}, nsis: {} }, {}, ROOT).productName === "Etiuda Desk Test Service"; } catch { named = true; }
     return defPlanted !== tsSrc && named;
   }, "ts2c with plant:ts-default put in another form, the build without the variable is no longer the ordinary one, so ts2a has teeth");
   /* The Linux names: the .deb's and the AppImage's carry "Test-Service", the program there stays the linux block's, and the Linux test
      mark, where it is also set, follows the name rather than replacing it. */
   const both = cfgOf({ ETIUDA_PACK_TEST_SERVICE: write("lab4.json", labText), ETIUDA_PACK_LINUX_TEST: "1" });
-  const LN = "Etiuda-Test-Service-${version}-${arch}.${ext}", LNM = "Etiuda-Test-Service-Test-Linux-${version}-${arch}.${ext}";
+  const LN = "Etiuda-Desk-Test-Service-${version}-${arch}.${ext}", LNM = "Etiuda-Desk-Test-Service-Test-Linux-${version}-${arch}.${ext}";
   check(tested.deb.artifactName === LN && tested.appImage.artifactName === LN && both.deb.artifactName === LNM && both.appImage.artifactName === LNM
-    && plain.deb.artifactName === "etiuda_${version}_amd64.${ext}" && plain.appImage.artifactName === "etiuda-${version}-x86_64.${ext}"
+    && plain.deb.artifactName === "etiuda-desk_${version}_amd64.${ext}" && plain.appImage.artifactName === "etiuda-desk-${version}-x86_64.${ext}"
     && tested.linux.executableName === "etiuda" && both.linux.executableName === "etiuda" && plain.linux.executableName === "etiuda"
-    && JSON.stringify(tested.linux) === JSON.stringify(plain.linux) && TS.LINUX_FILE_NAME === LN,
-    "ts2d the test service .deb and AppImage are Etiuda-Test-Service-<version>-<arch>, with the Linux test mark after it where both are set, the ordinary names untouched, and the program on Linux still etiuda");
+    && JSON.stringify(tested.linux) === JSON.stringify(plain.linux) && TS.LINUX_FILE_NAME === LN && both.deb.artifactName !== "Etiuda-Test-Linux-${version}-${arch}.${ext}" && both.appImage.artifactName.indexOf("Etiuda-Desk-Test-Service-Test-Linux-") === 0,
+    "ts2d the test service .deb and AppImage are Etiuda-Desk-Test-Service-<version>-<arch>, with the Linux test mark after it where both are set, the ordinary names untouched, and the program on Linux still etiuda");
   plantCheck(() => {
     const namePlanted = tsSrc.split("\n").map(l => /plant:ts-linux-name/.test(l) ? "    deb: base.deb, /* plant:ts-linux-name */" : l).join("\n");
     const N = require(write("test-service-name.cjs", namePlanted));
-    return namePlanted !== tsSrc && N.testServiceConfig({ productName: "Etiuda", deb: { artifactName: "etiuda_${version}_amd64.${ext}" }, nsis: {} }, { ETIUDA_PACK_TEST_SERVICE: write("lab5.json", labText) }, ROOT)
+    return namePlanted !== tsSrc && N.testServiceConfig({ productName: "Etiuda Desk", deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}" }, nsis: {} }, { ETIUDA_PACK_TEST_SERVICE: write("lab5.json", labText) }, ROOT)
       .deb.artifactName !== LN;
   }, "ts2e with plant:ts-linux-name put in another form, the .deb keeps the ordinary name, so ts2d has teeth");
+  /* The shown name is Etiuda Desk, and the packed package.json must still carry no productName: Electron keys userData on productName where
+     there is one, and the settings folder stays %APPDATA%\etiuda only while it has none. extraMetadata is what the build packs over
+     package.json, so neither it nor package.json may name one, in any build this file's wrappers make. */
+  const packsProductName = (cfg, pkg) => [
+    cfg && cfg.extraMetadata && "productName" in cfg.extraMetadata ? "extraMetadata.productName" : "",
+    pkg && "productName" in pkg ? "package.json productName" : "",
+    cfg && cfg.extraMetadata && cfg.extraMetadata.name !== undefined && cfg.extraMetadata.name !== pkg.name ? "extraMetadata.name" : ""].filter(Boolean);
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const lin = cfgOf({ ETIUDA_PACK_LINUX_TEST: "1" });
+  check([plain, tested, lin, both].every(c => c && !c.error && packsProductName(c, pkgJson).length === 0) && pkgJson.name === "etiuda" && plain.productName === "Etiuda Desk",
+    "ts2f the shown name is Etiuda Desk and no build's packed package.json gets a productName, so userData stays keyed to etiuda: " + [plain, tested, lin, both].map(c => packsProductName(c, pkgJson).join("+") || "none").join(", "));
+  plantCheck(() => {
+    const withName = Object.assign({}, tested, { extraMetadata: Object.assign({}, tested.extraMetadata, { productName: "Etiuda Desk" }) });
+    return packsProductName(withName, pkgJson).length === 1 && packsProductName(plain, Object.assign({}, pkgJson, { productName: "Etiuda Desk" })).length === 1
+      && packsProductName(Object.assign({}, plain, { extraMetadata: { name: "etiuda-desk" } }), pkgJson).length === 1;
+  }, "ts2g a productName in extraMetadata, in package.json, or a renamed package name is found, so ts2f has teeth");
+
 
   /* ---- ts3, the step before packing and the summary read back from the asar ------------------------------------------- */
   const absent = TS.testServiceStep({}, ROOT, "win32");

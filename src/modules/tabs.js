@@ -848,7 +848,7 @@ function askClose(answer){
   el.setAttribute("role","alertdialog");
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eCloseAskT");
-  el.innerHTML='<h3 id="eCloseAskT">'+esc(t("Close Etiuda?"))+'</h3>'
+  el.innerHTML='<h3 id="eCloseAskT">'+esc(t("Close Etiuda Desk?"))+'</h3>'
     +'<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
       : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t("Confirm"))+'</button>'

@@ -278,7 +278,7 @@ function mtReadings(){
    a message to someone who may not read Polish, and its labels are the words that make it
    searchable. The PANEL is what the user reads; the report is what they hand over. */
 function mtReportText(){
-  const lines=["Etiuda maintenance report"];
+  const lines=["Etiuda Desk maintenance report"];
   /* The report keeps one line per reading, so a table becomes the flat form it had: the words
      are what makes it searchable in a ticket. */
   mtReadings().forEach(x=>{
@@ -524,7 +524,7 @@ const mtPages=()=>[
   {key:"state", icon:"user", name:t("Personal state")}
 ];
 const mtLede=()=>({
-  engine:t("What runs Etiuda here, and what the screen offers it."),
+  engine:t("What runs Etiuda Desk here, and what the screen offers it."),
   catalog:t("The catalog in use, and the file it came from."),
   storage:t("Where the desk keeps its memory, and its own state."),
   layout:t("How the window is laid out, and the scenario panel."),
@@ -538,9 +538,9 @@ function mtNavHtml(){
   }).join("");
 }
 function mtResetRow(){
-  return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">'+esc(t("Reset Etiuda"))
+  return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">'+esc(t("Reset Etiuda Desk"))
     +'<small>'+esc(t("Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again."))+'</small></div>'
-    +'<div class="set-ctl"><button type="button" class="btn danger" id="mtReset">'+esc(t("Reset Etiuda"))+'</button></div></div>';
+    +'<div class="set-ctl"><button type="button" class="btn danger" id="mtReset">'+esc(t("Reset Etiuda Desk"))+'</button></div></div>';
 }
 /* THE RESET'S QUESTIONS HANG FROM ITS RED BUTTON, one at a time; Escape answers as the first button does. Above it where
    they fit, over the page's figures: below, they cover Maintenance's own buttons at the foot. The confirm goes, as Escape
@@ -571,11 +571,11 @@ function resetAsk(cls, html, first, stay){
 /* The press stays disabled until the field is exactly the word, and the page never touches the disk. */
 function openResetConfirm(){
   const el=resetAsk("mt-reset-confirm",
-    '<h3 id="eResetAskT">'+esc(t("Reset Etiuda?"))+'</h3>'
-    +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.")
-      : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept."))+'</p>'
-    +'<p class="mt-reset-warn">'+esc(t(syncClearKind()==="on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader."
-      : syncClearKind()==="off" ? "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader."
+    '<h3 id="eResetAskT">'+esc(t("Reset Etiuda Desk?"))+'</h3>'
+    +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.")
+      : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept."))+'</p>'
+    +'<p class="mt-reset-warn">'+esc(t(syncClearKind()==="on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader."
+      : syncClearKind()==="off" ? "This cannot be undone on this computer, but the synced copy is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader."
       : "This cannot be undone. Joining the team again needs a new invitation from its team leader."))+'</p>'
     +'<label>'+esc(t("Type RESET to confirm."))
     +'<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label>'
@@ -593,13 +593,13 @@ function openResetConfirm(){
     if(!h || typeof h.resetDesk!=="function") return;
     let answer=null;
     try{ answer=h.resetDesk(); }catch(e){ return; }
-    const say=()=>{ try{ toast(t("Etiuda is starting again as freshly installed.")); }catch(e){} };
+    const say=()=>{ try{ toast(t("Etiuda Desk is starting again as freshly installed.")); }catch(e){} };
     if(answer && typeof answer.then==="function") answer.then(r=>{ if(r && r.ok) say(); },()=>{});
     else if(answer && answer.ok) say();
   };
   try{ word.focus({preventScroll:true}); }catch(_){}
 }
-const RESET_LEFT="The reset of Etiuda did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
+const RESET_LEFT="The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
 const RESET_NEXT="Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
 function unfinishedLine(info){
   const names=info && Array.isArray(info.paths) ? info.paths.filter(p=>typeof p==="string" && p) : [];

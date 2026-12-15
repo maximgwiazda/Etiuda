@@ -29,7 +29,7 @@ const EULA={en:"@EULA_EN@", pl:"@EULA_PL@"};
    live bindings, so a rebound key reads true. */
 const ABOUT_NEW=[
   {title:"The team's catalog in revisions.", body:"When the catalog changes, the desk offers the new revision and shows, reply by reply, what changed, before anything is loaded."},
-  {title:"Signed by the team leader.", body:"Etiuda checks the team leader's signature on every revision and marks a file changed after signing."},
+  {title:"Signed by the team leader.", body:"Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing."},
   {title:"The timeline.", body:"Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back."},
   {title:"Next replies on {KEY1} to {KEY4}.", body:"After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."}
 ];
@@ -74,7 +74,7 @@ function aboutPageHtml(up){
   const see=up && up.offer ? '<button type="button" class="btn about-see" id="setUpdateSee" data-e-open="update" title="'+esc(t("Opens the page of this release"))+'">'
     +esc(t("See what's new"))+'</button>' : "";
   return '<div class="about-in" data-i18n-skip>'
-    +'<div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">'+TILE_MARK+'</span><span class="about-name">Etiuda</span></div>'
+    +'<div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">'+TILE_MARK+'</span><span class="about-name">Etiuda Desk</span></div>'
     +'<div class="about-ver"><span class="about-num">'+esc(E_VERSION)+'</span><span class="about-cap">'+cap+'</span>'+see+'</div>'
     +'<p class="about-h" role="heading" aria-level="3">'+esc(t("New in this version"))+'</p>'
     +'<ul class="about-new">'+ABOUT_NEW.map(aboutItemHtml).join("")+'</ul>'

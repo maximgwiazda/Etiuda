@@ -620,7 +620,7 @@ start Electron, but on a throwaway folder of loose files, and that is not the de
 
 `shell-smoke.js` builds the real thing. `electron-builder --win --dir` into a temp lab, which
 costs about 7 seconds because the electron binaries are already in `node_modules`, and then
-drives `win-unpacked/Etiuda.exe` over `--remote-debugging-port` with `--user-data-dir` pointed
+drives `win-unpacked/Etiuda Desk.exe` over `--remote-debugging-port` with `--user-data-dir` pointed
 inside the lab, so no catalog and no desk of the machine it runs on is in reach. The asar is
 five files and 900 KB, so a variant of the app costs a repack rather than a rebuild: that is what
 makes a control per leg affordable. Thirty-four checks and fifteen launches, about 120
@@ -821,12 +821,12 @@ alone until one is added.
 ## The fuses, read out of the program rather than the config
 
     node tests/fuses.mjs
-    node tools/fuses.mjs <Etiuda.exe>        one program's fuses against what electron-builder.js asks
+    node tools/fuses.mjs <Etiuda Desk.exe>        one program's fuses against what electron-builder.js asks
 
 `test.js` [2f/5] holds `electronFuses` in `electron-builder.js` and cannot see a binary, so a
-program that lost a fuse on the way to `Etiuda.exe` stayed green there: a copy of a packaged
+program that lost a fuse on the way to `Etiuda Desk.exe` stayed green there: a copy of a packaged
 program with `runAsNode` turned back on went through `tools/package.mjs` with exit 0 (2026-09-29).
-`npm run package` now reads the fuse wire back out of `win-unpacked/Etiuda.exe` with
+`npm run package` now reads the fuse wire back out of `win-unpacked/Etiuda Desk.exe` with
 `@electron/fuses` and exits 1 on any difference, on a missing program and on an empty ask, so the
 release gate stops at its installer gate through it. The installed copy is not read: the
 installer packs `win-unpacked` after the flip.
@@ -847,7 +847,7 @@ program. Since the model guard the lab also holds that an installer pack with no
 `tools/package-linux.mjs` is the Linux twin of `tools/package.mjs` and leaves the Windows one alone.
 It refuses unless a fresh `.deb` and `.AppImage` are in the folder, the program in `linux-unpacked`
 carries its fuses, and the unpacked `.deb` holds the AppArmor profile allowing `userns` for
-`/opt/Etiuda/etiuda` (Ubuntu 24.04 refuses Chromium's sandbox a user namespace without one), the
+`/opt/Etiuda Desk/etiuda` (Ubuntu 24.04 refuses Chromium's sandbox a user namespace without one), the
 `chrome-sandbox` beside it (made SUID by the after-install only where no user namespace works), a `.desktop` entry that names `application/x-etiuda-catalog` and
 hands the program its file, the MIME file giving that type to `*.ec`, and no updater's file.
 `linux-package.mjs` holds that judge with each of those taken out alone, 24 checks, under 1 s; it
@@ -855,7 +855,7 @@ runs in `npm test` on both platforms. Since the model guard it is 31 checks: the
 `resources/embed`, the same place the Windows block copies and the place the shell reads once installed.
 
 `linux-desk.js` is a window gate and runs by hand on a Linux machine, never as root: `<program>` is
-`/opt/Etiuda/etiuda` after `apt install ./etiuda_<version>_amd64.deb`, or the AppImage. It launches
+`/opt/Etiuda Desk/etiuda` after `apt install ./etiuda-desk_<version>_amd64.deb`, or the AppImage. It launches
 through `E.shellLaunch`, so the window wall and the lab rules hold, with Documents moved into the lab,
 and reads the result off the display and `/proc`: the window paints (distinct colours over every
 pixel of an `xwd` capture), the first run puts the shipped sample in Documents/Etiuda, no process

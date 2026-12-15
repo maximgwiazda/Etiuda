@@ -336,7 +336,7 @@ try {
     "Menu row reads Pokaż przewodnik… when no step kept (PL)", await readMenuTourLabel(page));
   await setUiLang(page, "en");
   st = await openMenuAndStartTour(page);
-  check(st.on && st.ssAt === "name" && st.title === "Welcome to Etiuda",
+  check(st.on && st.ssAt === "name" && st.title === "Welcome to Etiuda Desk",
     "opening tour from Menu after Finish starts on step 1", st);
   await clickNext(page, "The customer's name");
   await clickNext(page, "Search");

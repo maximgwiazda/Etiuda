@@ -433,7 +433,7 @@ try {
   };
   const sf15ok = r => {
     const f = r.first;
-    return f.here && f.mark && f.name === "Etiuda" && f.version.length > 0 && /the version on this computer/.test(f.cap) && f.newHead === "New in this version" && f.news >= 4
+    return f.here && f.mark && f.name === "Etiuda Desk" && f.version.length > 0 && /the version on this computer/.test(f.cap) && f.newHead === "New in this version" && f.news >= 4
       && f.folds.length === 1 && /End-User Licence Agreement/.test(f.folds[0].label) && !f.folds[0].open
       && r.opened.every(o => o.open) && r.legal && /Max Gwiazda/.test(f.credit) && f.stardust
       && !f.tour && !f.maint && !f.windowBtn && !f.modalShown;

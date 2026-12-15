@@ -260,9 +260,9 @@ async function run() {
   {
     let opened = false, quitted = false, customClicked = false;
     const template = buildTrayMenuTemplate({
-      openLabel: "Open Etiuda",
+      openLabel: "Open Etiuda Desk",
       onOpen: () => { opened = true; },
-      quitLabel: "Quit Etiuda",
+      quitLabel: "Quit Etiuda Desk",
       onQuit: () => { quitted = true; },
       items: [
         { label: "Settings", click: () => { customClicked = true; } },
@@ -270,8 +270,8 @@ async function run() {
     });
 
     check(Array.isArray(template) && template.length === 4, "tray menu template has 4 items (open, item, sep, quit)");
-    check(template[0].label === "Open Etiuda", "first item is openLabel");
-    check(template[template.length - 1].label === "Quit Etiuda", "last item is quitLabel");
+    check(template[0].label === "Open Etiuda Desk", "first item is openLabel");
+    check(template[template.length - 1].label === "Quit Etiuda Desk", "last item is quitLabel");
 
     template[0].click();
     check(opened === true, "openLabel click fires onOpen");
@@ -285,9 +285,9 @@ async function run() {
       electronMenu: fake.Menu,
       icon: "tray.ico",
       tooltip: "Etiuda",
-      openLabel: "Open Etiuda",
+      openLabel: "Open Etiuda Desk",
       onOpen: () => {},
-      quitLabel: "Quit Etiuda",
+      quitLabel: "Quit Etiuda Desk",
       onQuit: () => {},
       onClick: () => { trayClicked = true; },
     });
@@ -354,10 +354,10 @@ async function run() {
     const settingsSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
     const langSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     const bodies = [...mainSrc.matchAll(/trayKeepsBody:\s*"([^"]*)"/g)].map(m => m[1]);
-    const noticeEn = "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda; Settings, under General, can make closing the window quit instead.";
-    const noticePl = "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Program zamyka pozycja Zakończ Etiudę w menu ikony zasobnika; w Ustawieniach, w części Ogólne, można ustawić, by zamknięcie okna kończyło działanie.";
-    const toastEn = "Closing the window will quit Etiuda.";
-    const toastPl = "Zamknięcie okna zakończy działanie Etiudy.";
+    const noticeEn = "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda Desk; Settings, under General, can make closing the window quit instead.";
+    const noticePl = "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Program zamyka pozycja Zakończ Etiudę Desk w menu ikony zasobnika; w Ustawieniach, w części Ogólne, można ustawić, by zamknięcie okna kończyło działanie.";
+    const toastEn = "Closing the window will quit Etiuda Desk.";
+    const toastPl = "Zamknięcie okna zakończy działanie Etiudy Desk.";
     const toastWired = settingsSrc.includes('toast(quit?t("' + toastEn + '"):t("Stay in the tray"))');
     const pair = langSrc.includes('"' + toastEn + '":"' + toastPl + '"');
     const iconQuits = /tray icon quits|z ikony w zasobniku/.test(bodies.join("\n"));
@@ -602,7 +602,7 @@ async function run() {
     /* MOVED: Settings no longer carries a row for the bubble. Was: "tb11 Settings, General has the row Say so at the first close (On or Off) in
        both languages, wired through the preload to the place file". The bubble's own Don't show again is the one control, the place file's
        trayBubble flag is what it writes, and Reset defaults still turns the flag back on through the same preload and routes. */
-    const gone = ["Say so at the first close", "Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off."];
+    const gone = ["Say so at the first close", "Once each start, a blue bubble over the tray icon says Etiuda Desk keeps running there. Don't show again in the bubble turns this off."];
     const resetAt = settingsSrc.indexOf("function resetAllSettings");
     const resetBody = resetAt < 0 ? "" : settingsSrc.slice(resetAt, resetAt + 6000);
     check(!settingsSrc.includes('row("firstclose"') && !settingsSrc.includes('seg==="firstclose"') && gone.every(w => !settingsSrc.includes(w) && !langSrc.includes('"' + w + '"'))
@@ -610,8 +610,8 @@ async function run() {
       && /setTrayBubble:[^\n]*etiuda:tray-bubble-set/.test(preloadSrc) && /trayBubbleState:[^\n]*etiuda:tray-bubble-state/.test(preloadSrc)
       && /ipcMain\.on\("etiuda:tray-bubble-set"/.test(mainText) && /ipcMain\.on\("etiuda:tray-bubble-state"/.test(mainText),
       "tb11 Settings has no row for the first-close bubble, in either language, and Reset defaults still sets and restores its flag through the preload to the place file");
-    const wordsEn = ["Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda.", "Don't show again"];
-    const wordsPl = ["Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę.", "Nie pokazuj więcej"];
+    const wordsEn = ["Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda Desk.", "Don't show again"];
+    const wordsPl = ["Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę Desk.", "Nie pokazuj więcej"];
     check(wordsEn.every(w => mainText.includes('"' + w + '"')) && wordsPl.every(w => mainText.includes('"' + w + '"')),
       "tb12 the bubble's body and its quiet button are the copywriter's words, English and Polish");
 
@@ -728,7 +728,7 @@ async function run() {
       return end < 0 ? "" : src.slice(at, end + 2);
     };
     const guard = (f) => { try { return f() === true; } catch { return false; } };
-    const WANT = "[Desktop Entry]\nType=Application\nName=Etiuda\nExec=/opt/Etiuda/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
+    const WANT = "[Desktop Entry]\nType=Application\nName=Etiuda Desk\nExec=/opt/Etiuda/etiuda --hidden\nX-GNOME-Autostart-enabled=true\n";
     const legs = (T) => {
       const x = mk("xdg"), home = mk("home");
       const dir = path.join(x, "autostart"), file = path.join(dir, "etiuda.desktop");
@@ -817,16 +817,16 @@ async function run() {
     const hOn = startFn(true), hOff = startFn(false);
     hOn.f(true); hOff.f(true);
     check(hOn.calls.length === 0 && hOff.calls.length === 1 && hOff.calls[0][0] === true
-      && hOff.calls[0][1].file === "desktop" && hOff.calls[0][1].name === "Etiuda",
-      "ub9 a harness launch writes no autostart file; a person's start writes the desk's own (etiuda.desktop, named Etiuda)");
+      && hOff.calls[0][1].file === "desktop" && hOff.calls[0][1].name === "Etiuda Desk",
+      "ub9 a harness launch writes no autostart file; a person's start writes the desk's own (etiuda.desktop, named Etiuda Desk)");
 
     const settingsText = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
     const langText = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     check(/plat==="win32" \|\| plat==="linux"/.test(settingsText) && settingsText.includes('t("Start on signing in")')
-      && settingsText.includes('t("Etiuda opens each time this account signs in to the desktop.")')
+      && settingsText.includes('t("Etiuda Desk opens each time this account signs in to the desktop.")')
       && settingsText.includes('t("Start with Windows")')
       && langText.includes('"Start on signing in":"Uruchamiaj po zalogowaniu"')
-      && langText.includes('"Etiuda opens each time this account signs in to the desktop.":"Etiuda otwiera się przy każdym logowaniu na to konto."'),
+      && langText.includes('"Etiuda Desk opens each time this account signs in to the desktop.":"Etiuda Desk otwiera się przy każdym logowaniu na to konto."'),
       "ub10 Settings draws the row on Linux with its two words and their Polish twins, and Windows keeps Start with Windows");
 
     if (PLANTS_OFF) console.log("  NOT RUN ub11 to ub18, the autostart plant proofs (ETIUDA_PLANTS=off)");

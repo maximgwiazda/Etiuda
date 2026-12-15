@@ -144,7 +144,7 @@ const PLANTS = [
   ["nh15", (f) => ({ ...f, template: f.template + "\n<script>if(/reset/i.test(location.hash)){}</script>\n" })],
   ["nh15", (f) => ({ ...f, template: f.template + "\n<script>function storeUsable(){}</script>\n" })],
   ["nh15", (f) => ({ ...f, built: f.built + "\nunsaved:\"Etiuda cannot save its settings here.\"\n" })],
-  ["nh15", (f) => ({ ...f, built: f.built + "\nunsaved:\"Etiuda nie może tu zapisywać ustawień.\"\n" })],
+  ["nh15", (f) => ({ ...f, built: f.built + "\nunsaved:\"Etiuda Desk nie może tu zapisywać ustawień.\"\n" })],
   ["nh12", (f) => ({ ...f, tree: f.tree.concat(DESK_SAMPLES.map((text, i) => ["tests/planted" + i + ".mjs", text])) })],
 ];
 if (PLANTS_OFF) console.log("  NOT RUN nh9, the plant proofs (ETIUDA_PLANTS=off)");

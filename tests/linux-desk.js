@@ -4,7 +4,7 @@
  *   xvfb-run -a -s "-screen 0 1280x900x24" node tests/linux-desk.js <program> [--shot <file.png>]
  *
  * with the window wall's variable (E.WINDOWS_VAR) set to today's date for that one command.
- * <program> is /opt/Etiuda/etiuda after the .deb is installed, or the .AppImage itself. It is started
+ * <program> is /opt/Etiuda Desk/etiuda after the .deb is installed, or the .AppImage itself. It is started
  * twice, each time on a lab of its own (a fresh user-data folder, and Documents moved into the lab by
  * ETIUDA_TEST_DOCUMENTS, so a first run puts the sample catalog the program ships in Documents/Etiuda
  * and nothing else is in reach), and never as root, which Chromium refuses without --no-sandbox. Then the
@@ -387,7 +387,7 @@ async function treePicker() {
     const cls = run.wid ? X("xprop", ["-id", run.wid, "WM_CLASS"]).stdout.trim() : "";
     const res = (/= "([^"]*)", "([^"]*)"/.exec(cls) || [])[2] || "";
     const entry = "/usr/share/applications/etiuda.desktop";
-    if (fs.existsSync(entry) && PROGRAM === "/opt/Etiuda/etiuda") {
+    if (fs.existsSync(entry) && PROGRAM === "/opt/Etiuda Desk/etiuda") {
       const want = (/^StartupWMClass=(.*)$/m.exec(fs.readFileSync(entry, "utf8")) || [])[1] || "";
       check(!!want && res === want, "5a the window's class is the one " + entry + " names: " + cls + ", the entry " + JSON.stringify(want));
     } else {

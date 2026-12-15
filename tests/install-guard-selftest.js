@@ -137,16 +137,21 @@ try {
     "p2 the desk's HKCU uninstall entry alone is a refusal naming it: " + reg.reasons.join(" | "));
   const mach = start({ [studioMachine]: { status: 0, stdout: studioMachine + "\n    InstallLocation    REG_SZ    C:\\x\n" } });
   ok(mach.reasons.length === 1 && /studio HKLM Software/.test(mach.reasons[0]), "p3 Studio's all-users install key alone is a refusal: " + mach.reasons.join(" | "));
-  fs.mkdirSync(path.join(P("local"), "Programs", "Etiuda"), { recursive: true });
+  fs.mkdirSync(path.join(P("local"), "Programs", "Etiuda Desk"), { recursive: true });
   const folder = start();
   ok(folder.reasons.length === 1 && /desk per-user install folder/.test(folder.reasons[0]),
     "p4 the shipped folder standing with no uninstall entry, the state the brief names, is a refusal: " + folder.reasons.join(" | "));
+  fs.rmdirSync(path.join(P("local"), "Programs", "Etiuda Desk"));
+  /* The folder an earlier build installed under the earlier name is still the real install: it refuses too. */
+  fs.mkdirSync(path.join(P("local"), "Programs", "Etiuda"), { recursive: true });
+  const former = start();
+  ok(former.reasons.length === 1 && /desk per-user install folder \(as Etiuda\)/.test(former.reasons[0]), "p4b the folder of an earlier name standing is a refusal too: " + former.reasons.join(" | "));
   fs.rmdirSync(path.join(P("local"), "Programs", "Etiuda"));
   fs.mkdirSync(path.join(P("lab"), "Programs", "Etiuda Studio"), { recursive: true });
   const labbed = start({}, { [G.LAB_FLAG]: P("lab") });
   const unlabbed = start({});
   ok(labbed.reasons.length === 1 && /stand-in per-user install folder/.test(labbed.reasons[0]) && unlabbed.reasons.length === 0
-     && labbed.snap.plan.length === unlabbed.snap.plan.length + 4,
+     && labbed.snap.plan.length === unlabbed.snap.plan.length + 6,
     "p5 a stand-in folder in the lab path the leg is given is a refusal, and the lab adds places beside the account's own ("
     + unlabbed.snap.plan.length + " -> " + labbed.snap.plan.length + "): " + labbed.reasons.join(" | "));
   const named = G.refusals(reg.reasons, { [G.ACCOUNT_FLAG]: "box\\LAB" }, acc);
@@ -160,11 +165,11 @@ try {
   const a = clean.snap, b = G.snapshot(clean.places, clean.run);
   ok(G.compare(a, b).length === 0, "c1 two readings of an unchanged account are equal");
   fs.mkdirSync(P("desktop"), { recursive: true });
-  fs.writeFileSync(path.join(P("desktop"), "Etiuda.lnk"), "one");
+  fs.writeFileSync(path.join(P("desktop"), "Etiuda Desk.lnk"), "one");
   const c = G.snapshot(clean.places, clean.run);
   const d1 = G.compare(a, c);
   ok(d1.length === 1 && d1[0].label === "desk shortcut on the Desktop" && d1[0].was === "absent", "c2 a shortcut appearing is red naming it: " + d1.map(G.diffLine).join(" | "));
-  fs.writeFileSync(path.join(P("desktop"), "Etiuda.lnk"), "two");
+  fs.writeFileSync(path.join(P("desktop"), "Etiuda Desk.lnk"), "two");
   const d2 = G.compare(c, G.snapshot(clean.places, clean.run));
   ok(d2.length === 1 && /^sha256/.test(d2[0].was) && /^sha256/.test(d2[0].now) && d2[0].was !== d2[0].now, "c3 a shortcut's bytes changing is red: " + d2.map(G.diffLine).join(" | "));
   const e = G.snapshot(clean.places, stand(Object.assign({}, placesReg, { "HKCU\\Software\\Classes\\etiuda": { status: 0, stdout: "x\n    (Default)    REG_SZ    URL:etiuda\n" } })));
@@ -202,9 +207,10 @@ const twice = Buffer.concat([pe, entry("ProductName", "Etiuda")]);
 ok(G.versionStrings(twice, ["ProductName"]).ProductName === "", "s2 a product named two ways reads as none, which refuses");
 const idOf = (productName, description) => ({ productName, description, appId: I.markIn(description) });
 ok(G.setupRefusal(idOf(t.productName, "x " + I.markOf(t.appId)), "desk") === "", "s3 the desk's test build is accepted for the desk's legs");
-ok(/shipped Etiuda \(app id app\.etiuda\.desktop\)/.test(G.setupRefusal(idOf("Etiuda", "An offline macro bank"), "desk")), "s4 the shipped desk is refused as shipped");
+ok(/shipped Etiuda Desk \(app id app\.etiuda\.desktop\)/.test(G.setupRefusal(idOf("Etiuda Desk", "An offline macro bank"), "desk")), "s4 the shipped desk is refused as shipped");
 ok(/shipped Etiuda Studio/.test(G.setupRefusal(idOf("Etiuda Studio", "x"), "studio")), "s5 the shipped Studio is refused as shipped");
-ok(/shipped Etiuda/.test(G.setupRefusal(idOf("Etiuda", "x " + I.markOf(t.appId)), "desk")), "s6 a test mark under a shipped product name is refused");
+ok(/shipped Etiuda Desk/.test(G.setupRefusal(idOf("Etiuda Desk", "x " + I.markOf(t.appId)), "desk")), "s6 a test mark under a shipped product name is refused");
+ok(/shipped Etiuda Desk/.test(G.setupRefusal(idOf("Etiuda", "x"), "desk")), "s6b a setup under the earlier product name is refused as shipped too");
 ok(/names no product/.test(G.setupRefusal(idOf("", ""), "desk")), "s7 a setup with no readable product is refused");
 ok(/not the test build/.test(G.setupRefusal(idOf(I.TEST.studio.productName, "x " + I.markOf(I.TEST.studio.appId)), "desk")),
   "s8 Studio's test build is refused for the desk's legs");

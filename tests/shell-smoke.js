@@ -10,7 +10,7 @@
  * the renderer's own localStorage and the policy does not exist. `tests/csp.js` and
  * `tests/desk.js` do start Electron, but on a throwaway folder of loose files, which is not the
  * delivery: the customer gets an asar inside an executable. Everything below runs against
- * `win-unpacked/Etiuda.exe` and its `resources/app.asar`.
+ * `win-unpacked/Etiuda Desk.exe` and its `resources/app.asar`.
  *
  * THE LAB. `electron-builder --win --dir` into a temp folder, 8 seconds, and the asar is eight
  * files and 900 KB, so a variant costs a repack rather than a rebuild. The tree is never written
@@ -206,7 +206,7 @@ function missingMembers(seen, required, ordered) {
 }
 
 const MENU_ITEMS = ["Cofnij", "Wytnij", "Kopiuj", "Wklej", "Zaznacz wszystko"];
-const SHELL_EN = ["Undo", "Cut", "Copy", "Paste", "Select all", "Add to dictionary", "Restart", "Close Etiuda", "Wait"];
+const SHELL_EN = ["Undo", "Cut", "Copy", "Paste", "Select all", "Add to dictionary", "Restart", "Close Etiuda Desk", "Wait"];
 function menuItemsHeld(items) {
   const missing = missingMembers(items, MENU_ITEMS, true);
   if ((items || []).length < MENU_ITEMS.length) missing.push("items under " + MENU_ITEMS.length);
@@ -214,7 +214,7 @@ function menuItemsHeld(items) {
   untranslated.forEach(t => missing.push("untranslated " + t));
   return { ok: missing.length === 0, missing, untranslated };
 }
-const RECOVERY_LINKS = [["?answer-1", "Zamknij Etiudę"], ["?answer-0", "Uruchom ponownie"]];
+const RECOVERY_LINKS = [["?answer-1", "Zamknij Etiudę Desk"], ["?answer-0", "Uruchom ponownie"]];
 function recoveryLinksHeld(links) {
   const seen = (links || []).map(pair => pair[0] + " " + pair[1]);
   const required = RECOVERY_LINKS.map(pair => pair[0] + " " + pair[1]);
@@ -479,7 +479,7 @@ async function launch(ud, args, env, assocExe, realCatalogFolder, waitOpts) {
   /* realCatalogFolder is 2k's and nothing else's, board item 467: every launch here is refused
      unless something confines the catalog folder, and 2k's subject is the folder a first run
      picks when nothing does. The sentence it passes is printed by the guard. */
-  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda.exe"),
+  const child = E.shellLaunch("tests/shell-smoke.js", seated ? seatedElectron() : assocExe || path.join(APPDIR, "Etiuda Desk.exe"),
     (seated ? args.slice(0, 1) : []).concat(["--remote-debugging-port=" + port, "--user-data-dir=" + ud], seated ? args.slice(1) : (args || [])),
     { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(env),
       windowsVerbatimArguments: !!assocExe, realCatalogFolder: realCatalogFolder });
@@ -1082,10 +1082,10 @@ const placeEc = (dir, from, as, minutesOld) => {
     await c.detach().catch(() => {});
   }
   const links1 = recoveryLinksHeld(seen && seen.links);
-  check(asks.length === 1 && asks[0].endsWith("Etiuda niespodziewanie się zatrzymała.") && !!seen && seen.lang === "pl"
-        && seen.h1 === "Etiuda niespodziewanie się zatrzymała." && seen.scripts === 0
+  check(asks.length === 1 && asks[0].endsWith("Etiuda Desk niespodziewanie się zatrzymała.") && !!seen && seen.lang === "pl"
+        && seen.h1 === "Etiuda Desk niespodziewanie się zatrzymała." && seen.scripts === 0
         && links1.ok,
-    "1h3 a second crash inside the minute asks, in Polish, in a recovery window of Etiuda's own rather than reloading"
+    "1h3 a second crash inside the minute asks, in Polish, in a recovery window of Etiuda Desk's own rather than reloading"
     + " again"
     + (links1.missing.length ? ", missing " + links1.missing.join(", ") : "")
     + ": " + asks.length + " question(s) logged, and the window's page reads " + JSON.stringify(seen));
@@ -1340,7 +1340,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   }
 
   /* ---- 2k2 to 2k4: the sample the installer carries, and the two folders --------------------
-     The subject is the desk's own Documents/Etiuda, read beside the folder Etiuda is installed in,
+     The subject is the desk's own Documents/Etiuda, read beside the folder Etiuda Desk is installed in,
      which app.getPath cannot redirect from outside the process, so these launches set
      ETIUDA_TEST_DOCUMENTS and drive a Documents folder of the lab's own. 2k above is the leg that
      keeps asking for the real one.
@@ -1396,7 +1396,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     && fs.readFileSync(path.join(seededDir(docsA), "sample-catalog.ec")).equals(fs.readFileSync(SAMPLE_IN_TREE));
   check(givenSame && !seedFirst.sample && seedFirst.load && seedFirst.cards === 0
         && !seedFirst.offer && !seedFirst.window && seedFirst.mark && seedFirst.tour && seedFirst.apart
-        && seedFirst.title === "Welcome to Etiuda" && seedFirst.field && seedFirst.now === "No catalog loaded",
+        && seedFirst.title === "Welcome to Etiuda Desk" && seedFirst.field && seedFirst.now === "No catalog loaded",
     "2k2 a first run gives its catalog folder the sample, byte for byte, and loads nothing, and the empty desk offers Load"
     + " and no button of its own for the sample Etiuda ships: the folder holds " + JSON.stringify(seededFiles)
     + ", a sample button " + seedFirst.sample + ", Load " + seedFirst.load
@@ -1414,7 +1414,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const plFirst = Object.assign(await s.p.evaluate(() => ({ nav: navigator.language,
     ui: document.documentElement.lang, reply: lang })), { title: plScreen.title, now: plScreen.now });
   await s.stop();
-  check(plFirst.ui === "pl" && plFirst.reply === "pl" && plFirst.title === "Witamy w Etiudzie"
+  check(plFirst.ui === "pl" && plFirst.reply === "pl" && plFirst.title === "Witamy w Etiudzie Desk"
         && plFirst.now === "Nie wczytano katalogu",
     "2k2b on a Polish system the first run speaks Polish, interface and first chat, and so do the tour's"
     + " first bubble and the band: " + JSON.stringify(plFirst));
@@ -1802,7 +1802,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   };
   check(bareEmpty.step === "read" && !bareEmpty.offerBox && bareEmpty.rows === 0
         && !bareEmpty.load && !bareEmpty.asks && !bareEmpty.dialog
-        && bareEmpty.says.indexOf("Etiuda is ready for its first replies.") === 0
+        && bareEmpty.says.indexOf("Etiuda Desk is ready for its first replies.") === 0
         && bareEmpty.says.indexOf("Load catalog") > -1,
     "2p2 and the page the decline leaves behind carries none of it: no offer box ("
     + bareEmpty.offerBox + "), no row (" + bareEmpty.rows + "), no Load button (" + bareEmpty.load
@@ -1959,7 +1959,7 @@ const placeEc = (dir, from, as, minutesOld) => {
                       .map(d => d.getAttribute("data-sx")) };
   });
   check(noRows.step === "open" && noRows.rows === 0 && !noCard.dialog && !noCard.offerBox
-        && noCard.says.indexOf("Etiuda is ready for its first replies.") === 0
+        && noCard.says.indexOf("Etiuda Desk is ready for its first replies.") === 0
         && setPath.path === catFolder("emptylist") && setPath.folds.indexOf("catalog") < 0,
     "2P control: pointed at a folder holding no .ec the Library lists " + noRows.rows
     + " file(s) and the empty desk is not asked at all (" + JSON.stringify(noCard)
@@ -3001,10 +3001,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   await step("[2f/7] the shape the .ec association launches", async () => {
   phase("[2f/7] the shape the .ec association launches");
   const SPACED = path.join(LAB, "Etiuda Program");
-  let assocExe = path.join(APPDIR, "Etiuda.exe");
+  let assocExe = path.join(APPDIR, "Etiuda Desk.exe");
   try {
     execFileSync("cmd", ["/c", "mklink", "/J", SPACED, APPDIR], { stdio: "ignore" });
-    if (fs.existsSync(path.join(SPACED, "Etiuda.exe"))) assocExe = path.join(SPACED, "Etiuda.exe");
+    if (fs.existsSync(path.join(SPACED, "Etiuda Desk.exe"))) assocExe = path.join(SPACED, "Etiuda Desk.exe");
   } catch (e) { /* a desk that refuses a junction still gets the shape, without the split */ }
   note("the association's exe here is " + assocExe + ", whose path "
     + (assocExe.indexOf(" ") > -1 ? "HOLDS a space, so the child's argv splits at it as a real"
@@ -3392,7 +3392,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* One launch with the switch and no page to drive: it waits for the port file or the shell's own line, then
      four seconds more, which is longer than the control takes to write the file. */
   const withSwitch = async (ud, door) => {
-    const child = E.shellLaunch("tests/shell-smoke.js 6d", path.join(APPDIR, "Etiuda.exe"),
+    const child = E.shellLaunch("tests/shell-smoke.js 6d", path.join(APPDIR, "Etiuda Desk.exe"),
       ["--remote-debugging-port=0", "--user-data-dir=" + ud],
       Object.assign({ stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv() }, door ? {} : { noDoor: true }));
     live.add(child.pid);

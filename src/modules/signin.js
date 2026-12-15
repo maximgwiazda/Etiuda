@@ -140,7 +140,7 @@ function signinRefusedWords(v){
   const c=v && v.managed ? v.managed.contact : "";
   return [t("Your organisation has not given this account access to Etiuda."),
     (c ? named(t("To ask for access: {CONTACT}."),"{CONTACT}",c) : t("Its IT department can: asking them to assign the account is enough.")) /* plant:refused-contact */
-      + (catalogLoaded() ? " "+t("Etiuda keeps working with the catalog it has.") : "")]; /* plant:refused-catalog */
+      + (catalogLoaded() ? " "+t("Etiuda Desk keeps working with the catalog it has.") : "")]; /* plant:refused-catalog */
 }
 /* An account its organisation gives no Etiuda role (a managed installation, or the service's "no-role"): what to do, and whom to ask
    where SupportContact names someone, as the refusal above does. */
@@ -165,7 +165,7 @@ function signinStrandedWords(v){
 function signinWaiting(v){ return !!(v && v.managed && v.managed.waiting); } /* plant:waiting-page */
 function signinWaitingWords(){ /* plant:waiting-words */
   return [t("Waiting for the organisation's settings"),
-    t("Etiuda could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before.")];
+    t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before.")];
 }
 /* The reasons that sentence answers: a sign-in outside the pinned tenant always, and the organisation's refusals on a managed computer. */
 function signinRefusedHere(reason, v){
@@ -343,7 +343,7 @@ function signinParts(v){
 /* The two sentences a refusal or a quiet state is told in, [heading, line], by the shell's reason. */
 /* The designer's words for an account removed from the licence, said at a sign-in and at a renewal alike. */
 function signinRemovedWords(){
-  return [t("This account was removed from this licence, so Etiuda cannot be used with it."),
+  return [t("This account was removed from this licence, so Etiuda Desk cannot be used with it."),
     t("The licence's owner or an administrator can add it again. Your work stays on this computer.")];
 }
 function signinSay(reason, v, p){
@@ -356,7 +356,7 @@ function signinSay(reason, v, p){
     case "stale": /* plant:stale-say */
       return [t("This computer's clock is more than five minutes out, so the sign-in service did not take the request."), t("Nothing changed. Once the clock is right, try again.")];
     case "unreached": case "signin-unreached": case "signin-timeout": case "signin-browser":
-      return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in, and Etiuda works as before.")];
+      return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in, and Etiuda Desk works as before.")];
     /* Where Managed is not set, decision 20 (b)'s words serve an account not assigned as they serve the organisation's refusal. */
     case "signin-notassigned":
     case "signin-notallowed": /* plant:unmanaged-contact */
@@ -374,7 +374,7 @@ function signinSay(reason, v, p){
     case "seat-renew":
       return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.")];
     case "replaced":
-      return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
+      return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda Desk here.")];
     case "removed": /* plant:removed-say */
       return signinRemovedWords();
     case "trial-full": /* plant:trial-full-say */
@@ -391,7 +391,7 @@ function signinSay(reason, v, p){
       return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.")
         : t("Signed in. A seat needs a team leader's invitation by email. Another account can be used instead.")];
     case "offline":
-      return [t("The sign-in service cannot be reached just now."), named(t("Etiuda keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
+      return [t("The sign-in service cannot be reached just now."), named(t("Etiuda Desk keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
     case "lapsed":
       return [t("This desk's seat is due for renewal."), t("It renews by itself the next time the sign-in service answers. Everything on this desk works as before.")];
     case "ask":
@@ -401,9 +401,9 @@ function signinSay(reason, v, p){
     case "door":
       return [t("This team is no longer offered here, or this computer is already in a team, so nothing was sent."), ""];
     case "keyring-team":
-      return [t("A team key needs a keyring to be kept, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available.")];
+      return [t("A team key needs a keyring to be kept, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.")];
     case "signin-keyring":
-      return [t("Signing in needs a keyring, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, lets this computer sign in.")];
+      return [t("Signing in needs a keyring, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, lets this computer sign in.")];
     case "signin-switch-out":
       return [t("The sign-in service could not be reached."), t("Signed out. Sign in once the service is available.")]; /* plant:switch-out-words */
     case "signin-switch-unmade":
@@ -519,7 +519,7 @@ function deskDoorLines(ds){
   const ends=dayAt(ds.ends), ended=dayAt(ds.ended), until=dayAt(ds.until);
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
-  if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda starts with a sign-in."),
+  if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda Desk starts with a sign-in."),
     t("Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.")];
   if(ds.state==="waiting" && ds.trialFull) return signinTrialFullWords(); /* plant:door-lines-trial-full */
   if(ds.state==="waiting" && ds.askedMany) return [t("The requests to join are waiting."), /* plant:door-asked-head */
@@ -532,7 +532,7 @@ function deskDoorLines(ds){
   if(ds.state==="trial-over") return [t("This account's trial has ended."),
     fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
-    fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
+    fill(t("Etiuda Desk works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
   /* Signed out everywhere: the designer's line, in place of the lead's. */
   if(ds.state==="freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")]; /* plant:door-lines-out */
   /* Removed from the licence: the renewal has stopped; a sign-in stays offered, refused with these words until the account is added again. */
@@ -540,13 +540,13 @@ function deskDoorLines(ds){
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("Ask the team leader for a new invitation to this email address, then sign in again.")];
   if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),
-    t("This account signed in on another computer. Sign in again to use Etiuda here.")];
-  if(ds.state==="stopped") return [t("Etiuda has stopped on this computer."),
-    fill(t("Etiuda stopped on {DATE}: {WHY}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account."),
+    t("This account signed in on another computer. Sign in again to use Etiuda Desk here.")];
+  if(ds.state==="stopped") return [t("Etiuda Desk has stopped on this computer."),
+    fill(t("Etiuda Desk stopped on {DATE}: {WHY}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account."),
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
   /* The family seats carry no heading: the Seat row's label and the panel's foot say it in the short form (deskSeatShort). */
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
-    return ["", t("This account's one trial covers both Etiuda and Etiuda Studio.")];
+    return ["", t("This account's one trial covers both Etiuda Desk and Etiuda Studio.")];
   }
   if(ds.state==="working" && ds.seatOn==="own") return ["", t("Own licence")];
   if(ds.state==="working" && ds.seatOn==="team"){
@@ -570,8 +570,8 @@ function doorBandState(v){
   if(ds.state!=="ended") return {shown:false, dot:false, text:"", tip:""}; /* plant:door-band-ended */
   const ended=doorDay(ds.ended, ds.now), until=doorDay(ds.until, ds.now);
   return {shown:true, dot:true,
-    text:named(named(t("Seat ended {ENDED} · Etiuda stops {DATE}"),"{ENDED}",ended),"{DATE}",until),
-    tip:named(t("This account's seat has ended; Etiuda stops on {DATE}."),"{DATE}",until)};
+    text:named(named(t("Seat ended {ENDED} · Etiuda Desk stops {DATE}"),"{ENDED}",ended),"{DATE}",until),
+    tip:named(t("This account's seat has ended; Etiuda Desk stops on {DATE}."),"{DATE}",until)};
 }
 /* CHECK NOW ANSWERS where it is pressed: its own label reads Checking while the shell asks and Checked for a moment after, so a press
    that finds nothing new still shows it was heard. The label alone changes; the act and the button stay. */
@@ -612,7 +612,7 @@ function doorScreen(leftBody, rightInner, foot){
 }
 /* A plain browser build has no desk: the door says so, with the way out held inert (there is no host to save through). */
 function doorBrowserHtml(){
-  return doorScreen('<h1 id="fsHeading">'+esc(t("Etiuda works in its desktop app."))+'</h1><p class="fs-lede">'+esc(t("In a browser, no catalog opens."))+'</p>',
+  return doorScreen('<h1 id="fsHeading">'+esc(t("Etiuda Desk works on the computer, as a desktop app."))+'</h1><p class="fs-lede">'+esc(t("In a browser, no catalog opens."))+'</p>',
     '<div class="door-out"><button type="button" class="btn" data-door-save disabled>'+esc(t("Save your own work as files…"))+'</button></div>', "");
 }
 function doorBare(heading, line){
@@ -662,7 +662,7 @@ function doorProvidersHtml(v){
   if(!v.offered || !v.offered.length) return "";
   return signinProvidersHtml(v.offered, false)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("A work, school or personal account."))+'</p>' : "")
-    +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda asks for one again when the seat renews, at most every thirty days."))+'</p>' : ""); /* plant:door-keeps-line */
+    +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days."))+'</p>' : ""); /* plant:door-keeps-line */
 }
 const DOOR_OFF_GLYPH='<svg class="door-off-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M9.42 5.2A15 15 0 0 1 22 8.8M14.07 9.86A10 10 0 0 1 19 12.5M8.5 16.1A5 5 0 0 1 10.64 14.86"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path class="tt-a" stroke-width="2.16" d="M3 3l18 18"/></svg>';
 function doorNoteHtml(text, glyph){
@@ -696,8 +696,8 @@ function doorFirstHtml(v, ds){
   let right="";
   if(v.busy){
     right='<h2 class="fs-rh">'+esc(t("Finish signing in in the browser"))+'</h2>'
-      +'<p class="sgn-cap">'+esc(t("Etiuda completes the sign-in once the account is chosen."))+'</p>'+signinPreviewHtml(v)
-      +'<ol class="fs-steps">'+[t("The browser opens the sign-in page."), t("The account is chosen there."), t("Etiuda completes the sign-in.")]
+      +'<p class="sgn-cap">'+esc(t("Etiuda Desk completes the sign-in once the account is chosen."))+'</p>'+signinPreviewHtml(v)
+      +'<ol class="fs-steps">'+[t("The browser opens the sign-in page."), t("The account is chosen there."), t("Etiuda Desk completes the sign-in.")]
         .map((s,i)=>'<li><span class="fs-step-n" aria-hidden="true">'+(i+1)+'</span><span>'+esc(s)+'</span></li>').join("")+'</ol>'
       +'<div class="sgn-acts door-acts">'+(v.link ? doorPress(t("Open the browser again"), false, "again") : "")+doorPress(t("Cancel"), false, "stop")+'</div>'
       +(v.link ? '<div class="fs-skip">'+signinLinkHtml(v.link)+'</div>' : "");
@@ -721,8 +721,8 @@ function doorLaterLine(v, ds){
   const day=at=>at ? doorDay(at, ds.now) : "";
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
     return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
-  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
-  if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation restores it."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
+  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda Desk."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
+  if(ds.state==="stopped") return named(named(t("Etiuda Desk stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation restores it."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
   const pair=deskDoorLines(ds);
   return [pair[0], pair[1]].filter(Boolean).join(" ");
 }
@@ -741,7 +741,7 @@ function doorLaterHtml(v, ds){
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one. */
-  const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
+  const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
@@ -756,9 +756,9 @@ function doorLaterHtml(v, ds){
    moment the door's own states do not draw (a renewal's refusal, an ask, a seat taken back) is the panel's content, its sentence the line. */
 function firstSigninHtml(v, opts){
   const o=opts && typeof opts==="object" ? opts : {};
-  if(o.doorKind==="no-signin") return doorBare(t("This build of Etiuda cannot sign in."),
+  if(o.doorKind==="no-signin") return doorBare(t("This build of Etiuda Desk cannot sign in."),
     t("It was made without a way to sign in, so no catalog opens here."));
-  if(o.doorKind==="browser") return doorBare(t("Etiuda works in its desktop app."), t("In a browser, no catalog opens."));
+  if(o.doorKind==="browser") return doorBare(t("Etiuda Desk works on the computer, as a desktop app."), t("In a browser, no catalog opens."));
   if(!v) return "";
   const ds=deskDoorState(v);
   if(ds.state==="replaced") return doorLaterHtml(v, ds); /* plant:door-later-replaced */
@@ -800,7 +800,7 @@ function signinDoor(v){
   if(d && v.signedIn && v.invited && v.invited.length && ["waiting","pressed","policy-waiting","stranded"].indexOf(d.moment)<0){ d.invited=v.invited; d.joinSaid=signinJoinRefused; }
   else if(d && v.signedIn && signinJoinRefused) d.joinSaid=true;
   if(d && v.signedIn && signinDoorRefused){ d.say=signinSay(signinDoorRefused==="keyring" ? "keyring-team" : "door", v); d.calm=false; d.sayKeyring=signinDoorRefused==="keyring"; } /* plant:door-keyring-said */
-  if(d && v.signedIn && v.noKeyring) d.unkept=[t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, keeps it.")]; /* plant:panel-unkept */
+  if(d && v.signedIn && v.noKeyring) d.unkept=[t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")]; /* plant:panel-unkept */
   if(d && v.preview && v.said!=="signin-preview") d.preview=t("Preview only.")+" "+t("Sign-in is not set up yet, so nothing here is sent.");
   return d;
 }
@@ -811,7 +811,7 @@ function signinDoorOf(v){
   if(signinWaiting(v)) return {moment:"policy-waiting", say:signinWaitingWords()}; /* plant:door-waiting */
   if(signinStranded(v)) return {moment:"stranded", say:signinStrandedWords(v)};
   if(v.busy) return {moment:"waiting", heading:t("Finish signing in in the browser"),
-    line:named(t("The {PROVIDER} sign-in page is open in the browser. Etiuda completes the sign-in once the account is chosen there."),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
+    line:named(t("The {PROVIDER} sign-in page is open in the browser. Etiuda Desk completes the sign-in once the account is chosen there."),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
     wait:named(t("Waiting for {PROVIDER}…"),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
     acts:(v.link ? [{act:"again", label:t("Open the browser again")}] : []).concat([{act:"stop", label:t("Cancel")}]), link:v.link}; /* plant:waiting-again */
   if(!v.signedIn){
@@ -852,7 +852,7 @@ function signinDoorOf(v){
        the pseudonyms the route names them by, so the press would do nothing (22 November 2026). */
     const acts=[{act:"check", label:t("Check now"), solid:true}].concat(buyOffered() ? [{act:"buy", label:t("Buy")}] : [], [acct]); /* plant:panel-buy-order */
     return {moment:"ended", ident, heading:endedPair[0], line:endedPair[1], acts:acts,
-      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."), /* plant:panel-nobuy-line */
+      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."), /* plant:panel-nobuy-line */
     };
   }
   /* A Join waiting for the lead's confirm, said until the seat comes, whatever the trial does meanwhile. */
@@ -877,7 +877,7 @@ function signinDoorOf(v){
     doors:v.doors, acts:[acct]};
   /* Any seated person without a team works without a team. deskOnly is no longer read for behaviour. */
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:t("Working without a team"),
-    line:t("This computer holds a seat. Etiuda works with its own catalog."), /* plant:panel-desk-only */
+    line:t("This computer holds a seat. Etiuda Desk works with its own catalog."), /* plant:panel-desk-only */
     acts:[{act:"check", label:t("Check now")}, acct]};
   const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
@@ -1018,7 +1018,7 @@ function signinPanelHtml(d){
      cannot do and the fix follows once, after the last of them; a join refused, drawn last, carries it. */
   const joinKeyring=!!d.joinSaid && signinJoinRefused==="keyring";
   const fixOnce=[!!d.sayKeyring, !!d.unkept, joinKeyring].filter(Boolean).length>1; /* plant:fix-once */
-  const fixHtml='<p class="sgn-cap" data-keyring-fix>'+esc(t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available."))+'</p>';
+  const fixHtml='<p class="sgn-cap" data-keyring-fix>'+esc(t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available."))+'</p>';
   if(d.say) h+='<p class="sgn-say'+(d.calm?' calm':'')+'"><b>'+esc(d.say[0])+'</b><span>'+esc(fixOnce && d.sayKeyring ? "" : d.say[1])+'</span></p>';
   if(d.unkept) h+='<p class="sgn-cap" data-signin-unkept>'+esc(fixOnce ? d.unkept[0] : d.unkept.join(" "))+'</p>'+(fixOnce && !joinKeyring ? fixHtml : "");
   if(d.invited && d.invited.length) h+=signinInvitedHtml(d.invited, d.joinSaid); /* plant:panel-invited */
@@ -1281,7 +1281,7 @@ function syncWhyWords(why, provider){
   if(why==="full") return t("the account's storage is full");
   if(why==="consent") return t("your organisation has not allowed it; its IT department decides");
   if(why==="") return t("this computer cannot keep it locked for this Windows account");
-  return t("the account's provider turned down Etiuda's request; it tries again each time Etiuda opens, and about once a day while it stays open");
+  return t("the account's provider turned down Etiuda's request; it tries again each time Etiuda Desk opens, and about once a day while it stays open");
 }
 /* Why the ended mark of Off everywhere was not written to the person's folder (the copywriter's section 16). */
 function syncMarkWords(why, provider){
@@ -1291,10 +1291,10 @@ function syncMarkWords(why, provider){
 }
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
 function syncUnavailable(why, provider, alone){
-  if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, makes it available."); /* plant:sync-keyring */
+  if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available."); /* plant:sync-keyring */
   /* Etiuda's own side, not the account's: said without "on this account". */
-  if(why==="app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.")
-    : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open."),"{REASON}",syncWhyWords(why, provider));
+  if(why==="app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda Desk tries again each time it opens, and about once a day while it stays open.")
+    : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda Desk tries again each time it opens, and about once a day while it stays open."),"{REASON}",syncWhyWords(why, provider));
   return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.")
     : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",syncWhyWords(why, provider));
 }
@@ -1346,8 +1346,8 @@ function syncLine(s, provider){
   if(s.line==="on" || s.line==="off" || s.line==="first" || s.line==="checking" || s.line==="resuming") return "";
   if(s.line==="org-off") return t("Your organisation has not turned this on.");
   if(s.line==="ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
-  if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
-  if(s.line==="ungiven") return named(t("Turning sync on asks for permission to store Etiuda's files in the {PROVIDER} account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
+  if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda Desk tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
+  if(s.line==="ungiven") return named(t("Turning sync on asks for permission to keep the key to your synced copy in the {PROVIDER} account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="ungiven-held") return named(t("Your organisation has turned this on, and {PROVIDER} has not yet let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="unavailable") return syncUnavailable(s.why, provider);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
@@ -1360,7 +1360,7 @@ function syncLine(s, provider){
   if(s.line==="conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
   if(s.line==="noseat") return t("Sync paused until this account holds a seat.");
-  if(s.line==="ask") return t("Account sync did not complete. Etiuda retries on next start and daily.");
+  if(s.line==="ask") return t("Account sync did not complete. Etiuda Desk retries on next start and daily.");
   if(s.line==="removed") return syncRemovedWords(s.why);
   return "";
 }

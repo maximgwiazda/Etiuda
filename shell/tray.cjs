@@ -146,7 +146,7 @@ function autostartParts(opts) {
   const args = Array.isArray(o.args) ? o.args : ["--hidden"];
   const fileName = AUTOSTART_FILES[o.file || "desktop"];
   if (!fileName) throw new Error("autostart: unknown program " + o.file);
-  return { dir: path.join(base, "autostart"), fileName, exe, args, name: o.name || "Etiuda", fsys: o.fs || fs };
+  return { dir: path.join(base, "autostart"), fileName, exe, args, name: o.name || "Etiuda Desk", fsys: o.fs || fs };
 }
 /* One Exec argument as the desktop-entry rules read it: quoted when it holds anything but plain characters, with the four
    characters that stay special inside quotes escaped, and a percent doubled so no field code is read in a path. */

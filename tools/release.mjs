@@ -283,7 +283,7 @@ gate('the module gates: npm run split-guard', () => npm('split-guard') ? true : 
 
 /* Three instruments, and the third is the only one that drives what a customer installs.
    csp.js and desk.js start Electron on a throwaway folder of loose files, which is not the
-   delivery: shell-smoke.js runs electron-builder --win --dir and drives win-unpacked/Etiuda.exe
+   delivery: shell-smoke.js runs electron-builder --win --dir and drives win-unpacked/Etiuda Desk.exe
    over the debugging port. Board 356 is why it is here. The packaged app could not load a
    catalog at all - 0 cards against a 258-card fixture, the offer back up - and every gate in
    this script was green over it, twice, because nothing in the sequence had ever started the
@@ -335,7 +335,7 @@ let SBOM = null;
 if (on('windows-package')) {
   gate('the installer, built from this tree into ' + DIST, () => {
     if (!run('npm', ['run', 'package'], { ETIUDA_DIST: DIST }))
-      return 'npm run package failed: electron-builder, no fresh installer, or the fuses read back from Etiuda.exe (its lines above)';
+      return 'npm run package failed: electron-builder, no fresh installer, or the fuses read back from Etiuda Desk.exe (its lines above)';
     const exe = readdirSync(DIST).filter(f => /-setup\.exe$/i.test(f));
     if (exe.length !== 1) return DIST + ' holds ' + exe.length + ' installers; expected 1';
     const testService = testServiceProblems({ resources: join(DIST, 'win-unpacked', 'resources') }); /* plant:release-ts-file */
@@ -394,7 +394,7 @@ if (on('windows-package')) {
      tests/sellable.mjs and tests/sign-all.mjs drive on planted files. */
   gate('the signature of the installer and of every program and library in win-unpacked, required of a customer build or a configured certificate', () =>
     signatureVerdict({ setup: join(DIST, readdirSync(DIST).filter(f => /-setup\.exe$/i.test(f))[0]),
-                       program: join(DIST, 'win-unpacked', 'Etiuda.exe'), app: join(DIST, 'win-unpacked'),
+                       program: join(DIST, 'win-unpacked', 'Etiuda Desk.exe'), app: join(DIST, 'win-unpacked'),
                        customer: SELL.customer, win: SELL.win, ours: ourPublisher(SELL.win, DIST) }));
 }
 

@@ -510,7 +510,7 @@ try {
   });
   const s8ok = s8res && s8res.aloneH2 === "General" && s8res.name
     && s8res.aloneHeads.indexOf("Appearance") < 0 && s8res.aloneHeads.indexOf("General") < 0
-    && s8res.allH2 === "Settings" && s8res.lede === "Every setting Etiuda has, on one page."
+    && s8res.allH2 === "Settings" && s8res.lede === "Every setting Etiuda Desk has, on one page."
     && s8res.heads.indexOf("General") >= 0 && s8res.heads.indexOf("Appearance") >= 0
     && s8res.chosen.length === 1 && s8res.chosen[0] === "All settings";
   check(s8ok, "s8 openSettings(\"general\") opens General alone, the agent's name is in Account and not General, and openSettings() opens the one page", s8res);

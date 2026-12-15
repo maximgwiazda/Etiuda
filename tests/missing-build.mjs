@@ -192,20 +192,20 @@ function shellCases() {
   const builds = doc.split('<code>npm run build</code>').length - 1;
   check('with nothing built the command is set as code twice', builds === 2, 'count=' + builds);
   check('with nothing built the English lead is there',
-    doc.includes("Etiuda's page has not been built in this folder yet."));
+    doc.includes("Etiuda Desk's page has not been built in this folder yet."));
   check('with nothing built the English line is there',
-    doc.includes('Run <code>npm run build</code> here, then open Etiuda again.'));
-  check('with nothing built the page is not the install-again refusal', !doc.includes('Installing Etiuda again'));
+    doc.includes('Run <code>npm run build</code> here, then open Etiuda Desk again.'));
+  check('with nothing built the page is not the install-again refusal', !doc.includes('Installing Etiuda Desk again'));
   check('with nothing built the Polish lead is there',
-    doc.includes('W tym folderze nie zbudowano jeszcze strony Etiudy.'));
+    doc.includes('W tym folderze nie zbudowano jeszcze strony Etiudy Desk.'));
   check('with nothing built the Polish line is there',
-    doc.includes('Należy uruchomić tu <code>npm run build</code>, a potem ponownie otworzyć Etiudę.'));
+    doc.includes('Należy uruchomić tu <code>npm run build</code>, a potem ponownie otworzyć Etiudę Desk.'));
   writePage(appDir);
   const pageOnly = loaded.api.startDocument();
   check('a page without its pin names the command as code', pageOnly.split('<code>npm run build</code>').length - 1 === 2);
   writePin(appDir, 'not json');
   const bad = loaded.api.startDocument();
-  check('a pin that cannot be read says to install again', bad.includes('Installing Etiuda again'));
+  check('a pin that cannot be read says to install again', bad.includes('Installing Etiuda Desk again'));
   check('a pin that cannot be read is not the build page', !bad.includes('has not been built'));
   writePin(appDir, JSON.stringify({
     kind: 'etiuda-script-hashes', schema: 1, hashes: [pinHash()],

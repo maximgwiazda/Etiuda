@@ -64,7 +64,7 @@ function setLoginItemSettings(electronApp, on, opts) {
 /* On Linux the login item is an XDG autostart file; a harness launch writes none. */
 function setStartOnLinux(on) {
   if (harnessLaunch()) return null; /* plant:harness-login-linux */
-  return setLinuxAutostartOf(!!on, { file: "desktop", name: "Etiuda" });
+  return setLinuxAutostartOf(!!on, { file: "desktop", name: "Etiuda Desk" });
 }
 function syncLoginItemPath() {
   if (harnessLaunch()) return null;
@@ -4287,11 +4287,11 @@ const POLICY_LEAD_RE = /^[0-9a-f]{64}$/;
 const POLICY_WORDS = {
   en: {
     lead: "The team leader's key in Group Policy is not 64 lowercase hexadecimal characters. This desk does not use it.",
-    unread: "The organisation's settings could not be read just now. Etiuda will try again.",
+    unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
   },
   pl: {
     lead: "Klucz lidera zespołu w zasadach grupy nie składa się z 64 małych znaków szesnastkowych. Stanowisko go nie używa.",
-    unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda spróbuje ponownie.",
+    unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
   },
 };
 /* The key as reg export heads its section, the hive written out and the rest as asked. */
@@ -9007,7 +9007,7 @@ ipcMain.handle("etiuda:pick-catalog-folder", async (e, title) => {
   if (!fromEngine(e)) return "";
   const win = BrowserWindow.fromWebContents(e.sender);
   const opts = {
-    title: String(title || "Etiuda").slice(0, 120),
+    title: String(title || "Etiuda Desk").slice(0, 120),
     defaultPath: catalogFolder(),
     properties: ["openDirectory", "createDirectory"],
   };
@@ -9027,7 +9027,7 @@ ipcMain.handle("etiuda:pick-catalog-file", async (e, title, label) => {
   if (!fromEngine(e)) return null;
   const win = BrowserWindow.fromWebContents(e.sender);
   const opts = {
-    title: String(title || "Etiuda").slice(0, 120),
+    title: String(title || "Etiuda Desk").slice(0, 120),
     defaultPath: catalogFolder(),
     filters: [{ name: String(label || "Etiuda catalog").slice(0, 60), extensions: ["ec", "json"] }],
     properties: ["openFile"],
@@ -9069,7 +9069,7 @@ ipcMain.handle("etiuda:choose-catalog-save", async (e, title, name, label) => {
   const ext = path.extname(base).slice(1) || "ec";
   const win = BrowserWindow.fromWebContents(e.sender);
   const opts = {
-    title: String(title || "Etiuda").slice(0, 120),
+    title: String(title || "Etiuda Desk").slice(0, 120),
     defaultPath: path.join(app.getPath("documents"), base),
     filters: [{ name: String(label || "Etiuda catalog").slice(0, 60), extensions: [ext] }],
   };
@@ -9771,30 +9771,30 @@ async function signinRequest(fetchFn, url, form, ms) {
 /* THE PAGE THE BROWSER LANDS ON after the sign-in, by the landing's kind: [headline, line, tab title], the copywriter's words. */
 const SIGNIN_LANDING_WORDS = Object.freeze({
   en: Object.freeze({
-    seat: ["Signed in", "This computer has its seat. Etiuda carries on by itself; this tab can be closed.", "Signed in"],
-    noseat: ["Signed in, no seat yet", "Etiuda shows why, and what comes next. This tab can be closed.", "No seat yet"],
-    back: ["The sign-in is back with Etiuda", "Etiuda finishes it and shows the result. This tab can be closed.", "Sign-in received"],
-    appfail: ["The sign-in could not be finished", "Etiuda shows why. This tab can be closed.", "Not finished"],
+    seat: ["Signed in", "This computer has its seat. Etiuda Desk carries on by itself; this tab can be closed.", "Signed in"],
+    noseat: ["Signed in, no seat yet", "Etiuda Desk shows why, and what comes next. This tab can be closed.", "No seat yet"],
+    back: ["The sign-in is back with Etiuda Desk", "Etiuda Desk finishes it and shows the result. This tab can be closed.", "Sign-in received"],
+    appfail: ["The sign-in could not be finished", "Etiuda Desk shows why. This tab can be closed.", "Not finished"],
     org: ["Not allowed by this organisation", "Its IT department can allow it; meanwhile another account can be tried. This tab can be closed.", "Not allowed"],
     cancelled: ["The sign-in was cancelled", "Nothing was changed. This tab can be closed; signing in can wait until it suits.", "Cancelled"],
     earlier: ["This tab is from an earlier sign-in", "It was not used, and nothing was changed. This tab can be closed.", "An earlier sign-in"],
     /* The page answering the folder's own request (signinFolderBack): allowed, declined or not back, the organisation's to decide. */
-    "folder-on": ["Sync is on", "Etiuda can now use its folder in this account. This tab can be closed.", "Sync on"],
+    "folder-on": ["Sync is on", "Etiuda Desk can now use its folder in this account. This tab can be closed.", "Sync on"],
     "folder-off": ["Sync stays off", "Nothing changed. It can be turned on in Account at any time. This tab can be closed.", "Sync off"],
-    "folder-org": ["Your organisation decides on sync", "Its IT department can allow Etiuda's folder. Etiuda works on this computer as before. This tab can be closed.", "Organisation's decision"],
-    foot: "Shown by Etiuda on this computer; this page itself sends nothing anywhere." }),
+    "folder-org": ["Your organisation decides on sync", "Its IT department can allow Etiuda's folder. Etiuda Desk works on this computer as before. This tab can be closed.", "Organisation's decision"],
+    foot: "Shown by Etiuda Desk on this computer; this page itself sends nothing anywhere." }),
   pl: Object.freeze({
-    seat: ["Zalogowano", "Ten komputer ma już miejsce w licencji. Etiuda sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
-    noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
-    back: ["Logowanie wróciło do Etiudy", "Etiuda je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
-    appfail: ["Nie udało się dokończyć logowania", "Etiuda pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
-    org: ["Organizacja nie dopuściła Etiudy", "Może to zmienić jej dział IT. Tymczasem w Etiudzie można użyć innego konta; tę kartę można zamknąć.", "Bez zgody organizacji"],
+    seat: ["Zalogowano", "Ten komputer ma już miejsce w licencji. Etiuda Desk sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
+    noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda Desk pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
+    back: ["Logowanie wróciło do Etiudy Desk", "Etiuda Desk je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
+    appfail: ["Nie udało się dokończyć logowania", "Etiuda Desk pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
+    org: ["Organizacja nie dopuściła Etiudy", "Może to zmienić jej dział IT. Tymczasem w Etiudzie Desk można użyć innego konta; tę kartę można zamknąć.", "Bez zgody organizacji"],
     cancelled: ["Logowanie anulowano", "Nic się nie zmieniło. Tę kartę można zamknąć; z logowaniem można poczekać do dogodnej chwili.", "Anulowano"],
     earlier: ["To karta wcześniejszego logowania", "Nie została użyta i nic się nie zmieniło. Tę kartę można zamknąć.", "Wcześniejsze logowanie"],
-    "folder-on": ["Synchronizacja włączona", "Etiuda może już korzystać ze swojego folderu na tym koncie. Tę kartę można zamknąć.", "Synchronizacja włączona"],
+    "folder-on": ["Synchronizacja włączona", "Etiuda Desk może już korzystać ze swojego folderu na tym koncie. Tę kartę można zamknąć.", "Synchronizacja włączona"],
     "folder-off": ["Synchronizacja pozostaje wyłączona", "Nic się nie zmieniło. Można ją włączyć w Koncie w dowolnej chwili. Tę kartę można zamknąć.", "Synchronizacja wyłączona"],
-    "folder-org": ["O synchronizacji decyduje organizacja", "Folder Etiudy może dopuścić jej dział IT. Na tym komputerze Etiuda działa jak dotąd. Tę kartę można zamknąć.", "Decyzja organizacji"],
-    foot: "Tę stronę wyświetla Etiuda na tym komputerze; sama strona niczego nie wysyła." }),
+    "folder-org": ["O synchronizacji decyduje organizacja", "Folder Etiudy może dopuścić jej dział IT. Na tym komputerze Etiuda Desk działa jak dotąd. Tę kartę można zamknąć.", "Decyzja organizacji"],
+    foot: "Tę stronę wyświetla Etiuda Desk na tym komputerze; sama strona niczego nie wysyła." }),
 });
 /* THE LANDING'S LOOK, its one place: the product designer's variant A (quiet), the page whole from one kind's words. The mark with
    depth is defined once and drawn twice; nothing is fetched or run, and the loopback's policy allows only this style element. */
@@ -9830,7 +9830,7 @@ function signinLandingLook(w, sign, foot, app, lang) {
 function signinLandingHtml(kind, lang) {
   const L = lang === "pl" ? "pl" : "en", words = SIGNIN_LANDING_WORDS[L];
   const k = Object.prototype.hasOwnProperty.call(words, kind) && Array.isArray(words[kind]) ? kind : "appfail";
-  return signinLandingLook(words[k], SIGNIN_LANDING_SIGN[k] || "bad", words.foot, "Etiuda", L);
+  return signinLandingLook(words[k], SIGNIN_LANDING_SIGN[k] || "bad", words.foot, "Etiuda Desk", L);
 }
 /* How the sign-in ended, as the landing says it: `got` signinRun's, `ans` the service's where it was asked. The desk is signed in
    with no seat where the service gave a code without a certificate, or said "full" (signinTake keeps both). */
@@ -14049,20 +14049,20 @@ function maximizedArea(r) {
    ui-lang.js: the desk's eUiLang where it names one, else the system's. */
 const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
-        addWord: "Add to dictionary", gone: "Etiuda stopped unexpectedly.", hung: "Etiuda is not responding.",
-        restart: "Restart", close: "Close Etiuda", wait: "Wait",
-        relayElsewhere: "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
+        addWord: "Add to dictionary", gone: "Etiuda Desk stopped unexpectedly.", hung: "Etiuda Desk is not responding.",
+        restart: "Restart", close: "Close Etiuda Desk", wait: "Wait",
+        relayElsewhere: "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         teamOfLead: "{LEAD}'s team", teamUnnamed: "Team",
-        trayOpen: "Open Etiuda",
+        trayOpen: "Open Etiuda Desk",
         trayReplies: "Quick replies",
         trayNotesOn: "Notifications: on",
         trayNotesOff: "Notifications: off",
         traySettings: "Settings",
-        trayQuit: "Quit Etiuda",
-        trayTip: "Etiuda",
-        trayKeepsRunning: "Etiuda keeps running in the tray",
-        trayKeepsBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda; Settings, under General, can make closing the window quit instead.",
-        trayBubbleBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda.",
+        trayQuit: "Quit Etiuda Desk",
+        trayTip: "Etiuda Desk",
+        trayKeepsRunning: "Etiuda Desk keeps running in the tray",
+        trayKeepsBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda Desk; Settings, under General, can make closing the window quit instead.",
+        trayBubbleBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda Desk.",
         trayBubbleOff: "Don't show again",
         trayBubbleOk: "OK",
         jumpRecent: "Recent catalogs",
@@ -14071,20 +14071,20 @@ const SHELL_WORDS = {
         jumpLibrary: "Library",
         jumpSettings: "Settings" },
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
-        addWord: "Dodaj do słownika", gone: "Etiuda niespodziewanie się zatrzymała.",
-        hung: "Etiuda nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę", wait: "Czekaj",
-        relayElsewhere: "{TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
+        addWord: "Dodaj do słownika", gone: "Etiuda Desk niespodziewanie się zatrzymała.",
+        hung: "Etiuda Desk nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę Desk", wait: "Czekaj",
+        relayElsewhere: "{TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
         teamOfLead: "Zespół osoby {LEAD}", teamUnnamed: "Zespół",
-        trayOpen: "Otwórz Etiudę",
+        trayOpen: "Otwórz Etiudę Desk",
         trayReplies: "Szybkie odpowiedzi",
         trayNotesOn: "Powiadomienia: wł.",
         trayNotesOff: "Powiadomienia: wył.",
         traySettings: "Ustawienia",
-        trayQuit: "Zakończ Etiudę",
-        trayTip: "Etiuda",
-        trayKeepsRunning: "Etiuda działa dalej w zasobniku",
-        trayKeepsBody: "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Program zamyka pozycja Zakończ Etiudę w menu ikony zasobnika; w Ustawieniach, w części Ogólne, można ustawić, by zamknięcie okna kończyło działanie.",
-        trayBubbleBody: "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę.",
+        trayQuit: "Zakończ Etiudę Desk",
+        trayTip: "Etiuda Desk",
+        trayKeepsRunning: "Etiuda Desk działa dalej w zasobniku",
+        trayKeepsBody: "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Program zamyka pozycja Zakończ Etiudę Desk w menu ikony zasobnika; w Ustawieniach, w części Ogólne, można ustawić, by zamknięcie okna kończyło działanie.",
+        trayBubbleBody: "Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę Desk.",
         trayBubbleOff: "Nie pokazuj więcej",
         trayBubbleOk: "OK",
         jumpRecent: "Ostatnie katalogi",
@@ -14136,7 +14136,7 @@ let theWindow = null;
    two marks the host answer reads after a reload, the reload's own and the loss's reason. */
 function pageWatchFor(win) {
   return {
-    BrowserWindow, dark: () => !!nativeTheme.shouldUseDarkColors, words: () => Object.assign({ title: "Etiuda" }, shellWords()),
+    BrowserWindow, dark: () => !!nativeTheme.shouldUseDarkColors, words: () => Object.assign({ title: "Etiuda Desk" }, shellWords()),
     aside: PLACED_ASIDE, hidden: OFFSCREEN, asideAt: offscreenAt, tmpdir: os.tmpdir, now: Date.now,
     log: line => console.error("etiuda: " + line),
     lost: d => { win.webContents.etiudaLost = { reason: String(d.reason), exitCode: d.exitCode, at: Date.now() }; },
@@ -14200,7 +14200,7 @@ function showPickNote(pasted) {
     pickNoteWin = new BrowserWindow({
       width: PICK_NOTE.width, height: PICK_NOTE.height, show: false, frame: false, resizable: false, focusable: false,
       transparent: true, alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false,
-      title: "Etiuda", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false,
+      title: "Etiuda Desk", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false,
         webSecurity: true, spellcheck: false },
     });
     pickNoteWin.setIgnoreMouseEvents(true);
@@ -14307,7 +14307,7 @@ function ensurePicker() {
   const backdrop = hostBackdrop();
   pickWin = new BrowserWindow(Object.assign({
     width: PICK_SIZE.width, height: PICK_SIZE.height, show: false, frame: false, resizable: false,
-    minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, title: "Etiuda",
+    minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, title: "Etiuda Desk",
     backgroundColor: "#00000000",
     webPreferences: { preload: path.join(__dirname, "preload.js"), additionalArguments: ["--etiuda-picker"],
       sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, webSecurity: true,
@@ -14892,24 +14892,24 @@ function refusalDoc(why) {
   const card = (lead, body) => '<p style="margin:0 0 14px"><b>' + lead + '</b> ' + body + '</p>';
   return '<!DOCTYPE html>\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor(["'none'"]) + '">\n'
-    + '<title>Etiuda</title>\n'
+    + '<title>Etiuda Desk</title>\n'
     + '<body style="margin:0;background:#1c1917;color:#fff;'
     + 'font:15px/1.6 system-ui,Segoe UI,sans-serif">\n'
     + '<div style="max-width:44em;margin:14vh auto;padding:0 28px">'
     + '<div style="background:#7f1d1d;border-radius:12px;padding:20px 22px;'
     + 'box-shadow:0 2px 14px rgba(0,0,0,.4)">'
-    + card("Etiuda could not start.",
+    + card("Etiuda Desk could not start.",
         "The list of scripts it is allowed to run belongs to the installation, and this copy "
-        + "cannot read it, so Etiuda stops rather than start without that check. Installing "
-        + "Etiuda again puts the file back, and your catalog and your settings are kept.")
-    + card("Etiuda nie mogła się uruchomić.",
+        + "cannot read it, so Etiuda Desk stops rather than start without that check. Installing "
+        + "Etiuda Desk again puts the file back, and your catalog and your settings are kept.")
+    + card("Etiuda Desk nie mogła się uruchomić.",
         "Lista skryptów, które wolno jej uruchomić, należy do instalacji i nie daje "
-        + "się tutaj odczytać, więc Etiuda zatrzymuje się, zamiast startować bez tego "
+        + "się tutaj odczytać, więc Etiuda Desk zatrzymuje się, zamiast startować bez tego "
         + "sprawdzenia. Ponowna instalacja przywraca ten plik, a katalog i ustawienia "
         + "pozostają nietknięte.")
     + '<p style="margin:0 0 16px"><a href="' + CLOSE_MARK + '" style="display:inline-block;'
     + 'padding:7px 16px;border-radius:8px;border:1px solid rgba(255,255,255,.45);'
-    + 'color:#fff;text-decoration:none;font-weight:600">Close Etiuda &middot; Zamknij Etiud&#281;</a></p>'
+    + 'color:#fff;text-decoration:none;font-weight:600">Close Etiuda Desk &middot; Zamknij Etiud&#281; Desk</a></p>'
     + '<div style="opacity:.75;font:12px/1.5 ui-monospace,Consolas,monospace;margin:0">'
     + plainText(PIN) + '<br>' + plainText(why) + '</div>'
     + '</div></div>\n';
@@ -14923,19 +14923,19 @@ function missingBuildDoc() {
   const card = (lead, body) => '<p style="margin:0 0 14px"><b>' + lead + '</b> ' + body + '</p>';
   return '<!DOCTYPE html>\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor(["'none'"]) + '">\n'
-    + '<title>Etiuda</title>\n'
+    + '<title>Etiuda Desk</title>\n'
     + '<body style="margin:0;background:#1c1917;color:#fff;'
     + 'font:15px/1.6 system-ui,Segoe UI,sans-serif">\n'
     + '<div style="max-width:44em;margin:14vh auto;padding:0 28px">'
     + '<div style="background:#7f1d1d;border-radius:12px;padding:20px 22px;'
     + 'box-shadow:0 2px 14px rgba(0,0,0,.4)">'
-    + card("Etiuda's page has not been built in this folder yet.",
-        "Run <code>npm run build</code> here, then open Etiuda again.")
-    + card("W tym folderze nie zbudowano jeszcze strony Etiudy.",
-        "Należy uruchomić tu <code>npm run build</code>, a potem ponownie otworzyć Etiudę.")
+    + card("Etiuda Desk's page has not been built in this folder yet.",
+        "Run <code>npm run build</code> here, then open Etiuda Desk again.")
+    + card("W tym folderze nie zbudowano jeszcze strony Etiudy Desk.",
+        "Należy uruchomić tu <code>npm run build</code>, a potem ponownie otworzyć Etiudę Desk.")
     + '<p style="margin:0 0 16px"><a href="' + CLOSE_MARK + '" style="display:inline-block;'
     + 'padding:7px 16px;border-radius:8px;border:1px solid rgba(255,255,255,.45);'
-    + 'color:#fff;text-decoration:none;font-weight:600">Close Etiuda &middot; Zamknij Etiud&#281;</a></p>'
+    + 'color:#fff;text-decoration:none;font-weight:600">Close Etiuda Desk &middot; Zamknij Etiud&#281; Desk</a></p>'
     + '<div style="opacity:.75;font:12px/1.5 ui-monospace,Consolas,monospace;margin:0">'
     + plainText(ENGINE) + '<br>' + plainText(PIN) + '</div>'
     + '</div></div>\n';
@@ -15103,7 +15103,7 @@ function bubbleDoc(w, side, tip) {
   const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return '<!DOCTYPE html>\n<html lang="en">\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor(["'none'"]) + '">\n'
-    + '<title>Etiuda</title>\n<style>\n'
+    + '<title>Etiuda Desk</title>\n<style>\n'
     + ':root{color-scheme:light;--bub:#2563eb;--bub-ink:#fff;--bub-dim:rgba(255,255,255,.92);--bub-shadow:rgba(37,99,235,.32);--radius-sm:8px;'
     + '--sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}\n'
     + 'html,body{margin:0;height:100%;overflow:hidden;background:transparent}\n'
@@ -15171,7 +15171,7 @@ function showTrayBubble(win) {
   const bw = new BrowserWindow({
     width: sizePx(BUBBLE_W) + 2 * pad, height: sizePx(160) + 2 * pad, show: false, frame: false, resizable: false, focusable: false,
     transparent: true, alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false,
-    title: "Etiuda", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, webSecurity: true, spellcheck: false },
+    title: "Etiuda Desk", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, webSecurity: true, spellcheck: false },
   });
   bubbleWin = bw;
   bw.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -15478,9 +15478,9 @@ const START_SWITCHES = Object.freeze(["ETIUDA_SIGNIN_LAB", "ETIUDA_SIGNIN_PREVIE
   "ETIUDA_EMBED_MODEL", "ETIUDA_EMBED_RUNTIME"]);
 function handedOverLine(env) {
   const set = START_SWITCHES.filter(k => typeof env[k] === "string" && env[k] !== "");
-  return "etiuda: another Etiuda is running with this user-data folder, so this start was handed to it and ends here"
+  return "etiuda: another Etiuda Desk is running with this user-data folder, so this start was handed to it and ends here"
     + (set.length ? "; this start's " + set.join(", ") + " did not take effect" : "")
-    + ". To start afresh, quit the running Etiuda from its tray icon first, then start again.";
+    + ". To start afresh, quit the running Etiuda Desk from its tray icon first, then start again.";
 }
 /* The lock is taken first. Only the process that holds it finishes a pending reset, and it
    does that before anything else in this folder is read. The lock's own files stay. */

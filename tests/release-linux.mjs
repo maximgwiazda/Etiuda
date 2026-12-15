@@ -99,8 +99,8 @@ try {
     "2g without fixtures the harness gate stops on Windows as before, and on Linux goes on and says what it did not run");
 
   /* ---- 3. the test build's names ---- */
-  const base = { productName: "Etiuda", appId: "app.etiuda.desktop", directories: { output: "x" }, win: { target: "nsis" },
-    nsis: { artifactName: "n" }, deb: { artifactName: "etiuda_${version}_amd64.${ext}" }, appImage: { artifactName: "etiuda-${version}-x86_64.${ext}" },
+  const base = { productName: "Etiuda Desk", appId: "app.etiuda.desktop", directories: { output: "x" }, win: { target: "nsis" },
+    nsis: { artifactName: "n" }, deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}" }, appImage: { artifactName: "etiuda-desk-${version}-x86_64.${ext}" },
     linux: { executableName: "etiuda" } };
   const frozen = J(base);
   check(LT.linuxTestConfig(base, {}) === base && LT.linuxTestConfig(base, { [LT.LINUX_TEST_VAR]: "" }) === base, "3a unset or empty returns the same object, as the Windows build gets it");
@@ -118,7 +118,7 @@ try {
     return r.status === 0 ? JSON.parse(r.stdout) : null;
   };
   const plain = cfgOf({ [LT.LINUX_TEST_VAR]: "" }), marked = cfgOf({ [LT.LINUX_TEST_VAR]: "1" });
-  check(plain && plain.deb.artifactName === "etiuda_${version}_amd64.${ext}" && plain.appImage.artifactName === "etiuda-${version}-x86_64.${ext}",
+  check(plain && plain.deb.artifactName === "etiuda-desk_${version}_amd64.${ext}" && plain.appImage.artifactName === "etiuda-desk-${version}-x86_64.${ext}",
     "3f electron-builder.js unset names the packages as it always did");
   check(marked && /Test-Linux/.test(marked.deb.artifactName) && /Test-Linux/.test(marked.appImage.artifactName)
     && plain && J({ ...marked, deb: 0, appImage: 0 }) === J({ ...plain, deb: 0, appImage: 0 }),

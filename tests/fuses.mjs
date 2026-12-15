@@ -4,7 +4,7 @@
  *   node tests/fuses.mjs               exit code is the number of failed checks, capped at 63
  *
  * tests/test.js [2f/5] holds what electron-builder.js asks for, and cannot see the program: a
- * build that lost a fuse on the way to Etiuda.exe stayed green there. Nothing here packages
+ * build that lost a fuse on the way to Etiuda Desk.exe stayed green there. Nothing here packages
  * anything. What each leg holds:
  *   1  the reader asks for the same seven fuses [2f/5] holds, and with plant:fuse-cookie lifted from a copy of
  *      electron-builder.js the cookie fuse goes unasked, so a program built without it passes
@@ -132,7 +132,7 @@ try {
   const dist = async (name, file) => {
     const d = path.join(TMP, name);
     fs.mkdirSync(path.join(d, 'win-unpacked'), { recursive: true });
-    if (file) fs.copyFileSync(file, path.join(d, 'win-unpacked', 'Etiuda.exe'));
+    if (file) fs.copyFileSync(file, path.join(d, 'win-unpacked', 'Etiuda Desk.exe'));
     return d;
   };
   const flipped = await program('flipped.exe', [WANT, { runAsNode: true }]);
@@ -177,7 +177,7 @@ try {
     fs.writeFileSync(path.join(LAB, 'stub.cjs'), [
       'const fs = require("fs"), p = require("path"), d = p.resolve(process.env.ETIUDA_DIST);',
       'fs.mkdirSync(p.join(d, "win-unpacked"), { recursive: true });',
-      'if (process.env.FUSES_LAB_PROGRAM) fs.copyFileSync(process.env.FUSES_LAB_PROGRAM, p.join(d, "win-unpacked", "Etiuda.exe"));',
+      'if (process.env.FUSES_LAB_PROGRAM) fs.copyFileSync(process.env.FUSES_LAB_PROGRAM, p.join(d, "win-unpacked", "Etiuda Desk.exe"));',
       'fs.mkdirSync(p.join(d, "win-unpacked", "resources"), { recursive: true });',
       'if (!process.env.FUSES_LAB_NO_CARET) fs.writeFileSync(p.join(d, "win-unpacked", "resources", "caret.exe"), "a stub helper");',
       'if (process.env.FUSES_LAB_ASAR) fs.copyFileSync(process.env.FUSES_LAB_ASAR, p.join(d, "win-unpacked", "resources", "app.asar"));',
@@ -204,7 +204,7 @@ try {
       return { status: r.status, out: (r.stdout || '') + (r.stderr || '') };
     };
     const a = pack('good', good), b = pack('flipped', flipped), c = pack('missing', null), e = pack('no-caret', good, true);
-    check(a.status === 0 && /7 fuse\(s\) read back from .*Etiuda\.exe as asked/.test(a.out),
+    check(a.status === 0 && /7 fuse\(s\) read back from .*Etiuda Desk\.exe as asked/.test(a.out),
       '5a the step passes a program carrying the seven as asked, and says so, exit ' + a.status);
     check(b.status === 1 && /runAsNode is on where electron-builder\.js asks for it off/.test(b.out),
       '5b the step refuses a program with node turned back on, naming the fuse, exit ' + b.status);

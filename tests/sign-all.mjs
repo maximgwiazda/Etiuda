@@ -3,7 +3,7 @@
  *   node tests/sign-all.mjs            exit code is the number of failed checks, capped at 63
  *
  * A publisher rule (AppLocker, Application Control) allows or refuses each program and library
- * by its own signature, so one unsigned DLL beside a signed Etiuda.exe is a desk that does not
+ * by its own signature, so one unsigned DLL beside a signed Etiuda Desk.exe is a desk that does not
  * start. Nothing here packages, signs or asks Windows anything. What each leg holds:
  *   1  electron-builder's own code, given the real electron-builder.js and a certificate, hands its signer
  *      every PE file of an app laid out as Electron's dist and the config's extra resources lay it out
@@ -107,7 +107,7 @@ async function sealed(run) {
 }
 
 /* AN APP LAID OUT AS THE BUILD LAYS IT OUT, into `app`: Electron's dist at the top (each file of it under its own name,
-   electron.exe as Etiuda.exe, a PE stub where the real file is one), then the config's extra resources copied by
+   electron.exe as Etiuda Desk.exe, a PE stub where the real file is one), then the config's extra resources copied by
    electron-builder's own copier into resources/, from an output folder holding a planted caret helper and model.
    The packager's signIf records; the config's afterExtract (or `door`) narrows it first, as a build does, and the door
    asks Windows through signIo, which here answers MICROSOFT's names Valid under Microsoft and every other file NotSigned.
@@ -127,7 +127,7 @@ async function build(name, text, { cert = true, door = null } = {}) {
     const fd = fs.openSync(at, 'r'), head = Buffer.alloc(2);
     try { fs.readSync(fd, head, 0, 2, 0); } finally { fs.closeSync(fd); }
     const real = head.toString('latin1') === 'MZ';
-    put(path.join(app, f === 'electron.exe' ? 'Etiuda.exe' : f), real ? PE() : 'not code');
+    put(path.join(app, f === 'electron.exe' ? 'Etiuda Desk.exe' : f), real ? PE() : 'not code');
   }
   put(path.join(app, 'resources', 'app.asar'), 'an archive, not code');
   put(path.join(out, '.caret', 'caret.exe'), PE());
@@ -160,7 +160,7 @@ async function build(name, text, { cert = true, door = null } = {}) {
 try {
   /* ---- 1. the build signs every PE file ----------------------------------------------------------------------- */
   let real = null;
-  /* The build lays the app out from Electron's own dist, which off Windows holds no Etiuda.exe and no DLL to sign; the gate's half
+  /* The build lays the app out from Electron's own dist, which off Windows holds no Etiuda Desk.exe and no DLL to sign; the gate's half
      below then reads a smaller app of the same shape, so it runs everywhere (a Linux sweep). */
   const aside1 = require('./off-windows.cjs').offWindows('1a-1e', 'electron-builder lays out a Windows app only from Windows\'s Electron dist, which this platform does not have');
   if (aside1) skip(aside1, 5);
@@ -175,7 +175,7 @@ try {
     const top = real.pe.filter(f => /^[^/]+\.dll$/i.test(f));
     const native = RUNTIME.native.win32.map(f => 'resources/embed/runtime/node_modules/' + f.name);
     check(!unsigned.length && !msHanded.length && real.signed.every(f => real.pe.includes(f)) && top.some(f => !isMs(f)) && top.some(isMs)
-      && real.pe.includes('resources/caret.exe') && native.every(f => real.pe.includes(f)) && real.pe.includes('Etiuda.exe')
+      && real.pe.includes('resources/caret.exe') && native.every(f => real.pe.includes(f)) && real.pe.includes('Etiuda Desk.exe')
       && real.reads === real.pe.length && ESCAPES.length === 0,
       '1a electron-builder, given the real electron-builder.js and a certificate, hands its signer ' + real.signed.length + ' of the ' + real.pe.length
       + ' PE files the gate\'s walk finds, each read once at the door (' + real.reads + '), ' + real.pe.filter(isMs).length
@@ -214,12 +214,12 @@ try {
   /* The app above where it was built, else a smaller one of the same shape; then an installer beside it. */
   const app = real ? real.app : path.join(TMP, 'small', 'win-unpacked');
   if (!real) {
-    for (const f of ['Etiuda.exe', 'ffmpeg.dll', 'resources/caret.exe', 'resources/embed/runtime/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node'])
+    for (const f of ['Etiuda Desk.exe', 'ffmpeg.dll', 'resources/caret.exe', 'resources/embed/runtime/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node'])
       put(path.join(app, f), PE());
     put(path.join(app, 'resources', 'app.asar'), 'an archive, not code');
   }
   const setup = put(path.join(path.dirname(app), 'etiuda-9.9.9-setup.exe'), PE());
-  const program = path.join(app, 'Etiuda.exe');
+  const program = path.join(app, 'Etiuda Desk.exe');
   put(path.join(app, 'resources', 'helper.bin'), PE());
   put(path.join(app, 'resources', 'notes.txt'), 'MZ is how this note begins, and it is not code');
   const CERT = { signtoolOptions: { certificateFile: 'C:/nowhere/etiuda.pfx' } };
@@ -240,7 +240,7 @@ try {
   check(!!nested && typeof deep.v === 'string' && deep.v === nested + ' is signed with no timestamp, so its signature dies with the certificate',
     '2b a nested library, signed with no timestamp, is named by its path inside the app: ' + deep.v);
   const green = run(SELL, {});
-  const wantAsked = ['etiuda-9.9.9-setup.exe'].concat(walk.filter(f => f !== 'Etiuda.exe'), ['Etiuda.exe']).sort();
+  const wantAsked = ['etiuda-9.9.9-setup.exe'].concat(walk.filter(f => f !== 'Etiuda Desk.exe'), ['Etiuda Desk.exe']).sort();
   check(green.v === true && J(green.asked.slice().sort()) === J(wantAsked) && walk.includes('resources/helper.bin') && !walk.includes('resources/notes.txt')
     && !walk.includes('resources/app.asar'),
     '2c with every file Valid and timestamped it passes, having asked of the installer and the app\'s ' + walk.length + ' PE files and nothing'
@@ -267,7 +267,7 @@ try {
   /* 2k, OURS IS THE ONE THE CONFIGURATION NAMES, where it names one: Artifact Signing's publisherName, a store certificate's
      subject or thumbprint, the eSigner account's certificate from the hook's own record; a .pfx names none. */
   const DIST2 = path.join(TMP, 'named-dist');
-  put(path.join(DIST2, '.esigner', 'signings.jsonl'), JSON.stringify({ file: 'Etiuda.exe', ms: 1, status: 'Valid', thumbprint: 'ab'.repeat(20) }) + '\n');
+  put(path.join(DIST2, '.esigner', 'signings.jsonl'), JSON.stringify({ file: 'Etiuda Desk.exe', ms: 1, status: 'Valid', thumbprint: 'ab'.repeat(20) }) + '\n');
   const names = [ourPublisher({ azureSignOptions: { publisherName: 'Example Publisher' } }), ourPublisher({ signtoolOptions: { certificateSubjectName: 'Example Publisher' } }),
     ourPublisher({ signtoolOptions: { certificateSha1: 'ab'.repeat(20) } }), ourPublisher({ signtoolOptions: { sign: () => {} } }, DIST2),
     ourPublisher({ signtoolOptions: { certificateFile: 'C:/nowhere/etiuda.pfx' } }, path.join(TMP, 'no-dist'))];
@@ -329,7 +329,7 @@ try {
 
   /* ---- 3. the release asks the gate of the unpacked app --------------------------------------------------------- */
   const relText = fs.readFileSync(path.join(ROOT, 'tools', 'release.mjs'), 'utf8');
-  check(/signatureVerdict\(\{ setup: join\(DIST, [^\n]+\r?\n\s+program: join\(DIST, 'win-unpacked', 'Etiuda\.exe'\), app: join\(DIST, 'win-unpacked'\),\r?\n\s+customer: SELL\.customer, win: SELL\.win, ours: ourPublisher\(SELL\.win, DIST\) \}/.test(relText),
+  check(/signatureVerdict\(\{ setup: join\(DIST, [^\n]+\r?\n\s+program: join\(DIST, 'win-unpacked', 'Etiuda Desk\.exe'\), app: join\(DIST, 'win-unpacked'\),\r?\n\s+customer: SELL\.customer, win: SELL\.win, ours: ourPublisher\(SELL\.win, DIST\) \}/.test(relText),
     '3a tools/release.mjs gives the signature gate the unpacked app, win-unpacked, beside the installer and the program, and the publisher the configuration names');
 } catch (e) {
   failed++;

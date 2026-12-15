@@ -29,7 +29,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = resolve(ROOT, process.env.ETIUDA_DIST || 'dist');
 /* The test build differs in its program's name and its config, never in what is checked here. */
 const TEST_ID = process.argv.includes('--test-identity');
-const PROGRAM = (TEST_ID ? createRequire(import.meta.url)('./test-identity.cjs').TEST.desk.productName : 'Etiuda') + '.exe';
+const PROGRAM = (TEST_ID ? createRequire(import.meta.url)('./test-identity.cjs').TEST.desk.productName : 'Etiuda Desk') + '.exe';
 const CONFIG = TEST_ID ? ' --config tools\\electron-builder-test.cjs' : '';
 
 /* Pack the turning frames into solid 7z and generate turning.nsh at build time */
