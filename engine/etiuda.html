@@ -2407,12 +2407,16 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
 :root[data-theme=dark] .e-launch-veil>canvas.e-opening,:root[data-theme=dark] .e-launch-veil>canvas.e-fifth{color:#cfe3ff;--fifth-halo:#409afc}
 .e-launch-veil.e-going{opacity:0;pointer-events:none}
 @keyframes e-launch-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-body.e-launch .row-main,body.e-launch #intentComboWrap,body.e-launch #intentRail,body.e-launch #main{visibility:hidden!important;pointer-events:none!important}
+body.e-launch .row-main,body.e-launch .row>.cat-now,body.e-launch .row>.win-ctl,body.e-launch #intentComboWrap,body.e-launch #intentRail,body.e-launch #main{visibility:hidden!important;pointer-events:none!important}
+/* THE LANDING HANDS OVER IN ONE FRAME: from it the veil leaves the band's strip, where the corner mark itself stands and
+   turns, and the mark never rides the window's arrival; what else stands on the strip arrives with the rest. */
+body.e-launch-landed .e-launch-veil{clip-path:inset(var(--e-launch-strip,0px) 0 0 0)}
+body.e-launch-landed .brand-tile{visibility:visible}
 body.e-launch #pageScroll,body.e-launch #pillsSlot{opacity:.001;pointer-events:none} /* plant:launch-work-painted */
-body.e-launch-out .row-main,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
+body.e-launch-out .brand-long,body.e-launch-out .row-main>.tabs-wrap,body.e-launch-out .row>.cat-now,body.e-launch-out .row>.win-ctl,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
 body.e-launch-out #pageScroll,body.e-launch-out #pillsSlot{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
 :root.e-still .e-launch-veil{transition:none}
-:root.e-still body.e-launch-out .row-main,:root.e-still body.e-launch-out #intentComboWrap,:root.e-still body.e-launch-out #intentRail,:root.e-still body.e-launch-out #main,:root.e-still body.e-launch-out #pageScroll,:root.e-still body.e-launch-out #pillsSlot{animation:none}
+:root.e-still body.e-launch-out .brand-long,:root.e-still body.e-launch-out .row-main>.tabs-wrap,:root.e-still body.e-launch-out .row>.cat-now,:root.e-still body.e-launch-out .row>.win-ctl,:root.e-still body.e-launch-out #intentComboWrap,:root.e-still body.e-launch-out #intentRail,:root.e-still body.e-launch-out #main,:root.e-still body.e-launch-out #pageScroll,:root.e-still body.e-launch-out #pillsSlot{animation:none}
 /* THE ONE PLACE A BUTTON STANDS ON THE DOT FIELD. .btn's ground is 4% of the ink over whatever
    is behind it, which everywhere else is a panel; here it is the field, and the dots read
    THROUGH the control. The same colour mixed against the canvas instead of against transparency
@@ -29442,7 +29446,7 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  var fifthClock = { phi: FIFTH_PHI0, last: null };
+  var fifthClock = { phi: FIFTH_PHI0, last: null, set: false };
   function fifthStep(phi, dt) {
     return phi + FIFTH_W0 * Math.max(0, Math.min(FIFTH_MAX_DT, dt));
   }
@@ -29457,6 +29461,7 @@ What is typed here stays in this browser.`;
   function setFifthPhase(phi) {
     fifthClock.phi = phi;
     fifthClock.last = null;
+    fifthClock.set = true;
   }
   function fifthRest() {
     fifthClock.phi = FIFTH_PHI0;
@@ -29577,8 +29582,9 @@ What is typed here stays in this browser.`;
     const frame = (ms) => {
       raf = requestAnimationFrame(frame);
       fifthTick(ms);
-      if (ms - painted < FIFTH_PAINT_MS) return;
+      if (ms - painted < FIFTH_PAINT_MS && !fifthClock.set) return;
       painted = ms;
+      fifthClock.set = false;
       if (quiet()) {
         sync();
         return;
@@ -29759,14 +29765,13 @@ What is typed here stays in this browser.`;
       const f = eio(tau);
       const geom = lerpAt(big, c0, f);
       const arc = Math.sin(Math.PI * f) * 40;
-      const depth = 1 - ease(f * 3);
       const phi2 = cornerPhase(t2);
       return {
         cx: geom.cx - arc * 0.3,
         cy: geom.cy - arc,
         k: geom.k,
         phi: phi2,
-        depth,
+        depth: 1,
         ground: 1,
         colour: OPENING_INK,
         alpha: 1,
@@ -30060,6 +30065,16 @@ What is typed here stays in this browser.`;
     function syncCorner(phi) {
       setFifthPhase(phi);
     }
+    let landed = false;
+    function landOnCorner() {
+      if (landed || !veil) return;
+      landed = true;
+      const tile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
+      const row2 = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
+      if (row2 && veil.style && veil.style.setProperty) veil.style.setProperty("--e-launch-strip", Math.round(row2.getBoundingClientRect().bottom) + "px");
+      if (body && body.classList) body.classList.add("e-launch-landed");
+      if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
     function giveWay(reason) {
       if (state.ended) return;
       state.ended = true;
@@ -30088,6 +30103,7 @@ What is typed here stays in this browser.`;
       }
       const finalPhi = isStillMotion ? PHI_ICON : currentOpeningFig ? currentOpeningFig.phi : PHI_ICON;
       syncCorner(finalPhi);
+      landOnCorner();
       const brandTile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
       if (!isStillMotion && brandTile && !brandTile.classList.contains("brand-turning")) {
         brandTile.classList.add("brand-turning");
@@ -30098,6 +30114,7 @@ What is typed here stays in this browser.`;
         if (body && body.classList) {
           body.classList.remove("e-launch");
           body.classList.remove("e-launch-out");
+          body.classList.remove("e-launch-landed");
         }
         if (body && body.style && body.style.removeProperty) {
           body.style.removeProperty("--e-launch-out");
@@ -30117,6 +30134,7 @@ What is typed here stays in this browser.`;
             if (veil && veil.remove) veil.remove();
             if (body && body.classList) {
               body.classList.remove("e-launch-out");
+              body.classList.remove("e-launch-landed");
             }
             if (body && body.style && body.style.removeProperty) {
               body.style.removeProperty("--e-launch-out");
@@ -30317,7 +30335,8 @@ What is typed here stays in this browser.`;
       if (t2 >= TIMING.STILL_UNTIL) {
         syncCorner(fig.phi);
       }
-      if (ctx && canvas) {
+      if (t2 >= TIMING.LAND) landOnCorner();
+      if (ctx && canvas && !landed) {
         const dpr = win && win.devicePixelRatio || 1;
         const bw = Math.round(curW * dpr), bh = Math.round(curH * dpr);
         if (canvas.width !== bw || canvas.height !== bh) {

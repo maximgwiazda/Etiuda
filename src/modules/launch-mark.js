@@ -129,14 +129,14 @@ function figureAt(t, W, H) {
     const f = eio(tau);
     const geom = lerpAt(big, c0, f);
     const arc = Math.sin(Math.PI * f) * 40;
-    const depth = 1 - ease(f * 3);
     const phi = cornerPhase(t);
+    // the flight keeps the corner mark's depth, so the hand-over changes no stroke
     return {
       cx: geom.cx - arc * 0.3,
       cy: geom.cy - arc,
       k: geom.k,
       phi,
-      depth,
+      depth: 1.0,
       ground: 1.0,
       colour: OPENING_INK,
       alpha: 1.0,
@@ -418,6 +418,19 @@ function launchMark(opts) {
     setFifthPhase(phi);
   }
 
+  /* The hand-over (the sheet's e-launch-landed): the veil leaves the band's strip, so from this frame the corner mark
+     itself is the mark and the flight draws nothing more. */
+  let landed = false;
+  function landOnCorner() {
+    if (landed || !veil) return;
+    landed = true;
+    const tile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
+    const row = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
+    if (row && veil.style && veil.style.setProperty) veil.style.setProperty("--e-launch-strip", Math.round(row.getBoundingClientRect().bottom) + "px");
+    if (body && body.classList) body.classList.add("e-launch-landed");
+    if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
   function giveWay(reason) {
     if (state.ended) return;
     state.ended = true;
@@ -451,6 +464,7 @@ function launchMark(opts) {
       : (currentOpeningFig ? currentOpeningFig.phi : PHI_ICON);
 
     syncCorner(finalPhi);
+    landOnCorner();
 
     const brandTile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
     if (!isStillMotion && brandTile && !brandTile.classList.contains("brand-turning")) {
@@ -463,6 +477,7 @@ function launchMark(opts) {
       if (body && body.classList) {
         body.classList.remove("e-launch");
         body.classList.remove("e-launch-out");
+        body.classList.remove("e-launch-landed");
       }
       if (body && body.style && body.style.removeProperty) {
         body.style.removeProperty("--e-launch-out");
@@ -482,6 +497,7 @@ function launchMark(opts) {
           if (veil && veil.remove) veil.remove();
           if (body && body.classList) {
             body.classList.remove("e-launch-out");
+            body.classList.remove("e-launch-landed");
           }
           if (body && body.style && body.style.removeProperty) {
             body.style.removeProperty("--e-launch-out");
@@ -659,8 +675,9 @@ function launchMark(opts) {
     if (t >= TIMING.STILL_UNTIL) {
       syncCorner(fig.phi);
     }
+    if (t >= TIMING.LAND) landOnCorner();
 
-    if (ctx && canvas) {
+    if (ctx && canvas && !landed) {
       const dpr = (win && win.devicePixelRatio) || 1;
       /* canvas.width is an integer. Compare the rounded device pixels, or a fractional
          scale allocates the backing store on every frame. */
