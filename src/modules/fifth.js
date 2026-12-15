@@ -137,12 +137,12 @@ function fifthMarkFrame(svg, g){
   return {x0:vb[0]||0, y0:vb[1]||0, w:vb[2]||256, h:vb[3]||256, tx:tm?+tm[1]:0, ty:tm?+tm[2]:0, sc:sm?+sm[1]:1};
 }
 
-/* THE TURNING LINE PAINTED, on ctx with lx the same size beside it: the figure's centre at (X, Y) and Sx, Sy device pixels
-   to its unit. The line is stroked in ink and takes each pixel's opacity from lx, where the pieces are painted far to near
+/* THE TURNING LINE PAINTED, on canvas cv (context ctx) with lc (lx) the same size beside it: the figure's centre at (X, Y)
+   and Sx, Sy device pixels to its unit. The line is stroked in ink and takes each pixel's opacity from lx, where the pieces are painted far to near
    in their greys, as the icon and the svg's mask are: the nearer pass wins where they cross, with no seam where pieces meet.
    The header and the opening's landing both paint through this, so the hand-over between them changes no pixel. */
-function fifthStroke(ctx, lx, phi, ink, X, Y, Sx, Sy){
-  const f=fifthFit(), cv=ctx.canvas, lc=lx.canvas, w=2*fifthRadius(), ax=Sx/f.k, ay=Sy/f.k;
+function fifthStroke(on, phi, ink, X, Y, Sx, Sy){
+  const {cv, ctx, lc, lx}=on, f=fifthFit(), w=2*fifthRadius(), ax=Sx/f.k, ay=Sy/f.k;
   const m=[ax,0,0,ay, X-ax*(128*f.k+f.ox), Y-ay*(128*f.k+f.oy)];
   ctx.setTransform(1,0,0,1,0,0);
   ctx.clearRect(0,0,cv.width,cv.height);
@@ -191,6 +191,7 @@ function headerPaint(node){
   const ctx=cv.getContext && cv.getContext("2d",{willReadFrequently:true});
   const lc=document.createElement("canvas"), lx=lc.getContext && lc.getContext("2d",{willReadFrequently:true});
   if(!ctx || !lx || typeof Path2D!=="function") return null;
+  const on={cv, ctx, lc, lx};
   const mf=fifthMarkFrame(svg, g);
   const box={w:25, h:25, dpr:1};
   let ink="";
@@ -224,7 +225,7 @@ function headerPaint(node){
       if(!tile.classList.contains("brand-turning")) tile.classList.add("brand-turning");
       const sx=box.dpr*box.w/mf.w, sy=box.dpr*box.h/mf.h;
       // the figure's centre and unit where the standing path puts them
-      fifthStroke(ctx, lx, phi, ink || "#000", sx*(128*mf.sc+mf.tx-mf.x0), sy*(128*mf.sc+mf.ty-mf.y0), sx*mf.sc, sy*mf.sc);
+      fifthStroke(on, phi, ink || "#000", sx*(128*mf.sc+mf.tx-mf.x0), sy*(128*mf.sc+mf.ty-mf.y0), sx*mf.sc, sy*mf.sc);
     },
     hide(){ if(tile.classList.contains("brand-turning")) tile.classList.remove("brand-turning"); }
   };

@@ -29495,8 +29495,8 @@ What is typed here stays in this browser.`;
     const tm = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)\s*\)/.exec(tr), sm = /scale\(\s*([-\d.]+)\s*\)/.exec(tr);
     return { x0: vb[0] || 0, y0: vb[1] || 0, w: vb[2] || 256, h: vb[3] || 256, tx: tm ? +tm[1] : 0, ty: tm ? +tm[2] : 0, sc: sm ? +sm[1] : 1 };
   }
-  function fifthStroke(ctx, lx, phi, ink, X, Y, Sx, Sy) {
-    const f = fifthFit(), cv = ctx.canvas, lc = lx.canvas, w = 2 * fifthRadius(), ax = Sx / f.k, ay = Sy / f.k;
+  function fifthStroke(on, phi, ink, X, Y, Sx, Sy) {
+    const { cv, ctx, lc, lx } = on, f = fifthFit(), w = 2 * fifthRadius(), ax = Sx / f.k, ay = Sy / f.k;
     const m = [ax, 0, 0, ay, X - ax * (128 * f.k + f.ox), Y - ay * (128 * f.k + f.oy)];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -29543,6 +29543,7 @@ What is typed here stays in this browser.`;
     const ctx = cv.getContext && cv.getContext("2d", { willReadFrequently: true });
     const lc = document.createElement("canvas"), lx = lc.getContext && lc.getContext("2d", { willReadFrequently: true });
     if (!ctx || !lx || typeof Path2D !== "function") return null;
+    const on = { cv, ctx, lc, lx };
     const mf = fifthMarkFrame(svg, g);
     const box = { w: 25, h: 25, dpr: 1 };
     let ink = "";
@@ -29577,7 +29578,7 @@ What is typed here stays in this browser.`;
       show(phi) {
         if (!tile.classList.contains("brand-turning")) tile.classList.add("brand-turning");
         const sx = box.dpr * box.w / mf.w, sy = box.dpr * box.h / mf.h;
-        fifthStroke(ctx, lx, phi, ink || "#000", sx * (128 * mf.sc + mf.tx - mf.x0), sy * (128 * mf.sc + mf.ty - mf.y0), sx * mf.sc, sy * mf.sc);
+        fifthStroke(on, phi, ink || "#000", sx * (128 * mf.sc + mf.tx - mf.x0), sy * (128 * mf.sc + mf.ty - mf.y0), sx * mf.sc, sy * mf.sc);
       },
       hide() {
         if (tile.classList.contains("brand-turning")) tile.classList.remove("brand-turning");
@@ -30078,7 +30079,7 @@ What is typed here stays in this browser.`;
         if (c.height !== h) c.height = h;
       }
       const u = KF * fig.k * dpr;
-      fifthStroke(lc, lx, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
+      fifthStroke({ cv: lit, ctx: lc, lc: lum, lx }, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = fig.alpha;
       ctx.drawImage(lit, x0, y0);

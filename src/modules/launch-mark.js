@@ -401,7 +401,7 @@ function launchMark(opts) {
       if (c.height !== h) c.height = h;
     }
     const u = KF * fig.k * dpr;
-    fifthStroke(lc, lx, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
+    fifthStroke({ cv: lit, ctx: lc, lc: lum, lx }, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = fig.alpha;
     ctx.drawImage(lit, x0, y0);
