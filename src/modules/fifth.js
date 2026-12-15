@@ -138,9 +138,10 @@ function fifthMarkFrame(svg, g){
 }
 
 /* THE TURNING LINE PAINTED, on canvas cv (context ctx) with lc (lx) the same size beside it: the figure's centre at (X, Y)
-   and Sx, Sy device pixels to its unit. The line is stroked in ink and takes each pixel's opacity from lx, where the pieces are painted far to near
-   in their greys, as the icon and the svg's mask are: the nearer pass wins where they cross, with no seam where pieces meet.
-   The header and the opening's landing both paint through this, so the hand-over between them changes no pixel. */
+   and Sx, Sy device pixels to its unit. The line is stroked in ink and takes each pixel's opacity from lx, where the
+   pieces are painted far to near in their greys, as the icon and the svg's mask are: the nearer pass wins where they
+   cross, with no seam where pieces meet. The header and the opening's landing both paint through this, so the
+   hand-over between them changes no pixel. */
 function fifthStroke(on, phi, ink, X, Y, Sx, Sy){
   const {cv, ctx, lc, lx}=on, f=fifthFit(), w=2*fifthRadius(), ax=Sx/f.k, ay=Sy/f.k;
   const m=[ax,0,0,ay, X-ax*(128*f.k+f.ox), Y-ay*(128*f.k+f.oy)];
