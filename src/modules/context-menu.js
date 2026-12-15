@@ -93,7 +93,15 @@ function ctxRowsFor(target){
   if(pill) return pill.dataset.k ? pillRows(pill.dataset.k, {pill:pill}) : null;
   const tab=target.closest("#tabsBar .tab[data-tid]");
   if(tab) return tabRows(tab);
+  const cat=target.closest("#mgCatList .ec-row");
+  if(cat) return catalogRows(cat);
   return null;
+}
+
+/* A catalog's row in the Library offers the acts its buttons already are, in their own words. */
+function catalogRows(row){
+  const rows=Array.from(row.querySelectorAll("button.ec-act")).map(b=>({ label:label(b,b.textContent), act:()=>press(b) }));
+  return rows.length ? rows : null;
 }
 
 /* `o.card` is the desk's own reply when the menu was asked on it; inside an editor: `anchor` where the copy shows itself when

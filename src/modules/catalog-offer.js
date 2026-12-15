@@ -270,6 +270,46 @@ function ecKeyBubOpen(key){
   ecKeyBub=b;
   ["keydown","pointerdown","scroll"].forEach(k=>addEventListener(k,ecKeyBubClose,{capture:true,once:true}));
 }
+/* A CATALOG'S ROW ANSWERS THE POINTER AND THE KEYBOARD as its buttons do: a double click, or Enter on the row, presses its
+   first act (eject for the catalog in use, else load, else see what changed); the arrows, Home and End walk the rows, which
+   stand as one stop in the Tab order. The right-click menu is context-menu.js's. */
+function ecRowMain(row){
+  return row.querySelector("[data-ec-eject]")||row.querySelector("[data-ec-load],[data-ec-kept-load]")||row.querySelector("[data-ec-look]");
+}
+function ecRowsRove(box,on){
+  const rows=Array.from(box.querySelectorAll(".ec-row"));
+  const at=on&&rows.indexOf(on)>-1 ? on : (rows.find(r=>r.classList.contains("is-loaded"))||rows[0]);
+  rows.forEach(r=>{ r.tabIndex=r===at ? 0 : -1; });
+}
+function wireEcRows(box){
+  ecRowsRove(box,null);
+  if(box._ecRows) return;
+  box._ecRows=true;
+  box.addEventListener("focusin",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) ecRowsRove(box,r); });
+  box.addEventListener("dblclick",e=>{
+    const row=e.target.closest&&e.target.closest(".ec-row");
+    if(!row || e.target.closest("button,input,a,[role=button],[data-tip]")) return;
+    const act=ecRowMain(row);
+    if(act) act.click();
+  });
+  box.addEventListener("keydown",e=>{
+    const row=e.target.closest&&e.target.closest(".ec-row");
+    if(!row || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input")) return;
+    if(e.key==="Enter" && e.target===row){
+      const act=ecRowMain(row);
+      if(!act) return;
+      e.preventDefault(); e.stopPropagation();
+      act.click();
+      return;
+    }
+    if(["ArrowDown","ArrowUp","Home","End"].indexOf(e.key)<0) return;
+    const rows=Array.from(box.querySelectorAll(".ec-row")), n=rows.length, at=rows.indexOf(row);
+    const to=e.key==="Home" ? 0 : e.key==="End" ? n-1 : Math.max(0,Math.min(n-1,at+(e.key==="ArrowUp"?-1:1)));
+    e.preventDefault(); e.stopPropagation();
+    ecRowsRove(box,rows[to]);
+    rows[to].focus();
+  });
+}
 function wireEcKeys(box){
   Array.from(box.querySelectorAll(".ec-key[data-tip]")).concat(Array.from(box.querySelectorAll(".ec-who[data-tip]"))).forEach(k=>{
     k.onmouseenter=k.onfocus=()=>ecKeyBubOpen(k);
@@ -512,6 +552,7 @@ function paintCatalogList(){
     if(dirBtn) dirBtn.onclick=()=>eOpenCatalogFolder();
     markCutText(box);
     wireEcKeys(box);
+    wireEcRows(box);
     box.querySelectorAll("input[data-ec-private]").forEach(sw=>{
       sw.onchange=()=>{
         const id=sw.getAttribute("data-ec-private")||"";
