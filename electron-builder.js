@@ -101,13 +101,19 @@ function installFiles(context) {
   console.log("etiuda-files.ini: " + require("./shell/install-files.cjs").writeManifest(context.appOutDir) + " files listed");
 }
 
+// WHAT A LINUX BUILD ADDS TO THE PACKAGED package.json. homepage: a .deb refuses to build without one, and
+// the default is read from the git remote, which names a repository rather than the product, and is absent
+// from a clone whose remote is a local path. The product's own site is the address meant for a customer.
+const LINUX_BUILD = process.argv.indexOf("--linux") > -1;
+const LINUX_METADATA = { homepage: "https://etiuda.dev" };
+
 module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
   appId: "app.etiuda.desktop",
   // The display name: the Start menu entry, Add or remove programs, and the install folder.
   // Lowercase everywhere else in 2.x, capital here because it is the product's name on screen.
   productName: "Etiuda Desk",
   copyright: "Copyright (c) 2026 Maxim Gwiazda",
-  extraMetadata: { version },
+  extraMetadata: { version, ...(LINUX_BUILD ? LINUX_METADATA : {}) },
   directories: { output, buildResources: "shell" },
   // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-three files go in
   // and the src tree, the harness and the tools stay out of a customer's machine. The pin
