@@ -466,8 +466,8 @@ function drawIntentRailCore(){
   if(!intentCount()){
     // The English recorded beside it, so the language sweep translates from that, not from Polish.
     if(!box.querySelector(".rail-empty")){
-      box.innerHTML='<p class="rail-empty" data-i18n-text="Scenarios arrive with a catalog.">'
-        +esc(t("Scenarios arrive with a catalog."))+'</p>';
+      box.innerHTML='<p class="rail-empty" data-i18n-text="No scenarios yet.">'
+        +esc(t("No scenarios yet."))+'</p>';
       box.appendChild(railAddButton());
     }
     // No stack, so no lane or shelf: what a catalog put down in place measured goes with it.

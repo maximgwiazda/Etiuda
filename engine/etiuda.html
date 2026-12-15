@@ -9439,7 +9439,7 @@ What is typed here stays in this browser.`;
     "customer's name (genitive)": "imię klienta (dopełniacz)",
     "customer's name (nominative)": "imię klienta (mianownik)",
     "SCENARIO": "SYTUACJA",
-    "Scenarios arrive with a catalog.": "Sytuacje przynosi katalog.",
+    "No scenarios yet.": "Nie ma jeszcze żadnych sytuacji.",
     "Search scenarios and replies": "Wyszukiwanie sytuacji i odpowiedzi",
     "Search": "Szukaj",
     "One search: scenarios rank in the panel, replies filter below": "Jedno wyszukiwanie: sytuacje szeregują się w panelu, a odpowiedzi poniżej są filtrowane",
@@ -26943,7 +26943,7 @@ What is typed here stays in this browser.`;
     if (mixedRows) rows = mixedRows;
     if (!intentCount()) {
       if (!box.querySelector(".rail-empty")) {
-        box.innerHTML = '<p class="rail-empty" data-i18n-text="Scenarios arrive with a catalog.">' + esc(t("Scenarios arrive with a catalog.")) + "</p>";
+        box.innerHTML = '<p class="rail-empty" data-i18n-text="No scenarios yet.">' + esc(t("No scenarios yet.")) + "</p>";
         box.appendChild(railAddButton());
       }
       box.style.removeProperty("--rail-sb");

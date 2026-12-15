@@ -992,7 +992,7 @@ UI_STRINGS.pl={
   "customer's name (genitive)":"imię klienta (dopełniacz)",
   "customer's name (nominative)":"imię klienta (mianownik)",
   "SCENARIO":"SYTUACJA",
-  "Scenarios arrive with a catalog.":"Sytuacje przynosi katalog.",
+  "No scenarios yet.":"Nie ma jeszcze żadnych sytuacji.",
   "Search scenarios and replies":"Wyszukiwanie sytuacji i odpowiedzi",
   "Search":"Szukaj",
   "One search: scenarios rank in the panel, replies filter below":"Jedno wyszukiwanie: sytuacje szeregują się w panelu, a odpowiedzi poniżej są filtrowane",
