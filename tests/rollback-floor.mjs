@@ -52,6 +52,7 @@ function skip(line) {
 }
 
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-rollback-floor-"));
+dropLabWhenGreen(LAB, "rollback-floor");
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
 const SRC = shellText(APP);
@@ -66,6 +67,7 @@ const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRA
    stands for the relay's copy of the team, and carrying it to a desk's mirror, and the desk's own files back, is the stand-in's. */
 import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
+import { dropLabWhenGreen } from "./lab-owner.mjs";
 const allDesks = [];
 const knownTeamKeys = new Map();
 function syncFolder(dir) {

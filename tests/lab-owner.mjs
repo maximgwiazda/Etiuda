@@ -128,3 +128,16 @@ export function createLab(prefix, opts = {}) {
 
   return lab;
 }
+
+/* For a lab a leg makes itself: it goes at exit only when the run ends with code 0. Any other code, a thrown error's
+   included, keeps it and names where for the red's reader, as ETIUDA_KEEP_LAB=1 keeps it on any run. */
+export function dropLabWhenGreen(dir, who) {
+  process.on("exit", (code) => {
+    if (code !== 0 || process.env.ETIUDA_KEEP_LAB === "1") {
+      console.log(who + ": kept the lab " + dir + (code !== 0 ? " for its reader, as the run ended with code " + code : " (ETIUDA_KEEP_LAB=1)"));
+      return;
+    }
+    removeLab(dir);
+    if (fs.existsSync(dir)) console.log(who + ": the lab " + dir + " could not be removed whole");
+  });
+}

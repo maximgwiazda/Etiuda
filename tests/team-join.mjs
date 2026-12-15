@@ -25,6 +25,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
+import { dropLabWhenGreen } from "./lab-owner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -64,6 +65,7 @@ function skip(line) {
 const retiredSkip = skip;
 
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-team-join-"));
+dropLabWhenGreen(LAB, "team-join");
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
 const SRC = shellText(APP);
