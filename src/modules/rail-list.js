@@ -439,6 +439,18 @@ function wireRailHover(){
     }
   },0); });
 }
+/* The door to a new scenario, at the foot of a full rail and under the empty line: a desk with no catalog writes its own
+   scenarios as it writes replies and categories. */
+function railAddButton(){
+  const add=document.createElement("button");
+  add.type="button";
+  add.className="rail-add";
+  add.id="railAddIntent";
+  add.innerHTML='<span class="ra-plus">+</span><span>'+esc(t("Add a scenario"))+'</span>';
+  add.title=t("Create a custom scenario");
+  add.onclick=()=>hooks.openIntentEditor(null);
+  return add;
+}
 function drawIntentRailCore(){
   const box=$("#intentRailList");
   if(!box) return;
@@ -453,9 +465,11 @@ function drawIntentRailCore(){
      loaded. Ahead of the reuse path, which answers an empty map for nothing to draw. */
   if(!intentCount()){
     // The English recorded beside it, so the language sweep translates from that, not from Polish.
-    if(!box.querySelector(".rail-empty"))
+    if(!box.querySelector(".rail-empty")){
       box.innerHTML='<p class="rail-empty" data-i18n-text="Scenarios arrive with a catalog.">'
         +esc(t("Scenarios arrive with a catalog."))+'</p>';
+      box.appendChild(railAddButton());
+    }
     // No stack, so no lane or shelf: what a catalog put down in place measured goes with it.
     box.style.removeProperty("--rail-sb"); box.style.removeProperty("--rail-shelf");
     if(!box.getAttribute("style")) box.removeAttribute("style");
@@ -539,14 +553,7 @@ function drawIntentRailCore(){
   /* "+ Intent" as a dashed row at the end of the list rather than a header button, matching
      the add-card at the end of the card list. Not a .rail-item, so it stays out of drag,
      selection and the band logic. */
-  const add=document.createElement("button");
-  add.type="button";
-  add.className="rail-add";
-  add.id="railAddIntent";
-  add.innerHTML='<span class="ra-plus">+</span><span>'+esc(t("Add a scenario"))+'</span>';
-  add.title=t("Create a custom scenario");
-  add.onclick=()=>hooks.openIntentEditor(null);
-  box.appendChild(add);
+  box.appendChild(railAddButton());
   box.scrollTop=keepScroll;
   stackPinnedIntents(box);
   syncIntentClearBtns();
