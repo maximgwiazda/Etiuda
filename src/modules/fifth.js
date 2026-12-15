@@ -137,11 +137,46 @@ function fifthMarkFrame(svg, g){
   return {x0:vb[0]||0, y0:vb[1]||0, w:vb[2]||256, h:vb[3]||256, tx:tm?+tm[1]:0, ty:tm?+tm[2]:0, sc:sm?+sm[1]:1};
 }
 
+/* THE TURNING LINE PAINTED, on canvas cv (context ctx) with lc (lx) the same size beside it: the figure's centre at (X, Y)
+   and Sx, Sy device pixels to its unit. The line is stroked in ink and takes each pixel's opacity from lx, where the
+   pieces are painted far to near in their greys, as the icon and the svg's mask are: the nearer pass wins where they
+   cross, with no seam where pieces meet. The header and the opening's landing both paint through this, so the
+   hand-over between them changes no pixel. */
+function fifthStroke(on, phi, ink, X, Y, Sx, Sy){
+  const {cv, ctx, lc, lx}=on, f=fifthFit(), w=2*fifthRadius(), ax=Sx/f.k, ay=Sy/f.k;
+  const m=[ax,0,0,ay, X-ax*(128*f.k+f.ox), Y-ay*(128*f.k+f.oy)];
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+  ctx.lineWidth=w;
+  ctx.lineCap="round";
+  ctx.lineJoin="round";
+  ctx.strokeStyle=ink;
+  ctx.stroke(new Path2D(fifthLinePath(phi)));
+  // a wider pass under the exact one, so the rim takes its own pass's light and not the black around it
+  lx.setTransform(1,0,0,1,0,0);
+  lx.fillStyle="#000";
+  lx.fillRect(0,0,lc.width,lc.height);
+  lx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+  lx.lineCap="round";
+  const pieces=fifthPieces(phi);
+  [w+2/m[0], w].forEach(lw=>{
+    lx.lineWidth=lw;
+    pieces.forEach(p=>{
+      const v=Math.round(255*fifthTurnLight(p[4]));
+      lx.strokeStyle="rgb("+v+","+v+","+v+")";
+      lx.beginPath(); lx.moveTo(p[0],p[1]); lx.lineTo(p[2],p[3]); lx.stroke();
+    });
+  });
+  ctx.setTransform(1,0,0,1,0,0);
+  const img=ctx.getImageData(0,0,cv.width,cv.height), lum=lx.getImageData(0,0,lc.width,lc.height).data, px=img.data;
+  for(let i=3;i<px.length;i+=4) px[i]=px[i]*lum[i-3]/255;
+  ctx.putImageData(img,0,0);
+}
+
 /* THE HEADER PAINTS ON A CANVAS. A path's d write marks the shape for layout, and this repaints
    every FIFTH_PAINT_MS for as long as the page is shown. The canvas strokes the turning line in the
-   standing path's frame, so a turn and a stand are one size, and takes each pixel's opacity from a
-   light canvas where the pieces are painted far to near in their greys, as the icon and the svg's mask
-   are: the nearer pass wins where they cross, with no seam where pieces meet. A node passed in still turns by d. */
+   standing path's frame, so a turn and a stand are one size. A node passed in still turns by d. */
 function headerPaint(node){
   const tile=node.closest && node.closest(".brand-tile");
   const svg=node.ownerSVGElement || (node.closest && node.closest("svg"));
@@ -157,6 +192,7 @@ function headerPaint(node){
   const ctx=cv.getContext && cv.getContext("2d",{willReadFrequently:true});
   const lc=document.createElement("canvas"), lx=lc.getContext && lc.getContext("2d",{willReadFrequently:true});
   if(!ctx || !lx || typeof Path2D!=="function") return null;
+  const on={cv, ctx, lc, lx};
   const mf=fifthMarkFrame(svg, g);
   const box={w:25, h:25, dpr:1};
   let ink="";
@@ -188,35 +224,9 @@ function headerPaint(node){
     readInk,
     show(phi){
       if(!tile.classList.contains("brand-turning")) tile.classList.add("brand-turning");
-      const f=fifthFit(), sx=box.dpr*box.w/mf.w, sy=box.dpr*box.h/mf.h, a=mf.sc/f.k, w=2*fifthRadius();
-      // the line at the box's fit, taken back to the figure's own size, then placed as the path is
-      const m=[sx*a,0,0,sy*a, sx*(mf.tx-mf.x0-a*f.ox), sy*(mf.ty-mf.y0-a*f.oy)];
-      ctx.setTransform(1,0,0,1,0,0);
-      ctx.clearRect(0,0,cv.width,cv.height);
-      ctx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
-      ctx.lineWidth=w;
-      ctx.lineCap="round";
-      ctx.lineJoin="round";
-      ctx.strokeStyle=ink || "#000";
-      ctx.stroke(new Path2D(fifthLinePath(phi)));
-      // a wider pass under the exact one, so the rim takes its own pass's light and not the black around it
-      lx.setTransform(1,0,0,1,0,0);
-      lx.fillStyle="#000";
-      lx.fillRect(0,0,lc.width,lc.height);
-      lx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
-      lx.lineCap="round";
-      const pieces=fifthPieces(phi);
-      [w+2/m[0], w].forEach(lw=>{
-        lx.lineWidth=lw;
-        pieces.forEach(p=>{
-          const v=Math.round(255*fifthTurnLight(p[4]));
-          lx.strokeStyle="rgb("+v+","+v+","+v+")";
-          lx.beginPath(); lx.moveTo(p[0],p[1]); lx.lineTo(p[2],p[3]); lx.stroke();
-        });
-      });
-      const img=ctx.getImageData(0,0,cv.width,cv.height), lum=lx.getImageData(0,0,lc.width,lc.height).data, px=img.data;
-      for(let i=3;i<px.length;i+=4) px[i]=px[i]*lum[i-3]/255;
-      ctx.putImageData(img,0,0);
+      const sx=box.dpr*box.w/mf.w, sy=box.dpr*box.h/mf.h;
+      // the figure's centre and unit where the standing path puts them
+      fifthStroke(on, phi, ink || "#000", sx*(128*mf.sc+mf.tx-mf.x0), sy*(128*mf.sc+mf.ty-mf.y0), sx*mf.sc, sy*mf.sc);
     },
     hide(){ if(tile.classList.contains("brand-turning")) tile.classList.remove("brand-turning"); }
   };
@@ -286,5 +296,6 @@ export {
   fifthPhase,
   setFifthPhase,
   fifthRadius,
+  fifthStroke,
   wireFifth
 };

@@ -2409,9 +2409,14 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
 @keyframes e-launch-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 body.e-launch .row-main,body.e-launch .row>.cat-now,body.e-launch .row>.win-ctl,body.e-launch #intentComboWrap,body.e-launch #intentRail,body.e-launch #main{visibility:hidden!important;pointer-events:none!important}
 /* THE LANDING HANDS OVER IN ONE FRAME: from it the veil leaves the band's strip, where the corner mark itself stands and
-   turns, and the mark never rides the window's arrival; what else stands on the strip arrives with the rest. */
+   turns, and the mark never rides the window's arrival; what else stands on the strip arrives with the rest. The flight
+   has already bared the band and taken the corner's colours (launch-mark.js), so that frame changes no pixel. */
 body.e-launch-landed .e-launch-veil{clip-path:inset(var(--e-launch-strip,0px) 0 0 0)}
 body.e-launch-landed .brand-tile{visibility:visible}
+/* A cut in the flight's last stretch (launch-mark.js finishOnCorner): the flight's canvas leaves the veil and paints the
+   strip over the arriving window, and the corner mark waits under it until the landing. */
+body>canvas.e-opening.e-finishing{position:fixed;inset:0;width:100%;height:100%;z-index:100;pointer-events:none}
+body.e-launch-finishing .brand-tile{visibility:hidden}
 body.e-launch #pageScroll,body.e-launch #pillsSlot{opacity:.001;pointer-events:none} /* plant:launch-work-painted */
 body.e-launch-out .brand-long,body.e-launch-out .row-main>.tabs-wrap,body.e-launch-out .row>.cat-now,body.e-launch-out .row>.win-ctl,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
 body.e-launch-out #pageScroll,body.e-launch-out #pillsSlot{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
@@ -26174,7 +26179,7 @@ What is typed here stays in this browser.`;
   var ePickTailRAF = 0;
   var ePickTailT = 0;
   var ePickTailT2 = 0;
-  function schedulePickTail(paint, settle) {
+  function schedulePickTail(paint, settle2) {
     cancelPickTail();
     let done = false;
     const run = () => {
@@ -26187,7 +26192,7 @@ What is typed here stays in this browser.`;
       const glideMs = paint() || 0;
       ePickTailT2 = setTimeout(() => {
         ePickTailT2 = 0;
-        settle();
+        settle2();
       }, glideMs ? glideMs + 20 : 0);
     };
     ePickTailRAF = requestAnimationFrame(run);
@@ -29390,6 +29395,7 @@ What is typed here stays in this browser.`;
     fifthMarkFrame: () => fifthMarkFrame,
     fifthPhase: () => fifthPhase,
     fifthRadius: () => fifthRadius,
+    fifthStroke: () => fifthStroke,
     setFifthPhase: () => setFifthPhase,
     wireFifth: () => wireFifth
   });
@@ -29527,6 +29533,39 @@ What is typed here stays in this browser.`;
     const tm = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)\s*\)/.exec(tr), sm = /scale\(\s*([-\d.]+)\s*\)/.exec(tr);
     return { x0: vb[0] || 0, y0: vb[1] || 0, w: vb[2] || 256, h: vb[3] || 256, tx: tm ? +tm[1] : 0, ty: tm ? +tm[2] : 0, sc: sm ? +sm[1] : 1 };
   }
+  function fifthStroke(on, phi, ink, X, Y, Sx, Sy) {
+    const { cv, ctx, lc, lx } = on, f = fifthFit(), w = 2 * fifthRadius(), ax = Sx / f.k, ay = Sy / f.k;
+    const m = [ax, 0, 0, ay, X - ax * (128 * f.k + f.ox), Y - ay * (128 * f.k + f.oy)];
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    ctx.lineWidth = w;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = ink;
+    ctx.stroke(new Path2D(fifthLinePath(phi)));
+    lx.setTransform(1, 0, 0, 1, 0, 0);
+    lx.fillStyle = "#000";
+    lx.fillRect(0, 0, lc.width, lc.height);
+    lx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    lx.lineCap = "round";
+    const pieces = fifthPieces(phi);
+    [w + 2 / m[0], w].forEach((lw) => {
+      lx.lineWidth = lw;
+      pieces.forEach((p) => {
+        const v = Math.round(255 * fifthTurnLight(p[4]));
+        lx.strokeStyle = "rgb(" + v + "," + v + "," + v + ")";
+        lx.beginPath();
+        lx.moveTo(p[0], p[1]);
+        lx.lineTo(p[2], p[3]);
+        lx.stroke();
+      });
+    });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const img = ctx.getImageData(0, 0, cv.width, cv.height), lum = lx.getImageData(0, 0, lc.width, lc.height).data, px = img.data;
+    for (let i = 3; i < px.length; i += 4) px[i] = px[i] * lum[i - 3] / 255;
+    ctx.putImageData(img, 0, 0);
+  }
   function headerPaint(node) {
     const tile = node.closest && node.closest(".brand-tile");
     const svg = node.ownerSVGElement || node.closest && node.closest("svg");
@@ -29542,6 +29581,7 @@ What is typed here stays in this browser.`;
     const ctx = cv.getContext && cv.getContext("2d", { willReadFrequently: true });
     const lc = document.createElement("canvas"), lx = lc.getContext && lc.getContext("2d", { willReadFrequently: true });
     if (!ctx || !lx || typeof Path2D !== "function") return null;
+    const on = { cv, ctx, lc, lx };
     const mf = fifthMarkFrame(svg, g);
     const box = { w: 25, h: 25, dpr: 1 };
     let ink = "";
@@ -29575,36 +29615,8 @@ What is typed here stays in this browser.`;
       readInk,
       show(phi) {
         if (!tile.classList.contains("brand-turning")) tile.classList.add("brand-turning");
-        const f = fifthFit(), sx = box.dpr * box.w / mf.w, sy = box.dpr * box.h / mf.h, a = mf.sc / f.k, w = 2 * fifthRadius();
-        const m = [sx * a, 0, 0, sy * a, sx * (mf.tx - mf.x0 - a * f.ox), sy * (mf.ty - mf.y0 - a * f.oy)];
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, cv.width, cv.height);
-        ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-        ctx.lineWidth = w;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.strokeStyle = ink || "#000";
-        ctx.stroke(new Path2D(fifthLinePath(phi)));
-        lx.setTransform(1, 0, 0, 1, 0, 0);
-        lx.fillStyle = "#000";
-        lx.fillRect(0, 0, lc.width, lc.height);
-        lx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-        lx.lineCap = "round";
-        const pieces = fifthPieces(phi);
-        [w + 2 / m[0], w].forEach((lw) => {
-          lx.lineWidth = lw;
-          pieces.forEach((p) => {
-            const v = Math.round(255 * fifthTurnLight(p[4]));
-            lx.strokeStyle = "rgb(" + v + "," + v + "," + v + ")";
-            lx.beginPath();
-            lx.moveTo(p[0], p[1]);
-            lx.lineTo(p[2], p[3]);
-            lx.stroke();
-          });
-        });
-        const img = ctx.getImageData(0, 0, cv.width, cv.height), lum = lx.getImageData(0, 0, lc.width, lc.height).data, px = img.data;
-        for (let i = 3; i < px.length; i += 4) px[i] = px[i] * lum[i - 3] / 255;
-        ctx.putImageData(img, 0, 0);
+        const sx = box.dpr * box.w / mf.w, sy = box.dpr * box.h / mf.h;
+        fifthStroke(on, phi, ink || "#000", sx * (128 * mf.sc + mf.tx - mf.x0), sy * (128 * mf.sc + mf.ty - mf.y0), sx * mf.sc, sy * mf.sc);
       },
       hide() {
         if (tile.classList.contains("brand-turning")) tile.classList.remove("brand-turning");
@@ -29718,7 +29730,10 @@ What is typed here stays in this browser.`;
     RISE: 0.7,
     GROW: 0.9,
     TURN: 2.05,
-    STILL_UNTIL: 2.35,
+    FLY: 1.95,
+    BAND: 2.05,
+    BAND_IN: 0.55,
+    INK: 2.3,
     LAND: 2.9,
     ARRIVE: 3.25
   };
@@ -29776,89 +29791,36 @@ What is typed here stays in this browser.`;
     return { cx: w / 2, cy: h / 2 - 10, k: 300 / 150 };
   }
   function cornerPhase(t2) {
-    return PHI_ICON + W0 * (t2 - TIMING.STILL_UNTIL);
+    return PHI_ICON + W0 * (t2 - TIMING.TURN);
   }
+  var settle = (x) => {
+    const u = 1 - cl(x);
+    return 1 - Math.pow(u, 6) * (1 + 6 * (1 - u));
+  };
   function figureAt(t2, W, H) {
     const big = bigTarget(W, H);
+    const phi = t2 < TIMING.TURN ? PHI_ICON - Math.PI * 0.85 * (1 - eio(t2 / TIMING.TURN)) : cornerPhase(t2);
+    const band = ease((t2 - TIMING.BAND) / TIMING.BAND_IN);
+    const ink = ease((t2 - TIMING.INK) / (TIMING.LAND - TIMING.INK));
+    if (t2 < TIMING.FLY) {
+      return {
+        cx: big.cx,
+        cy: big.cy + 18 * (1 - eo(t2 / TIMING.RISE)),
+        k: big.k * (0.9 + 0.1 * eo(t2 / TIMING.GROW)),
+        phi,
+        band,
+        ink,
+        alpha: ease(t2 / TIMING.FADE_IN)
+      };
+    }
     const c0 = cornerTarget();
-    if (t2 < TIMING.TURN) {
-      const s = eio(t2 / TIMING.TURN);
-      const phi2 = PHI_ICON - Math.PI * 0.85 * (1 - s);
-      const alpha = ease(t2 / TIMING.FADE_IN);
-      const yOff = 18 * (1 - eo(t2 / TIMING.RISE));
-      const kScale = big.k * (0.9 + 0.1 * eo(t2 / TIMING.GROW));
-      return {
-        cx: big.cx,
-        cy: big.cy + yOff,
-        k: kScale,
-        phi: phi2,
-        depth: 1,
-        ground: 1,
-        colour: OPENING_INK,
-        alpha,
-        arc: 0
-      };
-    }
-    if (t2 < TIMING.STILL_UNTIL) {
-      return {
-        cx: big.cx,
-        cy: big.cy,
-        k: big.k,
-        phi: PHI_ICON,
-        depth: 1,
-        ground: 1,
-        colour: OPENING_INK,
-        alpha: 1,
-        arc: 0
-      };
-    }
     if (t2 < TIMING.LAND) {
-      const tau = (t2 - TIMING.STILL_UNTIL) / (TIMING.LAND - TIMING.STILL_UNTIL);
-      const f = eio(tau);
+      const f = settle((t2 - TIMING.FLY) / (TIMING.LAND - TIMING.FLY));
       const geom = lerpAt(big, c0, f);
       const arc = Math.sin(Math.PI * f) * 40;
-      const phi2 = cornerPhase(t2);
-      return {
-        cx: geom.cx - arc * 0.3,
-        cy: geom.cy - arc,
-        k: geom.k,
-        phi: phi2,
-        depth: 1,
-        ground: 1,
-        colour: OPENING_INK,
-        alpha: 1,
-        arc
-      };
+      return { cx: geom.cx - arc * 0.3, cy: geom.cy - arc, k: geom.k, phi, band, ink, alpha: 1 };
     }
-    if (t2 < TIMING.ARRIVE) {
-      const tau = (t2 - TIMING.LAND) / (TIMING.ARRIVE - TIMING.LAND);
-      const ground = 1 - ease(tau);
-      const phi2 = cornerPhase(t2);
-      const curColour = mix(INK_RGB, WHITE, ground);
-      return {
-        cx: c0.cx,
-        cy: c0.cy,
-        k: c0.k,
-        phi: phi2,
-        depth: 0,
-        ground,
-        colour: curColour,
-        alpha: 1,
-        arc: 0
-      };
-    }
-    const phi = cornerPhase(t2);
-    return {
-      cx: c0.cx,
-      cy: c0.cy,
-      k: c0.k,
-      phi,
-      depth: 0,
-      ground: 0,
-      colour: WHITE,
-      alpha: 1,
-      arc: 0
-    };
+    return { cx: c0.cx, cy: c0.cy, k: c0.k, phi, band: 1, ink: 1, alpha: 1 };
   }
   function drawLine(ctx, phi, at, opt) {
     if (!ctx) return;
@@ -30117,15 +30079,88 @@ What is typed here stays in this browser.`;
     function syncCorner(phi) {
       setFifthPhase(phi);
     }
+    const brandTile = () => doc && typeof doc.querySelector === "function" ? doc.querySelector(".brand-tile") : null;
+    let stripAt = -1;
+    function stripBottom() {
+      if (stripAt < 0) {
+        const tile = brandTile();
+        const row2 = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
+        stripAt = row2 ? Math.round(row2.getBoundingClientRect().bottom) : 0;
+      }
+      return stripAt;
+    }
+    let inkAt = null;
+    function cornerInk() {
+      if (!inkAt) {
+        const tile = brandTile(), gcs = win && win.getComputedStyle;
+        const c = tile && typeof gcs === "function" ? String(gcs.call(win, tile).color || "") : "";
+        const m = c.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+        inkAt = m ? [+m[1], +m[2], +m[3]] : /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : WHITE;
+      }
+      return inkAt;
+    }
+    let lit = null, lum = null;
+    function drawLit(fig, colour, dpr) {
+      if (!lit) {
+        lit = doc.createElement("canvas");
+        lum = doc.createElement("canvas");
+      }
+      const lc = lit.getContext ? lit.getContext("2d", { willReadFrequently: true }) : null;
+      const lx = lum.getContext ? lum.getContext("2d", { willReadFrequently: true }) : null;
+      const probe = lc && typeof lc.getImageData === "function" ? lc.getImageData(0, 0, 1, 1) : null;
+      if (!lx || !probe || !probe.data) return false;
+      const ext = (96 * KF + LW) * fig.k + 2;
+      const x0 = Math.floor((fig.cx - ext) * dpr), y0 = Math.floor((fig.cy - ext) * dpr);
+      const w = Math.ceil((fig.cx + ext) * dpr) - x0, h = Math.ceil((fig.cy + ext) * dpr) - y0;
+      for (const c of [lit, lum]) {
+        if (c.width !== w) c.width = w;
+        if (c.height !== h) c.height = h;
+      }
+      const u = KF * fig.k * dpr;
+      fifthStroke({ cv: lit, ctx: lc, lc: lum, lx }, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = fig.alpha;
+      ctx.drawImage(lit, x0, y0);
+      ctx.globalAlpha = 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return true;
+    }
     let landed = false;
     function landOnCorner() {
       if (landed || !veil) return;
       landed = true;
-      const tile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
-      const row2 = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
-      if (row2 && veil.style && veil.style.setProperty) veil.style.setProperty("--e-launch-strip", Math.round(row2.getBoundingClientRect().bottom) + "px");
+      const strip = stripBottom();
+      if (veil.style && veil.style.setProperty) {
+        if (strip) veil.style.setProperty("--e-launch-strip", strip + "px");
+        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+      }
       if (body && body.classList) body.classList.add("e-launch-landed");
       if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    let finishing = false;
+    function finishOnCorner() {
+      const fig = currentOpeningFig, strip = fig && fig.band > 0 ? stripBottom() : 0;
+      if (landed || !veil || !canvas || !strip || !body || fig.cy + (96 * KF + LW / 2) * fig.k > strip) return false;
+      finishing = true;
+      if (veil.style && veil.style.setProperty) {
+        veil.style.setProperty("clip-path", "inset(" + strip + "px 0 0 0)");
+        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+      }
+      canvas.classList.add("e-finishing");
+      body.appendChild(canvas);
+      body.classList.add("e-launch-finishing");
+      if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
+      setTimeout(() => {
+        if (finishing) finished();
+      }, 600);
+      return true;
+    }
+    function finished() {
+      finishing = false;
+      landed = true;
+      if (canvas && canvas.remove) canvas.remove();
+      if (body && body.classList) body.classList.remove("e-launch-finishing");
+      lmLanded();
     }
     function giveWay(reason) {
       if (state.ended) return;
@@ -30155,12 +30190,12 @@ What is typed here stays in this browser.`;
       }
       const finalPhi = isStillMotion ? PHI_ICON : currentOpeningFig ? currentOpeningFig.phi : PHI_ICON;
       syncCorner(finalPhi);
-      landOnCorner();
-      const brandTile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
-      if (!isStillMotion && brandTile && !brandTile.classList.contains("brand-turning")) {
-        brandTile.classList.add("brand-turning");
-      }
       const quick = reason === "key" || reason === "click" || reason === "wheel";
+      if (!(quick && finishOnCorner())) landOnCorner();
+      const brandTile2 = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
+      if (!isStillMotion && brandTile2 && !brandTile2.classList.contains("brand-turning")) {
+        brandTile2.classList.add("brand-turning");
+      }
       const outMs = quick ? LAUNCH_QUICK_MS : isStillMotion || reason === "still" ? 0 : 350;
       if (outMs === 0) {
         if (body && body.classList) {
@@ -30198,7 +30233,7 @@ What is typed here stays in this browser.`;
           }
         }
       }
-      lmLanded();
+      if (!finishing) lmLanded();
     }
     const armFailsafe = () => {
       if (typeof setTimeout === "function") {
@@ -30366,7 +30401,7 @@ What is typed here stays in this browser.`;
       }
     }
     function drawFrame(now) {
-      if (state.ended) return;
+      if (state.ended && !finishing) return;
       if (!launchStateRecord.first) launchStateRecord.first = now;
       const dt = Math.max(0, now - lastFrameTime);
       if (framed && dt >= SHORTEST_FRAME_MS && dt <= Math.max(2 * frameGap, 1e3 / 60) + 1e-4) {
@@ -30384,10 +30419,14 @@ What is typed here stays in this browser.`;
       const curH = win && win.innerHeight || 880;
       const fig = figureAt(t2, curW, curH);
       currentOpeningFig = fig;
-      if (t2 >= TIMING.STILL_UNTIL) {
-        syncCorner(fig.phi);
+      if (t2 >= TIMING.TURN) syncCorner(fig.phi);
+      if (t2 >= TIMING.LAND) {
+        if (finishing) {
+          finished();
+          return;
+        }
+        landOnCorner();
       }
-      if (t2 >= TIMING.LAND) landOnCorner();
       if (ctx && canvas && !landed) {
         const dpr = win && win.devicePixelRatio || 1;
         const bw = Math.round(curW * dpr), bh = Math.round(curH * dpr);
@@ -30399,26 +30438,27 @@ What is typed here stays in this browser.`;
         }
         const ground = getGroundRgb(doc);
         if (ctx.clearRect) ctx.clearRect(0, 0, curW, curH);
-        if (fig.ground > 0 && ctx.fillStyle && ctx.fillRect) {
-          ctx.fillStyle = rgb(ground);
-          ctx.globalAlpha = fig.ground;
-          ctx.fillRect(0, 0, curW, curH);
+        const strip = fig.band > 0 ? Math.round(stripBottom() * dpr) : 0;
+        if (strip && veil && veil.style && veil.style.setProperty) veil.style.setProperty("background-color", "transparent");
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = rgb(ground);
+        if (!finishing) ctx.fillRect(0, strip, bw, bh - strip);
+        if (strip) {
+          ctx.globalAlpha = 1 - fig.band;
+          ctx.fillRect(0, 0, bw, strip);
           ctx.globalAlpha = 1;
         }
-        const curColour = Array.isArray(fig.colour) ? fig.colour : INK_RGB;
-        drawLine(ctx, fig.phi, fig, {
-          depth: fig.depth,
-          far: 0.4,
-          colour: curColour,
-          bg: mix(ground, curColour, fig.ground),
-          alpha: fig.alpha
-        });
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const colour = mix(cornerInk(), INK_RGB, fig.ink);
+        if (!((fig.band > 0 || fig.ink > 0) && drawLit(fig, colour, dpr))) {
+          drawLine(ctx, fig.phi, fig, { depth: 1, far: 0.4, colour, bg: ground, alpha: fig.alpha });
+        }
       }
-      if (t2 >= TIMING.ARRIVE) {
+      if (t2 >= TIMING.ARRIVE && !state.ended) {
         waitReady.then(() => giveWay("time"));
         return;
       }
-      if (!state.ended && win && win.requestAnimationFrame) {
+      if ((!state.ended || finishing) && win && win.requestAnimationFrame) {
         rafId = win.requestAnimationFrame(renderFrame);
       }
     }
