@@ -283,7 +283,7 @@ function ecRowsRove(box,on){
 }
 function wireEcRows(box){
   ecRowsRove(box,null);
-  if(box._ecRows) return;
+  if(box._ecRows || typeof box.addEventListener!=="function") return;
   box._ecRows=true;
   box.addEventListener("focusin",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) ecRowsRove(box,r); });
   box.addEventListener("dblclick",e=>{

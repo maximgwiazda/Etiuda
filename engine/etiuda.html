@@ -40020,7 +40020,7 @@ What is typed here stays in this browser.`;
   }
   function wireEcRows(box) {
     ecRowsRove(box, null);
-    if (box._ecRows) return;
+    if (box._ecRows || typeof box.addEventListener !== "function") return;
     box._ecRows = true;
     box.addEventListener("focusin", (e) => {
       const r = e.target.closest && e.target.closest(".ec-row");
