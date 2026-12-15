@@ -735,7 +735,7 @@ function ejectUndoTests() {
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(",
     "function keepKeys(", "function putBack(", "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(",
     "function mergeById(", "function heldInto(", "function tabsInto(", "function bringBackCleared(",
-    "function ejectKeys(", "function ejectCatalog(", "function undoEject("];
+    "function ejectKeys(", "function ejectCatalog(", "function putCatalogDown(", "function undoEject("];
   const OWN_PACK = JSON.stringify({ overrides: { c1: { t: "mine" } }, custom: [{ id: "u1" }], favourites: ["c1"], hidden: ["c2"],
     intentFavourites: ["i1"], intentHidden: ["i2"], searchMisses: 3, editBases: { c1: "b" }, cardOrder: ["c1"] });
   const LAYER = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=")
@@ -7563,7 +7563,7 @@ function libraryRowsTests() {
 
   const mt = fs.readFileSync(path.join(E.ROOT, "src", "modules", "maintenance.js"), "utf8");
   const store = fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8");
-  const B = String.fromCharCode(92), HOME = "C:" + B + "Users" + B + "ann", DOCS = HOME + B + "Documents" + B + "Etiuda";
+  const B = String.fromCharCode(92), HOME = "C:" + B + "Users" + B + "ann", DOCS = HOME + B + "Documents" + B + "Etiuda" + B + "catalogs";
   const place = w => {
     try {
       return new Function("catalogLoaded", "storedCatalog", "eDeskHome", "nsGet", "eHost", "eCatalogAccepted", "eCatalog",
@@ -7583,7 +7583,7 @@ function libraryRowsTests() {
     P(place({ host: true, loaded: true, ns: { CatalogFile: "" }, accepted: true, file: "team.ec", in: HOME + B + "Desktop" })),
     P(place({ host: true, loaded: true, ns: { CatalogFile: "", CatalogFrom: "mine.ec" } })),
     P(place({ host: true }))], [
-    "team.ec | Documents" + B + "Etiuda | %USERPROFILE%" + B + "Documents" + B + "Etiuda",
+    "team.ec | Documents" + B + "Etiuda" + B + "catalogs | %USERPROFILE%" + B + "Documents" + B + "Etiuda" + B + "catalogs",
     "team.ec | the chosen catalog folder's | D:" + B + "shared",
     "sample-catalog.ec | the program's own | inside the program",
     "team.ec | found beside the program | %USERPROFILE%" + B + "Desktop",

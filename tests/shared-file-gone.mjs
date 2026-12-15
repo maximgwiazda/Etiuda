@@ -30,7 +30,7 @@ function check(ok, line) {
 const sha = buf => crypto.createHash("sha256").update(buf).digest("hex");
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-sharedgone-"));
-const UD = path.join(BASE, "user-data"), DOCS = path.join(BASE, "documents"), FOLDER = path.join(DOCS, "Etiuda");
+const UD = path.join(BASE, "user-data"), DOCS = path.join(BASE, "documents"), FOLDER = path.join(DOCS, "Etiuda", "catalogs");
 [UD, FOLDER].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 const quiet = { log: () => {}, error: () => {}, warn: () => {} };

@@ -10,6 +10,15 @@
  *   r2 and a double click on it does what its first button does (the catalog in use is ejected)
  *   r3 the rows stand as one stop in the Tab order, and the arrows, Home and End walk them
  *   r4 Enter on a row does what the double click does
+ *   x1 on a desk whose host lists the person's own files, those rows offer Delete as their last button and as the menu's last row,
+ *      under a line, and the shipped sample's and a team's rows do not
+ *   x2 Delete asks first, on its button: the file's name, where it goes, Cancel holding the focus; Cancel asks the host nothing
+ *   x3 confirmed on a row not in use, the host is asked to delete that file, nothing is ejected, and the toast says where it went
+ *   x4 the Delete key on the catalog in use asks on the row, says it is ejected first; confirmed, the host is asked to delete it and
+ *      let it go, and only then is it put down, with no Undo
+ *   x6 the right-click list reads Load or Eject; a line, Show in folder and Copy the path for a file in a folder; a line, Delete
+ *      for one of the person's own; the shipped sample has no file acts; the two file acts ask the host by the file's name
+ *   x5 where the host refuses, the toast says the file stays where it is, and the catalog in use is not put down
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -37,10 +46,11 @@ const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.
 const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 let browser = null;
 
-async function boot(withCatalog) {
+async function boot(withCatalog, host) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+  if (host) await page.evaluateOnNewDocument(host);
   await page.evaluateOnNewDocument(() => {
     try {
       for (const [k, v] of [
@@ -163,6 +173,141 @@ try {
   });
   check(r4.loadedRows === 0 && /ejected/i.test(r4.toast), "r4 Enter on the row of the catalog in use does what the double click does", r4);
   await keyed.close();
+
+  /* ---- Delete, on a desk whose host lists the folder: the catalog in use (by its id), another of the person's own, the
+     shipped sample and a team's catalog. What the host is asked is kept in order on window.__asked. ---- */
+  const hostWith = refuse => () => {
+    window.__asked = [];
+    const rows = [
+      { name: "mine.ec", mtime: 1767225600000, cards: 2, id: "mirabelka", rev: 1, own: true },
+      { name: "other.ec", mtime: 1767225500000, cards: 2, id: "other-shop", rev: 1, own: true },
+      { name: "team.ec", mtime: 1767225400000, cards: 2, id: "team-shop", rev: 1, own: false },
+      { name: "sample-catalog.ec", mtime: 1767225300000, cards: 2, id: "sample-shop", rev: 1, builtIn: true, own: false },
+    ];
+    window.E_HOST = {
+      catalogFolder: "C:/lab/catalogs",
+      catalogFiles: () => Promise.resolve(rows),
+      catalogEject: () => { window.__asked.push("eject"); },
+      catalogFileAct: (name, act) => { window.__asked.push(act + " " + name); return Promise.resolve({ ok: true }); },
+      deleteCatalogFile: (name, eject) => { window.__asked.push("delete " + name + (eject ? " let go" : ""));
+        return Promise.resolve(window.__refuse ? { ok: false, reason: "failed" } : { ok: true }); },
+    };
+  };
+  const hosted = await boot(true, hostWith(false));
+  await hosted.evaluate(() => window.openManage());
+  await hosted.waitForSelector('#mgCatList .ec-row[data-ec-file="other.ec"]', { timeout: 15000 });
+  await sleep(300);
+  const x1 = await hosted.evaluate(async () => {
+    const row = n => document.querySelector('#mgCatList .ec-row[data-ec-file="' + n + '"]');
+    const lastIsDel = n => { const acts = row(n) ? [...row(n).querySelectorAll("button.ec-act")] : []; return acts.length > 1 && acts[acts.length - 1].hasAttribute("data-ec-delete"); };
+    const del = n => !!(row(n) && row(n).querySelector("button[data-ec-delete]"));
+    row("other.ec").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }));
+    await new Promise(res => setTimeout(res, 50));
+    const menu = [...document.querySelectorAll(".e-ctx")].pop();
+    const kids = menu ? [...menu.children].map(k => k.classList.contains("menu-sep") ? "-" : k.textContent.trim()) : [];
+    return { mine: lastIsDel("mine.ec"), other: lastIsDel("other.ec"), team: del("team.ec"), sample: del("sample-catalog.ec"),
+      loaded: !!(row("mine.ec") && row("mine.ec").classList.contains("is-loaded")), menu: kids };
+  });
+  check(x1.mine && x1.other && !x1.team && !x1.sample && x1.loaded && x1.menu[x1.menu.length - 1] === "Delete" && x1.menu[x1.menu.length - 2] === "-",
+    "x1 the person's own files offer Delete as the last button and the menu's last row under a line, the shipped sample's and a team's rows do not", x1);
+  await hosted.keyboard.press("Escape");
+
+  const x6 = await hosted.evaluate(async () => {
+    const menuOf = async n => {
+      const r = document.querySelector('#mgCatList .ec-row[data-ec-file="' + n + '"]');
+      if (!r) return null;
+      r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }));
+      await new Promise(res => setTimeout(res, 50));
+      const menu = [...document.querySelectorAll(".e-ctx")].pop();
+      const kids = menu ? [...menu.children].map(k => k.classList.contains("menu-sep") ? "-" : k.textContent.trim()) : [];
+      return { menu, kids };
+    };
+    const shut = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const out = {};
+    for (const n of ["mine.ec", "other.ec", "team.ec", "sample-catalog.ec"]) { const m = await menuOf(n); out[n] = m ? m.kids : null; shut(); await new Promise(res => setTimeout(res, 50)); }
+    window.__asked.length = 0;
+    for (const word of ["Show in folder", "Copy the path"]) {
+      const m = await menuOf("other.ec");
+      const b = m && m.menu ? [...m.menu.querySelectorAll("button[role=menuitem]")].find(x => x.textContent.trim() === word) : null;
+      if (b) b.click();
+      await new Promise(res => setTimeout(res, 100));
+    }
+    out.asked = window.__asked.slice();
+    window.__asked.length = 0;
+    return out;
+  });
+  const fileActs = ["-", "Show in folder", "Copy the path"];
+  check(JSON.stringify(x6["mine.ec"]) === JSON.stringify(["Eject"].concat(fileActs, ["-", "Delete"]))
+    && JSON.stringify(x6["other.ec"]) === JSON.stringify(["Load"].concat(fileActs, ["-", "Delete"]))
+    && JSON.stringify(x6["team.ec"]) === JSON.stringify(["Load"].concat(fileActs))
+    && JSON.stringify(x6["sample-catalog.ec"]) === JSON.stringify(["Load"])
+    && JSON.stringify(x6.asked) === JSON.stringify(["show other.ec", "copy other.ec"]),
+    "x6 the right-click list: Load or Eject, then the file acts under a line, then Delete under its own; none for the shipped sample; the file acts ask the host by name", x6);
+  await hosted.keyboard.press("Escape");
+
+  const x2 = await hosted.evaluate(async () => {
+    const b = document.querySelector('#mgCatList .ec-row[data-ec-file="other.ec"] button[data-ec-delete]');
+    if (b) b.click();
+    await new Promise(res => setTimeout(res, 300));
+    const ask = document.getElementById("eDeleteAsk");
+    const out = { title: ask ? ask.querySelector("h3").textContent : "", text: ask ? [...ask.querySelectorAll("p")].map(p => p.textContent) : [],
+      focus: document.activeElement ? document.activeElement.id : "" };
+    const stay = document.getElementById("eDeleteStay");
+    if (stay) stay.click();
+    await new Promise(res => setTimeout(res, 300));
+    out.asked = window.__asked.slice();
+    return out;
+  });
+  check(x2.title === "Delete other.ec?" && JSON.stringify(x2.text) === JSON.stringify(["The file goes to the Recycle Bin."]) && x2.focus === "eDeleteStay"
+    && x2.asked.length === 0, "x2 Delete asks first, on its button, Cancel holding the focus, and Cancel asks the host nothing", x2);
+
+  const x3 = await hosted.evaluate(async () => {
+    document.querySelector('#mgCatList .ec-row[data-ec-file="other.ec"] button[data-ec-delete]').click();
+    await new Promise(res => setTimeout(res, 300));
+    const go = document.getElementById("eDeleteGo");
+    if (go) go.click();
+    await new Promise(res => setTimeout(res, 600));
+    const toast = [...document.querySelectorAll("#toast, .toast, [role=status]")].map(x => x.textContent).join("|");
+    return { asked: window.__asked.slice(), toast, loaded: document.querySelectorAll("#mgCatList .ec-row.is-loaded").length };
+  });
+  check(JSON.stringify(x3.asked) === JSON.stringify(["delete other.ec"]) && x3.toast.indexOf("other.ec is in the Recycle Bin.") > -1 && x3.loaded === 1,
+    "x3 confirmed on a row not in use, the host deletes that file, nothing is ejected, and the toast says where it went", x3);
+
+  const x4 = await hosted.evaluate(async () => {
+    window.__asked.length = 0;
+    const row = document.querySelector('#mgCatList .ec-row[data-ec-file="mine.ec"]');
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+    await new Promise(res => setTimeout(res, 300));
+    const ask = document.getElementById("eDeleteAsk");
+    const text = ask ? [...ask.querySelectorAll("p")].map(p => p.textContent) : [];
+    const go = document.getElementById("eDeleteGo");
+    if (go) go.click();
+    await new Promise(res => setTimeout(res, 600));
+    const toast = [...document.querySelectorAll("#toast, .toast, [role=status]")].map(x => x.textContent).join("|");
+    return { text, asked: window.__asked.slice(), toast, undo: !!document.getElementById("eUndo") };
+  });
+  check(x4.text[0] === "It is ejected first, and the file goes to the Recycle Bin." && JSON.stringify(x4.asked) === JSON.stringify(["delete mine.ec let go", "eject"])
+    && x4.toast.indexOf("mine.ec is in the Recycle Bin.") > -1 && !x4.undo,
+    "x4 the Delete key on the catalog in use asks on the row; confirmed, the file goes first and the catalog is put down after, with no Undo", x4);
+  await hosted.close();
+
+  const refused = await boot(true, hostWith(true));
+  await refused.evaluate(() => { window.__refuse = true; window.openManage(); });
+  await refused.waitForSelector('#mgCatList .ec-row.is-loaded button[data-ec-delete]', { timeout: 15000 });
+  await sleep(300);
+  const x5 = await refused.evaluate(async () => {
+    document.querySelector('#mgCatList .ec-row.is-loaded button[data-ec-delete]').click();
+    await new Promise(res => setTimeout(res, 300));
+    const go = document.getElementById("eDeleteGo");
+    if (go) go.click();
+    await new Promise(res => setTimeout(res, 600));
+    const toast = [...document.querySelectorAll("#toast, .toast, [role=status]")].map(x => x.textContent).join("|");
+    return { asked: window.__asked.slice(), toast, loaded: document.querySelectorAll("#mgCatList .ec-row.is-loaded").length, cards: document.querySelectorAll("#list .card").length };
+  });
+  check(JSON.stringify(x5.asked) === JSON.stringify(["delete mine.ec let go"]) && x5.toast.indexOf("mine.ec could not be moved to the Recycle Bin, so it stays where it is.") > -1
+    && x5.loaded === 1 && x5.cards > 0, "x5 where the host refuses, the toast says the file stays where it is, and the catalog in use is not put down", x5);
+  await refused.close();
 } catch (e) {
   check(false, "run crashed: " + e.message, e.stack);
 } finally {
@@ -170,6 +315,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=6");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=12");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 6 ? 1 : 0);
+process.exit(fails || checks !== 12 ? 1 : 0);

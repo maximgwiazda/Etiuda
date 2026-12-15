@@ -349,7 +349,7 @@ try {
   const calls = callsOf();
   const unnamed = calls.filter(c => !c.leaves && !STAYS[c.file]);
   const named = Object.keys(STAYS).filter(f => !calls.some(c => c.file === f));
-  check(calls.length === 17 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
+  check(calls.length === 18 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
   const lines = (f, leaves) => calls.filter(c => c.file === f && c.leaves === leaves).length;
   const teamCalls = [];
   for (const f of fs.readdirSync(MODS).filter(n => n.endsWith(".js"))) {
@@ -365,7 +365,7 @@ try {
     }
   }
   check(lines("card-share.js", true) === 3 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1 && lines("catalog-file.js", true) === 1
-    && lines("local-memory.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
+    && lines("local-memory.js", true) === 1 && lines("catalog-offer.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
   "h4b the callers that hang from a card, the Library, Maintenance or Settings' sync rows each pass leave", calls.map(c => c.file + ":" + c.line + (c.leaves ? "+" : "-")));
   check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape"].join(),
     "h4c openTeamBubble's three users: the sign-in panel and the Private notice take its default, the invitation's confirm passes leave as its own Cancel (escape)", teamCalls);

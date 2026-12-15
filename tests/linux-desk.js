@@ -147,7 +147,7 @@ function png(img, file) {
 /* ---- one launch on a lab of its own ---- */
 async function launch(name, extra, env) {
   const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-linux-desk-" + name + "-"));
-  const ud = path.join(lab, "user-data"), docs = path.join(lab, "documents"), cats = path.join(docs, "Etiuda"), net = path.join(lab, "net.json");
+  const ud = path.join(lab, "user-data"), docs = path.join(lab, "documents"), cats = path.join(docs, "Etiuda", "catalogs"), net = path.join(lab, "net.json");
   fs.mkdirSync(docs, { recursive: true });
   const out = [];
   const child = E.shellLaunch(WHO, PROGRAM, ["--user-data-dir=" + ud, "--log-net-log=" + net].concat(extra || []),

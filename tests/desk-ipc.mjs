@@ -471,8 +471,9 @@ try {
      layer are invented here. Every file is read back from the disk the way another desk or Studio
      would find it, and the signature is checked with node's own Ed25519 over the engine's own
      signed bytes, so the shell's canonical form is held to the engine's. --------------------- */
+  /* The default layout: the catalog files in catalogs/, the desk's own folder beside it. */
   const FOLDER = path.join(UD, "Etiuda");
-  fs.mkdirSync(FOLDER, { recursive: true });
+  fs.mkdirSync(path.join(FOLDER, "catalogs"), { recursive: true });
   const fake = () => {
     const store = Object.create(null);
     return new Proxy(function () {}, {

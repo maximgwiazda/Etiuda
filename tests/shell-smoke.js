@@ -1307,8 +1307,9 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   /* ---- 2k: the default folder, the one leg that may touch this machine --------------------- */
 
-  const DOCS = path.join(os.homedir(), "Documents", "Etiuda");
-  const docsExisted = fs.existsSync(DOCS);
+  /* The default catalog folder is catalogs/ inside Documents/Etiuda; the desks/ folder sits beside it. */
+  const DOCS_ROOT = path.join(os.homedir(), "Documents", "Etiuda"), DOCS = path.join(DOCS_ROOT, "catalogs");
+  const rootExisted = fs.existsSync(DOCS_ROOT), docsExisted = fs.existsSync(DOCS);
   /* A FIRST RUN GIVES THIS FOLDER THE SAMPLE, where no file of its name is there
      already; the sample is on disk after the run, and one this run wrote is taken away again below. */
   const docsSample = path.join(DOCS, "sample-catalog.ec");
@@ -1323,7 +1324,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
   const wroteSample = !sampleExisted && fs.existsSync(docsSample);
   check(saidFolder && fs.existsSync(DOCS) && (sampleExisted || wroteSample),
-    "2k a first run with no folder set makes Documents/Etiuda and reads from it: the shell named "
+    "2k a first run with no folder set makes Documents/Etiuda/catalogs and reads from it: the shell named "
     + DOCS + " (" + saidFolder + ") and it is on disk (" + fs.existsSync(DOCS) + "), and the sample is in it ("
     + (sampleExisted ? "it was there before" : "written by this run") + ")"
     + (docsExisted ? "; it was there before this run, so only the naming is this run's" : ""));
@@ -1336,7 +1337,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   if (fs.existsSync(docsSample) && !sampleExisted)
     note("the sample this leg seeded could not be removed and stays: " + docsSample);
   if (!docsExisted) {
-    try { fs.rmdirSync(DOCS); } catch (x) { note("Documents/Etiuda is not empty and stays: " + DOCS); }
+    try { fs.rmdirSync(DOCS); } catch (x) { note("Documents/Etiuda/catalogs is not empty and stays: " + DOCS); }
+  }
+  if (!rootExisted) {
+    try { fs.rmdirSync(DOCS_ROOT); } catch (x) { note("Documents/Etiuda is not empty and stays: " + DOCS_ROOT); }
   }
 
   /* ---- 2k2 to 2k4: the sample the installer carries, and the two folders --------------------
@@ -1352,7 +1356,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const SAMPLE_IN_TREE = path.join(E.ROOT, "shell", "sample-catalog.ec");
   const SEED_CARDS = cardsOf(SAMPLE_IN_TREE);
   const seedDocs = name => { const d = path.join(LAB, "docs-" + name); fs.mkdirSync(d, { recursive: true }); return d; };
-  const seededDir = d => path.join(d, "Etiuda");
+  const seededDir = d => path.join(d, "Etiuda", "catalogs");
   listed = d => { try { return fs.readdirSync(seededDir(d)).sort(); } catch (x) { return ["<no folder>"]; } };
 
   /* WHAT A FIRST RUN PUTS ON SCREEN, read once the tour has had its moment: the empty desk with
@@ -1833,7 +1837,9 @@ const placeEc = (dir, from, as, minutesOld) => {
                tags: Array.from(r.querySelectorAll(".ec-tag")).map(t => t.textContent),
                /* The loaded row says so in words since board 1019 (7): a green In use beside its name. */
                tick: (r.querySelector(".ec-inuse") || {}).textContent || "",
-               act: Array.from(r.querySelectorAll("button.btn")).map(b => b.getAttribute("aria-label") || b.textContent).join("|"),
+               /* Delete, on every file of the person's own folder, is read apart: `act` is the load acts. */
+               act: Array.from(r.querySelectorAll("button.btn")).filter(b => !b.hasAttribute("data-ec-delete")).map(b => b.getAttribute("aria-label") || b.textContent).join("|"),
+               del: !!r.querySelector("button[data-ec-delete]"),
                box: (() => { const b = r.querySelector("button").getBoundingClientRect();
                              return [Math.round(b.width), Math.round(b.height)]; })(),
              })),
@@ -1852,7 +1858,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(lib.step === "open" && lib.rows.length === 2
         && lib.rows.filter(r => r.name === "one-edition.ec").length === 1
         && lib.rows.filter(r => r.name === "another.ec").length === 1
-        && lib.rows.every(r => r.act === "Load" && r.box[0] > 0 && r.box[1] > 0 && !r.loaded)
+        && lib.rows.every(r => r.act === "Load" && r.del && r.box[0] > 0 && r.box[1] > 0 && !r.loaded)
         && edLine !== "" && noLine !== "" && emptyLine === ""
         && stamped === edLine && DATE_RE.test(neitherTime)
         && stampLeads(edRow.meta, edLine) && stampLeads(noEdRow.meta, noLine)
@@ -1862,7 +1868,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + ", the page's line for the fixture being " + JSON.stringify(edLine)
     + ") and the file's write time only where it has neither (" + JSON.stringify(noEdRow.meta)
     + "; a file with neither reads " + JSON.stringify(neitherTime)
-    + "), its size and a Load button, and the folder's own two controls beside them: "
+    + "), its size, a Load button and a Delete, and the folder's own two controls beside them: "
     + JSON.stringify(lib));
   check(fiveCounts(edRow.meta) && fiveCounts(noEdRow.meta)
         && metaParts(edRow.meta)[0] === edLine
@@ -2075,7 +2081,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* EXPORT IS NOT ON THAT ROW, and this desk is why: the catalog was loaded a moment ago and
      nothing has been edited on top of it, so the file it came out of already holds every word an
      export would write. The mark, not a word, is what says which row is loaded. */
-  check(lib2.step === "open" && loadedRow.loaded && loadedRow.act === "Eject"
+  check(lib2.step === "open" && loadedRow.loaded && loadedRow.act === "Eject" && loadedRow.del
         && loadedRow.tick === "In use" && loadedRow.tags.length === 0
         && !otherRow.loaded && otherRow.act === "Load" && otherRow.tags.indexOf("Newer") > -1,
     "2q4 the loaded file is the marked row, and the only one carrying the acts that belong to a"

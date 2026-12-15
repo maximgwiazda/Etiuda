@@ -98,9 +98,20 @@ function ctxRowsFor(target){
   return null;
 }
 
-/* A catalog's row in the Library offers the acts its buttons already are, in their own words. */
+/* A catalog's row in the Library offers the acts its buttons already are, in their own words: Load or Eject, then Export…;
+   for a file in a folder, Show in folder and Copy the path under a line; Delete last, under its own, asking on the row. The
+   file acts and Delete are catalog-offer.js's, reached by an ec-file-act event on the row. */
 function catalogRows(row){
-  const rows=Array.from(row.querySelectorAll("button.ec-act")).map(b=>({ label:label(b,b.textContent), act:()=>press(b) }));
+  const acts=Array.from(row.querySelectorAll("button.ec-act"));
+  const exp=acts.find(b=>b.hasAttribute("data-ec-export")), del=acts.find(b=>b.hasAttribute("data-ec-delete"));
+  const item=b=>({ label:label(b,b.textContent), act:()=>press(b) });
+  const fileAct=kind=>()=>row.dispatchEvent(new CustomEvent("ec-file-act",{ bubbles:true, detail:kind }));
+  const rows=acts.filter(b=>b!==exp && b!==del).map(item);
+  if(exp) rows.push(item(exp));
+  /* Saved copies… stands here once the Saved copies bubble opens at one file. */
+  if(row.hasAttribute("data-ec-file") && !row.hasAttribute("data-ec-builtin"))
+    rows.push("-", { label:t("Show in folder"), act:fileAct("show") }, { label:t("Copy the path"), act:fileAct("copy") });
+  if(del) rows.push("-", { label:label(del,del.textContent), act:fileAct("delete") });
   return rows.length ? rows : null;
 }
 

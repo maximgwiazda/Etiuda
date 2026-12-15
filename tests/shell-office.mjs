@@ -626,7 +626,7 @@ try {
      difference: the newer file below passes the first and fails the second. */
   {
     const S = loadShell();
-    const folder = path.join(S.DOCS, "Etiuda");
+    const folder = path.join(S.DOCS, "Etiuda", "catalogs");
     realFs.mkdirSync(folder, { recursive: true });
     const OLD = path.join(folder, "lamps-old.ec"), NEW = path.join(folder, "lamps-new.ec");
     realFs.writeFileSync(OLD, JSON.stringify(goodCatalog()), "utf8");
@@ -663,7 +663,7 @@ try {
   {
     const big = async src => {
       const S = loadShell(src ? { src } : undefined);
-      const folder = path.join(S.DOCS, "Etiuda");
+      const folder = path.join(S.DOCS, "Etiuda", "catalogs");
       realFs.mkdirSync(folder, { recursive: true });
       const GOOD = path.join(folder, "lamps.ec"), HUGE = path.join(folder, "huge.ec");
       realFs.writeFileSync(GOOD, JSON.stringify(goodCatalog()), "utf8");
@@ -931,7 +931,7 @@ try {
     const firstClock = fakeClock();
     const fresh = loadShell({ ready: true, clock: firstClock });
     fresh.ctl.watch = (real, dir) => { const w = new EventEmitter(); w.close = () => {}; w.dir = dir; return w; };
-    const own = path.join(fresh.DOCS, "Etiuda");
+    const own = path.join(fresh.DOCS, "Etiuda", "catalogs");
     const ownBefore = realFs.existsSync(own);
     await settle();
     const ownDown = fresh.said.filter(l => /catalog folder .* did not answer/.test(l)).length;
@@ -969,7 +969,7 @@ try {
   }
 
   /* ---- 5. the samples a first run gives, and which copy of a name is read ----------------------
-     A first run copies every catalog the shell ships into the default Documents/Etiuda, once per
+     A first run copies every catalog the shell ships into the default Documents/Etiuda/catalogs, once per
      desk; a file of the same name there is the one read and listed, whatever its bytes. Booted as far
      as the window over a Documents folder of the lab's own. */
   {
@@ -983,7 +983,7 @@ try {
     const start = async (desk, before) => {
       const S = loadShell({ ready: true, clock: fakeClock(), desk: desk });
       S.ctl.watch = () => { const w = new EventEmitter(); w.close = () => {}; return w; };
-      const own = path.join(S.DOCS, "Etiuda");
+      const own = path.join(S.DOCS, "Etiuda", "catalogs");
       if (before) { realFs.mkdirSync(own, { recursive: true }); before(own); }
       await settle();
       let keys = {};
@@ -996,7 +996,7 @@ try {
     const same = first.files.join(",") === SHIPPED.join(",")
       && SHIPPED.every(n => realFs.readFileSync(path.join(first.own, n)).equals(shippedBytes(n)));
     check(SHIPPED.length > 0 && same && first.keys["e~sampled"] === "1",
-      "5a a first run puts a copy of every catalog the shell ships into Documents/Etiuda, byte for byte, and writes"
+      "5a a first run puts a copy of every catalog the shell ships into Documents/Etiuda/catalogs, byte for byte, and writes"
       + " the desk, so the next run is not a first one: " + JSON.stringify({ shipped: SHIPPED, folder: first.files, given: first.keys["e~sampled"] }));
 
     const later = await start({ eTheme: "dark" });
@@ -1415,7 +1415,7 @@ try {
     const crypto = nodeRequire("node:crypto");
     const V2 = await import(MOD("catalog-v2.js"));
     const S = loadShell();
-    const folder = path.join(S.DOCS, "Etiuda");
+    const folder = path.join(S.DOCS, "Etiuda", "catalogs");
     realFs.mkdirSync(folder, { recursive: true });
     const TOP = path.join(folder, "lamps.ec");
     const lead = Object.assign(goodCatalog(), { rev: 4, grew: { id: "lamp-origin", rev: 2, sha: "sha256:" + "ab".repeat(32) } });
@@ -1435,7 +1435,7 @@ try {
       doc.sig = { alg: "Ed25519", keyId: id };
       doc.sig.value = crypto.sign(null, Buffer.concat([Buffer.from("etiuda-desk-branch\n"), Buffer.from(V2.v2SignedBytes(doc))]), pair.privateKey).toString("hex");
       if (opt.spoil) doc.cards[0].title.en += "!";
-      const dir = path.join(folder, "desks", opt.inFolder || id);
+      const dir = path.join(path.dirname(folder), "desks", opt.inFolder || id);
       realFs.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, "lamps-" + sha8("lamp-shop") + ".ec");
       realFs.writeFileSync(file, JSON.stringify(doc), "utf8");
@@ -1487,7 +1487,7 @@ try {
     const crypto = nodeRequire("node:crypto");
     const V2 = await import(MOD("catalog-v2.js"));
     const S = loadShell();
-    const folder = path.join(S.DOCS, "Etiuda");
+    const folder = path.join(S.DOCS, "Etiuda", "catalogs");
     realFs.mkdirSync(folder, { recursive: true });
     const A = path.join(folder, "lamps.ec");
     realFs.writeFileSync(A, JSON.stringify(goodCatalog()), "utf8");
@@ -1525,8 +1525,8 @@ try {
       "80d a higher edition under another name and an older date is in the listing that is sent, and the catalog text the shell offers is still the newest file's alone (" + l3.length + " listings, rev " + r3.rev + ", " + texts() + " catalog text(s))");
 
     const DESK = "k-" + crypto.createHash("sha256").update(Buffer.alloc(32, 7)).digest("hex").slice(0, 16);
-    realFs.mkdirSync(path.join(folder, "desks", DESK), { recursive: true });
-    realFs.writeFileSync(path.join(folder, "desks", DESK, "x.ec"), "{}", "utf8");
+    realFs.mkdirSync(path.join(path.dirname(folder), "desks", DESK), { recursive: true });
+    realFs.writeFileSync(path.join(path.dirname(folder), "desks", DESK, "x.ec"), "{}", "utf8");
     S.api.catalogChanged(S.win);
     check(listings().length === 3,
       "80e a file in desks/ that is not genuine changes nothing in the listing, so sends nothing (" + listings().length + ")");
@@ -1547,7 +1547,7 @@ try {
   /* ---- 11. a file whose read fails once is listed with its id once it can be read ---- */
   {
     const S = loadShell();
-    const folder = path.join(S.DOCS, "Etiuda");
+    const folder = path.join(S.DOCS, "Etiuda", "catalogs");
     realFs.mkdirSync(folder, { recursive: true });
     const A = path.join(folder, "held.ec");
     realFs.writeFileSync(A, JSON.stringify(goodCatalog()), "utf8");

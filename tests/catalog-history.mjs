@@ -38,7 +38,7 @@ const sha = buf => crypto.createHash("sha256").update(buf).digest("hex");
 const DAY = 24 * 60 * 60 * 1000;
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-history-"));
-const UD = path.join(BASE, "user-data"), DOCS = path.join(BASE, "documents"), FOLDER = path.join(DOCS, "Etiuda");
+const UD = path.join(BASE, "user-data"), DOCS = path.join(BASE, "documents"), DESK_ROOT = path.join(DOCS, "Etiuda"), FOLDER = path.join(DESK_ROOT, "catalogs");
 const ELSEWHERE = path.join(BASE, "elsewhere");
 [UD, FOLDER, ELSEWHERE].forEach(d => fs.mkdirSync(d, { recursive: true }));
 const HIST = path.join(UD, "catalog-history");
@@ -140,7 +140,7 @@ try {
     "1d a new edition over the same file is a second version, and the first is still its own bytes exactly (" + v2.length + " versions)");
 
   write(OTHER, catalog("other", 1, "Other"), Date.now() - 60000);
-  const theirs = path.join(FOLDER, "desks", "k-0123456789abcdef");
+  const theirs = path.join(DESK_ROOT, "desks", "k-0123456789abcdef");
   fs.mkdirSync(theirs, { recursive: true });
   const THEIRS = path.join(theirs, "shop-0a0b0c0d.ec");
   write(THEIRS, catalog("k-0123456789abcdef-0a0b0c0d", 1, "Theirs", { desk: { id: "k-0123456789abcdef", key: "cd".repeat(32), box: "ef".repeat(32), name: "Ann" } }));
@@ -156,7 +156,7 @@ try {
   const tail = sha(Buffer.from("shop")).slice(0, 8);
   const ownText = catalog(me ? me.id + "-" + tail : "x", 1, "Mine", { desk: me ? { id: me.id, key: me.key, box: me.box, name: "Ala K." } : {} });
   const wrote = await A.ask("etiuda:branch-write", "shop-" + tail, ownText);
-  const OWN = me ? path.join(FOLDER, "desks", me.id, "shop-" + tail + ".ec") : "";
+  const OWN = me ? path.join(DESK_ROOT, "desks", me.id, "shop-" + tail + ".ec") : "";
   const ownV = OWN ? of(OWN) : [];
   check(!!wrote && wrote.ok === true && ownV.length === 1 && ownV[0].wrote === true && ownV[0].signed === "desk"
     && Buffer.compare(unzip(ownV[0].sha), fs.readFileSync(OWN)) === 0,

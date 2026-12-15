@@ -2157,11 +2157,13 @@ try {
     "5aa the shell reads the clipboard at no place, and a read planted in it is refused: "
     + clipSites.length + " site(s), forbid hits on the plant " + plantedReach);
   const writes = shellCode.match(/clipboard\s*\.\s*write\w*\s*\(/g) || [];
-  /* Two places since Enter after a reword: the desk's own copy, and the reword's result the shell itself kept (pickReworded). */
+  /* Three places: the desk's own copy, the reword's result the shell itself kept (pickReworded), and Copy the path on a
+     catalog's row, which writes the path of a file in the catalog folder. */
   const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget;pickReworded="";clipboard\.writeText\(text\);hidePicker\(true\);/.test(shellCode);
-  check(writes.length === 2 && /clipboard\.writeText\(pickClipText\(v\.text,\s*process\.platform\)\)/.test(shellCode) && putSite
-    && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 2,
-    "5b the shell writes the clipboard at two places, the desk's own text and the reword's result it kept: " + writes.length + " write site(s), the put's " + putSite);
+  const pathSite = /const file=path\.join\(catalogFolder\(\),base\);[^]*?else clipboard\.writeText\(file\);/.test(shellCode);
+  check(writes.length === 3 && /clipboard\.writeText\(pickClipText\(v\.text,\s*process\.platform\)\)/.test(shellCode) && putSite && pathSite
+    && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 3,
+    "5b the shell writes the clipboard at three places, the desk's own text, the reword's result it kept, and a catalog file's path: " + writes.length + " write site(s), the put's " + putSite);
   const MODS = ["electron", "node:child_process", "node:path", "node:fs", "node:os", "node:crypto", "node:zlib",
     /* Board 989: node:tls, only to add the system's roots to Node's own; it reaches no window, screen, clipboard or key. */
     "node:tls",

@@ -162,7 +162,7 @@ function catalogConfinement(ud, env) {
       return { ok: false, why: "ETIUDA_TEST_DOCUMENTS names " + docs + ", which is this person's own"
         + " Documents (" + REAL_DOCUMENTS + ") or a folder holding it" };
     return { ok: true, how: "ETIUDA_TEST_DOCUMENTS puts the default catalog folder at "
-      + path.join(docs, "Etiuda") };
+      + path.join(docs, "Etiuda", "catalogs") };
   }
   const file = path.join(ud || REAL_USER_DATA, "desk.json");
   let pinned = "";

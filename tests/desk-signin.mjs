@@ -765,6 +765,8 @@ CASES.renewProviderLost = async s => {
 /* ---- the renewal's wiring, evaluated with stand-ins for the shell around it --------------------------------------------- */
 const WIRE_DECLS = ["const SIGNIN_RENEW_MS =", "const SIGNIN_HOURLY_MS =", "function signinRenewDue(", "const SIGNIN_FIRST_MS =", "const SIGNIN_RESUME_GAP_MS =", "function signinResumeRenew(", "async function signinRenewNow(", "function armSigninRenew(", "function signinOutNow(",
   "function signinOutSend(", "function signinOutAgain(", "function signinLeave(", "function signinTick(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOutWanted("];
+/* desksOf, lifted bodies' stand-in: a lab's folder is never the default, so its desks/ is inside it. */
+const DESKS_OF = "function desksOf(r) { return path.join(r, \"desks\"); }\n";
 const WIRE_STANDS = ["harnessLaunch", "PLACED_ASIDE", "signinState", "signinOffered", "branchIdentity", "signinIdentity", "signinIo", "net", "signinRenewHeld",
   "signinSave", "tellSignin", "setTimeout", "pinnedLead", "signinTeamHere", "fs", "path", "catalogFolder", "SEAT_NAME", "signinView", "signoutAsk", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "unlinkOwn", "stand", "signinRevokedNext",
   "storeTurn", "storeForget", "storeEndAgain", "storeLeaveNow", "app", "require", "Date", "relayHere", "signinClockNow", "signinOnlineNow", "signinStopArm", "SIGNIN_CLOCK_KEEP_MS"];
@@ -786,7 +788,7 @@ function loadWire(st, swap) {
     text = text.replace(swap[0], swap[1]);
   }
   const body = "let signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0, signinDailyAt = 0, signinOnline = null, signinClockKept = 0;\n"
-    + "function signinFlush() { stand.flushes++; return true; }\n" + text
+    + "function signinFlush() { stand.flushes++; return true; }\n" + DESKS_OF + text
     + "\nreturn { signinRenewNow, armSigninRenew, SIGNIN_RENEW_MS, SIGNIN_FIRST_MS, SIGNIN_HOURLY_MS: typeof SIGNIN_HOURLY_MS === \"undefined\" ? 0 : SIGNIN_HOURLY_MS, SIGNIN_RESUME_GAP_MS: typeof SIGNIN_RESUME_GAP_MS === \"undefined\" ? 0 : SIGNIN_RESUME_GAP_MS,"
     + " signinResumeRenew: typeof signinResumeRenew === \"undefined\" ? undefined : signinResumeRenew,"
     + " signinTick: typeof signinTick === \"undefined\" ? undefined : signinTick,"
@@ -953,7 +955,7 @@ function loadFlush(s, st, swap) {
     fs: { existsSync: p => st.files.has(p), mkdirSync: () => {} }, writeReplacing: (p, t) => { st.files.add(p); st.writes.push({ p, t }); },
     seatFileText: s.seatFileText, SEAT_NAME: s.SEAT_NAME, console: { error() {} }, signinRevokedHas: s.signinRevokedHas, signinCertOk: s.signinCertOk, signinCertEarly: s.signinCertEarly,
     Date: { now: () => NOW } };
-  return new Function(...FLUSH_STANDS, "let signinWrote = \"\";\n" + text + "\nreturn signinFlush;")(...FLUSH_STANDS.map(n => n === "teamJoin" ? st.join : vals[n]));
+  return new Function(...FLUSH_STANDS, "let signinWrote = \"\";\n" + DESKS_OF + text + "\nreturn signinFlush;")(...FLUSH_STANDS.map(n => n === "teamJoin" ? st.join : vals[n]));
 }
 /* A desk signed in first writes its seat where its lead is pinned, once, and again where its file went or the folder changed, and not
    otherwise; a relay invitation's join, no team, and (P2) a request to join with no lead pinned write nothing: a request is made over the
@@ -3112,7 +3114,7 @@ function loadCancel(st, swap) {
     deskBranch: {}, unlinkOwn: f => { st.unlinked.push(f); }, joinFile: () => "/relay/" + RT + "/desks/" + DESK_ID + "/join.json", newestEpoch: () => 0,
     undoInvite: () => { st.undone++; }, persistDeskEnvelope: () => {}, joinView: () => ({ view: true }), endRefusedRelay: j => { st.ended.push(j); },
     requestSent: () => st.sent !== false, signinOutWanted: () => false, signinTeamHere: () => false, sendJoin: () => {}, storeForget: () => {}, signinOutSend: () => {} };
-  const body = "let deskKeys = {}, teamJoin = init.join, joinTold = true, signinWrote = \"\", theWindow = null, SEAT_NAME = \"seat.json\", path = null, catalogFolder = () => \"\";\n" + text + "\nreturn { cancelJoin, refusedWithdrawEnds, signinLeave, join: () => teamJoin };";
+  const body = "let deskKeys = {}, teamJoin = init.join, joinTold = true, signinWrote = \"\", theWindow = null, SEAT_NAME = \"seat.json\", path = null, catalogFolder = () => \"\";\n" + DESKS_OF + text + "\nreturn { cancelJoin, refusedWithdrawEnds, signinLeave, join: () => teamJoin };";
   return new Function(...CANCEL_STANDS, body)(...CANCEL_STANDS.map(n => vals[n]));
 }
 const cancelStand = (join, accepted) => ({ join, accepted, withdrawn: [], unlinked: [], undone: 0, ended: [] });
@@ -3279,7 +3281,7 @@ function loadSwitch(st, swap) {
   }
   const body = "let signinBusy = null, signinClick = null, signinSaid = \"\", signinWrote = \"kept\", signinRenewing = null, signinOutFlight = null, signinTimer = null;\n"
     + "function signinView() { const h = signinState().held; return { signedIn: h ? h.provider : \"\", said: signinSaid, busy: signinBusy ? signinBusy.provider : \"\" }; }\n"
-    + text + "\nreturn { signinOutNow: typeof signinOutNow === \"undefined\" ? undefined : signinOutNow, signinRenewNow, signinOutSend,"
+    + DESKS_OF + text + "\nreturn { signinOutNow: typeof signinOutNow === \"undefined\" ? undefined : signinOutNow, signinRenewNow, signinOutSend,"
     + " wrote: () => signinWrote, flight: () => signinOutFlight, setRenewing: v => { signinRenewing = v; } };";
   const w = new Function(...SWITCH_STANDS, body)(...SWITCH_STANDS.map(n => st[n]));
   w.press = async id => { st.on["etiuda:signin-click"]({}, id || "microsoft"); return st.handle["etiuda:signin"]({}, id || "microsoft"); };
@@ -7548,7 +7550,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp97a", ["&& requestSent(j)) return withdrawJoin(j); /* plant:door-cancel-withdraw */", ") return withdrawJoin(j); /* plant:door-cancel-withdraw */"], "cancelUnsent");
   await plantWire("dsp98", ["  if (j.refused !== true && j.invite.relay.door !== true) return false; /* plant:door-withdrawn-ends */", "  if (j.refused !== true) return false;"], "doorWithdrawnEnds");
   await plantWire("dsp99", ["  if (inv.withdrawing === true) return inv.rt === rt &&", "  if (false) return inv.rt === rt &&"], "doorWithdrawInvite");
-  await plantWire("dsp99a", ["try { unlinkOwn(path.join(catalogFolder(), \"desks\", me.id, SEAT_NAME)); }", "try { fs.unlinkSync(path.join(catalogFolder(), \"desks\", me.id, SEAT_NAME)); }"], "signoutUnlinkOwn");
+  await plantWire("dsp99a", ["try { unlinkOwn(path.join(desksOf(catalogFolder()), me.id, SEAT_NAME)); }", "try { fs.unlinkSync(path.join(desksOf(catalogFolder()), me.id, SEAT_NAME)); }"], "signoutUnlinkOwn");
   await plantWire("dsp99b", ["  signinRenewing = pending; /* plant:renew-marked */\n", ""], "signoutAfterRenew");
   await plantWire("dsp99c", ["const flight = (signinRenewing ? signinRenewing.then(send, send) : send()).then(ok => { /* plant:signout-after-renew */", "const flight = send().then(ok => {"], "signoutAfterRenew");
   await plant("dsp99d", ["  if (/^[0-9a-f]{64}$/.test(String(d.out))) out.out = String(d.out); /* plant:out-kept */\n", ""], "signoutOwed");

@@ -139,7 +139,8 @@ function deskFacts(user) {
 
 /* The default catalog is a root only when the setting names it, or names nothing. A folder
    the user chose is never a root, nor is a team's share, `shares`, even at the default's path.
-   The default, when it is itself a link, is skipped. */
+   The default, when it is itself a link, is skipped. Its desks/ sits in `defaultDeskRoot` where
+   one is given, a root with it unless that is a link, else in the default itself. */
 function planReset(opts) {
   const o = opts || {};
   const rawUser = String(o.userData || "");
@@ -153,7 +154,7 @@ function planReset(opts) {
   const shares = (Array.isArray(o.shares) ? o.shares : []).map(String).filter(s => path.isAbsolute(s));
   const ids = (Array.isArray(o.deskIds) ? o.deskIds : []).map(String).filter(id => /^k-[0-9a-f]{16}$/.test(id));
   const roots = [user];
-  let catalog = "";
+  let catalog = "", desksAt = "";
   if (path.isAbsolute(rawDefault)) {
     const def = path.resolve(rawDefault);
     const named = !setting || samePath(setting, def);
@@ -162,6 +163,12 @@ function planReset(opts) {
     if (named && !onShare && !(defSt && defSt.isSymbolicLink())) {
       catalog = def;
       if (!samePath(def, user)) roots.push(def);
+      const rawTop = String(o.defaultDeskRoot || "");
+      const top = path.isAbsolute(rawTop) ? path.resolve(rawTop) : def, topSt = lstatOf(top);
+      if (!(topSt && topSt.isSymbolicLink())) {
+        desksAt = path.join(top, "desks");
+        if (!roots.some(r => samePath(r, top))) roots.push(top);
+      }
     }
   }
   const remove = [];
@@ -192,7 +199,7 @@ function planReset(opts) {
       if (abs) remove.push(abs);
     });
     /* This desk's own folders under desks/, whole, where desks/ is a real folder: a link there is never passed through. */
-    const desks = path.join(catalog, "desks"), desksSt = lstatOf(desks);
+    const desks = desksAt, desksSt = desks ? lstatOf(desks) : null;
     if (desksSt && desksSt.isDirectory() && !desksSt.isSymbolicLink()) {
       ids.forEach(id => {
         const at = path.join(desks, id);
@@ -431,10 +438,12 @@ function honourPendingReset(opts) {
   let given = [], own = "";
   try { given = typeof opts.shares === "function" ? opts.shares() : opts.shares; } catch (e) { given = []; }
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
+  let ownTop = "";
+  try { ownTop = String((typeof opts.defaultDeskRoot === "function" ? opts.defaultDeskRoot() : opts.defaultDeskRoot) || ""); } catch (e) { ownTop = ""; }
   const facts = deskFacts(user);
   const planOpts = {
     userData: user,
-    defaultCatalog: own, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
+    defaultCatalog: own, defaultDeskRoot: ownTop, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
     shares: facts.shares.concat(Array.isArray(given) ? given : []),
     deskIds: facts.ids
   };

@@ -231,7 +231,7 @@ const ENGINE = path.join(__dirname, "..", "engine", "etiuda.html");
 const CATALOG_FOLDER_KEY = "eCatalogFolder";
 
 /* THE CATALOG FOLDER: one folder of the desk's own, where a deployment drops an edition and the
-   newest one wins with no rename step to explain. Documents/Etiuda unless Settings says
+   newest one wins with no rename step to explain. Documents/Etiuda/catalogs unless Settings says
    otherwise, and the setting is an ORDINARY ENGINE KEY, so it reaches here inside desk.json
    rather than through a second settings file that could disagree with the first. */
 /* THE HARNESS'S OWN DOCUMENTS FOLDER, the twin of ETIUDA_TEST_OFFSCREEN below. A first run makes
@@ -244,7 +244,8 @@ if (TEST_DOOR && process.env.ETIUDA_TEST_DOCUMENTS) {
     app.setPath("documents", process.env.ETIUDA_TEST_DOCUMENTS);
   } catch (e) { console.error("etiuda: ETIUDA_TEST_DOCUMENTS could not be honoured - " + e.message); }
 }
-function defaultCatalogFolder() { return path.join(app.getPath("documents"), "Etiuda"); }
+function defaultDeskRoot() { return path.join(app.getPath("documents"), "Etiuda"); }
+function defaultCatalogFolder() { return path.join(defaultDeskRoot(), "catalogs"); }
 function rawCatalogFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const set = deskKeys[CATALOG_FOLDER_KEY];
@@ -261,6 +262,16 @@ function catalogFolder() {
   if (relay) return relayMirrorOf(relay.rt);
   return rawCatalogFolder();
 }
+/* THE DESK'S ROOT, the folder desks/ sits in: the catalog folder itself, a chosen one or a team's, except the default, whose
+   catalog files are in catalogs/ beside desks/. */
+function deskRoot() {
+  const files = catalogFolder();
+  return files === defaultCatalogFolder() ? defaultDeskRoot() : files;
+}
+/* Where desks/ sits for a catalog folder `root`: beside the default's catalogs/, else inside the folder. */
+function desksOf(root) {
+  return path.resolve(String(root || "")) === path.resolve(defaultCatalogFolder()) ? path.join(defaultDeskRoot(), "desks") : path.join(root, "desks");
+}
 /* Made on first run, and only where nobody has chosen one: a folder somebody picked existed when
    they picked it, so making it again would quietly stand in for a share that has gone away. */
 function ensureCatalogFolder() {
@@ -273,7 +284,7 @@ function ensureCatalogFolder() {
 }
 
 /* TWO FOLDERS: the catalogs Etiuda ships (the sample) stay where it was installed, beside this
-   file, and Documents/Etiuda is read as well; a file there with exactly the same name is ALWAYS
+   file, and Documents/Etiuda/catalogs is read as well; a file there with exactly the same name is ALWAYS
    read instead of the shipped one, edited or not, and the Library lists that name once and says
    which copy is in use. Paired with the default folder only, for ensureCatalogFolder's reason: a
    folder somebody chose stands alone. */
@@ -311,6 +322,69 @@ function catalogFileNamed(base) {
   const own = path.join(catalogFolder(), base);
   if (folderAnswers(catalogFolder()) && fs.existsSync(own)) return own;
   return builtInFiles().filter(f => path.basename(f).toLowerCase() === base.toLowerCase())[0] || null;
+}
+/* A CATALOG OPENED FROM ANYWHERE ELSE IS COPIED INTO THE PERSON'S OWN FOLDER, so it stays in the Library after an eject.
+   Never over a file: the same bytes already there are that copy, and another file of the name takes the next number.
+   A chosen folder is written only while it is the one being read, since only that one has been asked whether it answers.
+   Answers the copy, or "" where none was made or needed, a file that is not a catalog included. Given `pin`, the file must
+   still hold that catalog (an envelope opened), so a file changed between the offer and the take is not copied. */
+function keepCatalogCopy(file, pin) {
+  if (!file || isBuiltIn(file) || !/\.ec$/i.test(file)) return "";
+  const dir = rawCatalogFolder();
+  if ((dir !== catalogFolder() && dir !== defaultCatalogFolder()) || !folderAnswers(dir)) return "";
+  let bytes;
+  try {
+    /* A file the Library already lists where it is, a desk's under desks/ or a relay team's, is never copied. */
+    const at = path.resolve(file).toLowerCase();
+    const under = d => { const r = path.resolve(d).toLowerCase(); return at.startsWith(r.endsWith(path.sep) ? r : r + path.sep); };
+    if ([dir, desksOf(dir), catalogFolder(), desksOf(catalogFolder())].some(under)) return "";
+    bytes = fs.readFileSync(file);
+    const data = catalogPayload(bytes.toString("utf8")).data;
+    if (!isV2(data) && !(data && data.kind === SEALED_KIND)) return "";
+    if (pin && signedSha(data.kind === SEALED_KIND ? catalogRead(bytes.toString("utf8")).data : data) !== pin) return "";
+    if (dir === defaultCatalogFolder()) fs.mkdirSync(dir, { recursive: true });
+  } catch { return ""; }
+  for (const f of ecFilesIn(dir)) {
+    try { if (fs.statSync(f).size === bytes.length && fs.readFileSync(f).equals(bytes)) return f; } catch { /* gone under the look */ }
+  }
+  const ext = path.extname(file), stem = path.basename(file, ext);
+  for (let i = 1; i <= 99; i++) {
+    const dest = path.join(dir, i === 1 ? stem + ext : stem + " (" + i + ")" + ext);
+    try { fs.writeFileSync(dest, bytes, { flag: "wx" }); return dest; }
+    catch (e) {
+      if (e.code === "EEXIST") continue;
+      console.error("etiuda: " + path.basename(file) + " could not be copied into " + dir + " - " + e.message);
+      return "";
+    }
+  }
+  return "";
+}
+/* The file a load names: the copy where it sits in the folder the Library lists, else the file opened. */
+function keptOrOpened(file, pin) {
+  const kept = keepCatalogCopy(file, pin);
+  return kept && path.dirname(kept) === catalogFolder() ? kept : file;
+}
+/* THE COPY IS MADE WHEN THE PAGE TAKES THE CATALOG (etiuda:catalog-taken), by its pin: an offer declined copies nothing, so a
+   higher edition opened and left never becomes the folder's newest. */
+const keepOnTake = new Map(), KEEP_ON_TAKE_MAX = 16;
+function keepWhenTaken(file, json) {
+  const doc = catalogDocIn(json || "");
+  if (!file || !doc || doc.kind !== "etiuda-catalog") return;
+  const pin = signedSha(doc);
+  keepOnTake.delete(pin);
+  keepOnTake.set(pin, file);
+  // Offers never answered are dropped oldest first; a declined one goes at once (etiuda:catalog-declined).
+  while (keepOnTake.size > KEEP_ON_TAKE_MAX) keepOnTake.delete(keepOnTake.keys().next().value);
+}
+function keepTaken(pin) {
+  const file = keepOnTake.get(pin);
+  if (!file) return;
+  keepOnTake.delete(pin);
+  const kept = keptOrOpened(file, pin);
+  if (kept === file) return;
+  if (openedWith === file) openedWith = kept;
+  if (catalogFrom === file) catalogFrom = kept;
+  recordRecentCatalog(kept);
 }
 
 /* WHAT THE FILE IS, never what it is called and never the id or the `sample` flag inside it: edit
@@ -926,12 +1000,13 @@ function watchCatalog(win) {
   watchedFolder = catalogFolder();
   clearTimeout(folderRetry);
   const dirs = [];
-  catalogFolders().forEach(d => { if (dirs.indexOf(d) < 0) dirs.push(d); });
+  // The default's desks/ sits one folder up, so that folder is watched for desks/ arriving.
+  catalogFolders().concat([deskRoot()]).forEach(d => { if (dirs.indexOf(d) < 0) dirs.push(d); });
   for (const dir of dirs) {
     if (!folderAnswers(dir)) { retryFolder(FOLDER_RETRY_MS); continue; }
     try {
       const w = fs.watch(dir, (ev, name) => {
-        if (name && String(name) === "desks" && dir === watchedFolder && !desksWatcher) watchDesks(win);
+        if (name && String(name) === "desks" && path.join(dir, "desks") === desksOf(watchedFolder) && !desksWatcher) watchDesks(win);
         if (name && String(name) === ASK_DIR && dir === watchedFolder && !asksWatcher) watchAsks(win);
         if (name && !isCatalogName(path.basename(String(name)))) return;
         clearTimeout(catalogSettle);
@@ -1075,7 +1150,7 @@ function watchDesks(win) {
   if (desksWatcher) { try { desksWatcher.close(); } catch { /* already gone */ } desksWatcher = null; }
   if (!folderAnswers(catalogFolder())) return;
   try {
-    const w = fs.watch(path.join(catalogFolder(), "desks"), { recursive: true }, (ev, name) => {
+    const w = fs.watch(desksOf(catalogFolder()), { recursive: true }, (ev, name) => {
       if (name && !/\.ec$/i.test(path.basename(String(name)))) return;
       clearTimeout(catalogSettle);
       catalogSettle = setTimeout(() => catalogChanged(win), 300);
@@ -1101,8 +1176,10 @@ function fileAnswers(file) { return folderAnswers(path.dirname(file)); }
    A folder that is not there answers through its parent, which is the disk answering. */
 function statAnswers(dir) {
   const up = path.dirname(dir);
+  // The default sits two folders down in Documents, and a first run has neither: the desk root answers for it in turn.
+  const top = dir === defaultCatalogFolder() && up === defaultDeskRoot();
   return fs.promises.stat(dir).then(() => true, e => ((e && (e.code === "ENOENT" || e.code === "ENOTDIR") && up !== dir)
-    ? fs.promises.stat(up).then(() => true, () => false) : false));
+    ? (top ? statAnswers(up) : fs.promises.stat(up).then(() => true, () => false)) : false));
 }
 function askFolder(dir) {
   if (folderAsking && folderAsking.dir === dir) return folderAsking.answer;
@@ -1229,6 +1306,7 @@ function offerFile(win, file) {
     if (!isV2(data)) throw new Error("not an Etiuda catalog (format 2)");
     const wants = needsNewerEngine(data);
     if (wants) { console.error("etiuda: " + file + " needs Etiuda " + wants + " or newer, so it is kept and not read"); refuse("newer " + wants); return; }
+    keepWhenTaken(file, json);
     /* The agent opened this file. Whatever its rev, its signer or its signature, it is offered,
        and no mark moves until the page says the agent took it (etiuda:catalog-taken). */
     openedWith = file;
@@ -1375,6 +1453,7 @@ ipcMain.on("etiuda:catalog", (e) => {
   if (openedWith && catalogFrom === openedWith) {
     handAsked(catalogJson, "");
     noteHanded(catalogJson, "opened");
+    keepWhenTaken(openedWith, catalogJson);
     e.returnValue = rosterNoteText(catalogJson) ? null : catalogJson;
     return;
   }
@@ -1460,6 +1539,7 @@ ipcMain.on("etiuda:catalog-taken", (e, pin, text) => {
     if (got.who) readRevFloor(got.text, got.who, false);
     else keepCatalogRev(got.text);
   }
+  keepTaken(key);
   /* The page sends the catalog it holds with the pin. The two have to be the same catalog, and
      then those bytes are a hand even where this shell never offered them. A pin the text does not
      back writes nothing. A pin with no text is still only a hand this shell already made. */
@@ -1481,7 +1561,9 @@ ipcMain.on("etiuda:catalog-taken", (e, pin, text) => {
 /* The agent declined the offer of the catalog pinned `pin`: where that is the file this launch was opened with, it is let go,
    so the folder's own catalog is read again and the team's editions reach the page unasked. */
 ipcMain.on("etiuda:catalog-declined", (e, pin) => {
-  if (!fromEngine(e) || !openedWith || catalogFrom !== openedWith) return;
+  if (!fromEngine(e)) return;
+  keepOnTake.delete(String(pin || ""));
+  if (!openedWith || catalogFrom !== openedWith) return;
   let mine = "";
   try { const doc = catalogDocIn(catalogJson || ""); mine = doc ? signedSha(doc) : ""; } catch { mine = ""; }
   if (mine && String(pin || "") === mine) releaseOpened();
@@ -1860,7 +1942,7 @@ function statsFile() {
   const me = branchIdentity(false);
   if (!me || !/^k-[0-9a-f]{16}$/.test(me.id)) return null;
   const root = catalogFolder();
-  const dir = path.join(root, "desks", me.id);
+  const dir = path.join(desksOf(root), me.id);
   const dest = path.join(dir, "stats.estat");
   if (path.dirname(dest) !== dir || path.basename(dest) !== "stats.estat") return null;
   return { root: root, dir: dir, dest: dest };
@@ -2051,7 +2133,7 @@ function writeStatsAnswer(text, askId, forced) {
   out.hash = channelHash(out);
   try {
     if (!folderAnswers(at.root)) throw new Error("the catalog folder is not answering");
-    for (const dir of [path.join(at.root, "desks"), at.dir, path.dirname(at.dest)]) {
+    for (const dir of [desksOf(at.root), at.dir, path.dirname(at.dest)]) {
       try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
     }
     out.sig = { alg: "Ed25519", keyId: got.seal.desk };
@@ -2845,7 +2927,7 @@ function branchStemOk(s) {
 /* Where this desk's own file for a catalog goes, and null where the catalog folder is not there to
    hold it: the folder is never made here, since a share that has gone away would be made again. */
 function branchDest(stem) {
-  const root = catalogFolder(), dir = path.join(root, "desks", deskBranch ? branchIdOf(deskBranch.sign.pub) : "");
+  const root = catalogFolder(), dir = path.join(desksOf(root), deskBranch ? branchIdOf(deskBranch.sign.pub) : "");
   const dest = path.join(dir, stem + ".ec");
   if (path.dirname(dest) !== dir || path.basename(dest) !== stem + ".ec") return null;
   return { root: root, dir: dir, dest: dest };
@@ -3030,7 +3112,7 @@ function writeBranch(stem, text) {
     doc.sig = { alg: "Ed25519", keyId: me.id };
     doc.sig.value = branchSign(doc);
     if (!doc.sig.value) return branchHold(stem, text); /* plant:w1-early-hold */
-    for (const dir of [path.join(at.root, "desks"), at.dir]) {
+    for (const dir of [desksOf(at.root), at.dir]) {
       try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
     }
     const signed = JSON.stringify(doc, null, 1) + "\n";
@@ -3082,7 +3164,7 @@ function keepSharedCard(opened, catalogId) {
   const me = branchIdentity(false);
   if (!me) return no("reply: this desk has no key of its own to sign with yet");
   const id = me.id + "-" + crypto.createHash("sha256").update(String(catalogId || "")).digest("hex").slice(0, 8);
-  const held = ownFilesWithId(path.join(catalogFolder(), "desks", me.id), id).filter(e => e.doc && branchGenuine(e.doc))
+  const held = ownFilesWithId(path.join(desksOf(catalogFolder()), me.id), id).filter(e => e.doc && branchGenuine(e.doc))
     .sort((a, b) => (+b.doc.rev || 0) - (+a.doc.rev || 0))[0] || null;
   let doc = held ? JSON.parse(JSON.stringify(held.doc)) : null;
   if (!doc) {
@@ -3213,7 +3295,7 @@ function teamUse() {
 }
 function inUseFile() {
   const me = branchIdentity(false);
-  return me ? path.join(catalogFolder(), "desks", me.id, IN_USE_STEM + ".ec") : "";
+  return me ? path.join(desksOf(catalogFolder()), me.id, IN_USE_STEM + ".ec") : "";
 }
 function writeClearedInUse() {
   const use = teamUse();
@@ -3232,7 +3314,7 @@ function writeClearedInUse() {
   if (named.length) out.library = named;
   out.sig.value = branchSign(out);
   if (!out.sig.value) return false;
-  for (const dir of [path.join(at.root, "desks"), at.dir]) {
+  for (const dir of [desksOf(at.root), at.dir]) {
     try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
   }
   writeReplacing(at.dest, JSON.stringify(sealCatalog(use.seal.key, use.seal.team, use.seal.epoch, JSON.stringify(out)), null, 1) + "\n");
@@ -3416,7 +3498,7 @@ function writeInUse(pin, win) {
     if (!out.sig.value) return;
     const at = branchDest(IN_USE_STEM);
     if (!at) return;
-    for (const dir of [path.join(at.root, "desks"), at.dir]) {
+    for (const dir of [desksOf(at.root), at.dir]) {
       try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
     }
     writeReplacing(at.dest, JSON.stringify(sealCatalog(seal.key, seal.team, seal.epoch, JSON.stringify(out)), null, 1) + "\n");
@@ -3562,7 +3644,7 @@ function removeAnswer() {
   const me = branchIdentity(false);
   const root = catalogFolder();
   if (!me || !folderAnswers(root)) { heldAnswer = { remove: true }; return; }
-  try { unlinkOwn(path.join(root, "desks", me.id, ANSWER_NAME)); }
+  try { unlinkOwn(path.join(desksOf(root), me.id, ANSWER_NAME)); }
   catch (e) { if (e.code !== "ENOENT") { heldAnswer = { remove: true }; return; } }
   if (heldAnswer && heldAnswer.remove) heldAnswer = null;
   if (answerKept) { answerKept = null; persistDeskEnvelope(); }
@@ -3689,9 +3771,9 @@ function firstHopSha(id, root) {
 function hopShaOnDisk(id, root) {
   const base = catalogFolder(), me = branchIdentity(false), files = ecFilesIn(base).map(f => ({ f, desk: "" }));
   let dirs = [];
-  try { dirs = fs.readdirSync(path.join(base, "desks")); } catch { dirs = []; }
+  try { dirs = fs.readdirSync(desksOf(base)); } catch { dirs = []; }
   dirs = dirs.filter(d => !!me && d === me.id); /* plant:s5-hop-own */
-  for (const d of dirs) files.push(...ecFilesIn(path.join(base, "desks", d)).map(f => ({ f, desk: d })));
+  for (const d of dirs) files.push(...ecFilesIn(path.join(desksOf(base), d)).map(f => ({ f, desk: d })));
   for (const { f: file, desk } of files) {
     let doc = null;
     try { if (fs.statSync(file).size <= BRANCH_TEXT_MAX) doc = catalogDocIn(catalogRead(fs.readFileSync(file, "utf8")).json); } catch { doc = null; }
@@ -3826,7 +3908,7 @@ function withdrawClosed() {
   const me = branchIdentity(false);
   const root = catalogFolder();
   if (!me || !folderAnswers(root)) return;
-  const dir = path.join(root, "desks", me.id);
+  const dir = path.join(desksOf(root), me.id);
   let names = [];
   try { names = fs.readdirSync(dir); } catch { names = []; }
   /* The team is heeded only where there is something to take back, so a desk with nothing on the share heeds as before. */
@@ -3920,7 +4002,7 @@ function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   const inner = signedAnswer(me, seal.team, askId, pin, catalogDoc, toLead ? contentStamp(seal.team) : "", lineageOf(catalogDoc));
   const at = branchDest("catalog-answer");
   if (!at) return false;
-  for (const dir of [path.join(at.root, "desks"), at.dir]) {
+  for (const dir of [desksOf(at.root), at.dir]) {
     try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
   }
   let env = null;
@@ -5094,7 +5176,7 @@ function heedTeam() {
       const mirror = relayMirrorOf(channel.rt);
       const me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
       if (me) {
-        const srcDirs = [path.join(root, "desks", me)];
+        const srcDirs = [path.join(desksOf(root), me)];
         const dstDir = path.join(mirror, "desks", me);
         try {
           fs.mkdirSync(dstDir, { recursive: true });
@@ -5293,7 +5375,7 @@ function sealedOutside() {
 }
 /* The request to join is written in the catalog folder: it is made before this desk has joined. */
 function joinFile() {
-  return path.join(catalogFolder(), "desks", branchIdOf(deskBranch.sign.pub), "join.json");
+  return path.join(desksOf(catalogFolder()), branchIdOf(deskBranch.sign.pub), "join.json");
 }
 /* Signs the request with the desk's key under the join prefix and writes it by replacement; throws what stopped it. */
 function writeJoin(doc, at) {
@@ -7147,7 +7229,7 @@ function historyOwns(versions, at, sha) {
 function historyView() {
   // Resolved as the history resolves each file it keeps, so a folder setting with another spelling still matches.
   const root = path.resolve(catalogFolder()), up = folderAnswers(catalogFolder());
-  const own = deskBranch ? path.join(root, "desks", branchIdOf(deskBranch.sign.pub)) : "";
+  const own = deskBranch ? path.join(desksOf(root), branchIdOf(deskBranch.sign.pub)) : "";
   const now = new Map();
   const there = file => {
     if (!now.has(file)) {
@@ -8520,10 +8602,10 @@ function deskRows() {
   let out = [];
   if (folderAnswers(root)) {
     let ids = [];
-    try { ids = fs.readdirSync(path.join(root, "desks")); } catch { ids = []; }
+    try { ids = fs.readdirSync(desksOf(root)); } catch { ids = []; }
     const onTeam = deskRoster();
     out = ids.filter(n => /^k-[0-9a-f]{16}$/.test(n) && onTeam(n)).sort().reduce((acc, n) =>
-      acc.concat(ecFilesIn(path.join(root, "desks", n)).map(f => deskRowOf(f, n)).filter(Boolean)), []);
+      acc.concat(ecFilesIn(path.join(desksOf(root), n)).map(f => deskRowOf(f, n)).filter(Boolean)), []);
   }
   return out;
 }
@@ -8613,13 +8695,62 @@ function listingRows() {
              sample: isTheSample(f), id: x ? x.id : "", rev: x ? x.rev : 0, grew: x ? x.grew : null, sha: x ? x.sha : "",
              genuine: !!(x && x.genuine), relay: onRelay, bytesSha: x ? x.bytesSha : "",
              // The copy Etiuda ships, rather than a folder's own file of any name.
-             builtIn: path.dirname(f) === BUILT_IN_DIR };
+             builtIn: path.dirname(f) === BUILT_IN_DIR,
+             own: path.dirname(f) !== BUILT_IN_DIR && !onRelay && !teamsCatalog(f, x) };
   });
   let rows = folder.concat(deskRows());
   rows = collapseEditions(rows); /* plant:f3-one-row */
   return rows.map(stripGenuine);
 }
 ipcMain.handle("etiuda:catalog-files", (e) => (fromEngine(e) ? listingRows() : []));
+/* A CATALOG THE TEAM DELIVERS, which this desk never deletes: one the team file at the folder lists. `x` is the file's
+   ecFacts, null where it did not read. A relay team's folder is refused whole (catalogDeleteRefusal). */
+function teamsCatalog(file, x) {
+  return !!x && !!x.id && !!teamCovering(catalogFolder(), x.id);
+}
+/* Why a file of the folder may not be deleted, or "": a name outside the folder, a team's folder or catalog, the copy Etiuda
+   ships, and the catalog in use unless the page lets it go. */
+function catalogDeleteRefusal(base) {
+  if (!base || base !== path.basename(base) || !/\.ec$/i.test(base)) return "refused";
+  if (relayWorks() || catalogFolder() !== rawCatalogFolder()) return "team";
+  const file = path.join(catalogFolder(), base);
+  if (!folderAnswers(catalogFolder()) || !fs.existsSync(file))
+    return builtInFiles().some(f => path.basename(f).toLowerCase() === base.toLowerCase()) ? "built-in" : "gone";
+  const x = refusedByEngine(file) ? null : ecFacts(file, "");
+  if (teamsCatalog(file, x)) return "team";
+  const held = catalogDocIn(loadedText);
+  if (x && held && x.sha === signedSha(held)) return "in-use";
+  return "";
+}
+/* SHOW IN FOLDER AND COPY THE PATH, for a file of the catalog folder the page names: the path stays here, so the shell shows the
+   file or puts its path on the clipboard. Refused only where the file is not there. */
+ipcMain.handle("etiuda:catalog-file-act", (e, name, act) => {
+  if (!fromEngine(e)) return { ok: false, reason: "refused" };
+  const base = String(name || "");
+  if (!base || base !== path.basename(base) || !/\.ec$/i.test(base) || (act !== "show" && act !== "copy")) return { ok: false, reason: "refused" };
+  const file = path.join(catalogFolder(), base);
+  if (!folderAnswers(catalogFolder()) || !fs.existsSync(file)) return { ok: false, reason: "gone" };
+  if (act === "show") shell.showItemInFolder(file);
+  else clipboard.writeText(file);
+  return { ok: true };
+});
+/* DELETE moves a file of the person's own folder to the Recycle Bin, never further; the desk's own changes stay where an
+   eject leaves them. The catalog in use goes only where the page says `eject`, and is put down once the file has gone, so a
+   refusal changes nothing. */
+ipcMain.handle("etiuda:catalog-delete", async (e, name, eject) => {
+  if (!fromEngine(e)) return { ok: false, reason: "refused" };
+  const base = String(name || "");
+  const why = catalogDeleteRefusal(base);
+  if (why && !(why === "in-use" && eject === true)) return { ok: false, reason: why };
+  const file = path.join(catalogFolder(), base);
+  try { await shell.trashItem(file); }
+  catch (err) {
+    console.error("etiuda: " + file + " could not be moved to the Recycle Bin - " + err.message);
+    return { ok: false, reason: "failed" };
+  }
+  if (why === "in-use") ejectLoadedCatalog();
+  return { ok: true };
+});
 /* The page asks. The files stay until the next start: this process still holds them. The catalog
    folder is the setting in the desk file, not the live mirror, which can point somewhere else. */
 /* The team folders a reset never sweeps, whatever their path: every folder a team was held through. The desk file's own are
@@ -8657,7 +8788,7 @@ ipcMain.handle("etiuda:desk-reset", async (e) => {
     const keys = typeof env.keys === "string" ? JSON.parse(env.keys || "{}") : (env.keys || {});
     catalogSetting = String(keys[CATALOG_FOLDER_KEY] || "");
   } catch (err) { catalogSetting = ""; }
-  const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), shares: resetShares() });
+  const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot(), shares: resetShares() });
   if (staged && staged.ok) {
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
@@ -8753,7 +8884,7 @@ ipcMain.handle("etiuda:catalog-read", (e, name, desk, asked, offer) => {
   const base = String(name || ""), who = desk == null ? "" : String(desk);
   if (!base || base !== path.basename(base) || !/\.ec$/i.test(base)) return null;
   if (who && !/^k-[0-9a-f]{16}$/.test(who)) return null;
-  const file = who ? path.join(catalogFolder(), "desks", who, base) : (catalogFileNamed(base) || path.join(catalogFolder(), base));
+  const file = who ? path.join(desksOf(catalogFolder()), who, base) : (catalogFileNamed(base) || path.join(catalogFolder(), base));
   try {
     if (!fileAnswers(file) || (who && !folderAnswers(catalogFolder()))) throw new Error("the catalog folder is not answering");
     if (who && !(ecFacts(file, who) || {}).deskOk) throw new Error("not a desk's own file");
@@ -9035,12 +9166,13 @@ ipcMain.handle("etiuda:pick-catalog-file", async (e, title, label) => {
   const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
   const file = (!r.canceled && r.filePaths && r.filePaths[0]) ? r.filePaths[0] : "";
   if (!file) return null;
-  const name = path.basename(file);
+  let name = path.basename(file);
   try {
     const text = catalogTextOf(fs.readFileSync(file, "utf8"));
     historySoon(file, text);
     const json = catalogTextOf(text);
     if (json) {
+      keepWhenTaken(file, json);
       noteHanded(json, "opened");
       recordRecentCatalog(file);
     }
@@ -9070,7 +9202,7 @@ ipcMain.handle("etiuda:choose-catalog-save", async (e, title, name, label) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const opts = {
     title: String(title || "Etiuda Desk").slice(0, 120),
-    defaultPath: path.join(app.getPath("documents"), base),
+    defaultPath: path.join(rawCatalogFolder(), base),
     filters: [{ name: String(label || "Etiuda catalog").slice(0, 60), extensions: [ext] }],
   };
   const r = TEST_DOOR && process.env.ETIUDA_TEST_SAVE_AS
@@ -11318,9 +11450,9 @@ function signinFlush() {
   try {
     const root = catalogFolder();
     if (!folderAnswers(root)) return false;
-    const dir = path.join(root, "desks", me.id), file = path.join(dir, SEAT_NAME), mark = file + "\n" + cert.sig.value;
+    const dir = path.join(desksOf(root), me.id), file = path.join(dir, SEAT_NAME), mark = file + "\n" + cert.sig.value;
     if (signinWrote === mark && fs.existsSync(file)) return false; /* plant:flush-mark */
-    for (const d of [path.join(root, "desks"), dir]) { try { fs.mkdirSync(d); } catch (e) { if (e.code !== "EEXIST") throw e; } }
+    for (const d of [desksOf(root), dir]) { try { fs.mkdirSync(d); } catch (e) { if (e.code !== "EEXIST") throw e; } }
     writeReplacing(file, seatFileText(me.id, cert));
     signinWrote = mark;
     return true;
@@ -11722,7 +11854,7 @@ function moveAnswerOwed(inner) {
   const at = branchDest(ANSWER_STEM);
   if (!at) return { held: true };
   if (fs.existsSync(at.dest)) return { ok: true }; /* plant:move-answer-own-stands */
-  for (const dir of [path.join(at.root, "desks"), at.dir]) {
+  for (const dir of [desksOf(at.root), at.dir]) {
     try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
   }
   writeReplacing(at.dest, JSON.stringify(sealAnswerLead(use.seal.box, use.seal.team, String(use.seal.lead.keyId), me.id, inner), null, 1) + "\n");
@@ -12142,7 +12274,7 @@ function signinLeave(s, me, sent) {
   }
   if (teamJoin && teamJoin.invite && teamJoin.invite.relay && teamJoin.invite.relay.door === true) { cancelJoin(); sendJoin(theWindow); } /* plant:signout-door */
   if (s.held && me && signinTeamHere()) {
-    try { unlinkOwn(path.join(catalogFolder(), "desks", me.id, SEAT_NAME)); } catch { /* not written, or the folder is away */ } /* plant:signout-unlink-own */
+    try { unlinkOwn(path.join(desksOf(catalogFolder()), me.id, SEAT_NAME)); } catch { /* not written, or the folder is away */ } /* plant:signout-unlink-own */
   }
   if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */
   s.held = null;
@@ -15491,7 +15623,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   app.quit();
 } else {
   try {
-    const honoured = honourPendingReset({ userData: app.getPath("userData"), holdsLock: true, defaultCatalog: defaultCatalogFolder, shares: resetShares });
+    const honoured = honourPendingReset({ userData: app.getPath("userData"), holdsLock: true, defaultCatalog: defaultCatalogFolder, defaultDeskRoot: defaultDeskRoot, shares: resetShares });
     if (honoured && honoured.ok) {
       try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     }
