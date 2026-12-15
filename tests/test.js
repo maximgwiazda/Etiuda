@@ -5847,6 +5847,12 @@ function highContrastStateTests() {
   });
   eq("in High Contrast the chosen tab, category and language and the tour's selected button wear the system highlight, and no rule takes it away",
     got, ELS.map(el => el.name + ": shown"));
+  /* The screen-tab half: a screen tab greys EN | PL and marks neither language, in High Contrast as elsewhere, so every
+     forced-colors rule on the chosen language leaves body.screen-on out. */
+  const lang = ELS.find(el => el.name === "the language on screen");
+  const marks = parsed.decls.filter(d => d.line >= fcFrom && d.line <= fcTo && /#seg\b/.test(d.sel) && fits(feats(d.sel), lang)
+    && feats(d.sel).cls.includes("on") && !/^(none|0|transparent|inherit|initial|unset)\b/.test(d.val) && !/:not\(\.screen-on\)/.test(d.sel));
+  eq("in High Contrast no rule marks the chosen language on a screen tab", marks.map(d => d.sel + " (line " + d.line + ")"), []);
 }
 function pillWrapTests() {
   const paint = fs.readFileSync(path.join(E.ROOT, "src", "modules", "paint.js"), "utf8");
