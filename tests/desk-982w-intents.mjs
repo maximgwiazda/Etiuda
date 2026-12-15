@@ -610,8 +610,10 @@ try {
     if (!document.querySelector(".sx-card:has(.mg-intents)") || !q) return { ok: false, reason: "no intents box or search" };
     const nameOf = r => ((r.querySelector(".mg-int-t") || r).textContent || "").trim();
     const search = async s => { q.value = s; q.dispatchEvent(new Event("input", { bubbles: true })); await wait(400); };
+    /* The found page lays its sections in the All page's columns, each section its own width's container, so the box
+       that steps is the Scenarios section itself. */
     const setBox = async w => {
-      const box = document.querySelector(".sx-card:has(.mg-intents)");
+      const box = document.querySelector('details.manage-sec[data-mg="intents"]');
       box.style.width = box.style.maxWidth = w ? w + "px" : "";
       await frames(); await frames();
     };
