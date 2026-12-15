@@ -3297,6 +3297,8 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* SHOWN AND ON NO DISPLAY: this launch serves 5d and 5f, and 5f measures the refusal window's
      caption, which board item 384 put there. */
   s = await launch(newUserData("unreadable"), [], { ETIUDA_TEST_OFFSCREEN: "2" }, null, null, REFUSAL_WAIT);
+  { const pre = windowFacts(s.pid); note("PROBE 5f before its reload: " + pre.windows + " visible window(s), client areas "
+    + JSON.stringify((pre.all || []).map(w => w.cliW + "x" + w.cliH)) + "; the shell said " + JSON.stringify(s.said.slice(-6))); }
   await s.p.reload({ waitUntil: "load" });
   await sleep(3000);
   const nopin = await s.p.evaluate(SEEN);
