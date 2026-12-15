@@ -10,7 +10,7 @@ import { E_CATALOG_KEY, catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, c
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
 import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
-  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile } from "./host.js";
+  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
 import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
@@ -191,7 +191,7 @@ function ecFileNameHtml(name,isFile){
   return m ? esc(m[1])+'<span class="ec-ext">'+esc(m[2])+'</span>' : esc(name);
 }
 function ecRowHtml(o){
-  return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
+  return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.builtIn?' data-ec-builtin="1"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
     +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!(o.file||o.kept))+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
         +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team,o.print)+'</span>'
@@ -287,7 +287,13 @@ function wireEcRows(box){
   if(box._ecRows) return;
   box._ecRows=true;
   box.addEventListener("focusin",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) ecRowsRove(box,r); });
-  box.addEventListener("ec-delete",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) askDeleteCatalog(r.getAttribute("data-ec-file")||"",false); });
+  /* The right-click list's file acts (context-menu.js catalogRows): Show in folder, Copy the path, and Delete, which asks on the row. */
+  box.addEventListener("ec-file-act",e=>{
+    const r=e.target.closest&&e.target.closest(".ec-row"), name=r ? r.getAttribute("data-ec-file")||"" : "", act=e.detail;
+    if(!name) return;
+    if(act==="delete") askDeleteCatalog(name,false);
+    else if(act==="show" || act==="copy") eCatalogFileAct(name,act);
+  });
   box.addEventListener("dblclick",e=>{
     const row=e.target.closest&&e.target.closest(".ec-row");
     if(!row || e.target.closest("button,input,a,[role=button],[data-tip]")) return;
@@ -516,7 +522,7 @@ function paintCatalogList(){
       const stamp=catalogStamp(f.edition,f.mtime,f.rev);
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
-      return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
+      return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, builtIn:f.builtIn===true, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
         sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });

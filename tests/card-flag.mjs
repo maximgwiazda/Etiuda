@@ -93,7 +93,7 @@ const safeStorage = {
 function bootShell(name, src) {
   const UD = path.join(BASE, "user-" + name);
   const DOCS = path.join(BASE, "docs-" + name);
-  const FOLDER = path.join(DOCS, "Etiuda");
+  const FOLDER = path.join(DOCS, "Etiuda", "catalogs");
   fs.mkdirSync(FOLDER, { recursive: true });
   fs.mkdirSync(UD, { recursive: true });
   const on = {}, handle = {}, said = [];
@@ -189,7 +189,7 @@ const walk = (dir) => {
     return fs.statSync(f).isDirectory() ? walk(f) : [f];
   });
 };
-const deskFiles = () => shell ? walk(path.join(shell.FOLDER, "desks")).filter((f) => f.endsWith(".ec")) : [];
+const deskFiles = () => shell ? walk(path.join(shell.DOCS, "Etiuda", "desks")).filter((f) => f.endsWith(".ec")) : [];
 
 function wordsOf(card, code) {
   const shaped = card && card.alt ? (card.seq ? "steps" : "alts") : "plain";

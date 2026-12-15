@@ -108,7 +108,7 @@ const LAB = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "etiuda
 const H = P.scratchHome(LAB);
 const CHILD_ENV = Object.assign({}, process.env, H.env);
 const UD = path.join(H.places.ApplicationData, T.packageName);
-const DOCS_ETIUDA = path.join(H.documents, "Etiuda");
+const DOCS_ETIUDA = path.join(H.documents, "Etiuda", "catalogs");
 E.realProfileGuard(UD);
 E.realProfileGuard(DOCS_ETIUDA);
 const PROG = path.join(LAB, "prog");           /* the update leg's install folder */

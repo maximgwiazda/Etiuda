@@ -751,6 +751,8 @@ UI_STRINGS.pl={
   "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored.":"Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają bez zmian. Cofnij przywraca zmiany do zamknięcia Etiudy Desk. Po ponownym uruchomieniu nie można ich już przywrócić.",
   "Eject catalog":"Odłącz katalog",
   "Catalog ejected":"Odłączono katalog",
+  "Show in folder":"Pokaż w folderze",
+  "Copy the path":"Kopiuj ścieżkę",
   "Delete {FILE}?":"Usunąć {FILE}?",
   "The file goes to the Recycle Bin.":"Plik trafi do Kosza.",
   "The file goes to the Trash.":"Plik trafi do Kosza.",

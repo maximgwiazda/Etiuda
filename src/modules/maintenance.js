@@ -75,7 +75,7 @@ function mtCatalogPlace(){
   try{
     if(!catalogLoaded() && !storedCatalog()) return none;
     const home=eDeskHome(), inFolder=String(nsGet("CatalogFile")||"");
-    if(inFolder) return {file:inFolder, copy:lsGet(E_CATALOG_FOLDER_KEY)?"the chosen catalog folder's":"Documents\\Etiuda",
+    if(inFolder) return {file:inFolder, copy:lsGet(E_CATALOG_FOLDER_KEY)?"the chosen catalog folder's":"Documents\\Etiuda\\catalogs",
       folder:S(()=>eHomeless(eCatalogFolder(),home))};
     if(eCatalogAccepted(eCatalog())) return {file:S(()=>eCatalogFile()),
       copy:eCatalogBuiltIn()?"the program's own":"found beside the program", folder:eCatalogBuiltIn()?"inside the program":S(()=>eHomeless(eCatalogIn(),home))};

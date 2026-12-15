@@ -4,17 +4,24 @@
  *
  *   node tools/gate-run.mjs file tests/catalog-folder.mjs
  *
+ *   g1 the first run makes Documents/Etiuda/catalogs, puts the shipped sample in it, and the desk names it as its catalog folder
+ *   g2 the desk's own files go to Documents/Etiuda/desks, beside catalogs/ and never in it
+ *   g3 a folder chosen in Settings keeps its catalogs and its desks/ together, as before
  *   f1 a catalog picked from elsewhere is copied into the folder once, and the answer names the copy
  *   f2 the same bytes picked again are not copied a second time
  *   f3 another file of the same name takes the next number, and the first copy is left as it was
  *   f4 a catalog double-clicked elsewhere is copied too, and offered as the copy
  *   f5 once ejected, the copy is still in the Library's listing
  *   f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one
- *   d1 the listing marks the person's own files as theirs, and neither the shipped sample nor a sealed team catalog
+ *   s1 Show in folder and Copy the path reach the shell for a file of the folder, the path kept in the shell; a missing file is
+ *      refused and nothing is shown or copied
+ *   d1 the listing marks the person's own files as theirs, a sealed one and one a pinned lead signed included; not the shipped
+ *      sample, nor a catalog the team file lists
  *   d2 Delete hands the file to the Recycle Bin and the listing no longer holds it; the desk's own changes stay
  *   d3 the catalog in use is refused unless the page lets it go; then the file goes first and the catalog is put down after
  *   d5 where the Recycle Bin refuses the file, the catalog in use stays in use and the file stays where it was
- *   d4 the shipped sample and a team's sealed catalog are refused, and nothing reaches the Recycle Bin
+ *   d4 the shipped sample, a catalog the team file lists and a name outside the folder are refused, and nothing reaches the bin
+ *   d7 a sealed catalog in the person's own folder goes to the Recycle Bin like any other
  */
 process.removeAllListeners("warning");
 process.on("warning", () => {});
@@ -28,7 +35,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 11;
+const EXPECTED = 16;
 
 let asserted = 0, failed = 0;
 function check(ok, line, detail) {
@@ -39,10 +46,10 @@ function check(ok, line, detail) {
 const tick = ms => new Promise(r => setTimeout(r, ms || 0));
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-catfolder-"));
-const UD = path.join(BASE, "user-data"), DOCS = path.join(BASE, "documents"), FOLDER = path.join(DOCS, "Etiuda");
+const UD = path.join(BASE, "user-data"), DOCS = path.join(BASE, "documents"), ROOT_DIR = path.join(DOCS, "Etiuda"), FOLDER = path.join(ROOT_DIR, "catalogs");
 const ELSEWHERE = path.join(BASE, "elsewhere"), OTHER = path.join(BASE, "other-place"), CHOSEN = path.join(BASE, "chosen");
 const BIN = path.join(BASE, "recycle-bin");
-[UD, FOLDER, ELSEWHERE, OTHER, CHOSEN, BIN].forEach(d => fs.mkdirSync(d, { recursive: true }));
+[UD, ELSEWHERE, OTHER, CHOSEN, BIN].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 /* ---- electron, as small as main.js needs; the dialogs and the Recycle Bin are this file's ---------------------------- */
 const said = [];
@@ -54,7 +61,7 @@ const safeStorage = {
   encryptString: s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)),
   decryptString: b => Buffer.from(Buffer.from(b).map(x => x ^ 0x5a)).toString("utf8"),
 };
-const dialogSaw = [], trashed = [];
+const dialogSaw = [], trashed = [], shown = [], copied = [];
 let pickAnswer = null, binRefuses = false, inUseNow = null;
 const dialog = {
   showOpenDialog: async opts => { dialogSaw.push(opts); return pickAnswer ? { canceled: false, filePaths: [pickAnswer] } : { canceled: true, filePaths: [] }; },
@@ -67,7 +74,9 @@ const shell = {
     fs.renameSync(file, path.join(BIN, trashed.length + "-" + path.basename(file)));
   },
   openPath: async () => "",
+  showItemInFolder: file => { shown.push(file); },
 };
+const clipboard = { writeText: text => { copied.push(String(text)); }, readText: () => copied[copied.length - 1] || "" };
 function boot() {
   const on = {}, handle = {}, test = {}, sent = [];
   const electron = {
@@ -75,7 +84,7 @@ function boot() {
            getVersion: () => "0.0.0", whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop } },
     ipcMain: { on: (ch, fn) => { on[ch] = fn; }, handle: (ch, fn) => { handle[ch] = fn; } },
     BrowserWindow: inert, Menu: inert, dialog: dialog, net: inert, protocol: inert, session: inert,
-    screen: inert, shell: shell, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage: safeStorage,
+    screen: inert, shell: shell, clipboard: clipboard, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage: safeStorage,
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const base = shellText(ROOT);
@@ -84,6 +93,8 @@ function boot() {
     + "\n__test.offerFile = (file) => offerFile(__test.win, file);"
     + " __test.signedSha = text => signedSha(catalogDocIn(text));"
     + " __test.inUse = () => loadedText !== \"\";"
+    + " __test.ensure = () => ensureCatalogFolder();"
+    + " __test.folder = () => catalogFolder();"
     + " __test.setFolder = v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; };")(
     shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), base, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
@@ -109,6 +120,12 @@ const listing = dir => { try { return fs.readdirSync(dir).filter(n => /\.ec$/i.t
 
 try {
   const A = boot();
+  A.test.ensure();
+  const given = listing(FOLDER), shipped = listing(path.join(ROOT, "shell"));
+  check(A.test.folder() === FOLDER && shipped.length > 0 && JSON.stringify(given) === JSON.stringify(shipped) && listing(ROOT_DIR).length === 0,
+    "g1 the first run makes Documents/Etiuda/catalogs, puts the shipped sample in it, and names it as the catalog folder",
+    { folder: A.test.folder(), given, shipped, root: listing(ROOT_DIR) });
+  given.forEach(n => fs.unlinkSync(path.join(FOLDER, n)));
 
   /* ---- copied in ---------------------------------------------------------------------------------------------------- */
   const SHOP = path.join(ELSEWHERE, "shop.ec"), shopText = catalog("shop", 1, "Hello");
@@ -162,19 +179,27 @@ try {
   check(toDefault === path.join(FOLDER, "shop.ec") && toChosen === path.join(CHOSEN, "shop.ec"),
     "f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one", { toDefault, toChosen });
 
+  /* ---- shown and copied ---- */
+  const showIt = await A.ask("etiuda:catalog-file-act", "shop.ec", "show");
+  const copyIt = await A.ask("etiuda:catalog-file-act", "shop.ec", "copy");
+  const missing = await A.ask("etiuda:catalog-file-act", "nothing-here.ec", "show");
+  check(!!showIt && showIt.ok === true && !!copyIt && copyIt.ok === true && JSON.stringify(shown) === JSON.stringify([path.join(FOLDER, "shop.ec")])
+    && JSON.stringify(copied) === JSON.stringify([path.join(FOLDER, "shop.ec")]) && !!missing && missing.ok === false && missing.reason === "gone",
+    "s1 Show in folder and Copy the path reach the shell for a file of the folder; a missing file is refused, nothing shown or copied", { showIt, copyIt, missing, shown, copied });
+
   /* ---- deleted -------------------------------------------------------------------------------------------------------- */
   const C = boot();
   const sealed = JSON.stringify({ kind: "etiuda-sealed", v: 1, team: "t-0123456789abcdef", epoch: 1, nonce: "00", box: "00" }) + "\n";
-  fs.writeFileSync(path.join(FOLDER, "team.ec"), sealed);
+  fs.writeFileSync(path.join(FOLDER, "sealed.ec"), sealed);
   const rows = (await C.ask("etiuda:catalog-files")) || [];
   const own = n => (rows.find(r => r.name === n) || {}).own;
   const sample = rows.find(r => r.builtIn);
-  check(own("shop.ec") === true && own("lamps.ec") === true && own("team.ec") === false && !!sample && sample.own === false,
-    "d1 the listing marks the person's own files as theirs, and neither the shipped sample nor a sealed team catalog",
+  check(own("shop.ec") === true && own("lamps.ec") === true && own("sealed.ec") === true && !!sample && sample.own === false,
+    "d1 the listing marks the person's own files as theirs, a sealed one copied in included, and not the shipped sample",
     rows.map(r => [r.name, r.own, r.builtIn]));
 
   const me = await C.ask("etiuda:branch-identity", true);
-  const mineFile = me ? path.join(FOLDER, "desks", me.id, "shop-0a0b0c0d.ec") : "";
+  const mineFile = me ? path.join(ROOT_DIR, "desks", me.id, "shop-0a0b0c0d.ec") : "";
   const ownText = catalog(me ? me.id + "-0a0b0c0d" : "x", 1, "Mine", { desk: me ? { id: me.id, key: me.key, box: me.box, name: "Ala K." } : {} });
   const wrote = await C.ask("etiuda:branch-write", "shop-0a0b0c0d", ownText);
   const mineWas = mineFile && fs.existsSync(mineFile) ? fs.readFileSync(mineFile, "utf8") : "";
@@ -184,6 +209,8 @@ try {
     && !rows2.some(r => r.name === "shop.ec") && !!wrote && wrote.ok === true && !!mineWas && fs.readFileSync(mineFile, "utf8") === mineWas,
     "d2 Delete hands the file to the Recycle Bin, the listing no longer holds it, and the desk's own changes stay",
     { d2, trashed, wrote, listed: rows2.map(r => r.name), mine: !!mineFile && fs.existsSync(mineFile) });
+  check(!!mineWas && !fs.existsSync(path.join(FOLDER, "desks")),
+    "g2 the desk's own files go to Documents/Etiuda/desks, beside catalogs/ and never in it", { mine: mineFile, inCatalogs: fs.existsSync(path.join(FOLDER, "desks")) });
 
   const PRESENT = path.join(FOLDER, "lamps.ec");
   inUseNow = C.test.inUse;
@@ -205,12 +232,22 @@ try {
     { refusedInUse, letGo, inUseAtTrash: last.inUse, inUseAfter: C.test.inUse() });
 
   const builtIn = await C.ask("etiuda:catalog-delete", sample ? sample.name : "sample-catalog.ec");
-  const team = await C.ask("etiuda:catalog-delete", "team.ec");
   const outside = await C.ask("etiuda:catalog-delete", "..\\shop.ec");
-  check(!!builtIn && builtIn.ok === false && builtIn.reason === "built-in" && !!team && team.ok === false && team.reason === "team"
-    && !!outside && outside.ok === false && trashed.length === 2 && fs.existsSync(path.join(FOLDER, "team.ec")),
-    "d4 the shipped sample, a team's sealed catalog and a name outside the folder are refused, and nothing reaches the Recycle Bin",
-    { builtIn, team, outside, trashed: trashed.length });
+  check(!!builtIn && builtIn.ok === false && builtIn.reason === "built-in" && !!outside && outside.ok === false && trashed.length === 2,
+    "d4 the shipped sample and a name outside the folder are refused, and nothing reaches the Recycle Bin", { builtIn, outside, trashed: trashed.length });
+  const sealedGone = await C.ask("etiuda:catalog-delete", "sealed.ec");
+  check(!!sealedGone && sealedGone.ok === true && !fs.existsSync(path.join(FOLDER, "sealed.ec")),
+    "d7 a sealed catalog in the person's own folder goes to the Recycle Bin like any other", sealedGone);
+
+  /* A folder chosen in Settings: its desks/ inside it, as before. */
+  const D = boot();
+  D.test.setFolder(CHOSEN);
+  fs.writeFileSync(path.join(CHOSEN, "ours.ec"), catalog("ours", 1, "Ours"));
+  const meD = await D.ask("etiuda:branch-identity", true);
+  const wroteD = await D.ask("etiuda:branch-write", "ours-0a0b0c0d", catalog(meD ? meD.id + "-0a0b0c0d" : "x", 1, "Ours mine",
+    { desk: meD ? { id: meD.id, key: meD.key, box: meD.box, name: "Ala K." } : {} }));
+  check(!!wroteD && wroteD.ok === true && !!meD && fs.existsSync(path.join(CHOSEN, "desks", meD.id, "ours-0a0b0c0d.ec")),
+    "g3 a folder chosen in Settings keeps its catalogs and its desks/ together, as before", wroteD);
 } catch (e) {
   check(false, "run crashed: " + e.message, String(e.stack || "").split("\n").slice(0, 4));
 } finally {

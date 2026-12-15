@@ -5,7 +5,8 @@
  * The Maintenance row opens a confirm that names what goes and what stays, says there is
  * no Undo, and keeps the press disabled until RESET is typed. The shell's reset, on a
  * stand-in folder, removes everything but the licence files, refuses a path outside the
- * desk's own folders, and leaves the shape a first run reads. The uninstaller script
+ * desk's own folders, and leaves the shape a first run reads. The default's catalogs/ and the
+ * desks/ beside it under Documents/Etiuda are both reached. The uninstaller script
  * carries the checkbox off by default, and /KEEP_APP_DATA or --updated never removes data.
  * Each plant is lifted in a scratch copy, never in the tree, and that copy must go the
  * wrong way. ETIUDA_PLANTS=off skips the lifts.
@@ -1177,8 +1178,29 @@ let mod = null, decision = null;
 try { mod = require(path.join(ROOT, "shell", "desk-reset.cjs")); } catch (e) { mod = null; }
 try { decision = require(path.join(ROOT, "tests", "install-plan.js")).uninstallDataDecision; } catch (e) { decision = null; }
 
+/* THE DEFAULT'S TWO FOLDERS: the catalog files in Documents/Etiuda/catalogs, this desk's own folder in Documents/Etiuda/desks. */
+function desksBesideLeg(mod) {
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-reset-beside-"));
+  try {
+    const user = path.join(lab, "user"), top = path.join(lab, "Etiuda"), docs = path.join(top, "catalogs");
+    const id = "k-0123456789abcdef", theirs = "k-fedcba9876543210";
+    write(path.join(user, "desk.json"), "{}");
+    write(path.join(docs, "shop.ec"), "{}");
+    write(path.join(top, "desks", id, "shop-0a0b0c0d.ec"), "{}");
+    write(path.join(top, "desks", theirs, "shop-0a0b0c0d.ec"), "{}");
+    const has = (plan, p) => plan.remove.some(r => path.resolve(r).toLowerCase() === path.resolve(p).toLowerCase());
+    const plan = mod.planReset({ userData: user, catalogSetting: "", defaultCatalog: docs, defaultDeskRoot: top, deskIds: [id] });
+    const bare = mod.planReset({ userData: user, catalogSetting: "", defaultCatalog: docs, deskIds: [id] });
+    check(plan.ok && has(plan, path.join(docs, "shop.ec")) && has(plan, path.join(top, "desks", id)) && !has(plan, path.join(top, "desks", theirs))
+      && bare.ok && !has(bare, path.join(top, "desks", id)),
+      "4d18 with the desk root given, the reset reaches the default's catalogs/ and this desk's own folder in the desks/ beside it,"
+      + " never another desk's; THE CONTROL, without it, desks/ is looked for inside catalogs/ and the folder beside is left");
+  } finally { try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* the temp sweep has it */ } }
+}
+
 await uiLeg();
 shellLeg(mod);
+desksBesideLeg(mod);
 await leaveLeg(mod);
 await unfinishedLeg(mod);
 review23Leg(mod);

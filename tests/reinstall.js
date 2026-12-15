@@ -214,7 +214,7 @@ const CHILD_ENV = Object.assign({}, process.env, H.env);
 
 const LABCAT = path.join(LAB, "catalogs");
 const LABDOCS = H.documents;
-const DOCS_ETIUDA = path.join(LABDOCS, "Etiuda");
+const DOCS_ETIUDA = path.join(LABDOCS, "Etiuda", "catalogs");
 fs.mkdirSync(DOCS_ETIUDA, { recursive: true });
 E.realProfileGuard(DOCS_ETIUDA);
 

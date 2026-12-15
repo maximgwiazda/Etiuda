@@ -114,6 +114,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   catalogFiles: () => ipcRenderer.invoke("etiuda:catalog-files"),
   openCatalogFolder: () => ipcRenderer.invoke("etiuda:open-catalog-folder"),
   /* A file of the folder to the Recycle Bin, by its name: {ok} or {ok:false, reason}. `eject` lets the catalog in use go. */
+  /* Show in folder ("show") or Copy the path ("copy") for a file of the folder, by its name: {ok} or {ok:false, reason}. */
+  catalogFileAct: (name, act) => ipcRenderer.invoke("etiuda:catalog-file-act", String(name || ""), String(act || "")),
   deleteCatalogFile: (name, eject) => ipcRenderer.invoke("etiuda:catalog-delete", String(name || ""), eject === true),
   /* The listing again, sent by the shell once at boot and whenever the files in it change place, id, edition or hash. */
   onCatalogListing: (fn) => ipcRenderer.on("etiuda:catalog-listing", (_e, rows) => fn(Array.isArray(rows) ? rows : [])),

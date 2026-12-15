@@ -168,6 +168,13 @@ function eDeleteCatalogFile(name,eject){
   try{ return Promise.resolve(h.deleteCatalogFile(String(name||""),!!eject)).then(r=>(r&&typeof r==="object")?r:{ok:false, reason:"failed"}).catch(()=>({ok:false, reason:"failed"})); }
   catch(e){ return Promise.resolve({ok:false, reason:"failed"}); }
 }
+/* Show in folder ("show") or Copy the path ("copy") for a file of the folder, by name: the shell keeps the path. */
+function eCatalogFileAct(name,act){
+  const h=eHost();
+  if(!h || typeof h.catalogFileAct!=="function") return Promise.resolve({ok:false, reason:"no-host"});
+  try{ return Promise.resolve(h.catalogFileAct(String(name||""),String(act||""))).catch(()=>({ok:false, reason:"failed"})); }
+  catch(e){ return Promise.resolve({ok:false, reason:"failed"}); }
+}
 /* The shell's own sending of the listing, in the same shape; nothing in a browser. */
 function eOnCatalogListing(fn){
   const h=eHost();
@@ -689,6 +696,7 @@ export {
   eCatalogFolderShort,
   eCatalogFiles,
   eDeleteCatalogFile,
+  eCatalogFileAct,
   eOnCatalogListing,
   eFolderHoldsCatalog,
   eFolderCatalogPick,

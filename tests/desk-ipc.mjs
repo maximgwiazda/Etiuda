@@ -471,8 +471,9 @@ try {
      layer are invented here. Every file is read back from the disk the way another desk or Studio
      would find it, and the signature is checked with node's own Ed25519 over the engine's own
      signed bytes, so the shell's canonical form is held to the engine's. --------------------- */
+  /* The default layout: the catalog files in catalogs/, the desk's own folder beside it. */
   const FOLDER = path.join(UD, "Etiuda");
-  fs.mkdirSync(FOLDER, { recursive: true });
+  fs.mkdirSync(path.join(FOLDER, "catalogs"), { recursive: true });
   const fake = () => {
     const store = Object.create(null);
     return new Proxy(function () {}, {
@@ -2219,6 +2220,9 @@ try {
         openedFiles.push(fp);
         mainTest.offerFile(w, fp);
       }
+      /* Each was opened from outside the catalog folder, so the desk took a copy into it and remembers the copy. */
+      const copies = openedFiles.map(fp => path.join(UD, "Etiuda", "catalogs", path.basename(fp)));
+      copies.forEach(fp => filesCreated.push(fp));
 
       electron.app._jumpList = null;
       mainTest.syncJumpList();
@@ -2251,7 +2255,7 @@ try {
 
         /* 3. A file this desk opened and that is now gone drops out:
            delete desk-open-7.ec, sync again -> desk-open-6.ec down to desk-open-2.ec */
-        fs.unlinkSync(openedFiles[6]);
+        fs.unlinkSync(copies[6]);
         mainTest.syncJumpList();
         const jl2 = electron.app._jumpList;
         const recentCat2 = jl2 ? jl2.find(c => c.type === "custom") : null;

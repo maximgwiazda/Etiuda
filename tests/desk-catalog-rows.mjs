@@ -16,6 +16,8 @@
  *   x3 confirmed on a row not in use, the host is asked to delete that file, nothing is ejected, and the toast says where it went
  *   x4 the Delete key on the catalog in use asks on the row, says it is ejected first; confirmed, the host is asked to delete it and
  *      let it go, and only then is it put down, with no Undo
+ *   x6 the right-click list reads Load or Eject; a line, Show in folder and Copy the path for a file in a folder; a line, Delete
+ *      for one of the person's own; the shipped sample has no file acts; the two file acts ask the host by the file's name
  *   x5 where the host refuses, the toast says the file stays where it is, and the catalog in use is not put down
  */
 import fs from "node:fs";
@@ -186,6 +188,7 @@ try {
       catalogFolder: "C:/lab/catalogs",
       catalogFiles: () => Promise.resolve(rows),
       catalogEject: () => { window.__asked.push("eject"); },
+      catalogFileAct: (name, act) => { window.__asked.push(act + " " + name); return Promise.resolve({ ok: true }); },
       deleteCatalogFile: (name, eject) => { window.__asked.push("delete " + name + (eject ? " let go" : ""));
         return Promise.resolve(window.__refuse ? { ok: false, reason: "failed" } : { ok: true }); },
     };
@@ -207,6 +210,39 @@ try {
   });
   check(x1.mine && x1.other && !x1.team && !x1.sample && x1.loaded && x1.menu[x1.menu.length - 1] === "Delete" && x1.menu[x1.menu.length - 2] === "-",
     "x1 the person's own files offer Delete as the last button and the menu's last row under a line, the shipped sample's and a team's rows do not", x1);
+  await hosted.keyboard.press("Escape");
+
+  const x6 = await hosted.evaluate(async () => {
+    const menuOf = async n => {
+      const r = document.querySelector('#mgCatList .ec-row[data-ec-file="' + n + '"]');
+      if (!r) return null;
+      r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }));
+      await new Promise(res => setTimeout(res, 50));
+      const menu = [...document.querySelectorAll(".e-ctx")].pop();
+      const kids = menu ? [...menu.children].map(k => k.classList.contains("menu-sep") ? "-" : k.textContent.trim()) : [];
+      return { menu, kids };
+    };
+    const shut = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const out = {};
+    for (const n of ["mine.ec", "other.ec", "team.ec", "sample-catalog.ec"]) { const m = await menuOf(n); out[n] = m ? m.kids : null; shut(); await new Promise(res => setTimeout(res, 50)); }
+    window.__asked.length = 0;
+    for (const word of ["Show in folder", "Copy the path"]) {
+      const m = await menuOf("other.ec");
+      const b = m && m.menu ? [...m.menu.querySelectorAll("button[role=menuitem]")].find(x => x.textContent.trim() === word) : null;
+      if (b) b.click();
+      await new Promise(res => setTimeout(res, 100));
+    }
+    out.asked = window.__asked.slice();
+    window.__asked.length = 0;
+    return out;
+  });
+  const fileActs = ["-", "Show in folder", "Copy the path"];
+  check(JSON.stringify(x6["mine.ec"]) === JSON.stringify(["Eject"].concat(fileActs, ["-", "Delete"]))
+    && JSON.stringify(x6["other.ec"]) === JSON.stringify(["Load"].concat(fileActs, ["-", "Delete"]))
+    && JSON.stringify(x6["team.ec"]) === JSON.stringify(["Load"].concat(fileActs))
+    && JSON.stringify(x6["sample-catalog.ec"]) === JSON.stringify(["Load"])
+    && JSON.stringify(x6.asked) === JSON.stringify(["show other.ec", "copy other.ec"]),
+    "x6 the right-click list: Load or Eject, then the file acts under a line, then Delete under its own; none for the shipped sample; the file acts ask the host by name", x6);
   await hosted.keyboard.press("Escape");
 
   const x2 = await hosted.evaluate(async () => {
@@ -279,6 +315,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=11");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=12");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 11 ? 1 : 0);
+process.exit(fails || checks !== 12 ? 1 : 0);
