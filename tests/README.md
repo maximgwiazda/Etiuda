@@ -860,9 +860,15 @@ through `E.shellLaunch`, so the window wall and the lab rules hold, with Documen
 and reads the result off the display and `/proc`: the window paints (distinct colours over every
 pixel of an `xwd` capture), the first run puts the shipped sample in Documents/Etiuda, no process
 carries `--no-sandbox` and every renderer lives in a user or PID namespace the browser does not,
-with a `--no-sandbox` launch as the control; the hotkey registers and shows the picker; the window's
-class is the installed entry's `StartupWMClass`; and the net log names no web address. 11 checks,
-about 20 s. Where the kernel runs no AppArmor it says the profile was NOT RUN.
+with a `--no-sandbox` launch as the control; the hotkey registers; the window's
+class is the installed entry's `StartupWMClass`; and the net log names no web address. A package
+cannot be seated (the shell reads `ETIUDA_SIGNIN_LAB` only unpackaged), and a desk with no sign-in
+answers the hotkey with the door, so there 4b, the picker on the package, says NOT RUN. Leg 9 holds
+the picker instead on the tree's own shell, launched unpackaged by the tree's Electron and seated by
+`tests/seat-shell.mjs`: with the count of its own windows as the control, Ctrl+Shift+Space and a
+second start with `--pick` each show one more window named Etiuda and a second of each takes it
+away. It needs `npm ci` on the Linux machine. 23 checks. Where the kernel runs no
+AppArmor it says the profile was NOT RUN.
 
 ## The mark's path
 

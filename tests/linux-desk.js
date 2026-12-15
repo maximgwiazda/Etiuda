@@ -7,7 +7,8 @@
  * <program> is /opt/Etiuda Desk/etiuda after the .deb is installed, or the .AppImage itself. It is started
  * twice, each time on a lab of its own (a fresh user-data folder, and Documents moved into the lab by
  * ETIUDA_TEST_DOCUMENTS, so a first run puts the sample catalog the program ships in Documents/Etiuda
- * and nothing else is in reach), and never as root, which Chromium refuses without --no-sandbox.
+ * and nothing else is in reach), and never as root, which Chromium refuses without --no-sandbox. Then the
+ * tree's own shell is started once by the tree's Electron (npm ci), on a lab of its own, for leg 9.
  * What each leg holds:
  *   1  it paints: the window, captured by xwd, holds many colours and no one colour fills it
  *   2  the first run puts the sample in Documents/Etiuda, byte for byte the tree's own
@@ -15,9 +16,10 @@
  *      or PID namespace the browser process does not, which is what Chromium's sandbox is
  *   3C THE CONTROL: the same program with --no-sandbox leaves its renderers in the browser's
  *      namespaces, so leg 3 can fail
- *   4  the global hotkey is registered with the display, and pressing it shows the picker
+ *   4  the global hotkey is registered with the display (4a), and pressing it shows the picker (4b); a packaged desk with no
+ *      sign-in answers the hotkey with the sign-in door and cannot be seated, so there 4b reads NOT RUN and leg 9 holds it
  *   5  the window's class is the one the installed .desktop entry names, where there is one
- *   6  each launch's processes are killed and its lab is gone
+ *   6  each launch's processes are killed and its lab is gone: the package's (6a), the tree's (6b)
  *   7  the desk asks nothing of the web: its net log names no http or https address (7a), and, with spelling
  *      in use, no dictionary address of any scheme (7b). Until 2026-10-06 7a held a desk whose dictionary
  *      address pointed at nothing and which so checked no spelling; it now holds one checking English and
@@ -26,6 +28,10 @@
  *      a misspelt English and a misspelt Polish word, typed into a field the page is given over the debugging
  *      port and right-clicked, open the shell's menu with suggestions (8b, 8c), read from its stdout under
  *      ETIUDA_TEST_CONTEXT_MENU as shell-smoke 1h reads it; the same words spelt right open it without (8D)
+ *   9  the picker on a working desk: the tree's shell launched unpackaged by the tree's Electron, the one desk the sign-in lab
+ *      seats (tests/seat-shell.mjs), works (9a); with the count read off this launch's own windows as the control (9b),
+ *      Ctrl+Shift+Space shows one more window named Etiuda and a second press takes it away (9c, 9d), and a second start with
+ *      --pick, the command a shortcut of the system's own calls, does the same (9e, 9f)
  * AppArmor is not measured where the kernel does not run it, and the run says so.
  *
  * Exit code is the number of failed checks, capped at 63, or 78 where the run produced no verdict.
@@ -39,13 +45,19 @@ const zlib = require("node:zlib");
 const E = require("./engine.js");
 
 const WHO = "tests/linux-desk.js";
-const EXPECTED = 16;
+const EXPECTED = 23;
 const argv = process.argv.slice(2);
 const PROGRAM = argv[0] ? path.resolve(argv[0]) : "";
 const SHOT = argv.indexOf("--shot") > -1 ? path.resolve(argv[argv.indexOf("--shot") + 1] || "") : "";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+const ELECTRON = (() => {
+  const dir = path.join(E.ROOT, "node_modules", "electron");
+  try { return path.join(dir, "dist", fs.readFileSync(path.join(dir, "path.txt"), "utf8").trim()); } catch { return ""; }
+})();
+
 if (process.platform !== "linux") E.refuse(WHO + " is the Linux desk's, and this is " + process.platform);
+if (!ELECTRON || !fs.existsSync(ELECTRON)) E.refuse(WHO + " needs the tree's own Electron for leg 9 (npm ci): " + (ELECTRON || "no node_modules/electron/path.txt"));
 if (!PROGRAM || !fs.existsSync(PROGRAM)) E.refuse(WHO + " needs the program to launch: " + (PROGRAM || "none named"));
 if (!process.env.DISPLAY) E.refuse(WHO + " needs a display; run it under xvfb-run");
 if (typeof process.getuid === "function" && process.getuid() === 0) E.refuse(WHO + " runs as root, where Chromium refuses its sandbox; run it as an ordinary user");
@@ -142,24 +154,56 @@ async function launch(name, extra, env) {
     { stdio: ["ignore", "pipe", "pipe"], env: Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: docs }, env || {}) });
   child.stdout.on("data", d => out.push(String(d)));
   child.stderr.on("data", d => out.push(String(d)));
+  const wid = await firstWindow(child);
+  await sleep(6000);
+  return { lab, ud, cats, net, child, out, wid };
+}
+/* The visible windows named Etiuda: all of them, and those of `pid`'s process tree. */
+function windows(pid) {
+  const all = X("xdotool", ["search", "--onlyvisible", "--name", "^Etiuda$"]).stdout.trim().split("\n").filter(Boolean);
+  const tree = treeOf(pid);
+  return { all, ours: all.filter(id => tree.some(r => r.pid === +X("xdotool", ["getwindowpid", id]).stdout.trim())) };
+}
+async function firstWindow(child) {
   let wid = "";
   for (let i = 0; i < 60 && !wid; i++) {
     await sleep(500);
-    const ids = X("xdotool", ["search", "--onlyvisible", "--name", "^Etiuda$"]).stdout.trim().split("\n").filter(Boolean);
-    wid = ids.find(id => treeOf(child.pid).some(r => r.pid === +X("xdotool", ["getwindowpid", id]).stdout.trim())) || ids[0] || "";
+    const w = windows(child.pid);
+    wid = w.ours[0] || w.all[0] || "";
   }
-  await sleep(6000);
-  return { lab, ud, cats, net, child, out, wid };
+  return wid;
+}
+async function devPort(ud) {
+  for (let i = 0; i < 40; i++) {
+    let port = "";
+    try { port = fs.readFileSync(path.join(ud, "DevToolsActivePort"), "utf8").split("\n")[0].trim(); } catch { port = ""; }
+    if (port) return port;
+    await sleep(250);
+  }
+  return "";
+}
+/* The desk's sign-in as its page reads it, {works, door}, or null where it cannot be read. */
+async function signinOf(ud) {
+  const port = await devPort(ud);
+  if (!port) return null;
+  const b = await require("puppeteer-core").connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
+  try {
+    const p = (await b.pages()).find(x => /etiuda\.html/.test(x.url()));
+    if (!p) return null;
+    await require("./launch-wait.js").waitLaunchGone(p, { who: WHO + " signinOf", ready: "typeof window.E_VERSION === \"string\"" });
+    return await p.evaluate(() => {
+      let v = null;
+      try { v = window.E_HOST.signinState(); } catch { v = null; }
+      return v ? { works: v.works === true, door: document.body.classList.contains("e-first-signin") } : null;
+    });
+  } finally { await b.disconnect(); }
 }
 /* ---- spelling: a field the page is given, typed into and right-clicked over the debugging port ----
    The menu each right-click opens is read off the shell's stdout, one line per menu, labels only. */
 const MENU = /etiuda: context menu /;
 async function spellingMenus(run, words) {
   const puppeteer = require("puppeteer-core");
-  let port = "";
-  for (let i = 0; i < 40 && !port; i++) {
-    try { port = fs.readFileSync(path.join(run.ud, "DevToolsActivePort"), "utf8").split("\n")[0].trim(); } catch { await sleep(250); }
-  }
+  const port = await devPort(run.ud);
   if (!port) return { why: "no DevToolsActivePort in the lab's user-data folder" };
   const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
   try {
@@ -201,6 +245,96 @@ function close(run) {
   return { n, gone };
 }
 
+/* ---- leg 9: the picker on a working desk, the tree's shell launched unpackaged, which alone the sign-in lab seats ----
+   Run after the package's launches are gone, since the display grants Ctrl+Shift+Space to one program at a time. */
+async function treePicker() {
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-linux-desk-tree-"));
+  const app = path.join(lab, "app"), ud = path.join(lab, "user-data"), docs = path.join(lab, "documents");
+  const out = [];
+  let child = null, seat = null, b = null;
+  /* Without the sandbox: leg 3 holds it on the package, and the tree's Electron has no AppArmor profile, without which
+     Ubuntu 24.04 refuses it a user namespace. */
+  const start = (args, opts) => E.shellLaunch(WHO, ELECTRON, [app, "--user-data-dir=" + ud, "--no-sandbox"].concat(args),
+    Object.assign({ env: Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: docs }, seat ? seat.env : {}) }, opts));
+  const press = async act => { act(); await sleep(3000); return windows(child.pid); };
+  try {
+    for (const d of ["shell", "engine"]) fs.mkdirSync(path.join(app, d), { recursive: true });
+    fs.mkdirSync(docs, { recursive: true });
+    E.copyShellApp(app);
+    const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
+    if (stubShellBrowser(app) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
+    fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({ name: "etiuda-linux-desk-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
+    E.ensureOutputs();
+    for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(app, "engine", f));
+    const cats = E.pinCatalogFolder(ud, path.join(lab, "catalogs"));
+    fs.copyFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), path.join(cats, "sample-catalog.ec"));
+    const deskFile = path.join(ud, "desk.json"), desk = JSON.parse(fs.readFileSync(deskFile, "utf8"));
+    Object.assign(desk.keys, { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Kate", eNameAsked: "1" });
+    fs.writeFileSync(deskFile, JSON.stringify(desk), "utf8");
+
+    seat = await openShellSeat({ dir: path.join(lab, "signin-lab") });
+    child = start(["--remote-debugging-port=0"], { stdio: ["ignore", "pipe", "pipe"] });
+    for (const s of [child.stdout, child.stderr]) {
+      let part = "";
+      s.on("data", c => {
+        const text = part + String(c), cut = text.lastIndexOf("\n");
+        part = text.slice(cut + 1);
+        if (cut > -1) { out.push(text.slice(0, cut + 1)); seat.hear(text.slice(0, cut + 1)); }
+      });
+    }
+    const wid = await firstWindow(child);
+    const port = await devPort(ud);
+    if (!port) throw new Error("no DevToolsActivePort in the tree's lab; the shell said: " + out.join("").slice(-600));
+    b = await require("puppeteer-core").connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
+    const page = (await b.pages()).find(x => /etiuda\.html/.test(x.url()));
+    if (!page) throw new Error("no page of etiuda.html in the tree's desk");
+    await require("./launch-wait.js").waitLaunchGone(page, { who: WHO + " treePicker", ready: "typeof window.E_VERSION === \"string\"" });
+    const st = await seat.seat(page).catch(e => ({ threw: String(e && e.message || e) }));
+    check(st.works === true && st.seat === "held", "9a the tree's desk, unpackaged and seated through the sign-in lab, works: "
+      + JSON.stringify({ works: st.works, seat: st.seat, threw: st.threw }));
+    if (st.works !== true) throw new Error("the tree's desk was not seated, so 9b to 9f cannot be judged");
+    await sleep(3000);
+    await page.evaluate(() => { const y = document.querySelector("#ecYes"); if (y) y.click(); }).catch(() => {});
+    await sleep(4000);
+
+    const base = windows(child.pid);
+    check(!!wid && base.ours.length === 1 && base.all.length === 1 && base.ours[0] === wid,
+      "9b CONTROL: before any press the count reads the desk's own window and nothing else: " + base.ours.length + " of this launch's, "
+      + base.all.length + " in all, the desk's " + (wid || "none") + (base.ours[0] === wid ? "" : " not") + " among them");
+    X("xdotool", ["mousemove", "300", "300"]);
+    const said = (/etiuda: [^\n]*hotkey[^\n]*/.exec(out.join("")) || ["nothing said of the hotkey"])[0];
+    const k1 = await press(() => X("xdotool", ["key", "ctrl+shift+space"]));
+    check(k1.ours.length === 2 && k1.all.length === 2 && k1.ours.indexOf(wid) > -1,
+      "9c Ctrl+Shift+Space on the seated desk shows the picker: " + k1.ours.length + " window(s) of this launch named Etiuda, " + k1.all.length + " in all; " + said);
+    const k2 = await press(() => X("xdotool", ["key", "ctrl+shift+space"]));
+    check(k2.ours.length === 1 && k2.all.length === 1 && k2.ours[0] === wid, "9d a second press takes it away: " + k2.ours.length + " of this launch's, " + k2.all.length + " in all");
+
+    /* A second start on the same user-data folder hands its arguments to the running desk and ends, as `etiuda --pick` does. */
+    const handOver = async () => {
+      const again = start(["--pick"], { stdio: "ignore" });
+      const ended = await new Promise(yes => { const t = setTimeout(() => yes(false), 15000); again.on("exit", () => { clearTimeout(t); yes(true); }); });
+      if (!ended) killAll(again.pid);
+      await sleep(3000);
+      return Object.assign(windows(child.pid), { ended });
+    };
+    const p1 = await handOver();
+    check(p1.ended && p1.ours.length === 2 && p1.all.length === 2 && p1.ours.indexOf(wid) > -1,
+      "9e a second start with --pick, the command a shortcut of the system's own calls, shows the picker: the start ended " + p1.ended
+      + ", " + p1.ours.length + " window(s) of this launch named Etiuda, " + p1.all.length + " in all");
+    const p2 = await handOver();
+    check(p2.ended && p2.ours.length === 1 && p2.all.length === 1 && p2.ours[0] === wid,
+      "9f a second --pick takes it away: the start ended " + p2.ended + ", " + p2.ours.length + " of this launch's, " + p2.all.length + " in all");
+  } catch (e) {
+    console.log("  FAIL leg 9 stopped: " + String(e && e.message || e).split("\n")[0]);
+  } finally {
+    try { if (b) await b.disconnect(); } catch { /* gone */ }
+    const n = child ? killAll(child.pid) : 0;
+    if (seat) seat.close();
+    await sleep(500);
+    check(E.removeLab(lab), "6b the tree's launch's " + n + " process(es) are killed and its lab is gone");
+  }
+}
+
 (async () => {
   const apparmor = fs.existsSync("/sys/kernel/security/apparmor");
   let restrict = "";
@@ -234,12 +368,21 @@ function close(run) {
     const said = run.out.join("");
     check(/etiuda: the hotkey Control\+Shift\+Space is registered/.test(said),
       "4a the global hotkey is registered with the display: " + ((/etiuda: [^\n]*hotkey[^\n]*/.exec(said) || ["nothing said of it"])[0]));
-    const before = X("xdotool", ["search", "--onlyvisible", "--name", "^Etiuda$"]).stdout.trim().split("\n").filter(Boolean);
-    X("xdotool", ["mousemove", "300", "300"]);
-    X("xdotool", ["key", "ctrl+shift+space"]);
-    await sleep(3000);
-    const after = X("xdotool", ["search", "--onlyvisible", "--name", "^Etiuda$"]).stdout.trim().split("\n").filter(Boolean);
-    check(after.length === before.length + 1, "4b pressing it shows the picker: " + before.length + " window(s) named Etiuda, then " + after.length);
+    /* A desk with no working sign-in answers the hotkey with its own window, the door, and a package cannot be seated. */
+    const signin = await signinOf(run.ud).catch(() => null);
+    if (signin && !signin.works) {
+      notRun++;
+      console.log("  NOT RUN 4b not judged: a packaged desk with no sign-in shows the door (works false, door shown " + signin.door
+        + "); 9c and 9e hold the picker on the tree's seated desk");
+    } else {
+      const before = windows(run.child.pid).all;
+      X("xdotool", ["mousemove", "300", "300"]);
+      X("xdotool", ["key", "ctrl+shift+space"]);
+      await sleep(3000);
+      const after = windows(run.child.pid).all;
+      check(after.length === before.length + 1, "4b pressing it shows the picker: " + before.length + " window(s) named Etiuda, then " + after.length
+        + "; sign-in " + (signin ? "works" : "not read"));
+    }
 
     const cls = run.wid ? X("xprop", ["-id", run.wid, "WM_CLASS"]).stdout.trim() : "";
     const res = (/= "([^"]*)", "([^"]*)"/.exec(cls) || [])[2] || "";
@@ -296,6 +439,8 @@ function close(run) {
     check(!!browser && renderers.length > 0 && renderers.every(r => r.user === browser.user && r.pidns === browser.pidns),
       "3C THE CONTROL: with --no-sandbox the " + renderers.length + " renderer(s) share the browser's namespaces, so 3b can fail");
   } finally { close(ctl); }
+
+  await treePicker();
 
   console.log("#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun + " expected=" + EXPECTED);
   if (asserted + notRun < EXPECTED) { console.log("SUITE DID NOT COMPLETE: " + (asserted + notRun) + " of " + EXPECTED + " checks ran"); process.exit(78); }

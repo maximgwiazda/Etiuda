@@ -9,12 +9,16 @@ const MARK = "Test-Linux";
 
 function given(env) { const v = env && env[LINUX_TEST_VAR]; return typeof v === "string" ? v : ""; }
 
-/* The .deb and the AppImage name themselves from the keys below, which win over the linux block's, so those are what is set. */
+/* The .deb and the AppImage name themselves from the keys below, which win over the linux block's, so those are what is set. A name
+   that already says "Test-Service" (tools/test-service.cjs) keeps that, and the mark follows it. */
+function nameOf(artifactName) {
+  return (/^Etiuda-Desk-Test-Service-/.test(String(artifactName)) ? "Etiuda-Desk-Test-Service-" : "Etiuda-") + MARK + "-${version}-${arch}.${ext}";
+}
 function linuxTestConfig(base, env) {
   if (!given(env)) return base;
   return Object.assign({}, base, {
-    deb: Object.assign({}, base.deb, { artifactName: "Etiuda-" + MARK + "-${version}-${arch}.${ext}" }),
-    appImage: Object.assign({}, base.appImage, { artifactName: "Etiuda-" + MARK + "-${version}-${arch}.${ext}" }),
+    deb: Object.assign({}, base.deb, { artifactName: nameOf(base.deb && base.deb.artifactName) }),
+    appImage: Object.assign({}, base.appImage, { artifactName: nameOf(base.appImage && base.appImage.artifactName) }),
   });
 }
 

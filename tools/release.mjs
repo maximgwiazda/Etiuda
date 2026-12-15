@@ -410,7 +410,7 @@ if (on('linux-package')) {
     const names = linuxArtifacts(DIST, started).sort();
     const bad = linuxArtifactProblems(names);
     if (bad.length) return bad.join('; ');
-    const testService = testServiceProblems({ resources: join(DIST, 'linux-unpacked', 'resources') });
+    const testService = testServiceProblems({ resources: join(DIST, 'linux-unpacked', 'resources') }); /* plant:release-ts-linux */
     if (testService.length) return testService.join('; ');
     for (const n of names) {
       const bytes = readFileSync(join(DIST, n));
