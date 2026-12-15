@@ -166,14 +166,15 @@ function flowColumns(grid){
   for(const g of [...flowGrids]) if(!g.isConnected) flowDrop(g);
   const had=flowWatch.get(grid)||[];
   kids.forEach(k=>{ if(!had.includes(k)) flowRo.observe(k); });
-  had.forEach(k=>{ if(!kids.includes(k)) flowRo.unobserve(k); });
+  had.forEach(k=>{ if(!kids.includes(k)) flowUn(k); });
   if(!flowGrids.has(grid)) flowRo.observe(grid);
   flowGrids.add(grid);
   flowWatch.set(grid, kids);
 }
+function flowUn(x){ if(typeof flowRo.unobserve==="function") flowRo.unobserve(x); }
 function flowDrop(g){
-  flowRo.unobserve(g);
-  (flowWatch.get(g)||[]).forEach(k=>flowRo.unobserve(k));
+  flowUn(g);
+  (flowWatch.get(g)||[]).forEach(k=>flowUn(k));
   flowWatch.delete(g); flowGrids.delete(g);
 }
 function grabDom(){
