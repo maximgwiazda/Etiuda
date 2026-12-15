@@ -1858,9 +1858,14 @@ main{max-width:none;margin:16px 0 0;padding:0}
    (18px) and 2px short of the scrollbar lane, whose padding is 14px. The reach is not the pitch:
    the pitch is 16px, and a reach of one pitch would cross the lane. */
 .dotfield>div{height:100%;margin-left:calc(var(--rail-col,0px) + var(--rail-colgap,0px) - 12px);margin-right:-12px;
-  background-image:radial-gradient(circle at center,var(--dots-ink) 0 .7px,
+  background-image:radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,
     color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);
   background-size:16px 16px}
+/* ONE INK AT EVERY DISPLAY SCALE, the 150% render the reference (tests/desk-dots-scale.mjs): at 100% every dot is thinned
+   to --dots-share of its ink. The step sits at 1.15dppx, not 1.25: the shell reports 125% as 1.2499999701976776, and a
+   ratio of 1.2 already carries the 150% ink unthinned. */
+:root{--dots-share:100%}
+@media (max-resolution:1.15dppx){:root{--dots-share:70%}}
 #list{margin-bottom:80px}
 /* The count and the fold sit at the far end of the group's own rule, so the eye meets the
    name first and the control only when it is looking for one. See .list-sep.e-catsep::after. */
@@ -3974,7 +3979,7 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .fs-grid{display:grid;grid-template-columns:1fr 1fr;flex:1 1 auto;min-height:100%}
 .fs-left{display:flex;flex-direction:column;align-items:center;padding:36px clamp(28px,5vw,56px) 24px;
   background-color:var(--bg);
-  background-image:radial-gradient(circle at center,var(--dots-ink) 0 .7px,color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);
+  background-image:radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);
   background-size:16px 16px}
 .fs-left-in{width:100%;max-width:390px;min-height:100%;display:flex;flex-direction:column}
 .fs-body{margin:auto 0;padding:8px 0 24px}
@@ -4111,7 +4116,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
    and the words standing on the page each on a patch of the page's ground, so no dot crosses a letter. */
 .sx{--sx-dots:color-mix(in srgb,var(--dim) 42%,transparent)}
 :root:not([data-theme=light]) .sx{--sx-dots:color-mix(in srgb,var(--dim) 30%,transparent)}
-.sx-page{background-image:radial-gradient(circle at center,var(--sx-dots) 0 .7px,transparent 1.2px);background-size:16px 16px}
+.sx-page{background-image:radial-gradient(circle at center,color-mix(in srgb,var(--sx-dots) var(--dots-share),transparent) 0 .7px,transparent 1.2px);background-size:16px 16px}
 /* Inline words on a dotted ground clear only their own line width (with a 3px cushion) so
    multi-line blocks never carve out a rectangle beside a shorter line. Controls and icons
    carry an opaque canvas ground of their own size. */

@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 142; /* 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link */
+const EXPECTED = 145; /* 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -1921,6 +1921,62 @@ try {
       check(!!lifted && lifted[1] === "show",
         "15e lifting plant:shown-told leaves a window shown restored unsaid: " + JSON.stringify(lifted));
     }
+    /* ---- 15f to 15h. the engine's page is shown on ready-to-show alone; a page with no engine, the refusal of an unreadable pin
+       or the missing build's, is shown on its did-finish-load as well; once either way, with one line on standard output naming
+       the event, and no line where nothing is shown. "500ms" fires the shell's 500 ms timers. ---- */
+    const REFUSED = path.join(LAB, "refused-app"), UNBUILT = path.join(LAB, "unbuilt-app");
+    realFs.cpSync(APP, REFUSED, { recursive: true });
+    realFs.writeFileSync(path.join(REFUSED, "engine", "etiuda.csp.json"), "{ this is not json", "utf8");
+    realFs.cpSync(path.join(APP, "shell"), path.join(UNBUILT, "shell"), { recursive: true });
+    const firstOf = async (order, how) => {
+      const steps = [], ev = {}, wev = {}, clock = fakeClock(), o2 = how || {};
+      let shown = false;
+      const wc = anything({ send: ch => steps.push("send " + ch), once: (k, fn) => { (wev[k] = wev[k] || []).push(fn); },
+        on: (k, fn) => { (wev[k] = wev[k] || []).push(fn); } });
+      const window = o => anything({ isDestroyed: () => false, webContents: wc, isMinimized: () => false, isMaximized: () => false,
+        isVisible: () => shown, isSnapped: () => false, getBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }),
+        getNormalBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }), setBounds: () => {},
+        maximize: () => steps.push("maximize"), focus: () => steps.push("focus"),
+        show: () => { steps.push("show"); shown = true; }, showInactive: () => { steps.push("showInactive"); shown = true; }, loadFile: () => {},
+        on: (k, fn) => { (ev[k] = ev[k] || []).push(fn); }, once: (k, fn) => { (ev[k] = ev[k] || []).push(fn); } });
+      const argvWas = process.argv.slice(), platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+      /* a --hidden launch stays hidden where the tray is shown, which Windows always is */
+      if (o2.hidden) { process.argv.push("--hidden"); Object.defineProperty(process, "platform", { value: "win32", configurable: true }); }
+      let S;
+      try {
+        S = loadShell({ ready: true, clock, window, screen, app: o2.app, place: Object.assign({ maximized: false }, SAVED),
+          env: { ETIUDA_TEST_OFFSCREEN: o2.offscreen || null } });
+        for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r));
+        await new Promise(r => setTimeout(r, 40));
+        for (const k of order) {
+          steps.push("@" + k);
+          if (k === "500ms") clock.fire(500);
+          else if (k === "ready-to-show") (ev[k] || []).splice(0).forEach(fn => fn({}));
+          else (wev[k] || []).splice(0).forEach(fn => fn({}));
+        }
+      } finally {
+        process.argv.length = 0; argvWas.forEach(a => process.argv.push(a));
+        Object.defineProperty(process, "platform", platformWas);
+      }
+      return { steps: steps.filter(x => x !== "send etiuda:maximized").join(","), lines: S.said.filter(l => /^etiuda: window shown/.test(l)) };
+    };
+    const ONE = (r, steps, lines) => r.steps === steps && JSON.stringify(r.lines) === JSON.stringify(lines);
+    const engine = await firstOf(["did-finish-load", "500ms", "ready-to-show", "did-finish-load"]);
+    check(ONE(engine, "@did-finish-load,@500ms,@ready-to-show,show,send etiuda:shown,@did-finish-load", ["etiuda: window shown on ready-to-show"]),
+      "15f the engine's page is not shown on its did-finish-load, nor 500 ms after it, but on ready-to-show, once, with one line naming"
+      + " ready-to-show: " + JSON.stringify(engine));
+    const refused = await firstOf(["did-finish-load", "ready-to-show"], { app: REFUSED });
+    const unbuilt = await firstOf(["did-finish-load", "ready-to-show"], { app: UNBUILT });
+    check(ONE(refused, "@did-finish-load,show,send etiuda:shown,@ready-to-show", ["etiuda: window shown on did-finish-load"])
+      && ONE(unbuilt, "@did-finish-load,show,send etiuda:shown,@ready-to-show", ["etiuda: window shown on did-finish-load"]),
+      "15g the refusal of an unreadable pin and the missing build's page are shown on their did-finish-load at once, a later ready-to-show"
+      + " does nothing, and one line names did-finish-load: " + JSON.stringify([refused, unbuilt]));
+    const hid = await firstOf(["did-finish-load", "ready-to-show"], { hidden: true });
+    const off = await firstOf(["did-finish-load", "ready-to-show"], { offscreen: "1" });
+    const offRefused = await firstOf(["did-finish-load", "ready-to-show"], { offscreen: "1", app: REFUSED });
+    check(ONE(hid, "@did-finish-load,@ready-to-show,send etiuda:shown", []) && ONE(off, "@did-finish-load,@ready-to-show,send etiuda:shown", [])
+      && ONE(offRefused, "@did-finish-load,send etiuda:shown,@ready-to-show", []),
+      "15h a launch that shows nothing, --hidden or off screen, tells the page once and prints no line: " + JSON.stringify([hid, off, offRefused]));
   }
   /* ---- 16. a development start that finds another copy holding the lock says so on its standard error before it quits: that the
      start was handed to the running copy, which of its start switches therefore did not take effect, by name and never by value, and

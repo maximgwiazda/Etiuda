@@ -28,7 +28,7 @@ const BUILT = path.join(HERE, "..", "engine", "etiuda.html");
 const squash = s => String(s || "").replace(/\s+/g, "").toLowerCase();
 const selOf = s => String(s || "").replace(/\s+/g, " ").trim();
 
-const DOT = squash("radial-gradient(circle at center,var(--dots-ink) 0 .7px,color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px)");
+const DOT = squash("radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px)");
 const LIFT = squash("0 1px 2px rgba(15,23,42,.05),0 4px 16px rgba(15,23,42,.06)");
 const NEAR = squash("0 1px 2px rgba(15,23,42,.05)");
 const INK_LIGHT = squash("color-mix(in srgb,var(--dim) 42%,transparent)");
@@ -98,7 +98,7 @@ const GOOD = [
   "--card-shadow:var(--bevel);--card-lift:0 0 #0000}",
   ":root[data-theme=dark]{--dots-ink:color-mix(in srgb,var(--dim) 30%,transparent);--card-border:rgba(255,255,255,.075);",
   "--card-shadow:var(--bevel);--card-lift:0 0 #0000}",
-  ".dotfield>div{background-image:radial-gradient(circle at center,var(--dots-ink) 0 .7px,color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);background-size:16px 16px}",
+  ".dotfield>div{background-image:radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);background-size:16px 16px}",
   ".txt .fillmiss{background:var(--accent-soft);color:var(--accent);border:0;border-radius:6px;padding:1px 5px;font:600 11px var(--sans);letter-spacing:.2px}",
   ".pill{border-radius:999px}",
   ".pill-add{border-radius:999px}",
