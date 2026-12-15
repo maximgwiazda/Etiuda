@@ -4853,8 +4853,8 @@ function ecTypeNameTests() {
       /const commandText = `"Open with \$\{[^`]*productName\)\}"`/.test(target), product,
       verb && verb[1], verb && verb[2], !!verb && branch.indexOf("SHChangeNotify") > branch.indexOf(verb[0])];
   } catch (e) { got = "the installer's include could not be read: " + e.message; }
-  eq("the right-click entry for a .ec file is electron-builder's \"Open with Etiuda\" under the class's open verb, and a Polish installer writes \"Otwórz w Etiudzie\" there before telling the shell",
-    got, [true, true, "Etiuda", "Etiuda catalog", "Otwórz w Etiudzie Desk", true]);
+  eq("the right-click entry for a .ec file is electron-builder's \"Open with Etiuda Desk\" under the class's open verb, and a Polish installer writes \"Otwórz w Etiudzie Desk\" there before telling the shell",
+    got, [true, true, "Etiuda Desk", "Etiuda catalog", "Otwórz w Etiudzie Desk", true]);
   /* Read as makensis reads it: the desk's installer writes the Polish over its own type only when
      Polish, and a build that declares no type, which is how Studio includes this file, writes
      nothing under Classes in any language while customInstall's other work still runs. */
