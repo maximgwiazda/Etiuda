@@ -1,8 +1,10 @@
 /* THE OPENING (board 957, decisions 30 and 31):
  * First-round variant A, the desk's turn phiIcon 90 degrees (c-open), ink #2881ea over window ground (theme token),
- * landing in the header's corner mark (.brand svg) with no jump, then the window arriving; nothing of UI before landing.
+ * landing in the header's corner mark (.brand svg) with no jump, then the window arriving; nothing of UI before landing
+ * but the band, which comes up under the flight's last stretch while the mark takes the corner's colours, so the
+ * hand-over changes no pixel.
  * Under reduced motion: no opening; window shows as soon as ready, corner mark still. A key, click or wheel skips it. */
-import { fifthMarkFrame, setFifthPhase } from "./fifth.js";
+import { fifthMarkFrame, fifthStroke, setFifthPhase } from "./fifth.js";
 
 const LAUNCH_R = 7, LAUNCH_MIN_MS = 1100, LAUNCH_OUT_MS = 350, LAUNCH_QUICK_MS = 140, LAUNCH_MAX_MS = 4000;
 const OPENING_INK = "#2881ea";
@@ -16,7 +18,10 @@ const TIMING = {
   RISE: 0.70,
   GROW: 0.90,
   TURN: 2.05,
-  STILL_UNTIL: 2.35,
+  FLY: 1.95,
+  BAND: 2.05,
+  BAND_IN: 0.55,
+  INK: 2.30,
   LAND: 2.90,
   ARRIVE: 3.25
 };
@@ -83,97 +88,36 @@ function bigTarget(W, H) {
 }
 
 function cornerPhase(t) {
-  return PHI_ICON + W0 * (t - TIMING.STILL_UNTIL);
+  return PHI_ICON + W0 * (t - TIMING.TURN);
 }
 
-/** The figure position, scale, phase and colours across opening time t in seconds. */
+/* The flight's ease: off gently, then a long settle, so the mark is inside the band's strip for the flight's last stretch
+   while the band comes up under it and it takes the corner's colours (band and ink, 0 to 1). */
+const settle = (x) => { const u = 1 - cl(x); return 1 - Math.pow(u, 6) * (1 + 6 * (1 - u)); };
+
+/** The figure position, scale, phase and blend across opening time t in seconds. */
 function figureAt(t, W, H) {
   const big = bigTarget(W, H);
+  const phi = t < TIMING.TURN ? PHI_ICON - Math.PI * 0.85 * (1 - eio(t / TIMING.TURN)) : cornerPhase(t);
+  const band = ease((t - TIMING.BAND) / TIMING.BAND_IN);
+  const ink = ease((t - TIMING.INK) / (TIMING.LAND - TIMING.INK));
+  if (t < TIMING.FLY) {
+    return {
+      cx: big.cx,
+      cy: big.cy + 18 * (1 - eo(t / TIMING.RISE)),
+      k: big.k * (0.9 + 0.1 * eo(t / TIMING.GROW)),
+      phi, band, ink,
+      alpha: ease(t / TIMING.FADE_IN)
+    };
+  }
   const c0 = cornerTarget();
-
-  if (t < TIMING.TURN) {
-    const s = eio(t / TIMING.TURN);
-    const phi = PHI_ICON - Math.PI * 0.85 * (1 - s);
-    const alpha = ease(t / TIMING.FADE_IN);
-    const yOff = 18 * (1 - eo(t / TIMING.RISE));
-    const kScale = big.k * (0.9 + 0.1 * eo(t / TIMING.GROW));
-    return {
-      cx: big.cx,
-      cy: big.cy + yOff,
-      k: kScale,
-      phi,
-      depth: 1.0,
-      ground: 1.0,
-      colour: OPENING_INK,
-      alpha,
-      arc: 0
-    };
-  }
-
-  if (t < TIMING.STILL_UNTIL) {
-    return {
-      cx: big.cx,
-      cy: big.cy,
-      k: big.k,
-      phi: PHI_ICON,
-      depth: 1.0,
-      ground: 1.0,
-      colour: OPENING_INK,
-      alpha: 1.0,
-      arc: 0
-    };
-  }
-
   if (t < TIMING.LAND) {
-    const tau = (t - TIMING.STILL_UNTIL) / (TIMING.LAND - TIMING.STILL_UNTIL);
-    const f = eio(tau);
+    const f = settle((t - TIMING.FLY) / (TIMING.LAND - TIMING.FLY));
     const geom = lerpAt(big, c0, f);
     const arc = Math.sin(Math.PI * f) * 40;
-    const phi = cornerPhase(t);
-    // the flight keeps the corner mark's depth, so the hand-over changes no stroke
-    return {
-      cx: geom.cx - arc * 0.3,
-      cy: geom.cy - arc,
-      k: geom.k,
-      phi,
-      depth: 1.0,
-      ground: 1.0,
-      colour: OPENING_INK,
-      alpha: 1.0,
-      arc
-    };
+    return { cx: geom.cx - arc * 0.3, cy: geom.cy - arc, k: geom.k, phi, band, ink, alpha: 1 };
   }
-
-  if (t < TIMING.ARRIVE) {
-    const tau = (t - TIMING.LAND) / (TIMING.ARRIVE - TIMING.LAND);
-    const ground = 1 - ease(tau);
-    const phi = cornerPhase(t);
-    const curColour = mix(INK_RGB, WHITE, ground);
-    return {
-      cx: c0.cx,
-      cy: c0.cy,
-      k: c0.k,
-      phi,
-      depth: 0,
-      ground,
-      colour: curColour,
-      alpha: 1.0,
-      arc: 0
-    };
-  }
-
-  const phi = cornerPhase(t);
-  return {
-    cx: c0.cx,
-    cy: c0.cy,
-    k: c0.k,
-    phi,
-    depth: 0,
-    ground: 0,
-    colour: WHITE,
-    alpha: 1.0,
-    arc: 0
-  };
+  return { cx: c0.cx, cy: c0.cy, k: c0.k, phi, band: 1, ink: 1, alpha: 1 };
 }
 
 function drawLine(ctx, phi, at, opt) {
@@ -418,15 +362,65 @@ function launchMark(opts) {
     setFifthPhase(phi);
   }
 
+  const brandTile = () => doc && typeof doc.querySelector === "function" ? doc.querySelector(".brand-tile") : null;
+  // The band's strip, from the window's top to the header row's foot, read once: the flight bares it and the landing clips to it.
+  let stripAt = -1;
+  function stripBottom() {
+    if (stripAt < 0) {
+      const tile = brandTile();
+      const row = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
+      stripAt = row ? Math.round(row.getBoundingClientRect().bottom) : 0;
+    }
+    return stripAt;
+  }
+  // The corner mark's own ink, which the flight's ink turns into.
+  let inkAt = null;
+  function cornerInk() {
+    if (!inkAt) {
+      const tile = brandTile(), gcs = win && win.getComputedStyle;
+      const c = tile && typeof gcs === "function" ? String(gcs.call(win, tile).color || "") : "";
+      const m = c.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+      inkAt = m ? [+m[1], +m[2], +m[3]] : /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : WHITE;
+    }
+    return inkAt;
+  }
+  /* THE MARK AS THE CORNER PAINTS IT (fifthStroke), over whatever lies under it, in a box of its own that is then laid
+     on the flight's canvas. False where no pixels can be read. */
+  let lit = null, lum = null;
+  function drawLit(fig, colour, dpr) {
+    if (!lit) { lit = doc.createElement("canvas"); lum = doc.createElement("canvas"); }
+    const lc = lit.getContext ? lit.getContext("2d", { willReadFrequently: true }) : null;
+    const lx = lum.getContext ? lum.getContext("2d", { willReadFrequently: true }) : null;
+    const probe = lc && typeof lc.getImageData === "function" ? lc.getImageData(0, 0, 1, 1) : null;
+    if (!lx || !probe || !probe.data) return false;
+    const ext = (96 * KF + LW) * fig.k + 2;
+    const x0 = Math.floor((fig.cx - ext) * dpr), y0 = Math.floor((fig.cy - ext) * dpr);
+    const w = Math.ceil((fig.cx + ext) * dpr) - x0, h = Math.ceil((fig.cy + ext) * dpr) - y0;
+    for (const c of [lit, lum]) {
+      if (c.width !== w) c.width = w;
+      if (c.height !== h) c.height = h;
+    }
+    const u = KF * fig.k * dpr;
+    fifthStroke(lc, lx, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = fig.alpha;
+    ctx.drawImage(lit, x0, y0);
+    ctx.globalAlpha = 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
+  }
+
   /* The hand-over (the sheet's e-launch-landed): the veil leaves the band's strip, so from this frame the corner mark
      itself is the mark and the flight draws nothing more. */
   let landed = false;
   function landOnCorner() {
     if (landed || !veil) return;
     landed = true;
-    const tile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
-    const row = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
-    if (row && veil.style && veil.style.setProperty) veil.style.setProperty("--e-launch-strip", Math.round(row.getBoundingClientRect().bottom) + "px");
+    const strip = stripBottom();
+    if (veil.style && veil.style.setProperty) {
+      if (strip) veil.style.setProperty("--e-launch-strip", strip + "px");
+      if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+    }
     if (body && body.classList) body.classList.add("e-launch-landed");
     if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
@@ -672,9 +666,7 @@ function launchMark(opts) {
     const fig = figureAt(t, curW, curH);
     currentOpeningFig = fig;
 
-    if (t >= TIMING.STILL_UNTIL) {
-      syncCorner(fig.phi);
-    }
+    if (t >= TIMING.TURN) syncCorner(fig.phi);
     if (t >= TIMING.LAND) landOnCorner();
 
     if (ctx && canvas && !landed) {
@@ -690,20 +682,23 @@ function launchMark(opts) {
       }
       const ground = getGroundRgb(doc);
       if (ctx.clearRect) ctx.clearRect(0, 0, curW, curH);
-      if (fig.ground > 0 && ctx.fillStyle && ctx.fillRect) {
-        ctx.fillStyle = rgb(ground);
-        ctx.globalAlpha = fig.ground;
-        ctx.fillRect(0, 0, curW, curH);
+      /* The ground in device pixels, so the band's edge falls on a pixel row: opaque below the strip and thinning over
+         it, where the veil's own ground is lifted and the band itself shows through. */
+      const strip = fig.band > 0 ? Math.round(stripBottom() * dpr) : 0;
+      if (strip && veil && veil.style && veil.style.setProperty) veil.style.setProperty("background-color", "transparent");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = rgb(ground);
+      ctx.fillRect(0, strip, bw, bh - strip);
+      if (strip) {
+        ctx.globalAlpha = 1 - fig.band;
+        ctx.fillRect(0, 0, bw, strip);
         ctx.globalAlpha = 1;
       }
-      const curColour = Array.isArray(fig.colour) ? fig.colour : INK_RGB;
-      drawLine(ctx, fig.phi, fig, {
-        depth: fig.depth,
-        far: 0.4,
-        colour: curColour,
-        bg: mix(ground, curColour, fig.ground),
-        alpha: fig.alpha
-      });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const colour = mix(cornerInk(), INK_RGB, fig.ink);
+      if (!((fig.band > 0 || fig.ink > 0) && drawLit(fig, colour, dpr))) {
+        drawLine(ctx, fig.phi, fig, { depth: 1, far: 0.4, colour, bg: ground, alpha: fig.alpha });
+      }
     }
 
     if (t >= TIMING.ARRIVE) {

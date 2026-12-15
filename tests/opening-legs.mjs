@@ -16,6 +16,10 @@
  *   1071o11 the landing is seamless, light and dark: from the landing every screencast frame of the corner shows the mark
  *           as it will stand (strength, place, size, colour), with no step between frames, and its phase turns on unbroken
  *   1071o12 the same when a key or a click cuts the opening short, in the flight and just after the landing
+ *   1071o13 the flight becomes the corner mark by degrees, light and dark, played through and cut by a key or a click
+ *           just after the landing: from 700 ms before the landing, no frame steps the mark's colour or the band's by
+ *           more than 4 (CIE76) a 60 Hz frame, its place by 3 px or its size by 3 per cent; its phase never goes back or
+ *           runs fast; the mark stays 12 or more from what lies under it; the hand-over steps the corner by under 2 levels
  *
  * Exit code is the number of failed checks.
  */
@@ -206,6 +210,136 @@ async function seamRun(browser, decoder, theme, press, when) {
   }
   if (after.length < 10) why.push("only " + after.length + " phases read after the event");
   return { why, frames: rows.length, first: first < 0 ? null : Math.round(rows[first].t - event) };
+}
+
+/* THE BLEND INTO THE CORNER, on the same screencast frames. The box is the band's strip from the window's left to 40 px
+   past the tile; its ground is the box's median and the mark is what differs from it, read as in seamRun, with its
+   colour the mean of its strongest pixels. The band's colour is the median of a patch at the strip's far end, where the
+   flight never passes. A mark touching the box's edge is still arriving, so its own measures wait until it is inside.
+   A step is scaled to one 60 Hz frame, so a dropped frame counts as the two it spans. */
+const BLEND_DE = 4;        // CIE76 per 60 Hz frame: under twice the 2.3 that is just noticed, so no frame reads as a change of state
+const BLEND_PX = 3, BLEND_SIZE = 0.03, BLEND_FLOOR = 12, BLEND_HAND = 2;
+function cieLab(c) {
+  const [r, g, b] = c.map(sRGBtoLin);
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+}
+const deltaE = (a, b) => { const p = cieLab(a), q = cieLab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+async function blendRun(browser, decoder, theme, press) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1024, height: 700 });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
+  await page.evaluateOnNewDocument(() => {
+    window.__blend = [];
+    const tick = ts => {
+      setTimeout(() => {
+        const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
+        if (s) window.__blend.push({ t: performance.timeOrigin + ts, landed: s.ended || document.body.classList.contains("e-launch-landed"),
+          phase: !s.ended ? s.phase : (typeof window.fifthPhase === "function" ? window.fifthPhase() : null) });
+      }, 0);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await seatPage(page);
+  const cdp = await page.createCDPSession();
+  const frames = [];
+  cdp.on("Page.screencastFrame", async f => {
+    frames.push({ t: f.metadata.timestamp * 1000, data: f.data });
+    try { await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); } catch (x) {}
+  });
+  await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+  await page.goto("file://" + ENGINE_HTML);
+  const why = [];
+  if (press) {
+    const t0 = Date.now();
+    let go = false;
+    while (!go && Date.now() - t0 < 8000) {
+      go = await page.evaluate(() => window.__blend.some(e => e.landed));
+      if (!go) await sleep(5);
+    }
+    if (!go) why.push("the landing never came");
+    if (press === "key") await page.keyboard.press("Escape");
+    else await page.mouse.click(900, 300);
+  }
+  await waitLaunchGone(page);
+  await sleep(600);
+  await cdp.send("Page.stopScreencast");
+  await cdp.detach();
+  const log = await page.evaluate(() => window.__blend);
+  const geo = await page.evaluate(() => {
+    const r = document.querySelector(".brand-tile").getBoundingClientRect(), row = document.querySelector(".row").getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height, strip: Math.round(row.bottom), W: innerWidth };
+  });
+  await page.close();
+  const landing = (log.find(e => e.landed) || {}).t || 0;
+  if (!landing) { why.push("no landing was read"); return { why }; }
+  const box = { x: 0, y: 0, w: Math.ceil(geo.x + geo.w) + 40, h: geo.strip - 1 };
+  const tile = { x: Math.floor(geo.x) - 4, y: Math.floor(geo.y) - 4, w: Math.ceil(geo.w) + 8, h: Math.ceil(geo.h) + 8 };
+  const patch = { x: geo.W - 80, y: 3, w: 60, h: geo.strip - 6 };
+  const read = data => decoder.evaluate((b64, box, tile, patch) => new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+      const c = cv.getContext("2d"); c.drawImage(img, 0, 0);
+      const med = r => {
+        const d = c.getImageData(r.x, r.y, r.w, r.h).data, ch = [[], [], []];
+        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
+        return ch.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+      };
+      const band = med(patch), g = med(box);
+      const d = c.getImageData(box.x, box.y, box.w, box.h).data, W = box.w, H = box.h;
+      const dist = new Float64Array(W * H);
+      let S = 0, sx = 0, sy = 0, mx = 0;
+      for (let i = 0; i < W * H; i++) {
+        const v = Math.hypot(d[i * 4] - g[0], d[i * 4 + 1] - g[1], d[i * 4 + 2] - g[2]);
+        dist[i] = v; S += v; sx += v * (i % W); sy += v * Math.floor(i / W); mx = Math.max(mx, v);
+      }
+      const cx = S ? sx / S : 0, cy = S ? sy / S : 0;
+      let r2 = 0, n = 0, edge = 0; const ink = [0, 0, 0];
+      for (let i = 0; i < W * H; i++) {
+        const x = i % W, y = Math.floor(i / W);
+        r2 += dist[i] * ((x - cx) ** 2 + (y - cy) ** 2);
+        if (mx && dist[i] >= 0.6 * mx) { for (let k = 0; k < 3; k++) ink[k] += d[i * 4 + k]; n++; }
+        if ((x >= W - 2 || y >= H - 2) && mx && dist[i] >= 0.25 * mx) edge++;
+      }
+      const t = c.getImageData(tile.x, tile.y, tile.w, tile.h).data;
+      res({ inside: mx > 8 && edge === 0, cx, cy, spread: S ? Math.sqrt(r2 / S) : 0, ink: ink.map(v => n ? v / n : 0), ground: g, band,
+        px: Array.from(t.filter((v, i) => i % 4 < 3)) });
+    };
+    img.src = "data:image/png;base64," + b64;
+  }), data, box, tile, patch);
+  const rows = [];
+  for (const f of frames.filter(f => f.t >= landing - 700 && f.t <= landing + 300)) rows.push(Object.assign({ t: f.t - landing }, await read(f.data)));
+  if (rows.length < 30) why.push("only " + rows.length + " frames read");
+  const worst = { ink: 0, band: 0, place: 0, size: 0, hand: 0 };
+  let floor = Infinity, prev = null;
+  for (const m of rows) {
+    if (m.inside) floor = Math.min(floor, deltaE(m.ink, m.ground));
+    if (prev && m.t - prev.t >= 4) {
+      const per = 16.7 / Math.max(m.t - prev.t, 16.7), at = " at " + Math.round(m.t) + " ms";
+      const step = (k, v, lim, what) => { worst[k] = Math.max(worst[k], v); if (v > lim && !why.some(w => w.startsWith(what))) why.push(what + " by " + v.toFixed(2) + at); };
+      step("band", deltaE(prev.band, m.band) * per, BLEND_DE, "the band's colour steps");
+      if (m.inside && prev.inside) {
+        step("ink", deltaE(prev.ink, m.ink) * per, BLEND_DE, "the mark's colour steps");
+        step("place", Math.hypot(m.cx - prev.cx, m.cy - prev.cy) * per, BLEND_PX, "the mark's place steps");
+        step("size", Math.abs(m.spread / prev.spread - 1) * per, BLEND_SIZE, "the mark's size steps");
+      }
+      if (m.t > -50 && m.t <= 100) {
+        let s = 0; for (let k = 0; k < m.px.length; k++) s += Math.abs(prev.px[k] - m.px[k]);
+        step("hand", s / m.px.length, BLEND_HAND, "the corner steps across the hand-over");
+      }
+    }
+    prev = m;
+  }
+  if (floor < BLEND_FLOOR) why.push("the mark comes within " + floor.toFixed(1) + " of what lies under it");
+  const ph = log.filter(e => e.phase != null && e.t >= landing - 700 && e.t <= landing + 300);
+  for (let i = 1; i < ph.length; i++) {
+    const dp = ph[i].phase - ph[i - 1].phase, dt = (ph[i].t - ph[i - 1].t) / 1000;
+    if (dp < -1e-9 || dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
+  }
+  return { why, worst, floor, frames: rows.length };
 }
 
 async function run() {
@@ -661,6 +795,16 @@ async function run() {
       const seen = [];
       for (const [press, when, theme] of cuts) seen.push([press + " in the " + when + ", " + theme, await seamRun(browser, decoder, theme, press, when)]);
       check(seen.every(([, r]) => !r.why.length), "1071o12 a key or a click that cuts the opening short brings no gap: the corner stands as it will from the give-way or the landing on (" + seen.map(([k, r]) => k + ": " + said(r)).join("; ") + ")");
+      const blends = [];
+      for (const [theme, press] of [["light", null], ["dark", null], ["dark", "key"], ["light", "click"]]) {
+        blends.push([theme + (press ? ", a " + press + " just after the landing" : ", played through"), await blendRun(browser, decoder, theme, press)]);
+      }
+      const told = r => r.why.length ? r.why.join("; ") : "worst a frame: colour " + r.worst.ink.toFixed(2) + ", band " + r.worst.band.toFixed(2)
+        + ", place " + r.worst.place.toFixed(2) + " px, size " + (100 * r.worst.size).toFixed(1) + " per cent, hand-over " + r.worst.hand.toFixed(2)
+        + " levels; the mark at least " + r.floor.toFixed(1) + " from its ground over " + r.frames + " frames";
+      check(blends.every(([, r]) => !r.why.length), "1071o13 the flight becomes the corner mark by degrees: no frame steps the mark's colour or the band's by more than "
+        + BLEND_DE + " (CIE76), its place by " + BLEND_PX + " px or its size by " + (100 * BLEND_SIZE) + " per cent, its phase never back or fast, the mark "
+        + BLEND_FLOOR + " or more from its ground, the hand-over under " + BLEND_HAND + " levels (" + blends.map(([k, r]) => k + ": " + told(r)).join("; ") + ")");
       await decoder.close();
     }
 
