@@ -114,7 +114,7 @@ function fifthLay(phi, to, rad, feather, lat, out){
 }
 
 // ---- the one clock ----
-const fifthClock={phi:FIFTH_PHI0, last:null};
+const fifthClock={phi:FIFTH_PHI0, last:null, set:false};
 function fifthStep(phi, dt){ return phi+FIFTH_W0*Math.max(0,Math.min(FIFTH_MAX_DT,dt)); }
 function fifthTick(ms){
   const c=fifthClock;
@@ -122,7 +122,8 @@ function fifthTick(ms){
   c.last=ms;
 }
 function fifthPhase(){ return fifthClock.phi; }
-function setFifthPhase(phi){ fifthClock.phi=phi; fifthClock.last=null; }
+// a phase set from outside is painted on the next frame, not after the repaint's interval
+function setFifthPhase(phi){ fifthClock.phi=phi; fifthClock.last=null; fifthClock.set=true; }
 function fifthRest(){ fifthClock.phi=FIFTH_PHI0; fifthClock.last=null; }
 if(typeof globalThis!=="undefined") globalThis.fifthPhase = fifthPhase;
 
@@ -244,8 +245,9 @@ function wireFifth(opts){
   const frame=ms=>{
     raf=requestAnimationFrame(frame);
     fifthTick(ms);
-    if(ms-painted<FIFTH_PAINT_MS) return;
+    if(ms-painted<FIFTH_PAINT_MS && !fifthClock.set) return;
     painted=ms;
+    fifthClock.set=false;
     // asked at each repaint too: a switch that flips with no class on the root sends no word here
     if(quiet()){ sync(); return; }
     if(paint) paint.show(fifthPhase());

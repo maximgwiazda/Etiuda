@@ -29396,7 +29396,7 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  var fifthClock = { phi: FIFTH_PHI0, last: null };
+  var fifthClock = { phi: FIFTH_PHI0, last: null, set: false };
   function fifthStep(phi, dt) {
     return phi + FIFTH_W0 * Math.max(0, Math.min(FIFTH_MAX_DT, dt));
   }
@@ -29411,6 +29411,7 @@ What is typed here stays in this browser.`;
   function setFifthPhase(phi) {
     fifthClock.phi = phi;
     fifthClock.last = null;
+    fifthClock.set = true;
   }
   function fifthRest() {
     fifthClock.phi = FIFTH_PHI0;
@@ -29531,8 +29532,9 @@ What is typed here stays in this browser.`;
     const frame = (ms) => {
       raf = requestAnimationFrame(frame);
       fifthTick(ms);
-      if (ms - painted < FIFTH_PAINT_MS) return;
+      if (ms - painted < FIFTH_PAINT_MS && !fifthClock.set) return;
       painted = ms;
+      fifthClock.set = false;
       if (quiet()) {
         sync();
         return;

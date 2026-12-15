@@ -132,7 +132,7 @@ async function seamRun(browser, decoder, theme, press, when) {
     }
     if (!go) why.push("the moment to press never came");
     if (press === "key") await page.keyboard.press("Escape");
-    else await page.mouse.click(980, 660);
+    else await page.mouse.click(900, 300);   // the empty desk's ground, no control
   }
   await waitLaunchGone(page);
   await sleep(900);
