@@ -6,8 +6,9 @@
  * What the eye or the hand finds:
  *   s1 at 546, 900, 1280, 2000 and 2560, on the one page and on Appearance and General
  *      opened alone: no horizontal scrollbar, and no row reaches past its column
- *   s2 the one page shows every section heading, in 3 columns at 2000, 2 at 1280 and 1 at 900,
- *      flowing row by row from left to right; the rail's chosen row is All settings and no section row is chosen
+ *   s2 the one page shows every section heading, in 3 columns at 2000, 2 at 1280 and 1 at 900, each section in
+ *      turn in the column standing shortest, the leftmost on a tie, right under the section above it;
+ *      the rail's chosen row is All settings and no section row is chosen
  *   s3 on the one page every row is as wide as its column, within 2 px
  *   s4 Appearance opened alone keeps its rows on the left, between 440 px and half the page,
  *      with As the desk will look on the right; Notifications' rows sit side by side at 2000
@@ -15,7 +16,7 @@
  *      Columns, and it takes no click and no Tab stop
  *   s6 a section heading opens that section; the crumb (All settings, absent on the one page) and All settings return; Escape returns
  *   s9 from 1100 to 2560 px no row's words run under its control, on the one page and three sections opened alone
- *   s10 categories on the one page flow row by row from left to right at every column count (1, 2, 3 and 4 columns)
+ *   s10 sections on the one page read left to right with no hole under one, at every column count (1, 2, 3 and 4 columns)
  *   s7 a search on the one page leaves only the matching rows, each under its heading
  *   s8 openSettings("general") opens General alone, and the agent's name is in Account, not General; openSettings() opens the one page
  *   s11 in Polish, 546 to 2560 px: a row's words keep 260 px beside their control or the control stands under them at
@@ -101,6 +102,7 @@ async function readPage(page) {
       name: h.textContent.trim(),
       left: h.parentElement.getBoundingClientRect().left,
       top: h.parentElement.getBoundingClientRect().top,
+      bottom: h.parentElement.getBoundingClientRect().bottom,
       width: h.parentElement.getBoundingClientRect().width,
     })).filter(h => h.name && h.name === h.name.replace(/\s+/g, " ")) : [];
     const sectionNames = ["Account", "General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications",
@@ -126,6 +128,20 @@ async function readPage(page) {
 
 function edgesOf(blocks) {
   return [...new Set(blocks.map(b => Math.round(b.left / 4) * 4))].sort((a, b) => a - b);
+}
+/* The flow All settings and the Library's All sections share: the first sections across the top, left to right, and each
+   later one in the column standing shortest (any within 2 px of it), one gap under the section above it. */
+function flowFaults(blocks, gap) {
+  const cols = edgesOf(blocks), foot = cols.map(() => null), bad = [];
+  blocks.forEach((b, i) => {
+    const col = cols.findIndex(e => Math.abs(Math.round(b.left / 4) * 4 - e) <= 4);
+    const low = Math.min(...foot.map(f => f == null ? -Infinity : f));
+    const free = cols.map((_, c) => c).filter(c => (foot[c] == null ? -Infinity : foot[c]) <= low + 2);
+    const want = foot[col] == null ? blocks[0].top : foot[col] + gap;
+    if (free.indexOf(col) < 0 || Math.abs(b.top - want) > 2) bad.push({ i, name: b.name, col, free, top: Math.round(b.top), want: Math.round(want) });
+    foot[col] = b.bottom;
+  });
+  return bad;
 }
 
 try {
@@ -185,20 +201,16 @@ try {
     const st = await readPage(page);
     const edges = edgesOf(st.blocks);
     const want = w === 2000 ? 3 : w === 1280 ? 2 : 1;
-    const rowOrderOk = edges.length === want && st.blocks.every((b, idx) => {
-      const col = edges.findIndex(e => Math.abs(Math.round(b.left / 4) * 4 - e) <= 4);
-      const wantCol = idx % want;
-      const prevInCol = idx >= want ? st.blocks[idx - want] : null;
-      return col === wantCol && (!prevInCol || b.top > prevInCol.top);
-    });
+    const flow = flowFaults(st.blocks, 26);
+    const rowOrderOk = edges.length === want && !flow.length;
     const railSections = st.rail.filter(n => n !== "All settings");
     const shown = st.blocks.map(b => b.name);
     const every = railSections.length > 0 && railSections.every(n => shown.indexOf(n) >= 0) && shown.length === railSections.length;
     const chosenOk = st.chosen.length === 1 && st.chosen[0] === "All settings";
-    s2.push({ w, edges: edges.length, want, rowOrderOk, chosenOk, chosen: st.chosen, every, h2: st.h2 });
+    s2.push({ w, edges: edges.length, want, rowOrderOk, flow: flow.slice(0, 3), chosenOk, chosen: st.chosen, every, h2: st.h2 });
   }
   check(s2.every(r => r.edges === r.want && r.rowOrderOk && r.chosenOk && r.every && r.h2 === "Settings"),
-    "s2 opening Settings shows every section heading, 3 columns at 2000, 2 at 1280 and 1 at 900, flowing row by row left to right, and All settings is the only chosen row", s2);
+    "s2 opening Settings shows every section heading, 3 columns at 2000, 2 at 1280 and 1 at 900, each section in the column standing shortest right under the one above, and All settings is the only chosen row", s2);
 
   /* s3. Row width against its column, on the one page at 2000. */
   await page.setViewport({ width: 2000, height: 900, deviceScaleFactor: 1 });
@@ -443,26 +455,25 @@ try {
     await page.evaluate(() => openSettings());
     await sleep(80);
     const got = await page.evaluate(() => {
+      const grid = document.querySelector("#setBody .sx-all");
       const blocks = [...document.querySelectorAll("#setBody .sx-block")].map(b => ({
-        sec: b.getAttribute("data-sec"),
-        left: Math.round(b.getBoundingClientRect().left),
-        top: Math.round(b.getBoundingClientRect().top),
+        name: b.getAttribute("data-sec"),
+        left: b.getBoundingClientRect().left,
+        top: b.getBoundingClientRect().top,
+        bottom: b.getBoundingClientRect().bottom,
       }));
-      const cols = [...new Set(blocks.map(b => Math.round(b.left / 4) * 4))].sort((a, b) => a - b);
-      const colOf = b => cols.findIndex(c => Math.abs(Math.round(b.left / 4) * 4 - c) <= 4);
-      const row1 = blocks.slice(0, cols.length).map(b => b.sec);
-      const row1SameTop = blocks.slice(0, cols.length).every(b => Math.abs(b.top - blocks[0].top) <= 2);
-      const ordered = blocks.every((b, i) => colOf(b) === i % cols.length && (i < cols.length || b.top > blocks[i - cols.length].top));
-      return { cols: cols.length, row1, row1SameTop, ordered, underAccount: cols.length >= 2 && blocks[cols.length] ? { sec: blocks[cols.length].sec, col: colOf(blocks[cols.length]) } : null };
+      return { blocks, gap: grid ? parseFloat(getComputedStyle(grid).rowGap) : -1 };
     });
-    s10.push({ w, ...got });
+    const cols = edgesOf(got.blocks);
+    const row1 = got.blocks.slice(0, cols.length);
+    s10.push({ w, cols: cols.length, gap: got.gap, row1: row1.map(b => b.name), row1SameTop: row1.every(b => Math.abs(b.top - row1[0].top) <= 2),
+      faults: flowFaults(got.blocks, got.gap).slice(0, 3) });
   }
-  const s10Ok = s10.every(r => r.ordered && r.row1SameTop)
-    && s10.find(r => r.w === 2000).cols === 3
-    && s10.find(r => r.w === 2000).row1.join(",") === "account,general,appearance"
-    && s10.find(r => r.w === 2000).underAccount && s10.find(r => r.w === 2000).underAccount.sec === "layout" && s10.find(r => r.w === 2000).underAccount.col === 0;
+  const s10Ok = s10.every(r => r.row1SameTop && !r.faults.length && r.gap === 26)
+    && s10.map(r => r.cols).join(",") === "1,2,3,4"
+    && s10.find(r => r.w === 2000).row1.join(",") === "account,general,appearance";
   check(s10Ok,
-    "s10 categories on the one page flow row by row from left to right (Account, General, Appearance across row 1 and Layout under Account at 3 columns)", s10);
+    "s10 sections on the one page read left to right with no hole under one: Account, General, Appearance across the top at 3 columns, each later one in the column standing shortest, one gap under the section above, at 1, 2, 3 and 4 columns", s10);
 
   /* s7. Search on the one page. */
   await page.evaluate(() => openSettings());

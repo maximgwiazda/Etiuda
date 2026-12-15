@@ -376,8 +376,8 @@ const RB = await import(MOD("rebuild.js"));
 const RD = await import(MOD("render.js"));
 const DLG = await import(MOD("dialog.js"));
 const CE = await import(MOD("card-editor.js"));
-/* A catalog is in use, as on every desk this leg stands for but the empty one: with none, the Library is Catalog & data alone (the first hour,
-   finding 23; held in tests/desk-small-findings.mjs). Held as a stored document, the smallest the desk reads as one. */
+/* A catalog is in use, as on every desk this leg stands for but the empty one: with none, only All sections and Catalog & data are reachable
+   (finding 23; held in tests/desk-small-findings.mjs). Held as a stored document, the smallest the desk reads as one. */
 const ST0 = await import(MOD("storage.js"));
 ST0.lsSet(ST0.nsKey("Catalog"), JSON.stringify({ id: "harness-held", cards: [] }));
 
@@ -1663,9 +1663,9 @@ async function libRail() {
 }
 const libShown = () => [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden")).map(d => d.getAttribute("data-mg"));
 
-/* With no catalog loaded, every section but Catalog & data is greyed out and inaccessible (like Teams in Settings), and
-   Catalog & data comes first, so the Library opens on it, even where All sections was the page before. */
-await checkAsync("L27 with no catalog loaded, Catalog & data comes first, every other section is greyed out and inaccessible, and the Library opens on Catalog & data", async () => {
+/* With no catalog loaded, every section but All sections and Catalog & data is greyed out and inaccessible (like Teams in
+   Settings), the order stays, and the Library opens on All sections, even where a section now greyed was the page before. */
+await checkAsync("L27 with no catalog loaded, the order stays, All sections and Catalog & data stay reachable, the others are greyed out and inaccessible, and the Library opens on All sections", async () => {
   if (wired) return wired;
   const CB = await import(MOD("catalog-boot.js"));
   const ST = await import(MOD("storage.js"));
@@ -1674,17 +1674,18 @@ await checkAsync("L27 with no catalog loaded, Catalog & data comes first, every 
   try {
     MG.openManage();
     await settle();
-    const all = host().querySelector('#libSecs .sx-sec[data-lm="all"]');
-    if (all) { all.click(); await settle(); }
+    const was = host().querySelector('#libSecs .sx-sec[data-lm="intents"]');
+    if (was) { was.click(); await settle(); }
     ST.lsDel(key);
     CB.applyBootCatalog();
     MG.openManage();
     await settle();
     const rail = await libRail(), shown = libShown();
-    const ok = rail.map(r => r.key).join(",") === "data,all,catmac,intents,who"
-      && rail[0].lm === "data" && !rail[0].off && rail[0].page
-      && rail.slice(1).every(r => r.off && !r.page)
-      && shown.join(",") === "data";
+    const ok = rail.map(r => r.key).join(",") === "all,data,catmac,intents,who"
+      && rail[0].lm === "all" && !rail[0].off && rail[0].page
+      && rail[1].lm === "data" && !rail[1].off && !rail[1].page
+      && rail.slice(2).every(r => r.off && !r.page)
+      && shown.join(",") === "data,catmac,intents,who";
     return ok || JSON.stringify({ rail, shown });
   } finally {
     if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
@@ -1739,7 +1740,7 @@ await checkAsync("L29 when a catalog arrives, the greyed sections come back, eac
     await settle();
   }
   after = await libRail();
-  return (before.filter(r => r.off).length === 4
+  return (before.filter(r => r.off).length === 3
     && after.map(r => r.key).join(",") === "all,data,catmac,intents,who"
     && after.every(r => !r.off && r.lm === r.key))
     || JSON.stringify({ before, after });

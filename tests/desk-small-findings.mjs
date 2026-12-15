@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 64;   /* the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 66;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -728,8 +728,8 @@ try {
     return !judge(await run(fhUrl(htmlPath)));
   }]);
 
-  /* fh23: with no catalog in use Catalog & data is first and active while every other Library section, All sections included,
-     is greyed out and inaccessible. */
+  /* fh23: with no catalog in use the Library keeps its order and opens on All sections; All sections and Catalog & data stay
+     active, and every other section is greyed out and inaccessible, its title greyed on All sections. */
   const fhEmptyLib = async (url, lang, theme, extra) => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 800, desk: { eUiLang: lang, eTheme: theme } });
     if (extra) await page.evaluate(extra);
@@ -747,15 +747,23 @@ try {
         offSecs: [...host.querySelectorAll("details.manage-sec.team-off")].map(d => d.getAttribute("data-mg")),
         load: !!host.querySelector("#mgImportCatalog"), addCat: !!host.querySelector("#mgAddCat"),
         wipe: !!host.querySelector("#mgWipe"), bring: !!host.querySelector("#mgBring"),
-        title: (host.querySelector("#libTitle") || {}).textContent || "", shownSec: pg ? !!pg.querySelector('details.manage-sec[data-mg="data"]') : false
+        title: (host.querySelector("#libTitle") || {}).textContent || "", shownSec: pg ? !!pg.querySelector('details.manage-sec[data-mg="data"]') : false,
+        on: (host.querySelector(".sx-sec.on") || { getAttribute: () => null }).getAttribute("data-lm"),
+        onName: ((host.querySelector(".sx-sec.on") || {}).textContent || "").trim(),
+        offTitles: [...host.querySelectorAll("details.manage-sec.team-off")].map(d => {
+          const h = d.querySelector("summary h3"), sec = host.querySelector('details.manage-sec[data-mg="data"]>summary h3');
+          return !d.hidden && !!h && h.getClientRects().length > 0 && !!sec && getComputedStyle(h).color !== getComputedStyle(sec).color;
+        })
       };
     });
     await ctx.close();
     return r;
   };
-  const fhNavOk = r => r.nav.join() === "data" && r.allNav.length === 5 && !r.allNav[0].off && r.allNav[0].lm === "data"
-    && r.allNav.slice(1).every(x => x.off && x.dis === "true" && x.tab === "-1" && x.lm === null && x.title);
-  const fhBodyOk = r => r.secs.join() === "data,catmac,intents,who" && r.offSecs.join() === "catmac,intents,who" && r.load && !r.addCat && r.shownSec;
+  const fhNavOk = r => r.nav.join() === "all,data" && r.allNav.length === 5 && r.on === "all"
+    && r.allNav.slice(0, 2).every(x => !x.off) && r.allNav[0].lm === "all" && r.allNav[1].lm === "data"
+    && r.allNav.slice(2).every(x => x.off && x.dis === "true" && x.tab === "-1" && x.lm === null && x.title);
+  const fhBodyOk = r => r.secs.join() === "data,catmac,intents,who" && r.offSecs.join() === "catmac,intents,who" && r.load && !r.addCat && r.shownSec
+    && r.title === r.onName && r.offTitles.length === 3 && r.offTitles.every(Boolean);
   /* A catalog put down while the Library stood on Intents: the desk starts again in place, and the Library must open on what is left. */
   const fhEjected = async url => {
     const { ctx, page } = await sampleDeskPage(browser, { url, width: 1280, height: 800 });
@@ -775,17 +783,17 @@ try {
     await ctx.close();
     return r;
   };
-  const fhOpenOk = r => r.nav.join() === "data" && r.title === "Catalog & data" && r.dataShown && r.on === "Catalog & data";
+  const fhOpenOk = r => r.nav.join() === "all,data" && r.title === "All sections" && r.dataShown && r.on === "All sections";
   {
     const seen = [];
     for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) seen.push([lang + " " + theme, await fhEmptyLib("", lang, theme)]);
-    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel lists Catalog & data first, then All sections and the other categories greyed out and inaccessible, in English and Polish, dark and light",
-      seen.map(([k, r]) => [k, r.allNav]));
+    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel keeps All sections first and Catalog & data second, both active, opens on All sections, and greys out the other sections, inaccessible, in English and Polish, dark and light",
+      seen.map(([k, r]) => [k, r.on, r.allNav]));
     check(seen.every(([, r]) => fhBodyOk(r)),
-      "fh23b with no catalog in use the Library holds Catalog & data active and the other sections greyed out with Load catalog file and no New category button",
-      seen.map(([k, r]) => [k, r.secs, r.offSecs, r.load, r.addCat]));
+      "fh23b with no catalog in use the Library's All sections holds Catalog & data active with Load catalog file and no New category button, and the other sections' titles greyed",
+      seen.map(([k, r]) => [k, r.title, r.onName, r.secs, r.offSecs, r.offTitles, r.load, r.addCat]));
     const ejected = await fhEjected("");
-    check(fhOpenOk(ejected), "fh23c a catalog put down while the Library stood on Intents leaves the Library open on Catalog & data, shown", ejected);
+    check(fhOpenOk(ejected), "fh23c a catalog put down while the Library stood on Intents leaves the Library open on All sections, Catalog & data shown", ejected);
   }
   {
     const { ctx, page } = await sampleDeskPage(browser, { width: 1280, height: 800 });
@@ -803,8 +811,83 @@ try {
     r => fhNavOk(r), url => fhEmptyLib(url, "en", "light"));
   fhPlant("fh23f lifting the body's empty-desk cut turns fh23b red", "src/modules/manage.js", "const hasCat=libHasCatalog();", "const hasCat=true;",
     r => fhBodyOk(r), url => fhEmptyLib(url, "en", "light"));
-  fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog()) return \"data\";", "",
+  fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog() && libOn!==\"data\") return \"all\";", "",
     r => fhOpenOk(r), url => fhEjected(url));
+
+  /* fh23h: the Library's All sections is All settings' layout: as many columns at the same width, the first sections across
+     the top left to right, each later one in the column standing shortest (any within 2 px), one gap under the one above. */
+  {
+    const edges = bs => [...new Set(bs.map(b => Math.round(b.left / 4) * 4))].sort((a, b) => a - b);
+    const faults = (bs, gap) => {
+      const cols = edges(bs), foot = cols.map(() => null), bad = [];
+      bs.forEach((b, i) => {
+        const col = cols.findIndex(e => Math.abs(Math.round(b.left / 4) * 4 - e) <= 4);
+        const low = Math.min(...foot.map(f => f == null ? -Infinity : f));
+        const free = cols.map((_, c) => c).filter(c => (foot[c] == null ? -Infinity : foot[c]) <= low + 2);
+        const want = foot[col] == null ? bs[0].top : foot[col] + gap;
+        if (free.indexOf(col) < 0 || Math.abs(b.top - want) > 2) bad.push({ i, name: b.name, col, free, top: Math.round(b.top), want: Math.round(want) });
+        foot[col] = b.bottom;
+      });
+      return bad;
+    };
+    const read = (page, sel, gridSel) => page.evaluate((sel, gridSel) => {
+      const g = document.querySelector(gridSel);
+      return { gap: g ? parseFloat(getComputedStyle(g).rowGap) : -1,
+        blocks: [...document.querySelectorAll(sel)].filter(b => !b.hidden && b.getClientRects().length).map(b => {
+          const r = b.getBoundingClientRect(); return { name: b.getAttribute("data-mg") || b.getAttribute("data-sec"), left: r.left, top: r.top, bottom: r.bottom };
+        }) };
+    }, sel, gridSel);
+    const seen = [];
+    for (const [desk, w] of [["sample", 1600], ["sample", 2400], ["none", 1600]]) {
+      const { ctx, page } = desk === "sample" ? await sampleDeskPage(browser, { width: w, height: 900 }) : await launchDeskPage(browser, { width: w, height: 900 });
+      await page.evaluate(() => { openManage(); });
+      await sleep(600);
+      const lib = await read(page, "#libPage>.sx-card>details.manage-sec", "#libPage>.sx-card");
+      await page.evaluate(() => { openSettings(); });
+      await sleep(400);
+      const set = await read(page, "#setBody .sx-block", "#setBody .sx-all");
+      await ctx.close();
+      seen.push({ desk, w, libCols: edges(lib.blocks).length, setCols: edges(set.blocks).length, gap: lib.gap, first: (lib.blocks[0] || {}).name,
+        faults: faults(lib.blocks, lib.gap).slice(0, 3), n: lib.blocks.length });
+    }
+    check(seen.every(r => r.n === 4 && r.first === "data" && r.libCols >= 2 && r.libCols === r.setCols && r.gap === 26 && !r.faults.length),
+      "fh23h the Library's All sections lays its sections out as All settings does, at 1600 and 2400 px with the sample catalog and at 1600 with none: as many columns, read left to right, each in the column standing shortest right under the one above", seen);
+  }
+  /* fh23i: words typed in the Library's search after All sections was drawn: the found block's heading is painted, its words
+     standing out from the panel behind them, read off the screen, dark and light. */
+  {
+    const decoder = await browser.newPage();
+    const inked = async (png, ground) => decoder.evaluate(async (b64, ground) => {
+      const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+      const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }), x = c.getContext("2d"); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, img.width, img.height).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - ground[0]) + Math.abs(d[i + 1] - ground[1]) + Math.abs(d[i + 2] - ground[2]) >= 120) n++;
+      return n;
+    }, png, ground);
+    const seen = [];
+    for (const theme of ["dark", "light"]) {
+      const { ctx, page } = await sampleDeskPage(browser, { width: 1600, height: 900 });
+      await page.evaluate(t => { document.documentElement.setAttribute("data-theme", t); openManage(); }, theme);
+      await sleep(500);
+      await page.click("#libSearch");
+      await page.keyboard.type("order");
+      await sleep(600);
+      const at = await page.evaluate(() => {
+        const d = document.querySelector('#libPage details.manage-sec[data-mg="catmac"]'), h = d && !d.hidden && d.querySelector("summary h3");
+        if (!h) return null;
+        const r = h.getBoundingClientRect(), cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+        cx.fillStyle = getComputedStyle(document.querySelector("#libPage>.sx-card")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+        return { name: h.textContent.trim(), x: r.left, y: r.top, w: r.width, h: r.height, ground: Array.from(cx.getImageData(0, 0, 1, 1).data).slice(0, 3) };
+      });
+      let ink = 0;
+      if (at && at.w > 0 && at.h > 0) ink = await inked(await page.screenshot({ clip: { x: at.x, y: at.y, width: at.w, height: at.h }, encoding: "base64" }), at.ground);
+      await ctx.close();
+      seen.push({ theme, name: at && at.name, ink });
+    }
+    await decoder.close();
+    check(seen.every(r => r.name === "Categories & replies" && r.ink >= 40),
+      "fh23i with words typed in the Library's search after All sections, the found Categories & replies block carries its section's name, painted over the panel, dark and light", seen);
+  }
 
   /* fh34: Clear local changes stands in the Library only while the desk holds something it would clear. */
   const fhClear = async (url, how) => {

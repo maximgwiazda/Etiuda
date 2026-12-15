@@ -1483,6 +1483,8 @@ const CARD_B = {
       if (!/\.tt-a\{color:var\(--accent\)\}/.test(TPL) || !/\.tt-g\{color:var\(--fav\)\}/.test(TPL)) bad.push("the tone classes' colours");
       return bad.length ? "not as the parts file draws them: " + bad.join(", ") : true;
     });
+  check("lm-icon.js", "the Library's All sections row draws the desk's All settings glyph, the same two-tone mark",
+    () => LM.lmIcon("all") === SX.sxIcon("all") || LM.lmIcon("all"));
   /* The heading once asked the category glyphs for a key they do not hold and drew an empty svg. */
   check("icons.js", "Join your team's glyph draws something, and it is the parts file's people on the 24 grid",
     () => !/<(path|circle|rect)\b/.test(inner(I.ICON_TEAM)) ? "ICON_TEAM draws nothing"

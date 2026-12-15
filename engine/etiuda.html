@@ -4228,11 +4228,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
   .ai-name small{display:block;margin:2px 0 0}
 }
-/* The one page: categories flow row by row from left to right across however many columns the
-   width allows. A line that would overflow a narrow page stacks its control under the label. */
+/* The one page, here and the Library's All sections: the columns the width allows, each section placed by flowColumns
+   (dom.js). A line that would overflow a narrow page stacks its control under the label. */
 .sx:not(.lm) .sx-page{container-type:inline-size;container-name:sxpage}
-.sx:not(.lm) .sx-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));
-  gap:26px 28px;align-items:start;width:100%}
+.sx:not(.lm) .sx-all,.sx.lm-lib.is-all #libPage>.sx-card:has(>details.manage-sec){display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:26px 28px;align-items:start;width:100%}
 .sx:not(.lm) .sx-block{margin:0;min-width:0}
 .sx:not(.lm) .sx-block>h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink);margin:0 0 10px}
 .sx:not(.lm) .sx-block>h3 button{display:inline;font:inherit;color:inherit;background:var(--bg);box-shadow:0 0 0 3px var(--bg);
@@ -4329,11 +4329,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib details.manage-sec{margin:0;padding:0;border:0}
 .sx.lm-lib details.manage-sec>summary{display:none}
 .sx.lm-lib.is-find details.manage-sec>summary{display:flex}
-.sx.lm-lib.is-all details.manage-sec{margin:0 0 26px}
-.sx.lm-lib.is-all details.manage-sec:last-child{margin-bottom:0}
+/* A search draws the sections on the card's panel, so a patch All sections laid under words on the dots would lie under the panel. */
+.sx.lm-lib.is-find #libPage>.sx-card :is(.e-dot-hug,.e-dot-ic){z-index:auto!important;background:none;box-shadow:none}
+/* Each section is the box its own width rules read, so a list in a column lays out for the column. */
+.sx.lm-lib.is-all details.manage-sec{margin:0;min-width:0;container-type:inline-size}
+.sx.lm-lib.is-all details.manage-sec[data-mg="catmac"]{container-name:lwtree}
 .sx.lm-lib.is-all details.manage-sec>summary{display:flex;padding:0;margin:0 0 10px;width:fit-content}
 .sx.lm-lib.is-all details.manage-sec>summary .acc-tw{display:none}
-.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none}
+.sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary h3{color:var(--ink)}
 .sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary:hover h3{color:var(--accent)}
 .sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
 .sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}
@@ -7947,6 +7951,7 @@ What is typed here stays in this browser.`;
     cardTpl: () => cardTpl,
     cutInk: () => cutInk,
     cutRange: () => cutRange,
+    flowColumns: () => flowColumns,
     focusKey: () => focusKey,
     focusRingOn: () => focusRingOn,
     focusSame: () => focusSame,
@@ -8099,6 +8104,45 @@ What is typed here stays in this browser.`;
     if (!el || typeof el.matches !== "function") return false;
     if (!focusRingWired) return !!el.matches(":focus-visible");
     return focusRingEl === el && el.isConnected !== false;
+  }
+  var flowWatch = /* @__PURE__ */ new WeakMap();
+  function flowColumns(grid) {
+    if (!grid || !grid.children || typeof getComputedStyle !== "function") return;
+    const kids = [...grid.children], cs = getComputedStyle(grid);
+    const n = cs.display === "grid" ? String(cs.gridTemplateColumns || "").split(" ").filter(Boolean).length : 0;
+    const put = (k, row2, col, top) => {
+      if (k.style.gridRow !== row2) k.style.gridRow = row2;
+      if (k.style.gridColumn !== col) k.style.gridColumn = col;
+      if (k.style.marginTop !== top) k.style.marginTop = top;
+    };
+    if (n < 2) kids.forEach((k) => put(k, "", "", ""));
+    else {
+      const shown2 = kids.filter((k) => !k.hidden && k.getClientRects().length), hs = shown2.map((k) => k.offsetHeight);
+      const gap = parseFloat(cs.rowGap) || 0, tops = new Array(n).fill(0);
+      shown2.forEach((k, i) => {
+        let c = 0;
+        for (let j = 1; j < n; j++) if (tops[j] < tops[c]) c = j;
+        put(k, "1", String(c + 1), tops[c] ? tops[c] + "px" : "");
+        tops[c] += hs[i] + gap;
+      });
+    }
+    if (flowWatch.has(grid) || typeof ResizeObserver !== "function") return;
+    let queued = false;
+    const ro = new ResizeObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        if (grid.isConnected) flowColumns(grid);
+        else {
+          ro.disconnect();
+          flowWatch.delete(grid);
+        }
+      });
+    });
+    ro.observe(grid);
+    kids.forEach((k) => ro.observe(k));
+    flowWatch.set(grid, ro);
   }
   function grabDom() {
     list = $("#list");
@@ -36394,7 +36438,7 @@ What is typed here stays in this browser.`;
 
   // src/modules/lm-icon.js
   var LM_ICONS = {
-    "all": '<path d="M5 7.5h14M5 12.5h14M5 17.5h10"/>',
+    "all": '<path class="tt-a" stroke-width="2.1" d="M4.75 7.5h1M4.75 12.5h1M4.75 17.5h1"/><path d="M9 7.5h10.5M9 12.5h10.5M9 17.5h7"/>',
     "general": '<path d="M11.16 6.4L11.37 4.08L13.63 4.08L13.84 6.4L15.87 7.24L17.65 5.74L19.26 7.35L17.76 9.13L18.6 11.16L20.92 11.37L20.92 13.63L18.6 13.84L17.76 15.87L19.26 17.65L17.65 19.26L15.87 17.76L13.84 18.6L13.63 20.92L11.37 20.92L11.16 18.6L9.13 17.76L7.35 19.26L5.74 17.65L7.24 15.87L6.4 13.84L4.08 13.63L4.08 11.37L6.4 11.16L7.24 9.13L5.74 7.35L7.35 5.74L9.13 7.24z"/><circle cx="12.5" cy="12.5" r="2.75"/>',
     "layout": '<rect class="tt-a" stroke-width="2.1" x="3.5" y="4.5" width="7.5" height="6.5" rx="1.6" fill="currentColor" fill-opacity=".35"/><rect x="13" y="4.5" width="7.5" height="6.5" rx="1.6"/><rect x="3.5" y="13" width="7.5" height="6.5" rx="1.6"/><rect x="13" y="13" width="7.5" height="6.5" rx="1.6"/>',
     "data": '<path d="M4.5 12.5a8 8 0 1 0 8-8c-2.4 0-4.6 1-6.2 2.7L4.5 9M4.5 4.5v4.5h4.5"/><circle class="tt-a" stroke-width="2.1" cx="10.34" cy="14.66" r="2.6"/><path class="tt-a" stroke-width="2.1" d="M12.18 12.82L16.5 8.5M15.43 9.57l1.84 1.84M14.09 10.91l1.84 1.84"/>',
@@ -42015,11 +42059,9 @@ What is typed here stays in this browser.`;
   }
   var libSections = () => {
     const noCat = !libHasCatalog();
-    const all = { key: "all", icon: "all", name: t("All sections"), lede: t("Every section of the Library, on one page."), off: noCat };
-    const data = { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") };
     return [
-      noCat ? data : all,
-      noCat ? all : data,
+      { key: "all", icon: "all", name: t("All sections"), lede: t("Every section of the Library, on one page.") },
+      { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") },
       { key: "catmac", icon: "categories", name: t("Categories & replies"), lede: t("Each category with its replies, its place in the order, and whether it supports every scenario."), off: noCat },
       { key: "intents", icon: "intents", name: t("Scenarios"), lede: t("Favourites first, hidden scenarios at the foot.") + " " + t("Beside each, the replies linked to it."), off: noCat },
       { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off: noCat }
@@ -42029,7 +42071,7 @@ What is typed here stays in this browser.`;
     return foldAccents(s).trim();
   }
   function rememberedLib() {
-    if (!libHasCatalog()) return "data";
+    if (!libHasCatalog() && libOn !== "data") return "all";
     return libOn;
   }
   function libNavHtml() {
@@ -42170,6 +42212,7 @@ What is typed here stays in this browser.`;
       lede.textContent = !sec || q ? "" : sec.key === "catmac" && n ? n + ". " + sec.lede : sec.key === "intents" ? (n ? t("Scenarios: {N}.").replace("{N}", n) + " " : "") + everyLine + sec.lede : sec.lede;
     }
     hugDottedGround(page.querySelector("#libPage") || page);
+    flowColumns(page.querySelector("#libPage>.sx-card"));
   }
   function markLibCut(page) {
     const nav = page.querySelector(".sx-nav");
@@ -44337,6 +44380,7 @@ What is typed here stays in this browser.`;
     translateTree(box);
     syncAgentNameBubble(box);
     if (whyWas) syncWhyOpen(box.querySelector('[data-sync-act="why"]'));
+    flowColumns(box.querySelector(".sx-all"));
   }
   function syncDeskLook() {
     const host = settingsHost(), cols = host && host.querySelector(".sx-mini .cols");
