@@ -2413,6 +2413,10 @@ body.e-launch .row-main,body.e-launch .row>.cat-now,body.e-launch .row>.win-ctl,
    has already bared the band and taken the corner's colours (launch-mark.js), so that frame changes no pixel. */
 body.e-launch-landed .e-launch-veil{clip-path:inset(var(--e-launch-strip,0px) 0 0 0)}
 body.e-launch-landed .brand-tile{visibility:visible}
+/* A cut in the flight's last stretch (launch-mark.js finishOnCorner): the flight's canvas leaves the veil and paints the
+   strip over the arriving window, and the corner mark waits under it until the landing. */
+body>canvas.e-opening.e-finishing{position:fixed;inset:0;width:100%;height:100%;z-index:100;pointer-events:none}
+body.e-launch-finishing .brand-tile{visibility:hidden}
 body.e-launch #pageScroll,body.e-launch #pillsSlot{opacity:.001;pointer-events:none} /* plant:launch-work-painted */
 body.e-launch-out .brand-long,body.e-launch-out .row-main>.tabs-wrap,body.e-launch-out .row>.cat-now,body.e-launch-out .row>.win-ctl,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
 body.e-launch-out #pageScroll,body.e-launch-out #pillsSlot{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}

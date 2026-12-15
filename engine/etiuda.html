@@ -2413,6 +2413,10 @@ body.e-launch .row-main,body.e-launch .row>.cat-now,body.e-launch .row>.win-ctl,
    has already bared the band and taken the corner's colours (launch-mark.js), so that frame changes no pixel. */
 body.e-launch-landed .e-launch-veil{clip-path:inset(var(--e-launch-strip,0px) 0 0 0)}
 body.e-launch-landed .brand-tile{visibility:visible}
+/* A cut in the flight's last stretch (launch-mark.js finishOnCorner): the flight's canvas leaves the veil and paints the
+   strip over the arriving window, and the corner mark waits under it until the landing. */
+body>canvas.e-opening.e-finishing{position:fixed;inset:0;width:100%;height:100%;z-index:100;pointer-events:none}
+body.e-launch-finishing .brand-tile{visibility:hidden}
 body.e-launch #pageScroll,body.e-launch #pillsSlot{opacity:.001;pointer-events:none} /* plant:launch-work-painted */
 body.e-launch-out .brand-long,body.e-launch-out .row-main>.tabs-wrap,body.e-launch-out .row>.cat-now,body.e-launch-out .row>.win-ctl,body.e-launch-out #intentComboWrap,body.e-launch-out #intentRail,body.e-launch-out #main,
 body.e-launch-out #pageScroll,body.e-launch-out #pillsSlot{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
@@ -30099,6 +30103,28 @@ What is typed here stays in this browser.`;
       if (body && body.classList) body.classList.add("e-launch-landed");
       if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    let finishing = false;
+    function finishOnCorner() {
+      const fig = currentOpeningFig, strip = fig && fig.band > 0 ? stripBottom() : 0;
+      if (landed || !veil || !canvas || !strip || !body || fig.cy + (96 * KF + LW / 2) * fig.k > strip) return false;
+      finishing = true;
+      if (veil.style && veil.style.setProperty) {
+        veil.style.setProperty("clip-path", "inset(" + strip + "px 0 0 0)");
+        if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+      }
+      canvas.classList.add("e-finishing");
+      body.appendChild(canvas);
+      body.classList.add("e-launch-finishing");
+      if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
+      return true;
+    }
+    function finished() {
+      finishing = false;
+      landed = true;
+      if (canvas && canvas.remove) canvas.remove();
+      if (body && body.classList) body.classList.remove("e-launch-finishing");
+      lmLanded();
+    }
     function giveWay(reason) {
       if (state.ended) return;
       state.ended = true;
@@ -30127,12 +30153,12 @@ What is typed here stays in this browser.`;
       }
       const finalPhi = isStillMotion ? PHI_ICON : currentOpeningFig ? currentOpeningFig.phi : PHI_ICON;
       syncCorner(finalPhi);
-      landOnCorner();
+      const quick = reason === "key" || reason === "click" || reason === "wheel";
+      if (!(quick && finishOnCorner())) landOnCorner();
       const brandTile2 = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
       if (!isStillMotion && brandTile2 && !brandTile2.classList.contains("brand-turning")) {
         brandTile2.classList.add("brand-turning");
       }
-      const quick = reason === "key" || reason === "click" || reason === "wheel";
       const outMs = quick ? LAUNCH_QUICK_MS : isStillMotion || reason === "still" ? 0 : 350;
       if (outMs === 0) {
         if (body && body.classList) {
@@ -30170,7 +30196,7 @@ What is typed here stays in this browser.`;
           }
         }
       }
-      lmLanded();
+      if (!finishing) lmLanded();
     }
     const armFailsafe = () => {
       if (typeof setTimeout === "function") {
@@ -30338,7 +30364,7 @@ What is typed here stays in this browser.`;
       }
     }
     function drawFrame(now) {
-      if (state.ended) return;
+      if (state.ended && !finishing) return;
       if (!launchStateRecord.first) launchStateRecord.first = now;
       const dt = Math.max(0, now - lastFrameTime);
       if (framed && dt >= SHORTEST_FRAME_MS && dt <= Math.max(2 * frameGap, 1e3 / 60) + 1e-4) {
@@ -30357,7 +30383,13 @@ What is typed here stays in this browser.`;
       const fig = figureAt(t2, curW, curH);
       currentOpeningFig = fig;
       if (t2 >= TIMING.TURN) syncCorner(fig.phi);
-      if (t2 >= TIMING.LAND) landOnCorner();
+      if (t2 >= TIMING.LAND) {
+        if (finishing) {
+          finished();
+          return;
+        }
+        landOnCorner();
+      }
       if (ctx && canvas && !landed) {
         const dpr = win && win.devicePixelRatio || 1;
         const bw = Math.round(curW * dpr), bh = Math.round(curH * dpr);
@@ -30373,7 +30405,7 @@ What is typed here stays in this browser.`;
         if (strip && veil && veil.style && veil.style.setProperty) veil.style.setProperty("background-color", "transparent");
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = rgb(ground);
-        ctx.fillRect(0, strip, bw, bh - strip);
+        if (!finishing) ctx.fillRect(0, strip, bw, bh - strip);
         if (strip) {
           ctx.globalAlpha = 1 - fig.band;
           ctx.fillRect(0, 0, bw, strip);
@@ -30385,11 +30417,11 @@ What is typed here stays in this browser.`;
           drawLine(ctx, fig.phi, fig, { depth: 1, far: 0.4, colour, bg: ground, alpha: fig.alpha });
         }
       }
-      if (t2 >= TIMING.ARRIVE) {
+      if (t2 >= TIMING.ARRIVE && !state.ended) {
         waitReady.then(() => giveWay("time"));
         return;
       }
-      if (!state.ended && win && win.requestAnimationFrame) {
+      if ((!state.ended || finishing) && win && win.requestAnimationFrame) {
         rafId = win.requestAnimationFrame(renderFrame);
       }
     }

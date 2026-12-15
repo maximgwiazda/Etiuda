@@ -425,6 +425,33 @@ function launchMark(opts) {
     if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
+  /* A CUT IN THE LAST STRETCH, with the mark wholly inside the band's strip, leaves the corner to finish on the
+     opening's own clock while the window arrives: the veil leaves at once except for the strip, the flight's canvas
+     moves out of it and paints the strip alone, and the corner mark itself stays hidden until the landing. Earlier in
+     the flight a cut lands at once. What waits for the landing waits for the corner's. */
+  let finishing = false;
+  function finishOnCorner() {
+    const fig = currentOpeningFig, strip = fig && fig.band > 0 ? stripBottom() : 0;
+    if (landed || !veil || !canvas || !strip || !body || fig.cy + (96 * KF + LW / 2) * fig.k > strip) return false;
+    finishing = true;
+    if (veil.style && veil.style.setProperty) {
+      veil.style.setProperty("clip-path", "inset(" + strip + "px 0 0 0)");
+      if (veil.style.removeProperty) veil.style.removeProperty("background-color");
+    }
+    canvas.classList.add("e-finishing");
+    body.appendChild(canvas);
+    body.classList.add("e-launch-finishing");
+    if (win && win.requestAnimationFrame) rafId = win.requestAnimationFrame(renderFrame);
+    return true;
+  }
+  function finished() {
+    finishing = false;
+    landed = true;
+    if (canvas && canvas.remove) canvas.remove();
+    if (body && body.classList) body.classList.remove("e-launch-finishing");
+    lmLanded();
+  }
+
   function giveWay(reason) {
     if (state.ended) return;
     state.ended = true;
@@ -458,14 +485,14 @@ function launchMark(opts) {
       : (currentOpeningFig ? currentOpeningFig.phi : PHI_ICON);
 
     syncCorner(finalPhi);
-    landOnCorner();
+    const quick = reason === "key" || reason === "click" || reason === "wheel";
+    if (!(quick && finishOnCorner())) landOnCorner();
 
     const brandTile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
     if (!isStillMotion && brandTile && !brandTile.classList.contains("brand-turning")) {
       brandTile.classList.add("brand-turning");
     }
 
-    const quick = reason === "key" || reason === "click" || reason === "wheel";
     const outMs = quick ? LAUNCH_QUICK_MS : (isStillMotion || reason === "still" ? 0 : 350);
     if (outMs === 0) {
       if (body && body.classList) {
@@ -504,7 +531,7 @@ function launchMark(opts) {
       }
     }
 
-    lmLanded();
+    if (!finishing) lmLanded();
   }
 
   const armFailsafe = () => {
@@ -647,7 +674,7 @@ function launchMark(opts) {
   }
 
   function drawFrame(now) {
-    if (state.ended) return;
+    if (state.ended && !finishing) return;
     if (!launchStateRecord.first) launchStateRecord.first = now;
     const dt = Math.max(0, now - lastFrameTime);
     if (framed && dt >= SHORTEST_FRAME_MS && dt <= Math.max(2 * frameGap, 1000 / 60) + 1e-4) {
@@ -667,7 +694,10 @@ function launchMark(opts) {
     currentOpeningFig = fig;
 
     if (t >= TIMING.TURN) syncCorner(fig.phi);
-    if (t >= TIMING.LAND) landOnCorner();
+    if (t >= TIMING.LAND) {
+      if (finishing) { finished(); return; }
+      landOnCorner();
+    }
 
     if (ctx && canvas && !landed) {
       const dpr = (win && win.devicePixelRatio) || 1;
@@ -688,7 +718,7 @@ function launchMark(opts) {
       if (strip && veil && veil.style && veil.style.setProperty) veil.style.setProperty("background-color", "transparent");
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = rgb(ground);
-      ctx.fillRect(0, strip, bw, bh - strip);
+      if (!finishing) ctx.fillRect(0, strip, bw, bh - strip);
       if (strip) {
         ctx.globalAlpha = 1 - fig.band;
         ctx.fillRect(0, 0, bw, strip);
@@ -701,12 +731,12 @@ function launchMark(opts) {
       }
     }
 
-    if (t >= TIMING.ARRIVE) {
+    if (t >= TIMING.ARRIVE && !state.ended) {
       waitReady.then(() => giveWay("time"));
       return;
     }
 
-    if (!state.ended && win && win.requestAnimationFrame) {
+    if ((!state.ended || finishing) && win && win.requestAnimationFrame) {
       rafId = win.requestAnimationFrame(renderFrame);
     }
   }

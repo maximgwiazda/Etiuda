@@ -21,6 +21,8 @@
  *           more than 4 (CIE76) a 60 Hz frame, its place by 3 px or its size by 3 per cent, over 15 or more frames with
  *           the mark inside the corner; its phase never goes back, nor runs fast once the turn has come to rest; the mark
  *           stays 12 or more from what lies under it; the hand-over steps the corner by under 2 levels
+ *   1071o14 a key or a click in the flight's last stretch, light and dark: the window usable within 200 ms of the press
+ *           while the corner finishes its blend within 1071o13's limits; earlier in the flight it lands within 150 ms
  *
  * Exit code is the number of failed checks.
  */
@@ -221,6 +223,7 @@ async function seamRun(browser, decoder, theme, press, when) {
    A step is scaled to one 60 Hz frame, so a dropped frame counts as the two it spans. */
 const BLEND_DE = 4;        // CIE76 per 60 Hz frame: under twice the 2.3 that is just noticed, so no frame reads as a change of state
 const BLEND_PX = 3, BLEND_SIZE = 0.03, BLEND_FLOOR = 12, BLEND_HAND = 2, BLEND_INSIDE = 15, BLEND_FROM = 1000;
+const BLEND_USABLE = 200, BLEND_LANDS = 150;
 function cieLab(c) {
   const [r, g, b] = c.map(sRGBtoLin);
   const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
@@ -228,21 +231,31 @@ function cieLab(c) {
   return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
 }
 const deltaE = (a, b) => { const p = cieLab(a), q = cieLab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
-async function blendRun(browser, decoder, theme, press) {
+/* press is a key or a click, when "landed" (just after the landing), "stretch" (as soon as the mark is wholly inside
+   the band's strip) or "early" (1.5 s in, where the cut lands at once and only its timing is read). The corner has
+   landed when the hand-over class is on or, once the opening has ended, its canvas has gone. */
+async function blendRun(browser, decoder, theme, press, when) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1024, height: 700 });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
   await page.evaluateOnNewDocument(() => {
     window.__blend = [];
+    window.__blendPress = 0;
     const tick = ts => {
       setTimeout(() => {
         const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
-        if (s) window.__blend.push({ t: performance.timeOrigin + ts, landed: s.ended || document.body.classList.contains("e-launch-landed"),
+        const b = document.body.classList;
+        if (s) window.__blend.push({ t: performance.timeOrigin + ts,
+          landed: b.contains("e-launch-landed") || (s.ended && !document.querySelector("canvas.e-opening")),
+          held: !!document.querySelector(".e-launch-veil") || b.contains("e-launch"),
           phase: !s.ended ? s.phase : (typeof window.fifthPhase === "function" ? window.fifthPhase() : null) });
       }, 0);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+    const mark = () => { if (!window.__blendPress) window.__blendPress = performance.timeOrigin + performance.now(); };
+    addEventListener("keydown", mark, true);
+    addEventListener("pointerdown", mark, true);
   });
   await seatPage(page);
   const cdp = await page.createCDPSession();
@@ -258,10 +271,16 @@ async function blendRun(browser, decoder, theme, press) {
     const t0 = Date.now();
     let go = false;
     while (!go && Date.now() - t0 < 8000) {
-      go = await page.evaluate(() => window.__blend.some(e => e.landed));
+      go = await page.evaluate(when => {
+        const log = window.__blend, s = window.__launchOpeningState ? window.__launchOpeningState() : null;
+        if (when === "early") return log.length > 0 && log[log.length - 1].t - log[0].t >= 1500;
+        if (when === "landed") return log.some(e => e.landed);
+        const row = document.querySelector(".row");
+        return !!(s && !s.ended && s.size && row && s.cy + s.size * 75 / 256 <= row.getBoundingClientRect().bottom);
+      }, when);
       if (!go) await sleep(5);
     }
-    if (!go) why.push("the landing never came");
+    if (!go) why.push("the moment to press never came");
     if (press === "key") await page.keyboard.press("Escape");
     else await page.mouse.click(900, 300);
   }
@@ -270,16 +289,31 @@ async function blendRun(browser, decoder, theme, press) {
   await cdp.send("Page.stopScreencast");
   await cdp.detach();
   const log = await page.evaluate(() => window.__blend);
+  const pressed = await page.evaluate(() => window.__blendPress);
   const geo = await page.evaluate(() => {
     const r = document.querySelector(".brand-tile").getBoundingClientRect(), row = document.querySelector(".row").getBoundingClientRect();
-    return { x: r.left, y: r.top, w: r.width, h: r.height, strip: Math.round(row.bottom), W: innerWidth };
+    const word = document.querySelector(".brand-long"), wr = word ? word.getBoundingClientRect() : null;
+    return { x: r.left, y: r.top, w: r.width, h: r.height, strip: Math.round(row.bottom), word: wr && wr.width > 0 ? wr.left : 0 };
   });
   await page.close();
   const landing = (log.find(e => e.landed) || {}).t || 0;
   if (!landing) { why.push("no landing was read"); return { why }; }
-  const box = { x: 0, y: 0, w: Math.ceil(geo.x + geo.w) + 40, h: geo.strip - 1 };
+  /* a cut: the window is usable (no veil, no launch class) within BLEND_USABLE of the press, and early in the flight
+     the corner lands within BLEND_LANDS of it */
+  let usable = null;
+  if (press) {
+    const free = log.find(e => e.t >= pressed && !e.held);
+    usable = pressed && free ? free.t - pressed : Infinity;
+    if (usable > BLEND_USABLE) why.push("the window is usable " + Math.round(usable) + " ms after the press");
+    if (when === "early") {
+      if (landing - pressed > BLEND_LANDS) why.push("the corner lands " + Math.round(landing - pressed) + " ms after the press");
+      return { why, usable, lands: landing - pressed };
+    }
+  }
+  // the box stops short of the wordmark, which arrives with the window on a cut; the band is read left of the tile
+  const box = { x: 0, y: 0, w: Math.min(Math.ceil(geo.x + geo.w) + 40, geo.word ? Math.floor(geo.word) - 1 : Infinity), h: geo.strip - 1 };
   const tile = { x: Math.floor(geo.x) - 4, y: Math.floor(geo.y) - 4, w: Math.ceil(geo.w) + 8, h: Math.ceil(geo.h) + 8 };
-  const patch = { x: geo.W - 80, y: 3, w: 60, h: geo.strip - 6 };
+  const patch = { x: 1, y: 3, w: Math.floor(geo.x) - 4, h: geo.strip - 6 };
   const read = data => decoder.evaluate((b64, box, tile, patch) => new Promise(res => {
     const img = new Image();
     img.onload = () => {
@@ -347,7 +381,7 @@ async function blendRun(browser, decoder, theme, press) {
     if (!fast) rest = true;
     if (dp < -1e-9 || (rest && fast)) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
-  return { why, worst, floor, inside, frames: rows.length };
+  return { why, worst, floor, inside, usable, frames: rows.length };
 }
 
 async function run() {
@@ -805,7 +839,7 @@ async function run() {
       check(seen.every(([, r]) => !r.why.length), "1071o12 a key or a click that cuts the opening short brings no gap: the corner stands as it will from the give-way or the landing on (" + seen.map(([k, r]) => k + ": " + said(r)).join("; ") + ")");
       const blends = [];
       for (const [theme, press] of [["light", null], ["dark", null], ["dark", "key"], ["light", "click"]]) {
-        blends.push([theme + (press ? ", a " + press + " just after the landing" : ", played through"), await blendRun(browser, decoder, theme, press)]);
+        blends.push([theme + (press ? ", a " + press + " just after the landing" : ", played through"), await blendRun(browser, decoder, theme, press, "landed")]);
       }
       const told = r => r.why.length ? r.why.join("; ") : "worst a frame: colour " + r.worst.ink.toFixed(2) + ", band " + r.worst.band.toFixed(2)
         + ", place " + r.worst.place.toFixed(2) + " px, size " + (100 * r.worst.size).toFixed(1) + " per cent, hand-over " + r.worst.hand.toFixed(2)
@@ -813,6 +847,17 @@ async function run() {
       check(blends.every(([, r]) => !r.why.length), "1071o13 the flight becomes the corner mark by degrees: no frame steps the mark's colour or the band's by more than "
         + BLEND_DE + " (CIE76), its place by " + BLEND_PX + " px or its size by " + (100 * BLEND_SIZE) + " per cent, its phase never back or fast after the turn, the mark "
         + BLEND_FLOOR + " or more from its ground, the hand-over under " + BLEND_HAND + " levels (" + blends.map(([k, r]) => k + ": " + told(r)).join("; ") + ")");
+      const cutsIn = [];
+      for (const [theme, press, when] of [["light", "key", "stretch"], ["dark", "click", "stretch"], ["dark", "key", "stretch"], ["light", "click", "stretch"],
+        ["light", "key", "early"], ["dark", "click", "early"]]) {
+        cutsIn.push([theme + ", a " + press + (when === "early" ? " early in the flight" : " in the last stretch"), await blendRun(browser, decoder, theme, press, when)]);
+      }
+      const toldCut = r => r.why.length ? r.why.join("; ") : r.lands != null
+        ? "usable at +" + Math.round(r.usable) + " ms, landed at +" + Math.round(r.lands) + " ms"
+        : "usable at +" + Math.round(r.usable) + " ms; " + told(r);
+      check(cutsIn.every(([, r]) => !r.why.length), "1071o14 a key or a click in the flight's last stretch leaves the window usable within " + BLEND_USABLE
+        + " ms while the corner finishes its blend with no step past 1071o13's limits; earlier in the flight the corner lands within " + BLEND_LANDS
+        + " ms (" + cutsIn.map(([k, r]) => k + ": " + toldCut(r)).join("; ") + ")");
       await decoder.close();
     }
 
