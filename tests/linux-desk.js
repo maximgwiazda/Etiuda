@@ -30,7 +30,7 @@
  *      ETIUDA_TEST_CONTEXT_MENU as shell-smoke 1h reads it; the same words spelt right open it without (8D)
  *   9  the picker on a working desk: the tree's shell launched unpackaged by the tree's Electron, the one desk the sign-in lab
  *      seats (tests/seat-shell.mjs), works (9a); with the count read off this launch's own windows as the control (9b),
- *      Ctrl+Shift+Space shows one more window named Etiuda and a second press takes it away (9c, 9d), and a second start with
+ *      Ctrl+Shift+Space shows one more window named Etiuda Desk and a second press takes it away (9c, 9d), and a second start with
  *      --pick, the command a shortcut of the system's own calls, does the same (9e, 9f)
  * AppArmor is not measured where the kernel does not run it, and the run says so.
  *
@@ -158,9 +158,9 @@ async function launch(name, extra, env) {
   await sleep(6000);
   return { lab, ud, cats, net, child, out, wid };
 }
-/* The visible windows named Etiuda: all of them, and those of `pid`'s process tree. */
+/* The visible windows named Etiuda Desk: all of them, and those of `pid`'s process tree. */
 function windows(pid) {
-  const all = X("xdotool", ["search", "--onlyvisible", "--name", "^Etiuda$"]).stdout.trim().split("\n").filter(Boolean);
+  const all = X("xdotool", ["search", "--onlyvisible", "--name", "^Etiuda Desk$"]).stdout.trim().split("\n").filter(Boolean);
   const tree = treeOf(pid);
   return { all, ours: all.filter(id => tree.some(r => r.pid === +X("xdotool", ["getwindowpid", id]).stdout.trim())) };
 }
@@ -305,7 +305,7 @@ async function treePicker() {
     const said = (/etiuda: [^\n]*hotkey[^\n]*/.exec(out.join("")) || ["nothing said of the hotkey"])[0];
     const k1 = await press(() => X("xdotool", ["key", "ctrl+shift+space"]));
     check(k1.ours.length === 2 && k1.all.length === 2 && k1.ours.indexOf(wid) > -1,
-      "9c Ctrl+Shift+Space on the seated desk shows the picker: " + k1.ours.length + " window(s) of this launch named Etiuda, " + k1.all.length + " in all; " + said);
+      "9c Ctrl+Shift+Space on the seated desk shows the picker: " + k1.ours.length + " window(s) of this launch named Etiuda Desk, " + k1.all.length + " in all; " + said);
     const k2 = await press(() => X("xdotool", ["key", "ctrl+shift+space"]));
     check(k2.ours.length === 1 && k2.all.length === 1 && k2.ours[0] === wid, "9d a second press takes it away: " + k2.ours.length + " of this launch's, " + k2.all.length + " in all");
 
@@ -320,7 +320,7 @@ async function treePicker() {
     const p1 = await handOver();
     check(p1.ended && p1.ours.length === 2 && p1.all.length === 2 && p1.ours.indexOf(wid) > -1,
       "9e a second start with --pick, the command a shortcut of the system's own calls, shows the picker: the start ended " + p1.ended
-      + ", " + p1.ours.length + " window(s) of this launch named Etiuda, " + p1.all.length + " in all");
+      + ", " + p1.ours.length + " window(s) of this launch named Etiuda Desk, " + p1.all.length + " in all");
     const p2 = await handOver();
     check(p2.ended && p2.ours.length === 1 && p2.all.length === 1 && p2.ours[0] === wid,
       "9f a second --pick takes it away: the start ended " + p2.ended + ", " + p2.ours.length + " of this launch's, " + p2.all.length + " in all");
@@ -345,7 +345,7 @@ async function treePicker() {
 
   const run = await launch("main", ["--remote-debugging-port=0"], { ETIUDA_TEST_CONTEXT_MENU: "1" });
   try {
-    check(!!run.wid, "1a a window named Etiuda is shown within 30 s: " + (run.wid || "none") + (run.wid ? "" : "; the program said: " + run.out.join("").slice(-600)));
+    check(!!run.wid, "1a a window named Etiuda Desk is shown within 30 s: " + (run.wid || "none") + (run.wid ? "" : "; the program said: " + run.out.join("").slice(-600)));
     const img = run.wid ? capture(run.wid) : null;
     const c = img ? colours(img) : { distinct: 0, top: 1 };
     if (img && SHOT) png(img, SHOT);
@@ -380,7 +380,7 @@ async function treePicker() {
       X("xdotool", ["key", "ctrl+shift+space"]);
       await sleep(3000);
       const after = windows(run.child.pid).all;
-      check(after.length === before.length + 1, "4b pressing it shows the picker: " + before.length + " window(s) named Etiuda, then " + after.length
+      check(after.length === before.length + 1, "4b pressing it shows the picker: " + before.length + " window(s) named Etiuda Desk, then " + after.length
         + "; sign-in " + (signin ? "works" : "not read"));
     }
 
