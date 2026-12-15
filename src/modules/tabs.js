@@ -20,7 +20,7 @@ import { pax, intentEl, roleSel, modalEl, $, focusRingOn } from "./dom.js";
 import { hangBubble } from "./bubble.js";
 import { lang, intentIdxs, intentText, cats, entrySel, setIntentIdxs, setIntentText, setCats, putEntrySel, setPickRun } from "./app-state.js";
 import { hooks } from "./hooks.js";
-import { screens, screenOn, frontScreenTab, closeScreenTab, clearScreenOn, dropScreenTab, setPrevTabId, wireScreenTabsChange, wireScreenTabsReturn, getScreenDef } from "./screen-tabs.js";
+import { screens, screenOn, frontScreenTab, closeScreenTab, clearScreenOn, setPrevTabId, wireScreenTabsChange, wireScreenTabsReturn, getScreenDef, screenFind } from "./screen-tabs.js";
 
 // ---- booking tabs (shared settings; per-tab language / PAX / intent / ROLE / cats / search) --
 const TAB_KEY="eSessionTabs";
@@ -30,16 +30,19 @@ let tabSaveTimer=null;
    took at load, so a reassignment would leave it on the old order (split-guard's bridge). */
 const tabOrder=[];
 let editingTabId=null;
+let barScreen="";
 
 /* The strip is redrawn, then the rail is measured. Leaving a screen gives the pill bar
    back in this same turn, and the rail's top is still the short header's. The resize
    observer does not run before the first frame, so the write is here. */
 wireScreenTabsChange(() => {
   if (screenOn) {
-    snapshotActiveTab(true);
+    /* Only a chat is snapshotted: from one screen to another the fields hold the screen's words, not the chat's. */
+    if (!barScreen) snapshotActiveTab(true);
     if (intentEl) {
-      intentEl.value = "";
-      intentEl.classList.remove("set");
+      const f = screenFind();
+      intentEl.value = f ? String(f.query() || "") : "";
+      intentEl.classList.toggle("set", !!intentEl.value.trim());
       syncIntentClearBtns();
     }
     if (pax) {
@@ -47,11 +50,23 @@ wireScreenTabsChange(() => {
       const paxClear = $("#paxClear");
       if (paxClear) paxClear.disabled = true;
     }
+    if (typeof hooks.updateIntentPlaceholder === "function") hooks.updateIntentPlaceholder();
   }
+  barScreen = screenOn;
+  syncScreenOff();
   drawTabs();
   if (typeof hooks.syncRailGeometry === "function") hooks.syncRailGeometry();
   if (typeof hooks.syncAddFab === "function") hooks.syncAddFab();
 });
+/* What acts on a chat alone stands faded in a screen tab, out of reach of the pointer and the keyboard, and is never
+   removed. */
+function syncScreenOff(){
+  try{
+    document.querySelectorAll(".fills .paxrole, #seg").forEach(el=>{
+      if(screenOn) el.setAttribute("inert",""); else el.removeAttribute("inert");
+    });
+  }catch(_){}
+}
 /* A closed screen hands the keyboard to the search box, so typing lands there at once. */
 wireScreenTabsReturn(id => {
   if (id && tabs.some(x => x.id === id)) switchTab(id, true);
@@ -361,38 +376,8 @@ function wirePaxBlur(){
     }
   });
 }
-function turnScreenTabToCards(val, paxVal){
-  const sid = screenOn;
-  if(!sid) return;
-  dropScreenTab(sid);
-  const tb = blankTab(roleSel ? roleSel.value : ""); /* plant:new-tab-screen-role */
-  tb.intentBox = String(val != null ? val : "");
-  if(paxVal) tb.pax = String(paxVal);
-  tabs.push(tb);
-  activeTabId = tb.id;
-  setPrevTabId(tb.id);
-  applyTab(tb);
-  saveTabSession();
-  try{
-    const inPax = Boolean(paxVal) || (typeof document !== "undefined" && document.activeElement === pax);
-    if(inPax && pax){
-      pax.focus({preventScroll:true});
-      const len = pax.value.length;
-      if(typeof pax.setSelectionRange === "function") pax.setSelectionRange(len, len);
-    }else if(intentEl){
-      intentEl.focus({preventScroll:true});
-      const len = intentEl.value.length;
-      if(typeof intentEl.setSelectionRange === "function") intentEl.setSelectionRange(len, len);
-    }
-  }catch(_){}
-}
 function scheduleTabSave(){
-  if(screenOn){
-    if(pax && pax.value){
-      turnScreenTabToCards("", pax.value);
-    }
-    return;
-  }
+  if(screenOn) return;
   wirePaxBlur();
   paxTabId=activeTabId;
   const tb=tabs.find(x=>x.id===activeTabId);
@@ -1906,7 +1891,6 @@ export {
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,
-  turnScreenTabToCards,
   tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen

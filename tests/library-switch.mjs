@@ -22,8 +22,10 @@
  *        budget, so ls1 to ls3 would see the fault
  *   ls5  a change made while the Library is away reaches it: a card starred from the desk is starred in the Library
  *        when its tab is fronted again, so a page put back is never a stale one
- *   ls6  each search keystroke in #libSearch and Escape to clear draws at most 10 elements (only the filtered list)
- *   ls7  typing a search filters to matching rows with focus held on #libSearch, and Escape restores the section
+ *   ls6  each search keystroke in the header's bar (#intent) and Escape to clear: the filtered list draws at most 10
+ *        elements; the patches stand only on the found page's head and in the sections it shows, no more than those wear,
+ *        read off the page, and none on a keystroke that moves no section's count
+ *   ls7  typing a search in the bar filters to matching rows with focus held on the bar, and Escape restores the section
  *   ls8  after several Library repaints, one ResizeObserver lives for the tree's card box and one for the intents list,
  *        and the packed columns keep at most one, counted apart since it also watches .sx-card sections
  *   ls9  hover-title updates touch only shown rows (0 when collapsed, 1 on pointerenter, not all 248)
@@ -180,29 +182,53 @@ try {
     + " in the Library fronted again (wanted " + star.want + ")");
   await p.evaluate(id => window.toggleFavourite(id), star.id);
 
-  /* Search keystrokes in #libSearch and Escape to clear: only the filtered list updates, never a full redraw. */
+  /* Search keystrokes in the bar and Escape to clear: only the filtered list updates, never a full redraw. */
   await (await p.$('#libSecs .sx-sec[data-lm="data"]')).click();
   await sleep(200);
-  await p.focus("#libSearch");
+  await p.focus("#intent");
+  /* Two counts per keystroke: the filtered list (whatever is new and is not a patch), and the patches the found page's
+     section names and counts wear on the dots. Each section's shown count is read before and after the keystroke. */
+  const split = () => p.evaluate(() => {
+    const fresh = Array.from(document.getElementById("screenHost").querySelectorAll("*")).filter(e => !e.__seen);
+    const isPatch = e => !!e.closest(".e-dot-hug, .e-dot-flex");
+    /* where a found page's patches belong: its heading, lede and empty line, and the sections it shows (their names and
+       counts, and a section's own headings the first time it stands on the dots) */
+    const HEAD = "#libTitle, #libLede, #libEmptySearch, details.manage-sec:not([hidden])";
+    const hugs = fresh.filter(e => e.classList.contains("e-dot-hug"));
+    return { list: fresh.filter(e => !isPatch(e)).length, patches: hugs.length, astray: hugs.filter(e => !e.closest(HEAD)).length,
+      worn: document.querySelectorAll(HEAD.split(", ").map(s => s + " .e-dot-hug").join(", ")).length,
+      what: fresh.filter(e => !isPatch(e)).slice(0, 6).map(e => e.tagName + "." + e.className) };
+  });
+  const sectionCounts = () => p.evaluate(() => [...document.querySelectorAll("details.manage-sec")]
+    .map(d => d.getAttribute("data-mg") + "=" + (d.hasAttribute("hidden") ? "-" : ((d.querySelector(":scope>summary>.mg-count") || {}).textContent || "")))
+    .join("|"));
   const keyRows = [];
   for (const k of ["o", "r", "d", "e", "r", "z", "Backspace", "Escape"]) {
     await mark();
+    const before = await sectionCounts();
     await p.evaluate(() => { window.__ev = []; });
     await p.keyboard.press(k);
     await sleep(200);
-    const drawn = await count();
+    const got = await split();
+    const after = await sectionCounts();
+    got.moved = before !== after;
+    got.key = k;
     await mark();
-    const d = await p.evaluate(() => window.__ev.filter(e => /key|input/.test(e.n)).reduce((m, e) => Math.max(m, e.d), 0));
-    keyRows.push({ drawn, paint: d });
+    got.paint = await p.evaluate(() => window.__ev.filter(e => /key|input/.test(e.n)).reduce((m, e) => Math.max(m, e.d), 0));
+    keyRows.push(got);
   }
-  const keySay = keyRows.map(r => r.drawn + "/" + r.paint).join(" ");
-  check(most(keyRows) <= KEY_BUDGET, "ls6 search keystrokes and Escape in #libSearch: most drawn " + most(keyRows)
-    + ", median " + median(keyRows.map(r => r.paint)) + " ms to paint (" + keySay + "); at most " + KEY_BUDGET + " drawn");
+  const keySay = keyRows.map(r => r.key + " " + r.list + "+" + r.patches + (r.astray ? " astray " + r.astray : "") + " of " + r.worn + (r.moved ? "" : " still") + "/" + r.paint).join(" ");
+  const listOk = keyRows.every(r => r.list <= KEY_BUDGET);
+  const patchOk = keyRows.every(r => r.moved ? r.patches <= r.worn && r.astray === 0 : r.patches === 0);
+  check(listOk && patchOk, "ls6 search keystrokes and Escape in the bar: the list draws at most " + KEY_BUDGET
+    + ", the patches only on the found page's head and the sections it shows, at most as many as they wear,"
+    + " and none where no section's count moved (key list+patches/ms: " + keySay + ")"
+    + (listOk ? "" : "; list drew " + JSON.stringify(keyRows.filter(r => r.list > KEY_BUDGET).map(r => r.what))));
 
-  await p.focus("#libSearch");
+  await p.focus("#intent");
   for (const k of ["o", "r", "d", "e", "r"]) { await p.keyboard.press(k); await sleep(80); }
   const midSearch = await p.evaluate(() => ({
-    focused: document.activeElement && document.activeElement.id === "libSearch",
+    focused: document.activeElement && document.activeElement.id === "intent",
     title: (document.getElementById("libTitle") || {}).textContent || "",
     shownIntents: [...document.querySelectorAll(".mg-intents .manage-row[data-introw]")].filter(r => !r.hasAttribute("hidden")).length,
     totalIntents: document.querySelectorAll(".mg-intents .manage-row[data-introw]").length,
@@ -211,15 +237,15 @@ try {
   await p.keyboard.press("Escape");
   await sleep(200);
   const afterEsc = await p.evaluate(() => ({
-    focused: document.activeElement && document.activeElement.id === "libSearch",
-    val: (document.getElementById("libSearch") || {}).value,
+    focused: document.activeElement && document.activeElement.id === "intent",
+    val: (document.getElementById("intent") || {}).value,
     isFind: document.querySelector(".lib-list") && document.querySelector(".lib-list").classList.contains("is-find"),
     dataHidden: document.querySelector('details.manage-sec[data-mg="data"]').hasAttribute("hidden"),
   }));
   check(midSearch.focused && midSearch.title === "order" && midSearch.isFind
     && midSearch.shownIntents > 0 && midSearch.shownIntents < midSearch.totalIntents
     && afterEsc.focused && afterEsc.val === "" && !afterEsc.isFind && !afterEsc.dataHidden,
-    "ls7 search filters to matching rows with focus held on #libSearch, and Escape clears back to the section");
+    "ls7 search in the bar filters to matching rows with focus held on the bar, and Escape clears back to the section");
 
   /* Observers alive after N fresh Library paints: one ResizeObserver for the card box and one for intents. */
   const roRes = await p.evaluate(() => {

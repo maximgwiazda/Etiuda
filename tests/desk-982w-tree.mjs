@@ -654,7 +654,7 @@ try {
     const hasAddCat = !!cat.querySelector("[data-add-card]");
 
     // 4. Search finds card by name
-    const search = document.querySelector("#libSearch");
+    const search = document.querySelector("#intent");
     if (search && card) {
       const lab = card.querySelector(".mg-card-lab");
       const title = lab ? lab.textContent.trim() : "";
@@ -775,15 +775,15 @@ try {
   /* t16 in Polish: both are written after the translation sweep, so only t() reaches them. */
   const t16Res = await pl.evaluate(async () => {
     const pause = () => new Promise(r => setTimeout(r, 60));
-    const find = document.getElementById("libSearch");
-    if (!find) return { ok: false, reason: "no #libSearch" };
+    const find = document.getElementById("intent");
+    if (!find) return { ok: false, reason: "no bar" };
     find.value = "xyz_nic_takiego";
     find.dispatchEvent(new Event("input", { bubbles: true }));
     await pause();
     const empty = document.getElementById("libEmptySearch");
     const emptyText = empty ? empty.textContent : null;
     const skip = !!(empty && empty.hasAttribute("data-i18n-skip"));
-    const f2 = document.getElementById("libSearch");
+    const f2 = document.getElementById("intent");
     f2.value = "";
     f2.dispatchEvent(new Event("input", { bubbles: true }));
     await pause();

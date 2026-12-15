@@ -18,6 +18,7 @@ import { animatePillsBox, syncPillsCollapse } from "./pills-box.js";
 import { modalFront, openCover } from "./dialog.js";
 import { cssEsc } from "./css-esc.js";
 import { $, focusRingOn, intentEl } from "./dom.js";
+import { screenOn } from "./screen-tabs.js";
 
 /* ---- The lanes: the conversation in front given the whole window. What it sent, the reply it sent last
    whole, and what can follow it, each with the batch after it. The list keeps its place and its scroll
@@ -352,7 +353,7 @@ function wireLanes(){
     if(row) laneCopy(+row.dataset.k, false, txt && txt.dataset.b!=null ? +txt.dataset.b : 0);
   });
   // Typing in the search box is a search of the whole catalog, which the cards show.
-  if(intentEl) intentEl.addEventListener("input", ()=>{ if(lanesOn && String(intentEl.value||"")) toggleLanes(false); });
+  if(intentEl) intentEl.addEventListener("input", ()=>{ if(lanesOn && !screenOn && String(intentEl.value||"")) toggleLanes(false); });
   // drawWires once the retreat class has gone: drawLanes already drew at the final top.
   if(typeof ResizeObserver==="function"){ laneRO=new ResizeObserver(()=>{ if(lanesOn && !document.body.classList.contains("e-pills-retreat")) drawWires(); }); laneRO.observe(el); }
 }

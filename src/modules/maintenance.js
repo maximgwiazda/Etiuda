@@ -14,16 +14,17 @@ import { lsGet, lsKeys, nsGet, E_NS, E_LS_OK, E_SS_OK, eDeskFileShown, eSaveTrou
   eDeskRefused } from "./storage.js";
 import { tabs } from "./tabs.js";
 import { mgSystemStill, M_STILL_Q } from "./motion.js";
-import { tc, fileStamp, t, toast, hugDottedGround } from "./ui-lang.js";
+import { tc, fileStamp, t, toast, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hangBubble } from "./bubble.js";
-import { openScreenTab, registerScreen } from "./screen-tabs.js";
+import { openScreenTab, registerScreen, screenFindChanged } from "./screen-tabs.js";
 import { pack } from "./pack.js";
 import { RAIL_DOCK_MIN, railLocked, railMaxWidth } from "./rail-panel.js";
 import { pageScroller } from "./page-scroll.js";
 import { intentOrder } from "./intent-id.js";
 import { esc } from "./esc.js";
-import { list, $ } from "./dom.js";
+import { list, $, flowColumns } from "./dom.js";
+import { foldAccents } from "./words.js";
 import { systemTheme, themeChoice, themeTrace, traceNote } from "./theme.js";
 import { copy } from "./mark.js";
 import { pillsLocked } from "./pills-box.js";
@@ -460,7 +461,9 @@ function mtRefreshLive(){
       if(head) head.textContent=t("Readings");
     }
     g.outerHTML=mtGridHtml();
-    if(root) hugDottedGround(root);
+    const sx=mtRoot();
+    if(sx) mtApplyFind(sx);
+    else if(root) hugDottedGround(root);
   },120);
 }
 /* Width crossings arrive as resize, which the one listener already carries. These are the
@@ -512,7 +515,59 @@ function wireMaintenanceActions(root){
   const cp = $q("#mtCopy"); if(cp) cp.onclick=()=>copy(mtReportText(),"Report copied");  /* plant:mt-copy-wired */
 }
 
-let mtOn="health";
+let mtOn="health", mtQuery="";
+function mtRoot(){
+  const sh=typeof document!=="undefined"?document.getElementById("screenHost"):null;
+  return sh && !sh.hidden ? sh.querySelector(".sx.lm-mt") : null;
+}
+/* The found page: every reading on every page whose words hold the search, and Reset. A section whose own name holds
+   it comes whole. */
+function mtApplyFind(root){
+  if(!root || typeof root.querySelectorAll!=="function") return;
+  const q=foldAccents(mtQuery).trim(), has=w=>foldAccents(w).indexOf(q)>=0;
+  root.setAttribute("data-page", q ? "find" : mtOn);
+  root.querySelectorAll(".sx-sec[data-mt]").forEach(b=>{
+    const on=!q && b.getAttribute("data-mt")===mtOn;
+    b.classList.toggle("on", on);
+    if(on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
+  });
+  const page=mtPages().filter(p=>p.key===mtOn)[0];
+  const title=root.querySelector("#mtTitle");
+  if(title) setGroundText(title, q ? String(mtQuery).trim() : (page ? page.name : ""));
+  const lede=root.querySelector("#mtLede");
+  if(lede) setGroundText(lede, q || mtOn==="health" ? "" : (mtLede()[mtOn]||""));
+  let any=false;
+  root.querySelectorAll(".mt-sec").forEach(sec=>{
+    const h=sec.querySelector("h3"), whole=!!q && has(h ? h.textContent : "");
+    let hit=whole;
+    Array.from(sec.children).forEach(c=>{
+      if(c===h) return;
+      const ok=!q || whole || has(c.textContent);
+      c.classList.toggle("mt-miss", !ok);
+      if(ok) hit=true;
+    });
+    sec.classList.toggle("mt-hit", !!q && hit);
+    if(q && hit) any=true;
+  });
+  const reset=root.querySelector("#mtResetRow");
+  if(reset){
+    const ok=!!q && has(reset.textContent);
+    reset.classList.toggle("mt-hit", ok);
+    if(ok) any=true;
+  }
+  let none=root.querySelector("#mtNone");
+  if(q && !any){
+    if(!none){
+      none=document.createElement("p");
+      none.className="sx-none";
+      none.id="mtNone";
+      (root.querySelector("#mtPage")||root).appendChild(none);
+    }
+    none.textContent=t("Nothing in Maintenance matches this search.");
+  } else if(none) none.remove();
+  flowColumns(root.querySelector(".mt-grid"));
+  hugDottedGround(root);
+}
 /* Built when asked, so each name and lede is a literal t() call the strings legs count and the
    desk's language reaches. */
 const mtPages=()=>[
@@ -669,18 +724,10 @@ function wireMtShell(root){
   if(!buttons||!buttons.length) return;
   const show=key=>{
     mtOn=key||"health";
-    root.setAttribute("data-page", mtOn);
-    root.querySelectorAll(".sx-sec[data-mt]").forEach(b=>{
-      const on=b.getAttribute("data-mt")===mtOn;
-      if(b.classList) b.classList.toggle("on", on);
-      if(on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
-    });
-    const page=mtPages().filter(p=>p.key===mtOn)[0];
-    const title=root.querySelector("#mtTitle");
-    if(title&&page) title.textContent=page.name;
-    const lede=root.querySelector("#mtLede");
-    if(lede) lede.textContent=mtOn==="health"?"":(mtLede()[mtOn]||"");
-    hugDottedGround(root);
+    const had=!!mtQuery;
+    mtQuery="";
+    if(had) screenFindChanged();
+    mtApplyFind(root);
   };
   buttons.forEach(b=>{ b.onclick=()=>show(b.getAttribute("data-mt")); });
   const reset=root.querySelector("#mtReset");
@@ -691,8 +738,16 @@ registerScreen("maintenance", {
   render: (host, closeFn) => {
     host.innerHTML = mtShellHtml();
     wireMaintenanceActions(host);
-    wireMtShell(host.querySelector ? host.querySelector(".sx.lm-mt") : null);
+    const root=host.querySelector ? host.querySelector(".sx.lm-mt") : null;
+    wireMtShell(root);
+    if(root) mtApplyFind(root);
     hugDottedGround(host);
+  },
+  find: {
+    words: () => t("Search maintenance"),
+    query: () => mtQuery,
+    set: q => { mtQuery=String(q||""); mtApplyFind(mtRoot()); },
+    forget: () => { mtQuery=""; }
   }
 });
 

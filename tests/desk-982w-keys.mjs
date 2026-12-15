@@ -183,7 +183,7 @@ try {
   check(k2.every(x => x.lib && x.intent === ""), "k2 Space on a name, its cross and a sorting heading keeps the Library open and types nothing into the search", k2);
 
   /* k5 */
-  await page.evaluate(() => openSettings());
+  await page.evaluate(() => openSettings("all"));
   await sleep(200);
   const k5 = {};
   await focusOn(page, '#setBody [data-open="appearance"]');
@@ -216,7 +216,7 @@ try {
   k6.push(await looksFocused(page, ".lw-reads .lw-ct[data-card-id]"));
   await section(page, "catmac");
   k6.push(await looksFocused(page, '.lw-head [data-sort-col="us"]'));
-  await page.evaluate(() => openSettings());
+  await page.evaluate(() => openSettings("all"));
   await sleep(200);
   k6.push(await looksFocused(page, '#setBody [data-open="appearance"]'));
   k6.push(await looksFocused(page, '#sxSecs [data-sx="all"]'));

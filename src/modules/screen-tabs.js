@@ -12,6 +12,7 @@ let prevTabId = null;
 
 let onScreenChange = null;
 let onScreenReturn = null;
+let onFindSync = null;
 
 export function registerScreen(id, def) {
   REGISTRY[id] = def;
@@ -27,6 +28,27 @@ export function wireScreenTabsChange(fn) {
 
 export function wireScreenTabsReturn(fn) {
   onScreenReturn = fn;
+}
+
+/* A screen that searches registers find: { words(), query(), set(q), forget() }. The bar in the header is its one
+   field: set() takes the words typed and paints the page, query() is what the bar shows when the tab is fronted. */
+export function screenFind(id = screenOn) {
+  const def = id ? REGISTRY[id] : null;
+  return def && def.find ? def.find : null;
+}
+
+export function wireScreenFind(fn) {
+  onFindSync = fn;
+}
+
+/* Called by a screen that dropped its own words, a section chosen on the left, so the bar empties with it. */
+export function screenFindChanged() {
+  if (onFindSync) onFindSync();
+}
+
+function forgetFind(id) {
+  const f = screenFind(id);
+  if (f && typeof f.forget === "function") f.forget();
 }
 
 export function setPrevTabId(id) {
@@ -56,6 +78,7 @@ export function frontScreenTab(id) {
 export function closeScreenTab(id) {
   const idx = screens.indexOf(id);
   if (idx >= 0) screens.splice(idx, 1);
+  forgetFind(id);
   if (screenOn === id) {
     screenOn = "";
     if (typeof document !== "undefined" && document.body && document.body.classList) {
@@ -74,6 +97,7 @@ export function closeScreenTab(id) {
 export function dropScreenTab(id) {
   const idx = screens.indexOf(id);
   if (idx >= 0) screens.splice(idx, 1);
+  forgetFind(id);
   if (screenOn === id) {
     screenOn = "";
     if (typeof document !== "undefined" && document.body && document.body.classList) {

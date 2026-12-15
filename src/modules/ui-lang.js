@@ -1235,6 +1235,8 @@ UI_STRINGS.pl={
   "Needs a team":"Wymaga zespołu",
   "Needs a catalog":"Wymaga katalogu",
   "No setting matches this search.":"Żadne ustawienie nie pasuje do tego wyszukiwania.",
+  "Search maintenance":"Szukaj w Konserwacji",
+  "Nothing in Maintenance matches this search.":"Nic w Konserwacji nie pasuje do tego wyszukiwania.",
   "Open":"Otwórz",
   "Starting and closing":"Uruchamianie i zamykanie",
   "Start with Windows":"Uruchamiaj razem z systemem Windows",
@@ -2292,6 +2294,15 @@ function dgRunHasWords(run){
   }
   return false;
 }
+/* New words for an element that may already wear a patch: written into the patch's own words box, so the patch stands
+   and nothing is drawn again. An element with no patch, or emptied, takes the words plainly and the next pass hugs it. */
+function setGroundText(el, s){
+  if(!el) return;
+  s=String(s==null?"":s);
+  const k=el.children, w=s && k && k.length===1 && k[0].classList && k[0].classList.contains("e-dot-hug") ? k[0].querySelector(":scope>.e-dot-t") : null;
+  if(w && w.childNodes.length<=1){ if(w.textContent!==s) w.textContent=s; return; }
+  if(el.textContent!==s) el.textContent=s;
+}
 function hugDottedGround(root){
   hugDottedGround.cardIn=0;
   if(!root || root.nodeType!==1 || typeof getComputedStyle!=="function") return 0;
@@ -2479,6 +2490,7 @@ export {
   translateTree,
   translateChrome,
   hugDottedGround,
+  setGroundText,
   toast,
   toastHtml,
   toastRefusal,

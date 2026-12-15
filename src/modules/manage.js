@@ -21,7 +21,7 @@ import { drawIntentRail } from "./rail-list.js";
 import { normWhoList, WHO_BASE } from "./stock.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
-import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, uiLang, hugDottedGround } from "./ui-lang.js";
+import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, uiLang, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { isFavourite, isIntentFavourite, pack, whoOptions, savePack } from "./pack.js";
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
 import { primaryCatKeys, intentCardCounts, allIntentCardCount, normalizeCardIntents } from "./card-intent.js";
@@ -39,7 +39,7 @@ import { eHasHistory, openHistory } from "./catalog-history.js";
 import { eCatalogFolder, eCatalogFolderPinned, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
 import { cards, catOrder, mgOpen, cardCounts } from "./app-state.js";
 import { teamLeads } from "./team-join.js";
-import { openScreenTab, registerScreen, screenOn } from "./screen-tabs.js";
+import { openScreenTab, registerScreen, screenFindChanged, screenOn } from "./screen-tabs.js";
 import { lmIcon } from "./lm-icon.js";
 import { hooks } from "./hooks.js";
 import { formatActionChord } from "./shortcuts.js";
@@ -1079,20 +1079,26 @@ function applyLibView(page){
   const isAll=!q && libOn==="all";
   if(page.classList){
     if(q) page.classList.add("is-find"); else page.classList.remove("is-find");
-    if(isAll) page.classList.add("is-all"); else page.classList.remove("is-all");
+    // The found page is laid out as All sections is, in its columns.
+    if(isAll || q) page.classList.add("is-all"); else page.classList.remove("is-all");
   }
   let countEl=null;
   let totalHits=0;
+  const names={};
+  if(q) libSections().forEach(s=>{ names[s.key]=s.name; });
   page.querySelectorAll("details.manage-sec").forEach(d=>{
     const key=d.getAttribute("data-mg");
-    if(!q){
-      const show=isAll || key===libOn;
+    // A section whose own name holds the search comes whole, as its own page shows it.
+    const whole=!!q && !(d.classList && d.classList.contains("team-off")) && libFold(names[key]).indexOf(q)>=0;
+    if(whole) totalHits++;
+    if(!q || whole){
+      const show=whole || isAll || key===libOn;
       const off=d.classList && d.classList.contains("team-off");
       if(show) d.removeAttribute("hidden"); else d.setAttribute("hidden","");
       /* The page's fold has no summary to open it by, and a hidden fold left open shuts it: the
          folds are an accordion, whose toggle runs after this paint. */
       d.open=show && !off; /* plant:library-page-open */
-      if(key===libOn){ const c=d.querySelector(".mg-count"); if(c) countEl=c; }
+      if(!q && key===libOn){ const c=d.querySelector(".mg-count"); if(c) countEl=c; }
       if(show && !off && key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const k=cat.getAttribute("data-cat");
@@ -1184,16 +1190,53 @@ function applyLibView(page){
   const sec=libSections().filter(s=>s.key===libOn)[0];
   const title=page.querySelector("#libTitle");
   const lede=page.querySelector("#libLede");
-  if(title) title.textContent=q?String(libQuery||"").trim():(sec?sec.name:"");
+  if(title) setGroundText(title, q?String(libQuery||"").trim():(sec?sec.name:""));
   if(lede){
     const n=countEl&&countEl.textContent?countEl.textContent.trim():"";
     /* Cards linked to every intent are said once here, not on each row, and only when there are any. */
     const every=sec&&sec.key==="intents"?allIntentCardCount():0;
     const everyLine=every?t("Replies linked to every scenario: {N}.").replace("{N}",every)+" ":"";
-    lede.textContent=!sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede;
+    setGroundText(lede, !sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede);
   }
+  libCountsShown(page, q, names);
   hugDottedGround(page.querySelector("#libPage") || page);
   flowColumns(page.querySelector("#libPage>.sx-card"));
+}
+/* While words stand, a section's count is what the found page shows under it; with the words gone, the catalog's own
+   totals come back. A count is written only when it changes, so a keystroke that moves no count draws no patch. */
+function libCountsShown(page, q, names){
+  page.querySelectorAll("details.manage-sec").forEach(d=>{
+    const c=d.querySelector(":scope>summary>.mg-count");
+    if(!c) return;
+    if(!c.hasAttribute("data-all")){ if(!q) return; c.setAttribute("data-all", c.textContent); }
+    const key=d.getAttribute("data-mg"), all=c.getAttribute("data-all");
+    let say=all;
+    if(q && !d.hasAttribute("hidden") && libFold(names[key]).indexOf(q)<0){
+      const shown=sel=>Array.prototype.filter.call(d.querySelectorAll(sel), r=>!r.closest("[hidden]"));
+      if(key==="catmac"){
+        const rows=shown(".mg-card-row:not(.is-hidden)");
+        const texts=rows.reduce((n,r)=>{ const m=findCard(r.getAttribute("data-cardrow")); return n+(m && !m._hidden ? macroBlockCount(m) : 0); },0);
+        say=catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}", rows.length, texts, 0, shown(".mg-cat").length);
+      } else if(key==="intents") say=String(shown(".manage-row[data-introw]").length);
+      else if(key==="who") say=String(shown(".lw-name[data-wrow]").length);
+    }
+    if(!q) c.removeAttribute("data-all");
+    setGroundText(c, say);
+  });
+  /* A category's own count follows the replies shown under it the same way. */
+  page.querySelectorAll('details.manage-sec[data-mg="catmac"] .mg-cat-n').forEach(c=>{
+    if(!c.hasAttribute("data-all")){ if(!q) return; c.setAttribute("data-all", c.textContent); }
+    const cat=c.closest(".mg-cat");
+    let say=c.getAttribute("data-all");
+    if(q && cat && !cat.closest("[hidden]") && libFold(names.catmac).indexOf(q)<0)
+      say=String(Array.prototype.filter.call(cat.querySelectorAll(".mg-card-row"), r=>!r.closest("[hidden]")).length);
+    if(!q) c.removeAttribute("data-all");
+    if(c.textContent!==say){
+      setGroundText(c, say);
+      const tip=t("Replies in this category: {N}").replace("{N}",say);
+      c.title=tip; c.setAttribute("aria-label", tip);
+    }
+  });
 }
 /* The fades are measured where the page is drawn: the nav and the section shown, or every section a search shows. */
 function markLibCut(page){
@@ -1237,40 +1280,18 @@ function wireLibShell(page){
   if(!page||typeof page.querySelectorAll!=="function") return;
   const buttons=page.querySelectorAll(".sx-sec[data-lm]");
   if(!buttons||!buttons.length) return;
-  const find=page.querySelector("#libSearch");
   buttons.forEach(b=>{
     b.onclick=()=>{
-      const wasList=libView==="list";
+      const wasList=libView==="list", had=!!libQuery;
       libView="list";
       libOn=b.getAttribute("data-lm")||libOn;
       libQuery="";
       mgOpen.add(libOn);
-      if(find) find.value="";
+      if(had) screenFindChanged();
       if(wasList && showLibSection(page)) return;
       paintLibrary();
     };
   });
-  if(find){
-    find.oninput=()=>{
-      libQuery=find.value;
-      if(filterLibPage(page)) return;
-      const at=find.selectionStart;
-      paintLibrary();
-      const again=document.getElementById("libSearch");
-      if(!again) return;
-      try{ again.focus(); if(at!=null && again.setSelectionRange) again.setSelectionRange(at, at); }catch(e){}
-    };
-    /* Escape empties the search and stays on the Library, as it does in Settings. */
-    find.addEventListener("keydown",e=>{
-      if(e.key!=="Escape" || !find.value) return;
-      e.preventDefault();
-      if(e.stopPropagation) e.stopPropagation();
-      libQuery="";
-      find.value="";
-      if(filterLibPage(page)) return;
-      paintLibrary();
-    });
-  }
   const st=page.querySelector("#libSettings");
   if(st) st.onclick=()=>hooks.openSettings();  /* plant:lib-settings-open */
   const at=page.querySelector("#libPage");
@@ -1657,9 +1678,6 @@ function paintLibrary(host,body){
   else host.innerHTML='<div class="sx lm lm-lib lib-screen lib-list'+(isHist?' is-history':'')+'" tabindex="-1">'
     +'<div class="lm-split">'
     +'<nav class="sx-nav" aria-label="'+esc(t("Library"))+'">'+libraryHeadHtml()
-    +'<label class="sx-search">'+lmIcon("search")
-    +'<input type="search" id="libSearch" autocomplete="off" spellcheck="false"'
-    +' placeholder="'+esc(libFind())+'" aria-label="'+esc(libFind())+'" value="'+esc(libQuery)+'"></label>'
     +'<div class="sx-secs" id="libSecs">'+libNavHtml()+'</div>'
     +'<div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">'+lmIcon("general")+esc(t("Settings"))+'</button></div></nav>'
     +(isHist
@@ -1676,8 +1694,6 @@ function paintLibrary(host,body){
   const page=kept || host.querySelector(".lib-list");
   libDrawn=isHist ? null : { key, page };
   if(kept){
-    const findEl=page.querySelector("#libSearch");
-    if(findEl && findEl.value!==libQuery) findEl.value=libQuery;
     applyLibView(page);
     const at=page.querySelector("#libPage");
     if(at) at.scrollTop=0;
@@ -1701,12 +1717,14 @@ function paintLibrary(host,body){
   }
   if(fk) focusSame(host,fk);
   libAddSync();
-  // The tab takes the keyboard where its wiring left focus nowhere inside it, as a dialog does.
+  // The tab takes the keyboard where its wiring left focus nowhere inside it, as a dialog does, and not from the bar.
   const at=document.activeElement;
-  if(!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard")))
+  if(!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard, #intentComboWrap")))
     try{ page.focus({preventScroll:true}); }catch(e){}
 }
-registerScreen(LIB_SCREEN,{ title:()=>t("Library"), render:host=>paintLibrary(host) });
+registerScreen(LIB_SCREEN,{ title:()=>t("Library"), render:host=>paintLibrary(host),
+  find:{ words:libFind, query:()=>libQuery, forget:()=>{ libQuery=""; },
+    set:q=>{ libQuery=String(q||""); if(!filterLibPage(libPage())) paintLibrary(); } } });
 /* The chevron is drawn only where a closed row's chips overflow their one line, and that same
    check wears the fade. Under about 320px of chip column an open row's chips leave the column, and
    the date steps aside wherever drawing it would leave the chips under 520px (at 1280
@@ -1894,7 +1912,9 @@ function wireLibrary(page){
     d=>{ const k=d.getAttribute("data-mg"); if(d.open) mgOpen.add(k); else mgOpen.delete(k); });
   if(page && page.querySelectorAll) page.querySelectorAll("details.manage-sec > summary").forEach(sum=>{
     sum.onclick=e=>{
-      if(libOn!=="all" || libFold(libQuery)) return;
+      // On the found page a section's name is a heading, as in Settings; it neither folds nor opens the section.
+      if(libFold(libQuery)){ e.preventDefault(); return; }
+      if(libOn!=="all") return;
       e.preventDefault();
       const d=sum.parentElement;
       if(!d || (d.classList && d.classList.contains("team-off"))) return;

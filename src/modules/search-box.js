@@ -3,8 +3,8 @@
 import { flushPillState } from "./pill-state.js";
 import { drawIntentRail, railDecorate, railScheduleSort, railSettle } from "./rail-list.js";
 import { syncShortcutTitles } from "./shortcuts.js";
-import { escapeLadderStep, scheduleTabSave, escapeHeld, turnScreenTabToCards } from "./tabs.js";
-import { screenOn } from "./screen-tabs.js";
+import { escapeLadderStep, scheduleTabSave, escapeHeld } from "./tabs.js";
+import { screenOn, screenFind, wireScreenFind } from "./screen-tabs.js";
 import { markEntrySel, navEntry } from "./entry-walk.js";
 import { syncIntentClearBtns, syncIntentInput } from "./intent-clear.js";
 import { intentEl, $ } from "./dom.js";
@@ -13,14 +13,24 @@ import { kbdNav, markSurface, railStep } from "./mark.js";
 import { pickIntent } from "./intent-pick.js";
 import { copyEntrySel } from "./copy-entry.js";
 import { t, toast } from "./ui-lang.js";
+import { esc } from "./esc.js";
 import { setRailSel, railSortT, setRailSortT, setRailSettled, putEntrySel, setRailMarkUsed, setSemiKind, cats, setCatsDropArmed, semiKind, railOrder, entrySel, railSel, railMarkIdx, railMarkUsed, pickRun, intentIdxs, setPickRun, setIntentIdxs, setIntentText } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { noteSearchTyping } from "./search-meaning.js";
 
 function updateIntentPlaceholder(){
   if(!intentEl) return;
+  const ph=$("#intentPh"), f=screenFind();
+  /* A screen tab's bar says what it searches there; the keys belong to a chat. */
+  if(f){
+    const w=f.words();
+    intentEl.placeholder=w;
+    intentEl.removeAttribute("title");
+    if(ph) ph.innerHTML='<span>'+esc(w)+'</span>';
+    return;
+  }
   intentEl.placeholder=t("Search scenarios and replies");
-  const ph=$("#intentPh");
+  intentEl.title=t("One search: scenarios rank in the panel, replies filter below");
   /* Two whole sentences, the lead and the keys, so a language can place the keys on its own. */
   if(ph) ph.innerHTML='<span>'+t("Search scenarios and replies")+'</span><span class="ph-keys">'+
     t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several")+'</span>';
@@ -47,19 +57,25 @@ function queueSearchSettle(){
   railDecorate(false);
   railScheduleSort();
 }
+/* The bar in a screen tab: the words go to the screen in front, which keeps them while another tab is in front. */
+function screenBarShow(){
+  const f=screenFind();
+  if(!f || !intentEl) return;
+  intentEl.value=String(f.query()||"");
+  intentEl.classList.toggle("set", !!intentEl.value.trim());
+  syncIntentClearBtns();
+}
+function screenBarSet(v){
+  const f=screenFind();
+  if(!f) return;
+  f.set(String(v||""));
+  screenBarShow();
+}
 function wireSearchBox(){
+  wireScreenFind(screenBarShow);
   intentEl.oninput=()=>{
+    if(screenOn){ screenBarSet(intentEl.value); return; }
     noteSearchTyping();
-    if(screenOn){
-      setRailSettled(false);
-      putEntrySel(null); markEntrySel(); setRailSel(-1); setRailMarkUsed(false); setSemiKind(null);
-      kbdNav(true);
-      turnScreenTabToCards(intentEl.value);
-      intentEl.classList.toggle("set", !!String(intentEl.value||"").trim());
-      syncIntentClearBtns();
-      queueSearchSettle();
-      return;
-    }
     // The query never alters selected intents; picking is Enter's job.
     intentEl.classList.toggle("set", !!String(intentEl.value||"").trim());
     syncIntentClearBtns();
@@ -75,7 +91,7 @@ function wireSearchBox(){
      STARTS a query arms it - a pill clicked mid-search has to stick - and typing over the whole
      box starts one, since select-all-and-retype is how a second search is made. */
   intentEl.addEventListener("beforeinput",e=>{
-    if(!cats.length) return;
+    if(screenOn || !cats.length) return;
     if(e.inputType && e.inputType.indexOf("insert")!==0) return;
     const q=String(intentEl.value||"");
     if(q.trim() && !(intentEl.selectionStart===0 && intentEl.selectionEnd===q.length)) return;
@@ -91,12 +107,15 @@ function wireSearchBox(){
     // The box's door onto the escape ladder.
     if(e.key==="Escape"){
       if(screenOn){
-        try{ intentEl.blur(); }catch(_){}
+        /* The first Escape clears the words, the second leaves the bar. */
         e.preventDefault(); e.stopImmediatePropagation();
+        if(intentEl.value) screenBarSet("");
+        else try{ intentEl.blur(); }catch(_){}
         return;
       }
       e.preventDefault(); e.stopImmediatePropagation(); escapeHeld(e.repeat); escapeLadderStep(); escapeHeld(false); return;
     }
+    if(screenOn) return;
     /* Caret keys move inside a query; category navigation happens only at the matching edge
        or when the box is empty. Home and End move the caret natively. */
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
@@ -202,6 +221,7 @@ function wireSearchBox(){
   if(intentClearBtn){
     intentClearBtn.onclick=e=>{
       e.preventDefault(); e.stopPropagation();
+      if(screenOn){ screenBarSet(""); try{ intentEl.focus(); }catch(_){} return; }
       /* Erase only - the intents' own exits are Esc and the rail. The button greys while
          the box is empty, and spaces count as content, erased rather than ignored. */
       clearSearchQuery();   // the same leaving as Esc, so the rail un-sorts and un-greys with the box
