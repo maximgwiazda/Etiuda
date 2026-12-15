@@ -14881,23 +14881,24 @@ function createWindow() {
      that anchor break every time the body changes. */
   /* A window closed maximised is SHOWN by maximize(); built at that size, its first frame is already maximised. */
   /* The page is told once the window is on screen, or will never be, and its opening waits for that word. */
-  /* SHOWN ON WHICHEVER COMES FIRST, ready-to-show or the page's did-finish-load, and once, with one line on standard output
-     naming the event: a launch whose pin is refused reaches no ready-to-show before its first reload. */
+  /* SHOWN ON ready-to-show, OR 500 ms AFTER THE PAGE'S did-finish-load IF ready-to-show HAS NOT COME: a launch whose pin is
+     refused reaches no ready-to-show before its first reload, and the frameless, transparent window shown before its first
+     paint is an empty frame. Once either way; a window actually shown prints one line naming the event. */
   let shownOn = "";
   const showWhenReady = (event) => {
     if (shownOn) return;
     shownOn = event === "did-finish-load" ? event : "ready-to-show";
-    console.log("etiuda: window shown on " + shownOn);
     win.etiudaShown = true;
     if (OFFSCREEN_SHOWN) win.showInactive();
     else if (OFFSCREEN) { win.webContents.send("etiuda:shown"); return; }
     else if (launchHidden()) { win.webContents.send("etiuda:shown"); return; }
     else if (place && place.maximized) { win.maximize(); win.focus(); }
     else win.show();
+    console.log("etiuda: window shown on " + shownOn);
     win.webContents.send("etiuda:shown"); /* plant:shown-told */
   };
   win.once("ready-to-show", showWhenReady);
-  win.webContents.once("did-finish-load", () => showWhenReady("did-finish-load"));
+  win.webContents.once("did-finish-load", () => setTimeout(() => { if (!win.isDestroyed()) showWhenReady("did-finish-load"); }, 500));
 
   /* The maximise glyph is a picture of the window's state, and the window can reach that state
      without the button: a double-click on the drag band, Windows key and an arrow, a snap. */

@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 144; /* 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f, 15g */
+const EXPECTED = 145; /* 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -1921,10 +1921,11 @@ try {
       check(!!lifted && lifted[1] === "show",
         "15e lifting plant:shown-told leaves a window shown restored unsaid: " + JSON.stringify(lifted));
     }
-    /* ---- 15f and 15g. the window is shown on whichever comes first, ready-to-show or the page's did-finish-load, once, and
-       one line on standard output names the event that showed it. ---- */
-    const firstOf = async (order) => {
-      const steps = [], ev = {}, wev = {};
+    /* ---- 15f to 15h. ready-to-show shows the window; the page's did-finish-load shows it only after a 500 ms grace in which
+       ready-to-show did not come; once either way, with one line on standard output naming the event, and no line where
+       nothing is shown. "grace" fires the shell's 500 ms timers. ---- */
+    const firstOf = async (order, how) => {
+      const steps = [], ev = {}, wev = {}, clock = fakeClock(), o2 = how || {};
       let shown = false;
       const wc = anything({ send: ch => steps.push("send " + ch), once: (k, fn) => { (wev[k] = wev[k] || []).push(fn); },
         on: (k, fn) => { (wev[k] = wev[k] || []).push(fn); } });
@@ -1932,26 +1933,44 @@ try {
         isVisible: () => shown, isSnapped: () => false, getBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }),
         getNormalBounds: () => ({ x: o.x, y: o.y, width: o.width, height: o.height }), setBounds: () => {},
         maximize: () => steps.push("maximize"), focus: () => steps.push("focus"),
-        show: () => { steps.push("show"); shown = true; }, loadFile: () => {},
+        show: () => { steps.push("show"); shown = true; }, showInactive: () => { steps.push("showInactive"); shown = true; }, loadFile: () => {},
         on: (k, fn) => { (ev[k] = ev[k] || []).push(fn); }, once: (k, fn) => { (ev[k] = ev[k] || []).push(fn); } });
-      const S = loadShell({ ready: true, clock: fakeClock(), window, screen, place: Object.assign({ maximized: false }, SAVED),
-        env: { ETIUDA_TEST_OFFSCREEN: null } });
-      for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r));
-      await new Promise(r => setTimeout(r, 40));
-      for (const k of order) {
-        steps.push("@" + k);
-        if (k === "ready-to-show") (ev[k] || []).splice(0).forEach(fn => fn({}));
-        else (wev[k] || []).splice(0).forEach(fn => fn({}));
+      const argvWas = process.argv.slice(), platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+      /* a --hidden launch stays hidden where the tray is shown, which Windows always is */
+      if (o2.hidden) { process.argv.push("--hidden"); Object.defineProperty(process, "platform", { value: "win32", configurable: true }); }
+      let S;
+      try {
+        S = loadShell({ ready: true, clock, window, screen, place: Object.assign({ maximized: false }, SAVED),
+          env: { ETIUDA_TEST_OFFSCREEN: o2.offscreen || null } });
+        for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r));
+        await new Promise(r => setTimeout(r, 40));
+        for (const k of order) {
+          steps.push("@" + k);
+          if (k === "grace") clock.fire(500);
+          else if (k === "ready-to-show") (ev[k] || []).splice(0).forEach(fn => fn({}));
+          else (wev[k] || []).splice(0).forEach(fn => fn({}));
+        }
+      } finally {
+        process.argv.length = 0; argvWas.forEach(a => process.argv.push(a));
+        Object.defineProperty(process, "platform", platformWas);
       }
       return { steps: steps.filter(x => x !== "send etiuda:maximized").join(","), lines: S.said.filter(l => /^etiuda: window shown/.test(l)) };
     };
-    const byLoad = await firstOf(["did-finish-load", "ready-to-show"]), byReady = await firstOf(["ready-to-show", "did-finish-load"]);
-    check(byLoad.steps === "@did-finish-load,show,send etiuda:shown,@ready-to-show" && JSON.stringify(byLoad.lines) === JSON.stringify(["etiuda: window shown on did-finish-load"]),
-      "15f the page's did-finish-load before ready-to-show shows the window, ready-to-show after it does nothing, and one line names did-finish-load: "
-      + JSON.stringify(byLoad));
-    check(byReady.steps === "@ready-to-show,show,send etiuda:shown,@did-finish-load" && JSON.stringify(byReady.lines) === JSON.stringify(["etiuda: window shown on ready-to-show"]),
-      "15g ready-to-show before the page's did-finish-load shows the window, did-finish-load after it does nothing, and one line names ready-to-show: "
-      + JSON.stringify(byReady));
+    const ONE = (r, steps, lines) => r.steps === steps && JSON.stringify(r.lines) === JSON.stringify(lines);
+    const inGrace = await firstOf(["did-finish-load", "ready-to-show", "grace"]);
+    check(ONE(inGrace, "@did-finish-load,@ready-to-show,show,send etiuda:shown,@grace", ["etiuda: window shown on ready-to-show"]),
+      "15f the page's did-finish-load and then ready-to-show within the grace: ready-to-show shows the window, the grace's end does nothing,"
+      + " and one line names ready-to-show: " + JSON.stringify(inGrace));
+    const noReady = await firstOf(["did-finish-load", "grace", "ready-to-show"]);
+    check(ONE(noReady, "@did-finish-load,@grace,show,send etiuda:shown,@ready-to-show", ["etiuda: window shown on did-finish-load"]),
+      "15g the page's did-finish-load and no ready-to-show: the window is shown when the 500 ms grace ends, not before, a later ready-to-show"
+      + " does nothing, and one line names did-finish-load: " + JSON.stringify(noReady));
+    const hid = await firstOf(["did-finish-load", "grace", "ready-to-show"], { hidden: true });
+    const off = await firstOf(["did-finish-load", "grace", "ready-to-show"], { offscreen: "1" });
+    const offReady = await firstOf(["ready-to-show", "did-finish-load", "grace"], { offscreen: "1" });
+    check(ONE(hid, "@did-finish-load,@grace,send etiuda:shown,@ready-to-show", []) && ONE(off, "@did-finish-load,@grace,send etiuda:shown,@ready-to-show", [])
+      && ONE(offReady, "@ready-to-show,send etiuda:shown,@did-finish-load,@grace", []),
+      "15h a launch that shows nothing, --hidden or off screen, tells the page once and prints no line: " + JSON.stringify([hid, off, offReady]));
   }
   /* ---- 16. a development start that finds another copy holding the lock says so on its standard error before it quits: that the
      start was handed to the running copy, which of its start switches therefore did not take effect, by name and never by value, and
