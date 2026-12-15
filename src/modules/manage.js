@@ -1223,6 +1223,20 @@ function libCountsShown(page, q, names){
     if(!q) c.removeAttribute("data-all");
     setGroundText(c, say);
   });
+  /* A category's own count follows the replies shown under it the same way. */
+  page.querySelectorAll('details.manage-sec[data-mg="catmac"] .mg-cat-n').forEach(c=>{
+    if(!c.hasAttribute("data-all")){ if(!q) return; c.setAttribute("data-all", c.textContent); }
+    const cat=c.closest(".mg-cat");
+    let say=c.getAttribute("data-all");
+    if(q && cat && !cat.closest("[hidden]") && libFold(names.catmac).indexOf(q)<0)
+      say=String(Array.prototype.filter.call(cat.querySelectorAll(".mg-card-row"), r=>!r.closest("[hidden]")).length);
+    if(!q) c.removeAttribute("data-all");
+    if(c.textContent!==say){
+      setGroundText(c, say);
+      const tip=t("Replies in this category: {N}").replace("{N}",say);
+      c.title=tip; c.setAttribute("aria-label", tip);
+    }
+  });
 }
 /* The fades are measured where the page is drawn: the nav and the section shown, or every section a search shows. */
 function markLibCut(page){

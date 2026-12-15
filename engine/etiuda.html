@@ -42529,6 +42529,23 @@ What is typed here stays in this browser.`;
       if (!q) c.removeAttribute("data-all");
       setGroundText(c, say);
     });
+    page.querySelectorAll('details.manage-sec[data-mg="catmac"] .mg-cat-n').forEach((c) => {
+      if (!c.hasAttribute("data-all")) {
+        if (!q) return;
+        c.setAttribute("data-all", c.textContent);
+      }
+      const cat = c.closest(".mg-cat");
+      let say = c.getAttribute("data-all");
+      if (q && cat && !cat.closest("[hidden]") && libFold(names.catmac).indexOf(q) < 0)
+        say = String(Array.prototype.filter.call(cat.querySelectorAll(".mg-card-row"), (r) => !r.closest("[hidden]")).length);
+      if (!q) c.removeAttribute("data-all");
+      if (c.textContent !== say) {
+        setGroundText(c, say);
+        const tip = t("Replies in this category: {N}").replace("{N}", say);
+        c.title = tip;
+        c.setAttribute("aria-label", tip);
+      }
+    });
   }
   function markLibCut(page) {
     const nav = page.querySelector(".sx-nav");
