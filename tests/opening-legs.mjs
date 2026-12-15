@@ -17,9 +17,10 @@
  *           as it will stand (strength, place, size, colour), with no step between frames, and its phase turns on unbroken
  *   1071o12 the same when a key or a click cuts the opening short, in the flight and just after the landing
  *   1071o13 the flight becomes the corner mark by degrees, light and dark, played through and cut by a key or a click
- *           just after the landing: from 700 ms before the landing, no frame steps the mark's colour or the band's by
- *           more than 4 (CIE76) a 60 Hz frame, its place by 3 px or its size by 3 per cent; its phase never goes back or
- *           runs fast; the mark stays 12 or more from what lies under it; the hand-over steps the corner by under 2 levels
+ *           just after the landing: from 1000 ms before the landing, no frame steps the mark's colour or the band's by
+ *           more than 4 (CIE76) a 60 Hz frame, its place by 3 px or its size by 3 per cent, over 15 or more frames with
+ *           the mark inside the corner; its phase never goes back, nor runs fast once the turn has come to rest; the mark
+ *           stays 12 or more from what lies under it; the hand-over steps the corner by under 2 levels
  *
  * Exit code is the number of failed checks.
  */
@@ -215,10 +216,11 @@ async function seamRun(browser, decoder, theme, press, when) {
 /* THE BLEND INTO THE CORNER, on the same screencast frames. The box is the band's strip from the window's left to 40 px
    past the tile; its ground is the box's median and the mark is what differs from it, read as in seamRun, with its
    colour the mean of its strongest pixels. The band's colour is the median of a patch at the strip's far end, where the
-   flight never passes. A mark touching the box's edge is still arriving, so its own measures wait until it is inside.
+   flight never passes. A mark touching the box's edge is still arriving, so its own measures wait until it is inside,
+   and a run with fewer than BLEND_INSIDE such frames has measured nothing.
    A step is scaled to one 60 Hz frame, so a dropped frame counts as the two it spans. */
 const BLEND_DE = 4;        // CIE76 per 60 Hz frame: under twice the 2.3 that is just noticed, so no frame reads as a change of state
-const BLEND_PX = 3, BLEND_SIZE = 0.03, BLEND_FLOOR = 12, BLEND_HAND = 2;
+const BLEND_PX = 3, BLEND_SIZE = 0.03, BLEND_FLOOR = 12, BLEND_HAND = 2, BLEND_INSIDE = 15, BLEND_FROM = 1000;
 function cieLab(c) {
   const [r, g, b] = c.map(sRGBtoLin);
   const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
@@ -311,7 +313,7 @@ async function blendRun(browser, decoder, theme, press) {
     img.src = "data:image/png;base64," + b64;
   }), data, box, tile, patch);
   const rows = [];
-  for (const f of frames.filter(f => f.t >= landing - 700 && f.t <= landing + 300)) rows.push(Object.assign({ t: f.t - landing }, await read(f.data)));
+  for (const f of frames.filter(f => f.t >= landing - BLEND_FROM && f.t <= landing + 300)) rows.push(Object.assign({ t: f.t - landing }, await read(f.data)));
   if (rows.length < 30) why.push("only " + rows.length + " frames read");
   const worst = { ink: 0, band: 0, place: 0, size: 0, hand: 0 };
   let floor = Infinity, prev = null;
@@ -333,13 +335,19 @@ async function blendRun(browser, decoder, theme, press) {
     }
     prev = m;
   }
+  const inside = rows.filter(m => m.inside).length;
+  if (inside < BLEND_INSIDE) why.push("only " + inside + " frames with the mark inside the corner");
   if (floor < BLEND_FLOOR) why.push("the mark comes within " + floor.toFixed(1) + " of what lies under it");
-  const ph = log.filter(e => e.phase != null && e.t >= landing - 700 && e.t <= landing + 300);
+  /* the window opens on the turn's tail, which may still run faster than the corner turns: fast is judged from the
+     first step at the corner's own pace on */
+  const ph = log.filter(e => e.phase != null && e.t >= landing - BLEND_FROM && e.t <= landing + 300);
+  let rest = false;
   for (let i = 1; i < ph.length; i++) {
-    const dp = ph[i].phase - ph[i - 1].phase, dt = (ph[i].t - ph[i - 1].t) / 1000;
-    if (dp < -1e-9 || dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
+    const dp = ph[i].phase - ph[i - 1].phase, dt = (ph[i].t - ph[i - 1].t) / 1000, fast = dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6;
+    if (!fast) rest = true;
+    if (dp < -1e-9 || (rest && fast)) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
-  return { why, worst, floor, frames: rows.length };
+  return { why, worst, floor, inside, frames: rows.length };
 }
 
 async function run() {
@@ -801,9 +809,9 @@ async function run() {
       }
       const told = r => r.why.length ? r.why.join("; ") : "worst a frame: colour " + r.worst.ink.toFixed(2) + ", band " + r.worst.band.toFixed(2)
         + ", place " + r.worst.place.toFixed(2) + " px, size " + (100 * r.worst.size).toFixed(1) + " per cent, hand-over " + r.worst.hand.toFixed(2)
-        + " levels; the mark at least " + r.floor.toFixed(1) + " from its ground over " + r.frames + " frames";
+        + " levels; the mark at least " + r.floor.toFixed(1) + " from its ground; " + r.frames + " frames, " + r.inside + " with the mark inside";
       check(blends.every(([, r]) => !r.why.length), "1071o13 the flight becomes the corner mark by degrees: no frame steps the mark's colour or the band's by more than "
-        + BLEND_DE + " (CIE76), its place by " + BLEND_PX + " px or its size by " + (100 * BLEND_SIZE) + " per cent, its phase never back or fast, the mark "
+        + BLEND_DE + " (CIE76), its place by " + BLEND_PX + " px or its size by " + (100 * BLEND_SIZE) + " per cent, its phase never back or fast after the turn, the mark "
         + BLEND_FLOOR + " or more from its ground, the hand-over under " + BLEND_HAND + " levels (" + blends.map(([k, r]) => k + ": " + told(r)).join("; ") + ")");
       await decoder.close();
     }
