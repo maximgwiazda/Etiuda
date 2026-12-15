@@ -666,6 +666,8 @@ function deleteCatalogFile(name,loaded){
   const w=binWords();
   return eDeleteCatalogFile(name,loaded).then(r=>{
     if(r && r.ok){
+      /* Off the desk's kept list too, so a restart does not bring it back; its edits stay in their own layer. */
+      if(r.id && keptCatalog(String(r.id))) dropKept(String(r.id));
       if(loaded) putCatalogDown();
       toast(t(w.done).split("{FILE}").join(name));
     } else toastRefusal(t(w.failed).split("{FILE}").join(name));

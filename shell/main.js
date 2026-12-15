@@ -8736,20 +8736,22 @@ ipcMain.handle("etiuda:catalog-file-act", (e, name, act) => {
 });
 /* DELETE moves a file of the person's own folder to the Recycle Bin, never further; the desk's own changes stay where an
    eject leaves them. The catalog in use goes only where the page says `eject`, and is put down once the file has gone, so a
-   refusal changes nothing. */
+   refusal changes nothing. The yes names the catalog's id, so the page lets go of the body it keeps of it. */
 ipcMain.handle("etiuda:catalog-delete", async (e, name, eject) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
   const base = String(name || "");
   const why = catalogDeleteRefusal(base);
   if (why && !(why === "in-use" && eject === true)) return { ok: false, reason: why };
   const file = path.join(catalogFolder(), base);
+  let id = "";
+  try { const x = refusedByEngine(file) ? null : ecFacts(file, ""); id = x && x.id ? String(x.id) : ""; } catch { id = ""; }
   try { await shell.trashItem(file); }
   catch (err) {
     console.error("etiuda: " + file + " could not be moved to the Recycle Bin - " + err.message);
     return { ok: false, reason: "failed" };
   }
   if (why === "in-use") ejectLoadedCatalog();
-  return { ok: true };
+  return { ok: true, id: id };
 });
 /* The page asks. The files stay until the next start: this process still holds them. The catalog
    folder is the setting in the desk file, not the live mirror, which can point somewhere else. */

@@ -19,6 +19,8 @@
  *   x6 the right-click list reads Load or Eject; a line, Show in folder and Copy the path for a file in a folder; a line, Delete
  *      for one of the person's own; the shipped sample has no file acts; the two file acts ask the host by the file's name
  *   x5 where the host refuses, the toast says the file stays where it is, and the catalog in use is not put down
+ *   x7 a catalog the desk also keeps on its list (one taken from elsewhere, as a sealed one is) and deleted while not in use is
+ *      gone from the Library after a restart; put back in the folder, it is listed as a file again and loads from it
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -46,9 +48,10 @@ const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.
 const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 let browser = null;
 
-async function boot(withCatalog, host) {
+async function boot(withCatalog, host, before) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
+  if (before) await before(page);
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
   if (host) await page.evaluateOnNewDocument(host);
   await page.evaluateOnNewDocument(() => {
@@ -308,6 +311,71 @@ try {
   check(JSON.stringify(x5.asked) === JSON.stringify(["delete mine.ec let go"]) && x5.toast.indexOf("mine.ec could not be moved to the Recycle Bin, so it stays where it is.") > -1
     && x5.loaded === 1 && x5.cards > 0, "x5 where the host refuses, the toast says the file stays where it is, and the catalog in use is not put down", x5);
   await refused.close();
+
+  /* ---- x7: Delete takes the catalog off the desk's kept list too ---- */
+  const seedDoc = JSON.parse(SEED_CATALOG), KEPT_ID = seedDoc.id;
+  let labRows = [{ name: "kept.ec", mtime: 1767225600000, cards: seedDoc.cards.length, id: KEPT_ID, rev: seedDoc.rev, own: true }];
+  const kept = JSON.stringify({ [KEPT_ID]: { id: KEPT_ID, at: 1767225000000, catalog: seedDoc, from: "kept.ec" } });
+  const forgets = await boot(false, () => {
+    window.__asked = [];
+    window.E_HOST = {
+      catalogFolder: "C:/lab/catalogs",
+      catalogFiles: () => window.labRows(),
+      catalogEject: () => {},
+      readCatalogFile: name => window.labRead(name),
+      deleteCatalogFile: (name, eject) => { window.__asked.push("delete " + name + (eject ? " let go" : "")); return window.labDelete(name); },
+    };
+  }, async pg => {
+    await pg.exposeFunction("labRows", () => labRows);
+    await pg.exposeFunction("labRead", name => (labRows.some(r => r.name === name) ? { name, text: SEED_CATALOG } : null));
+    /* As the shell answers: the catalog's id with the yes, so the page can let go of what it keeps of it. */
+    await pg.exposeFunction("labDelete", name => { labRows = labRows.filter(r => r.name !== name); return { ok: true, id: KEPT_ID }; });
+    await pg.evaluateOnNewDocument(k => { try { if (localStorage.getItem("eKeptCatalogs") == null) localStorage.setItem("eKeptCatalogs", k); } catch (e) {} }, kept);
+  });
+  const libRows = async () => {
+    await forgets.evaluate(() => window.openManage());
+    await sleep(1500);
+    return forgets.evaluate(() => [...document.querySelectorAll("#mgCatList .ec-row")].map(r =>
+      (r.getAttribute("data-ec-file") ? "file:" + r.getAttribute("data-ec-file") : r.getAttribute("data-ec-kept") ? "kept:" + r.getAttribute("data-ec-kept") : "other")
+      + (r.classList.contains("is-loaded") ? "+in-use" : "")));
+  };
+  const restart = async () => {
+    await forgets.reload({ waitUntil: "load", timeout: 60000 });
+    await forgets.waitForFunction(() => !document.querySelector(".e-launch-veil") && !!document.getElementById("settingsBtn"), { timeout: 30000 });
+    await forgets.keyboard.press("Escape");
+  };
+  const before7 = await libRows();
+  await forgets.evaluate(async () => {
+    const b = document.querySelector('#mgCatList .ec-row[data-ec-file="kept.ec"] button[data-ec-delete]');
+    if (b) b.click();
+    await new Promise(res => setTimeout(res, 300));
+    const go = document.getElementById("eDeleteGo");
+    if (go) go.click();
+    await new Promise(res => setTimeout(res, 600));
+  });
+  await restart();
+  const afterRestart = await libRows();
+  labRows = [{ name: "kept.ec", mtime: 1767226000000, cards: seedDoc.cards.length, id: KEPT_ID, rev: seedDoc.rev, own: true }];
+  await restart();
+  const restored = await libRows();
+  await forgets.evaluate(async () => {
+    const b = document.querySelector('#mgCatList .ec-row[data-ec-file="kept.ec"] button[data-ec-load]');
+    if (b) b.click();
+    await new Promise(res => setTimeout(res, 800));
+    const yes = document.getElementById("ecYes");
+    if (yes) yes.click();
+    await new Promise(res => setTimeout(res, 1500));
+  });
+  await forgets.keyboard.press("Escape");
+  const loadedRows = await libRows();
+  const cards7 = await forgets.evaluate(() => document.querySelectorAll("#list .card").length);
+  check(JSON.stringify(before7) === JSON.stringify(["file:kept.ec"])
+    && JSON.stringify(afterRestart) === "[]"
+    && JSON.stringify(restored) === JSON.stringify(["file:kept.ec"])
+    && JSON.stringify(loadedRows) === JSON.stringify(["file:kept.ec+in-use"]) && cards7 > 0,
+    "x7 a catalog the desk keeps on its list, deleted while not in use, is gone from the Library after a restart; put back in the folder it is a file row again and loads",
+    { before: before7, afterRestart, restored, loadedRows, cards: cards7 });
+  await forgets.close();
 } catch (e) {
   check(false, "run crashed: " + e.message, e.stack);
 } finally {
@@ -315,6 +383,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=12");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=13");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 12 ? 1 : 0);
+process.exit(fails || checks !== 13 ? 1 : 0);
