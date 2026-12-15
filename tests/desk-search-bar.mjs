@@ -43,8 +43,8 @@
  *   sb27 the bar has no tooltip in a screen tab; in a chat it has its own
  *   sb28 the Library's found page counts what it shows under Categories & replies and Scenarios, and the catalog's
  *        totals come back with the words gone
- *   sb31 on the same page each category's own count is the replies shown under it, and comes back whole with the
- *        words gone
+ *   sb31 on the same page each category's own count is the replies shown under it, its tooltip saying the same
+ *        number; a category's own name brings its whole count, and the counts come back whole with the words gone
  *   sb29 Settings and the Library reached from the Menu, and Maintenance by its opener, show the tab as it was left,
  *        words kept
  *   sb30 a road that names a Settings section (a shortcut, or a link into Keyboard shortcuts) clears the words and
@@ -493,19 +493,29 @@ try {
   /* sb31: a category's own count */
   const catCounts = () => p.evaluate(() => [...document.querySelectorAll('details.manage-sec[data-mg="catmac"] .mg-cat')]
     .filter(c => !c.closest("[hidden]") && c.querySelector(".mg-cat-n"))
-    .map(c => ({ k: c.getAttribute("data-cat"), n: c.querySelector(".mg-cat-n").textContent.trim(),
-      rows: [...c.querySelectorAll(".mg-card-row")].filter(r => !r.closest("[hidden]")).length })));
+    .map(c => {
+      const nEl = c.querySelector(".mg-cat-n"), lab = c.querySelector(".mg-cat-lab2"), fixed = c.querySelector(".mg-cat-fixed");
+      return { k: c.getAttribute("data-cat"), n: nEl.textContent.trim(), tip: (String(nEl.getAttribute("title") || "").match(/\d+/) || [""])[0],
+        name: ((lab && lab.value) || (fixed && fixed.textContent) || "").trim(),
+        rows: [...c.querySelectorAll(".mg-card-row")].filter(r => !r.closest("[hidden]")).length };
+    }));
   await typeBar("");
   const whole31 = await catCounts();
   await typeBar("delivery");
   const found31 = await catCounts();
   await typeBar("");
-  const back31 = await catCounts();
   const fullOf = Object.fromEntries(whole31.map(c => [c.k, c.n]));
-  check(found31.length > 0 && found31.every(c => c.n === String(c.rows)) && found31.some(c => c.n !== fullOf[c.k])
-    && back31.length === whole31.length && back31.every(c => c.n === fullOf[c.k]),
-    "sb31 on the Library's found page each category's own count is the replies shown under it, and comes back whole with the words gone",
-    { found31: found31.slice(0, 6), back: back31.slice(0, 3), whole: whole31.slice(0, 3) });
+  /* a category cut down by the word above, searched by its own name */
+  const named31 = found31.find(c => c.n !== fullOf[c.k] && c.name) || {};
+  await typeBar(named31.name || NOTHING);
+  const byName = (await catCounts()).find(c => c.k === named31.k) || {};
+  await typeBar("");
+  const back31 = await catCounts();
+  check(found31.length > 0 && found31.every(c => c.n === String(c.rows) && c.tip === c.n) && found31.some(c => c.n !== fullOf[c.k])
+    && !!named31.k && byName.n === fullOf[named31.k] && byName.tip === byName.n
+    && back31.length === whole31.length && back31.every(c => c.n === fullOf[c.k] && c.tip === c.n),
+    "sb31 on the Library's found page each category's own count is the replies shown under it, its tooltip the same number; its own name brings its whole count, and the counts come back whole with the words gone",
+    { found31: found31.slice(0, 6), named31, byName, back: back31.slice(0, 3), whole: whole31.slice(0, 3) });
 
   /* sb29, sb30: one tab is one place */
   const viaMenu = async act => { await press("#settingsBtn"); await press('#settingsMenu button[data-act="' + act + '"]'); };
