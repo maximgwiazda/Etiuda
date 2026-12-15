@@ -14881,9 +14881,9 @@ function createWindow() {
      that anchor break every time the body changes. */
   /* A window closed maximised is SHOWN by maximize(); built at that size, its first frame is already maximised. */
   /* The page is told once the window is on screen, or will never be, and its opening waits for that word. */
-  /* SHOWN ON ready-to-show, OR 500 ms AFTER THE PAGE'S did-finish-load IF ready-to-show HAS NOT COME: a launch whose pin is
-     refused reaches no ready-to-show before its first reload, and the frameless, transparent window shown before its first
-     paint is an empty frame. Once either way; a window actually shown prints one line naming the event. */
+  /* SHOWN ON ready-to-show, AND A PAGE WITH NO ENGINE (the refusal, the missing build) ON ITS did-finish-load TOO: a refused
+     pin reached no ready-to-show before its first reload. Never the engine's page on did-finish-load: its first paint can come
+     later, and the frameless, transparent window would show an empty frame. Once either way; a shown window prints one line. */
   let shownOn = "";
   const showWhenReady = (event) => {
     if (shownOn) return;
@@ -14898,7 +14898,7 @@ function createWindow() {
     win.webContents.send("etiuda:shown"); /* plant:shown-told */
   };
   win.once("ready-to-show", showWhenReady);
-  win.webContents.once("did-finish-load", () => setTimeout(() => { if (!win.isDestroyed()) showWhenReady("did-finish-load"); }, 500));
+  if (framed || needsBuild) win.webContents.once("did-finish-load", () => showWhenReady("did-finish-load"));
 
   /* The maximise glyph is a picture of the window's state, and the window can reach that state
      without the button: a double-click on the drag band, Windows key and an arrow, a snap. */
