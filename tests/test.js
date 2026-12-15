@@ -7563,7 +7563,7 @@ function libraryRowsTests() {
 
   const mt = fs.readFileSync(path.join(E.ROOT, "src", "modules", "maintenance.js"), "utf8");
   const store = fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8");
-  const B = String.fromCharCode(92), HOME = "C:" + B + "Users" + B + "ann", DOCS = HOME + B + "Documents" + B + "Etiuda";
+  const B = String.fromCharCode(92), HOME = "C:" + B + "Users" + B + "ann", DOCS = HOME + B + "Documents" + B + "Etiuda" + B + "catalogs";
   const place = w => {
     try {
       return new Function("catalogLoaded", "storedCatalog", "eDeskHome", "nsGet", "eHost", "eCatalogAccepted", "eCatalog",
@@ -7583,7 +7583,7 @@ function libraryRowsTests() {
     P(place({ host: true, loaded: true, ns: { CatalogFile: "" }, accepted: true, file: "team.ec", in: HOME + B + "Desktop" })),
     P(place({ host: true, loaded: true, ns: { CatalogFile: "", CatalogFrom: "mine.ec" } })),
     P(place({ host: true }))], [
-    "team.ec | Documents" + B + "Etiuda | %USERPROFILE%" + B + "Documents" + B + "Etiuda",
+    "team.ec | Documents" + B + "Etiuda" + B + "catalogs | %USERPROFILE%" + B + "Documents" + B + "Etiuda" + B + "catalogs",
     "team.ec | the chosen catalog folder's | D:" + B + "shared",
     "sample-catalog.ec | the program's own | inside the program",
     "team.ec | found beside the program | %USERPROFILE%" + B + "Desktop",

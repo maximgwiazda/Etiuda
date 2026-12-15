@@ -1786,7 +1786,7 @@ const CARD_B = {
 {
   const L = await import(MOD("local-memory.js"));
   check("local-memory.js", "the module exports the eject, the clear, the question before it and the way back held on this page",
-    () => eq(Object.keys(L).sort().join(","), "askClearLocal,bringBackCleared,clearLocalMemory,clearedHeld,ejectCatalog,localChangesHeld")); /* was ...ejectCatalog: the Library asks whether a clear would take anything */
+    () => eq(Object.keys(L).sort().join(","), "askClearLocal,bringBackCleared,clearLocalMemory,clearedHeld,ejectCatalog,localChangesHeld,putCatalogDown")); /* was ...ejectCatalog: the Library asks whether a clear would take anything */
 }
 
 /* ==================================================================================

@@ -7,10 +7,11 @@
  *   g1 the first run makes Documents/Etiuda/catalogs, puts the shipped sample in it, and the desk names it as its catalog folder
  *   g2 the desk's own files go to Documents/Etiuda/desks, beside catalogs/ and never in it
  *   g3 a folder chosen in Settings keeps its catalogs and its desks/ together, as before
- *   f1 a catalog picked from elsewhere is copied into the folder once, and the answer names the copy
- *   f2 the same bytes picked again are not copied a second time
+ *   f1 a catalog picked from elsewhere is copied into the folder once the page takes it, never before
+ *   f2 the same bytes picked and taken again are not copied a second time
  *   f3 another file of the same name takes the next number, and the first copy is left as it was
- *   f4 a catalog double-clicked elsewhere is copied too, and offered as the copy
+ *   f4 a catalog double-clicked elsewhere is copied too once taken, and the shell reads the copy from then on
+ *   f8 a catalog double-clicked and never taken copies nothing
  *   f7 a desk's file under desks/, beside the default's catalogs/, opened by a double click, is read where it is and not copied
  *   f5 once ejected, the copy is still in the Library's listing
  *   f6 Export's dialog opens in the catalog folder, and in the folder somebody chose where they chose one
@@ -36,7 +37,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 17;
+const EXPECTED = 18;
 
 let asserted = 0, failed = 0;
 function check(ok, line, detail) {
@@ -132,25 +133,30 @@ try {
   const SHOP = path.join(ELSEWHERE, "shop.ec"), shopText = catalog("shop", 1, "Hello");
   fs.writeFileSync(SHOP, shopText);
   pickAnswer = SHOP;
+  /* The page takes what it was handed, as a load does: the pin and the text. */
+  const take = text => A.send("etiuda:catalog-taken", A.test.signedSha(text), text);
   const p1 = await A.ask("etiuda:pick-catalog-file", "Load", "Etiuda catalog");
-  check(listing(FOLDER).join() === "shop.ec" && fs.readFileSync(path.join(FOLDER, "shop.ec"), "utf8") === shopText
+  const beforeTake = listing(FOLDER).join();
+  take(shopText);
+  check(beforeTake === "" && listing(FOLDER).join() === "shop.ec" && fs.readFileSync(path.join(FOLDER, "shop.ec"), "utf8") === shopText
     && fs.existsSync(SHOP) && !!p1 && p1.name === "shop.ec" && p1.text.length > 0,
-    "f1 a catalog picked from elsewhere is copied into the folder, byte for byte, the original left where it was", { folder: listing(FOLDER), name: p1 && p1.name });
+    "f1 a catalog picked from elsewhere is copied into the folder once taken, byte for byte, the original left where it was", { before: beforeTake, folder: listing(FOLDER), name: p1 && p1.name });
 
-  await A.ask("etiuda:pick-catalog-file", "Load", "Etiuda catalog");
   const sameElsewhere = path.join(OTHER, "shop-again.ec");
   fs.writeFileSync(sameElsewhere, shopText);
   pickAnswer = sameElsewhere;
   const p2 = await A.ask("etiuda:pick-catalog-file", "Load", "Etiuda catalog");
-  check(listing(FOLDER).join() === "shop.ec" && !!p2 && p2.name === "shop.ec",
+  take(shopText);
+  check(listing(FOLDER).join() === "shop.ec" && !!p2 && p2.name === "shop-again.ec",
     "f2 the same bytes picked again, under the same name or another, are not copied a second time", { folder: listing(FOLDER), name: p2 && p2.name });
 
   const SHOP2 = path.join(OTHER, "shop.ec"), shop2Text = catalog("shop-two", 1, "Other");
   fs.writeFileSync(SHOP2, shop2Text);
   pickAnswer = SHOP2;
   const p3 = await A.ask("etiuda:pick-catalog-file", "Load", "Etiuda catalog");
+  take(shop2Text);
   check(listing(FOLDER).join() === "shop (2).ec,shop.ec" && fs.readFileSync(path.join(FOLDER, "shop.ec"), "utf8") === shopText
-    && fs.readFileSync(path.join(FOLDER, "shop (2).ec"), "utf8") === shop2Text && !!p3 && p3.name === "shop (2).ec",
+    && fs.readFileSync(path.join(FOLDER, "shop (2).ec"), "utf8") === shop2Text && !!p3 && p3.name === "shop.ec",
     "f3 another file of the same name takes the next number, and the first copy keeps its bytes", { folder: listing(FOLDER), name: p3 && p3.name });
   pickAnswer = null;
 
@@ -158,8 +164,8 @@ try {
   fs.writeFileSync(DESKTOP, lampsText);
   A.test.offerFile(DESKTOP);
   const offered = A.sent.filter(m => m[0] === "etiuda:catalog-file").pop() || [];
-  check(listing(FOLDER).indexOf("lamps.ec") > -1 && offered[2] === "lamps.ec" && path.resolve(String(offered[3] || "")) === path.resolve(FOLDER),
-    "f4 a catalog double-clicked elsewhere is copied in too, and offered as the copy in the folder", { folder: listing(FOLDER), offered: offered.slice(2, 4) });
+  check(listing(FOLDER).indexOf("lamps.ec") < 0 && offered[2] === "lamps.ec" && path.resolve(String(offered[3] || "")) === path.resolve(ELSEWHERE),
+    "f8 a catalog double-clicked elsewhere and not yet taken is offered where it is, and nothing is copied", { folder: listing(FOLDER), offered: offered.slice(2, 4) });
 
   const DESK_FILE = path.join(ROOT_DIR, "desks", "k-0123456789abcdef", "colleague.ec");
   fs.mkdirSync(path.dirname(DESK_FILE), { recursive: true });
@@ -173,6 +179,8 @@ try {
   /* The page takes it, as a load does, then ejects it. */
   const lampsPin = A.test.signedSha(lampsText);
   A.send("etiuda:catalog-taken", lampsPin, offered[1]);
+  check(listing(FOLDER).indexOf("lamps.ec") > -1 && fs.readFileSync(path.join(FOLDER, "lamps.ec"), "utf8") === lampsText,
+    "f4 a catalog double-clicked elsewhere is copied in once the page takes it, byte for byte", { folder: listing(FOLDER) });
   A.send("etiuda:catalog-eject");
   const afterEject = (await A.ask("etiuda:catalog-files")) || [];
   check(afterEject.some(r => r.name === "lamps.ec") && afterEject.some(r => r.name === "shop.ec"),

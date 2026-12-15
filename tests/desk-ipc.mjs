@@ -2220,9 +2220,6 @@ try {
         openedFiles.push(fp);
         mainTest.offerFile(w, fp);
       }
-      /* Each was opened from outside the catalog folder, so the desk took a copy into it and remembers the copy. */
-      const copies = openedFiles.map(fp => path.join(UD, "Etiuda", "catalogs", path.basename(fp)));
-      copies.forEach(fp => filesCreated.push(fp));
 
       electron.app._jumpList = null;
       mainTest.syncJumpList();
@@ -2255,7 +2252,7 @@ try {
 
         /* 3. A file this desk opened and that is now gone drops out:
            delete desk-open-7.ec, sync again -> desk-open-6.ec down to desk-open-2.ec */
-        fs.unlinkSync(copies[6]);
+        fs.unlinkSync(openedFiles[6]);
         mainTest.syncJumpList();
         const jl2 = electron.app._jumpList;
         const recentCat2 = jl2 ? jl2.find(c => c.type === "custom") : null;

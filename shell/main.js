@@ -362,6 +362,23 @@ function keptOrOpened(file) {
   const kept = keepCatalogCopy(file);
   return kept && path.dirname(kept) === catalogFolder() ? kept : file;
 }
+/* THE COPY IS MADE WHEN THE PAGE TAKES THE CATALOG (etiuda:catalog-taken), by its pin: an offer declined copies nothing, so a
+   higher edition opened and left never becomes the folder's newest. */
+const keepOnTake = new Map();
+function keepWhenTaken(file, json) {
+  const doc = catalogDocIn(json || "");
+  if (file && doc && doc.kind === "etiuda-catalog") keepOnTake.set(signedSha(doc), file);
+}
+function keepTaken(pin) {
+  const file = keepOnTake.get(pin);
+  if (!file) return;
+  keepOnTake.delete(pin);
+  const kept = keptOrOpened(file);
+  if (kept === file) return;
+  if (openedWith === file) openedWith = kept;
+  if (catalogFrom === file) catalogFrom = kept;
+  recordRecentCatalog(kept);
+}
 
 /* WHAT THE FILE IS, never what it is called and never the id or the `sample` flag inside it: edit
    one character of the sample and it is somebody's own catalog, competing on its date like any
@@ -1282,7 +1299,7 @@ function offerFile(win, file) {
     if (!isV2(data)) throw new Error("not an Etiuda catalog (format 2)");
     const wants = needsNewerEngine(data);
     if (wants) { console.error("etiuda: " + file + " needs Etiuda " + wants + " or newer, so it is kept and not read"); refuse("newer " + wants); return; }
-    file = keptOrOpened(file);
+    keepWhenTaken(file, json);
     /* The agent opened this file. Whatever its rev, its signer or its signature, it is offered,
        and no mark moves until the page says the agent took it (etiuda:catalog-taken). */
     openedWith = file;
@@ -1429,6 +1446,7 @@ ipcMain.on("etiuda:catalog", (e) => {
   if (openedWith && catalogFrom === openedWith) {
     handAsked(catalogJson, "");
     noteHanded(catalogJson, "opened");
+    keepWhenTaken(openedWith, catalogJson);
     e.returnValue = rosterNoteText(catalogJson) ? null : catalogJson;
     return;
   }
@@ -1514,6 +1532,7 @@ ipcMain.on("etiuda:catalog-taken", (e, pin, text) => {
     if (got.who) readRevFloor(got.text, got.who, false);
     else keepCatalogRev(got.text);
   }
+  keepTaken(key);
   /* The page sends the catalog it holds with the pin. The two have to be the same catalog, and
      then those bytes are a hand even where this shell never offered them. A pin the text does not
      back writes nothing. A pin with no text is still only a hand this shell already made. */
@@ -9144,10 +9163,9 @@ ipcMain.handle("etiuda:pick-catalog-file", async (e, title, label) => {
     historySoon(file, text);
     const json = catalogTextOf(text);
     if (json) {
-      const named = keptOrOpened(file);
-      name = path.basename(named);
+      keepWhenTaken(file, json);
       noteHanded(json, "opened");
-      recordRecentCatalog(named);
+      recordRecentCatalog(file);
     }
     const note = rosterNoteText(json);
     return note ? { name: name, text: json, notOnTeam: note } : { name: name, text: json };
@@ -15615,7 +15633,6 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);
       ensureCatalogFolder();
-      if (openedWith) openedWith = keptOrOpened(openedWith);
       trayHostShown(true);
       createWindow();
       armNoteLook();

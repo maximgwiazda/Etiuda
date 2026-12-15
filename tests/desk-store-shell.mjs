@@ -515,7 +515,7 @@ async function removalVolumeScene(src) {
   const fsWrap = real => new Proxy(real, {
     get(target, prop) {
       if (prop === "renameSync") return (from, to) => { if (/Harbour\.ec$/.test(String(from))) throw Object.assign(new Error("cross-device link not permitted"), { code: "EXDEV" }); return target.renameSync(from, to); };
-      if (prop === "unlinkSync") return f => { if (unlinkFails && /[\\/]Etiuda[\\/]Harbour\.ec$/.test(String(f))) throw Object.assign(new Error("busy"), { code: "EPERM" }); return target.unlinkSync(f); };
+      if (prop === "unlinkSync") return f => { if (unlinkFails && /[\\/]catalogs[\\/]Harbour\.ec$/.test(String(f))) throw Object.assign(new Error("busy"), { code: "EPERM" }); return target.unlinkSync(f); };
       const v = target[prop];
       return typeof v === "function" ? v.bind(target) : v;
     }
@@ -548,7 +548,7 @@ async function keepFirstScene(src) {
       if (prop === "writeFileSync") return (f, ...a) => {
         const s = String(f);
         if (failKept && /[\\/]store[\\/]kept[\\/]/.test(s)) throw busy();
-        if (failCat && /[\\/]Etiuda[\\/]Notes\.ec\./.test(s)) throw busy();
+        if (failCat && /[\\/]catalogs[\\/]Notes\.ec\./.test(s)) throw busy();
         return target.writeFileSync(f, ...a);
       };
       const v = target[prop];
