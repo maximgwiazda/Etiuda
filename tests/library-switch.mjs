@@ -24,7 +24,8 @@
  *        when its tab is fronted again, so a page put back is never a stale one
  *   ls6  each search keystroke in #libSearch and Escape to clear draws at most 10 elements (only the filtered list)
  *   ls7  typing a search filters to matching rows with focus held on #libSearch, and Escape restores the section
- *   ls8  after several Library repaints, one ResizeObserver lives for the tree's card box and one for the intents list
+ *   ls8  after several Library repaints, one ResizeObserver lives for the tree's card box and one for the intents list,
+ *        and the packed columns keep at most one, counted apart since it also watches .sx-card sections
  *   ls9  hover-title updates touch only shown rows (0 when collapsed, 1 on pointerenter, not all 248)
  *   ls10 an intents press measures only 1 row in chipRoom and only viewport-shown rows before paint (0 on repeat)
  *   ls11 visible and offscreen intent rows keep identical chevrons and fades after resize
@@ -72,7 +73,7 @@ try {
     if (typeof OrigRO === "function") {
       function TrackedRO(cb) {
         const ro = new OrigRO(cb);
-        const rec = { cardBox: false, intents: false, dead: true };
+        const rec = { cardBox: false, intents: false, flow: false, dead: true };
         roBag.push(rec);
         const obs = ro.observe.bind(ro), disc = ro.disconnect.bind(ro);
         ro.observe = function (el, opts) {
@@ -80,6 +81,11 @@ try {
           if (el && el.classList) {
             if (el.classList.contains("mg-intents")) rec.intents = true;
             if (el.classList.contains("sx-card") || el.classList.contains("mg-tree")) rec.cardBox = true;
+            /* the packed columns' one watcher (dom.js flowColumns) observes the page's grid, as the tree's own does, and
+               also each of the grid's sections, some of them .sx-card: one watching two sections or more is that watcher,
+               counted on its own and not as the tree's */
+            if (el.matches && el.matches("#libPage > .sx-card > *, .sx-all > *")) rec.sections = (rec.sections || 0) + 1;
+            if (rec.sections >= 2) rec.flow = true;
           }
           return obs(el, opts);
         };
@@ -219,16 +225,19 @@ try {
   const roRes = await p.evaluate(() => {
     for (let i = 0; i < 4; i++) window.openManage();
     const bag = window.__roBag || [];
-    const card = bag.filter(r => r.cardBox);
+    const card = bag.filter(r => r.cardBox && !r.flow);
+    const flow = bag.filter(r => r.flow);
     const ints = bag.filter(r => r.intents);
     return {
       cardMade: card.length, cardLive: card.filter(r => !r.dead).length,
-      intMade: ints.length, intLive: ints.filter(r => !r.dead).length
+      intMade: ints.length, intLive: ints.filter(r => !r.dead).length,
+      flowMade: flow.length, flowLive: flow.filter(r => !r.dead).length
     };
   });
-  check(roRes.cardMade === 1 && roRes.cardLive === 1 && roRes.intMade === 1 && roRes.intLive === 1,
+  check(roRes.cardMade === 1 && roRes.cardLive === 1 && roRes.intMade === 1 && roRes.intLive === 1 && roRes.flowMade <= 1 && roRes.flowLive <= 1,
     "ls8 after 4 Library repaints, 1 ResizeObserver lives for the tree's card box (" + roRes.cardMade + " made, "
-    + roRes.cardLive + " live) and 1 for intents (" + roRes.intMade + " made, " + roRes.intLive + " live)");
+    + roRes.cardLive + " live), 1 for intents (" + roRes.intMade + " made, " + roRes.intLive + " live) and at most 1 for the"
+    + " packed columns (" + roRes.flowMade + " made, " + roRes.flowLive + " live)");
 
   /* Hover-title updates: only shown rows (0 when collapsed, 1 on pointerenter, and the opened category on toggle). */
   await (await p.$('#libSecs .sx-sec[data-lm="data"]')).click();

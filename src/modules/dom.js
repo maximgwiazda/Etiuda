@@ -130,7 +130,8 @@ function focusRingOn(el){
 /* ALL SETTINGS AND ALL SECTIONS: as many columns as the grid's CSS allows, each section in turn to the column standing
    shortest (the leftmost on a tie), so they read left to right with no hole under a short one. Each stands in the grid's
    first row, lowered by its margin, so the order in the document stays the order read; one column keeps the grid's rows. */
-const flowWatch=new WeakMap();
+const flowWatch=new WeakMap(), flowGrids=new Set();
+let flowRo=null;
 function flowColumns(grid){
   if(!grid || !grid.children || typeof getComputedStyle!=="function") return;
   const kids=[...grid.children], cs=getComputedStyle(grid);
@@ -151,21 +152,29 @@ function flowColumns(grid){
       tops[c]+=hs[i]+gap;
     });
   }
-  /* A section's height and the page's width move the columns: a fold opened, a row added, the window resized. */
-  if(flowWatch.has(grid) || typeof ResizeObserver!=="function") return;
-  let queued=false;
-  const ro=new ResizeObserver(()=>{
-    if(queued) return;
-    queued=true;
-    requestAnimationFrame(()=>{
-      queued=false;
-      if(grid.isConnected) flowColumns(grid);
-      else { ro.disconnect(); flowWatch.delete(grid); }
+  /* A section's height and the page's width move the columns: a fold opened, a row added, the window resized. One
+     watcher serves every grid; a grid repainted away is let go at the next call, so no watcher outlives its page. */
+  if(typeof ResizeObserver!=="function") return;
+  if(!flowRo){
+    let queued=false;
+    flowRo=new ResizeObserver(()=>{
+      if(queued) return;
+      queued=true;
+      requestAnimationFrame(()=>{ queued=false; for(const g of [...flowGrids]) if(g.isConnected) flowColumns(g); else flowDrop(g); });
     });
-  });
-  ro.observe(grid);
-  kids.forEach(k=>ro.observe(k));
-  flowWatch.set(grid, ro);
+  }
+  for(const g of [...flowGrids]) if(!g.isConnected) flowDrop(g);
+  const had=flowWatch.get(grid)||[];
+  kids.forEach(k=>{ if(!had.includes(k)) flowRo.observe(k); });
+  had.forEach(k=>{ if(!kids.includes(k)) flowRo.unobserve(k); });
+  if(!flowGrids.has(grid)) flowRo.observe(grid);
+  flowGrids.add(grid);
+  flowWatch.set(grid, kids);
+}
+function flowDrop(g){
+  flowRo.unobserve(g);
+  (flowWatch.get(g)||[]).forEach(k=>flowRo.unobserve(k));
+  flowWatch.delete(g); flowGrids.delete(g);
 }
 function grabDom(){
   list=$("#list"); pax=$("#pax"); intentEl=$("#intent");
