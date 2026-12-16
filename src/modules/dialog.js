@@ -842,10 +842,19 @@ function edShowLay(){
     el.classList.toggle("ed-pick", i===edShowAt);
     const close=edShowX(el, r);
     Array.prototype.forEach.call(el.children||[], c=>{ c.inert=c!==close; });
+    edShowXAt(el, close, s);
   });
 }
-/* EACH EDITOR IN THE SHOWCASE CARRIES A LARGE X at its upper right, which closes that editor as its own X would and leaves
-   the others where they are. It lives inside the scaled editor and is sized against the scale, so it stands at one size. */
+/* Centred on the editor's own X, in the editor's unscaled frame: measured on screen, then taken back through the scale. */
+function edShowXAt(el, b, s){
+  const own=el.querySelector('#modalX, [data-ed-id="modalX"]');
+  if(!own || !own.getClientRects().length || !(s>0)) return;
+  const r=el.getBoundingClientRect(), o=own.getBoundingClientRect();
+  b.style.left=((o.left+o.width/2-r.left)/s-el.clientLeft)+"px";
+  b.style.top=((o.top+o.height/2-r.top)/s-el.clientTop)+"px";
+}
+/* EACH EDITOR IN THE SHOWCASE CARRIES A LARGE X over its own, which closes that editor as its own X would and leaves the
+   others where they are. It lives inside the scaled editor and is sized against the scale, so it stands at one size. */
 function edShowX(el, rec){
   let b=el.querySelector(":scope > .ed-show-x");
   if(b && b.edRec===rec) return b;

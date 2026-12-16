@@ -7,12 +7,12 @@
  *       minimised, and with two standing side by side: under the Colour field, the same distance below it each time
  *   ec2 it is a tick box beside the words Supporting category, its tooltip the desk's own sentence; a press on the words
  *       ticks it, Save writes the flag and Cancel leaves it
- *   ec3 the icons stand as Studio's tiles: wrapping rows, each tile 34 px high and at least 34 wide, 6 px apart both ways,
- *       a 1 px edge, and no well around the grid
+ *   ec3 the icons stand as Studio's tiles on the designer's fixed grid of 13 columns, the 46 icons in four rows: each tile
+ *       34 px high, 6 px apart both ways, a 1 px edge, and no well around the grid
  *   ec4 a tile under the pointer changes its colour, ground and edge, and a pressed tile is chosen, ringed and previewed
  *   ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name
- *   ec6 in the showcase of minimised editors each one carries an X at its upper right, 36 px on screen, named Close this
- *       editor as every editor's own X is
+ *   ec6 in the showcase of minimised editors each one carries the designer's 40 px disc, its centre on the editor's own X
+ *       and standing a little outside the corner, named Close this editor as every editor's own X is
  *   ec7 the X closes that editor alone: the showcase stays while two remain, and with one left it ends, the desk in front
  *   ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing
  *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
@@ -127,16 +127,16 @@ try {
     const gs = getComputedStyle(g), rs = tiles.map(t => t.getBoundingClientRect());
     const tops = [...new Set(rs.map(r => Math.round(r.top)))].sort((a, b) => a - b);
     const row0 = rs.filter(r => Math.round(r.top) === tops[0]);
-    const gapsX = row0.slice(1).map((r, i) => Math.round(r.left - row0[i].right));
+    const gapsX = row0.slice(1).map((r, i) => r.left - row0[i].right);
     const gapY = tops.length > 1 ? Math.round(tops[1] - (tops[0] + rs[0].height)) : null;
     const ts = getComputedStyle(tiles[0]);
-    return { display: gs.display, wrap: gs.flexWrap, well: gs.borderTopWidth + " " + gs.backgroundColor, rows: tops.length,
+    return { display: gs.display, well: gs.borderTopWidth + " " + gs.backgroundColor, n: tiles.length, rows: tops.length, cols: row0.length,
       heights: [...new Set(rs.map(r => Math.round(r.height)))], minW: Math.round(Math.min(...rs.map(r => r.width))),
-      gapsX: [...new Set(gapsX)], gapY, edge: ts.borderTopWidth + " " + ts.borderTopStyle };
+      gapsX: [Math.min(...gapsX), Math.max(...gapsX)].map(v => Math.round(v * 10) / 10), gapY, edge: ts.borderTopWidth + " " + ts.borderTopStyle };
   });
-  check(grid.display === "flex" && grid.wrap === "wrap" && grid.rows >= 2 && grid.heights.join() === "34" && grid.minW >= 34
-    && grid.gapsX.join() === "6" && grid.gapY === 6 && grid.edge === "1px solid" && /^0px rgba\(0, 0, 0, 0\)$/.test(grid.well),
-    "ec3 the icons stand as Studio's tiles: wrapping rows, 34 px high, at least 34 wide, 6 px apart both ways, a 1 px edge, no well", grid);
+  check(grid.display === "grid" && grid.cols === 13 && grid.rows === Math.ceil(grid.n / 13) && grid.heights.join() === "34" && grid.minW >= 30
+    && grid.gapsX[0] >= 5.5 && grid.gapsX[1] <= 6.5 && grid.gapY === 6 && grid.edge === "1px solid" && /^0px rgba\(0, 0, 0, 0\)$/.test(grid.well),
+    "ec3 the icons stand as Studio's tiles on a grid of 13 columns, a row each 13: 34 px high, 6 px apart both ways, a 1 px edge, no well", grid);
 
   const look = sel => p.evaluate(s => { const t = getComputedStyle(document.querySelector(s));
     return [t.color, t.backgroundColor, t.borderTopColor].join(" | "); }, sel);
@@ -182,13 +182,16 @@ try {
     return { show: m.classList.contains("ed-show"), n: cards.length, names: cards.map(c => (c.querySelector(".modal-name") || {}).textContent),
       xs: cards.map(c => { const x = c.querySelector(":scope > .ed-show-x"), r = c.getBoundingClientRect(), b = x && x.getBoundingClientRect();
         const own = c.querySelector('#modalX, [data-ed-id="modalX"]');
-        return b ? { label: x.getAttribute("aria-label"), own: own && own.getAttribute("aria-label"), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(r.right - b.right), top: Math.round(b.top - r.top),
+        const o = own && own.getBoundingClientRect();
+        return b ? { label: x.getAttribute("aria-label"), own: own && own.getAttribute("aria-label"), w: Math.round(b.width), h: Math.round(b.height),
+          off: o ? Math.round(Math.hypot(b.left + b.width / 2 - o.left - o.width / 2, b.top + b.height / 2 - o.top - o.height / 2) * 10) / 10 : null,
+          out: Math.round(Math.max(b.right - r.right, r.top - b.top)),
           hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x || x.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } : null; }) };
   });
   const s6 = await xs();
-  check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 36) <= 1 && Math.abs(x.h - 36) <= 1 && x.right >= 0 && x.right <= 16 && x.top >= 0 && x.top <= 16 && x.hit
-    && x.label === "Close this editor" && x.own === "Close this editor"),
-    "ec6 in the showcase each minimised editor carries an X at its upper right, 36 px on screen, under the pointer and named Close this editor as its own X is", s6);
+  check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 40) <= 1 && Math.abs(x.h - 40) <= 1 && x.off !== null && x.off <= 1
+    && x.out > 0 && x.out <= 20 && x.hit && x.label === "Close this editor" && x.own === "Close this editor"),
+    "ec6 in the showcase each minimised editor carries a 40 px disc centred on its own X, a little outside the corner, under the pointer and named Close this editor as its own X is", s6);
 
   /* The middle one, which holds no typing, then one of the two left. */
   const pressX = async i => {

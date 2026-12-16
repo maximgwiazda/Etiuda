@@ -3007,11 +3007,12 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-show .modal-card.ed-pick{outline:6px solid var(--accent);outline-offset:12px}
 .modal.ed-show .modal-card.ed-min:hover{outline:6px solid var(--accent-soft);outline-offset:12px}
 .modal.ed-show .modal-card.ed-pick:hover{outline-color:var(--accent)}
-/* THE SHOWCASE'S X (dialog.js, edShowX): over each editor's upper right, sized against the showcase's scale so it stands
-   36px on screen at any scale, and taking the head's own controls' hover. */
+/* THE SHOWCASE'S X (dialog.js, edShowX): the designer's 40px disc, its centre on the editor's own X and standing a little
+   outside the corner, sized against the showcase's scale so it is 40px on screen at any scale; the head's controls' hover. */
 .ed-show-x{display:none}
+.modal.ed-show .modal-card.ed-min{overflow:visible}
 .modal.ed-show .modal-card>.ed-show-x{--s:var(--ed-show-s,1);display:flex;align-items:center;justify-content:center;
-  position:absolute;z-index:3;top:calc(8px / var(--s));right:calc(8px / var(--s));width:calc(36px / var(--s));height:calc(36px / var(--s));
+  position:absolute;z-index:3;translate:-50% -50%;width:calc(40px / var(--s));height:calc(40px / var(--s));
   margin:0;padding:0;border:calc(1px / var(--s)) solid var(--line-strong);border-radius:50%;background:var(--panel-raised);
   color:var(--ink);box-shadow:0 calc(2px / var(--s)) calc(8px / var(--s)) rgba(0,0,0,.22);cursor:default}
 .modal.ed-show .modal-card>.ed-show-x svg{width:calc(18px / var(--s));height:calc(18px / var(--s))}
@@ -3541,10 +3542,10 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
   padding:6px 11px!important;width:130px!important;max-width:40vw}
 /* ---- Category editor: the icon grid and the colour swatches. The grid shows whole and never scrolls on its own: the
    editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
-/* THE ICONS ARE STUDIO'S TILES (the designer's values there): each glyph in a bordered tile 34px high, 6px apart, wrapping
-   as the editor's width allows, the chosen one ringed. The hover is the desk's own. */
-.ic-pick{display:flex;flex-wrap:wrap;gap:6px}
-.ic-opt{min-width:34px;height:34px;padding:0 8px;margin:0;display:inline-flex;align-items:center;justify-content:center;
+/* THE ICONS ARE STUDIO'S TILES (the designer's values): each glyph in a bordered tile 34px high, 6px apart, on a fixed grid
+   of 13 columns, so the 46 icons fill four rows at any width the editor takes; the chosen one ringed, the hover the desk's. */
+.ic-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
+.ic-opt{min-width:0;height:34px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:default}
 .ic-opt:hover,.ic-opt:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
 .ic-opt.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
