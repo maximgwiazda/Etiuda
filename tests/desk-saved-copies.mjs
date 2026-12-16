@@ -68,8 +68,8 @@ function savedList(more) {
   return list;
 }
 
-/* The host: what is asked is kept in order on window.__asked. */
-const hostWith = (list, copy) => () => {
+/* The host: what is asked is kept in order on window.__asked. Its list and the copy's text come in as arguments. */
+const hostWith = (list, copy) => {
   window.__asked = [];
   window.__saved = list;
   window.E_HOST = {
@@ -92,7 +92,7 @@ async function boot(o) {
   const page = await ctx.newPage();
   await page.setViewport({ width: o.width || 1280, height: o.height || 900, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await page.evaluateOnNewDocument(hostWith(o.list || savedList(0), COPY));
+  await page.evaluateOnNewDocument(hostWith, o.list || savedList(0), COPY);
   await page.evaluateOnNewDocument(lang => {
     try {
       for (const [k, v] of [
