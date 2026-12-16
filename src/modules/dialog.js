@@ -372,8 +372,8 @@ function modalHead(title, lead, nav, name, place){
     (ED_PLACE_KINDS.indexOf(place)>=0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" '+
       'aria-label="Minimise this editor">'+ICON_MIN+'</button>' : '')+
     (ED_PLACE_KINDS.indexOf(place)>=0
-      ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">'
-      : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">')+ICON_X+'</button></h2>';
+      ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">'+ICON_X+'</button>'
+      : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">'+ICON_X+'</button>')+'</h2>';
 }
 /* WHICH HAND OPENED THE DIALOG, which is what decides whether the ring comes back with the
    focus when it closes. Chromium paints a script focus() as keyboard focus whenever the last

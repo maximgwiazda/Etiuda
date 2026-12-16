@@ -22897,7 +22897,7 @@ What is typed here stays in this browser.`;
     if (el) el.focus();
   }
   function modalHead(title, lead, nav, name, place) {
-    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">' : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">') + ICON_X + "</button></h2>";
+    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">' + ICON_X + "</button>" : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button>") + "</h2>";
   }
   var lastInputWasKey = false;
   function wireFocusModality() {
