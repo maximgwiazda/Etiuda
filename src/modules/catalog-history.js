@@ -70,7 +70,8 @@ function historyRowHtml(v,key){
 }
 function historyBodyHtml(groups){
   if(!groups.length)
-    return '<p class="eh-empty">'+esc(t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."))+'</p>';
+    return '<p class="eh-empty"><b>'+esc(t("No copies yet."))+'</b> '
+      +esc(t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."))+'</p>';
   let n=0;
   return groups.map(g=>historyHeadHtml(g)+'<div class="eh-list">'+g.map(v=>historyRowHtml(v,n++)).join("")+'</div>').join("");
 }

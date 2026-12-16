@@ -1407,6 +1407,7 @@ UI_STRINGS.pl={
   "Load catalog file…":"Wczytaj plik katalogu…",
   "Saved copies…":"Zapisane kopie…",
   "Saved copies":"Zapisane kopie",
+  "No copies yet.":"Nie ma jeszcze żadnych kopii.",
   "Each catalog file this desk opens or saves leaves a copy here, kept for 30 days.":"Każdy plik katalogu, który to stanowisko otwiera lub zapisuje, zostawia tu kopię, przechowywaną przez 30 dni.",
   "This desk's own file":"Własny plik tego stanowiska",
   "Current":"Aktualna",
