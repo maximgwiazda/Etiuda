@@ -9218,13 +9218,21 @@ ipcMain.handle("etiuda:choose-catalog-save", async (e, title, name, label) => {
 });
 /* An export made from a catalog this desk opened from an envelope (`from`, the stored catalog's id and pin) stays sealed,
    for the team that sealed that edition, under the newest key the desk keeps for it; null where it cannot be sealed.
-   Where it could be and that team's file says exportsSealed false, the lead has let exports out in the clear. */
+   Where it could be and that team's file says exportsSealed false, the lead has let exports out in the clear.
+   An export made from what grew from such a catalog, by the grew chain this desk recorded, is sealed as branchSealStep
+   seals that file. A desk's own file opened from an envelope is on no team's list, so only its chain can seal it. */
 function exportText(text, from) {
   const id = from && typeof from === "object" ? String(from.id || "") : "";
-  if (!id || !teamOpened.has(id)) return text;
-  const pin = String(from.sha || "");
-  const seal = PIN_RE.test(pin) ? sealFor(id, pin, catalogFolder()) : null;
-  if (!seal) return null;
+  if (!id) return text;
+  const root = catalogFolder(), pin = String(from.sha || ""), opened = teamOpened.has(id);
+  let seal = opened && PIN_RE.test(pin) ? sealFor(id, pin, root) : null;
+  if (!seal) {
+    const parent = lineageOfId(id)[1] || "";
+    const step = parent ? branchSealStep({ id: id, grew: { id: parent, sha: firstHopSha(id, parent) } }, null, root) : { seal: null };
+    if (!step) return null;
+    if (!step.seal) return opened ? null : text;
+    seal = step.seal;
+  }
   return seal.plain ? text : JSON.stringify(sealCatalog(seal.key, seal.team, seal.epoch, text), null, 1) + "\n";
 }
 /* The bytes go to a temp file beside the choice and are renamed over it, so a failed write never
