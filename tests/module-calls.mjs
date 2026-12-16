@@ -6454,8 +6454,9 @@ const CARD_B = {
     AS.setCatOrder(["gen"]);
     Object.keys(AS.cardCounts).forEach(k => delete AS.cardCounts[k]);
   };
-  const liveButtons = () => ["#ceAlways", "#ceIcons", "#ceCols", "#ceCancel", "#ceDelete", "#ceReset", "#ceSave"]
-    .every(id => byId[id] && typeof byId[id].onclick === "function");
+  /* The supporting-category tick box answers its change; the rest are pressed. */
+  const liveButtons = () => ["#ceIcons", "#ceCols", "#ceCancel", "#ceDelete", "#ceReset", "#ceSave"]
+    .every(id => byId[id] && typeof byId[id].onclick === "function") && !!byId["#ceAlways"] && typeof byId["#ceAlways"].onchange === "function";
   const prevText = () => {
     const m = /<span class="pill-lab">([^<]*)<\/span>/.exec((byId["#cePrev"] && byId["#cePrev"].innerHTML) || "");
     return m ? un(m[1]) : "";
