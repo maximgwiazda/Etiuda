@@ -426,7 +426,7 @@ UI_STRINGS.pl={
   "What you have made your own on this desk.":"Własne zmiany na tym stanowisku.",
   "Content":"Zawartość",
   "Category":"Kategoria",
-  "Parent category":"Kategoria nadrzędna", /* words: placeholder */
+  "Parent category":"Kategoria nadrzędna",
   "Linked scenarios":"Powiązane sytuacje",
   "Advanced":"Zaawansowane",
   "Favourites":"Ulubione",
@@ -1080,6 +1080,7 @@ UI_STRINGS.pl={
   "Edit quick facts":"Edytuj szybkie fakty",
   "Edit quick facts text":"Edytuj treść szybkich faktów",
   "Close this screen":"Zamknij ten ekran",
+  "Close this editor":"Zamknij ten edytor",
   "Minimise this editor":"Zminimalizuj ten edytor",
   "Bring back the minimised editor":"Przywróć zminimalizowany edytor",
   "Bring back the minimised editors":"Przywróć zminimalizowane edytory",

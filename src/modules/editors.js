@@ -45,8 +45,6 @@ function openCategoryEditor(k,fromPill){
   /* A key retired from the roster (pencil today) still shows HERE while this category wears
      it - the grid must reflect the state on screen, or the current icon would be invisibly
      stuck with no way to see what is selected. Choosing anything else retires it for real. */
-  const supTip=on=>t(on ? "Supporting category, relevant regardless of the scenario"
-                        : "Make this a supporting category, relevant regardless of the scenario");
   const iconGridKeys=()=>(iconKey && CAT_ICON_KEYS.indexOf(iconKey)<0)
     ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
   const iconGrid=()=>iconGridKeys().map(key=>
@@ -90,7 +88,7 @@ function openCategoryEditor(k,fromPill){
       '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div></div>'+
       /* In the body's flow under the colours, as Studio places it: a control measured into place
          from a document-wide lookup found a minimised editor's anchor and stood in the icon grid. */
-      '<label class="ce-sup" title="'+esc(supTip(always))+'"><input type="checkbox" id="ceAlways"'+(always?" checked":"")+'>'+
+      '<label class="ce-sup" title="'+esc(t("Make this a supporting category, relevant regardless of the scenario"))+'"><input type="checkbox" id="ceAlways"'+(always?" checked":"")+'>'+
         '<span>'+esc(t("Supporting category"))+'</span></label>',
     /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
        category, so an undeletable category simply had no control and nothing said why.
@@ -156,10 +154,7 @@ function openCategoryEditor(k,fromPill){
   /* Staged like the icon and the colour and written by Save; the Library's asterisk applies on
      the spot because it has no Save. */
   const supBox=$("#ceAlways");
-  supBox.onchange=()=>{
-    always=supBox.checked;
-    if(supBox.parentNode) supBox.parentNode.title=supTip(always);
-  };
+  supBox.onchange=()=>{ always=supBox.checked; };
   $("#ceCancel").onclick=leave;
   const del=$("#ceDelete");
   if(del && canDelete) del.onclick=()=>{

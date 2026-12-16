@@ -8946,7 +8946,6 @@ What is typed here stays in this browser.`;
     "Content": "Zawartość",
     "Category": "Kategoria",
     "Parent category": "Kategoria nadrzędna",
-    /* words: placeholder */
     "Linked scenarios": "Powiązane sytuacje",
     "Advanced": "Zaawansowane",
     "Favourites": "Ulubione",
@@ -9605,6 +9604,7 @@ What is typed here stays in this browser.`;
     "Edit quick facts": "Edytuj szybkie fakty",
     "Edit quick facts text": "Edytuj treść szybkich faktów",
     "Close this screen": "Zamknij ten ekran",
+    "Close this editor": "Zamknij ten edytor",
     "Minimise this editor": "Zminimalizuj ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Bring back the minimised editors": "Przywróć zminimalizowane edytory",
@@ -22897,7 +22897,7 @@ What is typed here stays in this browser.`;
     if (el) el.focus();
   }
   function modalHead(title, lead, nav, name, place) {
-    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button></h2>";
+    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">' : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">') + ICON_X + "</button></h2>";
   }
   var lastInputWasKey = false;
   function wireFocusModality() {
@@ -23453,7 +23453,7 @@ What is typed here stays in this browser.`;
     b = document.createElement("button");
     b.type = "button";
     b.className = "ed-show-x";
-    b.title = t("Close this screen");
+    b.title = t("Close this editor");
     b.setAttribute("aria-label", b.title);
     b.innerHTML = ICON_X;
     b.edRec = rec;
@@ -37457,7 +37457,6 @@ What is typed here stays in this browser.`;
     const orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
     const origFor = (l) => l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
     let iconKey = catIconKey(k), slot = catSlot(k), always = isAlwaysCat(k);
-    const supTip = (on) => t(on ? "Supporting category, relevant regardless of the scenario" : "Make this a supporting category, relevant regardless of the scenario");
     const iconGridKeys = () => iconKey && CAT_ICON_KEYS.indexOf(iconKey) < 0 ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
     const iconGrid = () => iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(key) + '" aria-label="' + esc(key) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
     const colGrid = () => E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-label="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
@@ -37488,7 +37487,7 @@ What is typed here stays in this browser.`;
         l,
         i,
         '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
-      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div></div><label class="ce-sup" title="' + esc(supTip(always)) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
+      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
       /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
          category, so an undeletable category simply had no control and nothing said why.
          Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -37539,7 +37538,6 @@ What is typed here stays in this browser.`;
     const supBox = $("#ceAlways");
     supBox.onchange = () => {
       always = supBox.checked;
-      if (supBox.parentNode) supBox.parentNode.title = supTip(always);
     };
     $("#ceCancel").onclick = leave;
     const del = $("#ceDelete");

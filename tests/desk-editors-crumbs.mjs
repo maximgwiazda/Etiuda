@@ -5,13 +5,14 @@
  * Headless Chrome on the built engine page and the shipped sample catalog. What the eye and the hand find:
  *   ec1 the supporting-category control keeps its place in the category editor alone, beside another category editor
  *       minimised, and with two standing side by side: under the Colour field, the same distance below it each time
- *   ec2 it is a tick box beside the words Supporting category; a press on the words ticks it, its tooltip follows it,
- *       Save writes the flag and Cancel leaves it
+ *   ec2 it is a tick box beside the words Supporting category, its tooltip the desk's own sentence; a press on the words
+ *       ticks it, Save writes the flag and Cancel leaves it
  *   ec3 the icons stand as Studio's tiles: wrapping rows, each tile 34 px high and at least 34 wide, 6 px apart both ways,
  *       a 1 px edge, and no well around the grid
  *   ec4 a tile under the pointer changes its colour, ground and edge, and a pressed tile is chosen, ringed and previewed
  *   ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name
- *   ec6 in the showcase of minimised editors each one carries an X at its upper right, 36 px on screen
+ *   ec6 in the showcase of minimised editors each one carries an X at its upper right, 36 px on screen, named Close this
+ *       editor as every editor's own X is
  *   ec7 the X closes that editor alone: the showcase stays while two remain, and with one left it ends, the desk in front
  *   ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing
  *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
@@ -116,8 +117,9 @@ try {
   await sleep(250);
   const saved = await p.evaluate(k => isAlwaysCat(k), ks[3]);
   check(!!tick && tick.type === "checkbox" && tick.checked === was && tick.words === "Supporting category"
-    && after.checked === !was && after.tip !== tick.tip && kept === was && saved === !was,
-    "ec2 a tick box beside the words Supporting category: the words tick it, its tooltip follows, Cancel leaves the flag and Save writes it",
+    && tick.tip === "Make this a supporting category, relevant regardless of the scenario" && after.tip === tick.tip
+    && after.checked === !was && kept === was && saved === !was,
+    "ec2 a tick box beside the words Supporting category, with the desk's tooltip: the words tick it, Cancel leaves the flag and Save writes it",
     { was, tick, after, kept, saved });
 
   const grid = await p.evaluate(() => {
@@ -184,12 +186,14 @@ try {
     const cards = [...m.querySelectorAll(".modal-card.ed-min")].filter(c => c.getClientRects().length);
     return { show: m.classList.contains("ed-show"), n: cards.length, names: cards.map(c => (c.querySelector(".modal-name") || {}).textContent),
       xs: cards.map(c => { const x = c.querySelector(":scope > .ed-show-x"), r = c.getBoundingClientRect(), b = x && x.getBoundingClientRect();
-        return b ? { w: Math.round(b.width), h: Math.round(b.height), right: Math.round(r.right - b.right), top: Math.round(b.top - r.top),
+        const own = c.querySelector('#modalX, [data-ed-id="modalX"]');
+        return b ? { label: x.getAttribute("aria-label"), own: own && own.getAttribute("aria-label"), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(r.right - b.right), top: Math.round(b.top - r.top),
           hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x || x.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } : null; }) };
   });
   const s6 = await xs();
-  check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 36) <= 1 && Math.abs(x.h - 36) <= 1 && x.right >= 0 && x.right <= 16 && x.top >= 0 && x.top <= 16 && x.hit),
-    "ec6 in the showcase each minimised editor carries an X at its upper right, 36 px on screen and under the pointer", s6);
+  check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 36) <= 1 && Math.abs(x.h - 36) <= 1 && x.right >= 0 && x.right <= 16 && x.top >= 0 && x.top <= 16 && x.hit
+    && x.label === "Close this editor" && x.own === "Close this editor"),
+    "ec6 in the showcase each minimised editor carries an X at its upper right, 36 px on screen, under the pointer and named Close this editor as its own X is", s6);
 
   /* The middle one, which holds no typing, then one of the two left. */
   const pressX = async i => {
