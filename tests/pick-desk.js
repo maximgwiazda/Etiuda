@@ -31,8 +31,9 @@ const puppeteer = require("puppeteer-core");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const E = require("./engine.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (process.platform !== "win32") E.refuse("tests/pick-desk.js drives Windows' own hotkey and focus, so it runs on Windows only");
@@ -52,7 +53,7 @@ if (process.argv.includes("--guards") || process.argv.includes("--idle-check") |
 function runPickDesk() {
 E.windowWall("tests/pick-desk.js");
 const EXPECTED = 13;
-let checks = 0, fails = 0, reachedEnd = false, child = null, form = null, b = null, fgWatch = null;
+let checks = 0, fails = 0, reachedEnd = false, child = null, form = null, b = null, fgWatch = null, seat = null;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-pick-desk-"));
 const FG_LOG = path.join(LAB, "fg-log.txt");
@@ -97,6 +98,8 @@ function buildApp() {
   const dir = path.join(LAB, "app");
   for (const d of ["shell", "engine", "userdata", "catalogs", "documents"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
   E.copyShellApp(dir); /* the release's shell, as tools/release.mjs lists it */
+  /* The desk is seated before the leg aims at it (tests/seat-shell.mjs), so its one browser call becomes a line on stdout. */
+  if (stubShellBrowser(dir) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
   E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
   for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(dir, "engine", f));
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "etiuda-pick-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
@@ -119,7 +122,33 @@ function buildApp() {
 /* The picker's page is the data: page holding the box; the word after a pick is a data: page of its own. */
 const pickerPage = async () => (await b.pages()).find(p => /^data:text\/html/.test(p.url()) && /id%3D%22q%22/.test(p.url())) || null;
 
+/* AN INSTALLED DESK HOLDS THE HOTKEY. A desk in daily use, under Program Files or the per-user Programs folder, registers
+   Ctrl+Shift+Space first: the press opens its picker, the front goes to it, and every check from d on reads that and not
+   this run. So the run refuses while one is up, and names it. It is the person's own, never this leg's to stop. Where the
+   machine cannot be asked the run refuses too, as unknown is not none. */
+function installedDesks() {
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "@(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'etiuda*.exe' } | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; path = $_.ExecutablePath } }) | ConvertTo-Json -Compress"],
+    { encoding: "utf8", timeout: 60000, windowsHide: true });
+  if (r.error || r.status !== 0) return { asked: false, why: String(r.error ? r.error.message : (r.stderr || "exit " + r.status)).trim() };
+  let all;
+  try { all = JSON.parse(String(r.stdout || "").trim() || "[]"); } catch (e) { return { asked: false, why: "unreadable answer" }; }
+  const under = [process.env.ProgramFiles, process.env.ProgramW6432, process.env["ProgramFiles(x86)"],
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs")].filter(Boolean).map(p => path.resolve(p).toLowerCase() + path.sep);
+  /* The desk only: Studio holds no hotkey. One line per installed copy, however many of its processes run. */
+  const seen = new Map();
+  for (const x of [].concat(all)) {
+    if (!x || !x.path || /studio/i.test(path.basename(x.path))) continue;
+    if (under.some(u => path.resolve(x.path).toLowerCase().startsWith(u)) && !seen.has(x.path)) seen.set(x.path, x);
+  }
+  return { asked: true, desks: [...seen.values()] };
+}
+
 (async () => {
+  const installed = installedDesks();
+  if (!installed.asked) E.refuse("tests/pick-desk.js could not ask Windows whether an installed desk is running (" + installed.why + "), and one would hold Ctrl+Shift+Space");
+  if (installed.desks.length) E.refuse("tests/pick-desk.js presses Ctrl+Shift+Space, which an installed desk holds while it runs: "
+    + installed.desks.map(d => d.path + " (pid " + d.pid + ")").join(", "), "close the installed desk, then run the leg again");
   const block = deskInput.idleBlock(await deskInput.readIdleMinutes());
   if (block) { block.lines.forEach(l => console.log(l)); return; }
   const PORT = E.portBlock("pick-desk");
@@ -130,14 +159,17 @@ const pickerPage = async () => (await b.pages()).find(p => /^data:text\/html/.te
   fs.writeFileSync(path.join(LAB, "fg-watch.ps1"), deskInput.fgWatchScript(), "utf8");
   fgWatch = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(LAB, "fg-watch.ps1"),
     "-Out", FG_LOG, "-Stop", path.join(LAB, "fg-stop")], { stdio: "ignore", windowsHide: true });
+  /* An unseated desk holds every offer behind the first sign-in door, so the desk is seated first. */
+  seat = await openShellSeat({ dir: path.join(LAB, "signin-lab") });
   child = E.shellLaunch("tests/pick-desk.js", electronExe(), [app.dir, "--remote-debugging-port=" + PORT, "--user-data-dir=" + app.UD],
-    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: app.docs }) });
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(Object.assign({ ETIUDA_TEST_DOCUMENTS: app.docs }, seat.env)) });
   const said = [];
-  child.stdout.on("data", d => said.push(String(d).trim()));
-  child.stderr.on("data", d => said.push(String(d).trim()));
+  child.stdout.on("data", d => { said.push(String(d).trim()); seat.hear(String(d)); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); seat.hear(String(d)); });
   b = await E.connectShell({ port: PORT, child, said });
   let desk = (await b.pages())[0];
   await require("./launch-wait.js").waitLaunchGone(desk, { who: "tests/pick-desk.js", ready: "typeof window.E_VERSION === \"string\"" });
+  await seat.seat(desk);
   await sleep(2500);
   await desk.evaluate(() => { const y = document.querySelector("#ecYes"); if (y) y.click(); });
   await sleep(3000);
@@ -295,6 +327,7 @@ const pickerPage = async () => (await b.pages()).find(p => /^data:text\/html/.te
   try { if (b) b.disconnect(); } catch (x) { /* gone */ }
   if (child) E.killTree(child.pid);
   if (form) E.killTree(form.pid);
+  if (seat) seat.close();
   /* The foreground's owners, by process and seconds held, before the lab goes (read only, no window text). */
   try { fs.writeFileSync(path.join(LAB, "fg-stop"), ""); } catch (x) { /* the lab is gone */ }
   if (fgWatch) E.killTree(fgWatch.pid);
