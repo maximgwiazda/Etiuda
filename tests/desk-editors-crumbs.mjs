@@ -18,6 +18,9 @@
  *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
  *       or Maintenance (a page, a search): the title is the page's first line
  *   ec11 the icons' tooltips are the designer's names, in English and in Polish
+ *   ec12 the colour swatches' tooltips are the designer's colour names, in English and in Polish
+ *   ec13 two category editors side by side: each one's preview follows its own language tab and its own typing, and the
+ *        other's preview stays as it was
  *   ec10 at 546 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
@@ -33,7 +36,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 11;
+const EXPECTED = 13;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -160,6 +163,33 @@ try {
     const b = document.querySelector('#modalCard #ceIcons .ic-opt[data-ic="' + k + '"]');
     return [k, b ? b.title + " / " + b.getAttribute("aria-label") : null]; })));
   const en11 = await iconNames(p);
+  const hueNames = pg => pg.evaluate(() => [...document.querySelectorAll("#modalCard #ceCols .col-opt")]
+    .sort((a, b) => +a.getAttribute("data-col") - +b.getAttribute("data-col"))
+    .map(b => b.title === b.getAttribute("aria-label") ? b.title : b.title + " / " + b.getAttribute("aria-label")).join(","));
+  const en12 = await hueNames(p);
+  await p.evaluate(() => closeAllDialogs()); await sleep(300);
+
+  /* Two category editors side by side, the second in hand: its Polish tab and its typing move its preview alone; then the
+     first, taken in hand by a press on its own Polish tab, does the same. */
+  const preview = () => p.evaluate(() => {
+    const lab = el => { const x = el && el.querySelector(".pill-lab"); return x ? x.textContent : null; };
+    return { hand: lab(document.querySelector("#modalCard #cePrev")), aside: lab(document.querySelector('.modal-card.ed-shell [data-ed-id="cePrev"]')) };
+  });
+  const typePl = w => p.evaluate(w => { const n = document.querySelector("#modalCard #ce_name_pl"); n.value = w; n.dispatchEvent(new Event("input", { bubbles: true })); }, w);
+  await p.evaluate(k => openCategoryEditor(k, true), ks[0]); await sleep(250);
+  await p.evaluate(k => openCategoryEditor(k, true), ks[1]); await sleep(300);
+  const t13 = {};
+  t13.before = await preview();
+  await p.click('#modalCard .lang-tabs button[data-l="pl"]'); await sleep(150);
+  await typePl("Second, typed"); await sleep(100);
+  t13.second = await preview();
+  const firstTab = await p.evaluate(() => { const b = document.querySelector('.modal-card.ed-shell .lang-tabs button[data-l="pl"]').getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  await p.mouse.click(firstTab.x, firstTab.y); await sleep(250);
+  await typePl("First, typed"); await sleep(100);
+  t13.first = await preview();
+  check(t13.second.hand === "Second, typed" && t13.second.aside === t13.before.aside && t13.first.hand === "First, typed" && t13.first.aside === "Second, typed",
+    "ec13 two category editors side by side: each preview follows its own tab and typing, and the other's stays", t13);
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
 
   /* ---- The reply editor (item 19), in English and in Polish. */
@@ -246,12 +276,16 @@ try {
   await ppl.evaluate(() => closeAllDialogs()); await sleep(200);
   await ppl.evaluate(() => openCategoryEditor(catOrder.filter(k => CATS[k])[0], true)); await sleep(250);
   const pl11 = await iconNames(ppl);
+  const pl12 = await hueNames(ppl);
   await ppl.close();
   check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
     "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
   const both = o => Object.values(o).map(v => (v || "").split(" / ")[0]).join(",") + (Object.values(o).every(v => v && v.split(" / ")[0] === v.split(" / ")[1]) ? "" : " (label differs)");
   check(both(en11) === "Note,Tuning fork,Seat,Key,Sticky note,Broken" && both(pl11) === "Nuta,Kamerton,Fotel,Klucz,Karteczka,Stłuczone",
     "ec11 the icons' tooltips are the designer's names, in English and in Polish", { en11, pl11 });
+  /* By slot, as the swatches are numbered: icons.js E_HUE_NAMES. */
+  check(en12 === "Blue,Orange,Green,Red,Violet,Pink,Magenta,Cyan" && pl12 === "Niebieski,Pomarańczowy,Zielony,Czerwony,Fioletowy,Różowy,Magenta,Cyjan",
+    "ec12 the colour swatches' tooltips are the designer's colour names, in English and in Polish", { en12, pl12 });
 
   /* ---- The screens' headings (item 25). */
   const q = await boot({ width: 1500, height: 950 });
