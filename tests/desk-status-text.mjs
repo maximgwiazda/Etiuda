@@ -57,12 +57,16 @@ async function boot({ theme = "light", lang = "en", still = false } = {}) {
     const desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme,
       eUiLang: lang, eRail: "1" };
     if (still) desk.eMotionOff = "1";
-    window.__desk = { tell: null };
+    window.__desk = { tell: null, fail: false };
     window.E_HOST = {
       deskRead: () => JSON.stringify(desk),
       deskSave: t => { Object.assign(desk, JSON.parse(t)); return true; },
       deskWrite: t => { Object.assign(desk, JSON.parse(t)); return Promise.resolve(true); },
-      deskPatch: (t, now) => { const p = JSON.parse(t); Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; }); return now ? true : Promise.resolve(true); },
+      deskPatch: (t, now) => {
+        if (window.__desk.fail) return now ? false : Promise.resolve(false);
+        const p = JSON.parse(t); Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; });
+        return now ? true : Promise.resolve(true);
+      },
       onDeskSynced: fn => { window.__desk.tell = fn; },
     };
   }, theme, lang, still);
@@ -215,7 +219,7 @@ async function main() {
     const page = await boot();
     try {
       // st9: the first telling is the bubble; the status text starts only when it is dismissed.
-      await page.evaluate(() => { window.noteSave(false, "eProbeKey"); });
+      await page.evaluate(() => { window.__desk.fail = true; window.lsSet("eProbeKey", "1"); });
       await sleep(300);
       const first = await page.evaluate(() => ({ bubble: !!document.getElementById("eSaveWarn"), problems: document.querySelectorAll("#stxProblems .stx-bad").length,
         lead: (document.querySelector("#eSaveWarn b") || {}).textContent }));
@@ -239,7 +243,7 @@ async function main() {
       const stays = await problemLine(page);
       check(!!stays, "st8 a problem stays until it is solved, past an event's six seconds", stays);
 
-      await page.evaluate(() => { window.noteSave(true, "eProbeKey"); });
+      await page.evaluate(() => { window.__desk.fail = false; window.lsSet("eProbeKey", "2"); });
       await sleep(300);
       const solved = await problemLine(page), said = await line(page);
       check(!solved && said.text === SAVED_AGAIN.en && said.on && said.toast === "",
@@ -252,7 +256,7 @@ async function main() {
       await arrive(page);
       await sleep(400);
       const s = await line(page);
-      await page.evaluate(() => { window.noteSave(false, "eProbeKey"); });
+      await page.evaluate(() => { window.__desk.fail = true; window.lsSet("eProbeKey", "1"); });
       await sleep(200);
       await page.evaluate(() => { document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
       await sleep(300);
@@ -260,7 +264,7 @@ async function main() {
       check(s.text === ARRIVED.pl && s.on && s.toast === "", "st10 in Polish, the arrival says the copywriter's Polish, in the status text", s);
       check(p && p.color === "rgb(245, 166, 35)" && p.weight === "600" && /^Zmiany wprowadzone od .+ nie są zapisane\.$/.test(p.text),
         "st10 in the dark theme a problem takes #f5a623, and says the Polish", p);
-      await page.evaluate(() => { window.noteSave(true, "eProbeKey"); });
+      await page.evaluate(() => { window.__desk.fail = false; window.lsSet("eProbeKey", "2"); });
       await sleep(300);
       check((await line(page)).text === SAVED_AGAIN.pl, "st10 the Polish of the settled problem is an event too", await line(page));
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
@@ -268,10 +272,12 @@ async function main() {
   {
     const page = await boot({ still: true });
     try {
+      await page.evaluate(() => { window.__desk.fail = true; window.lsSet("eProbeKey", "1"); });
+      await sleep(300);
+      await page.evaluate(() => { document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
+      await sleep(100);
       const d = await page.evaluate(() => {
         const e = document.getElementById("stxEvent");
-        window.noteSave(false, "eProbeKey");
-        document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click();
         const b = document.querySelector("#stxProblems .stx-bad");
         return { still: document.documentElement.classList.contains("e-still"), fade: getComputedStyle(e).transitionDuration, entry: getComputedStyle(b).animationName,
           role: e.getAttribute("role"), live: e.getAttribute("aria-live"), toast: [document.getElementById("toast").getAttribute("role"), document.getElementById("toast").getAttribute("aria-live")] };
