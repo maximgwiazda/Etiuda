@@ -162,11 +162,6 @@ try {
     const d = document.querySelector('#modalCard details[data-fold="cat"] .mf-lab'); r(d ? d.textContent.trim() : null); }, 250)); });
   const en19 = await foldName(p);
   await p.evaluate(() => closeAllDialogs()); await sleep(200);
-  const ppl = await boot({ width: 1280, height: 900 }, [["eUiLang", "pl"]]);
-  const pl19 = await foldName(ppl);
-  await ppl.close();
-  check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
-    "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
 
   /* ---- The showcase's X (item 8): three editors minimised, then shown side by side to pick from. */
   const three = ks.slice(0, 3);
@@ -237,6 +232,12 @@ try {
     "ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing", { typedNow, gone3, s8, s8back });
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
   await p.close();
+  /* In Polish only once the English page is closed: the language is stored, and a page still open follows it. */
+  const ppl = await boot({ width: 1280, height: 900 }, [["eUiLang", "pl"]]);
+  const pl19 = await foldName(ppl);
+  await ppl.close();
+  check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
+    "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
 
   /* ---- The screens' headings (item 25). */
   const q = await boot({ width: 1500, height: 950 });
