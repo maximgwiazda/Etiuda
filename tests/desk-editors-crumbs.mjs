@@ -17,6 +17,7 @@
  *   ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing
  *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
  *       or Maintenance (a page, a search): the title is the page's first line
+ *   ec11 the icons' tooltips are the designer's names, in English and in Polish
  *   ec10 at 546 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
@@ -32,7 +33,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 10;
+const EXPECTED = 11;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -155,6 +156,10 @@ try {
   const parts = s => s.split(" | ");
   check(parts(rest).every((v, i) => v !== parts(hover)[i]) && chosen.on && chosen.pressed === "true" && /1px/.test(chosen.ring) && chosen.preview,
     "ec4 a tile under the pointer changes its colour, ground and edge; a pressed tile is chosen, ringed and previewed", { rest, hover, chosen });
+  const iconNames = pg => pg.evaluate(() => Object.fromEntries(["notehead", "fork", "seat", "key", "note", "broken"].map(k => {
+    const b = document.querySelector('#modalCard #ceIcons .ic-opt[data-ic="' + k + '"]');
+    return [k, b ? b.title + " / " + b.getAttribute("aria-label") : null]; })));
+  const en11 = await iconNames(p);
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
 
   /* ---- The reply editor (item 19), in English and in Polish. */
@@ -238,9 +243,15 @@ try {
   /* In Polish only once the English page is closed: the language is stored, and a page still open follows it. */
   const ppl = await boot({ width: 1280, height: 900 }, [["eUiLang", "pl"]]);
   const pl19 = await foldName(ppl);
+  await ppl.evaluate(() => closeAllDialogs()); await sleep(200);
+  await ppl.evaluate(() => openCategoryEditor(catOrder.filter(k => CATS[k])[0], true)); await sleep(250);
+  const pl11 = await iconNames(ppl);
   await ppl.close();
   check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
     "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
+  const both = o => Object.values(o).map(v => (v || "").split(" / ")[0]).join(",") + (Object.values(o).every(v => v && v.split(" / ")[0] === v.split(" / ")[1]) ? "" : " (label differs)");
+  check(both(en11) === "Note,Tuning fork,Seat,Key,Sticky note,Broken" && both(pl11) === "Nuta,Kamerton,Fotel,Klucz,Karteczka,Stłuczone",
+    "ec11 the icons' tooltips are the designer's names, in English and in Polish", { en11, pl11 });
 
   /* ---- The screens' headings (item 25). */
   const q = await boot({ width: 1500, height: 950 });
