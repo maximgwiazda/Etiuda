@@ -1,0 +1,299 @@
+/* The desk's status text: words over the foot of the page, in place of the green message, for what nobody pressed for.
+ *
+ *   node tests/desk-status-text.mjs
+ *
+ * Headless Chrome on the built engine page and the shipped sample, under a stand-in desk host that answers as the shell would and
+ * tells the page what the sync put on the desk (the pattern of tests/desk-synced.mjs).
+ *   st1  a change that arrived from another computer is said in the status text, in the copywriter's words, and the green message
+ *        stays down: none is said in both
+ *   st2  the place and the type: from the window's left margin (20px), 7px from its bottom, 12.5px on 17px, over the side list
+ *   st3  behind the words only: a ::before 8px beyond them above and below and 16px at the sides, blur(2.5px), --bg at 26 per
+ *        cent, masked on all four sides by two gradients intersected, no border; the words carry the two-step shadow
+ *   st4  it takes no pointer; the round buttons stay at 22px from the bottom, and nothing of the text moves them
+ *   st5  the lists end 28px or more below their last row
+ *   st6  an event stays six seconds and goes out on the same tier; the pointer over it holds it, read from its place, and leaving
+ *        lets it go
+ *   st7  the same event again restarts the clock and does not blink; the newest replaces the last
+ *   st8  a problem: the warning glyph, weight 600, the light and the dark ink; it stays until solved, and an event during it
+ *        takes the line above, the problem not moving
+ *   st9  "Changes since {TIME} are not saved." starts only when its bubble is dismissed, stays until the write that settles it,
+ *        and "Your changes are saved again." is then an event, not a green message
+ *   st10 dark and Polish: the dark ink, the Polish words
+ *   st11 reduced motion: no fade in or out, and no entry animation for a problem; what a screen reader hears is a live region
+ *        saying the same words, and the problem line takes no live region
+ *   st12 what a press answers stays a green message, and the notice that a copy of the catalog was sent to the team with it
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const E = require("./engine.js");
+const { seatPage } = require("./seat-page.js");
+const puppeteer = require("puppeteer-core");
+
+let fails = 0, checks = 0;
+const check = (ok, what, detail) => {
+  checks++;
+  console.log((ok ? "  ok   " : "  FAIL ") + what + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail)));
+  if (!ok) fails++;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const EXPECTED = 30;
+
+const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
+fs.writeFileSync(path.join(lab, "etiuda.html"), fs.readFileSync(E.ENGINE_PATH, "utf8"));
+const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
+const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
+let browser = null;
+
+const ARRIVED = { en: "Changes made on another computer have arrived.", pl: "Dotarły zmiany z innego komputera." };
+const SAVED_AGAIN = { en: "Your changes are saved again.", pl: "Zmiany są już bezpiecznie zapisane." };
+
+async function boot({ theme = "light", lang = "en", still = false } = {}) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
+  await page.evaluateOnNewDocument((theme, lang, still) => {
+    const desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme,
+      eUiLang: lang, eRail: "1" };
+    if (still) desk.eMotionOff = "1";
+    window.__desk = { tell: null };
+    window.E_HOST = {
+      deskRead: () => JSON.stringify(desk),
+      deskSave: t => { Object.assign(desk, JSON.parse(t)); return true; },
+      deskWrite: t => { Object.assign(desk, JSON.parse(t)); return Promise.resolve(true); },
+      deskPatch: (t, now) => { const p = JSON.parse(t); Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; }); return now ? true : Promise.resolve(true); },
+      onDeskSynced: fn => { window.__desk.tell = fn; },
+    };
+  }, theme, lang, still);
+  await seatPage(page);
+  await E.seedCatalog(page, SEED_CATALOG);
+  await page.goto(url, { waitUntil: "load", timeout: 60000 });
+  await page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
+  if (await page.$("#ecYes")) {
+    await page.click("#ecYes");
+    await page.waitForNavigation({ waitUntil: "load", timeout: 15000 }).catch(() => null);
+  }
+  await page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes")
+    && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
+  await page.mouse.move(640, 300);
+  await sleep(300);
+  return page;
+}
+/* What another computer's edit to a reply puts on the desk, told as the shell tells it. */
+let titled = 0;
+async function arrive(page) {
+  await page.evaluate(n => {
+    const el = document.querySelectorAll("#list .card[data-id]")[0], key = window.eLayer() + "Pack";
+    let p = {};
+    try { p = JSON.parse(window.lsGet(key) || "{}") || {}; } catch (e) {}
+    p.overrides = Object.assign({}, p.overrides, { [el.dataset.id]: { t: "Edited elsewhere " + n } });
+    window.__desk.tell(JSON.stringify({ [key]: JSON.stringify(p) }));
+  }, ++titled);
+}
+const line = page => page.evaluate(() => {
+  const el = document.getElementById("stxEvent") || document.createElement("div"), t = document.getElementById("toast");
+  return { text: el.textContent, on: el.classList.contains("on"), opacity: +getComputedStyle(el).opacity,
+    toast: t.classList.contains("show") ? t.textContent : "" };
+});
+const problemLine = page => page.evaluate(() => {
+  const el = document.querySelector("#stxProblems .stx-bad");
+  if (!el) return null;
+  const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+  return { text: el.textContent, weight: cs.fontWeight, color: cs.color, glyph: !!el.querySelector("svg"), top: r.top, bottom: r.bottom, live: el.getAttribute("aria-live") };
+});
+const shut = page => page.evaluate(() => { document.getElementById("stxProblems").textContent = ""; });
+
+async function main() {
+  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
+  {
+    const page = await boot();
+    try {
+      const fab0 = await page.evaluate(() => { const r = document.getElementById("fabStack").getBoundingClientRect(); return [r.right, r.bottom, getComputedStyle(document.getElementById("fabStack")).bottom]; });
+      const t0 = Date.now();
+      await arrive(page);
+      await sleep(400);
+      const s1 = await line(page);
+      check(s1.text === ARRIVED.en && s1.on && s1.opacity === 1 && s1.toast === "",
+        "st1 a change that arrived from another computer is said in the status text, and the green message stays down", s1);
+
+      const g = await page.evaluate(() => {
+        const el = document.getElementById("stxEvent"), r = el.getBoundingClientRect(), cs = getComputedStyle(el), box = getComputedStyle(document.getElementById("stx"));
+        const rail = document.getElementById("intentRail"), rr = rail.getBoundingClientRect();
+        const probe = document.createElement("i"); probe.style.color = "var(--bg)"; document.body.appendChild(probe);
+        const bg = getComputedStyle(probe).color; probe.remove();
+        const b = getComputedStyle(el, "::before");
+        return { left: r.left, gap: innerHeight - r.bottom, size: cs.fontSize, lh: cs.lineHeight, pos: box.position,
+          railOver: rr.left < 20 && rr.right > 20 && document.body.classList.contains("rail-on"), z: +box.zIndex, railZ: +getComputedStyle(rail).zIndex,
+          events: [box.pointerEvents, cs.pointerEvents, b.pointerEvents], shadow: cs.textShadow, bg,
+          before: { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: parseFloat(b.width), h: parseFloat(b.height), filter: b.backdropFilter,
+            color: b.backgroundColor, composite: b.maskComposite, mask: b.maskImage, border: b.borderTopWidth + "/" + b.borderLeftWidth }, w: r.width, h: r.height,
+          under: (() => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !e.closest("#stx"); })() };
+      });
+      check(Math.abs(g.left - 20) < 0.5 && Math.abs(g.gap - 7) < 0.5 && g.size === "12.5px" && g.lh === "17px" && g.pos === "fixed",
+        "st2 the words stand 20px from the left, 7px from the bottom, 12.5px on 17px", { left: g.left, gap: g.gap, size: g.size, lh: g.lh, pos: g.pos });
+      check(g.railOver && g.z > g.railZ, "st2 the words run over the side list, in front of it", { railOver: g.railOver, z: g.z, railZ: g.railZ });
+      check(g.before.top === "-8px" && g.before.bottom === "-8px" && g.before.left === "-16px" && g.before.right === "-16px"
+        && Math.abs(g.before.w - (g.w + 32)) < 1 && Math.abs(g.before.h - (g.h + 16)) < 1 && g.before.border === "0px/0px",
+        "st3 the patch is 8px beyond the words above and below and 16px at the sides, with no border", g.before);
+      const alpha = /rgba?\([^)]*?,\s*[^)]*?,\s*[^)]*?,\s*([\d.]+)\)/.exec(g.before.color);
+      check(g.before.filter === "blur(2.5px)" && alpha && Math.abs(+alpha[1] - 0.26) < 0.005,
+        "st3 it blurs by 2.5px and lays --bg at 26 per cent", { filter: g.before.filter, color: g.before.color });
+      check(g.before.composite === "intersect" && (g.before.mask.match(/linear-gradient\(/g) || []).length === 2 && /transparent/.test(g.before.mask),
+        "st3 it fades on all four sides: two gradients, intersected", { composite: g.before.composite, mask: g.before.mask.slice(0, 120) });
+      check(g.shadow.split(/\)\s*,/).length === 2 && /0px 0px 2px/.test(g.shadow) && /0px 0px 4px/.test(g.shadow) && g.shadow.indexOf(g.bg) >= 0,
+        "st3 the words carry the shadow 0 0 2px and 0 0 4px in --bg", { shadow: g.shadow, bg: g.bg });
+      check(g.events.every(v => v === "none") && g.under, "st4 the text takes no pointer: what lies under its words answers", { events: g.events, under: g.under });
+      const fab1 = await page.evaluate(() => { const r = document.getElementById("fabStack").getBoundingClientRect(); return [r.right, r.bottom, getComputedStyle(document.getElementById("fabStack")).bottom]; });
+      check(fab1[2] === "22px" && fab1.join() === fab0.join() && Math.abs(860 - fab1[1] - 22) < 0.5,
+        "st4 the round buttons stay at 22px from the bottom, and the text moves nothing", { before: fab0, shown: fab1 });
+      const room = await page.evaluate(() => ({ rail: parseFloat(getComputedStyle(document.getElementById("intentRailList")).paddingBottom),
+        list: parseFloat(getComputedStyle(document.getElementById("list")).marginBottom) }));
+      check(room.rail >= 28 && room.list >= 28, "st5 the side list and the list of replies end 28px or more below their last row", room);
+
+      // st7: the same event again, three seconds in: no write to the line, so nothing blinks, and the clock is whole again.
+      await sleep(Math.max(0, 3000 - (Date.now() - t0)));
+      await page.evaluate(() => { window.__mut = 0; new MutationObserver(m => { window.__mut += m.length; }).observe(document.getElementById("stxEvent"),
+        { attributes: true, childList: true, characterData: true, subtree: true }); });
+      await arrive(page);
+      await sleep(150);
+      const s2 = await line(page), muts = await page.evaluate(() => window.__mut);
+      check(s2.on && s2.opacity === 1 && muts === 0, "st7 the same event again does not blink: the line is not written to", { s2, muts });
+      await sleep(Math.max(0, 7300 - (Date.now() - t0)));
+      const s3 = await line(page);
+      check(s3.on && s3.text === ARRIVED.en, "st7 and it restarts the clock: still shown past the first six seconds", s3);
+      await sleep(Math.max(0, 9700 - (Date.now() - t0)));
+      const s4 = await line(page);
+      check(!s4.on && s4.text === "" && s4.opacity === 0, "st6 and it goes out when the restarted clock runs down", s4);
+
+      // st12: a press's answer is a green message, and the team copy notice stays one.
+      await page.evaluate(() => { window.toast("Category added"); });
+      await sleep(250);
+      const pressed = await page.evaluate(() => { const t = document.getElementById("toast"); return { show: t.classList.contains("show"), text: t.textContent, status: document.getElementById("stxEvent").textContent }; });
+      await page.evaluate(() => { window.noteCatalogCopy({ lead: false }); });
+      await sleep(250);
+      const copy = await page.evaluate(() => { const t = document.getElementById("toast"); return { show: t.classList.contains("show"), text: t.textContent, status: document.getElementById("stxEvent").textContent }; });
+      check(pressed.show && pressed.status === "" && copy.show && /a copy of the catalog in use here was sent to the team/.test(copy.text) && copy.status === "",
+        "st12 what a press answers stays a green message, and so does the notice of a copy sent to the team", { pressed, copy });
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+  {
+    const page = await boot();
+    try {
+      const t0 = Date.now();
+      await page.evaluate(() => { window.statusEvent("One of the desk's own words."); });
+      await sleep(5400 - (Date.now() - t0));
+      const a = await line(page);
+      await sleep(6700 - (Date.now() - t0));
+      const b = await line(page);
+      check(a.on && a.opacity === 1 && !b.on && b.text === "" && b.opacity === 0,
+        "st6 an event stays six seconds and goes out on the surface tier", { at5_4: a, at6_7: b });
+      const tier = await page.evaluate(() => getComputedStyle(document.getElementById("stxEvent")).transitionDuration);
+      check(tier === "0.18s", "st6 in and out on the surface tier", tier);
+
+      await page.evaluate(() => { window.statusEvent("First words."); window.statusEvent("Second words."); });
+      await sleep(250);
+      const n = await page.evaluate(() => ({ count: document.querySelectorAll("#stxEvent").length, text: document.getElementById("stxEvent").textContent }));
+      check(n.count === 1 && n.text === "Second words.", "st7 the newest event replaces the last", n);
+      await sleep(6400);
+
+      // st6: the pointer, resting on the words at the end of the six seconds, holds them; leaving lets them go.
+      await page.evaluate(() => { window.statusEvent("Held by the pointer."); });
+      await sleep(300);
+      const at = await page.evaluate(() => { const r = document.getElementById("stxEvent").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      await page.mouse.move(at[0], at[1]);
+      await sleep(7000);
+      const held = await line(page);
+      await page.mouse.move(640, 300);
+      await sleep(500);
+      const left = await line(page);
+      check(held.on && held.text === "Held by the pointer." && !left.on && left.text === "",
+        "st6 the pointer resting on it holds it past its time, and leaving lets it go", { held, left });
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+  {
+    const page = await boot();
+    try {
+      // st9: the first telling is the bubble; the status text starts only when it is dismissed.
+      await page.evaluate(() => { window.noteSave(false, "eProbeKey"); });
+      await sleep(300);
+      const first = await page.evaluate(() => ({ bubble: !!document.getElementById("eSaveWarn"), problems: document.querySelectorAll("#stxProblems .stx-bad").length,
+        lead: (document.querySelector("#eSaveWarn b") || {}).textContent }));
+      check(first.bubble && first.problems === 0 && /^Changes since .+ are not saved\.$/.test(first.lead || ""),
+        "st9 the first telling is the bubble, and the status text says nothing of it yet", first);
+      await page.evaluate(() => { document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
+      await sleep(300);
+      const p = await problemLine(page), toast = (await line(page)).toast;
+      check(p && /^Changes since .+ are not saved\.$/.test(p.text) && p.glyph && toast === "" && !(await page.$("#eSaveWarn")),
+        "st9 once the bubble is dismissed the same words stand as a problem, and no green message says them", { p, toast });
+      check(p && p.weight === "600" && p.color === "rgb(163, 74, 8)" && p.live === null,
+        "st8 a problem: weight 600, the light ink #a34a08, and no live region of its own", p && { weight: p.weight, color: p.color, live: p.live });
+
+      // st8: an event during the problem takes the line above; the problem stays and does not move.
+      await page.evaluate(() => { window.statusEvent("Something the desk did."); });
+      await sleep(400);
+      const above = await page.evaluate(() => { const e = document.getElementById("stxEvent").getBoundingClientRect(); return { bottom: e.bottom }; });
+      const p2 = await problemLine(page);
+      check(p2 && above.bottom <= p2.top && p2.top === p.top && p2.bottom === p.bottom, "st8 an event during a problem takes the line above it, and the problem does not move", { above, p, p2 });
+      await sleep(6400);
+      const stays = await problemLine(page);
+      check(!!stays, "st8 a problem stays until it is solved, past an event's six seconds", stays);
+
+      await page.evaluate(() => { window.noteSave(true, "eProbeKey"); });
+      await sleep(300);
+      const solved = await problemLine(page), said = await line(page);
+      check(!solved && said.text === SAVED_AGAIN.en && said.on && said.toast === "",
+        "st9 solved, the problem goes and \"Your changes are saved again.\" is an event, not a green message", { solved, said });
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+  {
+    const page = await boot({ theme: "dark", lang: "pl" });
+    try {
+      await arrive(page);
+      await sleep(400);
+      const s = await line(page);
+      await page.evaluate(() => { window.noteSave(false, "eProbeKey"); });
+      await sleep(200);
+      await page.evaluate(() => { document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
+      await sleep(300);
+      const p = await problemLine(page);
+      check(s.text === ARRIVED.pl && s.on && s.toast === "", "st10 in Polish, the arrival says the copywriter's Polish, in the status text", s);
+      check(p && p.color === "rgb(245, 166, 35)" && p.weight === "600" && /^Zmiany wprowadzone od .+ nie są zapisane\.$/.test(p.text),
+        "st10 in the dark theme a problem takes #f5a623, and says the Polish", p);
+      await page.evaluate(() => { window.noteSave(true, "eProbeKey"); });
+      await sleep(300);
+      check((await line(page)).text === SAVED_AGAIN.pl, "st10 the Polish of the settled problem is an event too", await line(page));
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+  {
+    const page = await boot({ still: true });
+    try {
+      const d = await page.evaluate(() => {
+        const e = document.getElementById("stxEvent");
+        window.noteSave(false, "eProbeKey");
+        document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click();
+        const b = document.querySelector("#stxProblems .stx-bad");
+        return { still: document.documentElement.classList.contains("e-still"), fade: getComputedStyle(e).transitionDuration, entry: getComputedStyle(b).animationName,
+          role: e.getAttribute("role"), live: e.getAttribute("aria-live"), toast: [document.getElementById("toast").getAttribute("role"), document.getElementById("toast").getAttribute("aria-live")] };
+      });
+      check(d.still && d.fade === "0s" && d.entry === "none", "st11 under reduced motion the text comes and goes with no fade, and a problem has no entry animation", d);
+      const t0 = Date.now();
+      await page.evaluate(() => { window.statusEvent("Quiet words."); });
+      await sleep(6150 - (Date.now() - t0));
+      const gone = await line(page);
+      check(!gone.on && gone.text === "", "st11 under reduced motion the words are gone the moment the six seconds are", gone);
+      check(d.role === "status" && d.live === "polite" && d.toast.join() === "status,polite",
+        "st11 a screen reader hears an event from a polite live region, as it heard the green message", d);
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+}
+
+try { await main(); }
+catch (e) { check(false, "run crashed: " + (e && e.stack ? e.stack : e)); }
+finally {
+  if (browser) await browser.close();
+  try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
+}
+console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
+console.log("RESULT checks=" + checks + " failed=" + fails);
+process.exit(fails || checks !== EXPECTED ? 1 : 0);
