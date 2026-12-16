@@ -3033,23 +3033,34 @@ function sealFor(catalogId, pin, root) {
     return key.length === 32 ? { team: team, epoch: epoch, key: key, plain: cover.exportsSealed === false } : null;
   } catch { return null; }
 }
+/* Whether `id` is the id of one of this desk's own files: its identity's id, a hyphen and eight hex. */
+function ownFileId(id) {
+  const me = branchIdentity(false);
+  return !!me && new RegExp("^" + me.id + "-[0-9a-f]{8}$").test(String(id || ""));
+}
 /* Whether the folder a desk file goes to is there to hold it: answering, and a directory. */
 function branchRootReady(root) {
   try { return folderAnswers(root) && fs.statSync(root).isDirectory(); } catch { return false; }
 }
 /* How the desk's file of `doc` is sealed at `root`: {seal} with the team's cover, or {seal: null} where it goes plain or to the
    lead's box, and null where it cannot be sealed and is held. A file grown from a catalog this desk opened from an envelope,
-   or from a copy whose chain held one (sealed as the root's first hop was), is that catalog. The write and branchReach both ask it. */
+   or from a copy whose chain held one (sealed as the root's first hop was), is that catalog. The write and branchReach both ask it.
+   A copy of this desk's own sealed file is on no team's list, so where its grew cannot be sealed the chain is asked instead. */
 function branchSealStep(doc, toLead, root) {
-  let sealId = "", sealPin = "";
+  let sealId = "", sealPin = "", own = false;
   if (doc.grew && typeof doc.grew === "object" && teamOpened.has(String(doc.grew.id))) { sealId = String(doc.grew.id); sealPin = String(doc.grew.sha || ""); }
+  if (sealId && !toLead && ownFileId(sealId)) {
+    const direct = PIN_RE.test(sealPin) ? sealFor(sealId, sealPin, root) : null;
+    if (direct) return { seal: direct };
+    sealId = ""; sealPin = ""; own = true;
+  }
   if (!sealId && !toLead) {
     const ids = lineageOf(doc), top = ids.length > 2 ? ids[ids.length - 1] : "";
     let chained = false;
     chained = !!top && ids.slice(1).some(c => teamOpened.has(c)); /* plant:e6d-chain-seal */
     if (chained) { sealId = top; sealPin = firstHopSha(ids[ids.length - 2], top); }
   }
-  if (!sealId || toLead) return { seal: null };
+  if (!sealId || toLead) return own ? null : { seal: null };
   const seal = PIN_RE.test(sealPin) ? sealFor(sealId, sealPin, root) : null;
   return seal ? { seal: seal } : null;
 }
@@ -9216,24 +9227,45 @@ ipcMain.handle("etiuda:choose-catalog-save", async (e, title, name, label) => {
   savePending = { id: e.sender.id, file: file };
   return { name: path.basename(file) };
 });
-/* An export made from a catalog this desk opened from an envelope (`from`, the stored catalog's id and pin) stays sealed,
-   for the team that sealed that edition, under the newest key the desk keeps for it; null where it cannot be sealed.
-   Where it could be and that team's file says exportsSealed false, the lead has let exports out in the clear.
-   An export made from what grew from such a catalog, by the grew chain this desk recorded, is sealed as branchSealStep
-   seals that file. A desk's own file opened from an envelope is on no team's list, so only its chain can seal it. */
+/* An export made from a catalog this desk opened from an envelope stays sealed, for the team that sealed that edition, under
+   the newest key the desk keeps for it; null where it cannot be sealed. Where that team's file says exportsSealed false, the
+   lead has let exports out in the clear. What grew from such a catalog is sealed as branchSealStep seals that file: by the
+   text's own id, edition and grew chain first, then by `from` (the stored catalog's id and pin) and the chain this desk
+   recorded for it. A team-opened id anywhere in either chain, roots stated included, seals or refuses, never plain. */
 function exportText(text, from) {
   const id = from && typeof from === "object" ? String(from.id || "") : "";
-  if (!id) return text;
-  const root = catalogFolder(), pin = String(from.sha || ""), opened = teamOpened.has(id);
-  let seal = opened && PIN_RE.test(pin) ? sealFor(id, pin, root) : null;
-  if (!seal) {
-    const parent = lineageOfId(id)[1] || "";
-    const step = parent ? branchSealStep({ id: id, grew: { id: parent, sha: firstHopSha(id, parent) } }, null, root) : { seal: null };
-    if (!step) return null;
-    if (!step.seal) return opened ? null : text;
-    seal = step.seal;
-  }
-  return seal.plain ? text : JSON.stringify(sealCatalog(seal.key, seal.team, seal.epoch, text), null, 1) + "\n";
+  const pin = from && typeof from === "object" ? String(from.sha || "") : "";
+  const parsed = catalogDocIn(text), doc = parsed && parsed.kind === "etiuda-catalog" ? parsed : null;
+  const docId = doc && typeof doc.id === "string" ? doc.id : "";
+  const grown = doc && doc.grew && typeof doc.grew === "object" && doc.grew.id ? doc.grew : null;
+  const root = catalogFolder(), was = lineageAsked;
+  lineageAsked = {}; /* the export's text is a question: lineageOf keeps no record of it */
+  try {
+    let seal = null, chain = [];
+    if (doc) {
+      chain = privateChain(lineageOf(docId ? doc : Object.assign({}, doc, { id: id })));
+      let docPin = "";
+      try { docPin = signedSha(doc); } catch { docPin = ""; }
+      if (docId && teamOpened.has(docId) && PIN_RE.test(docPin)) seal = sealFor(docId, docPin, root);
+      if (!seal && grown) {
+        const step = branchSealStep({ id: docId || id, grew: { id: String(grown.id), sha: String(grown.sha || "") } }, null, root);
+        if (!step) return null;
+        seal = step.seal;
+      }
+    }
+    if (!seal && id) {
+      if (teamOpened.has(id) && PIN_RE.test(pin)) seal = sealFor(id, pin, root);
+      const parent = lineageOfId(id)[1] || "";
+      if (!seal && parent) {
+        const step = branchSealStep({ id: id, grew: { id: parent, sha: firstHopSha(id, parent) } }, null, root);
+        if (!step) return null;
+        seal = step.seal;
+      }
+      chain = chain.concat(privateChain(lineageOfId(id)));
+    }
+    if (!seal) return chain.some(c => teamOpened.has(c)) ? null : text;
+    return seal.plain ? text : JSON.stringify(sealCatalog(seal.key, seal.team, seal.epoch, text), null, 1) + "\n";
+  } finally { lineageAsked = was; }
 }
 /* The bytes go to a temp file beside the choice and are renamed over it, so a failed write never
    leaves half a catalog under that name, and the answer says whether they landed. */
