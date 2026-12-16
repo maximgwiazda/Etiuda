@@ -9,7 +9,7 @@ import { drawPills } from "./tabs.js";
 import { offerUndo, t, tc, toast } from "./ui-lang.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeIntent } from "./favourites.js";
-import { catIconKey, catSlot, categoryIsOverridden, resetCategory } from "./cat-identity.js";
+import { catIconAuto, catIconKey, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
 import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
@@ -36,6 +36,10 @@ const CAT_ICON_NAME={
   brush:()=>t("Brush"), cup:()=>t("Cup")
 };
 const catIconName=k=>(CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k);
+/* The designer's colour names, keyed by the English names icons.js keeps in slot order. */
+const HUE_SAID={Blue:()=>t("Blue"), Orange:()=>t("Orange"), Green:()=>t("Green"), Red:()=>t("Red"), Violet:()=>t("Violet"),
+  Pink:()=>t("Pink"), Magenta:()=>t("Magenta"), Cyan:()=>t("Cyan")};
+const hueName=i=>{ const n=E_HUE_NAMES[i]; return n && HUE_SAID[n] ? HUE_SAID[n]() : (n || "Colour "+(i+1)); };
 /* ---- Category editor: name, icon and colour on one screen, via the pencil on a
    category row. Everything it writes lives in `pack` - so a catalog update can never
    overwrite a choice made here, and "Reset look" deletes the overrides to hand the
@@ -57,22 +61,28 @@ function openCategoryEditor(k,fromPill){
   const orig=(pack.catLabels && pack.catLabels[k]) || BASE_CATS[k] || (pack.customCats&&pack.customCats[k]) || k;
   const origFor=l=>l===primary ? orig
     : ((pack[catPackKey(l,primary)] && pack[catPackKey(l,primary)][k]) || catCatalogLabel(l,k));
-  let iconKey=catIconKey(k), slot=catSlot(k), always=isAlwaysCat(k);
+  /* AUTOMATIC IS NO PICK OF THIS DESK'S OWN: "" for the icon and null for the colour, so the category shows what the
+     catalog declares or the guess, and Save takes the pick away rather than pinning what it resolves to. */
+  const ownIc=(pack.catIcons||{})[k], ownCol=(pack.catColors||{})[k];
+  let iconKey=(ownIc && ownIc===catIconKey(k)) ? ownIc : "", slot=hueIsOffered(ownCol) ? ownCol|0 : null, always=isAlwaysCat(k);
+  const shownIcon=()=>iconKey || catIconAuto(k), shownSlot=()=>(slot==null ? catSlotAuto(k) : slot);
   /* A key retired from the roster (pencil today) still shows HERE while this category wears
      it - the grid must reflect the state on screen, or the current icon would be invisibly
      stuck with no way to see what is selected. Choosing anything else retires it for real. */
   const iconGridKeys=()=>(iconKey && CAT_ICON_KEYS.indexOf(iconKey)<0)
     ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
-  const iconGrid=()=>iconGridKeys().map(key=>
+  const iconGrid=()=>'<button type="button" class="ic-opt ic-auto'+(iconKey?"":" on")+'" data-ic="" aria-pressed="'+(iconKey?"false":"true")+'">'
+    +esc(t("Automatic"))+'</button>'+iconGridKeys().map(key=>
     '<button type="button" class="ic-opt'+(key===iconKey?" on":"")+'" data-ic="'+esc(key)+'" '+
     'title="'+esc(catIconName(key))+'" aria-label="'+esc(catIconName(key))+'" aria-pressed="'+(key===iconKey?"true":"false")+'">'+
     '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(key)+'</svg></button>').join("");
   /* Offered in CYCLE order, not 0..7: the swatches then read as the sequence the app itself
      deals from, and the two newcomers sit where they belong rather than tacked on the end. */
-  const colGrid=()=>E_HUE_CYCLE.map(i=>
+  const colGrid=()=>'<button type="button" class="col-opt col-auto'+(slot==null?" on":"")+'" data-col="" aria-pressed="'+(slot==null?"true":"false")+'">'
+    +esc(t("Automatic"))+'</button>'+E_HUE_CYCLE.map(i=>
     '<button type="button" class="col-opt'+(i===slot?" on":"")+'" data-col="'+i+'" '+
-    'style="--sw:var(--e-c'+i+')" title="'+esc(E_HUE_NAMES[i]||("Colour "+(i+1)))+'" '+
-    'aria-label="'+esc(E_HUE_NAMES[i]||("Colour "+(i+1)))+'" '+
+    'style="--sw:var(--e-c'+i+')" title="'+esc(hueName(i))+'" '+
+    'aria-label="'+esc(hueName(i))+'" '+
     'aria-pressed="'+(i===slot?"true":"false")+'"><i></i></button>').join("");
   openDialog({
     back: fromPill?null:()=>hooks.closeToLibrary(),
@@ -135,18 +145,21 @@ function openCategoryEditor(k,fromPill){
   const nameEls={};
   CONTENT_LANGS.forEach(l=>{ nameEls[l]=$("#"+langFieldId("ce","name",l)); });
   const nameVal=l=>(nameEls[l] && typeof nameEls[l].value==="string") ? nameEls[l].value.trim() : "";
-  const ceStrip=$(".lang-tabs"); if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
+  /* This editor's own strip and preview, held from its build: a lookup across the page finds the first editor standing,
+     which may be another category editor beside this one or minimised. */
+  const ceStrip=modalCard.querySelector(".lang-tabs"), prevEl=$("#cePrev");
+  if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
   function drawPrev(){
     /* Previews the language of the OPEN TAB, not the interface. With a strip on screen the tab
        is the clearer statement of which name is being written, and an empty box falls back to
        the primary name exactly as the runtime does. */
-    const onTab=$(".lang-tabs button.on");
+    const onTab=ceStrip && ceStrip.querySelector("button.on");
     const cur=(onTab && onTab.getAttribute("data-l")) || primary;
     const nm=nameVal(cur) || nameVal(primary) || orig;
-    const ic='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(iconKey)+'</svg>';
-    $("#cePrev").innerHTML=
-      '<span class="pill" data-ec="'+slot+'">'+ic+'<span class="pill-lab">'+esc(nm)+'</span></span>'+
-      '<span class="ccat" data-ec="'+slot+'">'+ic+esc(nm)+'</span>';
+    const ic='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(shownIcon())+'</svg>';
+    prevEl.innerHTML=
+      '<span class="pill" data-ec="'+shownSlot()+'">'+ic+'<span class="pill-lab">'+esc(nm)+'</span></span>'+
+      '<span class="ccat" data-ec="'+shownSlot()+'">'+ic+esc(nm)+'</span>';
   }
   function markOn(sel,attr,val){
     modalCard.querySelectorAll(sel).forEach(b=>{
@@ -162,7 +175,8 @@ function openCategoryEditor(k,fromPill){
   };
   $("#ceCols").onclick=e=>{
     const b=e.target.closest("[data-col]"); if(!b) return;
-    slot=+b.getAttribute("data-col"); markOn("[data-col]","data-col",slot); drawPrev();
+    const v=b.getAttribute("data-col");
+    slot=v==="" ? null : +v; markOn("[data-col]","data-col",slot==null ? "" : slot); drawPrev();
   };
   /* Staged like the icon and the colour and written by Save; the Library's asterisk applies on
      the spot because it has no Save. */
@@ -206,8 +220,10 @@ function openCategoryEditor(k,fromPill){
       if(!v || v===base){ if(pack[bag]) delete pack[bag][k]; }
       else { if(!pack[bag] || typeof pack[bag]!=="object") pack[bag]={}; pack[bag][k]=v; }
     });
-    pack.catIcons[k]=iconKey;
-    pack.catColors[k]=slot;
+    if(!pack.catIcons || typeof pack.catIcons!=="object") pack.catIcons={};
+    if(!pack.catColors || typeof pack.catColors!=="object") pack.catColors={};
+    if(iconKey) pack.catIcons[k]=iconKey; else delete pack.catIcons[k];
+    if(slot!=null) pack.catColors[k]=slot; else delete pack.catColors[k];
     const roleMoved=always!==isAlwaysCat(k);
     if(roleMoved) setCatAlways(k,always);
     savePack(); applyCatsToGlobal();

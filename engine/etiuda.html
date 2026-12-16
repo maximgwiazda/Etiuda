@@ -3011,6 +3011,8 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
    outside the corner, sized against the showcase's scale so it is 40px on screen at any scale; the head's controls' hover. */
 .ed-show-x{display:none}
 .modal.ed-show .modal-card.ed-min{overflow:visible}
+/* The head's small controls do nothing in the showcase, so they stand hidden there; the disc stands where the X was. */
+.modal.ed-show .modal-card h2 .modal-x{visibility:hidden}
 .modal.ed-show .modal-card>.ed-show-x{--s:var(--ed-show-s,1);display:flex;align-items:center;justify-content:center;
   position:absolute;z-index:3;translate:-50% -50%;width:calc(40px / var(--s));height:calc(40px / var(--s));
   margin:0;padding:0;border:calc(1px / var(--s)) solid var(--line-strong);border-radius:50%;background:var(--panel-raised);
@@ -3543,22 +3545,27 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 /* ---- Category editor: the icon grid and the colour swatches. The grid shows whole and never scrolls on its own: the
    editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
 /* THE ICONS ARE STUDIO'S TILES (the designer's values): each glyph in a bordered tile 34px high, 6px apart, on a fixed grid
-   of 13 columns, so the 46 icons fill four rows at any width the editor takes; the chosen one ringed, the hover the desk's. */
-.ic-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
+   of 13 columns, Automatic first and three columns wide, so it and the 46 icons fill four rows at any width the editor
+   takes; the chosen one ringed, the hover the desk's. The colours stand on the same grid, so the two Automatics align. */
+.ic-pick,.col-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
+.ic-opt.ic-auto,.col-opt.col-auto{grid-column:span 3;padding:0 6px;font:13px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ic-opt{min-width:0;height:34px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:default}
 .ic-opt:hover,.ic-opt:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
 .ic-opt.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .ic-opt svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;
   stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.col-pick{display:flex;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);
-  border-radius:10px;background:var(--bg)}
-.col-opt{width:30px;height:30px;padding:0;margin:0;border:2px solid transparent;
+.col-opt{width:30px;height:30px;padding:0;margin:0;border:2px solid transparent;justify-self:center;align-self:center;
   border-radius:999px;background:transparent;cursor:default;
   display:inline-flex;align-items:center;justify-content:center}
+/* Automatic among the colours wears the icon tiles' dress. */
+.col-opt.col-auto{width:auto;height:34px;justify-self:stretch;border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:var(--ink)}
+.col-opt.col-auto:hover,.col-opt.col-auto:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
+.col-opt.col-auto.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .col-opt i{display:block;width:17px;height:17px;border-radius:999px;background:var(--sw)}
 .col-opt:hover,.col-opt:focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
-.col-opt.on{border-color:var(--sw)}
+/* The chosen colour is ringed in the accent, as Studio rings it. */
+.col-opt.on{border-color:var(--accent)}
 /* The supporting-category tick box, under the colours in the body's flow, as Studio places it. */
 .ce-sup{display:flex;align-items:center;gap:8px;width:fit-content;margin:2px 0 10px;font:13.5px var(--sans);color:var(--ink);cursor:default}
 .ce-sup input{margin:0;flex:0 0 auto}
@@ -8555,6 +8562,16 @@ What is typed here stays in this browser.`;
     "Matching your scenario": "Pasujące do sytuacji",
     "Settings reset": "Przywrócono ustawienia domyślne",
     "Restores every setting on this screen to its default.": "Przywraca domyślne wartości wszystkich ustawień na tym ekranie.",
+    "Automatic": "Automatycznie",
+    /* The colour names, the designer's. */
+    "Blue": "Niebieski",
+    "Orange": "Pomarańczowy",
+    "Green": "Zielony",
+    "Red": "Czerwony",
+    "Violet": "Fioletowy",
+    "Pink": "Różowy",
+    "Magenta": "Magenta",
+    "Cyan": "Cyjan",
     /* The category icons' names, the designer's. */
     "icon␟Note": "Nuta",
     "Two notes": "Dwie nuty",
@@ -13275,10 +13292,12 @@ What is typed here stays in this browser.`;
   // src/modules/cat-identity.js
   var cat_identity_exports = {};
   __export(cat_identity_exports, {
+    catIconAuto: () => catIconAuto,
     catIconKey: () => catIconKey,
     catIconSvg: () => catIconSvg,
     catMarkHtml: () => catMarkHtml,
     catSlot: () => catSlot,
+    catSlotAuto: () => catSlotAuto,
     categoryIsOverridden: () => categoryIsOverridden,
     hueIsOffered: () => hueIsOffered,
     resetCategory: () => resetCategory
@@ -13388,6 +13407,10 @@ What is typed here stays in this browser.`;
     if (!id) return -1;
     const ov = pack && pack.catColors ? pack.catColors[id] : null;
     if (hueIsOffered(ov)) return ov | 0;
+    return catSlotAuto(id);
+  }
+  function catSlotAuto(id) {
+    if (!id) return -1;
     const dec = CAT_COLORS_CATALOG[id];
     if (hueIsOffered(dec)) return dec | 0;
     if (pack && pack.customCats && pack.customCats[id] != null) return E_HUE_CYCLE[catHash(id) % E_HUE_CYCLE.length];
@@ -13427,6 +13450,10 @@ What is typed here stays in this browser.`;
     if (!id) return null;
     const ov = pack && pack.catIcons ? pack.catIcons[id] : null;
     if (ov && CAT_ICONS[ov]) return ov;
+    return catIconAuto(id);
+  }
+  function catIconAuto(id) {
+    if (!id) return null;
     const dec = CAT_ICONS_CATALOG[id];
     if (dec && CAT_ICONS[dec]) return dec;
     const label2 = String(pack && pack.catLabels && pack.catLabels[id] || BASE_CATS[id] || pack && pack.customCats && pack.customCats[id] || id);
@@ -37547,6 +37574,20 @@ What is typed here stays in this browser.`;
     cup: () => t("Cup")
   };
   var catIconName = (k) => CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k;
+  var HUE_SAID = {
+    Blue: () => t("Blue"),
+    Orange: () => t("Orange"),
+    Green: () => t("Green"),
+    Red: () => t("Red"),
+    Violet: () => t("Violet"),
+    Pink: () => t("Pink"),
+    Magenta: () => t("Magenta"),
+    Cyan: () => t("Cyan")
+  };
+  var hueName = (i) => {
+    const n = E_HUE_NAMES[i];
+    return n && HUE_SAID[n] ? HUE_SAID[n]() : n || "Colour " + (i + 1);
+  };
   function openCategoryEditor(k, fromPill) {
     if (!k || k === "__orphan") return;
     if (edAlreadyOpen("category", k)) return;
@@ -37560,10 +37601,12 @@ What is typed here stays in this browser.`;
     const primary = CONTENT_LANGS[0] || "en";
     const orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
     const origFor = (l) => l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
-    let iconKey = catIconKey(k), slot = catSlot(k), always = isAlwaysCat(k);
+    const ownIc = (pack.catIcons || {})[k], ownCol = (pack.catColors || {})[k];
+    let iconKey = ownIc && ownIc === catIconKey(k) ? ownIc : "", slot = hueIsOffered(ownCol) ? ownCol | 0 : null, always = isAlwaysCat(k);
+    const shownIcon = () => iconKey || catIconAuto(k), shownSlot = () => slot == null ? catSlotAuto(k) : slot;
     const iconGridKeys = () => iconKey && CAT_ICON_KEYS.indexOf(iconKey) < 0 ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
-    const iconGrid = () => iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
-    const colGrid = () => E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-label="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
+    const iconGrid = () => '<button type="button" class="ic-opt ic-auto' + (iconKey ? "" : " on") + '" data-ic="" aria-pressed="' + (iconKey ? "false" : "true") + '">' + esc(t("Automatic")) + "</button>" + iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
+    const colGrid = () => '<button type="button" class="col-opt col-auto' + (slot == null ? " on" : "") + '" data-col="" aria-pressed="' + (slot == null ? "true" : "false") + '">' + esc(t("Automatic")) + "</button>" + E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(hueName(i)) + '" aria-label="' + esc(hueName(i)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
     openDialog({
       back: fromPill ? null : () => hooks.closeToLibrary(),
       title: "Edit category",
@@ -37606,14 +37649,14 @@ What is typed here stays in this browser.`;
       nameEls[l] = $("#" + langFieldId("ce", "name", l));
     });
     const nameVal = (l) => nameEls[l] && typeof nameEls[l].value === "string" ? nameEls[l].value.trim() : "";
-    const ceStrip = $(".lang-tabs");
+    const ceStrip = modalCard.querySelector(".lang-tabs"), prevEl = $("#cePrev");
     if (ceStrip) ceStrip.addEventListener("click", () => setTimeout(drawPrev, 0));
     function drawPrev() {
-      const onTab = $(".lang-tabs button.on");
+      const onTab = ceStrip && ceStrip.querySelector("button.on");
       const cur = onTab && onTab.getAttribute("data-l") || primary;
       const nm = nameVal(cur) || nameVal(primary) || orig;
-      const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(iconKey) + "</svg>";
-      $("#cePrev").innerHTML = '<span class="pill" data-ec="' + slot + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + slot + '">' + ic + esc(nm) + "</span>";
+      const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(shownIcon()) + "</svg>";
+      prevEl.innerHTML = '<span class="pill" data-ec="' + shownSlot() + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + shownSlot() + '">' + ic + esc(nm) + "</span>";
     }
     function markOn(sel, attr, val) {
       modalCard.querySelectorAll(sel).forEach((b) => {
@@ -37635,8 +37678,9 @@ What is typed here stays in this browser.`;
     $("#ceCols").onclick = (e) => {
       const b = e.target.closest("[data-col]");
       if (!b) return;
-      slot = +b.getAttribute("data-col");
-      markOn("[data-col]", "data-col", slot);
+      const v = b.getAttribute("data-col");
+      slot = v === "" ? null : +v;
+      markOn("[data-col]", "data-col", slot == null ? "" : slot);
       drawPrev();
     };
     const supBox = $("#ceAlways");
@@ -37682,8 +37726,12 @@ What is typed here stays in this browser.`;
           pack[bag][k] = v;
         }
       });
-      pack.catIcons[k] = iconKey;
-      pack.catColors[k] = slot;
+      if (!pack.catIcons || typeof pack.catIcons !== "object") pack.catIcons = {};
+      if (!pack.catColors || typeof pack.catColors !== "object") pack.catColors = {};
+      if (iconKey) pack.catIcons[k] = iconKey;
+      else delete pack.catIcons[k];
+      if (slot != null) pack.catColors[k] = slot;
+      else delete pack.catColors[k];
       const roleMoved = always !== isAlwaysCat(k);
       if (roleMoved) setCatAlways(k, always);
       savePack();

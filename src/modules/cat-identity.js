@@ -29,6 +29,11 @@ function catSlot(id){
   if(!id) return -1;
   const ov=pack&&pack.catColors?pack.catColors[id]:null;
   if(hueIsOffered(ov)) return ov|0;
+  return catSlotAuto(id);
+}
+/* The slot with no pick of this desk's own: what the category editor's Automatic shows. */
+function catSlotAuto(id){
+  if(!id) return -1;
   const dec=CAT_COLORS_CATALOG[id];
   if(hueIsOffered(dec)) return dec|0;
   if(pack&&pack.customCats&&pack.customCats[id]!=null) return E_HUE_CYCLE[catHash(id)%E_HUE_CYCLE.length];
@@ -42,9 +47,8 @@ function catSlot(id){
    arrives as its author intended, an unknown category still means something, and every
    category has a mark from the moment it exists. */
 /* A category is OVERRIDDEN when any of the four things its editor writes differs from what
-   the catalog declares. Presence is not enough: the icon and the colour are written on every
-   save whether or not they changed, so a category saved once but never altered would
-   otherwise offer to reset itself to what it already is. */
+   the catalog declares. Presence is not enough: a pick equal to the catalog's own, or one an
+   earlier desk pinned at every save, would otherwise offer to reset itself to what it already is. */
 function categoryIsOverridden(k){
   if(!k || !pack) return false;
   const primary=CONTENT_LANGS[0]||"en";
@@ -83,6 +87,11 @@ function catIconKey(id){
   if(!id) return null;
   const ov=pack&&pack.catIcons?pack.catIcons[id]:null;
   if(ov && CAT_ICONS[ov]) return ov;
+  return catIconAuto(id);
+}
+/* The icon with no pick of this desk's own: what the category editor's Automatic shows. */
+function catIconAuto(id){
+  if(!id) return null;
   const dec=CAT_ICONS_CATALOG[id];
   if(dec && CAT_ICONS[dec]) return dec;
   /* The CANONICAL name, never CATS[id]: that one is localised, and hints written in English
@@ -113,6 +122,8 @@ function catMarkHtml(id){
 export {
   hueIsOffered,
   catSlot,
+  catSlotAuto,
+  catIconAuto,
   categoryIsOverridden,
   resetCategory,
   catIconKey,

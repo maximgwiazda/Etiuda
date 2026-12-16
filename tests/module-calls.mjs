@@ -6408,7 +6408,12 @@ const CARD_B = {
           dataset: { l: attrs["data-l"], ic: attrs["data-ic"], col: attrs["data-col"], v: attrs["data-v"] } });
         nodes.push(n);
         if (n.id) byId["#" + n.id] = n;
-        if (n.classList.contains("lang-tabs")) byId[".lang-tabs"] = n;
+        if (n.classList.contains("lang-tabs")) {
+          byId[".lang-tabs"] = n;
+          /* The category editor reads the chosen tab from its own strip (editors.js), not from the page. */
+          n.querySelector = sel => sel === "button.on"
+            ? nodes.find(x => x.tag === "BUTTON" && x.attrs["data-l"] != null && x.classList.contains("on")) || null : null;
+        }
       }
     }
   });

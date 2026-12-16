@@ -35,6 +35,16 @@ UI_STRINGS.pl={
   "Matching your scenario":"Pasujące do sytuacji",
   "Settings reset":"Przywrócono ustawienia domyślne",
   "Restores every setting on this screen to its default.":"Przywraca domyślne wartości wszystkich ustawień na tym ekranie.",
+  "Automatic":"Automatycznie",
+  /* The colour names, the designer's. */
+  "Blue":"Niebieski",
+  "Orange":"Pomarańczowy",
+  "Green":"Zielony",
+  "Red":"Czerwony",
+  "Violet":"Fioletowy",
+  "Pink":"Różowy",
+  "Magenta":"Magenta",
+  "Cyan":"Cyjan",
   /* The category icons' names, the designer's. */
   "icon␟Note":"Nuta",
   "Two notes":"Dwie nuty",
