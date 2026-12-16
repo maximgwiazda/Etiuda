@@ -103,15 +103,16 @@ try {
     const c = document.querySelector("#modalCard #ceAlways"), l = c && c.closest("label");
     return c ? { type: c.type, checked: c.checked, words: l ? l.textContent.trim() : "", tip: l ? l.title : "" } : null;
   });
-  await p.evaluate(() => { const l = document.querySelector("#modalCard #ceAlways").closest("label"); l.querySelector("span").click(); });
+  await p.evaluate(() => { const c = document.querySelector("#modalCard #ceAlways"), l = c && c.closest("label"), w = l && l.querySelector("span");
+    if (w) w.click(); });
   const after = await p.evaluate(() => {
-    const c = document.querySelector("#modalCard #ceAlways");
-    return { checked: c.checked, tip: c.closest("label").title };
+    const c = document.querySelector("#modalCard #ceAlways"), l = c && c.closest("label");
+    return { checked: !!c && c.checked, tip: l ? l.title : "" };
   });
   await p.click("#ceCancel"); await sleep(250);
   const kept = await p.evaluate(k => isAlwaysCat(k), ks[3]);
   await p.evaluate(k => openCategoryEditor(k, true), ks[3]); await sleep(250);
-  await p.evaluate(() => { document.querySelector("#modalCard #ceAlways").click(); document.getElementById("ceSave").click(); });
+  await p.evaluate(() => { const c = document.querySelector("#modalCard #ceAlways"); if (c) c.click(); document.getElementById("ceSave").click(); });
   await sleep(250);
   const saved = await p.evaluate(k => isAlwaysCat(k), ks[3]);
   check(!!tick && tick.type === "checkbox" && tick.checked === was && tick.words === "Supporting category"
@@ -193,7 +194,10 @@ try {
   /* The middle one, which holds no typing, then one of the two left. */
   const pressX = async i => {
     const at = await p.evaluate(i => { const c = [...document.querySelectorAll("#modal .modal-card.ed-min")].filter(c => c.getClientRects().length)[i];
-      const b = c.querySelector(":scope > .ed-show-x").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, name: (c.querySelector(".modal-name") || {}).textContent }; }, i);
+      const x = c && c.querySelector(":scope > .ed-show-x");
+      if (!x) return null;
+      const b = x.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, name: (c.querySelector(".modal-name") || {}).textContent }; }, i);
+    if (!at) return null;
     await p.mouse.click(at.x, at.y); await sleep(400);
     return at.name;
   };
