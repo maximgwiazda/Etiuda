@@ -12,7 +12,8 @@
  *   ec4 a tile under the pointer changes its colour, ground and edge, and a pressed tile is chosen, ringed and previewed
  *   ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name
  *   ec6 in the showcase of minimised editors each one carries the designer's 40 px disc, its centre on the editor's own X
- *       and standing a little outside the corner, named Close this editor as every editor's own X is
+ *       and standing a little outside the corner, named Close this editor as every editor's own X is; the head's small
+ *       controls, which do nothing there, are hidden
  *   ec7 the X closes that editor alone: the showcase stays while two remain, and with one left it ends, the desk in front
  *   ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing
  *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
@@ -21,6 +22,10 @@
  *   ec12 the colour swatches' tooltips are the designer's colour names, in English and in Polish
  *   ec13 two category editors side by side: each one's preview follows its own language tab and its own typing, and the
  *        other's preview stays as it was
+ *   ec14 the icon grid and the colours each open with Automatic, three columns wide in the first place; a category with no
+ *        pick of its own opens on it, and pressing it after a saved pick previews the automatic look and, at Save alone,
+ *        takes that pick away without Reset
+ *   ec15 the chosen colour is ringed in the accent, as Studio rings it
  *   ec10 at 546 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
@@ -36,7 +41,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 13;
+const EXPECTED = 15;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -127,20 +132,21 @@ try {
     { was, tick, after, kept, saved });
 
   const grid = await p.evaluate(() => {
-    const g = document.querySelector("#modalCard #ceIcons"), tiles = [...g.querySelectorAll(".ic-opt")];
+    const g = document.querySelector("#modalCard #ceIcons"), tiles = [...g.querySelectorAll(".ic-opt:not(.ic-auto)")];
     const gs = getComputedStyle(g), rs = tiles.map(t => t.getBoundingClientRect());
-    const tops = [...new Set(rs.map(r => Math.round(r.top)))].sort((a, b) => a - b);
-    const row0 = rs.filter(r => Math.round(r.top) === tops[0]);
-    const gapsX = row0.slice(1).map((r, i) => r.left - row0[i].right);
+    const tops = [...new Set([...g.querySelectorAll(".ic-opt")].map(t => Math.round(t.getBoundingClientRect().top)))].sort((a, b) => a - b);
+    const row1 = rs.filter(r => Math.round(r.top) === tops[1]);
+    const gapsX = row1.slice(1).map((r, i) => r.left - row1[i].right);
     const gapY = tops.length > 1 ? Math.round(tops[1] - (tops[0] + rs[0].height)) : null;
     const ts = getComputedStyle(tiles[0]);
-    return { display: gs.display, well: gs.borderTopWidth + " " + gs.backgroundColor, n: tiles.length, rows: tops.length, cols: row0.length,
+    return { display: gs.display, well: gs.borderTopWidth + " " + gs.backgroundColor, n: tiles.length, rows: tops.length,
+      cols: gs.gridTemplateColumns.split(" ").filter(Boolean).length, row1: row1.length,
       heights: [...new Set(rs.map(r => Math.round(r.height)))], minW: Math.round(Math.min(...rs.map(r => r.width))),
       gapsX: [Math.min(...gapsX), Math.max(...gapsX)].map(v => Math.round(v * 10) / 10), gapY, edge: ts.borderTopWidth + " " + ts.borderTopStyle };
   });
-  check(grid.display === "grid" && grid.cols === 13 && grid.rows === Math.ceil(grid.n / 13) && grid.heights.join() === "34" && grid.minW >= 30
+  check(grid.display === "grid" && grid.cols === 13 && grid.row1 === 13 && grid.n === 46 && grid.rows === 4 && grid.heights.join() === "34" && grid.minW >= 30
     && grid.gapsX[0] >= 5.5 && grid.gapsX[1] <= 6.5 && grid.gapY === 6 && grid.edge === "1px solid" && /^0px rgba\(0, 0, 0, 0\)$/.test(grid.well),
-    "ec3 the icons stand as Studio's tiles on a grid of 13 columns, a row each 13: 34 px high, 6 px apart both ways, a 1 px edge, no well", grid);
+    "ec3 the 46 icons stand as Studio's tiles on a grid of 13 columns, in four rows: 34 px high, 6 px apart both ways, a 1 px edge, no well", grid);
 
   const look = sel => p.evaluate(s => { const t = getComputedStyle(document.querySelector(s));
     return [t.color, t.backgroundColor, t.borderTopColor].join(" | "); }, sel);
@@ -163,7 +169,7 @@ try {
     const b = document.querySelector('#modalCard #ceIcons .ic-opt[data-ic="' + k + '"]');
     return [k, b ? b.title + " / " + b.getAttribute("aria-label") : null]; })));
   const en11 = await iconNames(p);
-  const hueNames = pg => pg.evaluate(() => [...document.querySelectorAll("#modalCard #ceCols .col-opt")]
+  const hueNames = pg => pg.evaluate(() => [...document.querySelectorAll("#modalCard #ceCols .col-opt:not(.col-auto)")]
     .sort((a, b) => +a.getAttribute("data-col") - +b.getAttribute("data-col"))
     .map(b => b.title === b.getAttribute("aria-label") ? b.title : b.title + " / " + b.getAttribute("aria-label")).join(","));
   const en12 = await hueNames(p);
@@ -191,6 +197,47 @@ try {
   check(t13.second.hand === "Second, typed" && t13.second.aside === t13.before.aside && t13.first.hand === "First, typed" && t13.first.aside === "Second, typed",
     "ec13 two category editors side by side: each preview follows its own tab and typing, and the other's stays", t13);
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
+  await p.evaluate(() => { const x = document.getElementById("eUndoX"); if (x) x.click(); }); await sleep(300);
+
+  /* Automatic, on a category with no pick of its own. */
+  const k14 = ks[2];
+  await p.evaluate(k => openCategoryEditor(k, true), k14); await sleep(250);
+  const look14 = () => p.evaluate(() => { const pill = document.querySelector("#modalCard #cePrev .pill");
+    return { ec: pill && pill.getAttribute("data-ec"), svg: pill && pill.querySelector("svg").innerHTML }; });
+  const autoOf = () => p.evaluate(() => {
+    const g = document.querySelector("#modalCard #ceIcons"), a = g && g.querySelector(".ic-auto"), t = g && g.querySelector(".ic-opt:not(.ic-auto)");
+    const c = document.querySelector("#modalCard #ceCols"), ca = c && c.querySelector(".col-auto");
+    if (!a || !ca) return null;
+    const ar = a.getBoundingClientRect(), gr = g.getBoundingClientRect(), tr = t.getBoundingClientRect(), cr = ca.getBoundingClientRect(), cg = c.getBoundingClientRect();
+    return { words: a.textContent.trim() + " / " + ca.textContent.trim(), first: g.firstElementChild === a && c.firstElementChild === ca,
+      span: Math.round(ar.width - (3 * tr.width + 12)), colSpan: Math.round(cr.width - ar.width), atLeft: Math.round(ar.left - gr.left) + "," + Math.round(cr.left - cg.left),
+      on: a.classList.contains("on") + "," + ca.classList.contains("on") };
+  });
+  const s14 = { open: await autoOf(), autoLook: await look14() };
+  const pick = await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt:not(.ic-auto):not(.on)")][5]; b.click();
+    const c = document.querySelector('#modalCard #ceCols .col-opt[data-col="2"]'); c.click();
+    const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.getElementById("modalCard").appendChild(probe);
+    const accent = getComputedStyle(probe).color; probe.remove();
+    return { ic: b.getAttribute("data-ic"), ring: getComputedStyle(c).borderTopColor, accent }; });
+  await p.evaluate(() => document.getElementById("ceSave").click()); await sleep(250);
+  s14.saved = await p.evaluate(k => ({ ic: (pack.catIcons || {})[k], col: (pack.catColors || {})[k] }), k14);
+  s14.afterSave = await autoOf();
+  await p.evaluate(() => { const a = document.querySelector("#modalCard .ic-auto"), c = document.querySelector("#modalCard .col-auto"); if (a) a.click(); if (c) c.click(); });
+  await sleep(150);
+  s14.pressed = await autoOf();
+  s14.pressedLook = await look14();
+  s14.staged = await p.evaluate(k => ({ ic: (pack.catIcons || {})[k], col: (pack.catColors || {})[k] }), k14);
+  await p.evaluate(() => document.getElementById("ceSave").click()); await sleep(250);
+  s14.cleared = await p.evaluate(k => ({ ic: (pack.catIcons || {})[k] === undefined, col: (pack.catColors || {})[k] === undefined }), k14);
+  await p.evaluate(() => closeAllDialogs()); await sleep(300);
+  check(!!s14.open && s14.open.words === "Automatic / Automatic" && s14.open.first && Math.abs(s14.open.span) <= 1 && Math.abs(s14.open.colSpan) <= 1
+    && s14.open.atLeft === "0,0" && s14.open.on === "true,true"
+    && s14.saved.ic === pick.ic && s14.saved.col === 2 && s14.afterSave.on === "false,false"
+    && s14.pressed.on === "true,true" && s14.pressedLook.ec === s14.autoLook.ec && s14.pressedLook.svg === s14.autoLook.svg
+    && s14.staged.ic === pick.ic && s14.staged.col === 2 && s14.cleared.ic && s14.cleared.col,
+    "ec14 Automatic opens the icons and the colours, three columns wide; it is chosen with no pick of its own, previews the automatic look, and Save alone takes a pick away",
+    { s14, pick: pick.ic });
+  check(pick.ring === pick.accent, "ec15 the chosen colour is ringed in the accent, as Studio rings it", pick);
 
   /* ---- The reply editor (item 19), in English and in Polish. */
   const foldName = pg => pg.evaluate(() => { openCardEditor(cards[0].id); return new Promise(r => setTimeout(() => {
@@ -218,15 +265,16 @@ try {
       xs: cards.map(c => { const x = c.querySelector(":scope > .ed-show-x"), r = c.getBoundingClientRect(), b = x && x.getBoundingClientRect();
         const own = c.querySelector('#modalX, [data-ed-id="modalX"]');
         const o = own && own.getBoundingClientRect();
-        return b ? { label: x.getAttribute("aria-label"), own: own && own.getAttribute("aria-label"), w: Math.round(b.width), h: Math.round(b.height),
+        const small = [...c.querySelectorAll("h2 .modal-x")].filter(m => getComputedStyle(m).visibility !== "hidden").length;
+        return b ? { label: x.getAttribute("aria-label"), own: own && own.getAttribute("aria-label"), small, w: Math.round(b.width), h: Math.round(b.height),
           off: o ? Math.round(Math.hypot(b.left + b.width / 2 - o.left - o.width / 2, b.top + b.height / 2 - o.top - o.height / 2) * 10) / 10 : null,
           out: Math.round(Math.max(b.right - r.right, r.top - b.top)),
           hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x || x.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } : null; }) };
   });
   const s6 = await xs();
   check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 40) <= 1 && Math.abs(x.h - 40) <= 1 && x.off !== null && x.off <= 1
-    && x.out > 0 && x.out <= 20 && x.hit && x.label === "Close this editor" && x.own === "Close this editor"),
-    "ec6 in the showcase each minimised editor carries a 40 px disc centred on its own X, a little outside the corner, under the pointer and named Close this editor as its own X is", s6);
+    && x.out > 0 && x.out <= 20 && x.hit && x.label === "Close this editor" && x.own === "Close this editor" && x.small === 0),
+    "ec6 in the showcase each minimised editor carries a 40 px disc centred on its own X, a little outside the corner, under the pointer and named Close this editor as its own X is; the head's small controls are hidden", s6);
 
   /* The middle one, which holds no typing, then one of the two left. */
   const pressX = async i => {
@@ -283,8 +331,8 @@ try {
   const both = o => Object.values(o).map(v => (v || "").split(" / ")[0]).join(",") + (Object.values(o).every(v => v && v.split(" / ")[0] === v.split(" / ")[1]) ? "" : " (label differs)");
   check(both(en11) === "Note,Tuning fork,Seat,Key,Sticky note,Broken" && both(pl11) === "Nuta,Kamerton,Fotel,Klucz,Karteczka,Stłuczone",
     "ec11 the icons' tooltips are the designer's names, in English and in Polish", { en11, pl11 });
-  /* By slot, as the swatches are numbered: icons.js E_HUE_NAMES. */
-  check(en12 === "Blue,Orange,Green,Red,Violet,Pink,Magenta,Cyan" && pl12 === "Niebieski,Pomarańczowy,Zielony,Czerwony,Fioletowy,Różowy,Magenta,Cyjan",
+  /* By slot, as the swatches are numbered (icons.js E_HUE_NAMES); pink is named but no longer offered. */
+  check(en12 === "Blue,Orange,Green,Red,Violet,Magenta,Cyan" && pl12 === "Niebieski,Pomarańczowy,Zielony,Czerwony,Fioletowy,Magenta,Cyjan",
     "ec12 the colour swatches' tooltips are the designer's colour names, in English and in Polish", { en12, pl12 });
 
   /* ---- The screens' headings (item 25). */
