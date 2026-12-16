@@ -13405,7 +13405,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-16";
+  var E_BUILT = "2026-12-17";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -37502,14 +37502,14 @@ What is typed here stays in this browser.`;
       nameEls[l] = $("#" + langFieldId("ce", "name", l));
     });
     const nameVal = (l) => nameEls[l] && typeof nameEls[l].value === "string" ? nameEls[l].value.trim() : "";
-    const ceStrip = modalCard.querySelector(".lang-tabs"), prevEl = $("#cePrev");
+    const ceStrip = $(".lang-tabs");
     if (ceStrip) ceStrip.addEventListener("click", () => setTimeout(drawPrev, 0));
     function drawPrev() {
-      const onTab = ceStrip && ceStrip.querySelector("button.on");
+      const onTab = $(".lang-tabs button.on");
       const cur = onTab && onTab.getAttribute("data-l") || primary;
       const nm = nameVal(cur) || nameVal(primary) || orig;
       const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(iconKey) + "</svg>";
-      prevEl.innerHTML = '<span class="pill" data-ec="' + slot + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + slot + '">' + ic + esc(nm) + "</span>";
+      $("#cePrev").innerHTML = '<span class="pill" data-ec="' + slot + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + slot + '">' + ic + esc(nm) + "</span>";
     }
     function markOn(sel, attr, val) {
       modalCard.querySelectorAll(sel).forEach((b) => {

@@ -119,19 +119,16 @@ function openCategoryEditor(k,fromPill){
   const nameEls={};
   CONTENT_LANGS.forEach(l=>{ nameEls[l]=$("#"+langFieldId("ce","name",l)); });
   const nameVal=l=>(nameEls[l] && typeof nameEls[l].value==="string") ? nameEls[l].value.trim() : "";
-  /* This editor's own strip and preview, held from its build: a document-wide lookup finds the first editor standing,
-     which may be another category editor beside or minimised. */
-  const ceStrip=modalCard.querySelector(".lang-tabs"), prevEl=$("#cePrev");
-  if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
+  const ceStrip=$(".lang-tabs"); if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
   function drawPrev(){
     /* Previews the language of the OPEN TAB, not the interface. With a strip on screen the tab
        is the clearer statement of which name is being written, and an empty box falls back to
        the primary name exactly as the runtime does. */
-    const onTab=ceStrip && ceStrip.querySelector("button.on");
+    const onTab=$(".lang-tabs button.on");
     const cur=(onTab && onTab.getAttribute("data-l")) || primary;
     const nm=nameVal(cur) || nameVal(primary) || orig;
     const ic='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(iconKey)+'</svg>';
-    prevEl.innerHTML=
+    $("#cePrev").innerHTML=
       '<span class="pill" data-ec="'+slot+'">'+ic+'<span class="pill-lab">'+esc(nm)+'</span></span>'+
       '<span class="ccat" data-ec="'+slot+'">'+ic+esc(nm)+'</span>';
   }
