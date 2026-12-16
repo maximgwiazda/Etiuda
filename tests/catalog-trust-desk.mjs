@@ -227,6 +227,8 @@ function makeDocument() {
   doc.body = doc.documentElement.appendChild(new El("body", doc));
   // The page's toast host, which a load of a new edition speaks through after the desk starts again.
   doc.body.appendChild(new El("div", doc)).id = "toast";
+  // The status text's event line, where what nobody pressed for is said (status-text.js).
+  doc.body.appendChild(new El("div", doc)).id = "stxEvent";
   doc.activeElement = doc.body;
   doc.createRange = () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }) });
   doc.contains = n => doc.documentElement.contains(n);
@@ -347,7 +349,7 @@ async function launch(plan) {
   obs.offersMade = 0;
   { const add = doc.body.appendChild.bind(doc.body);
     doc.body.appendChild = n => { if (n && n.id === "eCatalogOffer") obs.offersMade++; return add(n); }; }
-  { const host = doc.getElementById("toast");
+  for (const host of [doc.getElementById("toast"), doc.getElementById("stxEvent")]) {
     ["textContent", "innerHTML"].forEach(k => { const d = Object.getOwnPropertyDescriptor(El.prototype, k);
       Object.defineProperty(host, k, { configurable: true, get() { return d.get.call(this); },
         set(v) { if (String(v)) obs.toasts.push(String(v)); d.set.call(this, v); } }); }); }
@@ -747,7 +749,7 @@ async function launch(plan) {
   obs.editionMarks = ST.lsKeys().filter(k => /EditionMarks$/.test(k) && ST.lsGet(k)).length;
   obs.editionName = (() => { const k = ST.lsKeys().find(k => /EditionMarks$/.test(k) && ST.lsGet(k));
     try { const m = k ? JSON.parse(ST.lsGet(k)) : null; return m ? { e: m.e, r: m.r } : null; } catch { return null; } })();
-  obs.toast = (doc.getElementById("toast") && doc.getElementById("toast").textContent) || "";
+  obs.toast = (doc.getElementById("toast") && doc.getElementById("toast").textContent) || (doc.getElementById("stxEvent") && doc.getElementById("stxEvent").textContent) || "";
   obs.session = Object.fromEntries(session);
   process.stdout.write("#launch " + JSON.stringify(obs) + "\n", () => process.exit(0));
 }

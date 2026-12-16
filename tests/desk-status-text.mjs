@@ -140,12 +140,12 @@ async function main() {
       check(g.before.top === "-8px" && g.before.bottom === "-8px" && g.before.left === "-16px" && g.before.right === "-16px"
         && Math.abs(g.before.w - (g.w + 32)) < 1 && Math.abs(g.before.h - (g.h + 16)) < 1 && g.before.border === "0px/0px",
         "st3 the patch is 8px beyond the words above and below and 16px at the sides, with no border", g.before);
-      const alpha = /rgba?\([^)]*?,\s*[^)]*?,\s*[^)]*?,\s*([\d.]+)\)/.exec(g.before.color);
+      const alpha = /(?:\/\s*|,\s*)([\d.]+)\)$/.exec(g.before.color);
       check(g.before.filter === "blur(2.5px)" && alpha && Math.abs(+alpha[1] - 0.26) < 0.005,
         "st3 it blurs by 2.5px and lays --bg at 26 per cent", { filter: g.before.filter, color: g.before.color });
-      check(g.before.composite === "intersect" && (g.before.mask.match(/linear-gradient\(/g) || []).length === 2 && /transparent/.test(g.before.mask),
+      check(g.before.composite.split(/,\s*/).every(v => v === "intersect") && (g.before.mask.match(/linear-gradient\(/g) || []).length === 2 && /transparent/.test(g.before.mask),
         "st3 it fades on all four sides: two gradients, intersected", { composite: g.before.composite, mask: g.before.mask.slice(0, 120) });
-      check(g.shadow.split(/\)\s*,/).length === 2 && /0px 0px 2px/.test(g.shadow) && /0px 0px 4px/.test(g.shadow) && g.shadow.indexOf(g.bg) >= 0,
+      check((g.shadow.match(/rgb/g) || []).length === 2 && /0px 0px 2px/.test(g.shadow) && /0px 0px 4px/.test(g.shadow) && g.shadow.indexOf(g.bg) >= 0,
         "st3 the words carry the shadow 0 0 2px and 0 0 4px in --bg", { shadow: g.shadow, bg: g.bg });
       check(g.events.every(v => v === "none") && g.under, "st4 the text takes no pointer: what lies under its words answers", { events: g.events, under: g.under });
       const fab1 = await page.evaluate(() => { const r = document.getElementById("fabStack").getBoundingClientRect(); return [r.right, r.bottom, getComputedStyle(document.getElementById("fabStack")).bottom]; });

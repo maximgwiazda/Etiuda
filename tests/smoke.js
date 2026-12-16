@@ -3015,19 +3015,19 @@ const t0 = Date.now();
       window.savePack();
       await __smokeSettle(10000, "i81 window.savePack()");
       warnDown = !document.getElementById("eSaveWarn");
-      const tst = document.getElementById("toast");
-      toasted = !!tst && (tst.classList.contains("show") || (tst.textContent || "").indexOf("saved") > -1);
+      const tst = document.getElementById("stxEvent");
+      toasted = !!tst && (tst.classList.contains("on") || (tst.textContent || "").indexOf("saved") > -1);
     } finally {
       localStorage.setItem = realSetItem;
       const warn = document.getElementById("eSaveWarn");
       if (warn) warn.remove();
-      const tst = document.getElementById("toast");
-      if (tst) tst.classList.remove("show");
+      const tst = document.getElementById("stxEvent");
+      if (tst) { tst.classList.remove("on"); tst.textContent = ""; }
     }
     return { warnUp, warnLead: /not saved|niezapisane/i.test(warnLead), warnDown, toasted };
   });
   check(saveNotice.warnUp && saveNotice.warnLead && saveNotice.warnDown && saveNotice.toasted,
-    "hooks.syncSaveNotice shows #eSaveWarn when storage write fails and drops it with a toast when storage recovers ("
+    "hooks.syncSaveNotice shows #eSaveWarn when storage write fails and drops it with a status line when storage recovers ("
     + JSON.stringify(saveNotice) + ")");
 
   /* hooks.loadCatalogFromFolder (team-join.js, the admission on an empty or sample desk).
