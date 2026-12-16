@@ -10,7 +10,7 @@
  *   sc3  a list longer than the bubble scrolls, fading at its foot while more is below and not at the end
  *   sc4  below the button where 320 px or more is free there, else above it, and never over the title band
  *   sc5  Open is a button with its word and its title, in English and in Polish
- *   sc6  with nothing kept the bubble holds the one sentence
+ *   sc6  with nothing kept the bubble says there are no copies yet, then the one sentence, in English and in Polish
  *   sc7  one Tab stop: the focus starts on the first row, and Tab goes on into that row's buttons and then to Close
  *   sc8  Up and Down walk the copies across every file's group, Home and End go to the ends, the walked row in view
  *   sc9  the ring of the walked row is white, 2 px, inside the row
@@ -25,6 +25,9 @@
  *   sc18 Shift+F10 and the Menu key open the same list
  *   sc19 Export… saves that copy as a catalog file without loading it, and a press in the list keeps the bubble open
  *   sc20 Open from the list closes the bubble and shows the offer
+ *   sc21 in a low window a walked row scrolls clear of the fade at the list's foot
+ *   sc22 the row the right-click list was asked on keeps its ring while the list is open, and only then
+ *   sc23 the lines between rows are straight, from the text's left edge to the buttons' right edge
  * No content: the shipped sample catalog, and invented file names.
  */
 import fs from "node:fs";
@@ -205,6 +208,22 @@ try {
     check(s4.free < 320 && s4.side === "above" && s4.above && s4.top >= s4.band && s4.h <= 560,
       "sc4 with less than 320 px free below its button the bubble hangs above it, and never over the title band", s4);
     await low.close();
+
+    const short = await boot({ height: 560, list: savedList(6) });
+    await openBubble(short);
+    const clear = [];
+    const n21 = await short.evaluate(() => document.querySelectorAll("#ehBub .eh-row").length);
+    for (let i = 1; i < n21; i++) {
+      await short.keyboard.press("ArrowDown");
+      await sleep(60);
+      clear.push(await short.evaluate(() => {
+        const sc = document.getElementById("ehView"), r = document.activeElement.getBoundingClientRect(), s = sc.getBoundingClientRect();
+        const end = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+        return end || r.bottom <= s.bottom - 25 ? 1 : Math.round(s.bottom - r.bottom);
+      }));
+    }
+    check(n21 > 4 && clear.every(x => x === 1), "sc21 in a low window each walked row scrolls clear of the fade at the list's foot", { n21, clear });
+    await short.close();
   } catch (e) { check(false, "sc1-sc4 the bubble's shape: " + e.message); }
 
   /* ---- words ---- */
@@ -223,10 +242,16 @@ try {
 
     const none = await boot({ list: [] });
     await openBubble(none);
-    const s6 = await none.evaluate(() => { const b = document.getElementById("ehBub"); return b ? { text: (b.querySelector("#ehView") || {}).textContent, rows: b.querySelectorAll(".eh-row").length } : null; });
-    check(!!s6 && s6.rows === 0 && (s6.text || "").trim() === "Each catalog file this desk opens or saves leaves a copy here, kept for 30 days.",
-      "sc6 with nothing kept the bubble holds the one sentence", s6);
+    const said = pg => pg.evaluate(() => { const b = document.getElementById("ehBub"); return b ? { text: ((b.querySelector("#ehView") || {}).textContent || "").replace(/\s+/g, " ").trim(), rows: b.querySelectorAll(".eh-row").length } : null; });
+    const s6 = await said(none);
     await none.close();
+    const nonePl = await boot({ list: [], lang: "pl" });
+    await openBubble(nonePl);
+    const s6pl = await said(nonePl);
+    await nonePl.close();
+    check(!!s6 && s6.rows === 0 && s6.text === "No copies yet. Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."
+      && !!s6pl && s6pl.text.indexOf("Nie ma jeszcze żadnych kopii. ") === 0 && s6pl.text.length > 40,
+      "sc6 with nothing kept the bubble says there are no copies yet, then the one sentence, in English and in Polish", { s6, s6pl });
   } catch (e) { check(false, "sc5-sc6 the words: " + e.message); }
 
   /* ---- the keys ---- */
@@ -379,7 +404,25 @@ try {
   try {
     const page = await boot();
     await openBubble(page);
+    const lines = await page.evaluate(() => {
+      const r = document.querySelectorAll("#ehBub .eh-row")[1], cs = getComputedStyle(r), b = getComputedStyle(r, "::before");
+      return { own: cs.borderTopWidth, line: b.borderTopWidth, left: b.left, right: b.right, padL: cs.paddingLeft, padR: cs.paddingRight, radius: b.borderTopLeftRadius };
+    });
+    check(lines.own === "0px" && lines.line === "1px" && lines.left === lines.padL && lines.right === lines.padR && lines.radius === "0px",
+      "sc23 the line above a row is straight, from the text's left edge to the buttons' right edge", lines);
+    const ring = () => page.evaluate(() => { const cs = getComputedStyle(document.querySelectorAll("#ehBub .eh-row")[1]); return cs.outlineStyle + " " + cs.outlineWidth + " " + cs.outlineColor; });
     const c1 = await rowCentre(page, 1);
+    await page.mouse.click(c1.x, c1.y);
+    const before = await ring();
+    await page.mouse.click(c1.x, c1.y, { button: "right" });
+    await sleep(200);
+    const during = await ring();
+    const head = await page.evaluate(() => { const r = document.querySelector("#ehBub h3").getBoundingClientRect(); return { x: r.left + 10, y: r.top + r.height / 2 }; });
+    await page.mouse.click(head.x, head.y);
+    await sleep(200);
+    const after = { ring: await ring(), menu: await page.evaluate(() => !!document.querySelector(".menu.e-ctx")), bubble: await page.evaluate(() => !!document.getElementById("ehBub")) };
+    check(/^none/.test(before) && during === "solid 2px rgb(255, 255, 255)" && /^none/.test(after.ring) && !after.menu && after.bubble,
+      "sc22 the row the list was asked on keeps its ring while the list is open, and loses it when the list closes", { before, during, after });
     await page.mouse.click(c1.x, c1.y, { button: "right" });
     await sleep(200);
     const withPut = await menuRows(page);
