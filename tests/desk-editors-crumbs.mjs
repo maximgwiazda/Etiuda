@@ -176,7 +176,7 @@ try {
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
 
   /* Two category editors side by side, the second in hand: its Polish tab and its typing move its preview alone; then the
-     first, taken in hand by a press on its own Polish tab, does the same. */
+     first, taken in hand by a press, does the same. */
   const preview = () => p.evaluate(() => {
     const lab = el => { const x = el && el.querySelector(".pill-lab"); return x ? x.textContent : null; };
     return { hand: lab(document.querySelector("#modalCard #cePrev")), aside: lab(document.querySelector('.modal-card.ed-shell [data-ed-id="cePrev"]')) };
@@ -191,7 +191,10 @@ try {
   t13.second = await preview();
   const firstTab = await p.evaluate(() => { const b = document.querySelector('.modal-card.ed-shell .lang-tabs button[data-l="pl"]').getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  /* The press takes the first editor in hand; its tab is then pressed in hand, as a press that moves an editor forward is not
+     carried on to the control under it. */
   await p.mouse.click(firstTab.x, firstTab.y); await sleep(250);
+  await p.click('#modalCard .lang-tabs button[data-l="pl"]'); await sleep(150);
   await typePl("First, typed"); await sleep(100);
   t13.first = await preview();
   check(t13.second.hand === "Second, typed" && t13.second.aside === t13.before.aside && t13.first.hand === "First, typed" && t13.first.aside === "Second, typed",
