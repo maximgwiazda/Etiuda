@@ -13,7 +13,8 @@ import { eForgetRecency } from "./recency.js";
 import { forgetLookEdits } from "./desk-look.js";
 import { rearmTrustRecheck } from "./catalog-trust.js";
 import { lsGet, eLayer, LAYER_KEYS } from "./storage.js";
-import { uiLang, translateChrome } from "./ui-lang.js";
+import { uiLang, translateChrome, t } from "./ui-lang.js";
+import { statusEvent } from "./status-text.js";
 import { applyBootCatalog } from "./catalog-boot.js";
 import { syncLangSeg, applyLangUI } from "./lang-seg.js";
 import { carryAtBoot } from "./card-carry.js";
@@ -108,6 +109,7 @@ function takeSyncedDesk(keys){
   if(packed || ordered || intents){ rebuildCards(); drawPills(); drawIntentRail(); }
   if(keys.some(k=>!LAYER_KEYS.some(n=>k===layer+n))) applyPrefs(); else render();
   drawScreenSynced();
+  statusEvent(t("Changes made on another computer have arrived."));
 }
 /* A custom intent is held by its position, which another computer's pack moves: the selection, the order and every tab's intents are
    read as ids before the pack is taken and found again after, an id gone dropped (favourites.js shiftIntentIdxAfterRemoval). */

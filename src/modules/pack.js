@@ -2,7 +2,8 @@ import { CATS } from "./content-model.js";
 import { M, WHO_BASE, normWhoList } from "./stock.js";
 import { lyGet, lySet,
   eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome } from "./storage.js";
-import { t, toast, fileStamp } from "./ui-lang.js";
+import { t, fileStamp } from "./ui-lang.js";
+import { statusEvent, statusProblem } from "./status-text.js";
 import { hooks } from "./hooks.js";
 import { hangBubble } from "./bubble.js";
 import { statsOlderTouched } from "./desk-stats.js";
@@ -102,14 +103,17 @@ function eNotice(id,lead,body,onDismiss,act){
   return d;
 }
 /* Shown the moment a write fails and taken down by the write that settles it. A dismissal holds
-   until then, and the person who saw the notice is told when the changes are safe again. */
+   until then, and the person who saw the notice is told when the changes are safe again. The bubble is the first telling;
+   once it is dismissed the same words stand as a problem in the status text, until the write that settles it. */
 let saveNoticeSeen=false, saveNoticeHeld=false;
+const saveLine=tr=>t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since));
 function syncSaveNotice(){
   if(typeof document==="undefined") return;
   const tr=eSaveTrouble(), el=document.getElementById("eSaveWarn");
   if(!tr){
     if(el) dropNotice(el);
-    if(saveNoticeSeen) toast(t("Your changes are saved again."));
+    statusProblem("save","");
+    if(saveNoticeSeen) statusEvent(t("Your changes are saved again."));
     saveNoticeSeen=saveNoticeHeld=false;
     return;
   }
@@ -118,8 +122,8 @@ function syncSaveNotice(){
   const body=tr.file
     ? t("Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.")
     : t("This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.");
-  eNotice("eSaveWarn",t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since)),
-    body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; });
+  eNotice("eSaveWarn",saveLine(tr),
+    body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; const now=eSaveTrouble(); if(now) statusProblem("save",saveLine(now)); });
 }
 /* A desk file the host could not read was copied aside rather than lost, and this says where.
    It stays until dismissed, across launches, because the host keeps the record in the desk.

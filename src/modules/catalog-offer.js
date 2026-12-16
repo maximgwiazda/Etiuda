@@ -19,6 +19,7 @@ import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
 import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
+import { statusEvent } from "./status-text.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
@@ -1026,7 +1027,7 @@ function acceptOffer(c,sig,src,ed){
     const counts=editionCountWords(ed.changes.counts);
     // A load nobody pressed for is always said, and says whose it is.
     const told=!!ed.told; /* plant:lead-next-told */
-    if(told) toast(counts.length
+    if(told) statusEvent(counts.length
       ? editionSaid(ed.name,t("Rev {R} loaded from the team leader: {COUNTS}"),t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
       : editionSaid(ed.name,t("Rev {R} loaded from the team leader."),t("Revision {E} loaded from the team leader.")));
     else if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));

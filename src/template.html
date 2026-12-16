@@ -2808,6 +2808,28 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 #toast .t-stamp{display:inline-flex;align-items:center;gap:6px;flex:none;padding:1px 9px 1px 7px;border-radius:999px;
   background:#fff;color:#9a3412;white-space:nowrap}
 #toast .t-stamp .ic{width:15px;height:15px;color:#c2410c}
+/* THE STATUS TEXT (status-text.js): words over the foot of the page from its own left margin, over the side list too, with no
+   bar. Behind the words only, a blurred, translucent patch that melts into the page on all four sides (two gradients
+   intersected); the words' own shadow keeps them readable over a row. It takes no pointer and moves nothing: the round
+   buttons stay at their 22px, and the lists end 28px or more below their last row. 48: over the lanes (47), under the buttons. */
+#stx{position:fixed;left:20px;bottom:7px;z-index:48;display:flex;flex-direction:column;pointer-events:none;
+  font:12.5px/17px var(--sans);color:var(--ink)}
+#stxEvent,.stx-bad{position:relative;width:max-content;max-width:var(--stx-max,calc(100vw - 260px));
+  text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
+#stxEvent{opacity:0;transition:opacity var(--m-surface) var(--m-ease)}
+#stxEvent.on{opacity:1}
+#stxEvent:not(:empty){margin-bottom:7px}
+#stxProblems{display:flex;flex-direction:column;gap:7px}
+.stx-bad{display:flex;align-items:center;gap:7px;font-weight:600;color:#a34a08;animation:stxIn var(--m-surface) var(--m-ease) both}
+:root[data-theme=dark] .stx-bad{color:#f5a623}
+.stx-bad .ic{width:15px;height:15px;flex:none}
+@keyframes stxIn{from{opacity:0}}
+#stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
+  background:color-mix(in srgb,var(--bg) 26%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
+  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),
+    linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
+  mask-composite:intersect}
+body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{-webkit-backdrop-filter:none;backdrop-filter:none}
 /* CUT TEXT FADES, IT DOES NOT END IN DOTS. An ellipsis is a character: it arrives in the
    reader's ink, mid-sentence, and says "cut" in the same voice as the words; one TYPED into a
    label is untouched. markCutText() decides, and it decides per SIDE - an unconditional mask
@@ -5549,6 +5571,8 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 
 <!-- role=status/aria-live so copy confirmations reach screen readers without stealing focus -->
 <div id="toast" role="status" aria-live="polite"></div>
+<!-- The status text (status-text.js): what the desk did by itself, said where the eye already is, and a problem that stands. -->
+<div id="stx"><div id="stxEvent" role="status" aria-live="polite"></div><div id="stxProblems"></div></div>
 <!-- What the arrows mark, read out: mark.js sayMark. Drawn nowhere. -->
 <div id="eSay" aria-live="polite"></div>
 <!-- The sample stamp only. aria-hidden: a screen reader would otherwise meet it on every focus move. -->

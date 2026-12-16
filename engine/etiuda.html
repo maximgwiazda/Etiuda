@@ -2808,6 +2808,28 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 #toast .t-stamp{display:inline-flex;align-items:center;gap:6px;flex:none;padding:1px 9px 1px 7px;border-radius:999px;
   background:#fff;color:#9a3412;white-space:nowrap}
 #toast .t-stamp .ic{width:15px;height:15px;color:#c2410c}
+/* THE STATUS TEXT (status-text.js): words over the foot of the page from its own left margin, over the side list too, with no
+   bar. Behind the words only, a blurred, translucent patch that melts into the page on all four sides (two gradients
+   intersected); the words' own shadow keeps them readable over a row. It takes no pointer and moves nothing: the round
+   buttons stay at their 22px, and the lists end 28px or more below their last row. 48: over the lanes (47), under the buttons. */
+#stx{position:fixed;left:20px;bottom:7px;z-index:48;display:flex;flex-direction:column;pointer-events:none;
+  font:12.5px/17px var(--sans);color:var(--ink)}
+#stxEvent,.stx-bad{position:relative;width:max-content;max-width:var(--stx-max,calc(100vw - 260px));
+  text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
+#stxEvent{opacity:0;transition:opacity var(--m-surface) var(--m-ease)}
+#stxEvent.on{opacity:1}
+#stxEvent:not(:empty){margin-bottom:7px}
+#stxProblems{display:flex;flex-direction:column;gap:7px}
+.stx-bad{display:flex;align-items:center;gap:7px;font-weight:600;color:#a34a08;animation:stxIn var(--m-surface) var(--m-ease) both}
+:root[data-theme=dark] .stx-bad{color:#f5a623}
+.stx-bad .ic{width:15px;height:15px;flex:none}
+@keyframes stxIn{from{opacity:0}}
+#stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
+  background:color-mix(in srgb,var(--bg) 26%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
+  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),
+    linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
+  mask-composite:intersect}
+body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{-webkit-backdrop-filter:none;backdrop-filter:none}
 /* CUT TEXT FADES, IT DOES NOT END IN DOTS. An ellipsis is a character: it arrives in the
    reader's ink, mid-sentence, and says "cut" in the same voice as the words; one TYPED into a
    label is untouched. markCutText() decides, and it decides per SIDE - an unconditional mask
@@ -5549,6 +5571,8 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 
 <!-- role=status/aria-live so copy confirmations reach screen readers without stealing focus -->
 <div id="toast" role="status" aria-live="polite"></div>
+<!-- The status text (status-text.js): what the desk did by itself, said where the eye already is, and a problem that stands. -->
+<div id="stx"><div id="stxEvent" role="status" aria-live="polite"></div><div id="stxProblems"></div></div>
 <!-- What the arrows mark, read out: mark.js sayMark. Drawn nowhere. -->
 <div id="eSay" aria-live="polite"></div>
 <!-- The sample stamp only. aria-hidden: a screen reader would otherwise meet it on every focus move. -->
@@ -5779,7 +5803,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
       }, BUB_LOST_MS - (now - lostAt) + 30);
       return false;
     };
-    const place = () => {
+    const place2 = () => {
       raf = 0;
       if (!el.isConnected) {
         drop();
@@ -5803,7 +5827,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
       placed = true;
     };
     const again = () => {
-      if (!raf && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(place);
+      if (!raf && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(place2);
     };
     const mo = typeof MutationObserver !== "function" ? { observe() {
     }, disconnect() {
@@ -5817,7 +5841,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     if (document.body) mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "open", "class", "style"] });
     if (on) ENDS.forEach((n) => addEventListener(n, again, { passive: true, capture: true }));
     BUB_HUNG.set(el, drop);
-    place();
+    place2();
     return drop;
   }
 
@@ -9503,6 +9527,7 @@ What is typed here stays in this browser.`;
     "Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.": "Etiuda Desk nie może zapisać pliku {FILE}, więc zmiany przetrwają tylko do jej zamknięcia. Pierwszy udany zapis utrwali je wszystkie.",
     "This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.": "Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.",
     "Your changes are saved again.": "Zmiany są już bezpiecznie zapisane.",
+    "Changes made on another computer have arrived.": "Dotarły zmiany z innego komputera.",
     "Etiuda Desk could not read its saved file.": "Etiuda Desk nie mogła odczytać swojego pliku z zapisanymi danymi.",
     "The file is kept unchanged at {FILE}, and Etiuda Desk has opened the copy saved {TIME}.": "Plik został odłożony bez zmian jako {FILE}, a Etiuda Desk otworzyła kopię zapisaną {TIME}.",
     "The file is kept unchanged at {FILE}, and Etiuda Desk has started afresh.": "Plik został odłożony bez zmian jako {FILE}, a Etiuda Desk zaczęła od nowa.",
@@ -10572,14 +10597,14 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       close(false);
     });
-    let held = 0;
+    let held2 = 0;
     const wait = () => {
       clearTimeout(undoTimer);
       undoTimer = setTimeout(() => close(false), UNDO_MS);
     };
     const hold = (d) => {
-      held = Math.max(0, held + d);
-      if (held) clearTimeout(undoTimer);
+      held2 = Math.max(0, held2 + d);
+      if (held2) clearTimeout(undoTimer);
       else if (undoShut === shut) wait();
     };
     el.addEventListener("pointerenter", () => hold(1));
@@ -11015,6 +11040,118 @@ What is typed here stays in this browser.`;
     whoOptions: () => whoOptions
   });
 
+  // src/modules/status-text.js
+  var status_text_exports = {};
+  __export(status_text_exports, {
+    statusEvent: () => statusEvent,
+    statusProblem: () => statusProblem
+  });
+  var STX_MS = 6e3;
+  var evTimer = 0;
+  var evOut = 0;
+  var evText = "";
+  var held = false;
+  var px = -1;
+  var py = -1;
+  var wired = false;
+  var problems = /* @__PURE__ */ new Map();
+  var eventEl = () => document.getElementById("stxEvent");
+  function overEvent() {
+    const el = eventEl();
+    if (!el || px < 0) return false;
+    const r = el.getBoundingClientRect();
+    return !!r.width && px >= r.left - 4 && px <= r.right + 4 && py >= r.top - 4 && py <= r.bottom + 4;
+  }
+  function wire() {
+    if (wired) return;
+    wired = true;
+    document.addEventListener("pointermove", (e) => {
+      px = e.clientX;
+      py = e.clientY;
+      if (held && !overEvent()) goOut();
+    }, { passive: true, capture: true });
+    document.documentElement.addEventListener("pointerleave", () => {
+      px = py = -1;
+      if (held) goOut();
+    });
+    window.addEventListener("resize", place);
+  }
+  function place() {
+    const box = document.getElementById("stx");
+    if (!box) return;
+    let edge = window.innerWidth || 0;
+    try {
+      const f = document.getElementById("fabStack"), r = f && f.getBoundingClientRect();
+      if (r && r.width > 0) edge = r.left;
+    } catch (e) {
+    }
+    if (edge > 0) box.style.setProperty("--stx-max", Math.max(120, Math.round(edge - 20 - 12)) + "px");
+  }
+  function goOut() {
+    const el = eventEl();
+    held = false;
+    if (!el) return;
+    el.classList.remove("on");
+    clearTimeout(evOut);
+    const clear = () => {
+      if (!el.classList.contains("on")) {
+        el.textContent = "";
+        evText = "";
+      }
+    };
+    if (mgReduceMotion()) clear();
+    else evOut = setTimeout(clear, M_MS.surface + 40);
+  }
+  function expire() {
+    evTimer = 0;
+    if (overEvent()) {
+      held = true;
+      return;
+    }
+    goOut();
+  }
+  function statusEvent(m) {
+    const el = eventEl();
+    m = String(m || "");
+    if (!el || !m) return;
+    wire();
+    place();
+    clearTimeout(evOut);
+    held = false;
+    if (!el.classList.contains("on") || evText !== m) {
+      el.textContent = m;
+      evText = m;
+    }
+    if (!el.classList.contains("on")) {
+      void el.offsetWidth;
+      el.classList.add("on");
+    }
+    clearTimeout(evTimer);
+    evTimer = setTimeout(expire, STX_MS);
+  }
+  function statusProblem(key, m) {
+    const box = document.getElementById("stxProblems");
+    if (!box) return;
+    m = String(m || "");
+    let el = problems.get(key);
+    if (!m) {
+      if (el) {
+        el.remove();
+        problems.delete(key);
+      }
+      return;
+    }
+    wire();
+    place();
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "stx-bad";
+      problems.set(key, el);
+      box.appendChild(el);
+    }
+    el.innerHTML = ICON_LINT_WARNING + "<span>" + esc(m) + "</span>";
+  }
+
   // src/modules/desk-stats.js
   var STATS_DAYS_KEPT = 400;
   var STATS_YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -11048,12 +11185,12 @@ What is typed here stays in this browser.`;
       statsTouch(pack2, "*");
       statsCompact(pack2);
     } else statsTouch(pack2, day);
-    let held = false;
+    let held2 = false;
     try {
-      held = !!(statsWithheld && statsWithheld());
+      held2 = !!(statsWithheld && statsWithheld());
     } catch (e) {
     }
-    if (held) b.x = 1;
+    if (held2) b.x = 1;
     return b;
   }
   var STATS_TOUCHED = /* @__PURE__ */ new WeakMap();
@@ -11251,12 +11388,12 @@ What is typed here stays in this browser.`;
     if (!pack2 || typeof pack2 !== "object") return out;
     const day = STATS_YMD.test(String(today || "")) ? String(today) : statsYmd();
     const w = typeof windowDays === "number" && windowDays > 0 ? windowDays : STATS_USE_DAYS;
-    let held = STATS_RECENT.get(pack2);
-    if (!held || held.day !== day) {
-      held = { day, byW: /* @__PURE__ */ new Map() };
-      STATS_RECENT.set(pack2, held);
+    let held2 = STATS_RECENT.get(pack2);
+    if (!held2 || held2.day !== day) {
+      held2 = { day, byW: /* @__PURE__ */ new Map() };
+      STATS_RECENT.set(pack2, held2);
     }
-    if (held.byW.has(w)) return held.byW.get(w);
+    if (held2.byW.has(w)) return held2.byW.get(w);
     const days = pack2.days && typeof pack2.days === "object" && !Array.isArray(pack2.days) ? pack2.days : {};
     const ids = Array.isArray(pack2.dayIds) ? pack2.dayIds : [];
     const from = statsDayBefore(day, w - 1);
@@ -11267,7 +11404,7 @@ What is typed here stays in this browser.`;
         if (id != null && n > 0) out.set(String(id), (out.get(String(id)) || 0) + n);
       });
     });
-    held.byW.set(w, out);
+    held2.byW.set(w, out);
     return out;
   }
   var STATS_PAIR_DAYS = 28;
@@ -11520,12 +11657,14 @@ What is typed here stays in this browser.`;
   }
   var saveNoticeSeen = false;
   var saveNoticeHeld = false;
+  var saveLine = (tr) => t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since));
   function syncSaveNotice() {
     if (typeof document === "undefined") return;
     const tr = eSaveTrouble(), el = document.getElementById("eSaveWarn");
     if (!tr) {
       if (el) dropNotice(el);
-      if (saveNoticeSeen) toast(t("Your changes are saved again."));
+      statusProblem("save", "");
+      if (saveNoticeSeen) statusEvent(t("Your changes are saved again."));
       saveNoticeSeen = saveNoticeHeld = false;
       return;
     }
@@ -11534,10 +11673,12 @@ What is typed here stays in this browser.`;
     const body = tr.file ? t("Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.") : t("This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.");
     eNotice(
       "eSaveWarn",
-      t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since)),
+      saveLine(tr),
       body.split("{FILE}").join(tr.file),
       () => {
         saveNoticeHeld = true;
+        const now = eSaveTrouble();
+        if (now) statusProblem("save", saveLine(now));
       }
     );
   }
@@ -12056,59 +12197,59 @@ What is typed here stays in this browser.`;
     return subtle.importKey("raw", pub, { name: "Ed25519" }, false, ["verify"]).then((key) => subtle.verify({ name: "Ed25519" }, key, val, data)).then((ok) => ok ? V2_SIG_VALID : V2_SIG_INVALID).catch(() => V2_SIG_INVALID);
   }
   function v2RingRead(src) {
-    const ring = {}, problems = [];
+    const ring = {}, problems2 = [];
     Object.keys(V2_KNOWN_KEYS).forEach((c) => {
       ring[c] = Object.assign({}, V2_KNOWN_KEYS[c]);
     });
-    const out = { ring, problems };
+    const out = { ring, problems: problems2 };
     if (src == null || src === "") return out;
     let doc = src;
     if (typeof src === "string") {
       try {
         doc = JSON.parse(src);
       } catch (e) {
-        problems.push("ring: the file is not JSON, " + e.message);
+        problems2.push("ring: the file is not JSON, " + e.message);
         return out;
       }
     }
     if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
-      problems.push("ring: wanted an object, the file holds " + (Array.isArray(doc) ? "a list" : typeof doc));
+      problems2.push("ring: wanted an object, the file holds " + (Array.isArray(doc) ? "a list" : typeof doc));
       return out;
     }
     if (+doc.format !== V2_RING_FORMAT || doc.kind !== V2_RING_KIND) {
-      problems.push("ring: wanted format " + V2_RING_FORMAT + " and kind " + JSON.stringify(V2_RING_KIND) + ", the file says " + JSON.stringify(doc.format == null ? null : doc.format) + " and " + JSON.stringify(doc.kind == null ? null : doc.kind));
+      problems2.push("ring: wanted format " + V2_RING_FORMAT + " and kind " + JSON.stringify(V2_RING_KIND) + ", the file says " + JSON.stringify(doc.format == null ? null : doc.format) + " and " + JSON.stringify(doc.kind == null ? null : doc.kind));
       return out;
     }
     if (!Array.isArray(doc.keys)) {
-      problems.push("ring: keys is " + (doc.keys == null ? "absent" : "not a list") + ", wanted the entries");
+      problems2.push("ring: keys is " + (doc.keys == null ? "absent" : "not a list") + ", wanted the entries");
       return out;
     }
     doc.keys.forEach((e, i) => {
       const where = "ring entry " + (i + 1) + ": ";
       if (!e || typeof e !== "object" || Array.isArray(e)) {
-        problems.push(where + "not an entry");
+        problems2.push(where + "not an entry");
         return;
       }
       const catId = v2Str(e.catalog), keyId = v2Str(e.keyId), pub = v2Str(e.public);
       if (!V2_ID_RE.test(catId)) {
-        problems.push(where + "catalog " + (e.catalog == null ? "absent" : "malformed") + ", wanted the id a catalog declares");
+        problems2.push(where + "catalog " + (e.catalog == null ? "absent" : "malformed") + ", wanted the id a catalog declares");
         return;
       }
       if (!V2_ID_RE.test(keyId)) {
-        problems.push(where + "keyId " + (e.keyId == null ? "absent" : "malformed") + ", wanted the id the signature carries");
+        problems2.push(where + "keyId " + (e.keyId == null ? "absent" : "malformed") + ", wanted the id the signature carries");
         return;
       }
       if (v2Str(e.alg) !== V2_SIG_ALG) {
-        problems.push(where + "alg " + JSON.stringify(e.alg == null ? null : v2Str(e.alg)) + ", this build verifies " + V2_SIG_ALG);
+        problems2.push(where + "alg " + JSON.stringify(e.alg == null ? null : v2Str(e.alg)) + ", this build verifies " + V2_SIG_ALG);
         return;
       }
       if (!/^[0-9a-f]{64}$/.test(pub)) {
-        problems.push(where + "public " + (e.public == null ? "absent" : "malformed") + ", wanted 64 lower-case hex characters");
+        problems2.push(where + "public " + (e.public == null ? "absent" : "malformed") + ", wanted 64 lower-case hex characters");
         return;
       }
       if (!ring[catId]) ring[catId] = {};
       if (ring[catId][keyId] && ring[catId][keyId] !== pub) {
-        problems.push(where + "a second public key under key id " + keyId + " for catalog " + catId + ", the first stands");
+        problems2.push(where + "a second public key under key id " + keyId + " for catalog " + catId + ", the first stands");
         return;
       }
       ring[catId][keyId] = pub;
@@ -12120,23 +12261,23 @@ What is typed here stays in this browser.`;
   var V2_TEAM_FILE = "etiuda-team.json";
   var V2_TEAM_ID_RE = /^t-[0-9a-f]{16}$/;
   function v2TeamRead(src) {
-    const problems = [], out = { team: null, problems };
+    const problems2 = [], out = { team: null, problems: problems2 };
     if (src == null || src === "") return out;
     let doc = src;
     if (typeof src === "string") {
       try {
         doc = JSON.parse(src);
       } catch (e) {
-        problems.push("team: the file is not JSON, " + e.message);
+        problems2.push("team: the file is not JSON, " + e.message);
         return out;
       }
     }
     if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
-      problems.push("team: wanted an object");
+      problems2.push("team: wanted an object");
       return out;
     }
     if (+doc.format !== V2_TEAM_FORMAT || doc.kind !== V2_TEAM_KIND) {
-      problems.push("team: wanted format " + V2_TEAM_FORMAT + " and kind " + JSON.stringify(V2_TEAM_KIND));
+      problems2.push("team: wanted format " + V2_TEAM_FORMAT + " and kind " + JSON.stringify(V2_TEAM_KIND));
       return out;
     }
     const hex64 = /^[0-9a-f]{64}$/, lead = doc.lead, bad = [];
@@ -12150,31 +12291,31 @@ What is typed here stays in this browser.`;
     if (!Array.isArray(doc.catalogs)) bad.push("catalogs: wanted the list of catalog ids");
     if (!Array.isArray(doc.roster)) bad.push("roster: wanted the list of desks");
     if (bad.length) {
-      bad.forEach((b) => problems.push("team " + b));
+      bad.forEach((b) => problems2.push("team " + b));
       return out;
     }
     const team = Object.assign({}, doc, { catalogs: [], roster: [] }), seen = {};
     doc.catalogs.forEach((c, i) => {
-      if (!V2_ID_RE.test(v2Str(c))) problems.push("team catalogs[" + i + "]: wanted a catalog id");
+      if (!V2_ID_RE.test(v2Str(c))) problems2.push("team catalogs[" + i + "]: wanted a catalog id");
       else if (team.catalogs.indexOf(c) < 0) team.catalogs.push(c);
     });
     doc.roster.forEach((e, i) => {
       const where = "team roster[" + i + "]: ", d = e && typeof e === "object" && !Array.isArray(e) ? e.desk : null;
       if (!d || typeof d !== "object" || Array.isArray(d) || !/^k-[0-9a-f]{16}$/.test(v2Str(d.id)) || !hex64.test(v2Str(d.key)) || !hex64.test(v2Str(d.box))) {
-        problems.push(where + "wanted a desk with its id, key and box");
+        problems2.push(where + "wanted a desk with its id, key and box");
         return;
       }
       if (d.name !== void 0 && typeof d.name !== "string" || e.name !== void 0 && typeof e.name !== "string") {
-        problems.push(where + "a name that is not text");
+        problems2.push(where + "a name that is not text");
         return;
       }
       if (seen[d.id]) {
-        problems.push(where + "desk " + d.id + " a second time, the first stands");
+        problems2.push(where + "desk " + d.id + " a second time, the first stands");
         return;
       }
       seen[d.id] = 1;
       if (e.wrap !== void 0 && !(e.wrap && typeof e.wrap === "object" && e.wrap.epoch === doc.epoch && hex64.test(v2Str(e.wrap.enc)) && /^[0-9a-f]{96}$/.test(v2Str(e.wrap.ct)))) {
-        problems.push(where + "a wrap that is not the team's current key, the desk stands without it");
+        problems2.push(where + "a wrap that is not the team's current key, the desk stands without it");
         e = Object.assign({}, e);
         delete e.wrap;
       }
@@ -12182,7 +12323,7 @@ What is typed here stays in this browser.`;
     });
     const rc = doc.recovery;
     if (rc !== void 0 && !(rc && typeof rc === "object" && rc.epoch === doc.epoch && rc.kdf === "scrypt" && rc.cipher === "aes-256-gcm" && [rc.N, rc.r, rc.p].every((x) => Number.isInteger(x) && x > 0) && /^[0-9a-f]{32}$/.test(v2Str(rc.salt)) && /^[0-9a-f]{24}$/.test(v2Str(rc.iv)) && /^[0-9a-f]{96}$/.test(v2Str(rc.ct)))) {
-      problems.push("team recovery: wanted the team's current key under a passphrase, the team stands without it");
+      problems2.push("team recovery: wanted the team's current key under a passphrase, the team stands without it");
       delete team.recovery;
     }
     out.team = team;
@@ -13405,7 +13546,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-16";
+  var E_BUILT = "2026-12-17";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -16517,17 +16658,17 @@ What is typed here stays in this browser.`;
     document.body.appendChild(wrap);
     translateTree(wrap);
     const inp = wireNameField(wrap, raw);
-    const place = () => {
+    const place2 = () => {
       const r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
       const m = r && r.width ? null : document.getElementById("settingsBtn"), b = m && m.getBoundingClientRect();
       if (r && r.width) placeBubble(wrap, { top: r.top, left: r.left, width: r.width, height: r.height }, { width: 340 });
       else if (b && b.width) placeBubble(wrap, { top: b.top, left: b.left, width: b.width, height: b.height }, { width: 340 });
       else wrap.setAttribute("data-side", "none");
     };
-    place();
-    addEventListener("resize", place);
+    place2();
+    addEventListener("resize", place2);
     const close = () => {
-      removeEventListener("resize", place);
+      removeEventListener("resize", place2);
       dismissNode(wrap);
     };
     const save = () => {
@@ -19780,16 +19921,16 @@ What is typed here stays in this browser.`;
       const r = o && typeof o.getBoundingClientRect === "function" ? o.getBoundingClientRect() : null;
       return r && (r.width || r.height) ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
     };
-    const place = () => {
+    const place2 = () => {
       const r = originRect();
       placeBubble(wrap, r || { top: 0, left: innerWidth - 24, width: 0, height: 40 }, { width: opts.width || 340, prefer: opts.prefer || "below" });
     };
-    place();
+    place2();
     const dropHang = opts.hang && wrap.isConnected && typeof opts.origin === "function" ? hangBubble(wrap, () => {
       const r = originRect();
       return r ? opts.origin() : null;
     }, { width: opts.width || 340, prefer: opts.prefer || "below", leave: typeof opts.leave === "function" ? opts.leave : () => close() }) : null;
-    if (typeof addEventListener === "function") addEventListener("resize", place);
+    if (typeof addEventListener === "function") addEventListener("resize", place2);
     let closed = false;
     const onOutside = (e) => {
       if (wrap.contains && wrap.contains(e.target)) return;
@@ -19800,7 +19941,7 @@ What is typed here stays in this browser.`;
       closed = true;
       if (typeof document.removeEventListener === "function") document.removeEventListener("pointerdown", onOutside, true);
       if (dropHang) dropHang();
-      if (typeof removeEventListener === "function") removeEventListener("resize", place);
+      if (typeof removeEventListener === "function") removeEventListener("resize", place2);
       dismissNode(wrap);
       if (id && bubbleClosers.get(id) === close) bubbleClosers.delete(id);
       if (typeof opts.onClose === "function") opts.onClose();
@@ -19820,7 +19961,7 @@ What is typed here stays in this browser.`;
       if (typeof opts.onEscape === "function") opts.onEscape(close);
       else close();
     });
-    return { wrap, close, place };
+    return { wrap, close, place: place2 };
   }
   var joinBubbleClose = null;
   function closeJoinBubble() {
@@ -20195,11 +20336,11 @@ What is typed here stays in this browser.`;
     const t2 = editionText(m, key);
     return (m && +m.alt ? splitPartsRaw(t2) : [t2]).map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean).join("\n");
   }
-  function editionChanges(held, offered2, layer, textOnly) {
+  function editionChanges(held2, offered2, layer, textOnly) {
     const lay = layer || {}, ov = lay.overrides || {};
     const gone = new Set(lay.removed || []), stars = new Set(lay.favourites || []);
-    const keys = editionFieldKeys(held, offered2), replies = keys.filter((k) => k.field === "body");
-    const was = new Map((held && held.cards || []).map((m) => [String(m.id), m]));
+    const keys = editionFieldKeys(held2, offered2), replies = keys.filter((k) => k.field === "body");
+    const was = new Map((held2 && held2.cards || []).map((m) => [String(m.id), m]));
     const now = new Map((offered2 && offered2.cards || []).map((m) => [String(m.id), m]));
     const standing = (m, id, b) => {
       if (textOnly) return {};
@@ -20313,8 +20454,8 @@ What is typed here stays in this browser.`;
 
   // src/modules/edition-marks.js
   var EDITION_MARKS = "EditionMarks";
-  function editionMarksFrom(held, changes, name) {
-    const was = new Map((held && held.cards || []).map((m) => [String(m.id), m]));
+  function editionMarksFrom(held2, changes, name) {
+    const was = new Map((held2 && held2.cards || []).map((m) => [String(m.id), m]));
     const out = { r: name && name.r != null ? name.r : null, e: String(name && name.e || ""), cards: {} };
     (changes && changes.items || []).forEach((it) => {
       if (it.kind !== "changed" && it.kind !== "new") return;
@@ -21560,12 +21701,12 @@ What is typed here stays in this browser.`;
       } else if (c.classList.contains("deck-open") && id) deckOpenIds.add(id);
       if (deckKbdCard && id && deckKbdCard.dataset && deckKbdCard.dataset.id === id) deckKbdCard = c;
       const shouldOpen = id && deckOpenIds.has(id) && (dragging || here) || here || c === deckKbdCard;
-      const held = shouldOpen && id ? deckRestHeld.get(id) : "";
+      const held2 = shouldOpen && id ? deckRestHeld.get(id) : "";
       c._deckRest = L.rest;
-      c.style.height = held || deckPx(L.rest);
+      c.style.height = held2 || deckPx(L.rest);
       c.style.setProperty("--deck-rest-bottom", deckPx(L.restBottom));
       c.style.setProperty("--deck-extra", deckPx(L.extra));
-      c._deckGrow = held ? Math.max(0, L.grow + L.rest - parseFloat(held)) : L.grow;
+      c._deckGrow = held2 ? Math.max(0, L.grow + L.rest - parseFloat(held2)) : L.grow;
       s.forEach((e, k) => {
         const v = L.slabs[k];
         e.style.setProperty("--deck-z", String(v.z));
@@ -22052,8 +22193,8 @@ What is typed here stays in this browser.`;
     if (m === "2") return 2;
     const avail = colBoxWidth();
     if (!avail) return 1;
-    const px = colFloor() * remPx();
-    return Math.max(1, Math.floor((avail + COL_GAP) / (px + COL_GAP)));
+    const px2 = colFloor() * remPx();
+    return Math.max(1, Math.floor((avail + COL_GAP) / (px2 + COL_GAP)));
   }
   function colPlan(kinds, n) {
     const out = { mode: "none", runs: [], lead: [], trail: [], seps: 0, cols: n, band: null };
@@ -22396,10 +22537,10 @@ What is typed here stays in this browser.`;
   function rearmTrustRecheck() {
     trustRechecked = false;
   }
-  function recheckHeldTrust(found, held, then) {
-    if (trustRechecked || !found || !held) return;
+  function recheckHeldTrust(found, held2, then) {
+    if (trustRechecked || !found || !held2) return;
     trustRechecked = true;
-    if (eCatalogSignature(found) !== eCatalogSignature(held)) return;
+    if (eCatalogSignature(found) !== eCatalogSignature(held2)) return;
     catalogTrust(found).then((s) => {
       const e = trustEntry(found);
       if (!s || s === heldCatalogTrust() && (e ? e.pub : "") === (nsGet(SIGNER_PUB_KEY) || "")) return;
@@ -22407,7 +22548,7 @@ What is typed here stays in this browser.`;
       if (typeof then === "function") then();
     });
   }
-  function settleHeldTrust(found, held) {
+  function settleHeldTrust(found, held2) {
     let lowered = false;
     return leadsAsked().then((leads) => {
       const pub = nsGet(SIGNER_PUB_KEY) || "";
@@ -22422,7 +22563,7 @@ What is typed here stays in this browser.`;
         nsDel(SIGNER_PUB_KEY);
         lowered = true;
       };
-      if (!found || !held || eCatalogSignature(found) !== eCatalogSignature(held)) {
+      if (!found || !held2 || eCatalogSignature(found) !== eCatalogSignature(held2)) {
         unconfirmed();
         return;
       }
@@ -22437,10 +22578,10 @@ What is typed here stays in this browser.`;
     }).catch(() => {
     }).then(() => lowered);
   }
-  function settleHeldTrustWithin(found, held) {
+  function settleHeldTrustWithin(found, held2) {
     return new Promise((done) => {
       const late = setTimeout(() => done(false), TRUST_WAIT_MS);
-      settleHeldTrust(found, held).then((lowered) => {
+      settleHeldTrust(found, held2).then((lowered) => {
         clearTimeout(late);
         done(lowered);
       });
@@ -22896,8 +23037,8 @@ What is typed here stays in this browser.`;
     const el = same && pane.contains(same) ? same : pane.querySelector("input,textarea,select,[contenteditable]");
     if (el) el.focus();
   }
-  function modalHead(title, lead, nav, name, place) {
-    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button></h2>";
+  function modalHead(title, lead, nav, name, place2) {
+    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place2) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button></h2>";
   }
   var lastInputWasKey = false;
   function wireFocusModality() {
@@ -23507,11 +23648,11 @@ What is typed here stays in this browser.`;
     return true;
   }
   function edBeforeOpen(cfg) {
-    const place = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
+    const place2 = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
     const edition = edEditionReset;
     edEditionReset = false;
-    if (place && edHeld) edRestore(true);
-    if (place && !modalEl.hidden && edPlaceKind) {
+    if (place2 && edHeld) edRestore(true);
+    if (place2 && !modalEl.hidden && edPlaceKind) {
       const entry = cfg.entry == null ? null : cfg.entry;
       const w = edWinOf(cfg.place, entry);
       if (w && w !== edActiveWin) edActivate(w, true);
@@ -23519,17 +23660,17 @@ What is typed here stays in this browser.`;
       return;
     }
     if (modalEl.hidden || !edPlaceKind) return;
-    if (!place && !edHeld) {
+    if (!place2 && !edHeld) {
       edHold();
       edHeld.editionReset = edition;
       modalEl.classList.add("ed-held");
     }
   }
   function edAfterOpen(cfg) {
-    const place = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
-    if (place && modalEl.hidden === false && !edPlaceKind) edDeskFocus = modalOpener;
-    edAgain = place && typeof cfg.again === "function" ? cfg.again : null;
-    if (place) {
+    const place2 = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
+    if (place2 && modalEl.hidden === false && !edPlaceKind) edDeskFocus = modalOpener;
+    edAgain = place2 && typeof cfg.again === "function" ? cfg.again : null;
+    if (place2) {
       const entry = cfg.entry == null ? null : cfg.entry;
       if (!edActiveWin) {
         edActiveWin = { kind: cfg.place, entry, seq: ++edSeq, shell: null, state: null, cause: "", min: false };
@@ -23572,14 +23713,14 @@ What is typed here stays in this browser.`;
     edReopen(fn);
   }
   function edSelfRedraw(fn) {
-    const step = edStepping, place = edInPlace;
+    const step = edStepping, place2 = edInPlace;
     edStepping = true;
     edInPlace = true;
     try {
       return fn();
     } finally {
       edStepping = step;
-      edInPlace = place;
+      edInPlace = place2;
     }
   }
   function edGo(run) {
@@ -24895,7 +25036,7 @@ What is typed here stays in this browser.`;
         }
       });
     }
-    function wire() {
+    function wire2() {
       const list2 = el("meNextList"), q = el("meNextFind"), root = list2 && list2.closest(".nx");
       if (!list2 || !root) return;
       const was = el("meNextWas");
@@ -25023,7 +25164,7 @@ What is typed here stays in this browser.`;
     return {
       sum,
       body,
-      wire,
+      wire: wire2,
       refresh,
       fields: () => touched ? nextSaveFields(rows, catalog, base, ov, true) : nextStoredFields(card, catalog, base, ov)
     };
@@ -25439,8 +25580,8 @@ What is typed here stays in this browser.`;
     const v = parseFloat(lsGet("eRailW") || "");
     return v >= RAIL_W_MIN && v <= RAIL_W_MAX ? v : 0;
   }
-  function applyRailWidth(px) {
-    document.documentElement.style.setProperty("--rail-max", Math.round(px) + "px");
+  function applyRailWidth(px2) {
+    document.documentElement.style.setProperty("--rail-max", Math.round(px2) + "px");
   }
   function applyStoredRailWidth() {
     const w = railStoredWidth();
@@ -25457,7 +25598,7 @@ What is typed here stays in this browser.`;
   var RAIL_DOCK_COLS = 2;
   function railDockMin() {
     const cs = getComputedStyle(document.documentElement);
-    const px = (name, fallback2) => {
+    const px2 = (name, fallback2) => {
       const v = parseFloat(cs.getPropertyValue(name));
       return v > 0 ? v : fallback2;
     };
@@ -25465,9 +25606,9 @@ What is typed here stays in this browser.`;
     const floor = colFloor();
     const rem = remPx();
     const need = n * floor * rem + (n - 1) * COL_GAP;
-    const cost = railMaxWidth() + px("--rail-gap", 18);
+    const cost = railMaxWidth() + px2("--rail-gap", 18);
     const box = colBoxWidth();
-    const chrome = box ? window.innerWidth - box + (railDocked() ? 0 : cost) : cost + 2 * px("--app-pad", 14);
+    const chrome = box ? window.innerWidth - box + (railDocked() ? 0 : cost) : cost + 2 * px2("--app-pad", 14);
     return Math.round(need + chrome);
   }
   var RAIL_DOCK_MIN = 0;
@@ -25853,22 +25994,22 @@ What is typed here stays in this browser.`;
     else if (show) syncRailGeometry();
   }
   function updateModifierPeek(e) {
-    const held = !!(e && (e.ctrlKey || e.metaKey));
-    modifierHeld = held;
+    const held2 = !!(e && (e.ctrlKey || e.metaKey));
+    modifierHeld = held2;
     document.body.classList.toggle("shift-held", !!(e && e.shiftKey));
-    document.body.classList.toggle("ctrl-held", held);
+    document.body.classList.toggle("ctrl-held", held2);
     requestAnimationFrame(applyOverlapOrder);
     const slot = pillsSlot();
     if (!pillsWanted()) {
       document.body.classList.remove("pills-lines-expand");
       if (slot) slot.classList.remove("pills-expand");
-      if (held !== document.body.classList.contains("pills-peek")) {
-        animatePillsBox(() => document.body.classList.toggle("pills-peek", held), M_MS.reveal);
+      if (held2 !== document.body.classList.contains("pills-peek")) {
+        animatePillsBox(() => document.body.classList.toggle("pills-peek", held2), M_MS.reveal);
       }
     } else {
       document.body.classList.remove("pills-peek");
-      document.body.classList.toggle("pills-lines-expand", held);
-      if (slot) slot.classList.toggle("pills-expand", held);
+      document.body.classList.toggle("pills-lines-expand", held2);
+      if (slot) slot.classList.toggle("pills-expand", held2);
     }
     applyRailPeek();
     scheduleRailGeometry();
@@ -26459,7 +26600,7 @@ What is typed here stays in this browser.`;
       if (res.ready === false && toasted !== mine && rows.some((r) => r.surface === "card")) {
         toasted = mine;
         try {
-          toast(t("Preparing the catalog for search by meaning; word search works meanwhile."));
+          statusEvent(t("Preparing the catalog for search by meaning; word search works meanwhile."));
         } catch (e) {
         }
       }
@@ -27466,14 +27607,14 @@ What is typed here stays in this browser.`;
   function syncIntentOrder() {
     if (!Array.isArray(intentOrder)) setIntentOrder([]);
     const seen = {}, out = [];
-    function place(i) {
+    function place2(i) {
       i = +i;
       if (!Number.isInteger(i) || i < 0 || i >= intentCount() || seen[i]) return;
       seen[i] = 1;
       out.push(i);
     }
-    intentOrder.forEach(place);
-    for (let i = 0; i < intentCount(); i++) place(i);
+    intentOrder.forEach(place2);
+    for (let i = 0; i < intentCount(); i++) place2(i);
     setIntentOrder(out);
     saveIntentOrder();
   }
@@ -28404,7 +28545,7 @@ What is typed here stays in this browser.`;
     setTimeout(() => fresh.forEach((el) => el.classList.remove("e-unfolding")), 260);
   }
   function animateCardFold(id) {
-    const willShut = !isCardFolded(id), held = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".card-fold"));
+    const willShut = !isCardFolded(id), held2 = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".card-fold"));
     flipCardsAround(() => {
       toggleCardFold(id);
       hooks.render();
@@ -28412,7 +28553,7 @@ What is typed here stays in this browser.`;
     const card = list && list.querySelector('.card[data-id="' + cssEsc(id) + '"]');
     const fold = card && card.querySelector(".card-fold");
     if (!fold) return;
-    if (held) fold.focus({ preventScroll: true });
+    if (held2) fold.focus({ preventScroll: true });
     if (mgReduceMotion()) return;
     const turn = willShut ? "e-turn-shut" : "e-turn-open";
     fold.classList.add(turn);
@@ -28838,9 +28979,9 @@ What is typed here stays in this browser.`;
     if (eFreshR) return;
     eFreshR = requestAnimationFrame(() => requestAnimationFrame(() => {
       eFreshR = 0;
-      const held = eFreshHeld;
+      const held2 = eFreshHeld;
       eFreshHeld = [];
-      held.forEach((x) => {
+      held2.forEach((x) => {
         if (x.style.contentVisibility === "visible") x.style.contentVisibility = "";
       });
     }));
@@ -29586,8 +29727,8 @@ What is typed here stays in this browser.`;
       });
     });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const img = ctx.getImageData(0, 0, cv.width, cv.height), lum = lx.getImageData(0, 0, lc.width, lc.height).data, px = img.data;
-    for (let i = 3; i < px.length; i += 4) px[i] = px[i] * lum[i - 3] / 255;
+    const img = ctx.getImageData(0, 0, cv.width, cv.height), lum = lx.getImageData(0, 0, lc.width, lc.height).data, px2 = img.data;
+    for (let i = 3; i < px2.length; i += 4) px2[i] = px2[i] * lum[i - 3] / 255;
     ctx.putImageData(img, 0, 0);
   }
   function headerPaint(node) {
@@ -30081,7 +30222,7 @@ What is typed here stays in this browser.`;
         off.push(() => el.removeEventListener(ev, fn, opt));
       }
     };
-    let held = "";
+    let held2 = "";
     const loose = () => {
       const a = doc && doc.activeElement;
       return !a || a === body || a === (doc && doc.documentElement);
@@ -30089,7 +30230,7 @@ What is typed here stays in this browser.`;
     const hold = (e) => {
       const k = e.key, gr = !!(e.getModifierState && e.getModifierState("AltGraph"));
       if (typeof k === "string" && k.length === 1 && (gr || !(e.ctrlKey || e.metaKey || e.altKey)) && !e.isComposing && loose()) {
-        held += k;
+        held2 += k;
         e.preventDefault();
       }
     };
@@ -30271,8 +30412,8 @@ What is typed here stays in this browser.`;
       const f = typeof o.focus === "function" ? o.focus() : o.focus;
       if (f && loose()) {
         if (f.focus) f.focus({ preventScroll: true });
-        if (held && typeof f.value === "string") {
-          f.value += held;
+        if (held2 && typeof f.value === "string") {
+          f.value += held2;
           const Ev = win && win.Event || (typeof Event !== "undefined" ? Event : null);
           if (typeof Ev === "function" && f.dispatchEvent) f.dispatchEvent(new Ev("input", { bubbles: true }));
         }
@@ -33270,11 +33411,11 @@ What is typed here stays in this browser.`;
       if (tlw && !tlw.contains(e.target)) closeTabList(false);
     });
     addEventListener("keydown", (e) => {
-      const held = heldMenu();
-      if (held && !e.ctrlKey && !e.altKey && !e.metaKey && ["ArrowDown", "ArrowUp", "Home", "End", "Tab"].indexOf(e.key) > -1) {
+      const held2 = heldMenu();
+      if (held2 && !e.ctrlKey && !e.altKey && !e.metaKey && ["ArrowDown", "ArrowUp", "Home", "End", "Tab"].indexOf(e.key) > -1) {
         e.preventDefault();
         e.stopPropagation();
-        const items = menuItems(held), at = items.indexOf(document.activeElement), n = items.length;
+        const items = menuItems(held2), at = items.indexOf(document.activeElement), n = items.length;
         const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : ((at < 0 ? -1 : at) + (e.key === "ArrowUp" || e.key === "Tab" && e.shiftKey ? -1 : 1) + n) % n;
         if (items[to]) items[to].focus();
         return;
@@ -33402,11 +33543,11 @@ What is typed here stays in this browser.`;
     const first = menuItems(menu)[0];
     if (first) first.focus();
   }
-  function giveFocusBack(held) {
+  function giveFocusBack(held2) {
     const to = menuReturn;
     menuReturn = null;
     if (to && document.contains(to) && typeof to.focus === "function") to.focus();
-    else if (document.activeElement && held.contains(document.activeElement)) document.activeElement.blur();
+    else if (document.activeElement && held2.contains(document.activeElement)) document.activeElement.blur();
   }
   function closeMoreMenu() {
     const m = $("#moreMenu"), b = $("#moreBtn");
@@ -34916,10 +35057,10 @@ What is typed here stays in this browser.`;
       const k = String(m && m.t || "").trim();
       (byTitle[k] = byTitle[k] || []).push(m);
     });
-    const held = new Set(Object.keys(pack.overrides || {}));
-    ID_LISTS.forEach((n2) => (pack[n2] || []).forEach((id) => held.add(id)));
+    const held2 = new Set(Object.keys(pack.overrides || {}));
+    ID_LISTS.forEach((n2) => (pack[n2] || []).forEach((id) => held2.add(id)));
     let n = 0;
-    held.forEach((id) => {
+    held2.forEach((id) => {
       const k = alive.has(id) ? null : /^b:([^:]*):([\s\S]*)$/.exec(String(id));
       if (!k) return;
       const hits = (byTitle[k[2].trim()] || []).filter((m) => m.c === k[1] || m.c === "t-" + k[1]);
@@ -35596,9 +35737,9 @@ What is typed here stays in this browser.`;
     if (pin) eCatalogDeclined(pin);
   }
   function nameHeldCatalog() {
-    const held = storedCatalog(), found = eCatalog();
-    if (!held || !held.pin || !found) return false;
-    if (eCatalogSignature(held) !== eCatalogSignature(found)) return false;
+    const held2 = storedCatalog(), found = eCatalog();
+    if (!held2 || !held2.pin || !found) return false;
+    if (eCatalogSignature(held2) !== eCatalogSignature(found)) return false;
     const doc = catalogDocOf(found);
     if (!doc) return false;
     let text = "";
@@ -35607,14 +35748,14 @@ What is typed here stays in this browser.`;
     } catch (e) {
       return false;
     }
-    eCatalogTaken(held.pin, text);
+    eCatalogTaken(held2.pin, text);
     return true;
   }
   function pinStoredFrom(found) {
-    const held = storedCatalog();
-    if (!held || held.pin || !found || !isCatalogUpdate(found, held) || eCatalogSignature(found) !== eCatalogSignature(held)) return false;
+    const held2 = storedCatalog();
+    if (!held2 || held2.pin || !found || !isCatalogUpdate(found, held2) || eCatalogSignature(found) !== eCatalogSignature(held2)) return false;
     const p = pinned(found).pin;
-    return !!p && storeCatalog(Object.assign({}, held, { pin: p }));
+    return !!p && storeCatalog(Object.assign({}, held2, { pin: p }));
   }
   function followRenamedFile(old, name, at) {
     if (!name || name === old) return false;
@@ -35899,11 +36040,11 @@ What is typed here stays in this browser.`;
     return lsSet(KEPT_KEY, s, true) && lsGet(KEPT_KEY) === s;
   }
   function keepOutgoing() {
-    const held = storedCatalog(), id = held ? String(held.id || "") : "";
+    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "";
     if (!id || nsGet("CatalogFile")) return true;
     const all = keptStore();
     if (!all) return false;
-    all[id] = { id, at: Date.now(), catalog: held, from: String(nsGet("CatalogFrom") || "") };
+    all[id] = { id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") };
     return keptWrite(all);
   }
   function listKept() {
@@ -38213,7 +38354,7 @@ What is typed here stays in this browser.`;
     const known = marginKnown(catalogVariables());
     const sil = { fields: {}, langs: {} };
     let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
-    let tokUp = false, held = null;
+    let tokUp = false, held2 = null;
     const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
     const findings = (b) => marginFindings({
       text: b.ta.value,
@@ -38265,7 +38406,7 @@ What is typed here stays in this browser.`;
     const unmarkTabs = () => {
       if (modalCard) modalCard.querySelectorAll(".lang-tabs .me-stale").forEach((x) => x.classList.remove("me-stale"));
     };
-    const place = () => {
+    const place2 = () => {
       if (!bub || !box) return;
       if (!box.ta.isConnected) {
         down();
@@ -38303,7 +38444,7 @@ What is typed here stays in this browser.`;
     };
     const show = (b, fl, i, viaKey) => {
       if (tokUp && !viaKey) {
-        held = () => pause(b);
+        held2 = () => pause(b);
         return;
       }
       const f = fl[i], was = bub && !folded && bub.style.visibility !== "hidden" ? bub.getBoundingClientRect() : null;
@@ -38325,7 +38466,7 @@ What is typed here stays in this browser.`;
         if (tab) tab.classList.add("me-stale");
       }
       paint(b, fl);
-      place();
+      place2();
       if (was && !mgReduceMotion() && bub.animate) {
         const now = bub.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
         if (dx || dy) bub.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: M_MS.travel, easing: E_SPRING });
@@ -38349,7 +38490,7 @@ What is typed here stays in this browser.`;
       unmarkTabs();
       bub.innerHTML = '<p class="e-margin-said">' + esc(words.replace("{N}", fl.length)) + "</p>";
       paint(box, fl);
-      place();
+      place2();
       describe(box, fl);
       marginSay(bub.textContent);
     };
@@ -38367,7 +38508,7 @@ What is typed here stays in this browser.`;
       if (i > -1) {
         cur = fl[i];
         bub.innerHTML = marginBubbleHtml(cur, i + 1, fl.length, known);
-        place();
+        place2();
         return;
       }
       show(b, fl, 0, false);
@@ -38384,7 +38525,7 @@ What is typed here stays in this browser.`;
         if (i < 0) hide();
         else {
           cur = fl[i];
-          place();
+          place2();
         }
       }
       clearTimeout(pauseT);
@@ -38393,7 +38534,7 @@ What is typed here stays in this browser.`;
     const onScroll = (e) => {
       const b = boxes.find((x) => x.ta === e.target);
       if (b) b.mir.scrollTop = b.ta.scrollTop;
-      place();
+      place2();
     };
     const onKey = (e) => {
       if (e.key !== "F8" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
@@ -38488,7 +38629,7 @@ What is typed here stays in this browser.`;
       boxes.forEach((b) => {
         if (b.ta.offsetWidth) metrics(b);
       });
-      place();
+      place2();
     };
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
     const mo = typeof MutationObserver === "function" && modalCard ? new MutationObserver(() => {
@@ -38519,7 +38660,7 @@ What is typed here stays in this browser.`;
       removeEventListener("resize", onResize);
       if (modalCard) {
         modalCard.removeEventListener("click", onTabs);
-        modalCard.removeEventListener("scroll", place, true);
+        modalCard.removeEventListener("scroll", place2, true);
       }
       if (ro) ro.disconnect();
       if (mo) mo.disconnect();
@@ -38548,8 +38689,8 @@ What is typed here stays in this browser.`;
       onClose: () => {
         tokUp = false;
         if (bub) bub.classList.remove("e-held");
-        const h = held;
-        held = null;
+        const h = held2;
+        held2 = null;
         if (h && !dead) h();
       }
     });
@@ -38559,7 +38700,7 @@ What is typed here stays in this browser.`;
     addEventListener("resize", onResize);
     if (modalCard) {
       modalCard.addEventListener("click", onTabs);
-      modalCard.addEventListener("scroll", place, true);
+      modalCard.addEventListener("scroll", place2, true);
     }
     if (mo) mo.observe(modalCard, { childList: true });
     MG = { down };
@@ -39331,28 +39472,28 @@ What is typed here stays in this browser.`;
       putBack(was);
     }, null, from);
   }
-  function mergeById(held, now) {
+  function mergeById(held2, now) {
     const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-    if (Array.isArray(held) && Array.isArray(now)) {
+    if (Array.isArray(held2) && Array.isArray(now)) {
       const idOf = (x) => plain(x) && typeof x.id === "string" ? "o:" + x.id : typeof x === "string" ? "s:" + x : "j:" + JSON.stringify(x);
       const byId = new Map(now.map((x) => [idOf(x), x]));
-      const out = held.map((x) => byId.has(idOf(x)) ? byId.get(idOf(x)) : x), ids = new Set(held.map(idOf));
+      const out = held2.map((x) => byId.has(idOf(x)) ? byId.get(idOf(x)) : x), ids = new Set(held2.map(idOf));
       now.forEach((x) => {
         if (!ids.has(idOf(x))) out.push(x);
       });
       return out;
     }
-    if (plain(held) && plain(now)) return Object.assign({}, held, now);
+    if (plain(held2) && plain(now)) return Object.assign({}, held2, now);
     return now;
   }
-  function heldInto(key, held, now) {
-    if (held == null || now == null) return held == null ? now : held;
+  function heldInto(key, held2, now) {
+    if (held2 == null || now == null) return held2 == null ? now : held2;
     let h, n;
     try {
-      h = JSON.parse(held);
+      h = JSON.parse(held2);
       n = JSON.parse(now);
     } catch (e) {
-      return held;
+      return held2;
     }
     if (!/Pack$/.test(key) || !h || typeof h !== "object" || Array.isArray(h) || !n || typeof n !== "object" || Array.isArray(n)) return JSON.stringify(mergeById(h, n));
     const out = Object.assign({}, h);
@@ -39361,11 +39502,11 @@ What is typed here stays in this browser.`;
     });
     return JSON.stringify(out);
   }
-  function tabsInto(held, now) {
-    if (held == null || now == null) return held == null ? now : held;
+  function tabsInto(held2, now) {
+    if (held2 == null || now == null) return held2 == null ? now : held2;
     let h, n;
     try {
-      h = JSON.parse(held);
+      h = JSON.parse(held2);
       n = JSON.parse(now);
     } catch (e) {
       return now;
@@ -39515,9 +39656,9 @@ What is typed here stays in this browser.`;
   function editionNoteHtml(note, cls) {
     return '<div class="' + cls + '"><small>' + esc(t("Note for this revision")) + "</small><p>" + esc(note) + "</p></div>";
   }
-  function editionCard(it, held, offered2) {
+  function editionCard(it, held2, offered2) {
     const find = (c) => (c && c.cards || []).find((m) => String(m.id) === it.id);
-    return find(it.kind === "removed" ? held : offered2) || find(held) || { id: it.id };
+    return find(it.kind === "removed" ? held2 : offered2) || find(held2) || { id: it.id };
   }
   function editionPledgeLine(it) {
     if (!it.commitment) return "";
@@ -39529,15 +39670,15 @@ What is typed here stays in this browser.`;
     if (it.kind === "retired" && it.asleep) return t("It comes back with your star and your edits.");
     return "";
   }
-  function editionRowInner(it, held, c, own) {
+  function editionRowInner(it, held2, c, own) {
     const sub = own ? own(it) : editionSubline(it, c), pledge = editionPledgeLine(it);
-    return '<span class="ec-kind">' + esc(editionKindWord(it.kind)) + '</span><span class="ec-t">' + esc(cardTitle(editionCard(it, held, c)) || it.id) + (pledge ? "<small>" + esc(pledge) + "</small>" : "") + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>";
+    return '<span class="ec-kind">' + esc(editionKindWord(it.kind)) + '</span><span class="ec-t">' + esc(cardTitle(editionCard(it, held2, c)) || it.id) + (pledge ? "<small>" + esc(pledge) + "</small>" : "") + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>";
   }
-  function editionOfferHtml(c, held, changes) {
+  function editionOfferHtml(c, held2, changes) {
     const note = editionNoteText(c, uiLang()), items = changes.items;
     if (!items.length && !note) return "";
     const shown2 = editionShown(items), more = items.length - shown2;
-    return '<div class="ec-change">' + (note ? editionNoteHtml(note, "ec-note") : "") + (items.length ? editionCountsHtml(changes.counts) : "") + (items.length ? '<ul class="ec-list">' + items.slice(0, shown2).map((it) => '<li data-ec-id="' + esc(it.id) + '">' + editionRowInner(it, held, c) + "</li>").join("") + "</ul>" : "") + (more > 0 ? '<div class="ec-more">' + esc(t("and {N} more").split("{N}").join(String(more))) + "</div>" : "") + "</div>" + (items.length ? '<button type="button" class="ec-diff" id="ecDiff">' + esc(t("Show the differences")) + "</button>" : "");
+    return '<div class="ec-change">' + (note ? editionNoteHtml(note, "ec-note") : "") + (items.length ? editionCountsHtml(changes.counts) : "") + (items.length ? '<ul class="ec-list">' + items.slice(0, shown2).map((it) => '<li data-ec-id="' + esc(it.id) + '">' + editionRowInner(it, held2, c) + "</li>").join("") + "</ul>" : "") + (more > 0 ? '<div class="ec-more">' + esc(t("and {N} more").split("{N}").join(String(more))) + "</div>" : "") + "</div>" + (items.length ? '<button type="button" class="ec-diff" id="ecDiff">' + esc(t("Show the differences")) + "</button>" : "");
   }
   function editionSide(ops, mine) {
     return ops.filter((o) => o.op === "same" || o.op === mine).map((o) => o.op === "same" ? esc(o.text) : '<span class="ed-' + mine + '">' + esc(o.text) + "</span>").join("");
@@ -39548,8 +39689,8 @@ What is typed here stays in this browser.`;
   function editionStampWord(on) {
     return t(on ? "Commits the firm" : "Does not commit the firm");
   }
-  function editionPaneHtml(it, held, c, desk) {
-    const was = (held && held.cards || []).find((m) => String(m.id) === it.id) || null;
+  function editionPaneHtml(it, held2, c, desk) {
+    const was = (held2 && held2.cards || []).find((m) => String(m.id) === it.id) || null;
     const now = (c && c.cards || []).find((m) => String(m.id) === it.id) || null;
     const mine = (pack.overrides || {})[it.id] || null, many = CONTENT_LANGS.length > 1;
     const cell = (html, cls) => '<div class="ed-cell' + (cls ? " " + cls : "") + '">' + html + "</div>";
@@ -39653,10 +39794,10 @@ What is typed here stays in this browser.`;
       }
     });
   }
-  function repaintEditionRows(wrap, c, held, changes) {
+  function repaintEditionRows(wrap, c, held2, changes) {
     changes.items.slice(0, editionShown(changes.items)).forEach((it) => {
       const li = Array.from(wrap.querySelectorAll("[data-ec-id]")).find((x) => x.getAttribute("data-ec-id") === it.id);
-      if (li) li.innerHTML = editionRowInner(it, held, c);
+      if (li) li.innerHTML = editionRowInner(it, held2, c);
     });
   }
 
@@ -39679,11 +39820,11 @@ What is typed here stays in this browser.`;
   function deskKey(f) {
     return leadKeyText(String(f.desk.id).slice(2));
   }
-  function deskBase(f, files, held) {
+  function deskBase(f, files, held2) {
     const g = f && f.grew;
     if (!g) return null;
-    const inUse = !!held && String(held.id || "") === g.id;
-    if (inUse && held.pin === g.sha) return { held: true };
+    const inUse = !!held2 && String(held2.id || "") === g.id;
+    if (inUse && held2.pin === g.sha) return { held: true };
     const exact = files.find((x) => x.id === g.id && x.sha === g.sha);
     if (exact) return { file: exact };
     if (inUse) return { held: true };
@@ -39742,8 +39883,8 @@ What is typed here stays in this browser.`;
     const base = baseCard(it.id), now = deskCardNow(it.id), h = cardIn(hers, it.id);
     if (!base || !now || !h || it.kind !== "changed") return false;
     if (!pack.overrides) pack.overrides = {};
-    const on = !deskTaken(it, hers), was = pack.overrides[it.id], held = lookEdits.get(it.id);
-    if (on && (!held || held.after !== JSON.stringify(was || null))) lookEdits.set(it.id, { before: was ? JSON.parse(JSON.stringify(was)) : null, after: "" });
+    const on = !deskTaken(it, hers), was = pack.overrides[it.id], held2 = lookEdits.get(it.id);
+    if (on && (!held2 || held2.after !== JSON.stringify(was || null))) lookEdits.set(it.id, { before: was ? JSON.parse(JSON.stringify(was)) : null, after: "" });
     const set = (from) => {
       const moved = {};
       it.fields.forEach((f) => {
@@ -39751,8 +39892,8 @@ What is typed here stays in this browser.`;
       });
       return overrideAgainstBase(base, Object.assign(now, moved));
     };
-    const o = on ? set(h) : held ? held.before : set(base), some = !!o && Object.keys(o).some((k) => k !== "changedAt");
-    if (some && (on || !held)) stampChanged(o, was);
+    const o = on ? set(h) : held2 ? held2.before : set(base), some = !!o && Object.keys(o).some((k) => k !== "changedAt");
+    if (some && (on || !held2)) stampChanged(o, was);
     if (on) lookEdits.get(it.id).after = JSON.stringify(o || null);
     else lookEdits.delete(it.id);
     if (some) pack.overrides[it.id] = o;
@@ -40097,8 +40238,8 @@ What is typed here stays in this browser.`;
       afterTour(eOfferCatalogAtBoot);
       return false;
     }
-    const found = eCatalog(), held = storedCatalog();
-    if (!asked && found && found.sample && held && !isCatalogUpdate(found, held)) return true;
+    const found = eCatalog(), held2 = storedCatalog();
+    if (!asked && found && found.sample && held2 && !isCatalogUpdate(found, held2)) return true;
     eOfferCatalog(null, "", "", asked || wholeThingEmpty() || !!(at && mt && mt > at), asked);
     return true;
   }
@@ -40294,8 +40435,8 @@ What is typed here stays in this browser.`;
     return esc(t("rev {R}")).split("{R}").join(esc(String(n.r)) + (n.e ? '<small class="ec-date"><span class="ec-par"> (</span>' + esc(n.e) + '<span class="ec-par">)</span></small>' : ""));
   }
   function loadedEdnHtml(fileHtml) {
-    const held = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV });
-    return held.r != null || held.e ? ecEdnHtml(held, 0) : fileHtml || "";
+    const held2 = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV });
+    return held2.r != null || held2.e ? ecEdnHtml(held2, 0) : fileHtml || "";
   }
   function liveAwaiting() {
     return CONTENT_LANGS.slice(1).map((code) => {
@@ -40312,7 +40453,7 @@ What is typed here stays in this browser.`;
     return intentOrder.filter((i) => !gone.has(intentIdAt(i))).length;
   }
   function loadedMeta(stamp, split) {
-    const held = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV }), ver = held.r != null || held.e ? editionLabel(held) : "";
+    const held2 = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV }), ver = held2.r != null || held2.e ? editionLabel(held2) : "";
     const counts2 = catalogCountsLine(
       "{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
       (cards || []).length,
@@ -40372,19 +40513,19 @@ What is typed here stays in this browser.`;
     const box = document.getElementById("mgCatList");
     if (!box) return Promise.resolve();
     const seq = ++paintListSeq;
-    const held = storedCatalog();
+    const held2 = storedCatalog();
     const mine = eLoadedCatalogFile();
-    recheckHeldTrust(eCatalog(), held, paintCatalogList);
+    recheckHeldTrust(eCatalog(), held2, paintCatalogList);
     listFetchingContent = true;
-    return Promise.all([eCatalogFiles(), eBranchIdentity(false), settleHeldTrustWithin(eCatalog(), held), teamContent(), eCatalogAdopted()]).then(([all, me, _, content, adopted]) => {
+    return Promise.all([eCatalogFiles(), eBranchIdentity(false), settleHeldTrustWithin(eCatalog(), held2), teamContent(), eCatalogAdopted()]).then(([all, me, _, content, adopted]) => {
       listFetchingContent = false;
       if (!box.isConnected || seq !== paintListSeq) return;
       const files = all.filter((f) => !f.desk);
       const shaped = (f) => !!f.desk && f.id.indexOf(f.desk.id + "-") === 0;
       const desks = all.filter((f) => shaped(f) && !(me && f.desk.id === me.id)), own = me ? all.filter((f) => shaped(f) && f.desk.id === me.id) : [];
-      const heldId = held ? String(held.id || "") : "";
+      const heldId = held2 ? String(held2.id || "") : "";
       let onAt = mine ? files.findIndex((f) => f.name === mine) : -1;
-      if (onAt < 0 && held) onAt = files.findIndex((f) => isCatalogUpdate(f, held));
+      if (onAt < 0 && held2) onAt = files.findIndex((f) => isCatalogUpdate(f, held2));
       const deskOn = heldId ? desks.findIndex((f) => f.id === heldId) : -1;
       const at = +(nsGet("CatalogFileAt") || 0) || ((files[onAt] || {}).mtime || 0);
       const ownOf = (id) => own.find((o) => o.grew && o.grew.id === id);
@@ -40395,7 +40536,7 @@ What is typed here stays in this browser.`;
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";
       const kept = listKept();
-      const parts2 = adoptedListParts(adopted, me, ownCatalogs(held, files, kept));
+      const parts2 = adoptedListParts(adopted, me, ownCatalogs(held2, files, kept));
       const adoptFor = parts2.adoptFor;
       const tops = files.map((f, i) => {
         const on = i === onAt;
@@ -40423,9 +40564,9 @@ What is typed here stays in this browser.`;
           teamHtml: share.teamHtml
         }) };
       });
-      if ((held || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
-        const share = rowShareParts(heldId, held && held.pin, content);
-        tops.unshift({ id: heldId, sha: String(held && held.pin || ""), on: true, html: ecRowHtml({
+      if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
+        const share = rowShareParts(heldId, held2 && held2.pin, content);
+        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, html: ecRowHtml({
           name: shownCatalogName(catalogFileName()),
           loaded: true,
           newer: false,
@@ -40501,7 +40642,7 @@ What is typed here stays in this browser.`;
           });
         };
       });
-      nested.forEach((i) => deskChangeWords(desks[i], deskBase(desks[i], files, held)).then((words) => {
+      nested.forEach((i) => deskChangeWords(desks[i], deskBase(desks[i], files, held2)).then((words) => {
         const row2 = box.querySelector('[data-ec-desk="' + i + '"]'), meta = row2 && row2.querySelector(".ec-meta");
         if (meta && words && words.length) {
           const stamp = catalogStamp(desks[i].edition, desks[i].mtime, desks[i].rev);
@@ -40512,7 +40653,7 @@ What is typed here stays in this browser.`;
       }));
       box.querySelectorAll("button[data-ec-look]").forEach((b) => {
         const f = desks[+b.getAttribute("data-ec-look")];
-        b.onclick = () => lookAtDesk(f, files, held);
+        b.onclick = () => lookAtDesk(f, files, held2);
       });
       files.forEach((f, i) => ecFileTrust(f).then((r) => {
         const row2 = Array.from(box.querySelectorAll(".ec-row")).find((x) => x.getAttribute("data-ec-file") === f.name);
@@ -40608,15 +40749,15 @@ What is typed here stays in this browser.`;
       return r;
     });
   }
-  function lookAtDesk(f, files, held) {
-    const base = deskBase(f, files, held);
+  function lookAtDesk(f, files, held2) {
+    const base = deskBase(f, files, held2);
     const name = shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
     openDeskLook(f, base, name, () => {
       closeModal();
       hooks.openManage();
     });
   }
-  function noteForeignSigner(c, wrap, place) {
+  function noteForeignSigner(c, wrap, place2) {
     const doc = catalogDocOf(c), sig = doc && doc.sig, kid = sig && sig.keyId ? String(sig.keyId) : "";
     if (!kid) return;
     Promise.all([catalogTrust(c), eCatalogRing().then((text) => v2RingRead(text).ring).catch(() => null), leadsNow()]).then(([state, ring, leads]) => {
@@ -40632,18 +40773,18 @@ What is typed here stays in this browser.`;
           "beforebegin",
           '<p class="ec-signer">' + esc(line) + "</p>"
         );
-        if (place) place();
+        if (place2) place2();
       });
     }).catch(() => {
     });
   }
   function heldKeyCovers(c) {
-    const doc = catalogDocOf(c), kid = doc && doc.sig && doc.sig.keyId ? String(doc.sig.keyId) : "", held = heldCatalogSigner();
-    return !held || !kid || held === kid;
+    const doc = catalogDocOf(c), kid = doc && doc.sig && doc.sig.keyId ? String(doc.sig.keyId) : "", held2 = heldCatalogSigner();
+    return !held2 || !kid || held2 === kid;
   }
   function underHeldKey(c) {
-    const doc = catalogDocOf(c), kid = doc && doc.sig && doc.sig.keyId ? String(doc.sig.keyId) : "", held = heldCatalogSigner();
-    return heldCatalogTrust() === V2_SIG_VALID && !!held && kid === held;
+    const doc = catalogDocOf(c), kid = doc && doc.sig && doc.sig.keyId ? String(doc.sig.keyId) : "", held2 = heldCatalogSigner();
+    return heldCatalogTrust() === V2_SIG_VALID && !!held2 && kid === held2;
   }
   function offerPlainly(wrap, lower) {
     const warn = wrap.querySelector(".ec-warn"), title = wrap.querySelector("#ecTitle"), no = wrap.querySelector("#ecNo"), yes = wrap.querySelector("#ecYes");
@@ -40733,7 +40874,7 @@ What is typed here stays in this browser.`;
     const arriving = fresh && !src.asked && !src.reopened;
     if (arriving) arriveAtName(wrap);
     document.body.appendChild(wrap);
-    const place = () => {
+    const place2 = () => {
       const at = document.getElementById("catNow"), r = at && at.getBoundingClientRect();
       const box = wrap.querySelector(".ec-change");
       if (box) {
@@ -40743,15 +40884,15 @@ What is typed here stays in this browser.`;
       }
       placeBubble(wrap, r && r.width ? { top: r.top, left: r.left, width: r.width, height: r.height } : { top: 0, left: innerWidth - 24, width: 0, height: 40 }, { width: 340 });
     };
-    place();
-    addEventListener("resize", place);
+    place2();
+    addEventListener("resize", place2);
     if (!wrap.querySelector(".ec-trust")) catalogTrust(c).then((state) => {
       const line = trustOfferLine(state, updating, trustLed(c));
       if (!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
       (wrap.querySelector(".ec-holds") || wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin", trustHtml(line));
-      place();
+      place2();
     });
-    noteForeignSigner(c, wrap, place);
+    noteForeignSigner(c, wrap, place2);
     const latePlain = olderSure || updateSure || sameKey && verifiedHere && !revHigher && !older && !plain;
     let claimed = latePlain && !settled;
     const turnPlain = () => {
@@ -40764,13 +40905,13 @@ What is typed here stays in this browser.`;
         edWaiting = null;
         paintCatWaiting();
       }
-      place();
+      place2();
     };
     if (claimed) catalogTrust(c).then((state) => {
       if (state !== V2_SIG_VALID && wrap.isConnected && claimed) turnPlain();
     });
     const close = () => {
-      removeEventListener("resize", place);
+      removeEventListener("resize", place2);
       dismissNode(wrap);
       if (offerStanding === close) offerStanding = null;
       if (offerShown && offerShown.close === close) offerShown = null;
@@ -40829,7 +40970,7 @@ What is typed here stays in this browser.`;
           closeModal();
           if (library) hooks.openManage();
           wrap.hidden = false;
-          place();
+          place2();
           diff.focus();
         }
       });
@@ -40861,9 +41002,9 @@ What is typed here stays in this browser.`;
   function tryGap() {
     clearTimeout(gapTimer);
     gapTimer = 0;
-    const w = gapNext, held = storedCatalog();
+    const w = gapNext, held2 = storedCatalog();
     if (!w) return;
-    if (!leadStillDue(w, held)) {
+    if (!leadStillDue(w, held2)) {
       gapNext = null;
       paintCatWaiting();
       return;
@@ -40877,18 +41018,18 @@ What is typed here stays in this browser.`;
     loadLeadNow();
   }
   function loadLeadNow() {
-    const w = gapNext, held = storedCatalog();
+    const w = gapNext, held2 = storedCatalog();
     clearTimeout(gapTimer);
     gapTimer = 0;
     gapNext = null;
-    if (!leadStillDue(w, held)) {
+    if (!leadStillDue(w, held2)) {
       paintCatWaiting();
       return;
     }
-    acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held, changes: editionChanges(held, w.c, pack), name: editionNameOf(w.c), told: true });
+    acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held: held2, changes: editionChanges(held2, w.c, pack), name: editionNameOf(w.c), told: true });
   }
-  function leadStillDue(w, held) {
-    return !!w && !!held && heldLed() && eCatalogSignature(held) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held) && +w.c.rev > (+held.rev || 0);
+  function leadStillDue(w, held2) {
+    return !!w && !!held2 && heldLed() && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
   }
   function atGap() {
     const up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
@@ -40908,7 +41049,7 @@ What is typed here stays in this browser.`;
       if (!ed || !landed) return;
       const counts2 = editionCountWords(ed.changes.counts);
       const told = !!ed.told;
-      if (told) toast(counts2.length ? editionSaid(ed.name, t("Rev {R} loaded from the team leader: {COUNTS}"), t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")) : editionSaid(ed.name, t("Rev {R} loaded from the team leader."), t("Revision {E} loaded from the team leader.")));
+      if (told) statusEvent(counts2.length ? editionSaid(ed.name, t("Rev {R} loaded from the team leader: {COUNTS}"), t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")) : editionSaid(ed.name, t("Rev {R} loaded from the team leader."), t("Revision {E} loaded from the team leader.")));
       else if (counts2.length) toast(editionSaid(ed.name, t("Rev {R} loaded: {COUNTS}"), t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")));
       if (marks) washEdition(marks);
     });
@@ -40973,8 +41114,8 @@ What is typed here stays in this browser.`;
   function paintCatWaiting() {
     const el = document.getElementById("catNow");
     if (!el) return;
-    const held = storedCatalog();
-    if (edWaiting && !(isCatalogUpdate(edWaiting.c, held) && eCatalogSignature(edWaiting.c) !== eCatalogSignature(held) && !catalogEditionOlder(edWaiting.c.version, held.version))) edWaiting = null;
+    const held2 = storedCatalog();
+    if (edWaiting && !(isCatalogUpdate(edWaiting.c, held2) && eCatalogSignature(edWaiting.c) !== eCatalogSignature(held2) && !catalogEditionOlder(edWaiting.c.version, held2.version))) edWaiting = null;
     const lead = gapNext ? gapNext.c : null;
     let dot = el.querySelector(".cn-dot");
     el.classList.toggle("is-waiting", !!(lead || edWaiting));
@@ -41032,12 +41173,12 @@ What is typed here stays in this browser.`;
   function shownCatalogName(n) {
     return n || t("Unnamed catalog");
   }
-  function libraryRows(all, held, kept) {
-    const files = all.filter((f) => !f.desk), mine = eLoadedCatalogFile(), heldId = held ? String(held.id || "") : "";
+  function libraryRows(all, held2, kept) {
+    const files = all.filter((f) => !f.desk), mine = eLoadedCatalogFile(), heldId = held2 ? String(held2.id || "") : "";
     let onAt = mine ? files.findIndex((f) => f.name === mine) : -1;
-    if (onAt < 0 && held) onAt = files.findIndex((f) => isCatalogUpdate(f, held));
+    if (onAt < 0 && held2) onAt = files.findIndex((f) => isCatalogUpdate(f, held2));
     const out = files.map((f, i) => ({ id: String(f.id || ""), name: catalogShownName(f.name), loaded: i === onAt })).filter((r) => r.id);
-    if ((held || catalogLoaded() || (cards || []).length) && onAt < 0 && heldId && !all.some((f) => f.desk && f.id === heldId))
+    if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && heldId && !all.some((f) => f.desk && f.id === heldId))
       out.unshift({ id: heldId, name: shownCatalogName(catalogFileName()), loaded: true });
     keptShown(kept, heldId, files).forEach((r) => out.push({ id: r.id, name: shownCatalogName(r.from), loaded: false }));
     return out;
@@ -41069,9 +41210,9 @@ What is typed here stays in this browser.`;
   function paintCatPrivate() {
     const el = document.getElementById("catNow");
     if (!el) return;
-    const held = storedCatalog(), id = held && held.id ? String(held.id) : "", content = teamContentNow();
+    const held2 = storedCatalog(), id = held2 && held2.id ? String(held2.id) : "", content = teamContentNow();
     let shown2 = false;
-    shown2 = !!(content && content.team && id && !isTeamCatalogPin(held && held.pin, content) && (content.private || []).indexOf(id) >= 0);
+    shown2 = !!(content && content.team && id && !isTeamCatalogPin(held2 && held2.pin, content) && (content.private || []).indexOf(id) >= 0);
     let lock = el.querySelector(".cn-lock");
     el.classList.toggle("is-private", shown2);
     if (!shown2) {
@@ -41143,9 +41284,9 @@ What is typed here stays in this browser.`;
     });
     return out;
   }
-  function ownCatalogs(held, files, kept) {
-    const lo = held ? null : looseOrigin(false);
-    const inUse = held ? String(held.id || "") : lo ? lo.id : "";
+  function ownCatalogs(held2, files, kept) {
+    const lo = held2 ? null : looseOrigin(false);
+    const inUse = held2 ? String(held2.id || "") : lo ? lo.id : "";
     const out = inUse ? [{ id: inUse, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
     (files || []).forEach((f) => {
       if (f && f.id && !f.desk) out.push({ id: String(f.id), title: catalogNameOfFile(f.name) });
@@ -41256,8 +41397,8 @@ What is typed here stays in this browser.`;
     const team = all.filter((k) => tops[k].team), own = all.filter((k) => !tops[k].team);
     return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam)] : []);
   }
-  function listingNoticeFiles(all, held) {
-    return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held && held.id === f.id)).filter((f) => f.leadSigned === true);
+  function listingNoticeFiles(all, held2) {
+    return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held2 && held2.id === f.id)).filter((f) => f.leadSigned === true);
   }
   var pendingListing = null;
   function replayPendingListing() {
@@ -41301,22 +41442,22 @@ What is typed here stays in this browser.`;
       }
     }
     dropOffersLeft(all);
-    const held = storedCatalog();
-    if (!held && !catalogLoaded()) {
+    const held2 = storedCatalog();
+    if (!held2 && !catalogLoaded()) {
       offerToLooseAuthor(all, adoptedIds);
       return;
     }
-    if (!held || !held.id) return;
+    if (!held2 || !held2.id) return;
     const files = all.filter((f) => !f.desk && !f.builtIn);
     const mine = nsGet("CatalogFile") || "";
-    if (mine && held.pin && !files.some((f) => f.name === mine)) {
-      const same = files.filter((f) => f.id === held.id && f.sha === held.pin);
+    if (mine && held2.pin && !files.some((f) => f.name === mine)) {
+      const same = files.filter((f) => f.id === held2.id && f.sha === held2.pin);
       if (same.length === 1 && followRenamedFile(mine, same[0].name, same[0].mtime)) {
         paintCatNow();
         paintCatalogList();
       }
     }
-    const go = () => offerFromListing(files, held, adoptedIds);
+    const go = () => offerFromListing(files, held2, adoptedIds);
     if (tourDueAtBoot()) afterTour(go);
     else go();
   }
@@ -41336,17 +41477,17 @@ What is typed here stays in this browser.`;
       return mustBeValid ? whenTrusted(c).then((s) => s === V2_SIG_VALID && offer()) : offer();
     }).catch(() => false);
   }
-  function offerFromListing(files, held, skip) {
-    const higher = files.filter((f) => f.id === held.id && f.rev > (+held.rev || 0)).sort((a, b) => b.rev - a.rev || b.mtime - a.mtime)[0];
+  function offerFromListing(files, held2, skip) {
+    const higher = files.filter((f) => f.id === held2.id && f.rev > (+held2.rev || 0)).sort((a, b) => b.rev - a.rev || b.mtime - a.mtime)[0];
     if (higher) {
       offerListed(higher, false);
       return;
     }
-    const grown = files.filter((f) => f.grew && f.id !== held.id);
+    const grown = files.filter((f) => f.grew && f.id !== held2.id);
     if (!grown.length) return;
-    const mine = eBranchIdentity(false).then((who) => who ? branchFileId(who, held) : "");
+    const mine = eBranchIdentity(false).then((who) => who ? branchFileId(who, held2) : "");
     Promise.all([mine, skip || /* @__PURE__ */ new Set()]).then(([own, told]) => {
-      const ours = new Set([held.id].concat(own ? [own] : []));
+      const ours = new Set([held2.id].concat(own ? [own] : []));
       const next = grown.filter((f) => ours.has(f.grew.id) && !told.has(f.id)).sort((a, b) => b.mtime - a.mtime);
       return next.reduce((chain, f) => chain.then((done) => done || offerListed(f, true)), Promise.resolve(false));
     });
@@ -43680,11 +43821,11 @@ What is typed here stays in this browser.`;
   }
   function accountManagedHtml(v, inCard) {
     if (!signinManaged(v) || signinWaiting(v)) return "";
-    const held = v.signedIn && v.seat === "held" && !inCard, shared = v.managed.shared, c = v.managed.contact;
+    const held2 = v.signedIn && v.seat === "held" && !inCard, shared = v.managed.shared, c = v.managed.contact;
     if (inCard && !shared) return "";
     const closed = !v.signedIn && !v.offered.length;
     const line = [
-      held ? t("Your organisation gave this account its seat on this desk. Its IT department decides who uses Etiuda here, and with which account.") : "",
+      held2 ? t("Your organisation gave this account its seat on this desk. Its IT department decides who uses Etiuda here, and with which account.") : "",
       closed ? c ? t("Sign-in is not available on this computer. Contact: {CONTACT}.").split("{CONTACT}").join(c) : t("Sign-in is not available on this computer. The organisation's IT department decides this.") : "",
       shared ? t("A shared computer: another person may sign in here, with an account of your organisation.") : ""
     ].filter(Boolean).join(" ");
@@ -43837,7 +43978,7 @@ What is typed here stays in this browser.`;
     if (card) groups.push(named2 ? { rows: [name], within: (inner) => accountCardHtml(v, inner) } : { rows: [], after: accountCardHtml(v) });
     let checked = null;
     const rows = named2 ? [] : [name], status = [], more = [], buying = [], buy = !stranded && (buyOffered() || buyPays(v)) && !v.busy && !signinManaged(v) && !v.licenceManaged;
-    const held = !stranded && v.licenceManaged && !signinManaged(v) ? row("buy", "forward", t("This account's licence"), t("The organisation holds the Etiuda licence for this account."), "") : null;
+    const held2 = !stranded && v.licenceManaged && !signinManaged(v) ? row("buy", "forward", t("This account's licence"), t("The organisation holds the Etiuda licence for this account."), "") : null;
     const cause = v.cause === "own-licence" ? t("Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.") : v.cause === "assigned" ? t("The organisation has given this account a role, so it takes a seat on the organisation's licence as soon as one is free. The licence bought before is not used meanwhile.") : "";
     if (!stranded && v.signedIn && !signinChoosingNow()) {
       const p = signinParts(v), val = (x) => '<span class="sgn-val">' + esc(x) + "</span>";
@@ -43848,7 +43989,7 @@ What is typed here stays in this browser.`;
       if (signinJoinRefusedNow()) status.push({ key: "joinno", html: signinJoinRefusedHtml() });
       if (cause) status.push(row("cause", "check", t("Licence"), cause, ""));
       if (buy) buying.push(buyRow(v));
-      else if (held) buying.push(held);
+      else if (held2) buying.push(held2);
       const payHeld = v.buy && v.buy.held ? payHeldRow(v.buy.held) : null;
       if (payHeld) buying.push(payHeld);
       checked = row(
@@ -43859,7 +44000,7 @@ What is typed here stays in this browser.`;
         (v.at ? val(signinWhen(v.at)) : "") + '<button type="button" class="btn" data-signin-act="check">' + esc(signinCheckWords("check", t("Check now"))) + "</button>"
       );
     } else if (buy && !v.signedIn) rows.push(buyRow(v));
-    else if (held && !v.signedIn) rows.push(held);
+    else if (held2 && !v.signedIn) rows.push(held2);
     if (rows.length) groups.push({ rows });
     const s = !stranded && v.signedIn && !signinChoosingNow() ? syncNow() : null;
     if (s && s.shown) more.push(syncRow(s, v.signedIn));
@@ -46129,9 +46270,9 @@ What is typed here stays in this browser.`;
     settleDock();
   }
   function onDockKey(e) {
-    const held = !!(e.ctrlKey || e.metaKey);
-    if (held && !openBy.ctrl && e.type === "keydown" && (e.key === "Control" || e.key === "Meta")) unfoldDock("ctrl");
-    else if (!held && openBy.ctrl) {
+    const held2 = !!(e.ctrlKey || e.metaKey);
+    if (held2 && !openBy.ctrl && e.type === "keydown" && (e.key === "Control" || e.key === "Meta")) unfoldDock("ctrl");
+    else if (!held2 && openBy.ctrl) {
       openBy.ctrl = false;
       settleDock();
     }
@@ -47639,6 +47780,7 @@ What is typed here stays in this browser.`;
     if (keys.some((k) => !LAYER_KEYS.some((n) => k === layer + n))) applyPrefs();
     else render();
     drawScreenSynced();
+    statusEvent(t("Changes made on another computer have arrived."));
   }
   function intentsHeldById() {
     const ids = (a) => a.map((i) => intentIdAt(i)), back = (a) => a.map((id) => intentIdxFromId(id)).filter((i) => i >= 0);
@@ -48025,8 +48167,8 @@ What is typed here stays in this browser.`;
     const have = groups.length > 0;
     const list2 = (cards || []).filter((m) => m && !m._hidden);
     const order = list2.slice().sort(cmpCardDisplay);
-    const place = /* @__PURE__ */ new Map();
-    order.forEach((m, i) => place.set(m, i));
+    const place2 = /* @__PURE__ */ new Map();
+    order.forEach((m, i) => place2.set(m, i));
     const bank = [];
     list2.forEach((m) => {
       const idx = cardSearchIndex(m);
@@ -48038,7 +48180,7 @@ What is typed here stays in this browser.`;
       });
       bank.push({
         band: intentIdxs.length && cardHitsSelectedIntent(m) ? 0 : 1,
-        ord: place.has(m) ? place.get(m) : 0,
+        ord: place2.has(m) ? place2.get(m) : 0,
         lift: use.size ? statsLift(use.get(String(m.id)) | 0) : 0,
         aff: have ? cardIntentAffinity(m, groups) * AFFINITY_W : 0,
         favMul: isFavourite(m && m.id) ? FAV_BONUS : 1,
@@ -48488,7 +48630,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/main.js
-  Object.assign(globalThis, bubble_exports, icons_exports, stock_exports, polish_exports, content_model_exports, words_exports, greeting_exports, card_fields_exports, card_flag_exports, card_flag_desk_exports, card_share_exports, cat_roles_exports, env_exports, card_model_exports, card_blocks_exports, storage_exports, columns_exports, spell_exports, scoring_exports, affinity_exports, intent_text_exports, maintenance_exports, shortcuts_exports, card_order_exports, catalog_exports, catalog_v2_exports, collapse_exports, tour_exports, editors_exports, catalog_file_exports, card_carry_exports, lang_tabs_exports, card_editor_exports, card_margin_exports, card_chain_exports, macros_json_exports, tabs_exports, motion_exports, fifth_exports, manage_exports, settings_exports, card_search_exports, list_pointer_exports, facts_exports, ui_lang_exports, rail_list_exports, pack_exports, shed_exports, favourites_exports, rail_panel_exports, paint_exports, search_marks_exports, empty_mark_exports, launch_mark_exports, dialog_exports, header_menus_exports, card_score_exports, search_box_exports, keydown_exports, catalog_offer_exports, catalog_history_exports, team_join_exports, edition_changes_exports, edition_panel_exports, desk_look_exports, catalog_trust_exports, pops_exports, recency_exports, on_open_exports, local_memory_exports, shortcuts_list_exports, pill_state_exports, cat_identity_exports, cat_relevance_exports, about_exports, pill_nav_peek_exports, card_intent_exports, page_scroll_exports, entry_walk_exports, intent_id_exports, css_esc_exports, pill_walk_exports, catalog_boot_exports, cat_set_exports, esc_exports, copy_entry_exports, card_node_exports, intent_clear_exports, escape_ladder_exports, card_body_exports, card_pool_exports, role_drum_exports, role_turn_exports, variables_exports, gender_drum_exports, gender_turn_exports, field_clear_exports, cut_text_exports, dom_exports, theme_exports, card_counts_exports, rebuild_exports, render_exports, mark_exports, intent_pick_exports, note_pane_exports, card_reword_exports, deck_exports, pills_bar_exports, lang_seg_exports, repaint_exports, pills_box_exports, agent_exports, ids_exports, browser_suggest_exports, run_shortcut_exports, app_state_exports, host_exports, hooks_exports, restart_exports, pick_exports, next_dock_exports, lanes_exports, edition_marks_exports, screen_tabs_exports, search_meaning_exports, org_model_exports, proxy_ask_exports);
+  Object.assign(globalThis, bubble_exports, icons_exports, stock_exports, polish_exports, content_model_exports, words_exports, greeting_exports, card_fields_exports, card_flag_exports, card_flag_desk_exports, card_share_exports, cat_roles_exports, env_exports, card_model_exports, card_blocks_exports, storage_exports, columns_exports, spell_exports, scoring_exports, affinity_exports, intent_text_exports, maintenance_exports, shortcuts_exports, card_order_exports, catalog_exports, catalog_v2_exports, collapse_exports, tour_exports, editors_exports, catalog_file_exports, card_carry_exports, lang_tabs_exports, card_editor_exports, card_margin_exports, card_chain_exports, macros_json_exports, tabs_exports, motion_exports, fifth_exports, manage_exports, settings_exports, card_search_exports, list_pointer_exports, facts_exports, ui_lang_exports, rail_list_exports, pack_exports, shed_exports, favourites_exports, rail_panel_exports, paint_exports, search_marks_exports, empty_mark_exports, launch_mark_exports, dialog_exports, header_menus_exports, card_score_exports, search_box_exports, keydown_exports, catalog_offer_exports, catalog_history_exports, team_join_exports, edition_changes_exports, edition_panel_exports, desk_look_exports, catalog_trust_exports, pops_exports, recency_exports, on_open_exports, local_memory_exports, shortcuts_list_exports, pill_state_exports, cat_identity_exports, cat_relevance_exports, about_exports, pill_nav_peek_exports, card_intent_exports, page_scroll_exports, entry_walk_exports, intent_id_exports, css_esc_exports, pill_walk_exports, catalog_boot_exports, cat_set_exports, esc_exports, copy_entry_exports, card_node_exports, intent_clear_exports, escape_ladder_exports, card_body_exports, card_pool_exports, role_drum_exports, role_turn_exports, variables_exports, gender_drum_exports, gender_turn_exports, field_clear_exports, cut_text_exports, dom_exports, theme_exports, card_counts_exports, rebuild_exports, render_exports, mark_exports, intent_pick_exports, note_pane_exports, card_reword_exports, deck_exports, pills_bar_exports, lang_seg_exports, repaint_exports, pills_box_exports, agent_exports, ids_exports, browser_suggest_exports, run_shortcut_exports, app_state_exports, host_exports, hooks_exports, restart_exports, pick_exports, next_dock_exports, lanes_exports, edition_marks_exports, screen_tabs_exports, search_meaning_exports, org_model_exports, proxy_ask_exports, status_text_exports);
   Object.defineProperty(globalThis, "list", { get: () => list });
   Object.defineProperty(globalThis, "pax", { get: () => pax });
   Object.defineProperty(globalThis, "intentEl", { get: () => intentEl });
