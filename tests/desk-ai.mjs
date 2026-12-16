@@ -562,7 +562,10 @@ await block(async () => {
 /* ---- da7t the status text that the catalog is being prepared: only where a catalog's cards are, never over an empty desk -- */
 await block(async () => {
   const M = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-  const was = { window: globalThis.window, document: globalThis.document };
+  const was = { window: globalThis.window, document: globalThis.document, setTimeout: globalThis.setTimeout };
+  /* The status text's six-second clock is held here and cleared with the stand-in page, which it would otherwise outlive. */
+  const clocks = [];
+  globalThis.setTimeout = (fn, ms, ...a) => { const id = was.setTimeout(fn, ms, ...a); if (ms === 6000) clocks.push(id); return id; };
   const toasts = [], cls = new Set();
   const toastEl = { id: "stxEvent", style: {}, getBoundingClientRect: () => ({}),
     classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, f) => (f ? cls.add(c) : cls.delete(c)) },
@@ -584,7 +587,7 @@ await block(async () => {
     check(atLaunch === 0 && toasts.length === 1,
       "da7t with no catalog loaded, arming search says nothing of the catalog being prepared; with cards loaded it says it once, in the status text: "
       + JSON.stringify({ atLaunch, loaded: toasts.length }));
-  } finally { globalThis.window = was.window; globalThis.document = was.document; }
+  } finally { globalThis.window = was.window; globalThis.document = was.document; globalThis.setTimeout = was.setTimeout; clocks.forEach(clearTimeout); }
 });
 
 /* ---- da8 the window from the real answer times, slow, and the time a call took --------------------------------- */
