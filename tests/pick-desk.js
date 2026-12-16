@@ -31,7 +31,7 @@ const puppeteer = require("puppeteer-core");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const E = require("./engine.js");
 const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -122,7 +122,33 @@ function buildApp() {
 /* The picker's page is the data: page holding the box; the word after a pick is a data: page of its own. */
 const pickerPage = async () => (await b.pages()).find(p => /^data:text\/html/.test(p.url()) && /id%3D%22q%22/.test(p.url())) || null;
 
+/* AN INSTALLED DESK HOLDS THE HOTKEY. A desk in daily use, under Program Files or the per-user Programs folder, registers
+   Ctrl+Shift+Space first: the press opens its picker, the front goes to it, and every check from d on reads that and not
+   this run. So the run refuses while one is up, and names it. It is the person's own, never this leg's to stop. Where the
+   machine cannot be asked the run refuses too, as unknown is not none. */
+function installedDesks() {
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "@(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'etiuda*.exe' } | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; path = $_.ExecutablePath } }) | ConvertTo-Json -Compress"],
+    { encoding: "utf8", timeout: 60000, windowsHide: true });
+  if (r.error || r.status !== 0) return { asked: false, why: String(r.error ? r.error.message : (r.stderr || "exit " + r.status)).trim() };
+  let all;
+  try { all = JSON.parse(String(r.stdout || "").trim() || "[]"); } catch (e) { return { asked: false, why: "unreadable answer" }; }
+  const under = [process.env.ProgramFiles, process.env.ProgramW6432, process.env["ProgramFiles(x86)"],
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs")].filter(Boolean).map(p => path.resolve(p).toLowerCase() + path.sep);
+  /* The desk only: Studio holds no hotkey. One line per installed copy, however many of its processes run. */
+  const seen = new Map();
+  for (const x of [].concat(all)) {
+    if (!x || !x.path || /studio/i.test(path.basename(x.path))) continue;
+    if (under.some(u => path.resolve(x.path).toLowerCase().startsWith(u)) && !seen.has(x.path)) seen.set(x.path, x);
+  }
+  return { asked: true, desks: [...seen.values()] };
+}
+
 (async () => {
+  const installed = installedDesks();
+  if (!installed.asked) E.refuse("tests/pick-desk.js could not ask Windows whether an installed desk is running (" + installed.why + "), and one would hold Ctrl+Shift+Space");
+  if (installed.desks.length) E.refuse("tests/pick-desk.js presses Ctrl+Shift+Space, which an installed desk holds while it runs: "
+    + installed.desks.map(d => d.path + " (pid " + d.pid + ")").join(", "), "close the installed desk, then run the leg again");
   const block = deskInput.idleBlock(await deskInput.readIdleMinutes());
   if (block) { block.lines.forEach(l => console.log(l)); return; }
   const PORT = E.portBlock("pick-desk");
