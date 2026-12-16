@@ -6,7 +6,7 @@ import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
-import { offerUndo, t, toast } from "./ui-lang.js";
+import { offerUndo, t, tc, toast } from "./ui-lang.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeIntent } from "./favourites.js";
 import { catIconKey, catSlot, categoryIsOverridden, resetCategory } from "./cat-identity.js";
@@ -20,6 +20,22 @@ import { uid } from "./ids.js";
 import { catOrder, cards, cardCounts } from "./app-state.js";
 import { hooks } from "./hooks.js";
 
+/* The designer's names for the icons, their tooltips in the editor; Note and Seat name other things elsewhere, so they
+   take the icon's context. A key without a name shows itself. */
+const CAT_ICON_NAME={
+  notehead:()=>tc("icon","Note"), beam:()=>t("Two notes"), sharp:()=>t("Sharp"), flat:()=>t("Flat"),
+  natural:()=>t("Natural"), fermata:()=>t("Fermata"), staff:()=>t("Staff"), fork:()=>t("Tuning fork"),
+  bubble:()=>t("Speech bubble"), shield:()=>t("Shield"), pause:()=>t("Pause"), clock:()=>t("Clock"),
+  check:()=>t("Tick"), idcard:()=>t("Identity card"), link:()=>t("Link"), split:()=>t("Split"), plane:()=>t("Plane"),
+  undo:()=>t("Back arrow"), card:()=>t("Payment card"), external:()=>t("Arrow out"), bolt:()=>t("Lightning"),
+  doc:()=>t("Document"), bag:()=>t("Bag"), seat:()=>tc("icon","Seat"), person:()=>t("Person"), child:()=>t("Child"),
+  calendar:()=>t("Calendar"), pass:()=>t("Ticket"), access:()=>t("Wheelchair"), circles:()=>t("Two circles"),
+  gift:()=>t("Gift"), lock:()=>t("Lock"), key:()=>t("Key"), car:()=>t("Car"), heart:()=>t("Heart"),
+  note:()=>t("Sticky note"), star:()=>t("Star"), cat:()=>t("Cat"), paw:()=>t("Paw"), fish:()=>t("Fish"),
+  parcel:()=>t("Parcel"), truck:()=>t("Truck"), broken:()=>t("Broken"), receipt:()=>t("Receipt"),
+  brush:()=>t("Brush"), cup:()=>t("Cup")
+};
+const catIconName=k=>(CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k);
 /* ---- Category editor: name, icon and colour on one screen, via the pencil on a
    category row. Everything it writes lives in `pack` - so a catalog update can never
    overwrite a choice made here, and "Reset look" deletes the overrides to hand the
@@ -49,7 +65,7 @@ function openCategoryEditor(k,fromPill){
     ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
   const iconGrid=()=>iconGridKeys().map(key=>
     '<button type="button" class="ic-opt'+(key===iconKey?" on":"")+'" data-ic="'+esc(key)+'" '+
-    'title="'+esc(key)+'" aria-label="'+esc(key)+'" aria-pressed="'+(key===iconKey?"true":"false")+'">'+
+    'title="'+esc(catIconName(key))+'" aria-label="'+esc(catIconName(key))+'" aria-pressed="'+(key===iconKey?"true":"false")+'">'+
     '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(key)+'</svg></button>').join("");
   /* Offered in CYCLE order, not 0..7: the swatches then read as the sequence the app itself
      deals from, and the two newcomers sit where they belong rather than tacked on the end. */
