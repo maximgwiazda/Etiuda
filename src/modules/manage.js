@@ -1681,12 +1681,10 @@ function paintLibrary(host,body){
     +'<div class="sx-secs" id="libSecs">'+libNavHtml()+'</div>'
     +'<div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">'+lmIcon("general")+esc(t("Settings"))+'</button></div></nav>'
     +(isHist
-      ? '<div class="sx-page" id="libPage"><div class="sx-crumb">'+esc(t("Library"))
-        +' · <span data-i18n-skip>'+esc(t("Saved copies"))+'</span></div>'
+      ? '<div class="sx-page" id="libPage">'
         +'<div class="screen-head"><h2>'+esc(t("Saved copies"))+'</h2></div>'
         +'<div class="sx-card"><div id="ehView"></div></div></div>'
-      : '<div class="sx-page" id="libPage"><div class="sx-crumb">'+esc(t("Library"))
-        +(name?' · <span data-i18n-skip>'+esc(name)+'</span>':'')+'</div>'
+      : '<div class="sx-page" id="libPage">'
         +'<h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p>'
         +'<div class="sx-card">'+bodyHtml+'</div></div>')
     +'</div>'

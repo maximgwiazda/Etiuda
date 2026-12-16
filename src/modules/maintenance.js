@@ -711,7 +711,7 @@ function mtShellHtml(){
     +'<div class="sx-secs" id="mtSecs">'+mtNavHtml()+'</div>'
     +'<div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="'+esc(t("Copy the report: counts and environment only, never your content"))+'">'
     +lmIcon("statistics")+esc(t("Copy report"))+'</button></div></nav>'
-    +'<div class="sx-page" id="mtPage"><div class="sx-crumb">'+esc(t("Maintenance"))+'</div>'
+    +'<div class="sx-page" id="mtPage">'
     +'<h2 id="mtTitle" data-i18n-skip>'+esc(page.name)+'</h2>'
     +'<p class="lede" id="mtLede" data-i18n-skip>'+esc(page.key==="health"?"":(mtLede()[page.key]||""))+'</p>'
     +mtMaintBody()

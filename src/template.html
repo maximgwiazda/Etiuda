@@ -3007,6 +3007,16 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-show .modal-card.ed-pick{outline:6px solid var(--accent);outline-offset:12px}
 .modal.ed-show .modal-card.ed-min:hover{outline:6px solid var(--accent-soft);outline-offset:12px}
 .modal.ed-show .modal-card.ed-pick:hover{outline-color:var(--accent)}
+/* THE SHOWCASE'S X (dialog.js, edShowX): over each editor's upper right, sized against the showcase's scale so it stands
+   36px on screen at any scale, and taking the head's own controls' hover. */
+.ed-show-x{display:none}
+.modal.ed-show .modal-card>.ed-show-x{--s:var(--ed-show-s,1);display:flex;align-items:center;justify-content:center;
+  position:absolute;z-index:3;top:calc(8px / var(--s));right:calc(8px / var(--s));width:calc(36px / var(--s));height:calc(36px / var(--s));
+  margin:0;padding:0;border:calc(1px / var(--s)) solid var(--line-strong);border-radius:50%;background:var(--panel-raised);
+  color:var(--ink);box-shadow:0 calc(2px / var(--s)) calc(8px / var(--s)) rgba(0,0,0,.22);cursor:default}
+.modal.ed-show .modal-card>.ed-show-x svg{width:calc(18px / var(--s));height:calc(18px / var(--s))}
+.modal.ed-show .modal-card>.ed-show-x:hover,.modal.ed-show .modal-card>.ed-show-x:focus-visible{color:var(--accent);
+  border-color:var(--accent);background:var(--accent-soft)}
 :root:not([data-theme=light]) .modal.ed-multi:not(.ed-rest) #modalCard::after{display:none}
 body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
@@ -3529,19 +3539,17 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .cat-pick .cat-chip-new input{background:transparent!important;border:0!important;
   border-radius:999px!important;outline:none;color:var(--ink);font:inherit!important;
   padding:6px 11px!important;width:130px!important;max-width:40vw}
-/* ---- Category editor: the icon grid and the colour swatches. Both are plain buttons in a
-   bordered well, the same construction as .cat-pick above, so the dialog has one language. */
-/* THE GRID SHOWS WHOLE and never scrolls on its own: the editor grows to hold it, and a window too
-   short for the editor scrolls the editor's body instead. */
-.ic-pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:8px;
-  border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.ic-opt{display:flex;align-items:center;justify-content:center;padding:7px;margin:0;
-  border:0;border-radius:var(--radius-sm);background:transparent;color:var(--dim);cursor:default}
-.ic-opt:hover,.ic-opt:focus-visible{color:var(--accent);background:var(--accent-soft)}
-.ic-opt.on{color:var(--ecat,var(--accent));background:var(--accent-soft);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.ic-opt svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;
-  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* ---- Category editor: the icon grid and the colour swatches. The grid shows whole and never scrolls on its own: the
+   editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
+/* THE ICONS ARE STUDIO'S TILES (the designer's values there): each glyph in a bordered tile 34px high, 6px apart, wrapping
+   as the editor's width allows, the chosen one ringed. The hover is the desk's own. */
+.ic-pick{display:flex;flex-wrap:wrap;gap:6px}
+.ic-opt{min-width:34px;height:34px;padding:0 8px;margin:0;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:default}
+.ic-opt:hover,.ic-opt:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
+.ic-opt.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ic-opt svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .col-pick{display:flex;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);
   border-radius:10px;background:var(--bg)}
 .col-opt{width:30px;height:30px;padding:0;margin:0;border:2px solid transparent;
@@ -3550,17 +3558,11 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .col-opt i{display:block;width:17px;height:17px;border-radius:999px;background:var(--sw)}
 .col-opt:hover,.col-opt:focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
 .col-opt.on{border-color:var(--sw)}
+/* The supporting-category tick box, under the colours in the body's flow, as Studio places it. */
+.ce-sup{display:flex;align-items:center;gap:8px;width:fit-content;margin:2px 0 10px;font:13.5px var(--sans);color:var(--ink);cursor:default}
+.ce-sup input{margin:0;flex:0 0 auto}
 /* A live pill, exactly as it will look in the bar, so the two pickers are judged together
    rather than one at a time. */
-/* A zero-height anchor at the body's top edge, so the control hangs from the head's rule
-   without moving anything below it. */
-.ce-topright{position:relative;height:0}
-/* The window controls' box; the offsets are set beside drawPrev, against the two lines it must
-   sit on. This top is the fallback if that measurement never runs. */
-.ce-topright .mg-role{position:absolute;top:-.5px;right:0;width:26px;height:26px;min-width:26px}
-/* The tile the intent panel's own header buttons wear - see .rail-lock. In the Library this
-   button sits in a row of icons with their own idiom and keeps it. */
-.ce-topright .mg-role:hover,.ce-topright .mg-role:focus-visible{color:var(--accent);background:var(--accent-soft)}
 .ce-preview{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .ce-preview .pill{pointer-events:none}
 
@@ -4108,7 +4110,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-maint:hover,.sx-maint:focus-visible{background:var(--sx-hover);color:var(--ink)}
 .sx kbd{font:11.5px var(--mono);padding:1px 5px;border:1px solid var(--line-strong);border-radius:4px}
 .sx-page{flex:1 1 auto;min-width:0;overflow-y:auto;padding:24px 32px 32px}
-.sx-crumb{color:var(--dim);font-size:13px;margin-bottom:2px}
 .sx-page h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 .sx-page .lede{color:var(--dim);font-size:14px;margin:0 0 20px}
 /* THE DOTTED PAGE of Settings, the Library and Maintenance, Studio's own: a 16 px grid of fine dots in the dim ink,
@@ -4141,7 +4142,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
    thin its patch to the dots; its clip leaves room for the patch's 3px cushion. */
 .sx-page .mg-count{opacity:1;color:color-mix(in srgb,var(--dim) 80%,var(--bg));overflow:clip;overflow-clip-margin:3px}
 .sx-page .lw-name.add{background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:10px}
-.sx-crumb+h2{margin-top:2px}
 /* The page ground, and only while the control rests. Hover, focus and press do not match
    this rule, so they keep the colours they already have. A button's veil is its own token,
    laid over that ground: a colour read off the screen would stay after the theme changed. */
@@ -4261,8 +4261,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .sx-lookrows{min-width:0}
 .sx:not(.lm) .sx-lookside>h3{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
 .sx:not(.lm) .sx-lookside>p{font-size:13px;color:var(--dim);margin:10px 0 0}
-.sx:not(.lm) a.sx-crumb{color:var(--dim);text-decoration:none;background:var(--bg);box-shadow:0 0 0 3px var(--bg);
-  border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .sx-mini{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:16/9;
   display:flex;flex-direction:column}
 .sx-mini,.sx-mini *{pointer-events:none}

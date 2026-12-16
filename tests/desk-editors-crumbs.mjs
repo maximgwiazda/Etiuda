@@ -53,7 +53,7 @@ async function boot(viewport, more = []) {
   await page.evaluateOnNewDocument((more) => {
     try {
       for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"],
-        ["eNameAsked", "1"], ["eTheme", "light"], ["eRail", "1"], ...more]) localStorage.setItem(k, v);
+        ["eNameAsked", "1"], ["eTheme", "light"], ["eRail", "1"], ["eUiLang", "en"], ...more]) localStorage.setItem(k, v);
     } catch (e) {}
   }, more);
   await seatPage(page);

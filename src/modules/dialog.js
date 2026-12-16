@@ -404,7 +404,7 @@ function setModalBack(fn){ modalBack=(typeof fn==="function")?fn:null; }
 /** X, Escape and the backdrop all mean "never mind", so all three land where Cancel lands.
  *  Consumed on use: the parent redraws and sets its own, and a hook that survived its screen
  *  would be worse than none. */
-function dismissModal(){
+function dismissModal(alone){
   /* plant:maintenance-unsaved-edit-guard */
   /* Leaving keeps the edit the way the next entry does: go back, and retype. */
   const was=edDirty()?edTyped():null;
@@ -414,7 +414,8 @@ function dismissModal(){
   edBaseline=null; edReturn=null;
   const back=modalBack;
   modalBack=null;
-  if(back) back(); else closeModal();
+  /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
+  if(back && !alone) back(); else closeModal();
   if(was && ret) offerUndo("Moved on without saving the changes", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
   return true;
 }
@@ -836,9 +837,36 @@ function edShowLay(){
     const el=edElOf(r), x=Math.round(x0+i*(w*s+ED_SHOW_GAP));
     if(r===edActiveWin) edPutCard(x, top, room); else edPutShell(r.shell, x, top, w, room, null);
     el.style.setProperty("scale", String(s));
+    el.style.setProperty("--ed-show-s", String(s));
     el.classList.toggle("ed-pick", i===edShowAt);
-    Array.prototype.forEach.call(el.children||[], c=>{ c.inert=true; });
+    const close=edShowX(el, r);
+    Array.prototype.forEach.call(el.children||[], c=>{ c.inert=c!==close; });
   });
+}
+/* EACH EDITOR IN THE SHOWCASE CARRIES A LARGE X at its upper right, which closes that editor as its own X would and leaves
+   the others where they are. It lives inside the scaled editor and is sized against the scale, so it stands at one size. */
+function edShowX(el, rec){
+  let b=el.querySelector(":scope > .ed-show-x");
+  if(b && b.edRec===rec) return b;
+  if(b) b.remove();
+  b=document.createElement("button");
+  b.type="button";
+  b.className="ed-show-x";
+  b.title=t("Close this screen");
+  b.setAttribute("aria-label", b.title);
+  b.innerHTML=ICON_X;
+  b.edRec=rec;
+  b.addEventListener("click",e=>{ e.stopPropagation(); edShowClose(rec); });
+  el.appendChild(b);
+  return b;
+}
+function edShowClose(rec){
+  if(!edShow || !rec || edWins.indexOf(rec)<0) return false;
+  edShowEnd();
+  if(rec!==edActiveWin){ edShelve(); edUnshelve(rec); }
+  dismissModal(true);
+  if(edMinList().length>=2) edShowOpen();
+  return true;
 }
 function edShowEnd(){
   if(!edShow) return false;
@@ -849,6 +877,9 @@ function edShowEnd(){
     if(!el) return;
     el.classList.remove("ed-off","ed-pick");
     el.style.removeProperty("scale");
+    el.style.removeProperty("--ed-show-s");
+    const x=el.querySelector(":scope > .ed-show-x");
+    if(x) x.remove();
     Array.prototype.forEach.call(el.children||[], c=>{ c.inert=false; });
   });
   edPlaceSync();
@@ -1020,6 +1051,7 @@ function wireEditorRest(){
   });
   modalCard.addEventListener("pointerdown",e=>{
     if(!edShow || !edActiveWin) return;
+    if(e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
     e.preventDefault(); e.stopPropagation();
     edShowPick(edActiveWin);
   },true);
@@ -1209,6 +1241,7 @@ function edShelve(){
      the press picks it. */
   sh.addEventListener("pointerdown",e=>{
     if(rec.shell!==sh) return;
+    if(edShow && e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
     if(edShow){
       if(!rec.min) return;
       if(e.preventDefault) e.preventDefault();

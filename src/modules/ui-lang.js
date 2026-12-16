@@ -426,6 +426,7 @@ UI_STRINGS.pl={
   "What you have made your own on this desk.":"Własne zmiany na tym stanowisku.",
   "Content":"Zawartość",
   "Category":"Kategoria",
+  "Parent category":"Kategoria nadrzędna", /* words: placeholder */
   "Linked scenarios":"Powiązane sytuacje",
   "Advanced":"Zaawansowane",
   "Favourites":"Ulubione",

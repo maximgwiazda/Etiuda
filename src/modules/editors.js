@@ -1,7 +1,7 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
 import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
-import { ICON_ROLE_ALWAYS, catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
+import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
@@ -45,6 +45,8 @@ function openCategoryEditor(k,fromPill){
   /* A key retired from the roster (pencil today) still shows HERE while this category wears
      it - the grid must reflect the state on screen, or the current icon would be invisibly
      stuck with no way to see what is selected. Choosing anything else retires it for real. */
+  const supTip=on=>t(on ? "Supporting category, relevant regardless of the scenario"
+                        : "Make this a supporting category, relevant regardless of the scenario");
   const iconGridKeys=()=>(iconKey && CAT_ICON_KEYS.indexOf(iconKey)<0)
     ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
   const iconGrid=()=>iconGridKeys().map(key=>
@@ -72,14 +74,6 @@ function openCategoryEditor(k,fromPill){
     resetOff: isCustomCat ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
     nav: edNavHtml(),
     body:
-      /* Under the head's rule, the same distance below it as the window controls sit above, on
-         the body's own right edge: the flag belongs to the category, not to one of its
-         languages. Zero-height anchor, so nothing below it moves. */
-      '<div class="ce-topright"><button type="button" class="mg-role'+(always?" on":"")+'" id="ceAlways" aria-pressed="'+(always?"true":"false")+'"'+
-        ' title="'+esc(t(always
-          ? "Supporting category, relevant regardless of the scenario"
-          : "Make this a supporting category, relevant regardless of the scenario"))+'"'+
-        ' aria-label="'+esc(t("Supporting category"))+'">'+ICON_ROLE_ALWAYS+'</button></div>'+
       '<div class="ce-preview" id="cePrev"></div>'+
       /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the
          format carries each. One box filled from the RESOLVED label meant editing under a
@@ -93,7 +87,11 @@ function openCategoryEditor(k,fromPill){
           +' aria-label="'+esc(t("Category name"))+' ('+esc(langEndonym(l))+')"></div>'
       )).join("")+
       '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">'+iconGrid()+'</div></div>'+
-      '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div></div>',
+      '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div></div>'+
+      /* In the body's flow under the colours, as Studio places it: a control measured into place
+         from a document-wide lookup found a minimised editor's anchor and stood in the icon grid. */
+      '<label class="ce-sup" title="'+esc(supTip(always))+'"><input type="checkbox" id="ceAlways"'+(always?" checked":"")+'>'+
+        '<span>'+esc(t("Supporting category"))+'</span></label>',
     /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
        category, so an undeletable category simply had no control and nothing said why.
        Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -123,16 +121,19 @@ function openCategoryEditor(k,fromPill){
   const nameEls={};
   CONTENT_LANGS.forEach(l=>{ nameEls[l]=$("#"+langFieldId("ce","name",l)); });
   const nameVal=l=>(nameEls[l] && typeof nameEls[l].value==="string") ? nameEls[l].value.trim() : "";
-  const ceStrip=$(".lang-tabs"); if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
+  /* This editor's own strip and preview, held from its build: a document-wide lookup finds the first editor standing,
+     which may be another category editor beside or minimised. */
+  const ceStrip=modalCard.querySelector(".lang-tabs"), prevEl=$("#cePrev");
+  if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
   function drawPrev(){
     /* Previews the language of the OPEN TAB, not the interface. With a strip on screen the tab
        is the clearer statement of which name is being written, and an empty box falls back to
        the primary name exactly as the runtime does. */
-    const onTab=$(".lang-tabs button.on");
+    const onTab=ceStrip && ceStrip.querySelector("button.on");
     const cur=(onTab && onTab.getAttribute("data-l")) || primary;
     const nm=nameVal(cur) || nameVal(primary) || orig;
     const ic='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(iconKey)+'</svg>';
-    $("#cePrev").innerHTML=
+    prevEl.innerHTML=
       '<span class="pill" data-ec="'+slot+'">'+ic+'<span class="pill-lab">'+esc(nm)+'</span></span>'+
       '<span class="ccat" data-ec="'+slot+'">'+ic+esc(nm)+'</span>';
   }
@@ -154,28 +155,10 @@ function openCategoryEditor(k,fromPill){
   };
   /* Staged like the icon and the colour and written by Save; the Library's asterisk applies on
      the spot because it has no Save. */
-  /* TWO LINES DECIDE WHERE THE FLAG SITS: the window controls' above it, and the preview pill's
-     across. The body reserves a lane for its scrollbar, so its content edge stops short of the
-     head's - the anchor is pulled across that lane, measured, since its width is the browser's.
-     A frame late: the body wrapper is built by the observer at mountModalBody, after this runs. */
-  requestAnimationFrame(()=>{
-    const tr=$(".ce-topright"), bd=modalCard.querySelector(".modal-body"), btn=$("#ceAlways");
-    if(!tr||!bd||!btn) return;
-    tr.style.marginRight=(bd.clientWidth-bd.offsetWidth)+"px";
-    const pill=modalCard.querySelector("#cePrev .pill")||$("#cePrev");
-    if(pill){
-      const pr=pill.getBoundingClientRect(), ar=tr.getBoundingClientRect();
-      btn.style.top=(pr.top+pr.height/2-ar.top-btn.offsetHeight/2).toFixed(1)+"px";
-    }
-  });
-  $("#ceAlways").onclick=()=>{
-    always=!always;
-    const b=$("#ceAlways");
-    b.classList.toggle("on",always);
-    b.setAttribute("aria-pressed",always?"true":"false");
-    b.title=t(always
-      ? "Supporting category, relevant regardless of the scenario"
-      : "Make this a supporting category, relevant regardless of the scenario");
+  const supBox=$("#ceAlways");
+  supBox.onchange=()=>{
+    always=supBox.checked;
+    if(supBox.parentNode) supBox.parentNode.title=supTip(always);
   };
   $("#ceCancel").onclick=leave;
   const del=$("#ceDelete");
