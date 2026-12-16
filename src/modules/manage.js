@@ -35,7 +35,7 @@ import { macroBlockCount, recountMacros, totalMacroCount } from "./card-counts.j
 import { rebuildCards } from "./rebuild.js";
 import { render } from "./render.js";
 import { paintCatalogList } from "./catalog-offer.js";
-import { eHasHistory, openHistory } from "./catalog-history.js";
+import { eHasHistory, toggleHistory } from "./catalog-history.js";
 import { eCatalogFolder, eCatalogFolderPinned, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
 import { cards, catOrder, mgOpen, cardCounts } from "./app-state.js";
 import { teamLeads } from "./team-join.js";
@@ -1251,7 +1251,7 @@ function markLibCut(page){
 }
 /* A search keystroke filters the drawn list in place rather than drawing the Library again. */
 function filterLibPage(page){
-  if(!page || !page.isConnected || page!==libPage() || libView!=="list") return false;
+  if(!page || !page.isConnected || page!==libPage()) return false;
   applyLibView(page);
   const at=page.querySelector("#libPage");
   if(at) at.scrollTop=0;
@@ -1282,13 +1282,12 @@ function wireLibShell(page){
   if(!buttons||!buttons.length) return;
   buttons.forEach(b=>{
     b.onclick=()=>{
-      const wasList=libView==="list", had=!!libQuery;
-      libView="list";
+      const had=!!libQuery;
       libOn=b.getAttribute("data-lm")||libOn;
       libQuery="";
       mgOpen.add(libOn);
       if(had) screenFindChanged();
-      if(wasList && showLibSection(page)) return;
+      if(showLibSection(page)) return;
       paintLibrary();
     };
   });
@@ -1297,7 +1296,7 @@ function wireLibShell(page){
   const at=page.querySelector("#libPage");
   if(at && typeof at.addEventListener==="function"){
     at.addEventListener("scroll", ()=>{
-      if(libView==="list" && (libOn==="intents" || libOn==="all" || libFold(libQuery))) markChipOverflow({ scroll: true });
+      if(libOn==="intents" || libOn==="all" || libFold(libQuery)) markChipOverflow({ scroll: true });
     }, { passive: true });
   }
 }
@@ -1625,7 +1624,6 @@ function openManage(justHtml){
   if(justHtml) return mgBody;
   /* THE LIBRARY IS A TAB: opening it fronts the one tab, and a pop-up standing over it closes back
      onto it, which is how an editor opened from here returns. */
-  libView="list";
   if(modalFront()) closeModal(); /* plant:library-editor-closes-back */
   if(screenOn===LIB_SCREEN) paintLibrary(null,mgBody);
   else openScreenTab(LIB_SCREEN);
@@ -1640,15 +1638,10 @@ function closeToLibrary(){
    every section is about one catalog, and only "Catalog & data" otherwise says which. */
 function libraryHeadHtml(){
   const name=catalogFileName();
-  if(libView==="history"){
-    return '<div class="sx-nav-title"><h2>'+esc(t("Library"))+'</h2></div>';
-  }
   return '<div class="screen-head"><h2>'+esc(t("Library"))+'</h2>'
     +(name?'<span class="screen-name" data-i18n-skip>'+esc(name)+'</span>':'')+'</div>';
 }
 const LIB_SCREEN="library";
-// "list", or "history" while Earlier versions stands in the tab; a fresh open is the list.
-let libView="list";
 /* The list last drawn and the markup it was drawn from. Fronted again with nothing changed, the tab puts that page
    back rather than drawing it again; any difference in the markup draws it afresh. */
 let libDrawn=null;
@@ -1663,36 +1656,29 @@ function libAddSync(){ if(typeof hooks.syncAddFab==="function") hooks.syncAddFab
 function paintLibrary(host,body){
   host=host||libHost();
   if(!host) return;
-  const isHist=libView==="history";
   const name=catalogFileName();
   const fk=focusKey(document.activeElement,host);
-  const bodyHtml=isHist ? "" : (body||openManage(true));
+  const bodyHtml=body||openManage(true);
   /* Which sections stand open is applyLibView's on every paint, kept or fresh, so it is no difference in the markup: opening
      All sections opens every fold, and the next front would otherwise draw the whole Library again. */
-  const key=isHist ? "" : [
+  const key=[
     name, libFind(), libSections().map(s=>s.key+":"+s.name).join("\0"),
     formatActionChord("maintenance"), bodyHtml.replace(/(<details class="manage-sec"[^>]*?) open>/g,"$1>")
   ].join("\x01");
-  const kept=!isHist && libDrawn && libDrawn.key===key && libDrawn.page.isConnected===false ? libDrawn.page : null;
+  const kept=libDrawn && libDrawn.key===key && libDrawn.page.isConnected===false ? libDrawn.page : null;
   if(kept) host.replaceChildren(kept);
-  else host.innerHTML='<div class="sx lm lm-lib lib-screen lib-list'+(isHist?' is-history':'')+'" tabindex="-1">'
+  else host.innerHTML='<div class="sx lm lm-lib lib-screen lib-list" tabindex="-1">'
     +'<div class="lm-split">'
     +'<nav class="sx-nav" aria-label="'+esc(t("Library"))+'">'+libraryHeadHtml()
     +'<div class="sx-secs" id="libSecs">'+libNavHtml()+'</div>'
     +'<div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">'+lmIcon("general")+esc(t("Settings"))+'</button></div></nav>'
-    +(isHist
-      ? '<div class="sx-page" id="libPage"><div class="sx-crumb">'+esc(t("Library"))
-        +' · <span data-i18n-skip>'+esc(t("Saved copies"))+'</span></div>'
-        +'<div class="screen-head"><h2>'+esc(t("Saved copies"))+'</h2></div>'
-        +'<div class="sx-card"><div id="ehView"></div></div></div>'
-      : '<div class="sx-page" id="libPage"><div class="sx-crumb">'+esc(t("Library"))
-        +(name?' · <span data-i18n-skip>'+esc(name)+'</span>':'')+'</div>'
-        +'<h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p>'
-        +'<div class="sx-card">'+bodyHtml+'</div></div>')
-    +'</div>'
-    +(isHist ? '<div class="screen-actions"><div class="mf-left"></div><button type="button" class="btn primary" id="ehClose">'+esc(t("Back to the Library"))+'</button></div>' : '')+'</div>';
+    +'<div class="sx-page" id="libPage"><div class="sx-crumb">'+esc(t("Library"))
+      +(name?' · <span data-i18n-skip>'+esc(name)+'</span>':'')+'</div>'
+      +'<h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p>'
+      +'<div class="sx-card">'+bodyHtml+'</div></div>'
+    +'</div></div>';
   const page=kept || host.querySelector(".lib-list");
-  libDrawn=isHist ? null : { key, page };
+  libDrawn={ key, page };
   if(kept){
     applyLibView(page);
     const at=page.querySelector("#libPage");
@@ -1701,11 +1687,6 @@ function paintLibrary(host,body){
     markLibCut(page);
     updateTreeHoverTitles(page);
     markChipOverflow();
-  } else if(isHist){
-    wireLibShell(page);
-    openHistory(host.querySelector("#ehView")||host);
-    const back=host.querySelector("#ehClose");
-    if(back) back.onclick=()=>{ libView="list"; paintLibrary(host); };
   } else {
     applyLibView(page);
     wireLibrary(page);
@@ -1719,7 +1700,7 @@ function paintLibrary(host,body){
   libAddSync();
   // The tab takes the keyboard where its wiring left focus nowhere inside it, as a dialog does, and not from the bar.
   const at=document.activeElement;
-  if(!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard, #intentComboWrap")))
+  if(!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard, #intentComboWrap, #ehBub")))
     try{ page.focus({preventScroll:true}); }catch(e){}
 }
 registerScreen(LIB_SCREEN,{ title:()=>t("Library"), render:host=>paintLibrary(host),
@@ -1879,7 +1860,7 @@ function wireLibrary(page){
   if(addCat) addCat.onclick=()=>startMgCatAdd();
   wireRolePage(page);
   $("#mgImportCatalog").onclick=importCatalogHere;
-  if($("#mgHistory")) $("#mgHistory").onclick=()=>{ libView="history"; paintLibrary(); };
+  if($("#mgHistory")) $("#mgHistory").onclick=()=>toggleHistory();
   paintCatalogList();
   /* The path answers Enter and Space as well, the way the same control does on the empty screen:
      it is a code element, so nothing is given. */
@@ -2137,7 +2118,7 @@ function libraryActionsHtml(){
     +libraryActRow("load","data",t("Load catalog file"),"",
       '<button type="button" class="btn" id="mgImportCatalog" title="Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.">Load catalog file…</button>')
     +(eHasHistory()?libraryActRow("history","refresh",t("Saved copies"),t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
-      '<button type="button" class="btn" id="mgHistory">'+esc(t("Saved copies…"))+'</button>'):'')
+      '<button type="button" class="btn" id="mgHistory" aria-haspopup="dialog" aria-expanded="false">'+esc(t("Saved copies…"))+'</button>'):'')
     +clearRow
     +'</div>';
 }

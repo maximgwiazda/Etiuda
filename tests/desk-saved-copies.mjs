@@ -130,6 +130,7 @@ const focusIsButton = page => page.evaluate(() => document.activeElement === doc
 const rowCentre = (page, i) => page.evaluate(i => {
   const r = document.querySelectorAll("#ehBub .eh-row")[i];
   if (!r) return null;
+  r.scrollIntoView({ block: "nearest" });
   const b = r.querySelector(".ec-name").getBoundingClientRect();
   return { x: b.left + 4, y: b.top + b.height / 2 };
 }, i);
@@ -147,13 +148,18 @@ try {
     const s1 = await page.evaluate(() => {
       const bub = document.getElementById("ehBub"), host = document.getElementById("screenHost");
       const crumb = host.querySelector(".sx-crumb");
-      const all = document.body.textContent;
-      return { bubble: !!bub && bub.classList.contains("bub"), fill: bub ? getComputedStyle(bub).backgroundColor : "",
+      const all = host.textContent;
+      /* The family's fill, as any bubble on this page wears it. */
+      const probe = document.body.appendChild(document.createElement("div"));
+      probe.className = "bub";
+      const blue = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { bubble: !!bub && bub.classList.contains("bub"), fill: bub ? getComputedStyle(bub).backgroundColor : "", blue,
         side: bub ? bub.getAttribute("data-side") : "", title: bub ? (bub.querySelector("h3") || {}).textContent : "",
         close: bub ? ((bub.querySelector("#ehClose") || {}).textContent || "").trim() : "", rows: bub ? bub.querySelectorAll(".eh-row").length : 0,
         list: !!host.querySelector("#mgCatList"), back: all.indexOf("Back to the Library") > -1, crumb: crumb ? crumb.textContent : "" };
     });
-    check(s1.bubble && s1.fill === "rgb(37, 99, 235)" && (s1.side === "below" || s1.side === "above") && s1.title === "Saved copies" && s1.close === "Close"
+    check(s1.bubble && s1.fill === s1.blue && (s1.side === "below" || s1.side === "above") && s1.title === "Saved copies" && s1.close === "Close"
       && s1.rows === 7 && s1.list && !s1.back && s1.crumb.indexOf("Saved copies") < 0,
       "sc1 Saved copies… opens a blue bubble hung from its button over the Library's list, with its title, the copies and Close, and no page, Back or crumb", s1);
 
@@ -234,9 +240,9 @@ try {
     });
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Tab");
-    const t1 = await page.evaluate(() => { const a = document.activeElement, rows = [...document.querySelectorAll("#ehBub .eh-row")]; return { tag: a.tagName, row: rows.indexOf(a.closest(".eh-row")), word: a.textContent.trim() }; });
+    const t1 = await page.evaluate(() => { const a = document.activeElement, rows = [...document.querySelectorAll("#ehBub .eh-row")]; return { tag: a.tagName, row: rows.indexOf(a.closest(".eh-row")), word: a.textContent.trim().slice(0, 40) }; });
     await page.keyboard.press("Tab");
-    const t2 = await page.evaluate(() => { const a = document.activeElement, rows = [...document.querySelectorAll("#ehBub .eh-row")]; return { row: rows.indexOf(a.closest(".eh-row")), word: a.textContent.trim() }; });
+    const t2 = await page.evaluate(() => { const a = document.activeElement, rows = [...document.querySelectorAll("#ehBub .eh-row")]; return { row: rows.indexOf(a.closest(".eh-row")), word: a.textContent.trim().slice(0, 40) }; });
     await page.keyboard.press("Tab");
     const t3 = await page.evaluate(() => document.activeElement.id);
     check(s7a.first && JSON.stringify(s7a.stops) === JSON.stringify(["row0", "button0"]) && t1.tag === "BUTTON" && t1.row === 1 && t1.word === "Put back"
@@ -373,7 +379,7 @@ try {
   try {
     const page = await boot();
     await openBubble(page);
-    const c1 = await rowCentre(page, 1), c5 = await rowCentre(page, 5);
+    const c1 = await rowCentre(page, 1);
     await page.mouse.click(c1.x, c1.y, { button: "right" });
     await sleep(200);
     const withPut = await menuRows(page);
@@ -385,6 +391,7 @@ try {
     await page.keyboard.press("Escape");
     await sleep(150);
     const afterOne = await page.evaluate(() => ({ menu: !!document.querySelector(".menu.e-ctx"), bubble: !!document.getElementById("ehBub"), at: [...document.querySelectorAll("#ehBub .eh-row")].indexOf(document.activeElement) }));
+    const c5 = await rowCentre(page, 5);
     await page.mouse.click(c5.x, c5.y, { button: "right" });
     await sleep(200);
     const openOnly = await menuRows(page);

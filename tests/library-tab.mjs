@@ -5,7 +5,7 @@
  * The Library opens as a named tab through the screen tabs mechanism: the Menu's Library opens a tab
  * named Library, a second open fronts the one tab, an editor opened from it closes back onto it while
  * the Library is in front and stays in the tab in front otherwise,
- * Earlier versions is a page inside it whose Back returns to the list, and the desk started again in
+ * Saved copies is a bubble over it whose Close leaves the list as it was, and the desk started again in
  * place (a catalog loaded, put down or cleared) comes back on the Library's tab.
  *
  * The page is a small DOM written below, with a parser for the markup the desk writes, so the buttons
@@ -402,7 +402,7 @@ H.hooks.openCategoryEditor = (...a) => ED.openCategoryEditor(...a);
 H.hooks.restartDesk = () => R.restartDesk();
 Dom.grabDom();
 
-/* The host keeps one saved copy, so the Library offers Earlier versions; it reads nothing else. */
+/* The host keeps one saved copy, so the Library offers Saved copies; it reads nothing else. */
 const SAVED = [{ path: "C:/lab/invented.ec", sha: "aa11", name: "invented.ec", place: "other", dir: "C:/lab",
   first: 1767225600000, rev: 3, cards: 2, macros: 2, intents: 1, cats: 1, put: false, current: true }];
 const SEATED = seatedView(); /* the desk gate: a desk without a seat does not work, so this host holds a seat */
@@ -473,24 +473,23 @@ check("L3 an editor opened from the Library is a pop-up over the tab, and closin
     || JSON.stringify({ over, modalHidden: modal().hidden, screenOn: STAB.screenOn, repainted: !!after && after !== before });
 });
 
-await checkAsync("L4 Earlier versions opens as a page inside the Library's tab, and Back returns to the Library's list", async () => {
+await checkAsync("L4 Saved copies opens a bubble hung from its button over the Library's list, which stays in the tab, and Close takes it down with the focus back on the button", async () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
   const door = host().querySelector("#mgHistory");
-  if (!door) return "no Earlier versions door in the Library";
+  if (!door) return "no Saved copies door in the Library";
   door.click();
   await settle();
-  const inTab = STAB.screenOn === "library" && modal().hidden && !!host().querySelector("#ehView")
-    && !!host().querySelector("#ehView [data-eh-open]") && !host().querySelector("#mgCatList")
-    && libraryStrip().length === 1 && (host().querySelector(".screen-head h2") || {}).textContent === "Saved copies";
-  const back = host().querySelector("#ehClose");
-  if (!back) return "no Back on the page: " + JSON.stringify({ inTab });
-  const said = back.textContent.trim();
-  back.click();
+  const bub = $("#ehBub");
+  const over = STAB.screenOn === "library" && modal().hidden && !!bub && bub.parentNode === doc.body && !!bub.querySelector("#ehView [data-eh-open]")
+    && !!host().querySelector("#mgCatList") && libraryStrip().length === 1 && (host().querySelector(".screen-head h2") || {}).textContent === "Library";
+  const close = $("#ehClose");
+  if (!close) return "no Close in the bubble: " + JSON.stringify({ over });
+  const said = close.textContent.trim();
+  close.click();
   await settle();
-  return inTab && said === "Back to the Library" && STAB.screenOn === "library" && !!host().querySelector("#mgCatList")
-    && !host().querySelector("#ehView") && modal().hidden
-    || JSON.stringify({ inTab, said, screenOn: STAB.screenOn, list: !!host().querySelector("#mgCatList") });
+  return over && said === "Close" && !$("#ehBub") && doc.activeElement === host().querySelector("#mgHistory") && !!host().querySelector("#mgCatList") && modal().hidden
+    || JSON.stringify({ over, said, still: !!$("#ehBub"), focus: doc.activeElement && doc.activeElement.id, list: !!host().querySelector("#mgCatList") });
 });
 
 check("L5 the desk started again in place (a catalog loaded, put down or cleared) comes back on the Library's tab", () => {
@@ -612,32 +611,31 @@ check("L10 every card or intent action in the Library tab preserves its scroll p
   return kept === 150 || JSON.stringify({ kept, expected: 150 });
 });
 
-/* Finding 8: Saved copies preserves the Library navigation rail and returns cleanly to the list */
-await checkAsync("L11 Saved copies preserves the Library navigation rail, and opening an earlier copy returns to the Library list", async () => {
+/* Finding 8: Saved copies keeps the Library's navigation rail; it is a bubble over the list, which stays as it was */
+await checkAsync("L11 Saved copies leaves the Library's navigation rail and list in place under its bubble, and Close leaves them as they were", async () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
   const door = host().querySelector("#mgHistory");
-  if (!door) return "no Earlier versions door";
+  if (!door) return "no Saved copies door";
+  const page = host().querySelector(".lib-list");
   door.click();
   await settle();
 
-  /* Left rail (#libSecs, #libSettings) must be preserved in .sx-nav */
+  /* Left rail (#libSecs, #libSettings) must be preserved in .sx-nav, and the list under the bubble */
   const nav = host().querySelector(".sx-nav");
   const secs = host().querySelector("#libSecs");
   const maint = host().querySelector("#libSettings");
-  const railKept = !!nav && !!secs && !!maint;
+  const railKept = !!nav && !!secs && !!maint && host().querySelector(".lib-list") === page;
+  const ehView = $("#ehView");
 
-  /* #ehView is present */
-  const ehView = host().querySelector("#ehView");
-
-  /* Back to the Library restores list */
-  const back = host().querySelector("#ehClose");
-  if (back) back.click();
+  /* Close leaves the list as it was */
+  const close = $("#ehClose");
+  if (close) close.click();
   await settle();
-  const listRestored = !!host().querySelector("#mgCatList") && !host().querySelector("#ehView");
+  const listKept = !!host().querySelector("#mgCatList") && host().querySelector(".lib-list") === page && !$("#ehView");
 
-  return railKept && !!ehView && listRestored
-    || JSON.stringify({ railKept, hasEhView: !!ehView, listRestored });
+  return railKept && !!ehView && listKept
+    || JSON.stringify({ railKept, hasEhView: !!ehView, listKept });
 });
 
 /* Finding 13: Catalog & data shows folder path in non-collapsible bar and does not collapse card on click */
@@ -839,8 +837,8 @@ await checkAsync("L17 the Library has no footer, and Catalog and data holds Load
     await settle();
     host().querySelector("#mgHistory").click();
     await settle();
-    const history = !!host().querySelector("#ehView");
-    const back = host().querySelector("#ehClose");
+    const history = !!$("#ehView");
+    const back = $("#ehClose");
     if (back) back.click();
     await settle();
     return !footer && rows.join() === "load,history,clear" && homes && loads && joins && asks && history

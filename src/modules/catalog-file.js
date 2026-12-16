@@ -263,6 +263,18 @@ function exportCatalog(){
     return saved.name;
   });
 }
+/* A SAVED COPY EXPORTED AS IT WAS KEPT, and never loaded: `text` is the catalog the host opened from the copy, which the host
+   seals again for its team where it came from a team's envelope, as an export of the catalog in use is. */
+function exportCatalogCopy(c, text, file){
+  const p=c ? pinned(c) : null, from=(c && c.id && p && p.pin) ? {id:String(c.id), sha:String(p.pin)} : null;
+  return saveCatalogFile(catalogFileStem(catalogNameOfFile(file))+".ec", ()=>String(text||""), from).then(saved=>{
+    if(!saved) return null;
+    const n=((c && c.cards) || []).length, m=c ? catalogMacroCount(c) : 0;
+    toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}", n, m, 0, 0)
+      : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}", n, m, 0, 0)).replace("{FILE}",saved.name));
+    return saved.name;
+  });
+}
 /* ---- the desk's own file in the catalog folder -----------------------------------------------
    The personal layer stays the source of truth and this is its projection: what an export would
    hold, grown from the edition in use, signed by the desk's own key, which only the host holds.
@@ -1181,6 +1193,7 @@ export {
   catalogMacroCount,
   catalogIntentCount,
   exportCatalog,
+  exportCatalogCopy,
   catalogFileName,
   catalogNameOfFile,
   catalogShownName,

@@ -1228,6 +1228,7 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 /* An object's own menu (context-menu.js) stands where it was asked for, over the page and under a dialog. */
 .menu.e-ctx{position:fixed;right:auto;top:0;left:0;z-index:150;max-width:min(320px,calc(100vw - 8px))}
 .menu.e-ctx.e-ctx-ed{z-index:230}
+.menu.e-ctx.e-ctx-bub{z-index:237}
 .menu.e-ctx:focus{outline:none}
 .menu.e-ctx button{display:flex;align-items:center;justify-content:space-between;width:100%}
 .menu.e-ctx button small{margin-left:auto;padding-left:14px;font:11.5px var(--sans);color:var(--dim)}
@@ -3486,13 +3487,29 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 /* An empty folder takes the row's own box, dashed as every "nothing here yet" in this tree is. */
 .ec-empty{display:block;color:var(--dim);border-style:dashed;border-color:var(--line-strong);
   background:transparent;line-height:1.5}
-/* Earlier versions: each file's name heads its own list, and the version its file holds now wears the loaded row's edge. */
-.eh-head{display:flex;align-items:baseline;gap:8px;margin:18px 0 0;font-size:13px;min-width:0}
-.eh-head:first-child{margin-top:2px}
-.eh-head b{min-width:0;overflow:hidden;white-space:nowrap}
-.eh-head small{flex:0 0 auto;color:var(--dim);font-size:11.5px}
-.eh-head+.ec-list{margin-top:6px}
-.ec-row.is-current{border-color:var(--go-edge,var(--go))}
+/* SAVED COPIES, the bubble hung from the Library's button (catalog-history.js): as wide as it is given, never fitted to its
+   text; the title and Close stay while the list between them scrolls, its foot fading while more is below. Each file's name
+   heads its copies, and a row is the date, what it held, and its acts in words. The walked row's ring is white, inside it. */
+.bub-ask.eh-bub{--bub-fit:0;max-width:none;display:flex;flex-direction:column;box-sizing:border-box}
+.eh-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:2px -14px 0;padding:0 14px 6px;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
+.eh-scroll.eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.eh-head{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:13.5px;min-width:0}
+.eh-head:first-child{margin-top:6px}
+.eh-head b{min-width:0;overflow:hidden;white-space:nowrap;font-weight:600;color:var(--bub-ink)}
+.eh-head small{flex:0 0 auto;color:var(--bub-dim);font-size:12px}
+.eh-row{display:flex;align-items:center;gap:10px;margin:0 -6px;padding:8px 6px;border-top:1px solid rgba(255,255,255,.2);
+  border-radius:6px;color:var(--bub-ink);font-size:13.5px;outline:none}
+.eh-row:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
+.eh-row .ec-name{flex:1 1 auto;min-width:0}
+.eh-row .ec-name b{display:block;font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.eh-row .ec-meta{display:block;margin-top:1px;color:var(--bub-dim);font-size:12px}
+.eh-tag{flex:0 0 auto;font-size:12px;font-weight:600;white-space:nowrap}
+.eh-cur::before{content:"\2713\00a0"}
+.eh-row .btn{flex:0 0 auto;padding:5px 11px;font-size:13px;font-weight:600;background:rgba(0,0,0,.14);color:#fff;border-color:transparent}
+.eh-row .btn:not([disabled]):hover,.eh-row .btn:not([disabled]):focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
+.eh-empty{margin:6px 0 4px;font-size:13.5px;line-height:1.5;color:var(--bub-dim)}
+.eh-bub .tour-actions{flex:none;margin-top:8px}
 /* The same row on an empty screen, with the folder's count over it. Left-aligned inside a centred
    empty state, because a filename and a date are data rather than a sentence, and hidden while it
    holds nothing so a browser's empty state is exactly what it was. */
@@ -3957,7 +3974,6 @@ body.screen-on #lanes { display: none !important; }
 /* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
    ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
 body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
-body.screen-on:is(.corner-1,.corner-2) #screenHost .is-history .sx-page{border-bottom-width:16px}
 body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
 body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
@@ -34828,6 +34844,7 @@ What is typed here stays in this browser.`;
     deskBranchHolds: () => deskBranchHolds,
     dropKept: () => dropKept,
     exportCatalog: () => exportCatalog,
+    exportCatalogCopy: () => exportCatalogCopy,
     followRenamedFile: () => followRenamedFile,
     importCatalogHere: () => importCatalogHere,
     importCatalogText: () => importCatalogText,
@@ -35452,6 +35469,15 @@ What is typed here stays in this browser.`;
         0,
         0
       )).replace("{FILE}", saved.name));
+      return saved.name;
+    });
+  }
+  function exportCatalogCopy(c, text, file) {
+    const p = c ? pinned(c) : null, from = c && c.id && p && p.pin ? { id: String(c.id), sha: String(p.pin) } : null;
+    return saveCatalogFile(catalogFileStem(catalogNameOfFile(file)) + ".ec", () => String(text || ""), from).then((saved) => {
+      if (!saved) return null;
+      const n = (c && c.cards || []).length, m = c ? catalogMacroCount(c) : 0;
+      toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}", n, m, 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}", n, m, 0, 0)).replace("{FILE}", saved.name));
       return saved.name;
     });
   }
@@ -41446,11 +41472,13 @@ What is typed here stays in this browser.`;
   // src/modules/catalog-history.js
   var catalog_history_exports = {};
   __export(catalog_history_exports, {
+    closeHistory: () => closeHistory,
     eHasHistory: () => eHasHistory,
     historyActs: () => historyActs,
     historyGroups: () => historyGroups,
     historyPutRoute: () => historyPutRoute,
-    openHistory: () => openHistory
+    openHistory: () => openHistory,
+    toggleHistory: () => toggleHistory
   });
   function historyHost() {
     const h = eHost();
@@ -41492,16 +41520,16 @@ What is typed here stays in this browser.`;
       ed.r != null || ed.e ? editionLabel(ed) : "",
       +v.cards >= 0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}", +v.cards, +v.macros, +v.intents, +v.cats) : ""
     ].filter(Boolean).map(esc).join(" · ");
-    const acts = historyActs(v), open = t("Open this copy");
+    const acts = historyActs(v);
     let putTitle = t("Use this version on this desk, in place of the catalog in use");
     if (historyPutRoute(v, eHost()) === "place") putTitle = t("Put this version back in the catalog folder, in place of the file there now");
-    return '<div class="ec-row' + (v.current ? " is-current" : "") + '"><span class="ec-name"><b>' + esc(fileStamp(v.first)) + "</b>" + (meta ? '<small class="ec-meta">' + meta + "</small>" : "") + "</span>" + (v.current ? '<span class="ec-tag">' + esc(t("Current")) + "</span>" : "") + (v.wrote && v.place !== "own" ? '<span class="ec-tag">' + esc(t("Saved on this desk")) + "</span>" : "") + (acts.indexOf("put") > -1 ? '<button type="button" class="btn" data-eh-put="' + key + '" title="' + esc(putTitle) + '">' + esc(t("Put back")) + "</button>" : "") + '<button type="button" class="btn icbtn ec-act" data-eh-open="' + key + '" title="' + esc(open) + '" aria-label="' + esc(open) + '">' + ICON_LOAD + "</button></div>";
+    return '<div class="eh-row' + (v.current ? " is-current" : "") + '" data-eh-row="' + key + '" tabindex="-1"><span class="ec-name"><b>' + esc(fileStamp(v.first)) + "</b>" + (meta ? '<small class="ec-meta">' + meta + "</small>" : "") + "</span>" + (v.current ? '<span class="eh-tag eh-cur">' + esc(t("Current")) + "</span>" : "") + (v.wrote && v.place !== "own" ? '<span class="eh-tag">' + esc(t("Saved on this desk")) + "</span>" : "") + (acts.indexOf("put") > -1 ? '<button type="button" class="btn" data-eh-put="' + key + '" title="' + esc(putTitle) + '">' + esc(t("Put back")) + "</button>" : "") + '<button type="button" class="btn" data-eh-open="' + key + '" title="' + esc(t("Open this copy")) + '">' + esc(t("Open")) + "</button></div>";
   }
   function historyBodyHtml(groups) {
     if (!groups.length)
-      return '<div class="ec-list"><div class="ec-row ec-empty">' + esc(t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days.")) + "</div></div>";
+      return '<p class="eh-empty">' + esc(t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days.")) + "</p>";
     let n = 0;
-    return groups.map((g) => historyHeadHtml(g) + '<div class="ec-list">' + g.map((v) => historyRowHtml(v, n++)).join("") + "</div>").join("");
+    return groups.map((g) => historyHeadHtml(g) + '<div class="eh-list">' + g.map((v) => historyRowHtml(v, n++)).join("") + "</div>").join("");
   }
   function historyOpen(v) {
     const h = historyHost();
@@ -41537,6 +41565,26 @@ What is typed here stays in this browser.`;
     }).catch(() => {
     });
   }
+  function historyExport(v, g) {
+    const h = historyHost();
+    if (!h) return;
+    Promise.resolve(h.historyRead(v.sha, v.path)).then((got) => {
+      const name = String(got && got.name || v.name || "");
+      if (!got || !got.text) {
+        toastRefusal(fileReadLine(name, fileReadCode(got)));
+        return;
+      }
+      let c = null;
+      try {
+        c = parseCatalogFile(String(got.text));
+      } catch (e) {
+        toastRefusal(eUnreadableLine(e, name));
+        return;
+      }
+      return exportCatalogCopy(c, String(got.text), g ? historyFileName(g) : name);
+    }).catch(() => {
+    });
+  }
   function historyPutBack(v, from) {
     const h = historyHost();
     if (!h) return;
@@ -41547,10 +41595,10 @@ What is typed here stays in this browser.`;
           refuse2();
           return;
         }
-        if (document.getElementById("ehView")) openHistory();
+        historyRepaint();
         if (r.replaced) offerUndo("Version put back", () => Promise.resolve(h.historyPut(r.replaced, v.path)).then((u) => {
           if (!u || !u.ok) refuse2();
-          else if (document.getElementById("ehView")) openHistory();
+          else historyRepaint();
         }), null, from);
       }).catch(refuse2);
       return;
@@ -41567,40 +41615,246 @@ What is typed here stays in this browser.`;
       hooks.openManage(true);
       lsSet(E_CATALOG_KEY, eCatalogSignature(c));
       if (activateCatalog(c, { from: String(got.name || v.name || "") }) === false) refuse();
+      else historyRepaint();
     }).catch(refuse);
   }
-  function openHistory(host) {
+  var EH_WIDE = 560;
+  var EH_TALL = 560;
+  var EH_ROOM = 320;
+  var EH_GAP = 10;
+  var EH_EDGE = 13;
+  var ehButton = () => document.getElementById("mgHistory");
+  var ehShut = null;
+  function historyFit(el, b, opts) {
+    const r = b.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    const band = document.querySelector("header .row"), top = band ? Math.max(0, band.getBoundingClientRect().bottom) : 0;
+    const below = innerHeight - r.bottom >= EH_ROOM;
+    const room = below ? innerHeight - r.bottom - EH_GAP - EH_EDGE : r.top - EH_GAP - EH_EDGE - top;
+    opts.prefer = below ? "below" : "above";
+    el.style.maxHeight = Math.max(0, Math.min(EH_TALL, Math.floor(room))) + "px";
+    historyFade();
+  }
+  function historyFade() {
+    const sc = document.getElementById("ehView");
+    if (sc && sc.classList) sc.classList.toggle("eh-more", sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1);
+  }
+  var ehAt = "";
+  function historyRove(view, on) {
+    const rows = Array.from(view.querySelectorAll(".eh-row"));
+    const at = on && rows.indexOf(on) > -1 ? on : rows[0];
+    ehAt = at ? at.getAttribute("data-eh-key") || "" : "";
+    rows.forEach((r) => {
+      r.tabIndex = r === at ? 0 : -1;
+      r.querySelectorAll("button").forEach((b) => {
+        b.tabIndex = r === at ? 0 : -1;
+      });
+    });
+    return at || null;
+  }
+  function historyWalk(view, row2) {
+    if (!row2) return;
+    historyRove(view, row2);
+    try {
+      row2.focus({ preventScroll: true });
+    } catch (e) {
+    }
+    if (typeof row2.scrollIntoView === "function") row2.scrollIntoView({ block: "nearest" });
+  }
+  function holdSecondPress() {
+    if (typeof addEventListener !== "function") return;
+    const MOUSE = ["mousedown", "mouseup", "click", "dblclick"], KEY = ["keydown", "keypress"];
+    const eat = (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const mouse = (e) => {
+      if (e.detail > 1) eat(e);
+    };
+    const key = (e) => {
+      if (e.repeat && (e.key === "Enter" || e.key === " ")) eat(e);
+    };
+    const up = (e) => {
+      if (e.key === "Enter" || e.key === " ") dropKeys();
+    };
+    const dropMouse = () => MOUSE.forEach((n) => removeEventListener(n, mouse, true));
+    const dropKeys = () => {
+      KEY.forEach((n) => removeEventListener(n, key, true));
+      removeEventListener("keyup", up, true);
+    };
+    MOUSE.forEach((n) => addEventListener(n, mouse, true));
+    KEY.forEach((n) => addEventListener(n, key, true));
+    addEventListener("keyup", up, true);
+    setTimeout(dropMouse, 600);
+    setTimeout(dropKeys, 5e3);
+  }
+  function closeHistory(keep) {
+    if (ehShut) ehShut(keep);
+  }
+  function historyRepaint() {
+    if (ehShut) openHistory();
+  }
+  function openHistory() {
     const h = historyHost();
     if (!h) return;
-    const box = host || document.getElementById("screenHost");
-    if (!box) return;
     Promise.resolve(h.historyList()).then((list2) => {
-      if (box.hidden || screenOn && screenOn !== "library") return;
       const groups = historyGroups(list2), flat = [].concat.apply([], groups);
-      const view = (box.id === "ehView" ? box : box.querySelector && box.querySelector("#ehView")) || null;
-      if (view) {
-        view.innerHTML = historyBodyHtml(groups);
-      } else {
-        box.innerHTML = '<div class="screen-page lib-screen lib-history" tabindex="-1"><div class="screen-head"><h2>' + esc(t("Saved copies")) + '</h2></div><div class="screen-body"><div id="ehView">' + historyBodyHtml(groups) + '</div></div><div class="screen-actions"><button type="button" class="btn primary" id="ehClose">' + esc(t("Back to the Library")) + "</button></div></div>";
+      const standing = document.getElementById("ehBub"), el = standing || historyBubble();
+      const view = el.querySelector("#ehView"), a = document.activeElement;
+      const inside = !!standing && (el.contains(a) || !a || a === document.body);
+      view.innerHTML = historyBodyHtml(groups);
+      Array.from(view.querySelectorAll(".eh-row")).forEach((r) => {
+        const v = flat[+r.getAttribute("data-eh-row")];
+        if (v) r.setAttribute("data-eh-key", v.path + "\n" + v.sha);
+      });
+      markCutText(view);
+      const at = (n) => flat[+n];
+      view.querySelectorAll("[data-eh-open]").forEach((b) => {
+        b.onclick = (e) => {
+          if (e && e.detail > 1) return;
+          historyOpenPress(at(b.getAttribute("data-eh-open")));
+        };
+      });
+      view.querySelectorAll("[data-eh-put]").forEach((b) => {
+        b.onclick = (e) => {
+          if (e && e.detail > 1) return;
+          const row2 = b.closest(".eh-row"), key = row2 ? row2.getAttribute("data-eh-key") : "";
+          historyPutBack(at(b.getAttribute("data-eh-put")), originOf(b, () => historyRowOf(key) || ehButton()));
+        };
+      });
+      el.__ehGroups = groups;
+      el.__ehFlat = flat;
+      const on = historyRove(view, standing ? historyRowOf(ehAt) : null);
+      if (!standing) document.body.appendChild(el);
+      el.__ehHang();
+      if (!standing || inside) {
+        if (on) historyWalk(view, on);
+        else {
+          const c = el.querySelector("#ehClose");
+          try {
+            if (c) c.focus({ preventScroll: true });
+          } catch (e) {
+          }
+        }
       }
-      const ehView = document.getElementById("ehView");
-      if (ehView) {
-        markCutText(ehView);
-        ehView.querySelectorAll("[data-eh-open]").forEach((b) => {
-          b.onclick = () => historyOpen(flat[+b.getAttribute("data-eh-open")]);
-        });
-        ehView.querySelectorAll("[data-eh-put]").forEach((b) => {
-          b.onclick = () => historyPutBack(flat[+b.getAttribute("data-eh-put")], originOf(b));
-        });
-      }
-      const back = document.getElementById("ehClose");
-      if (back) back.onclick = () => hooks.openManage();
-      try {
-        if (back) back.focus({ preventScroll: true });
-      } catch (e) {
-      }
+      historyFade();
     }).catch(() => {
     });
+  }
+  function historyRowOf(key) {
+    const view = document.getElementById("ehView");
+    return view && key ? Array.from(view.querySelectorAll(".eh-row")).find((r) => r.getAttribute("data-eh-key") === key) || null : null;
+  }
+  function historyOpenPress(v) {
+    if (!v) return;
+    holdSecondPress();
+    closeHistory(false);
+    historyOpen(v);
+  }
+  function historyBubble() {
+    const el = document.createElement("div");
+    el.className = "bub bub-ask eh-bub";
+    el.id = "ehBub";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("data-side", "none");
+    el.setAttribute("aria-labelledby", "ehBubT");
+    el.innerHTML = '<h3 id="ehBubT">' + esc(t("Saved copies")) + '</h3><div class="eh-scroll" id="ehView"></div><div class="tour-actions"><button type="button" class="btn primary" id="ehClose">' + esc(t("Close")) + "</button></div>";
+    cutLeaves();
+    const view = el.querySelector("#ehView");
+    const opts = { width: EH_WIDE, prefer: "below", leave: () => shut(true) };
+    let drop = null;
+    el.__ehHang = () => {
+      drop = hangBubble(el, () => {
+        const b = ehButton();
+        if (b) historyFit(el, b, opts);
+        return b;
+      }, opts);
+    };
+    const btn = ehButton();
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    const outside = (e) => {
+      const tg = e.target;
+      if (el.contains(tg) || tg && tg.closest && tg.closest(".menu.e-ctx,#eUndo,#mgHistory")) return;
+      shut(true);
+      setTimeout(() => {
+        const a = document.activeElement, b = ehButton();
+        if (b && (!a || a === document.body || a.tabIndex < 0)) try {
+          b.focus({ preventScroll: true });
+        } catch (_) {
+        }
+      }, 0);
+    };
+    const shut = (keep) => {
+      if (ehShut !== shut) return;
+      ehShut = null;
+      document.removeEventListener("pointerdown", outside, true);
+      if (drop) drop();
+      const b = ehButton();
+      if (b) b.setAttribute("aria-expanded", "false");
+      dismissNode(el);
+      if (!keep && b) try {
+        b.focus({ preventScroll: true });
+      } catch (_) {
+      }
+    };
+    ehShut = shut;
+    document.addEventListener("pointerdown", outside, true);
+    el.querySelector("#ehClose").onclick = () => shut(false);
+    if (view.addEventListener) view.addEventListener("scroll", historyFade, { passive: true });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        shut(false);
+        return;
+      }
+      const row2 = e.target && e.target.closest ? e.target.closest(".eh-row") : null;
+      if (!row2 || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      if (e.key === "Enter" && e.target === row2) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        historyOpenPress((el.__ehFlat || [])[+row2.getAttribute("data-eh-row")]);
+        return;
+      }
+      if (["ArrowDown", "ArrowUp", "Home", "End"].indexOf(e.key) < 0) return;
+      const rows = Array.from(view.querySelectorAll(".eh-row")), n = rows.length, i = rows.indexOf(row2);
+      const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : Math.max(0, Math.min(n - 1, i + (e.key === "ArrowUp" ? -1 : 1)));
+      e.preventDefault();
+      e.stopPropagation();
+      historyWalk(view, rows[to]);
+    });
+    el.addEventListener("focusin", (e) => {
+      const r = e.target && e.target.closest ? e.target.closest(".eh-row") : null;
+      if (r) historyRove(view, r);
+    });
+    el.addEventListener("click", (e) => {
+      const r = e.target && e.target.closest ? e.target.closest(".eh-row") : null;
+      if (r && !e.target.closest("button")) historyWalk(view, r);
+    });
+    el.addEventListener("dblclick", (e) => {
+      const r = e.target && e.target.closest ? e.target.closest(".eh-row") : null;
+      if (!r || e.target.closest("button")) return;
+      historyOpenPress((el.__ehFlat || [])[+r.getAttribute("data-eh-row")]);
+    });
+    el.addEventListener("eh-export", (e) => {
+      const r = e.target && e.target.closest ? e.target.closest(".eh-row") : null;
+      const flat = el.__ehFlat || [], v = r ? flat[+r.getAttribute("data-eh-row")] : null;
+      if (!v) return;
+      try {
+        r.focus({ preventScroll: true });
+      } catch (_) {
+      }
+      historyExport(v, (el.__ehGroups || []).find((g) => g.indexOf(v) > -1) || null);
+    });
+    return el;
+  }
+  function toggleHistory() {
+    if (ehShut) {
+      closeHistory(false);
+      return;
+    }
+    openHistory();
   }
 
   // src/modules/manage.js
@@ -42606,7 +42860,7 @@ What is typed here stays in this browser.`;
     if (sec) markCutText(sec);
   }
   function filterLibPage(page) {
-    if (!page || !page.isConnected || page !== libPage() || libView !== "list") return false;
+    if (!page || !page.isConnected || page !== libPage()) return false;
     applyLibView(page);
     const at = page.querySelector("#libPage");
     if (at) at.scrollTop = 0;
@@ -42635,13 +42889,12 @@ What is typed here stays in this browser.`;
     if (!buttons || !buttons.length) return;
     buttons.forEach((b) => {
       b.onclick = () => {
-        const wasList = libView === "list", had = !!libQuery;
-        libView = "list";
+        const had = !!libQuery;
         libOn = b.getAttribute("data-lm") || libOn;
         libQuery = "";
         mgOpen.add(libOn);
         if (had) screenFindChanged();
-        if (wasList && showLibSection(page)) return;
+        if (showLibSection(page)) return;
         paintLibrary();
       };
     });
@@ -42650,7 +42903,7 @@ What is typed here stays in this browser.`;
     const at = page.querySelector("#libPage");
     if (at && typeof at.addEventListener === "function") {
       at.addEventListener("scroll", () => {
-        if (libView === "list" && (libOn === "intents" || libOn === "all" || libFold(libQuery))) markChipOverflow({ scroll: true });
+        if (libOn === "intents" || libOn === "all" || libFold(libQuery)) markChipOverflow({ scroll: true });
       }, { passive: true });
     }
   }
@@ -42900,7 +43153,6 @@ What is typed here stays in this browser.`;
       ) + mgContent
     );
     if (justHtml) return mgBody;
-    libView = "list";
     if (modalFront()) closeModal();
     if (screenOn === LIB_SCREEN) paintLibrary(null, mgBody);
     else openScreenTab(LIB_SCREEN);
@@ -42914,13 +43166,9 @@ What is typed here stays in this browser.`;
   }
   function libraryHeadHtml() {
     const name = catalogFileName();
-    if (libView === "history") {
-      return '<div class="sx-nav-title"><h2>' + esc(t("Library")) + "</h2></div>";
-    }
     return '<div class="screen-head"><h2>' + esc(t("Library")) + "</h2>" + (name ? '<span class="screen-name" data-i18n-skip>' + esc(name) + "</span>" : "") + "</div>";
   }
   var LIB_SCREEN = "library";
-  var libView = "list";
   var libDrawn = null;
   function libHost() {
     if (screenOn !== LIB_SCREEN) return null;
@@ -42937,22 +43185,21 @@ What is typed here stays in this browser.`;
   function paintLibrary(host, body) {
     host = host || libHost();
     if (!host) return;
-    const isHist = libView === "history";
     const name = catalogFileName();
     const fk = focusKey(document.activeElement, host);
-    const bodyHtml = isHist ? "" : body || openManage(true);
-    const key = isHist ? "" : [
+    const bodyHtml = body || openManage(true);
+    const key = [
       name,
       libFind(),
       libSections().map((s) => s.key + ":" + s.name).join("\0"),
       formatActionChord("maintenance"),
       bodyHtml.replace(/(<details class="manage-sec"[^>]*?) open>/g, "$1>")
     ].join("");
-    const kept = !isHist && libDrawn && libDrawn.key === key && libDrawn.page.isConnected === false ? libDrawn.page : null;
+    const kept = libDrawn && libDrawn.key === key && libDrawn.page.isConnected === false ? libDrawn.page : null;
     if (kept) host.replaceChildren(kept);
-    else host.innerHTML = '<div class="sx lm lm-lib lib-screen lib-list' + (isHist ? " is-history" : "") + '" tabindex="-1"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Library")) + '">' + libraryHeadHtml() + '<div class="sx-secs" id="libSecs">' + libNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">' + lmIcon("general") + esc(t("Settings")) + "</button></div></nav>" + (isHist ? '<div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + " · <span data-i18n-skip>" + esc(t("Saved copies")) + '</span></div><div class="screen-head"><h2>' + esc(t("Saved copies")) + '</h2></div><div class="sx-card"><div id="ehView"></div></div></div>' : '<div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + (name ? " · <span data-i18n-skip>" + esc(name) + "</span>" : "") + '</div><h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p><div class="sx-card">' + bodyHtml + "</div></div>") + "</div>" + (isHist ? '<div class="screen-actions"><div class="mf-left"></div><button type="button" class="btn primary" id="ehClose">' + esc(t("Back to the Library")) + "</button></div>" : "") + "</div>";
+    else host.innerHTML = '<div class="sx lm lm-lib lib-screen lib-list" tabindex="-1"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Library")) + '">' + libraryHeadHtml() + '<div class="sx-secs" id="libSecs">' + libNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">' + lmIcon("general") + esc(t("Settings")) + '</button></div></nav><div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + (name ? " · <span data-i18n-skip>" + esc(name) + "</span>" : "") + '</div><h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p><div class="sx-card">' + bodyHtml + "</div></div></div></div>";
     const page = kept || host.querySelector(".lib-list");
-    libDrawn = isHist ? null : { key, page };
+    libDrawn = { key, page };
     if (kept) {
       applyLibView(page);
       const at2 = page.querySelector("#libPage");
@@ -42961,14 +43208,6 @@ What is typed here stays in this browser.`;
       markLibCut(page);
       updateTreeHoverTitles(page);
       markChipOverflow();
-    } else if (isHist) {
-      wireLibShell(page);
-      openHistory(host.querySelector("#ehView") || host);
-      const back = host.querySelector("#ehClose");
-      if (back) back.onclick = () => {
-        libView = "list";
-        paintLibrary(host);
-      };
     } else {
       applyLibView(page);
       wireLibrary(page);
@@ -42981,7 +43220,7 @@ What is typed here stays in this browser.`;
     if (fk) focusSame(host, fk);
     libAddSync();
     const at = document.activeElement;
-    if (!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard, #intentComboWrap")))
+    if (!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard, #intentComboWrap, #ehBub")))
       try {
         page.focus({ preventScroll: true });
       } catch (e) {
@@ -43167,10 +43406,7 @@ What is typed here stays in this browser.`;
     if (addCat) addCat.onclick = () => startMgCatAdd();
     wireRolePage(page);
     $("#mgImportCatalog").onclick = importCatalogHere;
-    if ($("#mgHistory")) $("#mgHistory").onclick = () => {
-      libView = "history";
-      paintLibrary();
-    };
+    if ($("#mgHistory")) $("#mgHistory").onclick = () => toggleHistory();
     paintCatalogList();
     const openFolder = (e) => {
       e.preventDefault();
@@ -43460,7 +43696,7 @@ What is typed here stays in this browser.`;
       "refresh",
       t("Saved copies"),
       t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
-      '<button type="button" class="btn" id="mgHistory">' + esc(t("Saved copies…")) + "</button>"
+      '<button type="button" class="btn" id="mgHistory" aria-haspopup="dialog" aria-expanded="false">' + esc(t("Saved copies…")) + "</button>"
     ) : "") + clearRow + "</div>";
   }
 
@@ -45667,6 +45903,8 @@ What is typed here stays in this browser.`;
     if (tab) return tabRows(tab);
     const cat = target.closest("#mgCatList .ec-row");
     if (cat) return catalogRows(cat);
+    const copy2 = target.closest("#ehView .eh-row");
+    if (copy2) return savedCopyRows(copy2);
     return null;
   }
   function catalogRows(row2) {
@@ -45680,6 +45918,14 @@ What is typed here stays in this browser.`;
       rows.push("-", { label: t("Show in folder"), act: fileAct("show") }, { label: t("Copy the path"), act: fileAct("copy") });
     if (del) rows.push("-", { label: label(del, del.textContent), act: fileAct("delete") });
     return rows.length ? rows : null;
+  }
+  function savedCopyRows(row2) {
+    const open = row2.querySelector("button[data-eh-open]"), put = row2.querySelector("button[data-eh-put]");
+    const rows = [];
+    if (open) rows.push({ label: open.textContent.trim(), act: () => press(open) });
+    if (put) rows.push({ label: put.textContent.trim(), act: () => press(put) });
+    rows.push({ label: t("Export…"), act: () => row2.dispatchEvent(new CustomEvent("eh-export", { bubbles: true })) });
+    return rows;
   }
   function replyRows(id, target, o) {
     o = o || {};
@@ -45800,7 +46046,7 @@ What is typed here stays in this browser.`;
     ctxBack = a && a !== document.body ? a : null;
     const m = document.createElement("div");
     m.className = "menu e-ctx";
-    if (over) m.classList.add("e-ctx-ed");
+    if (over) m.classList.add(over === "bubble" ? "e-ctx-bub" : "e-ctx-ed");
     m.setAttribute("role", "menu");
     m.tabIndex = -1;
     const items = [];
@@ -45878,7 +46124,8 @@ What is typed here stays in this browser.`;
         x = r.left + 8;
         y = r.bottom;
       }
-      openCtxMenu(rows, x, y, byKey, !!(target && target.closest && target.closest("#modal")));
+      const over = target && target.closest ? target.closest("#modal") ? "editor" : target.closest(".bub") ? "bubble" : "" : "";
+      openCtxMenu(rows, x, y, byKey, over);
     });
     addEventListener("pointerdown", (e) => {
       if (ctxEl && !ctxEl.contains(e.target)) closeCtxMenu(false);
