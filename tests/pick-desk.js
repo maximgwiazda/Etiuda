@@ -33,6 +33,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const E = require("./engine.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (process.platform !== "win32") E.refuse("tests/pick-desk.js drives Windows' own hotkey and focus, so it runs on Windows only");
@@ -52,7 +53,7 @@ if (process.argv.includes("--guards") || process.argv.includes("--idle-check") |
 function runPickDesk() {
 E.windowWall("tests/pick-desk.js");
 const EXPECTED = 13;
-let checks = 0, fails = 0, reachedEnd = false, child = null, form = null, b = null, fgWatch = null;
+let checks = 0, fails = 0, reachedEnd = false, child = null, form = null, b = null, fgWatch = null, seat = null;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-pick-desk-"));
 const FG_LOG = path.join(LAB, "fg-log.txt");
@@ -97,6 +98,8 @@ function buildApp() {
   const dir = path.join(LAB, "app");
   for (const d of ["shell", "engine", "userdata", "catalogs", "documents"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
   E.copyShellApp(dir); /* the release's shell, as tools/release.mjs lists it */
+  /* The desk is seated before the leg aims at it (tests/seat-shell.mjs), so its one browser call becomes a line on stdout. */
+  if (stubShellBrowser(dir) !== 1) throw new Error("the shell's browser call could not be stubbed once, so a seat's press could reach this machine's browser");
   E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
   for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(dir, "engine", f));
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "etiuda-pick-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
@@ -130,14 +133,17 @@ const pickerPage = async () => (await b.pages()).find(p => /^data:text\/html/.te
   fs.writeFileSync(path.join(LAB, "fg-watch.ps1"), deskInput.fgWatchScript(), "utf8");
   fgWatch = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(LAB, "fg-watch.ps1"),
     "-Out", FG_LOG, "-Stop", path.join(LAB, "fg-stop")], { stdio: "ignore", windowsHide: true });
+  /* An unseated desk holds every offer behind the first sign-in door, so the desk is seated first. */
+  seat = await openShellSeat({ dir: path.join(LAB, "signin-lab") });
   child = E.shellLaunch("tests/pick-desk.js", electronExe(), [app.dir, "--remote-debugging-port=" + PORT, "--user-data-dir=" + app.UD],
-    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: app.docs }) });
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(Object.assign({ ETIUDA_TEST_DOCUMENTS: app.docs }, seat.env)) });
   const said = [];
-  child.stdout.on("data", d => said.push(String(d).trim()));
-  child.stderr.on("data", d => said.push(String(d).trim()));
+  child.stdout.on("data", d => { said.push(String(d).trim()); seat.hear(String(d)); });
+  child.stderr.on("data", d => { said.push(String(d).trim()); seat.hear(String(d)); });
   b = await E.connectShell({ port: PORT, child, said });
   let desk = (await b.pages())[0];
   await require("./launch-wait.js").waitLaunchGone(desk, { who: "tests/pick-desk.js", ready: "typeof window.E_VERSION === \"string\"" });
+  await seat.seat(desk);
   await sleep(2500);
   await desk.evaluate(() => { const y = document.querySelector("#ecYes"); if (y) y.click(); });
   await sleep(3000);
@@ -295,6 +301,7 @@ const pickerPage = async () => (await b.pages()).find(p => /^data:text\/html/.te
   try { if (b) b.disconnect(); } catch (x) { /* gone */ }
   if (child) E.killTree(child.pid);
   if (form) E.killTree(form.pid);
+  if (seat) seat.close();
   /* The foreground's owners, by process and seconds held, before the lab goes (read only, no window text). */
   try { fs.writeFileSync(path.join(LAB, "fg-stop"), ""); } catch (x) { /* the lab is gone */ }
   if (fgWatch) E.killTree(fgWatch.pid);
