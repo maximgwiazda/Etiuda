@@ -607,15 +607,21 @@ try {
       "14eu an export made from a catalog two plain hops from the sealed catalog, the chain read by this desk, is sealed for"
       + " that team: read " + hopsRead.map(t => (t ? "yes" : "no")).join(", ") + ", " + said(farOut.r) + ", "
       + (farOut.text === made ? "in the clear" : farOut.text === null ? "no file" : "sealed"));
-    const localOut = [await exportAs(D9, "Tea own.ec", { id: JSON.parse(tea.text).id, sha: "sha256:" + "2".repeat(64) }),
-      await exportAs(D9, "Mine.ec", { id: "made-here", sha: "sha256:" + "3".repeat(64) })];
-    check(localOut.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === made),
+    /* The page's export takes a new id each time; 14ao's text, read back sealed above, is now a catalog this desk opened. */
+    const fresh = text(catalog("lamp-fresh", 1, "Lamp Shop", "2026-02-09"));
+    const openedBytes = await exportAs(D9, "Opened bytes.ec", teaFrom);
+    check(D9.envelope().teamOpened.indexOf("lamp-export") >= 0 && notPlain(openedBytes),
+      "14eq bytes that are themselves a catalog this desk opened from an envelope are sealed or refused, whatever catalog the page"
+      + " says it made them from: " + said(openedBytes.r) + " " + how(openedBytes));
+    const localOut = [await exportAs(D9, "Tea own.ec", { id: JSON.parse(tea.text).id, sha: "sha256:" + "2".repeat(64) }, fresh),
+      await exportAs(D9, "Mine.ec", { id: "made-here", sha: "sha256:" + "3".repeat(64) }, fresh)];
+    check(localOut.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === fresh),
       "14EX THE CONTROL: an export made from the desk's own file of an unsealed catalog, or from a catalog with no team behind"
-      + " it, is written as the page sent it: " + localOut.map(p => said(p.r) + " " + (p.text === made ? "byte for byte" : "changed")).join(", "));
-    const plain = [await exportAs(D9, "Tea.ec", teaFrom), await exportAs(D9, "Loose.ec", null), await exportAs(D13, "Outside.ec", lampFrom)];
-    check(plain.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === made),
+      + " it, is written as the page sent it: " + localOut.map(p => said(p.r) + " " + (p.text === fresh ? "byte for byte" : "changed")).join(", "));
+    const plain = [await exportAs(D9, "Tea.ec", teaFrom, fresh), await exportAs(D9, "Loose.ec", null, fresh), await exportAs(D13, "Outside.ec", lampFrom, fresh)];
+    check(plain.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === fresh),
       "14AO THE CONTROL: an export made from an unsealed catalog, from no catalog, or on a desk that never opened an envelope is"
-      + " written as the page sent it: " + plain.map(p => said(p.r) + " " + (p.text === made ? "byte for byte" : "changed")).join(", "));
+      + " written as the page sent it: " + plain.map(p => said(p.r) + " " + (p.text === fresh ? "byte for byte" : "changed")).join(", "));
     put(OWN, "etiuda-team.json", JSON.stringify(teamFile({ epoch: 2, roster: [entry(me9, K2, 2)], catalogs: ["tea-room"] })));
     const refused = await exportAs(D9, "Refused.ec", lampFrom);
     put(OWN, "etiuda-team.json", JSON.stringify(teamFile({ epoch: 2, roster: [entry(me9, K2, 2)] })));
