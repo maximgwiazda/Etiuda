@@ -1,0 +1,289 @@
+/* The editors and the screens' headings, as the product owner's notes of 2026-12-16 ask (items 8, 15, 16, 19 and 25).
+ *
+ *   node tests/desk-editors-crumbs.mjs
+ *
+ * Headless Chrome on the built engine page and the shipped sample catalog. What the eye and the hand find:
+ *   ec1 the supporting-category control keeps its place in the category editor alone, beside another category editor
+ *       minimised, and with two standing side by side: under the Colour field, the same distance below it each time
+ *   ec2 it is a tick box beside the words Supporting category; a press on the words ticks it, its tooltip follows it,
+ *       Save writes the flag and Cancel leaves it
+ *   ec3 the icons stand as Studio's tiles: wrapping rows, each tile 34 px high and at least 34 wide, 6 px apart both ways,
+ *       a 1 px edge, and no well around the grid
+ *   ec4 a tile under the pointer changes its colour, ground and edge, and a pressed tile is chosen, ringed and previewed
+ *   ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name
+ *   ec6 in the showcase of minimised editors each one carries an X at its upper right, 36 px on screen
+ *   ec7 the X closes that editor alone: the showcase stays while two remain, and with one left it ends, the desk in front
+ *   ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing
+ *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
+ *       or Maintenance (a page, a search): the title is the page's first line
+ *   ec10 at 546 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
+ *       takes a section back to the one page
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const E = require("./engine.js");
+const { seatPage } = require("./seat-page.js");
+const puppeteer = require("puppeteer-core");
+
+const PRIO = E.belowNormal();
+console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
+
+const EXPECTED = 10;
+let fails = 0, checks = 0;
+const check = (ok, what, seen) => {
+  checks++;
+  console.log((ok ? "  ok   " : "  FAIL ") + what + (ok || seen === undefined ? "" : "\n         saw " + JSON.stringify(seen)));
+  if (!ok) fails++;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-editors-crumbs-"));
+fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
+const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
+const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
+let browser = null;
+
+async function boot(viewport, more = []) {
+  const page = await browser.newPage();
+  await page.setViewport({ ...viewport, deviceScaleFactor: 1 });
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.evaluateOnNewDocument((more) => {
+    try {
+      for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"],
+        ["eNameAsked", "1"], ["eTheme", "light"], ["eRail", "1"], ...more]) localStorage.setItem(k, v);
+    } catch (e) {}
+  }, more);
+  await seatPage(page);
+  await E.seedCatalog(page, SEED_CATALOG);
+  await page.goto(url, { waitUntil: "load", timeout: 60000 });
+  await page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
+  if (await page.$("#ecYes")) await page.click("#ecYes");
+  await page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("ecYes")
+    && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
+  await page.keyboard.press("Escape");
+  await sleep(300);
+  return page;
+}
+
+/* Where the supporting-category control stands in the editor in hand, against the Colour field and the icon grid. */
+const supPlace = page => page.evaluate(() => {
+  const card = document.getElementById("modalCard");
+  const c = card.querySelector("#ceAlways"), cols = card.querySelector("#ceCols"), ics = card.querySelector("#ceIcons");
+  if (!c || !cols || !ics) return null;
+  const box = (c.closest("label") || c).getBoundingClientRect(), cr = cols.getBoundingClientRect(), ir = ics.getBoundingClientRect();
+  return { below: Math.round(box.top - cr.bottom), inGrid: box.bottom > ir.top && box.top < ir.bottom, h: Math.round(box.height) };
+});
+
+try {
+  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true,
+    args: ["--hide-scrollbars"], protocolTimeout: 120000 });
+
+  /* ---- The category editor (items 15 and 16). */
+  const p = await boot({ width: 1600, height: 1000 });
+  const ks = await p.evaluate(() => catOrder.filter(k => CATS[k]).slice(0, 4));
+  const place = {};
+  await p.evaluate(k => openCategoryEditor(k, true), ks[0]); await sleep(250);
+  place.alone = await supPlace(p);
+  await p.click("#modalMin"); await sleep(400);
+  await p.evaluate(k => openCategoryEditor(k, true), ks[1]); await sleep(250);
+  place.besideMinimised = await supPlace(p);
+  await p.evaluate(k => openCategoryEditor(k, true), ks[2]); await sleep(250);
+  place.sideBySide = await supPlace(p);
+  const ps = Object.values(place);
+  check(ps.every(x => x && x.below >= 0 && !x.inGrid && x.h > 0) && ps.every(x => Math.abs(x.below - ps[0].below) <= 1),
+    "ec1 the supporting-category control keeps its place under the Colour field: alone, beside a minimised editor, side by side", place);
+  await p.evaluate(() => closeAllDialogs()); await sleep(300);
+
+  const was = await p.evaluate(k => isAlwaysCat(k), ks[3]);
+  await p.evaluate(k => openCategoryEditor(k, true), ks[3]); await sleep(250);
+  const tick = await p.evaluate(() => {
+    const c = document.querySelector("#modalCard #ceAlways"), l = c && c.closest("label");
+    return c ? { type: c.type, checked: c.checked, words: l ? l.textContent.trim() : "", tip: l ? l.title : "" } : null;
+  });
+  await p.evaluate(() => { const l = document.querySelector("#modalCard #ceAlways").closest("label"); l.querySelector("span").click(); });
+  const after = await p.evaluate(() => {
+    const c = document.querySelector("#modalCard #ceAlways");
+    return { checked: c.checked, tip: c.closest("label").title };
+  });
+  await p.click("#ceCancel"); await sleep(250);
+  const kept = await p.evaluate(k => isAlwaysCat(k), ks[3]);
+  await p.evaluate(k => openCategoryEditor(k, true), ks[3]); await sleep(250);
+  await p.evaluate(() => { document.querySelector("#modalCard #ceAlways").click(); document.getElementById("ceSave").click(); });
+  await sleep(250);
+  const saved = await p.evaluate(k => isAlwaysCat(k), ks[3]);
+  check(!!tick && tick.type === "checkbox" && tick.checked === was && tick.words === "Supporting category"
+    && after.checked === !was && after.tip !== tick.tip && kept === was && saved === !was,
+    "ec2 a tick box beside the words Supporting category: the words tick it, its tooltip follows, Cancel leaves the flag and Save writes it",
+    { was, tick, after, kept, saved });
+
+  const grid = await p.evaluate(() => {
+    const g = document.querySelector("#modalCard #ceIcons"), tiles = [...g.querySelectorAll(".ic-opt")];
+    const gs = getComputedStyle(g), rs = tiles.map(t => t.getBoundingClientRect());
+    const tops = [...new Set(rs.map(r => Math.round(r.top)))].sort((a, b) => a - b);
+    const row0 = rs.filter(r => Math.round(r.top) === tops[0]);
+    const gapsX = row0.slice(1).map((r, i) => Math.round(r.left - row0[i].right));
+    const gapY = tops.length > 1 ? Math.round(tops[1] - (tops[0] + rs[0].height)) : null;
+    const ts = getComputedStyle(tiles[0]);
+    return { display: gs.display, wrap: gs.flexWrap, well: gs.borderTopWidth + " " + gs.backgroundColor, rows: tops.length,
+      heights: [...new Set(rs.map(r => Math.round(r.height)))], minW: Math.round(Math.min(...rs.map(r => r.width))),
+      gapsX: [...new Set(gapsX)], gapY, edge: ts.borderTopWidth + " " + ts.borderTopStyle };
+  });
+  check(grid.display === "flex" && grid.wrap === "wrap" && grid.rows >= 2 && grid.heights.join() === "34" && grid.minW >= 34
+    && grid.gapsX.join() === "6" && grid.gapY === 6 && grid.edge === "1px solid" && /^0px rgba\(0, 0, 0, 0\)$/.test(grid.well),
+    "ec3 the icons stand as Studio's tiles: wrapping rows, 34 px high, at least 34 wide, 6 px apart both ways, a 1 px edge, no well", grid);
+
+  const look = sel => p.evaluate(s => { const t = getComputedStyle(document.querySelector(s));
+    return [t.color, t.backgroundColor, t.borderTopColor].join(" | "); }, sel);
+  const target = await p.evaluate(() => { const t = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt")].filter(b => !b.classList.contains("on"))[3];
+    return t.getAttribute("data-ic"); });
+  const tSel = '#modalCard #ceIcons .ic-opt[data-ic="' + target + '"]';
+  await p.mouse.move(5, 5); await sleep(100);
+  const rest = await look(tSel);
+  await p.hover(tSel); await sleep(150);
+  const hover = await look(tSel);
+  await p.click(tSel); await sleep(150);
+  const chosen = await p.evaluate(s => { const b = document.querySelector(s), st = getComputedStyle(b);
+    const prev = document.querySelector("#modalCard #cePrev .pill svg");
+    return { on: b.classList.contains("on"), pressed: b.getAttribute("aria-pressed"), ring: st.boxShadow,
+      preview: !!prev && prev.innerHTML === b.querySelector("svg").innerHTML }; }, tSel);
+  const parts = s => s.split(" | ");
+  check(parts(rest).every((v, i) => v !== parts(hover)[i]) && chosen.on && chosen.pressed === "true" && /1px/.test(chosen.ring) && chosen.preview,
+    "ec4 a tile under the pointer changes its colour, ground and edge; a pressed tile is chosen, ringed and previewed", { rest, hover, chosen });
+  await p.evaluate(() => closeAllDialogs()); await sleep(300);
+
+  /* ---- The reply editor (item 19), in English and in Polish. */
+  const foldName = pg => pg.evaluate(() => { openCardEditor(cards[0].id); return new Promise(r => setTimeout(() => {
+    const d = document.querySelector('#modalCard details[data-fold="cat"] .mf-lab'); r(d ? d.textContent.trim() : null); }, 250)); });
+  const en19 = await foldName(p);
+  await p.evaluate(() => closeAllDialogs()); await sleep(200);
+  const ppl = await boot({ width: 1280, height: 900 }, [["eUiLang", "pl"]]);
+  const pl19 = await foldName(ppl);
+  await ppl.close();
+  check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
+    "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
+
+  /* ---- The showcase's X (item 8): three editors minimised, then shown side by side to pick from. */
+  const three = ks.slice(0, 3);
+  for (const k of three) {
+    await p.evaluate(k => openCategoryEditor(k, true), k); await sleep(200);
+  }
+  await p.evaluate(() => document.querySelector("#modalCard #ceIcons .ic-opt:not(.on)").click());
+  await p.evaluate(() => { const n = document.querySelector('#modalCard input[id^="ce_name_"]'); n.value = n.value + " typed"; n.dispatchEvent(new Event("input", { bubbles: true })); });
+  const showcase = async () => {
+    await p.evaluate(() => { for (let i = 0; i < 9 && document.getElementById("modalMin") && !document.querySelector("#modal.ed-rest"); i++) document.getElementById("modalMin").click(); });
+    await sleep(400);
+    await p.click("#edFab"); await sleep(400);
+  };
+  await showcase();
+  const xs = () => p.evaluate(() => {
+    const m = document.getElementById("modal");
+    const cards = [...m.querySelectorAll(".modal-card.ed-min")].filter(c => c.getClientRects().length);
+    return { show: m.classList.contains("ed-show"), n: cards.length, names: cards.map(c => (c.querySelector(".modal-name") || {}).textContent),
+      xs: cards.map(c => { const x = c.querySelector(":scope > .ed-show-x"), r = c.getBoundingClientRect(), b = x && x.getBoundingClientRect();
+        return b ? { w: Math.round(b.width), h: Math.round(b.height), right: Math.round(r.right - b.right), top: Math.round(b.top - r.top),
+          hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x || x.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } : null; }) };
+  });
+  const s6 = await xs();
+  check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 36) <= 1 && Math.abs(x.h - 36) <= 1 && x.right >= 0 && x.right <= 16 && x.top >= 0 && x.top <= 16 && x.hit),
+    "ec6 in the showcase each minimised editor carries an X at its upper right, 36 px on screen and under the pointer", s6);
+
+  /* The middle one, which holds no typing, then one of the two left. */
+  const pressX = async i => {
+    const at = await p.evaluate(i => { const c = [...document.querySelectorAll("#modal .modal-card.ed-min")].filter(c => c.getClientRects().length)[i];
+      const b = c.querySelector(":scope > .ed-show-x").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, name: (c.querySelector(".modal-name") || {}).textContent }; }, i);
+    await p.mouse.click(at.x, at.y); await sleep(400);
+    return at.name;
+  };
+  const named = await p.evaluate(() => [...document.querySelectorAll("#modal .modal-card.ed-min")].filter(c => c.getClientRects().length)
+    .map((c, i) => ({ i, typed: !!c.querySelector('input[id^="ce_name_"], input[data-ed-id^="ce_name_"]') && [...c.querySelectorAll("input")].some(n => / typed$/.test(n.value)) })));
+  const clean = named.filter(x => !x.typed).map(x => x.i), typedAt = named.filter(x => x.typed).map(x => x.i)[0];
+  const gone1 = await pressX(clean[0]);
+  const s7a = await xs();
+  const s7aWins = await p.evaluate(() => ({ fab: (document.querySelector("#edFab .fab-badge") || {}).textContent }));
+  /* Of the two left, the one without typing. */
+  const left = await p.evaluate(() => [...document.querySelectorAll("#modal .modal-card.ed-min")].filter(c => c.getClientRects().length)
+    .map(c => [...c.querySelectorAll("input")].some(n => / typed$/.test(n.value))));
+  const gone2 = await pressX(left.indexOf(false));
+  const s7b = await p.evaluate(() => ({ show: document.getElementById("modal").classList.contains("ed-show"),
+    rest: document.getElementById("modal").classList.contains("ed-rest"), fab: (document.querySelector("#edFab .fab-badge") || {}).textContent,
+    fabUp: !document.getElementById("edFab").hidden, toast: !!document.getElementById("eUndo") }));
+  check(s7a.show && s7a.n === 2 && s7a.names.indexOf(gone1) < 0 && s7aWins.fab === "2" && s7b.show === false && s7b.rest && s7b.fab === "1" && s7b.fabUp && !s7b.toast,
+    "ec7 the X closes that editor alone: the showcase stays with two, and with one left it ends, the desk in front and the button showing 1",
+    { gone1, s7a, s7aWins, gone2, s7b, typedAt });
+
+  /* The last one holds typing: shown again with two more, and its X pressed. */
+  for (const k of [ks[1], ks[3]]) { await p.evaluate(k => openCategoryEditor(k, true), k); await sleep(200); }
+  await showcase();
+  const typedNow = await p.evaluate(() => [...document.querySelectorAll("#modal .modal-card.ed-min")].filter(c => c.getClientRects().length)
+    .map(c => [...c.querySelectorAll("input")].some(n => / typed$/.test(n.value))).indexOf(true));
+  const gone3 = await pressX(typedNow);
+  const s8 = await p.evaluate(() => ({ n: [...document.querySelectorAll("#modal .modal-card")].filter(c => [...c.querySelectorAll("input")].some(n => / typed$/.test(n.value))).length,
+    toast: !!document.getElementById("eUndo"), words: ((document.getElementById("eUndo") || {}).textContent || "").trim().slice(0, 60) }));
+  await p.evaluate(() => { const u = document.getElementById("eUndoBtn"); if (u) u.click(); }); await sleep(400);
+  const s8back = await p.evaluate(() => ({ typed: [...document.querySelectorAll("#modalCard input")].some(n => / typed$/.test(n.value)),
+    name: (document.querySelector("#modalCard .modal-name") || {}).textContent }));
+  check(typedNow >= 0 && s8.n === 0 && s8.toast && s8back.typed && s8back.name === gone3,
+    "ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing", { typedNow, gone3, s8, s8back });
+  await p.evaluate(() => closeAllDialogs()); await sleep(300);
+  await p.close();
+
+  /* ---- The screens' headings (item 25). */
+  const q = await boot({ width: 1500, height: 950 });
+  const firstLine = (sel) => q.evaluate(sel => {
+    const page = document.querySelector(sel);
+    if (!page) return { missing: sel };
+    const crumb = page.querySelector(".sx-crumb, .sx-back");
+    const shown = [...page.querySelectorAll("*")].filter(el => el.children.length === 0 && el.textContent.trim() && el.getClientRects().length
+      && getComputedStyle(el).visibility !== "hidden" && !el.closest(".sx-card, .mt-grid, .sx-all, .sx-tiles"));
+    const top = shown.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+    return { crumb: !!crumb, first: top ? top.tagName + ":" + top.textContent.trim().slice(0, 30) : "", inTitle: !!(top && top.closest("h2")) };
+  }, sel);
+  const seen = {};
+  await q.evaluate(() => openSettings("all")); await sleep(300);
+  seen.settingsAll = await firstLine("#setBody");
+  await q.evaluate(() => openSettings("general")); await sleep(300);
+  seen.settingsSection = await firstLine("#setBody");
+  await q.focus("#intent"); await q.keyboard.type("column", { delay: 5 }); await sleep(400);
+  seen.settingsFound = await firstLine("#setBody");
+  await q.evaluate(() => openManage()); await sleep(400);
+  seen.library = await firstLine("#libPage");
+  await q.focus("#intent"); await q.keyboard.type("lo", { delay: 5 }); await sleep(400);
+  seen.libraryFound = await firstLine("#libPage");
+  await q.evaluate(() => openMaintenance()); await sleep(400);
+  seen.maintenance = await firstLine("#mtPage");
+  await q.focus("#intent"); await q.keyboard.type("catalog", { delay: 5 }); await sleep(400);
+  seen.maintenanceFound = await firstLine("#mtPage");
+  check(Object.values(seen).every(s => !s.missing && !s.crumb && s.inTitle),
+    "ec9 no crumb above the title in Settings, the Library and Maintenance, on a page and on a search: the title is the first line", seen);
+  await q.close();
+
+  const n = await boot({ width: 546, height: 800 });
+  const sides = {};
+  const side = (sel) => n.evaluate(sel => { const nav = document.querySelector(sel), r = nav && nav.getBoundingClientRect();
+    return r ? { w: Math.round(r.width), left: Math.round(r.left), rows: [...nav.querySelectorAll(".sx-sec")].filter(b => b.getClientRects().length).length } : null; }, sel);
+  await n.evaluate(() => openSettings("appearance")); await sleep(300);
+  sides.settings = await side('#screenHost nav[aria-label="Settings"]');
+  await n.click('#sxSecs [data-sx="all"]'); await sleep(300);
+  sides.back = await n.evaluate(() => ({ onePage: !!document.querySelector("#setBody .sx-all") || document.querySelectorAll("#setBody [data-open]").length > 3,
+    chosen: (document.querySelector('#sxSecs [aria-current="page"]') || {}).textContent }));
+  await n.evaluate(() => openManage()); await sleep(400);
+  sides.library = await side("#screenHost .lib-list .sx-nav");
+  await n.evaluate(() => openMaintenance()); await sleep(400);
+  sides.maintenance = await side("#screenHost .mt-screen .sx-nav");
+  await n.close();
+  check(["settings", "library", "maintenance"].every(k => sides[k] && sides[k].w >= 150 && sides[k].left >= 0 && sides[k].rows >= 3)
+    && sides.back.onePage && /All settings/.test(sides.back.chosen || ""),
+    "ec10 at 546 px the side lists of Settings, the Library and Maintenance stay, and All settings takes a section back to the one page", sides);
+} catch (e) {
+  check(false, "run crashed: " + (e && e.stack ? e.stack : e));
+} finally {
+  if (browser) await browser.close();
+  try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
+}
+
+console.log("RESULT checks=" + checks + " failed=" + fails);
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=" + EXPECTED);
+process.exit(fails || checks !== EXPECTED ? 1 : 0);
