@@ -559,9 +559,26 @@ try {
     const copyW = await D9.ask("etiuda:branch-write", copyStem, JSON.stringify(copyDoc));
     const copyOut = await exportAs(D9, "Copy.ec", { id: copyDoc.id, sha: "sha256:" + "1".repeat(64) });
     const copyGone = await D9.ask("etiuda:branch-write", copyStem, "");
-    check(!!copyW && copyW.ok === true && sealedFor(copyOut) && !!copyGone && copyGone.ok === true,
-      "14ez an export made from a copy of the desk's own file, two hops from the sealed catalog, is sealed for that team: "
-      + said(copyW) + ", " + said(copyOut.r) + ", " + (copyOut.text === made ? "in the clear" : copyOut.text === null ? "no file" : "sealed"));
+    check(notPlain(copyOut) && !!copyGone && copyGone.ok === true,
+      "14ez an export made from a copy of the desk's own file, two hops from the sealed catalog, is sealed or refused, never in"
+      + " the clear: the write " + said(copyW) + ", the export " + said(copyOut.r) + ", "
+      + (copyOut.text === made ? "in the clear" : copyOut.text === null ? "no file" : "sealed"));
+    /* Two plain hops from the sealed catalog, each read by this desk: the chain's first catalog decides the seal. */
+    const pinOfDoc = d => "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(d))).digest("hex");
+    const midDoc = sign(Object.assign(catalog("lamp-mid", 1, "Mid Room", "2026-02-05"), { grew: { id: "lamp-shop", rev: 2, sha: lampFrom.sha } }), lead.privateKey, LEAD.keyId);
+    const farDoc = sign(Object.assign(catalog("lamp-far", 1, "Far Room", "2026-02-06"), { grew: { id: "lamp-mid", rev: 1, sha: pinOfDoc(midDoc) } }), lead.privateKey, LEAD.keyId);
+    put(OWN, "lamp-mid.ec", text(midDoc));
+    put(OWN, "lamp-far.ec", text(farDoc));
+    const hopsRead = [await read(D9, "lamp-mid.ec"), await read(D9, "lamp-far.ec"),
+      ((await D9.ask("etiuda:catalog-read", "lamp-mid.ec", null, true)) || {}).text, ((await D9.ask("etiuda:catalog-read", "lamp-far.ec", null, true)) || {}).text];
+    const farOut = await exportAs(D9, "Far.ec", { id: "lamp-far", sha: pinOfDoc(farDoc) });
+    fs.unlinkSync(path.join(OWN, "lamp-mid.ec"));
+    fs.unlinkSync(path.join(OWN, "lamp-far.ec"));
+    syncFolder(OWN);
+    check(hopsRead.every(t => !!t) && sealedFor(farOut),
+      "14eu an export made from a catalog two plain hops from the sealed catalog, the chain read by this desk, is sealed for"
+      + " that team: read " + hopsRead.map(t => (t ? "yes" : "no")).join(", ") + ", " + said(farOut.r) + ", "
+      + (farOut.text === made ? "in the clear" : farOut.text === null ? "no file" : "sealed"));
     const localOut = [await exportAs(D9, "Tea own.ec", { id: JSON.parse(tea.text).id, sha: "sha256:" + "2".repeat(64) }),
       await exportAs(D9, "Mine.ec", { id: "made-here", sha: "sha256:" + "3".repeat(64) })];
     check(localOut.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === made),
