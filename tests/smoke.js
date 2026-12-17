@@ -4147,8 +4147,9 @@ const t0 = Date.now();
       "the comment language follows the catalog that arrived last, not the one before it: "
       + JSON.stringify(seen.afterOne) + " then " + JSON.stringify(seen.afterTwo)
       + ". Under the two calls swapped this reads \"pl\" twice");
-    check(seen.topicPl === "Topic in English" && seen.topicEn === "Topic in English",
-      "and a topic the card's language has not got falls back to it and not to empty: pl "
+    check(typeof seen.topicPl === "string" && seen.topicPl.trim() !== "" && seen.topicPl !== "Topic in English"
+      && seen.topicEn === "Topic in English",
+      "and a topic the card's language has not got falls back to that language's own clause, never to empty and never to another language's: pl "
       + JSON.stringify(seen.topicPl) + ", en " + JSON.stringify(seen.topicEn)
       + ". Under the swap the pl reading is the empty string");
   } catch (x) {
