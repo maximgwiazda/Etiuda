@@ -97,7 +97,15 @@ async function boot({ theme = "light", lang = "en", still = false, watch = false
           const p = document.createElement("i");
           p.style.color = "var(--bg)"; document.body.appendChild(p); const bg = getComputedStyle(p).color; p.remove();
           window.__look = { color: getComputedStyle(el).color, bg, text: el.textContent, html: el.innerHTML };
-          if (stim === "event") window.statusEvent("News.");
+          if (stim === "event") {
+            window.statusEvent("News.");
+            /* Read in the page, three tenths of a second on, since a seated page may settle only after the news has run its time. */
+            setTimeout(() => {
+              const q = document.createElement("i");
+              q.style.color = "var(--ink)"; document.body.appendChild(q); const ink = getComputedStyle(q).color; q.remove();
+              window.__after = { text: el.textContent, on: el.classList.contains("on"), color: getComputedStyle(el).color, ink };
+            }, 300);
+          }
           if (stim === "problem") window.statusProblem("sig", "A trouble.", "say");
           window.__stim = performance.now();
         }, 700);
@@ -462,8 +470,8 @@ async function main() {
     const page = await boot({ theme: "dark", lang: "pl", watch: true, stim: "event" });
     try {
       await page.waitForFunction(() => !!window.__stim, { timeout: 30000, polling: 100 });
-      await sleep(300);
-      const c = await colours(page);
+      await page.waitForFunction(() => !!window.__after, { timeout: 10000, polling: 50 });
+      const c = await page.evaluate(() => window.__after);
       const first = (await page.evaluate(() => window.__log)).find(e => e.text);
       await sleep(6600);
       const log = await page.evaluate(() => window.__log), end = await line(page);
