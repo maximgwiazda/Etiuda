@@ -45,6 +45,13 @@ function idleBlock(minutes) {
   return null;
 }
 
+/* A GITHUB-HOSTED RUNNER, the one place pick-desk does not hold the desk-idle wait: both variables, exactly, as GitHub
+   sets them on a machine it provides and discards. A self-hosted runner, or a desk with one of them set by hand, keeps the
+   wait. */
+function hostedRunner(env) {
+  return !!env && env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted";
+}
+
 function restoreLine(dir) {
   if (dir && fs.existsSync(path.join(dir, "restore-failed.txt"))) return RESTORE_NOTE;
   return "";
@@ -833,7 +840,15 @@ async function runSuite() {
   } finally {
     for (const d of dirs) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* lab */ } }
   }
-  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=16");
+  const plain = hostedRunner(process.env.GITHUB_ACTIONS ? {} : process.env);
+  const cases = [{}, { GITHUB_ACTIONS: "true" }, { RUNNER_ENVIRONMENT: "github-hosted" },
+    { GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "self-hosted" }, { GITHUB_ACTIONS: "1", RUNNER_ENVIRONMENT: "github-hosted" }];
+  const held = cases.map(e => hostedRunner(e));
+  const both = hostedRunner({ GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "github-hosted" });
+  check(!plain && held.every(h => h === false) && both === true && /hostedRunner\(process\.env\)/.test(fs.readFileSync(PICK, "utf8")),
+    "17pd the desk-idle wait is skipped only on a GitHub-hosted runner: a plain run, either variable alone, a self-hosted runner and"
+    + " a GITHUB_ACTIONS other than \"true\" all keep it (" + held.join(", ") + "), both set skip it (" + both + ")");
+  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=17");
   if (asserted + skipped !== 16) {
     console.log("SUITE DID NOT COMPLETE: " + (asserted + skipped) + " of 14 checks ran");
     return 78;
@@ -876,6 +891,7 @@ module.exports = {
   fgWatchScript: fgWatchScript,
   NOTFG_NOTE: NOTFG_NOTE,
   idleBlock: idleBlock,
+  hostedRunner: hostedRunner,
   helperScript: helperScript,
   restoreLine: restoreLine,
   closingLines: closingLines,

@@ -151,7 +151,7 @@ function installedDesks() {
     + installed.desks.map(d => d.path + " (pid " + d.pid + ")").join(", "), "close the installed desk, then run the leg again");
   /* A GITHUB-HOSTED RUNNER HAS NO PERSON AT IT: the idle wait guards someone's own desk, so it is held everywhere but on a
      machine GitHub itself provides and discards (RUNNER_ENVIRONMENT "github-hosted"; a self-hosted runner keeps it). */
-  const hostedRunner = process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted";
+  const hostedRunner = deskInput.hostedRunner(process.env);
   if (hostedRunner) console.log("       a GitHub-hosted runner, with no person at it: the desk-idle wait is not held");
   const block = hostedRunner ? null : deskInput.idleBlock(await deskInput.readIdleMinutes());
   if (block) { block.lines.forEach(l => console.log(l)); return; }
