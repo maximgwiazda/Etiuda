@@ -369,7 +369,7 @@ function settled(r) {
   if (r.ms > SETTLE_WAITS.worst) { SETTLE_WAITS.worst = r.ms; SETTLE_WAITS.worstAt = r.label; }
 }
 
-const BOOT_OFFER = /^(load|yes|tak)([^a-z]|$)|load it|load the catalog|sample catalog|update/;
+const BOOT_OFFER = /^(load|yes|tak|confirm|potwierd)([^a-z]|$)|load it|load the catalog|sample catalog|update/;
 const BOOT_SKIP = /skip|not now|close|pomi/;
 
 /** goto, through the offers and the tour, to a page with cards on it. Returns the names of the
