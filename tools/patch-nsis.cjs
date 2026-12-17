@@ -15,6 +15,7 @@
  * 7. An upgrade stages the new files beside the install and swaps the folders, all or nothing (SWAP_*, STAGE_EXTRACT).
  * 8. The turning timer stops before the hand-off to the elevated copy, which the outer copy waits on, and starts again where
  *    the page is kept (TURN_STILL).
+ * 9. The uninstaller's own reading of --delete-app-data is held off where the hook file reads it itself (OWN_DATA_FLAG).
  */
 "use strict";
 const fs = require("node:fs");
@@ -295,6 +296,15 @@ const AS_ITS_OWNER = [
   ["RMDir /r \"$APPDATA\\${" + name + "}\""],
   ["!ifdef ETIUDA_REMOVE_TREE", "  Push \"$APPDATA\\${" + name + "}\"", "  Call ${ETIUDA_REMOVE_TREE}", "!else"], ["!endif"]]));
 
+/* 9. --delete-app-data asks the hook file's Remove my data step (shell/installer.nsh customUnInit), which clears in the
+ *    person's own profile and keeps what that step keeps. The template's own reading of the flag would then run its section, taking the
+ *    whole roaming folder, the signing key included, as the elevated account: under ETIUDA_OWN_DELETE_APP_DATA it is not compiled,
+ *    $isDeleteAppData stays 0 and the section takes nothing. A wrap row, as fix 6's. */
+const OWN_DATA_FLAG = [["uninstaller.nsh",
+  ["${GetOptions} $R0 \"--delete-app-data\" $R1", "${if} ${Errors}", "!ifdef DELETE_APP_DATA_ON_UNINSTALL", "${ifNot} ${isUpdated}",
+    "StrCpy $isDeleteAppData \"1\"", "${endif}", "!endif", "${else}", "StrCpy $isDeleteAppData \"1\"", "${endIf}"],
+  ["!ifdef ETIUDA_OWN_DELETE_APP_DATA", "!else"], ["!endif"]]];
+
 /* The row's lines as an index, "done" when already wrapped, or why it cannot be read. */
 function wrapRowAt(lines, own, before, after) {
   const t = lines.map(l => l.trim());
@@ -439,6 +449,7 @@ function verifyNsisPatches(rootDir) {
   const machineWideMissing = exitCodesMissing(nsisDir, MACHINE_WIDE);
   const retryMissing = retryWindowMissing(nsisDir);
   const ownerMissing = wrapRowsMissing(nsisDir);
+  const ownFlagMissing = wrapRowsMissing(nsisDir, OWN_DATA_FLAG);
   const swapMissing = swapSectionMissing(nsisDir).concat(exitCodesMissing(nsisDir, STAGE_EXTRACT));
   const turnMissing = turnStillMissing(nsisDir);
   return {
@@ -455,12 +466,15 @@ function verifyNsisPatches(rootDir) {
     retryMissing,
     asItsOwnerPatched: ownerMissing.length === 0,
     ownerMissing,
+    ownDataFlagPatched: ownFlagMissing.length === 0,
+    ownFlagMissing,
     swapPatched: swapMissing.length === 0,
     swapMissing,
     turnStillPatched: turnMissing.length === 0,
     turnMissing,
     applied: !!(multiUserUiPatched && installSectionPatched) && silentMissing.length === 0 && unanswered.length === 0
       && exitMissing.length === 0 && machineWideMissing.length === 0 && retryMissing.length === 0 && ownerMissing.length === 0
+      && ownFlagMissing.length === 0
       && swapMissing.length === 0 && turnMissing.length === 0,
   };
 }
@@ -525,6 +539,7 @@ function applyNsisPatches(rootDir) {
   applyExitCodes(path.dirname(uiPath), MACHINE_WIDE);
   applyRetryWindow(path.dirname(uiPath));
   applyWrapRows(path.dirname(uiPath));
+  applyWrapRows(path.dirname(uiPath), OWN_DATA_FLAG);
   applySwapSection(path.dirname(uiPath));
   applyExitCodes(path.dirname(uiPath), STAGE_EXTRACT);
   applyTurnStill(path.dirname(uiPath));

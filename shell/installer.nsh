@@ -2268,10 +2268,13 @@ Var etiudaFinishText
 !define MUI_FINISHPAGE_TEXT "$etiudaFinishText"
 !endif
 # The uninstaller's own: the installer pass never reads them, and makensis's warning 6001 for an unused variable
-# is an error in this build.
+# is an error in this build. ETIUDA_OWN_DELETE_APP_DATA keeps the template's own reading of --delete-app-data out
+# (tools/patch-nsis.cjs): customUnInit reads the flag for Remove my data, and the template's section would take the
+# roaming folders as the elevated account.
 !ifdef BUILD_UNINSTALLER
 Var RemoveMyData
 Var RemoveDataBox
+!define ETIUDA_OWN_DELETE_APP_DATA
 !ifndef ETIUDA_FAIL_LOG
   !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
