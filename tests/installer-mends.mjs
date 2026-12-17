@@ -1824,7 +1824,7 @@ check(dh.ok, "im15d Remove my data takes from Documents\\Etiuda\\catalogs only t
   + " among them as itself, never a folder; desks\\ stays whole; each folder once empty; never where a desk file names a catalog folder or a"
   + " team, never through a link (Etiuda or catalogs); a survivor named; only in the shipped desk's uninstaller", dh.why);
 check(!docsHold(NSH.replace("    StrCmp $R2 \"0\" 0 unDocsDone\n", "")).ok, "im15d control: the default taken though a desk file names a folder reads red");
-check(!docsHold(NSH.replace("    IntCmp $R1 0 0 unDocsDone unDocsDone\n    unDocsAsk:\n", "    unDocsAsk:\n")).ok, "im15d control: a linked catalogs folder not skipped reads red");
+check(!docsHold(NSH.replace("    IntCmp $R1 0x10 0 unDocsDone unDocsDone\n    unDocsAsk:\n", "    unDocsAsk:\n")).ok, "im15d control: a linked catalogs folder not skipped reads red");
 check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15d control: a folder among the owned names taken reads red");
 {
   /* planReset on real folders: what it removes under the default is what the replay removes, over the same tree; a setting naming

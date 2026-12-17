@@ -1062,7 +1062,14 @@
     StrCpy $R8 $APPDATA
     !insertmacro etiudaAsUser etiudaDeskDataRun
     ${If} $R9 != "ran"
-      !insertmacro etiudaDeskDataClear
+      # An elevated instance whose hand-off to the person's failed clears nothing: never the administrator's own profile in its place.
+      ${If} $R9 == "same"
+      ${OrIfNot} ${UAC_IsInnerInstance}
+        !insertmacro etiudaDeskDataClear
+      ${Else}
+        Push "the data of the account that started the uninstall"
+        Call un.etiudaLeftLog
+      ${EndIf}
     ${EndIf}
     Pop $R9
     Pop $R8
@@ -2623,15 +2630,19 @@ Var RemoveDataBox
     SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeTitle)"
     SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
   FunctionEnd
-  # THE DEFAULT CATALOG FOLDER, as the desk's own Reset draws it (shell/desk-reset.cjs planReset): Documents\Etiuda's catalogs and
-  # desks, only where no desk file names a catalog folder of the person's choosing and neither Etiuda nor catalogs is a link; a link is
-  # never entered, and Etiuda goes once nothing is left in it. Only the shipped desk's: a test build shares the folder with it.
+  # THE DEFAULT CATALOG FOLDER, by the desk's own Reset (shell/desk-reset.cjs planReset): from Documents\Etiuda\catalogs only the files
+  # Reset takes (ownedName: etiuda-ring.json, etiuda-team.json and *.ec), a link among them removed as itself, never a folder; only
+  # where no desk file names a catalog folder or a team and neither Etiuda nor catalogs is a link. desks\ stays whole: Reset takes this
+  # desk's own folders there by a hash of its keys, which this cannot read. Each folder goes once empty. Only the shipped desk's: a
+  # test build shares the folder with it.
   !if "${APP_ID}" == "app.etiuda.desktop"
   Function un.ClearDeskDocs
     Push $R0
     Push $R1
     Push $R2
     Push $R3
+    Push $R4
+    Push $R5
     StrCpy $R0 "$DOCUMENTS\Etiuda"
     System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
     IntCmp $R1 -1 unDocsDone
@@ -2639,39 +2650,55 @@ Var RemoveDataBox
     IntCmp $R1 0x10 0 unDocsDone unDocsDone
     StrCpy $R3 "$R0\catalogs"
     System::Call 'kernel32::GetFileAttributesW(w R3) i .R1'
-    IntCmp $R1 -1 unDocsAsk
-    IntOp $R1 $R1 & 0x400
-    IntCmp $R1 0 0 unDocsDone unDocsDone
+    IntCmp $R1 -1 unDocsLast
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 0 unDocsDone unDocsDone
     unDocsAsk:
     Call un.DeskFolderChosen
     Pop $R2
     StrCmp $R2 "0" 0 unDocsDone
-    StrCpy $R2 "catalogs"
+    FindFirst $R4 $R2 "$R3\*.*"
     unDocsEach:
-      StrCpy $R3 "$R0\$R2"
-      System::Call 'kernel32::GetFileAttributesW(w R3) i .R1'
-      IntCmp $R1 -1 unDocsNext
+      StrCmp $R2 "" unDocsClose
+      StrCmp $R2 "etiuda-ring.json" unDocsOwned
+      StrCmp $R2 "etiuda-team.json" unDocsOwned
+      StrLen $R1 $R2
+      IntCmp $R1 3 unDocsNext unDocsNext
+      StrCpy $R1 $R2 "" -3
+      StrCmp $R1 ".ec" unDocsOwned unDocsNext
+    unDocsOwned:
+      StrCpy $R5 "$R3\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R5) i .R1'
       IntOp $R1 $R1 & 0x410
-      IntCmp $R1 0x10 0 unDocsNext unDocsNext
-      Push $R3
-      Call un.etiudaRemoveTree
-      IfFileExists $R3 0 unDocsNext
-        Push $R3
+      IntCmp $R1 0x10 unDocsNext
+      IntCmp $R1 0x410 0 unDocsFile unDocsFile
+      RMDir $R5
+      Goto unDocsLeft
+    unDocsFile:
+      Delete $R5
+    unDocsLeft:
+      IfFileExists $R5 0 unDocsNext
+        Push $R5
         Call un.etiudaLeftLog
-      unDocsNext:
-      StrCmp $R2 "desks" unDocsLast
-      StrCpy $R2 "desks"
+    unDocsNext:
+      FindNext $R4 $R2
       Goto unDocsEach
+    unDocsClose:
+      FindClose $R4
+      RMDir $R3
     unDocsLast:
       RMDir $R0
     unDocsDone:
+      Pop $R5
+      Pop $R4
       Pop $R3
       Pop $R2
       Pop $R1
       Pop $R0
   FunctionEnd
-  # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder), or the search could
-  # not run; "0" where none does. Any naming counts as chosen, the default's own path included, so a chosen folder is never taken.
+  # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder) or a team
+  # (teamShown, whose folder may hold the default), is there and cannot be read, or the search could not run; "0" where none does. Any
+  # naming counts as chosen, the default's own path included, so a chosen folder is never taken.
   !define /redef ETIUDA_DESK_FILES `"$APPDATA\${APP_FILENAME}\desk.json" "$APPDATA\${APP_FILENAME}\desk.bak*.json"`
   !ifdef APP_PRODUCT_FILENAME
     !define /redef ETIUDA_DESK_FILES `${ETIUDA_DESK_FILES} "$APPDATA\${APP_PRODUCT_FILENAME}\desk.json" "$APPDATA\${APP_PRODUCT_FILENAME}\desk.bak*.json"`
@@ -2681,7 +2708,26 @@ Var RemoveDataBox
   !endif
   Function un.DeskFolderChosen
     Push $R0
-    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder ${ETIUDA_DESK_FILES}`
+    Push "$APPDATA\${APP_FILENAME}"
+    Push "desk*.json"
+    Call un.etiudaAllRead
+    Pop $R0
+    StrCmp $R0 "read" 0 unChosenYes
+    !ifdef APP_PRODUCT_FILENAME
+      Push "$APPDATA\${APP_PRODUCT_FILENAME}"
+      Push "desk*.json"
+      Call un.etiudaAllRead
+      Pop $R0
+      StrCmp $R0 "read" 0 unChosenYes
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      Push "$APPDATA\${APP_PACKAGE_NAME}"
+      Push "desk*.json"
+      Call un.etiudaAllRead
+      Pop $R0
+      StrCmp $R0 "read" 0 unChosenYes
+    !endif
+    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`
     Pop $R0
     StrCmp $R0 "1" 0 unChosenYes
       StrCpy $R0 "0"
@@ -2690,6 +2736,40 @@ Var RemoveDataBox
       StrCpy $R0 "1"
     unChosenSaid:
     Exch $R0
+  FunctionEnd
+  # "unread" on the stack where a file the mask finds in the folder is there and cannot be opened (locked, or barred to this account),
+  # which findstr would answer as not found; "read" otherwise. Pushed: the folder, then the mask.
+  Function un.etiudaAllRead
+    Exch $R1
+    Exch
+    Exch $R0
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R4 "read"
+    FindFirst $R2 $R3 "$R0\$R1"
+    unAllReadEach:
+      StrCmp $R3 "" unAllReadDone
+      ClearErrors
+      FileOpen $R5 "$R0\$R3" r
+      IfErrors 0 unAllReadClose
+    StrCpy $R4 "unread"
+      Goto unAllReadNext
+    unAllReadClose:
+      FileClose $R5
+    unAllReadNext:
+      FindNext $R2 $R3
+      Goto unAllReadEach
+    unAllReadDone:
+    FindClose $R2
+    StrCpy $R1 $R4
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R0
+    Exch $R1
   FunctionEnd
   !endif
   # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
