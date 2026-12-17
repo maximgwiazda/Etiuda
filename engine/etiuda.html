@@ -9530,7 +9530,7 @@ What is typed here stays in this browser.`;
     "Title is required": "Wpisz tytuł",
     "Text is required": "Wpisz treść",
     "Export is ready once the catalog holds a reply.": "Eksport będzie możliwy, gdy w katalogu pojawią się odpowiedzi.",
-    "Changes since {TIME} are not saved.": "Zmiany wprowadzone od {TIME} nie są zapisane.",
+    "Changes since {TIME} are not saved.": "Zmiany od {TIME} nie są zapisane.",
     "Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.": "Etiuda Desk nie może zapisać pliku {FILE}, więc zmiany przetrwają tylko do jej zamknięcia. Pierwszy udany zapis utrwali je wszystkie.",
     "This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.": "Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.",
     "Your changes are saved again.": "Zmiany są już bezpiecznie zapisane.",
@@ -10558,7 +10558,7 @@ What is typed here stays in this browser.`;
   function noteUndoTyping() {
     undoTyped = true;
   }
-  function offerUndo(said, undo, lapse, from) {
+  function offerUndo(said2, undo, lapse, from) {
     const was = $("#eUndo");
     if (was) was.remove();
     clearTimeout(undoTimer);
@@ -10570,7 +10570,7 @@ What is typed here stays in this browser.`;
     el.className = "e-undo e-undo-toast";
     el.id = "eUndo";
     el.setAttribute("role", "status");
-    el.innerHTML = "<p>" + esc(t(said)) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
+    el.innerHTML = "<p>" + esc(t(said2)) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
     placeToast(el);
@@ -11062,6 +11062,7 @@ What is typed here stays in this browser.`;
   var py = -1;
   var wired = false;
   var problems = /* @__PURE__ */ new Map();
+  var said = /* @__PURE__ */ new Map();
   var eventEl = () => document.getElementById("stxEvent");
   function overEvent() {
     const el = eventEl();
@@ -11136,7 +11137,13 @@ What is typed here stays in this browser.`;
     clearTimeout(evTimer);
     evTimer = setTimeout(expire, STX_MS);
   }
-  function statusProblem(key, m) {
+  function hear(m) {
+    const el = document.getElementById("eSay");
+    if (!el) return;
+    el.textContent = "";
+    el.textContent = m;
+  }
+  function statusProblem(key, m, route) {
     const box = document.getElementById("stxProblems");
     if (!box) return;
     m = String(m || "");
@@ -11146,8 +11153,11 @@ What is typed here stays in this browser.`;
         el.remove();
         problems.delete(key);
       }
+      said.delete(key);
       return;
     }
+    if (route !== "bubble" && said.get(key) !== m) hear(m);
+    said.set(key, m);
     wire();
     place();
     if (!el) {
@@ -11664,7 +11674,11 @@ What is typed here stays in this browser.`;
   }
   var saveNoticeSeen = false;
   var saveNoticeHeld = false;
-  var saveLine = (tr) => t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since));
+  var saveStamp = (ms) => {
+    const s = fileStamp(ms), now = fileStamp(Date.now());
+    return s.slice(0, 10) === now.slice(0, 10) ? s.slice(11) : s;
+  };
+  var saveLine = (tr) => t("Changes since {TIME} are not saved.").split("{TIME}").join(saveStamp(tr.since));
   function syncSaveNotice() {
     if (typeof document === "undefined") return;
     const tr = eSaveTrouble(), el = document.getElementById("eSaveWarn");
@@ -11685,7 +11699,7 @@ What is typed here stays in this browser.`;
       () => {
         saveNoticeHeld = true;
         const now = eSaveTrouble();
-        if (now) statusProblem("save", saveLine(now));
+        if (now) statusProblem("save", saveLine(now), "bubble");
       }
     );
   }
@@ -13900,10 +13914,10 @@ What is typed here stays in this browser.`;
     d.classList.toggle("gd-hand", s.hand);
     d.classList.toggle("gd-empty", s.empty);
     d.dataset.g = s.v;
-    const said = genderSaid(s);
+    const said2 = genderSaid(s);
     d.setAttribute("aria-label", t("Customer's gender"));
-    d.setAttribute("aria-valuetext", said.text);
-    d.title = said.tip;
+    d.setAttribute("aria-valuetext", said2.text);
+    d.title = said2.tip;
   }
 
   // src/modules/tabs.js
@@ -17552,8 +17566,8 @@ What is typed here stays in this browser.`;
   function fileReadLine(name, code) {
     const c = String(code || "");
     const en = c === "EACCES" || c === "EPERM" ? t("This computer has no permission to read {FILE}. A copy in a readable folder, such as Documents, can be chosen instead.") : c === "ENOENT" ? t("{FILE} is no longer where it was. Choose it again from its new place.") : c === "EBUSY" ? t("{FILE} is open in another program. Close it there, then choose it again.") : c === "empty" ? t("{FILE} is empty, so nothing was loaded.") : t("{FILE} could not be read from the disk ({CODE}). Try again when the disk is available, or choose a copy from elsewhere.");
-    const said = c && c !== "EACCES" && c !== "EPERM" && c !== "ENOENT" && c !== "EBUSY" && c !== "empty" ? en.split("{CODE}").join(c) : en.split(" ({CODE})").join("");
-    return said.split("{FILE}").join(String(name || ""));
+    const said2 = c && c !== "EACCES" && c !== "EPERM" && c !== "ENOENT" && c !== "EBUSY" && c !== "empty" ? en.split("{CODE}").join(c) : en.split(" ({CODE})").join("");
+    return said2.split("{FILE}").join(String(name || ""));
   }
   function normaliseCatalog(data) {
     const cardsOut = parseMacrosData(data);
@@ -19728,8 +19742,8 @@ What is typed here stays in this browser.`;
   }
   var SEALED_ID_RE = /^t-[0-9a-f]{16}$/;
   function confirmTeamName(o) {
-    const said = typeof o.name === "string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name) === "" ? o.name : "";
-    if (said) return said;
+    const said2 = typeof o.name === "string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name) === "" ? o.name : "";
+    if (said2) return said2;
     const known = teamLeads().filter((l) => l.team === o.team)[0];
     return known ? teamNameOf(known) : "";
   }
@@ -31237,9 +31251,9 @@ What is typed here stays in this browser.`;
     if (dot) {
       dot.hidden = !v;
       if (v) {
-        const said = t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
-        dot.setAttribute("aria-label", said);
-        dot.title = said;
+        const said2 = t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
+        dot.setAttribute("aria-label", said2);
+        dot.title = said2;
       }
     }
     if (btn && typeof btn.removeAttribute === "function") {
@@ -38736,10 +38750,10 @@ What is typed here stays in this browser.`;
   function cardEditorRefresh(nx, root) {
     const box = edScopeEl(root, "meCatPick");
     if (box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root)));
-    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said = k ? catIconSvg(k, "cat-ic") + esc(CATS[k] || k) : "";
-    if (sum && said && sum._drawn !== said) {
-      sum.innerHTML = said;
-      sum._drawn = said;
+    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said2 = k ? catIconSvg(k, "cat-ic") + esc(CATS[k] || k) : "";
+    if (sum && said2 && sum._drawn !== said2) {
+      sum.innerHTML = said2;
+      sum._drawn = said2;
     }
     if (edScopeEl(root, "meIntents")) refreshMeIntentList(readMeIntentIds(root), true, root);
     if (nx && typeof nx.refresh === "function") nx.refresh(root);
@@ -41362,8 +41376,8 @@ What is typed here stays in this browser.`;
     }
     paintCatalogList();
     const name = catalogShownName(r.from);
-    const said = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
-    offerUndo(said, () => {
+    const said2 = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+    offerUndo(said2, () => {
       if (!putKept(r)) {
         toastRefusal(catalogStoreRefusal(eDeskFileShown()));
         return false;
@@ -41577,13 +41591,14 @@ What is typed here stays in this browser.`;
     if (newer && newer.version) setTimeout(() => {
       whenDoorLowers(() => {
         try {
-          toastRefusal(eNeedsNewerLine(newer.version));
+          statusProblem("newer", eNeedsNewerLine(newer.version), "say");
         } catch (e) {
         }
       });
     }, cold ? 2800 : 1400);
     if (typeof h.onCatalogNewer === "function") h.onCatalogNewer((v) => {
-      if (v && v.version) whenDoorLowers(() => toastRefusal(eNeedsNewerLine(v.version)));
+      if (v && v.version) whenDoorLowers(() => statusProblem("newer", eNeedsNewerLine(v.version), "say"));
+      else statusProblem("newer", "");
     });
     eOnCatalogListing(onCatalogListing);
     h.onCatalogFile((text, name, where, asked, why, builtIn, notOnTeam, code) => {
@@ -43691,7 +43706,7 @@ What is typed here stays in this browser.`;
     }
     syncHotkeyRow(box, now);
   }
-  function hotkeyTry(box, accel, said) {
+  function hotkeyTry(box, accel, said2) {
     const h = hotkeyHost();
     const want = accel == null ? hotkeyState().def : accel;
     if (want === "Control+Shift+M" || accel === "Control+Shift+M") {
@@ -43706,7 +43721,7 @@ What is typed here stays in this browser.`;
       }
       if (accel == null) lsDel(E_HOTKEY_KEY);
       else lsSet(E_HOTKEY_KEY, accel, true);
-      toast(said);
+      toast(said2);
       return want;
     }).catch(() => void 0).then((now) => hotkeyListen(box, false, now));
   }
@@ -43751,11 +43766,11 @@ What is typed here stays in this browser.`;
     return fileStamp(at);
   }
   function teamHeadNote(h) {
-    const said = t("Newest revision {E}, published {WHEN}. Team message: {AGE}.").split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(headAgeWords(h.t));
+    const said2 = t("Newest revision {E}, published {WHEN}. Team message: {AGE}.").split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(headAgeWords(h.t));
     let others = (h.editions || []).filter((e) => e.catalog !== h.catalog);
     others = others.filter((e) => e.newer);
-    if (!others.length) return said;
-    return said + " " + (others.length === 1 ? t("Another catalog of the team has a newer revision.") : t("Other catalogs of the team with a newer revision: {N}.").split("{N}").join(String(others.length)));
+    if (!others.length) return said2;
+    return said2 + " " + (others.length === 1 ? t("Another catalog of the team has a newer revision.") : t("Other catalogs of the team with a newer revision: {N}.").split("{N}").join(String(others.length)));
   }
   function teamOtherLeadNote() {
     const v = signinNow(), c = v && v.managed ? v.managed.contact : "";

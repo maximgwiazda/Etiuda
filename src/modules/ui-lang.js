@@ -971,7 +971,7 @@ UI_STRINGS.pl={
   "Title is required":"Wpisz tytuł",
   "Text is required":"Wpisz treść",
   "Export is ready once the catalog holds a reply.":"Eksport będzie możliwy, gdy w katalogu pojawią się odpowiedzi.",
-  "Changes since {TIME} are not saved.":"Zmiany wprowadzone od {TIME} nie są zapisane.",
+  "Changes since {TIME} are not saved.":"Zmiany od {TIME} nie są zapisane.",
   "Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.":"Etiuda Desk nie może zapisać pliku {FILE}, więc zmiany przetrwają tylko do jej zamknięcia. Pierwszy udany zapis utrwali je wszystkie.",
   "This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.":"Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.",
   "Your changes are saved again.":"Zmiany są już bezpiecznie zapisane.",

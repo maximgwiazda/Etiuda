@@ -8,7 +8,7 @@ import { esc } from "./esc.js";
    caller hands over words already translated. */
 const STX_MS=6000;
 let evTimer=0, evOut=0, evText="", held=false, px=-1, py=-1, wired=false;
-const problems=new Map();
+const problems=new Map(), said=new Map();
 const eventEl=()=>document.getElementById("stxEvent");
 
 /* The pointer's place, kept wherever it goes: an event whose time has run out and whose words it rests on is held. */
@@ -73,16 +73,28 @@ function statusEvent(m){
   clearTimeout(evTimer);
   evTimer=setTimeout(expire,STX_MS);
 }
-/* A problem keeps its line under its key until it is cleared with no words. */
-function statusProblem(key,m){
+/* The same words in the live region the marks use, drawn nowhere: what a problem with no bubble of its own is heard by. */
+function hear(m){
+  const el=document.getElementById("eSay");
+  if(!el) return;
+  el.textContent="";
+  el.textContent=m;
+}
+/* A problem keeps its line under its key until it is cleared with no words. Every problem is spoken: `route` is "bubble" where
+   a bubble has said these words already, and any other value, or none, has them heard once through eSay, so no problem
+   stands on screen in silence. */
+function statusProblem(key,m,route){
   const box=document.getElementById("stxProblems");
   if(!box) return;
   m=String(m||"");
   let el=problems.get(key);
   if(!m){
     if(el){ el.remove(); problems.delete(key); }
+    said.delete(key);
     return;
   }
+  if(route!=="bubble" && said.get(key)!==m) hear(m);
+  said.set(key,m);
   wire();
   place();
   if(!el){

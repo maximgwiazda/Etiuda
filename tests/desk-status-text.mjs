@@ -39,10 +39,11 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 31;
+const EXPECTED = 35;
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
-fs.writeFileSync(path.join(lab, "etiuda.html"), fs.readFileSync(E.ENGINE_PATH, "utf8"));
+/* ETIUDA_STATUS_PAGE names another built page to judge, as the leg's red is shown against the page before the change. */
+fs.writeFileSync(path.join(lab, "etiuda.html"), fs.readFileSync(process.env.ETIUDA_STATUS_PAGE || E.ENGINE_PATH, "utf8"));
 const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
 const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 let browser = null;
@@ -68,6 +69,9 @@ async function boot({ theme = "light", lang = "en", still = false } = {}) {
         return now ? true : Promise.resolve(true);
       },
       onDeskSynced: fn => { window.__desk.tell = fn; },
+      catalogNewer: null,
+      onCatalogFile: () => {},
+      onCatalogNewer: fn => { window.__desk.newer = fn; },
     };
   }, theme, lang, still);
   await seatPage(page);
@@ -115,7 +119,33 @@ const sample = page => page.evaluate(() => {
 const unsample = page => page.evaluate(() => { window.__run = false; return window.__frames; });
 const shut = page => page.evaluate(() => { document.getElementById("stxProblems").textContent = ""; });
 
+/* st13: every statusProblem call in the tree names how its words are spoken: a clearing call, or a route that is "bubble" (and
+   then its file raises one) or "say" (heard through the live region). */
+function problemCallers() {
+  const dir = path.join(E.ROOT, "src", "modules"), bad = []; let n = 0;
+  for (const f of fs.readdirSync(dir)) {
+    if (f === "status-text.js") continue;
+    const src = fs.readFileSync(path.join(dir, f), "utf8");
+    for (let i = src.indexOf("statusProblem("); i >= 0; i = src.indexOf("statusProblem(", i + 1)) {
+      let depth = 0, j = i + "statusProblem".length, from = j + 1; const args = [];
+      for (; j < src.length; j++) {
+        const c = src[j];
+        if (c === "(") depth++;
+        else if (c === ")") { depth--; if (!depth) { args.push(src.slice(from, j)); break; } }
+        else if (c === "," && depth === 1) { args.push(src.slice(from, j)); from = j + 1; }
+      }
+      n++;
+      const route = (args[2] || "").trim();
+      const ok = (args.length === 2 && args[1].trim() === '""') || (args.length === 3 && (route === '"say"' || (route === '"bubble"' && src.indexOf("eNotice(") >= 0)));
+      if (!ok) bad.push(f + ": " + src.slice(i, j + 1).slice(0, 90));
+    }
+  }
+  return { n, bad };
+}
+
 async function main() {
+  const callers = problemCallers();
+  check(callers.n >= 4 && !callers.bad.length, "st13 every statusProblem call is a clearing one or names its route: a bubble that spoke it, or the live region", callers);
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   {
     const page = await boot();
@@ -160,7 +190,8 @@ async function main() {
         "st4 the round buttons stay at 22px from the bottom, and the text moves nothing", { before: fab0, shown: fab1 });
       const room = await page.evaluate(() => ({ rail: parseFloat(getComputedStyle(document.getElementById("intentRailList")).paddingBottom),
         list: parseFloat(getComputedStyle(document.getElementById("list")).marginBottom) }));
-      check(room.rail >= 28 && room.list >= 28, "st5 the side list and the list of replies end 28px or more below their last row", room);
+      const need = g.h + g.gap;
+      check(room.rail >= need && room.list >= need, "st5 the side list and the list of replies end below their last row by the status line's own height and its gap, so a lasting problem scrolls clear", { need, room });
 
       // st7: the same event again, three seconds in: no write to the line, so nothing blinks, and the clock is whole again.
       await sleep(Math.max(0, 3000 - (Date.now() - t0)));
@@ -240,12 +271,12 @@ async function main() {
       await sleep(300);
       const first = await page.evaluate(() => ({ bubble: !!document.getElementById("eSaveWarn"), problems: document.querySelectorAll("#stxProblems .stx-bad").length,
         lead: (document.querySelector("#eSaveWarn b") || {}).textContent }));
-      check(first.bubble && first.problems === 0 && /^Changes since .+ are not saved\.$/.test(first.lead || ""),
+      check(first.bubble && first.problems === 0 && /^Changes since \d\d:\d\d are not saved\.$/.test(first.lead || ""),
         "st9 the first telling is the bubble, and the status text says nothing of it yet", first);
       await page.evaluate(() => { document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
       await sleep(300);
       const p = await problemLine(page), toast = (await line(page)).toast;
-      check(p && /^Changes since .+ are not saved\.$/.test(p.text) && p.glyph && toast === "" && !(await page.$("#eSaveWarn")),
+      check(p && /^Changes since \d\d:\d\d are not saved\.$/.test(p.text) && p.glyph && toast === "" && !(await page.$("#eSaveWarn")),
         "st9 once the bubble is dismissed the same words stand as a problem, and no green message says them", { p, toast });
       check(p && p.weight === "600" && p.color === "rgb(163, 74, 8)" && p.live === null,
         "st8 a problem: weight 600, the light ink #a34a08, and no live region of its own", p && { weight: p.weight, color: p.color, live: p.live });
@@ -265,6 +296,31 @@ async function main() {
       const solved = await problemLine(page), said = await line(page);
       check(!solved && said.text === SAVED_AGAIN.en && said.on && said.toast === "",
         "st9 solved, the problem goes and \"Your changes are saved again.\" is an event, not a green message", { solved, said });
+
+      // st13: a problem with no bubble of its own is heard through the marks' live region, once; one a bubble has said is not said twice.
+      const heard = await page.evaluate(() => {
+        const say = document.getElementById("eSay"), out = [];
+        say.textContent = "";
+        window.statusProblem("silent", "A problem nobody has spoken.");
+        out.push(say.textContent);
+        say.textContent = "";
+        window.statusProblem("spoken", "A problem a bubble has spoken.", "bubble");
+        out.push(say.textContent);
+        window.statusProblem("silent", ""); window.statusProblem("spoken", "");
+        return out;
+      });
+      check(heard[0] === "A problem nobody has spoken." && heard[1] === "", "st13 a problem handed no route is heard through the live region, and one a bubble has spoken is not heard twice", heard);
+
+      // st14: the wait for a newer Etiuda is a problem line, no button, heard once; the host saying none takes it down.
+      await page.evaluate(() => { document.getElementById("eSay").textContent = ""; window.__desk.newer({ name: "lamp.ec", version: "9.9.9" }); });
+      await sleep(400);
+      const nw = await page.evaluate(() => { const b = document.querySelector("#stxProblems .stx-bad"); return { want: window.eNeedsNewerLine("9.9.9"), text: b && b.textContent,
+        button: !!(b && b.querySelector("button, a")), say: document.getElementById("eSay").textContent, toast: document.getElementById("toast").classList.contains("show") }; });
+      await page.evaluate(() => { window.__desk.newer(null); });
+      await sleep(200);
+      const nwGone = await problemLine(page);
+      check(nw.text && nw.text === nw.want && !nw.button && nw.say === nw.want && !nw.toast && !nwGone,
+        "st14 the wait for a newer Etiuda stands as a problem line with its words and no button, is heard once, and goes when the host says there is none", { nw, nwGone });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
   {
@@ -279,11 +335,20 @@ async function main() {
       await sleep(300);
       const p = await problemLine(page);
       check(s.text === ARRIVED.pl && s.on && s.toast === "", "st10 in Polish, the arrival says the copywriter's Polish, in the status text", s);
-      check(p && p.color === "rgb(245, 166, 35)" && p.weight === "600" && /^Zmiany wprowadzone od .+ nie są zapisane\.$/.test(p.text),
+      check(p && p.color === "rgb(245, 166, 35)" && p.weight === "600" && /^Zmiany od \d\d:\d\d nie są zapisane\.$/.test(p.text),
         "st10 in the dark theme a problem takes #f5a623, and says the Polish", p);
       await page.evaluate(() => { window.__desk.fail = false; window.lsSet("eProbeKey", "2"); });
       await sleep(300);
       check((await line(page)).text === SAVED_AGAIN.pl, "st10 the Polish of the settled problem is an event too", await line(page));
+      // A trouble that began on another day carries the date.
+      await page.evaluate(() => { const set = Map.prototype.set; window.__mapSet = set;
+        Map.prototype.set = function (k, v) { return set.call(this, k, k === "eProbeKey2" ? v - 2 * 864e5 : v); }; });
+      await page.evaluate(() => { window.__desk.fail = true; window.lsSet("eProbeKey2", "1"); });
+      await sleep(300);
+      await page.evaluate(() => { Map.prototype.set = window.__mapSet; document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
+      await sleep(300);
+      const old = await problemLine(page);
+      check(old && /^Zmiany od \d\d\.\d\d\.\d{4} \d\d:\d\d nie są zapisane\.$/.test(old.text), "st10 a trouble from another day carries its date, in Polish", old);
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
   {

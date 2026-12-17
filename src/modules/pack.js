@@ -106,7 +106,9 @@ function eNotice(id,lead,body,onDismiss,act){
    until then, and the person who saw the notice is told when the changes are safe again. The bubble is the first telling;
    once it is dismissed the same words stand as a problem in the status text, until the write that settles it. */
 let saveNoticeSeen=false, saveNoticeHeld=false;
-const saveLine=tr=>t("Changes since {TIME} are not saved.").split("{TIME}").join(fileStamp(tr.since));
+/* The time alone for a trouble that began today, the date and time for one that began on another day. */
+const saveStamp=ms=>{ const s=fileStamp(ms), now=fileStamp(Date.now()); return s.slice(0,10)===now.slice(0,10) ? s.slice(11) : s; };
+const saveLine=tr=>t("Changes since {TIME} are not saved.").split("{TIME}").join(saveStamp(tr.since));
 function syncSaveNotice(){
   if(typeof document==="undefined") return;
   const tr=eSaveTrouble(), el=document.getElementById("eSaveWarn");
@@ -123,7 +125,7 @@ function syncSaveNotice(){
     ? t("Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.")
     : t("This browser is refusing to store them, perhaps because its storage is full, so they last only until this tab closes.");
   eNotice("eSaveWarn",saveLine(tr),
-    body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; const now=eSaveTrouble(); if(now) statusProblem("save",saveLine(now)); });
+    body.split("{FILE}").join(tr.file),()=>{ saveNoticeHeld=true; const now=eSaveTrouble(); if(now) statusProblem("save",saveLine(now),"bubble"); });
 }
 /* A desk file the host could not read was copied aside rather than lost, and this says where.
    It stays until dismissed, across launches, because the host keeps the record in the desk.
