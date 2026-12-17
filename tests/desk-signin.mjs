@@ -568,7 +568,15 @@ CASES.buyWords = s => {
   const forged = JSON.parse(s.signinFileText({ held: h1 })); forged.held.buy.pays.portal = "http://x.example/p/login/aB3dE5gH7jK9"; forged.held.buy.held = { kind: "mystery", provider: "stripe", at: NOW };
   const forgedBack = s.signinFileRead(JSON.stringify(forged)).held;
   const view = s.signinViewOf(h1, viewFacts({})), view4 = s.signinViewOf(h4, viewFacts({})), view3 = s.signinViewOf(h3, viewFacts({}));
-  return same(yes.buy, { pays: { provider: "stripe", portal: PORTAL } }) && other.buy === undefined && same(both.buy, { pays: { provider: "paddle" } })
+  /* An owner who is not the subscription's payer is told `previousOwner` and `until` and given no portal: kept, filed and viewed whole, and only whole. */
+  const UNTIL = NOW + 86_400_000, prevAns = (o) => stray({ pays: { team: Object.assign({ provider: "stripe" }, o) } }).buy;
+  const prev = prevAns({ previousOwner: true, until: UNTIL }), prevPortal = prevAns({ portal: PORTAL, previousOwner: true, until: UNTIL });
+  const prevOdd = [{ previousOwner: true }, { previousOwner: true, until: 0 }, { previousOwner: true, until: 1.5 }, { previousOwner: true, until: "soon" }, { previousOwner: false, until: UNTIL }, { until: UNTIL }]
+    .map(prevAns);
+  const hp = s.signinSettle(held0, stray({ pays: { team: { provider: "stripe", previousOwner: true, until: UNTIL } } }), NOW), viewP = s.signinViewOf(hp, viewFacts({}));
+  const prevOk = same(prev, { pays: { provider: "stripe", previousOwner: true, until: UNTIL } }) && same(prevPortal, prev) && prevOdd.every(b => same(b, { pays: { provider: "stripe" } }))
+    && same(hp.buy, prev) && same(back(hp).buy, prev) && same(viewP.buy, { pays: { provider: "stripe", portal: false, previousOwner: true, until: UNTIL } });
+  return prevOk && same(yes.buy, { pays: { provider: "stripe", portal: PORTAL } }) && other.buy === undefined && same(both.buy, { pays: { provider: "paddle" } })
     && odd.every(b => same(b, { pays: { provider: "stripe" } })) && same(live, { pays: { provider: "stripe", portal: "https://billing.stripe.com/p/login/aB3dE5gH7jK9" } })
     && nobody.every(b => b === undefined)
     && same(one.buy, { held: E("already-pays") }) && same(kinds, ["already-pays", "managed", "review", "pending"])
