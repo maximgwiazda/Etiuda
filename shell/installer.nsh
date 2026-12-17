@@ -1050,6 +1050,11 @@
     Pop $R2
     Pop $R1
     Pop $R0
+    StrCmp $installMode "all" unOwnAsked
+    Push $RemoveMyData
+    Call un.etiudaOwnInstall
+    Pop $RemoveMyData
+    unOwnAsked:
 
   ${If} $RemoveMyData == "1"
     ${If} $installMode == "all"
@@ -2707,6 +2712,9 @@ Var RemoveDataBox
   !endif
   Function un.DeskFolderChosen
     Push $R0
+    Push $R1
+    StrCpy $R1 "before"
+    unChosenRead:
     Push "$APPDATA\${APP_FILENAME}"
     Push "desk*.json"
     Call un.etiudaAllRead
@@ -2726,14 +2734,20 @@ Var RemoveDataBox
       Pop $R0
       StrCmp $R0 "read" 0 unChosenYes
     !endif
+    StrCmp $R1 "after" unChosenNo
     nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`
     Pop $R0
     StrCmp $R0 "1" 0 unChosenYes
+    # A file locked while findstr searched reads "not found" too: the files are looked at again after its answer.
+    StrCpy $R1 "after"
+    Goto unChosenRead
+    unChosenNo:
       StrCpy $R0 "0"
       Goto unChosenSaid
     unChosenYes:
       StrCpy $R0 "1"
     unChosenSaid:
+    Pop $R1
     Exch $R0
   FunctionEnd
   # "unread" on the stack where a file the mask finds in the folder is there and cannot be opened (locked, or barred to this account),
@@ -2771,6 +2785,25 @@ Var RemoveDataBox
     Exch $R1
   FunctionEnd
   !endif
+  # A PER-USER COPY'S DATA IS ITS OWN ACCOUNT'S: where $INSTDIR does not lie under the running account's profile (another account's
+  # per-user copy, uninstalled from an administrator's session), the data step clears nothing and names it. The step's "1" or "0"
+  # pushed; the same, or "0", on the stack after.
+  Function un.etiudaOwnInstall
+    Exch $R0
+    Push $R1
+    Push $R2
+    StrCmp $R0 "1" 0 unOwnDone
+    StrLen $R1 "$PROFILE\"
+    StrCpy $R2 $INSTDIR $R1
+    StrCmp $R2 "$PROFILE\" unOwnDone
+    StrCpy $R0 "0"
+    Push "the data of the account the program was installed for"
+    Call un.etiudaLeftLog
+    unOwnDone:
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
   # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
   # of the account that ran the removal), one block an entry; the uninstall goes on and ends as it would have.
   Function un.etiudaLeftLog
