@@ -9,7 +9,7 @@
  *   e1 Enter does what a click does: a category row folds or unfolds, a reply's or a scenario's row opens its editor, a name is marked
  *   d1 a double click on a row, never on a button, does the same harmless act as Enter
  *   d2 the second click of a double click on a removing button removes nothing
- *   m1 a right click on a row offers the words of its own buttons, in that order, and a name offers taking it off the wheel
+ *   m1 a right click on a row offers the words of its own buttons, in that order; a name offers Move up (not the first), Move down (not the last), then taking it off the wheel
  *   m2 anything that removes is the last row, under a line
  *   m3 the Menu key's event, on a focused row, opens the list with its first row focused, and Escape gives the focus back
  *   m4 a row of the list does what its button does
@@ -134,8 +134,11 @@ const WORDS = {
     return { main: [ed, fv, hs].filter(Boolean).map(x => x.getAttribute("aria-label")).concat(more ? [more.title] : []), gone: dl ? [dl.getAttribute("aria-label")] : [] };
   }`,
   who: `(row) => {
-    const dl = row.querySelector(".lw-del");
-    return { main: [], gone: dl ? [dl.getAttribute("aria-label")] : [] };
+    const rows = [...document.querySelectorAll(".lw-names .lw-name[data-wrow]:not(.add)")], i = rows.indexOf(row);
+    const dl = row.querySelector(".lw-del"), main = [];
+    if (i > 0) main.push("Move up");
+    if (i < rows.length - 1) main.push("Move down");
+    return { main, gone: dl ? [dl.getAttribute("aria-label")] : [] };
   }`,
 };
 /* What the list offers on a right click on the row: the words, with "-" for a line. */
@@ -256,9 +259,11 @@ try {
 
   /* m1, m2: the words of the buttons, in order, removals last under a line */
   const m = {};
+  /* the first name has no Move up, one between has both, the last has no Move down */
   const kinds = [
-    ["cat", "catmac", '.mg-cat-row[data-crow]'], ["card", "catmac", '.mg-card-row[data-cardrow]'],
-    ["intent", "intents", '.mg-int[data-introw]'], ["who", "who", '.lw-name[data-wrow]'],
+    ["cat", "cat", "catmac", '.mg-cat-row[data-crow]'], ["card", "card", "catmac", '.mg-card-row[data-cardrow]'],
+    ["intent", "intent", "intents", '.mg-int[data-introw]'], ["who", "who", "who", '.lw-names > .lw-name:nth-child(1)'],
+    ["whoMid", "who", "who", '.lw-names > .lw-name:nth-child(2)'], ["whoLast", "who", "who", '.lw-names > .lw-name:not(.add):nth-last-child(2)'],
   ];
   /* a category with replies in it has no removing button; one is added to the row, as an empty category carries it */
   await section(page, "catmac");
@@ -268,12 +273,13 @@ try {
     b.type = "button"; b.setAttribute("data-delcat", "x"); b.setAttribute("aria-label", "Delete category");
     row.querySelector(".mg-cat-acts").appendChild(b);
   });
-  for (const [kind, lm, sel] of kinds) {
-    if (lm !== "catmac" || kind === "cat") { if (kind !== "cat") await section(page, lm); }
+  let shown = "catmac";
+  for (const [key, kind, lm, sel] of kinds) {
+    if (lm !== shown) { await section(page, lm); shown = lm; }
     const words = await wordsOf(page, kind, sel);
     const got = await menuOn(page, sel, 2);
     const want = words.main.concat(words.gone.length ? (words.main.length ? ["-"] : []).concat(words.gone) : []);
-    m[kind] = { want, got: got && got.kids, gone: words.gone };
+    m[key] = { want, got: got && got.kids, gone: words.gone };
     await page.keyboard.press("Escape");
     await sleep(80);
   }
@@ -319,11 +325,16 @@ try {
   await menuOn(page, '.mg-cat-row[data-crow="' + cats[0].key + '"]', 2);
   m4.toggle = (await pick(o0 ? "Collapse" : "Expand")) && (await openCat()) !== o0;
   await section(page, "who");
-  const n1 = (await rowsOf(page, "who")).length;
-  const victim = (await rowsOf(page, "who"))[0].key;
+  const names0 = (await rowsOf(page, "who")).map(r => r.key);
+  await menuOn(page, '.lw-name[data-wrow="' + names0[0] + '"]', 2);
+  m4.down = (await pick("Move down")) && (await rowsOf(page, "who")).map(r => r.key).slice(0, 2).join() === [names0[1], names0[0]].join();
+  await menuOn(page, '.lw-name[data-wrow="' + names0[0] + '"]', 2);
+  m4.up = (await pick("Move up")) && (await rowsOf(page, "who")).map(r => r.key).join() === names0.join();
+  const n1 = names0.length;
+  const victim = names0[0];
   await menuOn(page, '.lw-name[data-wrow="' + victim + '"]', 2);
   m4.take = (await pick("Take " + victim + " off the wheel")) && (await rowsOf(page, "who")).length === n1 - 1;
-  check(m4.edit && m4.fav && m4.toggle && m4.take, "m4 a row of the list does what its button does: edit, star, fold, take off the wheel", m4);
+  check(m4.edit && m4.fav && m4.toggle && m4.down && m4.up && m4.take, "m4 a row of the list does what its button does: edit, star, fold, move a name down and up, take off the wheel", m4);
 } catch (e) {
   check(false, "run crashed: " + (e && e.message ? e.message : e));
 } finally {
