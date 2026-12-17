@@ -42,6 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXPECTED = 36;
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
+/* ETIUDA_STATUS_FORCE_REDUCED=1 makes the browser report reduced motion as a runner without animations does. */
 /* ETIUDA_STATUS_PAGE names another built page to judge, as the leg's red is shown against the page before the change. */
 fs.writeFileSync(path.join(lab, "etiuda.html"), fs.readFileSync(process.env.ETIUDA_STATUS_PAGE || E.ENGINE_PATH, "utf8"));
 const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
@@ -53,6 +54,9 @@ const SAVED_AGAIN = { en: "Your changes are saved again.", pl: "Zmiany są już 
 
 async function boot({ theme = "light", lang = "en", still = false } = {}) {
   const page = await browser.newPage();
+  /* The motion the leg judges is pinned, not left to the runner: a machine reporting reduced motion (a hosted runner with no
+     animations) zeroes every tier by design, so a fade is only claimed where the page was told it may fade. */
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: still ? "reduce" : "no-preference" }]);
   await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument((theme, lang, still) => {
     const desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme,
@@ -155,7 +159,7 @@ async function main() {
     && toy('function a(){ eNotice("x",t,b); }\nfunction b(){ statusProblem("k",m,"bubble"); }') === 1
     && toy('function a(){ statusProblem("k",m); }') === 1 && toy('function a(){ statusProblem("k",m,"say"); statusProblem("k",""); }') === 0,
     "st13 the scan bites: a bubble route needs a notice raised in the same function or by the call's own arguments, and no route at all is refused");
-  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
+  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"].concat(process.env.ETIUDA_STATUS_FORCE_REDUCED === "1" ? ["--force-prefers-reduced-motion"] : []), protocolTimeout: 120000 });
   {
     const page = await boot();
     try {
