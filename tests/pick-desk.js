@@ -274,13 +274,16 @@ function installedDesks() {
   await ask("setclip " + Buffer.from(SENTINEL, "utf8").toString("base64"));
   const armed = b64(await ask("clip")) === SENTINEL;
   await ask("keys ctrl+shift+space");
-  await until(async () => { pp = await pickerPage(); return !!pp && await pp.evaluate(() => document.hasFocus()); });
+  const jUp = await until(async () => { pp = await pickerPage(); return !!pp && await pp.evaluate(() => document.hasFocus()); });
+  const jSaw = await pp.evaluate(() => ({ box: (document.getElementById("q") || {}).value || "",
+    rows: Array.from(document.querySelectorAll("#rows li")).map(li => (li.classList.contains("on") ? "*" : "") + ((li.querySelector(".t") || {}).textContent || "")) }));
   const marked = await pp.evaluate(() => { const on = document.querySelector("#rows li.on"); return on ? on.querySelector(".t").textContent : ""; });
   await ask("pkeys enter");
   await until(async () => (await ask("fg")) === "True");
   const again = b64(await ask("clip"));
   check(armed && marked === "Lamp delivery" && again === clip1, "j the reply copied last opens marked, and Enter copies it again over a sentinel ("
-    + (armed ? "sentinel read back" : "SENTINEL NOT PLACED") + ", " + (again === SENTINEL ? "the sentinel still there" : again.length + " characters after") + ")");
+    + (armed ? "sentinel read back" : "SENTINEL NOT PLACED") + ", " + (again === SENTINEL ? "the sentinel still there" : again.length + " characters after") + "; picker up " + jUp + ", marked " + JSON.stringify(marked) + ", rows "
+    + JSON.stringify(jSaw.rows) + ", box " + JSON.stringify(jSaw.box) + ", copied " + JSON.stringify(again.slice(0, 40)) + ")");
 
   const heldByForm = await ask("hold 3 6 120");
   const refused = await desk.evaluate(() => window.E_HOST.setHotkey("Control+Shift+F9"));
