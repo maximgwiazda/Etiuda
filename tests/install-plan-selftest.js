@@ -1027,7 +1027,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14b control: main's RMDir /r $INSTDIR put back reads red");
   ok(rmdirStray(T, NSH.replace(/!define ETIUDA_REMOVE_TREE\b/g, "!define ETIUDA_REMOVE_TREE_GONE")).length === 3,
     "14b control: the walk's define gone, the template's three RMDir /r of $APPDATA compile again and read red");
-  /* WAS: the data step's Call un.etiudaRemoveTree. NOW: un.ClearDataFolder, which keeps the catalog files (installer-mends im15). */
+  /* WAS: the data step's Call un.etiudaRemoveTree. NOW: un.ClearDataFolder (installer-mends im15). */
   ok(rmdirStray(T, NSH.replace(/Push "\$APPDATA\\\$\{APP_FILENAME\}"\r?\n\s*Call un\.ClearDataFolder/, "RMDir /r \"$APPDATA\\${APP_FILENAME}\"")).length === 1,
     "14b control: main's RMDir /r of the roaming folder put back in the data step reads red");
 
@@ -1040,7 +1040,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const linkArm = link > -1 ? b.slice(link, b.indexOf("${EndIf}", link)) : [];
     const root = b.indexOf("StrLen $R1 $R0") > -1 && b.indexOf("StrLen $R1 $R0") < attr && b.includes("${If} $R1 < 4");
     const recurse = b.filter(l => /^Call\b/.test(l));
-    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall")].join("\n");
+    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall"), macro(nsh, "etiudaDeskDataClear")].join("\n");
     return attr === b.indexOf("${If} $R1 = -1") - 1 && attr > -1 && link > attr && dir > link && find > dir && root
       && linkArm.includes("RMDir $R0") && linkArm.includes("Delete $R0") && linkArm.includes("Goto etiudaTreeDone") && !linkArm.some(l => /\/r\b|FindFirst/.test(l))
       && recurse.length === 1 && recurse[0] === "Call ${ETIUDA_REMOVE_TREE}" && b.slice(find).includes("RMDir $R0")
@@ -1048,7 +1048,9 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       /* WAS: the three data folders handed to the walk whole. NOW: to un.ClearDataFolder, whose every removal is the walk. */
       && (callers.match(/Push "\$APPDATA\\\$\{APP_\w+\}"\r?\n\s*Call un\.ClearDataFolder/g) || []).length === 3
       && (() => { const d = code((/Function un\.ClearDataFolder\r?\n([\s\S]*?)FunctionEnd/.exec(nsh) || [])[1] || "");
-        return d.filter(l => /^Call\b/.test(l)).length === 2 && d.filter(l => /^Call\b/.test(l)).every(l => l === "Call un.etiudaRemoveTree")
+        /* Beside the walk, only the failure log's line for what it could not take (installer-mends im15). */
+        const calls = d.filter(l => /^Call\b/.test(l));
+        return calls.filter(l => l === "Call un.etiudaRemoveTree").length === 2 && calls.every(l => l === "Call un.etiudaRemoveTree" || l === "Call un.etiudaLeftLog")
           && !d.some(l => /\/r\b|^Delete\b/.test(l)); })()
       && /!define ETIUDA_REMOVE_TREE "un\.etiudaRemoveTree"/.test(nsh);
   };
