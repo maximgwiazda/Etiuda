@@ -318,8 +318,6 @@ function boot(){
   // The header's mark turns with the fifth, unless a quiet switch holds it
   fifth.wireFifth({still:motion.mgReduceMotion});
 
-  // The footer's version, and the icons the prose slots hold
-  try{ const _v=document.getElementById("eVer"); if(_v) _v.textContent=env.E_VERSION; }catch(e){}
   // Fills the icon slots in the document's static prose.
   try{ icons.fillProseIcons(document); }catch(e){}
 
@@ -531,6 +529,13 @@ function boot(){
   // After boot, so the notices sit over a working Etiuda rather than an empty frame.
   try{ personalPack.showDeskNotices(); }catch(e){}
   try{ pick.hotkeyNotice(); }catch(e){}
+  /* The credit, once at each opening, in the status text's place; the version is the one the build carries, and the name,
+     inflected in Polish, is the two words before the sign. News already told here keeps the place. */
+  try{
+    const by=uiLang.t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}","2026"), lic=uiLang.t("Etiuda Source-Available Licence 1.0");
+    const who=/(\S+ \S+) ©/.exec(by);
+    statusText.statusSignature(by+" · "+uiLang.t("Etiuda Desk")+" "+env.E_VERSION+" · "+lic,[who?who[1]:"",env.E_VERSION,lic]);
+  }catch(e){}
 }
 /* The cycle gate loads this file in bare node to see whether anything reads across an import
    cycle while it loads, and there is no document there. In a browser this is the last line of

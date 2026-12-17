@@ -5,9 +5,10 @@ import { esc } from "./esc.js";
 /* THE STATUS TEXT: words over the foot of the page, with no bar and no press. An event, which is something the desk did by
    itself, comes in on the surface tier, stays STX_MS and goes out the same way; a problem stays until its owner clears it,
    and an event takes the line above it. The text takes no pointer, so the pointer over an event is read from its place. A
-   caller hands over words already translated. */
+   caller hands over words already translated. The signature is the credit at the program's opening: it takes the event's place
+   for STX_MS, a little dimmer, and any news, event or problem, replaces it for good. */
 const STX_MS=6000;
-let evTimer=0, evOut=0, evText="", held=false, px=-1, py=-1, wired=false;
+let evTimer=0, evOut=0, evText="", held=false, px=-1, py=-1, wired=false, sig=false, signed=false, news=false;
 const problems=new Map(), said=new Map();
 const eventEl=()=>document.getElementById("stxEvent");
 
@@ -42,15 +43,16 @@ function place(){
 function goOut(){
   const el=eventEl();
   held=false;
+  sig=false;
   if(!el) return;
   el.classList.remove("on");
   clearTimeout(evOut);
-  const clear=()=>{ if(!el.classList.contains("on")){ el.textContent=""; evText=""; } };
+  const clear=()=>{ if(!el.classList.contains("on")){ el.textContent=""; evText=""; el.classList.remove("sig"); } };
   if(mgReduceMotion()) clear(); else evOut=setTimeout(clear,M_MS.surface+40);
 }
 function expire(){
   evTimer=0;
-  if(overEvent()){ held=true; return; }
+  if(!sig && overEvent()){ held=true; return; }
   goOut();
 }
 /* The same event again restarts the clock and does not blink; a different one takes the line at once. */
@@ -62,6 +64,9 @@ function statusEvent(m){
   place();
   clearTimeout(evOut);
   held=false;
+  news=true;
+  sig=false;
+  el.classList.remove("sig");
   if(!el.classList.contains("on") || evText!==m){
     el.textContent=m;
     evText=m;
@@ -70,6 +75,35 @@ function statusEvent(m){
     void el.offsetWidth;
     el.classList.add("on");
   }
+  clearTimeout(evTimer);
+  evTimer=setTimeout(expire,STX_MS);
+}
+/* The credit at opening: words already translated, and the parts of them that stand in bold. Once, and not at all after news. */
+function statusSignature(m,bold){
+  const el=eventEl();
+  m=String(m||"");
+  if(!el || !m || signed || news) return;
+  wire();
+  place();
+  sig=signed=true;
+  clearTimeout(evOut);
+  held=false;
+  el.textContent="";
+  let rest=m;
+  while(rest){
+    let at=-1, len=0;
+    (bold||[]).forEach(b=>{ const i=b ? rest.indexOf(b) : -1; if(i>=0 && (at<0 || i<at)){ at=i; len=b.length; } });
+    if(at<0){ el.appendChild(document.createTextNode(rest)); break; }
+    if(at) el.appendChild(document.createTextNode(rest.slice(0,at)));
+    const b=document.createElement("b");
+    b.textContent=rest.slice(at,at+len);
+    el.appendChild(b);
+    rest=rest.slice(at+len);
+  }
+  evText=m;
+  el.classList.add("sig");
+  void el.offsetWidth;
+  el.classList.add("on");
   clearTimeout(evTimer);
   evTimer=setTimeout(expire,STX_MS);
 }
@@ -93,6 +127,8 @@ function statusProblem(key,m,route){
     said.delete(key);
     return;
   }
+  if(sig){ clearTimeout(evTimer); goOut(); }
+  news=true;
   if(route!=="bubble" && said.get(key)!==m) hear(m);
   said.set(key,m);
   wire();
@@ -108,5 +144,6 @@ function statusProblem(key,m,route){
 
 export {
   statusEvent,
+  statusSignature,
   statusProblem
 };

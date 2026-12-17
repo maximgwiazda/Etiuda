@@ -55,7 +55,7 @@ let browser = null;
 const ARRIVED = { en: "Changes made on another computer have arrived.", pl: "Dotarły zmiany z innego komputera." };
 const SAVED_AGAIN = { en: "Your changes are saved again.", pl: "Zmiany są już bezpiecznie zapisane." };
 
-async function boot({ theme = "light", lang = "en", still = false, watch = false } = {}) {
+async function boot({ theme = "light", lang = "en", still = false, watch = false, stim = "" } = {}) {
   const page = await browser.newPage();
   /* The motion the leg judges is pinned, not left to the runner: a machine reporting reduced motion (a hosted runner with no
      animations) zeroes every tier by design, so a fade is only claimed where the page was told it may fade. */
@@ -81,15 +81,30 @@ async function boot({ theme = "light", lang = "en", still = false, watch = false
       onCatalogNewer: fn => { window.__desk.newer = fn; },
     };
   }, theme, lang, still);
-  if (watch) await page.evaluateOnNewDocument(() => {
-    /* Every change to the event's place, stamped from the document's own start: the signature is judged by when it came and went. */
-    window.__log = [];
+  if (watch) await page.evaluateOnNewDocument(stim => {
+    /* Every change to the event's place, stamped from the document's own start: the signature is judged by when it came and went,
+       not by when this leg looked, since a seated page may take longer to settle than the signature stays. Seven tenths of a second
+       after it first shows, its look is kept and the leg's stimulus, if any, is raised: news arrives while it stands. */
+    window.__log = []; window.__look = null; window.__stim = null;
     document.addEventListener("DOMContentLoaded", () => {
       const el = document.getElementById("stxEvent");
-      if (el) new MutationObserver(() => window.__log.push({ t: performance.now(), text: el.textContent, on: el.classList.contains("on") }))
-        .observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+      if (!el) return;
+      let armed = false;
+      new MutationObserver(() => {
+        window.__log.push({ t: performance.now(), text: el.textContent, on: el.classList.contains("on") });
+        if (armed || !el.textContent || !el.classList.contains("on")) return;
+        armed = true;
+        setTimeout(() => {
+          const p = document.createElement("i");
+          p.style.color = "var(--bg)"; document.body.appendChild(p); const bg = getComputedStyle(p).color; p.remove();
+          window.__look = { color: getComputedStyle(el).color, bg, text: el.textContent, html: el.innerHTML };
+          if (stim === "event") window.statusEvent("News.");
+          if (stim === "problem") window.statusProblem("sig", "A trouble.", "say");
+          window.__stim = performance.now();
+        }, 700);
+      }).observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
     });
-  });
+  }, stim);
   await seatPage(page);
   await E.seedCatalog(page, SEED_CATALOG);
   await page.goto(url, { waitUntil: "load", timeout: 60000 });
@@ -165,12 +180,14 @@ function problemCallers() {
 const lum = c => { const m = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(c) || [0, 0, 0, 0]; return [m[1], m[2], m[3]].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); };
 const loud = (c, bg) => Math.abs(lum(c) - lum(bg));
 const VERSION = /const E_VERSION="([^"]+)"/.exec(fs.readFileSync(path.join(E.ROOT, "src", "modules", "env.js"), "utf8"))[1];
-const SIGN = { en: "Created by Max Gwiazda \u00a9 2026 \u00b7 Etiuda Desk " + VERSION + " \u00b7 Etiuda Source-Available Licence 1.0",
-  pl: "Autorstwa Maksa Gwiazdy \u00a9 2026 \u00b7 Etiuda Desk " + VERSION + " \u00b7 Etiuda Source-Available Licence 1.0" };
+const SIGN = { en: "Created by Max Gwiazda © 2026 · Etiuda Desk " + VERSION + " · Etiuda Source-Available Licence 1.0",
+  pl: "Autorstwa Maksa Gwiazdy © 2026 · Etiuda Desk " + VERSION + " · Etiuda Source-Available Licence 1.0" };
 const colours = page => page.evaluate(() => { const el = document.getElementById("stxEvent"), p = document.createElement("i");
   p.style.color = "var(--bg)"; document.body.appendChild(p); const bg = getComputedStyle(p).color; p.style.color = "var(--ink)"; const ink = getComputedStyle(p).color; p.remove();
   return { color: getComputedStyle(el).color, bg, ink, now: performance.now(), text: el.textContent, on: el.classList.contains("on") }; });
-const settled = page => page.waitForFunction(() => performance.now() > 7200, { timeout: 30000, polling: 100 });
+/* Until the credit has shown and been taken down again, and its words cleared. */
+const settled = page => page.waitForFunction(() => { const l = window.__log, i = l.findIndex(e => e.on && e.text); return i >= 0 && l.slice(i).some(e => !e.on); },
+  { timeout: 30000, polling: 100 }).then(() => sleep(500));
 
 async function main() {
   const callers = problemCallers();
@@ -414,21 +431,23 @@ async function main() {
     // sg1-sg5: the credit at opening, light and English.
     const page = await boot({ watch: true });
     try {
-      const live = await colours(page);
       const gone = await page.evaluate(() => ({ footer: !!document.querySelector("footer"), ever: !!document.getElementById("eVer") }));
+      await page.waitForFunction(() => !!window.__look, { timeout: 30000, polling: 100 });
+      const look = await page.evaluate(() => window.__look);
       await settled(page);
       const log = await page.evaluate(() => window.__log), after = await line(page);
       const shown = log.find(e => e.on && e.text), off = log.find(e => !e.on && e.t > (shown ? shown.t : 0));
-      check(!!shown && shown.text === SIGN.en && !/ v\d/.test(shown.text) && live.now < 5500,
-        "sg1 at opening the credit stands in the event's place, with the version as the page reads it and no v before it", { shown, version: VERSION, at: live.now });
+      check(!!shown && shown.text === SIGN.en && !/ v\d/.test(shown.text)
+        && look.html === "Created by <b>Max Gwiazda</b> © 2026 · Etiuda Desk <b>" + VERSION + "</b> · <b>Etiuda Source-Available Licence 1.0</b>",
+        "sg1 at opening the credit stands in the event's place, with the version as the page reads it and no v before it, the three proper nouns in bold", { shown, look, version: VERSION });
       check(!gone.footer && !gone.ever, "sg2 the desk's footer is gone, and with it the line that held the version", gone);
       check(!!shown && !!off && off.t - shown.t > 5800 && off.t - shown.t < 6400 && !after.on && after.text === "",
         "sg3 it stays six seconds, goes out, and leaves the place empty", { shown: shown && shown.t, off: off && off.t, after });
       await page.evaluate(() => { window.statusEvent("An event."); });
       await sleep(400);
       const ev = await colours(page);
-      check(live.on && loud(live.color, live.bg) < loud(ev.color, ev.bg) && loud(live.color, live.bg) > 0.4 * loud(ev.color, ev.bg),
-        "sg4 it is dimmer than an event, and still readable", { sign: [live.color, loud(live.color, live.bg)], event: [ev.color, loud(ev.color, ev.bg)] });
+      check(loud(look.color, look.bg) < loud(ev.color, ev.bg) && loud(look.color, look.bg) > 0.4 * loud(ev.color, ev.bg),
+        "sg4 it is dimmer than an event, and still readable", { sign: [look.color, loud(look.color, look.bg)], event: [ev.color, loud(ev.color, ev.bg)] });
       await sleep(6500);
       const again = await line(page), n = (await page.evaluate(() => window.__log)).filter(e => e.text === SIGN.en && e.t > off.t).length;
       check(again.text === "" && !again.on && n === 0, "sg5 once it has gone it does not come back in the session", { again, n });
@@ -436,17 +455,17 @@ async function main() {
   }
   {
     // sg6-sg8: dark and Polish; news takes the place at once, and the credit stays away.
-    const page = await boot({ theme: "dark", lang: "pl", watch: true });
+    const page = await boot({ theme: "dark", lang: "pl", watch: true, stim: "event" });
     try {
-      await page.evaluate(() => { window.statusEvent("News."); });
+      await page.waitForFunction(() => !!window.__stim, { timeout: 30000, polling: 100 });
       await sleep(300);
-      const c = await colours(page), at = c.now;
+      const c = await colours(page);
       const first = (await page.evaluate(() => window.__log)).find(e => e.text);
-      await settled(page);
+      await sleep(6600);
       const log = await page.evaluate(() => window.__log), end = await line(page);
       const nIdx = log.findIndex(e => e.text === "News."), back = log.slice(nIdx + 1).some(e => e.text === SIGN.pl);
       check(first && first.text === SIGN.pl && !/ v\d/.test(first.text), "sg6 in Polish the credit is the whole Polish phrase, the licence keeping its English name", first);
-      check(c.text === "News." && c.color === c.ink && at < 5500, "sg7 news replaces the credit at once, in the event's own ink", c);
+      check(nIdx > 0 && c.text === "News." && c.color === c.ink, "sg7 news replaces the credit at once, in the event's own ink", c);
       check(!back && end.text === "" && !end.on, "sg8 and the credit does not return when the news has gone", { back, end });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
@@ -463,17 +482,16 @@ async function main() {
   }
   {
     // sg10: a problem takes the credit's place at once, and the credit is not there when the problem is solved.
-    const page = await boot({ watch: true });
+    const page = await boot({ watch: true, stim: "problem" });
     try {
-      const now = (await colours(page)).now;
-      await page.evaluate(() => { window.statusProblem("sig", "A trouble.", "say"); });
+      await page.waitForFunction(() => !!window.__stim, { timeout: 30000, polling: 100 });
       await sleep(450);
       const during = await line(page), prob = await problemLine(page);
       await page.evaluate(() => { window.statusProblem("sig", ""); });
       await sleep(450);
-      const after = await line(page);
-      check(now < 5000 && during.text === "" && !during.on && !!prob && after.text === "" && !after.on,
-        "sg10 a problem takes the credit's place at once, and the credit does not return when it is solved", { now, during, prob, after });
+      const after = await line(page), log = await page.evaluate(() => window.__log), shownOnce = log.some(e => e.text === SIGN.en);
+      check(shownOnce && during.text === "" && !during.on && !!prob && after.text === "" && !after.on,
+        "sg10 a problem takes the credit's place at once, and the credit does not return when it is solved", { during, prob, after });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
 }

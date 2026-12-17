@@ -413,9 +413,8 @@ UI_STRINGS.pl={
   "Hold Ctrl to show scenarios":"Przytrzymaj Ctrl, aby pokazać sytuacje",
   "English":"English",
   "Polski":"Polski",
-  "Max Gwiazda":"Max Gwiazda",
   "Etiuda Source-Available Licence 1.0":"Etiuda Source-Available Licence 1.0",
-  "Created by":"Autor:",
+  "Created by Max Gwiazda © {YEAR}":"Autorstwa Maksa Gwiazdy © {YEAR}",
   "Finish":"Zakończ",
   "Welcome to Etiuda Desk":"Witamy w Etiudzie Desk",
   "Conversations":"Rozmowy",
@@ -2137,11 +2136,9 @@ const TOAST_HAND_MS=6000;
 const TOAST_REFUSAL_MS=5000;
 var toastSerial=0;
 let toastSwap=0;
-/* ABOVE THE FOOTER where the footer is on screen, which on an empty desk it is: never over its words. A toast
-   arriving while an Undo stands rises above it, so the two never cover each other. */
+/* A toast arriving while an Undo stands rises above it, so the two never cover each other. */
 function placeToast(el){
-  const f=document.querySelector("footer"), r=f && f.getBoundingClientRect();
-  let lift=(r && r.height && r.top<innerHeight) ? Math.round(innerHeight-r.top) : 0;
+  let lift=0;
   const u=el.id==="toast" ? document.getElementById("eUndo") : null;
   if(u && !u.hidden && u.classList.contains("e-undo-toast")){
     const ur=u.getBoundingClientRect();
@@ -2524,7 +2521,7 @@ function hugDottedGround(root){
 function translateChrome(){
   /* #intentRail carries the engine's own labels AND the catalog's intent clauses; the
      clauses are marked data-i18n-skip where they are written, so the sweep is safe here. */
-  ["header","#settingsMenu","#modalCard","#screenHost","footer","#tourRoot",
+  ["header","#settingsMenu","#modalCard","#screenHost","#tourRoot",
    "#intentRail","#sampleMark","#railHit","#eTestBand"].forEach(sel=>{
     const el=document.querySelector(sel);
     if(el) translateTree(el);
