@@ -57,6 +57,9 @@
  *       the program's files gone, a person's kept, before the folder's own removal
  *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
  *       only a newer one, by number part by part and a release over its own prerelease, is kept (install-plan-selftest 16v plays the rest)
+ *   im18 A RUN NSIS ITSELF ENDS IS CAUGHT: a section's abort (.onInstFailed) and Cancel (etiudaUserAbort, chained into MUI's .onUserAbort
+ *       after the turning stops) each log a code of their own, take the stage back, remove its folder where empty, box as the other
+ *       codes do (Cancel only past the stage) and leave the code as the exit code the outer copy shows; the two codes are used nowhere else
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -1668,6 +1671,70 @@ check(!clearsBeside(NSH.replace("        StrCmp $R9 \"\" 0 unBesideOwn\n", "    
   "im16 control: a list without its count taken at its word, the stage left whole, reads red");
 check(!clearsBeside(NSH.replace("      IntCmp $R5 0 0 unAsideSkip unAsideSkip\n", "")).ok,
   "im16 control: the link test taken out, the walk entering a link inside resources and deleting in its target, reads red");
+
+/* ---- im18: the catch-all for a run NSIS ends itself, read from the script ---- */
+const CATCH = { failed: { fn: ".onInstFailed", code: "28" }, cancel: { fn: "etiudaUserAbort", code: "29" } };
+const catchAll = (nsh, readme) => {
+  const unplant = l => l.replace(/\s+[#;] ?plant:\S+$/, "");
+  const body = macro(nsh, "etiudaCatchAllFunctions");
+  const fns = {};
+  for (const [k, c] of Object.entries(CATCH)) fns[k] = code(fnIn(body, c.fn)).map(unplant);
+  /* One function's lines in order: the turning stopped before any box, the log, the stage taken back, its empty folder removed
+     under the stage's guard, the box (for Cancel inside that guard alone), the code set last. */
+  const shape = (ls, c, boxGuarded) => {
+    const at = x => ls.indexOf(x), still = ls.findIndex(l => l === "Call TurnStill");
+    const log = ls.findIndex(l => l.startsWith("!insertmacro etiudaFailLog " + c + " "));
+    const abort = at("!insertmacro etiudaStageAbort"), guard = at("${If} $etiudaStage != \"\""), rm = at("RMDir \"$etiudaStage\"");
+    const box = at("!insertmacro etiudaFailBox " + c), end = guard > -1 ? ls.indexOf("${EndIf}", guard) : -1;
+    const inGuard = i => guard > -1 && i > guard && i < end;
+    return still > -1 && log > still && abort > log && rm > abort && inGuard(rm) && box > abort && (boxGuarded ? inGuard(box) : box > end)
+      && ls[ls.length - 1] === "SetErrorLevel " + c && ls.filter(l => /^SetErrorLevel /.test(l)).length === 1;
+  };
+  const failedOk = shape(fns.failed, CATCH.failed.code, false) && /^\$\{IfNot\} \$\{Silent\}$/.test(fns.failed[0] || "");
+  const cancelOk = shape(fns.cancel, CATCH.cancel.code, true) && fns.cancel[0] === "Call TurnStill";
+  /* Chained, never clobbered: MUI owns .onUserAbort and calls the installer pass's MUI_CUSTOMFUNCTION_ABORT last; no script here defines
+     .onUserAbort, and .onInstFailed once. customHeader compiles the functions in the installer pass only. */
+  const top = code(nsh).map(unplant).join("\n");
+  const chained = /\n!ifdef BUILD_UNINSTALLER\n!define MUI_CUSTOMFUNCTION_UNABORT [^\n]+\n!else\n!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort\n!endif\n/.test("\n" + top + "\n");
+  const defs = name => ((nsh + "\n" + FOLDER).match(new RegExp("^[ \\t]*Function " + name.replace(/\./g, "\\.") + "\\s*$", "gm")) || []).length;
+  const once = defs(".onUserAbort") === 0 && defs(".onInstFailed") === 1 && defs("etiudaUserAbort") === 1;
+  const head = code(macro(nsh, "customHeader")), ins = head.indexOf("!insertmacro etiudaCatchAllFunctions");
+  let open = [];
+  head.slice(0, Math.max(0, ins)).forEach(l => { if (/^!if/.test(l)) open.push(l); else if (l === "!endif") open.pop(); });
+  const compiled = ins > -1 && open.includes("!ifndef BUILD_UNINSTALLER") && !open.includes("!ifdef BUILD_UNINSTALLER");
+  /* The two codes are their own: never NSIS's 0, 1 or 2, apart from each other, and set or logged nowhere else in the install. */
+  const rest = nsh.replace(body, "") + "\n" + FOLDER + "\n" + read("tools/patch-nsis.cjs");
+  const used = new Set((rest.match(/(?:SetErrorLevel|etiudaFailLog|etiudaFailBox) \d+|etiudaWholeCode "\d+"/g) || []).map(m => m.replace(/\D+/g, "")));
+  const codes = Object.values(CATCH).map(c => c.code);
+  const unique = codes[0] !== codes[1] && codes.every(c => !["0", "1", "2"].includes(c) && !used.has(c)) && used.size >= 8;
+  const listed = codes.every(c => new RegExp("^\\| " + c + " \\| [^|\\n]+\\| [^|\\n]+\\|$", "m").test(readme));
+  return { ok: failedOk && cancelOk && chained && once && compiled && unique && listed, failedOk, cancelOk, chained, once, compiled, unique,
+    listed, used: [...used].sort() };
+};
+const ca1 = catchAll(NSH, README);
+check(ca1.ok, "im18 a section's abort ends 28 (.onInstFailed) and Cancel 29 (etiudaUserAbort, MUI's last call in .onUserAbort), each after the"
+  + " turning stops: logged, the stage taken back and its folder removed where empty, the box shown (Cancel only once a stage was begun),"
+  + " the code left for the outer copy's box; both codes are their own and listed in README.md", JSON.stringify(ca1));
+{
+  const ctl = (from, to, what) => {
+    const x = NSH.replace(from, to);
+    check(x !== NSH && !catchAll(x, README).ok, "im18 control: " + what + " reads red");
+  };
+  ctl("  !ifmacrodef etiudaCatchAllFunctions\n    !insertmacro etiudaCatchAllFunctions\n  !endif\n", "", "the catch-all never compiled from customHeader");
+  ctl("!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort", "!define MUI_CUSTOMFUNCTION_ABORT TurnStill", "Cancel left to the turning alone, the catch-all not chained");
+  ctl("Function etiudaUserAbort\n  Call TurnStill\n", "Function etiudaUserAbort\n", "Cancel's catch-all that leaves the turning running");
+  ctl("SetErrorLevel 28 # plant:code-inst-failed", "SetErrorLevel 2", "the section's abort left at NSIS's own 2");
+  ctl("  SetErrorLevel 29 # plant:code-user-abort\n", "", "Cancel ending with NSIS's own 1");
+  ctl("  !insertmacro etiudaFailLog 28 \"an install step failed\" \"none\"\n  !insertmacro etiudaStageAbort\n",
+    "  !insertmacro etiudaFailLog 28 \"an install step failed\" \"none\"\n", "the stage left behind a section's abort");
+  ctl("  !insertmacro etiudaFailLog 29 \"the install was cancelled\" \"none\"\n", "", "Cancel unlogged");
+  ctl("    RMDir \"$etiudaStage\"\n    !insertmacro etiudaFailBox 29\n  ${EndIf}\n", "    RMDir \"$etiudaStage\"\n  ${EndIf}\n  !insertmacro etiudaFailBox 29\n",
+    "Cancel's box shown before any stage was begun");
+  ctl("  !insertmacro etiudaFailBox 28\n", "", "the section's abort with no box");
+  ctl("      SetErrorLevel 27\n", "      SetErrorLevel 28\n", "28 also set by another step");
+  const unlisted = README.replace(/^\| 29 \|[^\n]*\n/m, "");
+  check(unlisted !== README && !catchAll(NSH, unlisted).ok, "im18 control: 29 missing from README.md's table reads red");
+}
 
 /* ---- im17: the hand-off compares the per-user copy's version with the build's ---- */
 const VERSION_PAIRS = [["2.0.0", "2.0.0", ""], ["1.9.9", "2.0.0", ""], ["2.0.1", "2.0.0", "newer"], ["2.1", "2.0.5", "newer"],
