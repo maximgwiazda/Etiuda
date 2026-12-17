@@ -9,7 +9,8 @@
  *       ticks it, Save writes the flag and Cancel leaves it
  *   ec3 the icons stand as Studio's tiles on the designer's fixed grid of 13 columns, the 46 icons in four rows: each tile
  *       34 px high, 6 px apart both ways, a 1 px edge, and no well around the grid
- *   ec4 a tile under the pointer changes its colour, ground and edge, and a pressed tile is chosen, ringed and previewed
+ *   ec4 a tile under the pointer changes its ground and edge, never to the chosen fill, and a pressed tile is chosen,
+ *       filled and previewed
  *   ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name
  *   ec6 in the showcase of minimised editors each one carries the designer's 40 px disc, its centre on the editor's own X
  *       and standing a little outside the corner, named Close this editor as every editor's own X is; the head's small
@@ -26,6 +27,8 @@
  *        pick of its own opens on it, and pressing it after a saved pick previews the automatic look and, at Save alone,
  *        takes that pick away without Reset
  *   ec15 the chosen colour is ringed in the accent, as Studio rings it
+ *   ec16 one mark: with Automatic chosen it alone is marked in each grid, with the icon tiles' blue fill, and the chip shows
+ *        the guess; a picked icon takes the same fill and Automatic goes plain; keyboard focus shows a ring, never the fill
  *   ec10 at 546 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
@@ -41,7 +44,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 15;
+const EXPECTED = 16;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -163,8 +166,11 @@ try {
     return { on: b.classList.contains("on"), pressed: b.getAttribute("aria-pressed"), ring: st.boxShadow,
       preview: !!prev && prev.innerHTML === b.querySelector("svg").innerHTML }; }, tSel);
   const parts = s => s.split(" | ");
-  check(parts(rest).every((v, i) => v !== parts(hover)[i]) && chosen.on && chosen.pressed === "true" && /1px/.test(chosen.ring) && chosen.preview,
-    "ec4 a tile under the pointer changes its colour, ground and edge; a pressed tile is chosen, ringed and previewed", { rest, hover, chosen });
+  const chosenLook = await look(tSel);
+  check(parts(rest)[1] !== parts(hover)[1] && parts(rest)[2] !== parts(hover)[2] && parts(hover)[1] !== parts(chosenLook)[1]
+    && parts(chosenLook)[1] !== parts(rest)[1] && chosen.on && chosen.pressed === "true" && chosen.preview,
+    "ec4 a tile under the pointer changes its ground and edge, never to the chosen fill; a pressed tile is chosen, filled and previewed",
+    { rest, hover, chosenLook, chosen });
   const iconNames = pg => pg.evaluate(() => Object.fromEntries(["notehead", "fork", "seat", "key", "note", "broken"].map(k => {
     const b = document.querySelector('#modalCard #ceIcons .ic-opt[data-ic="' + k + '"]');
     return [k, b ? b.title + " / " + b.getAttribute("aria-label") : null]; })));
@@ -205,6 +211,25 @@ try {
   /* Automatic, on a category with no pick of its own. */
   const k14 = ks[2];
   await p.evaluate(k => openCategoryEditor(k, true), k14); await sleep(250);
+  /* One mark, read with the pointer away: every tile's computed look, and which differ from a plain tile's. */
+  await p.mouse.move(5, 5); await sleep(100);
+  const marks = () => p.evaluate(() => {
+    const lk = b => { const st = getComputedStyle(b); return [st.color, st.backgroundColor, st.borderTopColor, st.boxShadow, st.outlineStyle].join(" | "); };
+    const read = sel => { const ts = [...document.querySelectorAll(sel)], plain = lk(ts.find(b => !b.classList.contains("on") && !b.classList.contains("ic-auto")));
+      return ts.filter(b => lk(b) !== plain && !b.matches(".col-opt:not(.col-auto).on")).map(b => (b.getAttribute("data-ic") ?? b.getAttribute("data-col")) || "auto"); };
+    const look = b => b ? lk(b) : null;
+    const pill = document.querySelector("#modalCard #cePrev .pill svg");
+    return { icons: read("#modalCard #ceIcons .ic-opt"), cols: read("#modalCard #ceCols .col-opt.col-auto, #modalCard #ceCols .col-opt:not(.on)"),
+      autoIc: look(document.querySelector("#modalCard .ic-auto")), autoCol: look(document.querySelector("#modalCard .col-auto")),
+      onIc: look(document.querySelector("#modalCard #ceIcons .ic-opt.on:not(.ic-auto)")), chip: pill && pill.innerHTML };
+  });
+  const s16 = { auto: await marks() };
+  s16.guess = await p.evaluate(k => catIconInner(catIconAuto(k)), k14).catch(e => "no catIconAuto: " + e.message);
+  await p.focus("#modalCard .ic-auto"); await p.keyboard.press("Tab"); await sleep(100);
+  s16.focus = await p.evaluate(() => { const b = document.activeElement, st = getComputedStyle(b);
+    return { ic: b.getAttribute("data-ic"), visible: b.matches(":focus-visible"), outline: st.outlineStyle + " " + st.outlineWidth, ground: st.backgroundColor,
+      plain: getComputedStyle(b.nextElementSibling).backgroundColor }; });
+  await p.evaluate(() => document.activeElement.blur());
   const look14 = () => p.evaluate(() => { const pill = document.querySelector("#modalCard #cePrev .pill");
     return { ec: pill && pill.getAttribute("data-ec"), svg: pill && pill.querySelector("svg").innerHTML }; });
   const autoOf = () => p.evaluate(() => {
@@ -217,11 +242,13 @@ try {
       on: a.classList.contains("on") + "," + ca.classList.contains("on") };
   });
   const s14 = { open: await autoOf(), autoLook: await look14() };
-  const pick = await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt:not(.ic-auto):not(.on)")][5]; b.click();
+  const pick = await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt:not(.ic-auto):not(.on)")][5]; b.click(); b.blur();
     const c = document.querySelector('#modalCard #ceCols .col-opt[data-col="2"]'); c.click();
     const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.getElementById("modalCard").appendChild(probe);
     const accent = getComputedStyle(probe).color; probe.remove();
     return { ic: b.getAttribute("data-ic"), ring: getComputedStyle(c).borderTopColor, accent }; });
+  await p.mouse.move(5, 5); await sleep(100);
+  s16.picked = await marks();
   await p.evaluate(() => document.getElementById("ceSave").click()); await sleep(250);
   s14.saved = await p.evaluate(k => ({ ic: (pack.catIcons || {})[k], col: (pack.catColors || {})[k] }), k14);
   s14.afterSave = await autoOf();
@@ -241,6 +268,12 @@ try {
     "ec14 Automatic opens the icons and the colours, three columns wide; it is chosen with no pick of its own, previews the automatic look, and Save alone takes a pick away",
     { s14, pick: pick.ic });
   check(pick.ring === pick.accent, "ec15 the chosen colour is ringed in the accent, as Studio rings it", pick);
+  const a16 = s16.auto, p16 = s16.picked;
+  check(a16.icons.join() === "auto" && a16.cols.join() === "auto" && a16.autoIc === a16.autoCol && a16.chip === s16.guess
+    && !!p16 && p16.icons.join() === pick.ic && p16.cols.join() === "" && p16.onIc === a16.autoIc
+    && s16.focus.visible && /^solid [1-9]/.test(s16.focus.outline) && s16.focus.ground === s16.focus.plain,
+    "ec16 one mark: Automatic alone is marked in each grid with the icon tiles' fill and the chip shows the guess; a picked icon takes that fill; focus is a ring",
+    s16);
 
   /* ---- The reply editor (item 19), in English and in Polish. */
   const foldName = pg => pg.evaluate(() => { openCardEditor(cards[0].id); return new Promise(r => setTimeout(() => {
