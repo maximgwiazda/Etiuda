@@ -1837,7 +1837,7 @@ const flagHolds = nsh => {
   return { ok: sets && skips, sets, skips };
 };
 check(flagHolds(NSH).ok, "im15e an uninstall given --delete-app-data clears as a ticked Remove my data does (the same step, its profile and its default"
-  + " folder), and does not ask; the stock --delete-app-data section still runs after it", JSON.stringify(flagHolds(NSH)));
+  + " folder), and does not ask (the template's own reading of the flag is held off by tools/patch-nsis.cjs, install-plan-selftest 14e)", JSON.stringify(flagHolds(NSH)));
 check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n  ${EndIf}\n  ClearErrors\n", "  ${EndIf}\n  ClearErrors\n")).ok,
   "im15e control: the flag read and not acted on reads red");
 

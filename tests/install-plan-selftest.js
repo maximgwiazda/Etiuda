@@ -1091,6 +1091,17 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14d control: the Polish branch without its string reads red");
   ok(!finishSays(NSH.replace("!define MUI_FINISHPAGE_TEXT \"$etiudaFinishText\"", "")),
     "14d control: the page left on Modern UI's fixed text reads red");
+
+  /* 14e: the template's own reading of --delete-app-data, whose section would take the roaming folders as the elevated account,
+     is held off by the patch tool's row under the define the desk's uninstaller pass carries; customUnInit reads the flag for the
+     desk's own Remove my data step (tests/installer-mends.mjs im15e). */
+  const flagSets = (tpl, nsh) => liveLines(tpl, nsh).filter(({ f, l }) => f === "uninstaller.nsh" && l === 'StrCpy $isDeleteAppData "1"').length;
+  const passDefines = /\n!ifdef BUILD_UNINSTALLER\nVar RemoveMyData\nVar RemoveDataBox\n!define ETIUDA_OWN_DELETE_APP_DATA\n/.test("\n" + NSH);
+  ok(flagSets(T, NSH) === 0 && passDefines && status.ownDataFlagPatched === true,
+    "14e the template's --delete-app-data reading never compiles into the desk's uninstaller, so its section takes nothing: "
+    + JSON.stringify({ live: flagSets(T, NSH), passDefines, ownDataFlagPatched: status.ownDataFlagPatched }));
+  ok(flagSets(T, NSH.replace(/!define ETIUDA_OWN_DELETE_APP_DATA\b/, "!define ETIUDA_OWN_DELETE_APP_DATA_GONE")) === 2,
+    "14e control: the define gone from the hook file, the template's reading compiles again and reads red");
 }
 
 /* ---- 15. the NSIS that compiles the installer, read without fetching it ------------------------ */
