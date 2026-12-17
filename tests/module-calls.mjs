@@ -9230,7 +9230,9 @@ const CARD_B = {
           rd("restart.js").indexOf("edCatalogTaken") < 0,
           /edCatalogTaken\(same\);\n\s*hooks\.restartDesk\(\);/.test(rd("catalog-file.js")),
           (rd("local-memory.js").match(/edCatalogTaken\(false\);\n\s*hooks\.restartDesk\(\);/g) || []).length === (rd("local-memory.js").match(/hooks\.restartDesk\(\);/g) || []).length,
-          [["card-editor.js", "meSave"], ["editors.js", "ceSave"], ["editors.js", "ieSave"]].every(([n, b]) => rd(n).indexOf('$("#' + b + '").onclick=()=>{\n    if(!edCanSave()) return;') >= 0),
+          /* The category editor finds its Save in its own card (editors.js, own). */
+          [["card-editor.js", "meSave", "$"], ["editors.js", "ceSave", "own"], ["editors.js", "ieSave", "$"]]
+            .every(([n, b, q]) => rd(n).indexOf(q + '("#' + b + '").onclick=()=>{\n    if(!edCanSave()) return;') >= 0),
           ed.indexOf("name: ()=>{ const at=isNew ? -1 : intentIdxOfId(id); return at>-1 ? intentNavName(at) : \"\"; },") >= 0 && ce.indexOf("if(!c || (pack.removed||[]).indexOf(savedId)>=0) return null;") >= 0,
           lines.length, "missing Polish " + pl.length];
         return eq(got.join("|"), "1|2|true|true|true|true|true|true|9|missing Polish 0");
