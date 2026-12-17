@@ -54,6 +54,9 @@ const SAVED_AGAIN = { en: "Your changes are saved again.", pl: "Zmiany są już 
 
 async function boot({ theme = "light", lang = "en", still = false } = {}) {
   const page = await browser.newPage();
+  /* The motion the leg judges is pinned, not left to the runner: a machine reporting reduced motion (a hosted runner with no
+     animations) zeroes every tier by design, so a fade is only claimed where the page was told it may fade. */
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: still ? "reduce" : "no-preference" }]);
   await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument((theme, lang, still) => {
     const desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme,
