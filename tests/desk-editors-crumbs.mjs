@@ -311,8 +311,9 @@ try {
   await clickIn("#ceAlways");
   await p.evaluate(k => openCategoryEditor(k, true), B); await sleep(300);
   await clickIn("#ceAlways");
-  const boxes = () => p.evaluate(() => ({ aside: [...document.querySelectorAll('.modal-card.ed-shell [data-ed-id="ceAlways"]')].map(c => c.checked),
-    hand: (document.querySelector("#modalCard #ceAlways") || {}).checked }));
+  /* Read by place, never by id: the ids a set-aside editor carries are what a fault would change. */
+  const boxes = () => p.evaluate(() => ({ aside: [...document.querySelectorAll('.modal-card.ed-shell .ce-sup input[type="checkbox"]')].map(c => c.checked),
+    hand: (document.querySelector('#modalCard .ce-sup input[type="checkbox"]') || {}).checked }));
   s17.mid = { boxes: await boxes(), flags: await flags(A, B) };
   await clickIn("#ceSave"); await sleep(250);
   s17.saved = { boxes: await boxes(), flags: await flags(A, B) };
