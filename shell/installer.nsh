@@ -2223,6 +2223,18 @@ FunctionEnd
 
 !macro customUnInit
   StrCpy $RemoveMyData "0"
+  # --delete-app-data asks for what the box asks: the data step clears as if it were ticked (customUnInstall), and the page is not shown.
+  Push $R0
+  Push $R1
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "--delete-app-data" $R1
+  ${IfNot} ${Errors}
+    StrCpy $RemoveMyData "1"
+  ${EndIf}
+  ClearErrors
+  Pop $R1
+  Pop $R0
   ${IfNot} ${Silent}
     InitPluginsDir
     CreateDirectory "$PLUGINSDIR\turn"
@@ -2268,6 +2280,9 @@ Var RemoveDataBox
 # REMOVE MY DATA'S THREE FOLDER NAMES, in the profile $APPDATA names where this runs: everything goes, the licence with it (un.ClearDataFolder).
 # Reset's keep list is the other one, on purpose.
 !macro etiudaDeskDataClear
+  !if "${APP_ID}" == "app.etiuda.desktop"
+    Call un.ClearDeskDocs
+  !endif
   !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
     Push "$APPDATA\${APP_FILENAME}"
     Call un.ClearDataFolder
@@ -2605,6 +2620,75 @@ Var RemoveDataBox
     SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeTitle)"
     SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
   FunctionEnd
+  # THE DEFAULT CATALOG FOLDER, as the desk's own Reset draws it (shell/desk-reset.cjs planReset): Documents\Etiuda's catalogs and
+  # desks, only where no desk file names a catalog folder of the person's choosing and neither Etiuda nor catalogs is a link; a link is
+  # never entered, and Etiuda goes once nothing is left in it. Only the shipped desk's: a test build shares the folder with it.
+  !if "${APP_ID}" == "app.etiuda.desktop"
+  Function un.ClearDeskDocs
+    Push $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    StrCpy $R0 "$DOCUMENTS\Etiuda"
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unDocsDone
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 0 unDocsDone unDocsDone
+    StrCpy $R3 "$R0\catalogs"
+    System::Call 'kernel32::GetFileAttributesW(w R3) i .R1'
+    IntCmp $R1 -1 unDocsAsk
+    IntOp $R1 $R1 & 0x400
+    IntCmp $R1 0 0 unDocsDone unDocsDone
+    unDocsAsk:
+    Call un.DeskFolderChosen
+    Pop $R2
+    StrCmp $R2 "0" 0 unDocsDone
+    StrCpy $R2 "catalogs"
+    unDocsEach:
+      StrCpy $R3 "$R0\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R3) i .R1'
+      IntCmp $R1 -1 unDocsNext
+      IntOp $R1 $R1 & 0x410
+      IntCmp $R1 0x10 0 unDocsNext unDocsNext
+      Push $R3
+      Call un.etiudaRemoveTree
+      IfFileExists $R3 0 unDocsNext
+        Push $R3
+        Call un.etiudaLeftLog
+      unDocsNext:
+      StrCmp $R2 "desks" unDocsLast
+      StrCpy $R2 "desks"
+      Goto unDocsEach
+    unDocsLast:
+      RMDir $R0
+    unDocsDone:
+      Pop $R3
+      Pop $R2
+      Pop $R1
+      Pop $R0
+  FunctionEnd
+  # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder), or the search could
+  # not run; "0" where none does. Any naming counts as chosen, the default's own path included, so a chosen folder is never taken.
+  !define /redef ETIUDA_DESK_FILES `"$APPDATA\${APP_FILENAME}\desk.json" "$APPDATA\${APP_FILENAME}\desk.bak*.json"`
+  !ifdef APP_PRODUCT_FILENAME
+    !define /redef ETIUDA_DESK_FILES `${ETIUDA_DESK_FILES} "$APPDATA\${APP_PRODUCT_FILENAME}\desk.json" "$APPDATA\${APP_PRODUCT_FILENAME}\desk.bak*.json"`
+  !endif
+  !ifdef APP_PACKAGE_NAME
+    !define /redef ETIUDA_DESK_FILES `${ETIUDA_DESK_FILES} "$APPDATA\${APP_PACKAGE_NAME}\desk.json" "$APPDATA\${APP_PACKAGE_NAME}\desk.bak*.json"`
+  !endif
+  Function un.DeskFolderChosen
+    Push $R0
+    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder ${ETIUDA_DESK_FILES}`
+    Pop $R0
+    StrCmp $R0 "1" 0 unChosenYes
+      StrCpy $R0 "0"
+      Goto unChosenSaid
+    unChosenYes:
+      StrCpy $R0 "1"
+    unChosenSaid:
+    Exch $R0
+  FunctionEnd
+  !endif
   # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
   # of the account that ran the removal), one block an entry; the uninstall goes on and ends as it would have.
   Function un.etiudaLeftLog
@@ -2726,6 +2810,9 @@ Var RemoveDataBox
   !endif
   Function un.RemoveDataCreate
     ${If} ${Silent}
+      Abort
+    ${EndIf}
+    ${If} $RemoveMyData == "1"
       Abort
     ${EndIf}
     !insertmacro MUI_HEADER_TEXT "$(TurnUnWelcomeTitle)" "$(RemoveDataBox)"
