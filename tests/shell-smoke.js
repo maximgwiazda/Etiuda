@@ -240,8 +240,8 @@ const phase = what => {
 
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-shell-"));
 const PRISTINE = path.join(LAB, "app.pristine.asar");
-const EXE_PRISTINE = path.join(LAB, "Etiuda.pristine.exe");
-const EXE_VARIANT = path.join(LAB, "Etiuda.variant.exe");
+const EXE_PRISTINE = path.join(LAB, "Etiuda Desk.pristine.exe");
+const EXE_VARIANT = path.join(LAB, "Etiuda Desk.variant.exe");
 const WORK = path.join(LAB, "asar-work");
 const PROC_PS1 = path.join(LAB, "lab-processes.ps1");
 const PIXELS_PS1 = path.join(LAB, "lab-pixels.ps1");
@@ -338,7 +338,7 @@ async function buildApp() {
     { cwd: E.ROOT, env: E.unsignedEnv({ ETIUDA_DIST: out }), stdio: "ignore" });
   APPDIR = path.join(out, "win-unpacked");
   ASAR = path.join(APPDIR, "resources", "app.asar");
-  EXE = path.join(APPDIR, "Etiuda.exe");
+  EXE = path.join(APPDIR, "Etiuda Desk.exe");
   if (!fs.existsSync(ASAR)) E.refuse("electron-builder wrote no asar into " + out);
   if (!fs.existsSync(EXE)) E.refuse("electron-builder wrote no executable into " + out);
   fs.copyFileSync(ASAR, PRISTINE);
