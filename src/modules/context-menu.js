@@ -97,7 +97,38 @@ function ctxRowsFor(target){
   if(cat) return catalogRows(cat);
   const copy=target.closest("#ehView .eh-row");
   if(copy) return savedCopyRows(copy);
+  const lib=target.closest(LIB_ROW);
+  if(lib) return libRows(lib);
   return null;
+}
+
+/* A ROW OF THE LIBRARY'S LISTS (Categories & replies, Scenarios, ROLE suggestions) offers its buttons' acts in their own words,
+   in the order they are used, and a button that removes last, under a line. A button's name is its label; a fold's is its
+   title, since its label carries the category's name. */
+const LIB_ROW=".mg-tree .mg-cat-row, .mg-tree .mg-card-row, .mg-intents .mg-int, .lw-names .lw-name:not(.add)";
+function libRows(row){
+  const q=s=>row.querySelector(s);
+  const item=(b,word,hint)=>({ label:word, hint:hint, act:()=>press(b) });
+  const named=sels=>sels.map(q).filter(Boolean).map(b=>item(b,label(b,b.title)));
+  const gone=sel=>{ const b=q(sel); return b ? ["-", item(b,label(b,b.title))] : []; };
+  let rows=[];
+  if(row.classList.contains("mg-cat-row")){
+    const fold=q("[data-toggle]"), role=q("[data-role-always]");
+    if(fold) rows.push(item(fold,fold.title));
+    rows=rows.concat(named(["[data-editcat]"]));
+    if(role) rows.push(item(role,label(role,role.title),role.title));
+    rows=rows.concat(named(["[data-add-card]"]), gone("[data-delcat]"));
+  } else if(row.classList.contains("mg-card-row")){
+    rows=named(["[data-edit-card]","[data-fav-card]","[data-hide-card],[data-show-card]"]).concat(gone("[data-remove-card]"));
+  } else if(row.classList.contains("mg-int")){
+    const more=q("[data-chips-more]:not([hidden])");
+    rows=named(["[data-edit-intent-mg]","[data-fav-intent-mg]","[data-hide-intent],[data-show-intent]"]);
+    if(more) rows.push(item(more,more.title));
+    rows=rows.concat(gone("[data-remove-intent]"));
+  } else {
+    rows=gone(".lw-del");
+  }
+  return rows.length ? rows : null;
 }
 
 /* A catalog's row in the Library offers the acts its buttons already are, in their own words: Load or Eject, then Export…;
@@ -114,6 +145,7 @@ function catalogRows(row){
   if(row.hasAttribute("data-ec-file") && !row.hasAttribute("data-ec-builtin"))
     rows.push("-", { label:t("Show in folder"), act:fileAct("show") }, { label:t("Copy the path"), act:fileAct("copy") });
   if(del) rows.push("-", { label:label(del,del.textContent), act:fileAct("delete") });
+  if(rows[0]==="-") rows.shift();
   return rows.length ? rows : null;
 }
 
@@ -310,7 +342,7 @@ function wireContextMenus(){
     let x=e.clientX, y=e.clientY;
     if(byKey && target && target.getBoundingClientRect){ const r=target.getBoundingClientRect(); x=r.left+8; y=r.bottom; }
     const over=target && target.closest ? (target.closest("#modal") ? "editor" : target.closest(".bub") ? "bubble" : "") : "";
-    openCtxMenu(rows, x, y, byKey, over, target.closest ? target.closest("#ehView .eh-row") : null);
+    openCtxMenu(rows, x, y, byKey, over, target.closest ? target.closest("#ehView .eh-row, "+LIB_ROW) : null);
   });
   addEventListener("pointerdown",e=>{ if(ctxEl && !ctxEl.contains(e.target)) closeCtxMenu(false); }, true);
   addEventListener("blur",()=>closeCtxMenu(false));

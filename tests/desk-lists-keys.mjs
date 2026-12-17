@@ -130,7 +130,8 @@ const WORDS = {
   intent: `(row) => {
     const b = s => row.querySelector(s);
     const ed = b("[data-edit-intent-mg]"), fv = b("[data-fav-intent-mg]"), hs = b("[data-hide-intent],[data-show-intent]"), dl = b("[data-remove-intent]");
-    return { main: [ed, fv, hs].filter(Boolean).map(x => x.getAttribute("aria-label")), gone: dl ? [dl.getAttribute("aria-label")] : [] };
+    const more = b("[data-chips-more]:not([hidden])");
+    return { main: [ed, fv, hs].filter(Boolean).map(x => x.getAttribute("aria-label")).concat(more ? [more.title] : []), gone: dl ? [dl.getAttribute("aria-label")] : [] };
   }`,
   who: `(row) => {
     const dl = row.querySelector(".lw-del");
@@ -188,6 +189,8 @@ try {
   await page.keyboard.press("Enter");
   await sleep(400);
   e1.unfolded = await page.evaluate(k => document.querySelector('.mg-cat[data-cat="' + k + '"]').classList.contains("is-open"), cats[0].key);
+  await page.evaluate(k => { const c = document.querySelector('.mg-cat[data-cat="' + k + '"]'); if (!c.classList.contains("is-open")) c.querySelector("[data-toggle]").click(); }, cats[0].key);
+  await sleep(400);
   const card = await page.evaluate(() => { const r = document.querySelector(".mg-cat.is-open .mg-card-row"); return r ? r.getAttribute("data-cardrow") : ""; });
   await focusOn(page, '.mg-card-row[data-cardrow="' + card + '"]');
   await page.keyboard.press("Enter");
@@ -212,9 +215,13 @@ try {
   /* d1: a double click on a row, away from its buttons */
   const d1 = {};
   await section(page, "catmac");
-  const dbl = async sel => { await page.click(sel, { clickCount: 2 }); await sleep(600); };
+  const dbl = async sel => { await page.click(sel, { count: 2 }); await sleep(600); };
   const open0 = await page.evaluate(k => document.querySelector('.mg-cat[data-cat="' + k + '"]').classList.contains("is-open"), cats[0].key);
-  await dbl('.mg-cat-row[data-crow="' + cats[0].key + '"] .lw-c.us');
+  /* a point of the row just before its buttons, which no control covers */
+  const gap = await page.evaluate(k => { const r = document.querySelector('.mg-cat-row[data-crow="' + k + '"]'), b = r.querySelector(".mg-cat-acts").getBoundingClientRect(), rb = r.getBoundingClientRect();
+    return { x: b.left - 12, y: rb.top + rb.height / 2 }; }, cats[0].key);
+  await page.mouse.click(gap.x, gap.y, { count: 2 });
+  await sleep(600);
   d1.cat = await page.evaluate(k => document.querySelector('.mg-cat[data-cat="' + k + '"]').classList.contains("is-open"), cats[0].key) !== open0;
   await page.evaluate(k => { const c = document.querySelector('.mg-cat[data-cat="' + k + '"]'); if (!c.classList.contains("is-open")) c.querySelector("[data-toggle]").click(); }, cats[0].key);
   await sleep(400);
@@ -265,7 +272,7 @@ try {
     if (lm !== "catmac" || kind === "cat") { if (kind !== "cat") await section(page, lm); }
     const words = await wordsOf(page, kind, sel);
     const got = await menuOn(page, sel, 2);
-    const want = words.main.concat(words.gone.length ? ["-"].concat(words.gone) : []);
+    const want = words.main.concat(words.gone.length ? (words.main.length ? ["-"] : []).concat(words.gone) : []);
     m[kind] = { want, got: got && got.kids, gone: words.gone };
     await page.keyboard.press("Escape");
     await sleep(80);
