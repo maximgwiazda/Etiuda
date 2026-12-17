@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 189 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 190 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1612,6 +1612,11 @@ try {
   check(lastCall() === 'copy {"id":"c","vi":0}', "4f Ctrl+2 copies the row numbered 2, the reply copied last taking no number: " + lastCall());
   reopen(); press("ArrowDown", "ArrowDown"); press("ArrowDown", "ArrowDown"); press("0", "Digit0", true);
   check(lastCall() === 'copy {"last":true}', "4g Ctrl+0 copies the reply copied last wherever the mark is: " + lastCall());
+  /* A key sent with no scan code reaches the page with an empty code and only its key. */
+  reopen(); press("0", "", true); const bare0 = lastCall();
+  reopen(); press("1", "", true); const bare1 = lastCall();
+  check(bare0 === 'copy {"last":true}' && bare1 === 'copy {"id":"a","vi":0}',
+    "4g1 Ctrl+0 and Ctrl+1 pressed with no scan code, their code empty, copy as they do with one: " + bare0 + " | " + bare1);
   reopen(); press("Escape", "Escape");
   check(lastCall() === "close" && pcalls.length === 1, "4h Escape closes and copies nothing: " + pcalls.join(" | "));
   reopen();
