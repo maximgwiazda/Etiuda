@@ -39,6 +39,10 @@ const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|inten
 const ALLOW = [
   ["TYLKO W PAMIĘCI: zmiany zostają do zamknięcia tej karty przeglądarki", "karta is a browser tab here, not a reply"],
   ["Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.", "karta is a browser tab here, not a reply"],
+  ["Identity card", "an icon's name in the category editor: the object, not a reply"],
+  ["Payment card", "an icon's name in the category editor: the object, not a reply"],
+  ["Karta płatnicza", "an icon's name in the category editor: the object, not a reply"],
+  ["Karteczka", "an icon's name in the category editor: a note, not a reply"],
 ];
 
 /* The shell's, each a whole string as its file holds it and why it keeps the word. */
