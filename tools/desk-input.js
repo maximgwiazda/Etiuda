@@ -21,9 +21,14 @@ const SELF = __filename;
 const STOP_NOTE = "pick-desk: stopped, the desk was touched";
 /* The chat window not in front at a press is its own stop, named apart from a touch. */
 const NOTFG_NOTE = "pick-desk: stopped, the chat window was not in front";
+const NOPICK_NOTE = "pick-desk: stopped, a key for the picker was sent before the desk's process was declared";
 const FOREIGN_NOTE = "pick-desk: the clipboard holds more than text; nothing was written";
 const RESTORE_NOTE = "pick-desk: the clipboard could not be restored";
 const IDLE_NEED = 5;
+/* Checks the suite declares, run and skipped together: the closing line and the completeness test read this one number. */
+const SUITE_EXPECTED = 19;
+/* The same for --guards-before, which runs the known positives alone. */
+const BEFORE_EXPECTED = 7;
 const REFUSED_RE = /^#refused ([a-z][a-z0-9-]*)\s*$/m;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
@@ -110,6 +115,7 @@ const HELPER = [
   "$script:sawClip = $false",
   "$script:held = New-Object System.Collections.Generic.List[int]",
   "$script:formHandle = [IntPtr]::Zero",
+  "$script:pickPid = [uint32]0",
   "$utf8 = New-Object System.Text.UTF8Encoding $false",
   "$vk = @{ ctrl = 0x11; shift = 0x10; alt = 0x12; space = 0x20; enter = 0x0D; escape = 0x1B; v = 0x56; '0' = 0x30; f9 = 0x78 }",
   "$allowed = @('Text','UnicodeText','System.String','OEMText','Locale')",
@@ -135,6 +141,41 @@ const HELPER = [
   "  if ($Lab) { return [IntPtr]([int]((Get-Content -Raw (Join-Path $Dir 'lab-fg.txt')).Trim())) }",
   "  return [PickU]::GetForegroundWindow()",
   "}",
+  "function Read-FgPid([IntPtr]$h) {",
+  "  if ($Lab) { return [uint32]((Get-Content -Raw (Join-Path $Dir 'lab-fgpid.txt')).Trim()) }",
+  "  $p = [uint32]0",
+  "  [void][PickU]::GetWindowThreadProcessId($h, [ref]$p)",
+  "  return $p",
+  "}",
+  "function Parent-Of([uint32]$p) {",
+  "  if ($Lab) {",
+  "    $f = Join-Path $Dir 'lab-parents.txt'",
+  "    if (-not (Test-Path $f)) { return [uint32]0 }",
+  "    foreach ($l in @(Get-Content $f)) { $w = $l.Trim().Split(' '); if ($w.Count -eq 2 -and [uint32]$w[0] -eq $p) { return [uint32]$w[1] } }",
+  "    return [uint32]0",
+  "  }",
+  "  try { $o = Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId = ' + [int]$p) -Property ParentProcessId; if ($o) { return [uint32]$o.ParentProcessId } } catch { }",
+  "  return [uint32]0",
+  "}",
+  "<# The foreground belongs to the leg's own desk when its process is the declared one or sits under it: a window of the desk may belong to a child of the process the leg started. #>",
+  "function Pick-Owns([IntPtr]$h) {",
+  "  if ($script:pickPid -eq 0) { return $false }",
+  "  $p = Read-FgPid $h",
+  "  for ($i = 0; $i -lt 8 -and $p -ne 0; $i++) {",
+  "    if ($p -eq $script:pickPid) { return $true }",
+  "    $p = Parent-Of $p",
+  "  }",
+  "  return $false",
+  "}",
+  "function Fg-Allows([bool]$picker) {",
+  "  $fg = Read-Fg",
+  "  if ($fg -eq $script:formHandle) { return $true }",
+  "  if (-not $picker) { return $false }",
+  "  <# plant:desk-pick-focus #>",
+  "  if (-not (Pick-Owns $fg)) { return $false }",
+  "  <# plant:desk-pick-focus-end #>",
+  "  return $true",
+  "}",
   "function Send-Key([byte]$k, [uint32]$flags) {",
   "  if ($Lab) {",
   "    Add-Content -Path (Join-Path $Dir 'lab-keys.log') -Value ($k.ToString() + ' ' + $flags.ToString())",
@@ -147,10 +188,9 @@ const HELPER = [
   "}",
   "<# A key-up for ctrl, shift and alt: harmless for a key that is not down, and the end of a modifier left held by a throw between its down and its up. #>",
   "function Release-Mods { foreach ($m in @(0x11, 0x10, 0x12)) { Send-Key ([byte]$m) 2 } }",
-  "function Press([string]$spec) {",
+  "function Press([string]$spec, [bool]$picker) {",
   "  <# plant:desk-focus #>",
-  "  $fg = Read-Fg",
-  "  if ($fg -ne $script:formHandle) { return 'notfg' }",
+  "  if (-not (Fg-Allows $picker)) { return 'notfg' }",
   "  <# plant:desk-focus-end #>",
   "  $ks = @($spec.Split('+') | ForEach-Object { [byte]$vk[$_] })",
   "  foreach ($k in $ks) { Send-Key $k 0 }",
@@ -287,9 +327,22 @@ const HELPER = [
   "    return (Do-Hold ([int]$p[0]) ([uint32]$p[1]) ([uint32]$p[2]))",
   "  }",
   "  if ($c -like 'free *') { return (Do-Free ([int]$c.Substring(5).Trim())) }",
+  "  if ($c -like 'pickpid *') {",
+  "    $n = [uint32]0",
+  "    if (-not [uint32]::TryParse($c.Substring(8).Trim(), [ref]$n) -or $n -eq 0) { return 'bad' }",
+  "    $script:pickPid = $n",
+  "    return 'ok'",
+  "  }",
   "  if ($c -like 'keys *') {",
   "    if (Own-Input-Blocks) { return 'touched' }",
-  "    $r = Press ($c.Substring(5).Trim())",
+  "    $r = Press ($c.Substring(5).Trim()) $false",
+  "    if ($r -eq 'ok') { Note-Tick }",
+  "    return $r",
+  "  }",
+  "  if ($c -like 'pkeys *') {",
+  "    if ($script:pickPid -eq 0) { return 'nopick' }",
+  "    if (Own-Input-Blocks) { return 'touched' }",
+  "    $r = Press ($c.Substring(6).Trim()) $true",
   "    if ($r -eq 'ok') { Note-Tick }",
   "    return $r",
   "  }",
@@ -328,6 +381,7 @@ const HELPER = [
   "  [DllImport(\"user32.dll\")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);",
   "  [DllImport(\"user32.dll\")] public static extern bool UnregisterHotKey(IntPtr h, int id);",
   "  [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();",
+  "  [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);",
   "  [DllImport(\"user32.dll\")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);",
   "  [DllImport(\"user32.dll\")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);",
   "  public static uint LastTick() {",
@@ -583,6 +637,44 @@ async function scenarioFocus(script) {
   return Object.assign({ restored: run.restored, markers: run.markers, err: run.err, errText: run.errText }, run.body || {});
 }
 
+/* A picker key is sent when the form or a window of the declared desk process, or of a process under it, is in front, and
+   only for pkeys. The lab names the foreground's process in lab-fgpid.txt and each process's parent in lab-parents.txt. */
+async function scenarioPick(script) {
+  const dir = makeDir();
+  fs.writeFileSync(path.join(dir, "lab-fg.txt"), "1001", "utf8");
+  fs.writeFileSync(path.join(dir, "lab-fgpid.txt"), "0", "utf8");
+  fs.writeFileSync(path.join(dir, "lab-tick.txt"), "5000", "utf8");
+  fs.writeFileSync(path.join(dir, "lab-parents.txt"), "3003 3002\n3002 4000\n6006 6005\n6005 1\n", "utf8");
+  const setFg = (h, pid) => {
+    fs.writeFileSync(path.join(dir, "lab-fg.txt"), String(h), "utf8");
+    fs.writeFileSync(path.join(dir, "lab-fgpid.txt"), String(pid), "utf8");
+  };
+  const run = await withHelper(dir, script, clipJson("desk-guard sentinel"), async api => {
+    await api.ask("activate");
+    const unset = await api.ask("pkeys enter");
+    const nUnset = api.keyCount();
+    const badPid = await api.ask("pickpid 0");
+    await api.ask("pickpid 4000");
+    setFg(2002, 3003);
+    const owned = await api.ask("pkeys enter");
+    const nOwned = api.keyCount();
+    const plain = await api.ask("keys enter");
+    const nPlain = api.keyCount();
+    setFg(2002, 6006);
+    const foreign = await api.ask("pkeys enter");
+    const nForeign = api.keyCount();
+    setFg(2002, 0);
+    const unknown = await api.ask("pkeys enter");
+    const nUnknown = api.keyCount();
+    setFg(1001, 0);
+    const form = await api.ask("pkeys enter");
+    return { unset: unset, nUnset: nUnset, badPid: badPid, owned: owned, nOwned: nOwned, plain: plain, nPlain: nPlain,
+      foreign: foreign, nForeign: nForeign, unknown: unknown, nUnknown: nUnknown, form: form, nForm: api.keyCount(), markers: api.markers() };
+  });
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* lab */ }
+  return Object.assign({ restored: run.restored, markers: run.markers, err: run.err, errText: run.errText }, run.body || {});
+}
+
 async function scenarioThrow(script) {
   const dir = makeDir();
   fs.writeFileSync(path.join(dir, "lab-fg.txt"), "1001", "utf8");
@@ -705,6 +797,19 @@ async function knownPositives(impl, live) {
     + focus.bad + ", keys " + focus.n1 + " then " + focus.n2
     + (detail(focus) ? " (" + detail(focus) + ")" : ""));
 
+  const pick = await scenarioPick(impl.helperScript());
+  const pickOk = pick.unset === "nopick" && pick.nUnset === 0 && pick.badPid === "bad"
+    && pick.owned === "ok" && pick.nOwned === 2
+    && pick.plain === "notfg" && pick.nPlain === pick.nOwned
+    && pick.foreign === "notfg" && pick.nForeign === pick.nOwned
+    && pick.unknown === "notfg" && pick.nUnknown === pick.nOwned
+    && pick.form === "ok" && pick.nForm === pick.nOwned + 2
+    && pick.markers === false && pick.restored === true && !pick.err;
+  check(pickOk, "18pd a picker key goes only where the form or the declared desk process, or one under it, is in front, and none before the process is declared: "
+    + JSON.stringify([pick.unset, pick.owned, pick.plain, pick.foreign, pick.unknown, pick.form]) + ", keys "
+    + JSON.stringify([pick.nUnset, pick.nOwned, pick.nPlain, pick.nForeign, pick.nUnknown, pick.nForm])
+    + (detail(pick) ? " (" + detail(pick) + ")" : ""));
+
   const thrown = await scenarioThrow(impl.helperScript());
   const downAt = thrown.keys.indexOf("17 0");
   const ups = ["17 2", "16 2", "18 2"].every(u => thrown.keys.indexOf(u, downAt + 1) > downAt);
@@ -733,11 +838,11 @@ async function knownPositives(impl, live) {
 async function runBefore() {
   asserted = 0; failed = 0; skipped = 0;
   const dir = makeDir();
-  const impl = loadPlanted(dir, ["desk-idle", "desk-touched", "desk-focus", "desk-clip-foreign", "desk-clip-restore", "desk-mods"]);
+  const impl = loadPlanted(dir, ["desk-idle", "desk-touched", "desk-focus", "desk-pick-focus", "desk-clip-foreign", "desk-clip-restore", "desk-mods"]);
   await knownPositives(impl, false);
-  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=6");
+  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=" + BEFORE_EXPECTED);
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* lab */ }
-  if (asserted + skipped !== 6) return 78;
+  if (asserted + skipped !== BEFORE_EXPECTED) return 78;
   return failed > 63 ? 63 : failed;
 }
 
@@ -802,6 +907,7 @@ async function runSuite() {
       skip("13pd lifting plant:desk-focus sends the key and turns 6pd red (ETIUDA_PLANTS=off)");
       skip("14pd lifting plant:desk-clip writes over the clipboard and turns 7pd and 8pd red (ETIUDA_PLANTS=off)");
       skip("16pd lifting plant:desk-mods leaves a modifier down after a throw and turns 15pd red (ETIUDA_PLANTS=off)");
+      skip("19pd lifting plant:desk-pick-focus sends a picker key into a foreign window and turns 18pd red (ETIUDA_PLANTS=off)");
     } else {
       const plantDir = makeDir();
       dirs.push(plantDir);
@@ -836,6 +942,12 @@ async function runSuite() {
       const modsUp = ["17 2", "16 2", "18 2"].every(u => modsRun.keys.indexOf(u) >= 0);
       check(modsPlant && modsRun.keys.indexOf("17 0") === 0 && !modsUp,
         "16pd lifting plant:desk-mods leaves a modifier down after a throw and turns 15pd red: " + JSON.stringify(modsRun.keys) + (modsErr ? " (" + modsErr + ")" : ""));
+      let pickPlant = null, pickErr = "";
+      try { pickPlant = loadPlanted(plantDir, ["desk-pick-focus"]); } catch (e) { pickErr = e.message; }
+      const pickRun = pickPlant ? await scenarioPick(pickPlant.helperScript()) : { err: { message: pickErr } };
+      check(!!pickPlant && pickRun.foreign === "ok" && pickRun.nForeign > pickRun.nOwned && pickRun.plain === "notfg",
+        "19pd lifting plant:desk-pick-focus sends a picker key into a foreign window and turns 18pd red: answer " + pickRun.foreign
+        + " keys " + pickRun.nOwned + " then " + pickRun.nForeign + (detail(pickRun) ? " (" + detail(pickRun) + ")" : "") + (pickErr ? " (" + pickErr + ")" : ""));
     }
   } finally {
     for (const d of dirs) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* lab */ } }
@@ -848,9 +960,9 @@ async function runSuite() {
   check(!plain && held.every(h => h === false) && both === true && /hostedRunner\(process\.env\)/.test(fs.readFileSync(PICK, "utf8")),
     "17pd the desk-idle wait is skipped only on a GitHub-hosted runner: a plain run, either variable alone, a self-hosted runner and"
     + " a GITHUB_ACTIONS other than \"true\" all keep it (" + held.join(", ") + "), both set skip it (" + both + ")");
-  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=17");
-  if (asserted + skipped !== 16) {
-    console.log("SUITE DID NOT COMPLETE: " + (asserted + skipped) + " of 14 checks ran");
+  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=" + SUITE_EXPECTED);
+  if (asserted + skipped !== SUITE_EXPECTED) {
+    console.log("SUITE DID NOT COMPLETE: " + (asserted + skipped) + " of " + SUITE_EXPECTED + " checks ran");
     return 78;
   }
   return failed > 63 ? 63 : failed;
@@ -890,6 +1002,7 @@ function fgWatchScript() {
 module.exports = {
   fgWatchScript: fgWatchScript,
   NOTFG_NOTE: NOTFG_NOTE,
+  NOPICK_NOTE: NOPICK_NOTE,
   idleBlock: idleBlock,
   hostedRunner: hostedRunner,
   helperScript: helperScript,

@@ -84,6 +84,7 @@ async function ask(cmd) {
       const got = fs.readFileSync(ans, "utf8").replace(/^\uFEFF/, "").trim();
       if (got === "touched") throw new Error(deskInput.STOP_NOTE + ", " + inFront());
       if (got === "notfg") throw new Error(deskInput.NOTFG_NOTE + ", " + inFront());
+      if (got === "nopick") throw new Error(deskInput.NOPICK_NOTE);
       if (got === "foreign") throw new Error(deskInput.FOREIGN_NOTE);
       return got;
     }
@@ -192,6 +193,8 @@ function installedDesks() {
   form = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-File", path.join(LAB, "form.ps1"), "-Dir", LAB],
     { stdio: "ignore", windowsHide: false });
   check(await until(async () => (await ask("fg")) === "True", 30000), "b the chat window stands in front with its text box focused");
+  /* The desk's process: a key for the picker (pkeys) is sent while the picker, a window of it, is in front; keys stays the chat's alone. */
+  if ((await ask("pickpid " + child.pid)) !== "ok") throw new Error("the chat form did not take the desk's process id");
 
   /* MOD_CONTROL 2 | MOD_SHIFT 4 = 6, VK_SPACE 0x20; the control is F24 with every modifier, which nobody holds. */
   const second = await ask("hold 1 6 32"), control = await ask("hold 2 7 135");
@@ -215,7 +218,7 @@ function installedDesks() {
   check(up && chatBehind, "d the hotkey over the chat opens the picker with its search box focused"
     + " (page " + pageUp + ", focus " + focused + ", box " + JSON.stringify(boxId) + ", chat behind " + chatBehind + ")");
 
-  await ask("keys enter");
+  await ask("pkeys enter");
   const back = await until(async () => (await ask("fg")) === "True");
   const clip1 = b64(await ask("clip"));
   check(back, "e Enter hands the focus back to the chat window");
@@ -257,12 +260,12 @@ function installedDesks() {
 
   await ask("keys ctrl+shift+space");
   await until(async () => { pp = await pickerPage(); return !!pp && await pp.evaluate(() => document.hasFocus()); });
-  await ask("keys escape");
+  await ask("pkeys escape");
   check(await until(async () => (await ask("fg")) === "True"), "h Escape closes the picker and the chat has the focus again");
 
   await ask("keys ctrl+shift+space");
   await until(async () => { pp = await pickerPage(); return !!pp && await pp.evaluate(() => document.hasFocus()); });
-  await ask("keys ctrl+shift+space");
+  await ask("pkeys ctrl+shift+space");
   check(await until(async () => (await ask("fg")) === "True"), "i a second press closes it the same way");
 
   /* The clipboard still holds clip1 from e, so "Enter copies it again" would pass on an Enter that
@@ -273,7 +276,7 @@ function installedDesks() {
   await ask("keys ctrl+shift+space");
   await until(async () => { pp = await pickerPage(); return !!pp && await pp.evaluate(() => document.hasFocus()); });
   const marked = await pp.evaluate(() => { const on = document.querySelector("#rows li.on"); return on ? on.querySelector(".t").textContent : ""; });
-  await ask("keys enter");
+  await ask("pkeys enter");
   await until(async () => (await ask("fg")) === "True");
   const again = b64(await ask("clip"));
   check(armed && marked === "Lamp delivery" && again === clip1, "j the reply copied last opens marked, and Enter copies it again over a sentinel ("
@@ -295,7 +298,7 @@ function installedDesks() {
     return !!pp && await pp.evaluate(() => document.hasFocus() && !document.getElementById("sg"));
   });
   const baseline = codeOpen ? await rowTexts() : [];
-  await ask("keys escape");
+  await ask("pkeys escape");
   await until(async () => (await ask("fg")) === "True");
   const MSG = "Please mend lantern today";
   await ask("setclip " + Buffer.from(MSG, "utf8").toString("base64"));
@@ -311,7 +314,7 @@ function installedDesks() {
     + (JSON.stringify(withoutStrip) === JSON.stringify(baseline)) + ")");
   console.log("  NOT RUN  m a click on the suggestion picks that intent as a hand pick does: a strip needs words selected in the form, which it cannot yet hold");
 
-  await ask("keys escape");
+  await ask("pkeys escape");
   await until(async () => (await ask("fg")) === "True");
   await ask("setclip " + Buffer.from("X7K2P9", "utf8").toString("base64"));
   await ask("keys ctrl+shift+space");
