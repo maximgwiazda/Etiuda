@@ -430,7 +430,8 @@ async function eyeStripCheck(p, decoder, theme) {
     const mod = (v, m) => ((v % m) + m) % m;
     const phaseX = mod(ax - ox, 16), phaseY = mod(ay - oy, 16);
     const yMin = Math.ceil(Math.max(0, pr.top)) + 16;
-    const yMax = Math.floor(Math.min(window.innerHeight, pr.bottom)) - ah - 16;
+    /* Clear of the status text's corner as well: the credit at opening, up to two lines with its blur, blurs the dots under it. */
+    const yMax = Math.floor(Math.min(window.innerHeight, pr.bottom)) - ah - 16 - 48;
     const xMin = Math.ceil(Math.max(0, pr.left)) + 16;
     const xMax = Math.floor(Math.min(window.innerWidth, pr.right)) - aw - 24;
     for (let y = yMax; y > yMin; y -= 16) {
