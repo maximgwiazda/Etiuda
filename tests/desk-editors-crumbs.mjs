@@ -29,7 +29,17 @@
  *   ec15 the chosen colour is ringed in the accent, as Studio rings it
  *   ec16 one mark: with Automatic chosen it alone is marked in each grid, with the icon tiles' blue fill, and the chip shows
  *        the guess; a picked icon takes the same fill and Automatic goes plain; keyboard focus shows a ring, never the fill
- *   ec10 at 546 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
+ *   ec17 two category editors and the tick box: ticking one leaves the other's box and both flags alone, Save writes only its
+ *        own flag, the other keeps its tick while minimised, and brought forward and cancelled it writes nothing
+ *   ec18 staged until Save: the flag and the pack are unchanged while a tile, a colour and the tick are chosen; Automatic then
+ *        Cancel keeps the pick on reopening; the X, Escape and the backdrop discard as Cancel does
+ *   ec19 colour slot 0, Blue, is written by Save and taken away by Automatic and Save
+ *   ec20 a pick pinned by an earlier build, equal to the guess, opens on its own tile and swatch and survives a Save
+ *   ec21 Reset is off with no pick and with a pick equal to the catalog's; after another pick it is on, and it hands the
+ *        category back to Automatic
+ *   ec22 in the dark the chosen colour is ringed in the accent, an unchosen one is not, and Automatic chosen wears the fill and
+ *        no ring
+ *   ec10 at 546 px and at 1280 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
 import fs from "node:fs";
@@ -44,7 +54,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 16;
+const EXPECTED = 23;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -142,14 +152,17 @@ try {
     const gapsX = row1.slice(1).map((r, i) => r.left - row1[i].right);
     const gapY = tops.length > 1 ? Math.round(tops[1] - (tops[0] + rs[0].height)) : null;
     const ts = getComputedStyle(tiles[0]);
-    return { display: gs.display, well: gs.borderTopWidth + " " + gs.backgroundColor, n: tiles.length, rows: tops.length,
+    const cg = document.querySelector("#modalCard #ceCols"), sw = cg.querySelector(".col-opt:not(.col-auto)").getBoundingClientRect();
+    const colCols = getComputedStyle(cg).gridTemplateColumns.split(" ").filter(Boolean).length;
+    const swAlign = Math.round(Math.abs((sw.left + sw.right) / 2 - (row1[3].left + row1[3].right) / 2));
+    return { colCols, swAlign, display: gs.display, well: gs.borderTopWidth + " " + gs.backgroundColor, n: tiles.length, rows: tops.length,
       cols: gs.gridTemplateColumns.split(" ").filter(Boolean).length, row1: row1.length,
       heights: [...new Set(rs.map(r => Math.round(r.height)))], minW: Math.round(Math.min(...rs.map(r => r.width))),
       gapsX: [Math.min(...gapsX), Math.max(...gapsX)].map(v => Math.round(v * 10) / 10), gapY, edge: ts.borderTopWidth + " " + ts.borderTopStyle };
   });
-  check(grid.display === "grid" && grid.cols === 13 && grid.row1 === 13 && grid.n === 46 && grid.rows === 4 && grid.heights.join() === "34" && grid.minW >= 30
+  check(grid.colCols === 13 && grid.swAlign <= 1 && grid.display === "grid" && grid.cols === 13 && grid.row1 === 13 && grid.n === 46 && grid.rows === 4 && grid.heights.join() === "34" && grid.minW >= 30
     && grid.gapsX[0] >= 5.5 && grid.gapsX[1] <= 6.5 && grid.gapY === 6 && grid.edge === "1px solid" && /^0px rgba\(0, 0, 0, 0\)$/.test(grid.well),
-    "ec3 the 46 icons stand as Studio's tiles on a grid of 13 columns, in four rows: 34 px high, 6 px apart both ways, a 1 px edge, no well", grid);
+    "ec3 the 46 icons stand as Studio's tiles on a grid of 13 columns, in four rows, the colours on the same 13 columns: 34 px high, 6 px apart both ways, a 1 px edge, no well", grid);
 
   const look = sel => p.evaluate(s => { const t = getComputedStyle(document.querySelector(s));
     return [t.color, t.backgroundColor, t.borderTopColor].join(" | "); }, sel);
@@ -279,6 +292,131 @@ try {
     "ec16 one mark: Automatic alone is marked in each grid with the icon tiles' fill and the chip shows the guess; a picked icon takes that fill; focus is a ring",
     s16);
 
+  /* ---- Staging, with two editors and alone. Each category here is used by one check only. */
+  const more = await p.evaluate(() => catOrder.filter(k => CATS[k]).slice(4, 9));
+  const flags = (...k) => p.evaluate(k => k.map(x => isAlwaysCat(x)), k);
+  const picks = k => p.evaluate(k => ({ ic: (pack.catIcons || {})[k] ?? null, col: (pack.catColors || {})[k] ?? null }), k);
+  const onNow = () => p.evaluate(() => ({ ic: (document.querySelector("#modalCard #ceIcons .ic-opt.on") || {}).getAttribute?.("data-ic") ?? null,
+    col: (document.querySelector("#modalCard #ceCols .col-opt.on") || {}).getAttribute?.("data-col") ?? null }));
+  const clickIn = sel => p.evaluate(sel => document.querySelector("#modalCard " + sel).click(), sel);
+  const undoAway = () => p.evaluate(() => { const x = document.getElementById("eUndoX"); if (x) x.click(); });
+  const nameIn = () => p.evaluate(() => (document.querySelector("#modalCard .modal-name") || {}).textContent);
+
+  /* ec17: A ticked, then B opened beside it and ticked; B saved; A brought forward and cancelled. */
+  const [A, B, C, D, F] = more;
+  const s17 = { was: await flags(A, B) };
+  await p.evaluate(k => openCategoryEditor(k, true), A); await sleep(250);
+  const nameA = await nameIn();
+  await clickIn("#ceAlways");
+  await p.evaluate(k => openCategoryEditor(k, true), B); await sleep(300);
+  await clickIn("#ceAlways");
+  const boxes = () => p.evaluate(() => ({ aside: [...document.querySelectorAll('.modal-card.ed-shell [data-ed-id="ceAlways"]')].map(c => c.checked),
+    hand: (document.querySelector("#modalCard #ceAlways") || {}).checked }));
+  s17.mid = { boxes: await boxes(), flags: await flags(A, B) };
+  await clickIn("#ceSave"); await sleep(250);
+  s17.saved = { boxes: await boxes(), flags: await flags(A, B) };
+  const atA = await p.evaluate(() => { const n = document.querySelector(".modal-card.ed-shell .modal-name"); if (!n) return null;
+    const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (atA) { await p.mouse.click(atA.x, atA.y); await sleep(300); }
+  s17.front = { name: await nameIn(), boxes: await boxes() };
+  await clickIn("#ceCancel"); await sleep(250);
+  s17.cancelled = await flags(A, B);
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  const [wA, wB] = s17.was;
+  check(s17.mid.boxes.aside.join() === String(!wA) && s17.mid.boxes.hand === !wB && s17.mid.flags.join() === [wA, wB].join()
+    && s17.saved.flags.join() === [wA, !wB].join() && s17.saved.boxes.aside.join() === String(!wA)
+    && s17.front.name === nameA && s17.front.boxes.hand === !wA && s17.cancelled.join() === [wA, !wB].join(),
+    "ec17 two category editors: ticking one leaves the other's box and flags alone, Save writes its own flag only, the other keeps its tick minimised and cancelled writes nothing",
+    { s17, nameA });
+  /* B's flag back as it was. */
+  await p.evaluate(k => openCategoryEditor(k, true), B); await sleep(250);
+  await clickIn("#ceAlways"); await clickIn("#ceSave"); await sleep(250);
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+
+  /* ec18: read in the middle, Automatic then Cancel, and the three other ways out. */
+  const s18 = { before: await picks(C), flag: (await flags(C))[0] };
+  await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250);
+  const tC = await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt:not(.ic-auto):not(.on)")][7]; b.click(); return b.getAttribute("data-ic"); });
+  await clickIn('#ceCols .col-opt[data-col="3"]'); await clickIn("#ceAlways");
+  s18.mid = { picks: await picks(C), flag: (await flags(C))[0] };
+  await clickIn("#ceCancel"); await sleep(250);
+  s18.cancelled = { picks: await picks(C), flag: (await flags(C))[0] };
+  await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250);
+  await clickIn('#ceIcons .ic-opt[data-ic="' + tC + '"]'); await clickIn('#ceCols .col-opt[data-col="3"]'); await clickIn("#ceSave"); await sleep(250);
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  s18.saved = await picks(C);
+  await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250);
+  await clickIn(".ic-auto"); await clickIn(".col-auto");
+  await clickIn("#ceCancel"); await sleep(250);
+  await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250);
+  s18.reopened = { on: await onNow(), picks: await picks(C) };
+  s18.ways = {};
+  for (const way of ["x", "escape", "backdrop"]) {
+    if (way !== "x") { await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250); }
+    await clickIn(".ic-auto"); await clickIn(".col-auto"); await clickIn("#ceAlways");
+    if (way === "x") await clickIn("#modalX");
+    else if (way === "escape") { await p.focus('#modalCard input[id^="ce_name_"]'); await p.keyboard.press("Escape"); }
+    else {
+      const at = await p.evaluate(() => { const m = document.getElementById("modal"), r = m.getBoundingClientRect();
+        for (const [x, y] of [[r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8], [r.left + 8, r.top + 8]]) if (document.elementFromPoint(x, y) === m) return { x, y };
+        return null; });
+      if (at) await p.mouse.click(at.x, at.y);
+    }
+    await sleep(300);
+    s18.ways[way] = { open: await p.evaluate(() => !!document.querySelector("#modalCard #ceIcons")), picks: await picks(C), flag: (await flags(C))[0] };
+    await undoAway(); await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check(same(s18.mid.picks, s18.before) && s18.mid.flag === s18.flag && same(s18.cancelled.picks, s18.before) && s18.cancelled.flag === s18.flag
+    && s18.saved.ic === tC && s18.saved.col === 3 && s18.reopened.on.ic === tC && s18.reopened.on.col === "3" && same(s18.reopened.picks, s18.saved)
+    && Object.values(s18.ways).every(w => !w.open && same(w.picks, s18.saved) && w.flag === s18.flag),
+    "ec18 staged until Save: flag and pack unchanged mid-edit; Automatic then Cancel keeps the pick; the X, Escape and the backdrop discard as Cancel does",
+    { s18, tC });
+
+  /* ec19: Blue is slot 0. */
+  await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250);
+  await clickIn('#ceCols .col-opt[data-col="0"]'); await clickIn("#ceSave"); await sleep(250);
+  const s19 = { written: await picks(C), on: await onNow() };
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  await p.evaluate(k => openCategoryEditor(k, true), C); await sleep(250);
+  s19.reopened = await onNow();
+  await clickIn(".col-auto"); await clickIn(".ic-auto"); await clickIn("#ceSave"); await sleep(250);
+  s19.taken = await picks(C);
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  check(s19.written.col === 0 && s19.on.col === "0" && s19.reopened.col === "0" && s19.taken.col === null && s19.taken.ic === null,
+    "ec19 colour slot 0, Blue, is written by Save, opens chosen, and Automatic with Save takes it away", s19);
+
+  /* ec20: what an earlier build wrote at every Save, the resolved look, pinned. */
+  const pinned = await p.evaluate(k => { const ic = catIconKey(k), col = catSlot(k);
+    pack.catIcons = pack.catIcons || {}; pack.catColors = pack.catColors || {}; pack.catIcons[k] = ic; pack.catColors[k] = col;
+    savePack(); applyCatsToGlobal(); return { ic, col }; }, D);
+  await p.evaluate(k => openCategoryEditor(k, true), D); await sleep(250);
+  const s20 = { on: await onNow(), auto: await p.evaluate(() => document.querySelector("#modalCard .ic-auto").classList.contains("on") + "," + document.querySelector("#modalCard .col-auto").classList.contains("on")) };
+  await clickIn("#ceSave"); await sleep(250);
+  s20.after = await picks(D);
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  check(s20.on.ic === pinned.ic && s20.on.col === String(pinned.col) && s20.auto === "false,false" && s20.after.ic === pinned.ic && s20.after.col === pinned.col,
+    "ec20 a pick pinned by an earlier build opens on its own tile and swatch, Automatic plain, and survives a Save", { pinned, s20 });
+  await p.evaluate(k => { delete pack.catIcons[k]; delete pack.catColors[k]; savePack(); applyCatsToGlobal(); }, D);
+
+  /* ec21: Reset with nothing to give back, twice, then with a pick. */
+  const resetOff = () => p.evaluate(() => { const b = document.querySelector("#modalCard #ceReset"); return b ? b.disabled : null; });
+  const s21 = { declared: await p.evaluate(k => CAT_ICONS_CATALOG[k] || null, F) };
+  await p.evaluate(k => openCategoryEditor(k, true), F); await sleep(250);
+  s21.none = await resetOff();
+  await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  await p.evaluate(k => { pack.catIcons = pack.catIcons || {}; pack.catIcons[k] = CAT_ICONS_CATALOG[k]; savePack(); applyCatsToGlobal(); }, F);
+  await p.evaluate(k => openCategoryEditor(k, true), F); await sleep(250);
+  s21.equal = await resetOff();
+  const other = await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt:not(.ic-auto):not(.on)")][9]; b.click(); return b.getAttribute("data-ic"); });
+  await clickIn("#ceSave"); await sleep(250);
+  s21.picked = await resetOff();
+  await clickIn("#ceReset"); await sleep(300);
+  s21.reset = { picks: await picks(F), on: await onNow(), off: await resetOff() };
+  await undoAway(); await p.evaluate(() => closeAllDialogs()); await sleep(250);
+  check(!!s21.declared && s21.none === true && s21.equal === true && s21.picked === false && s21.reset.picks.ic === null && s21.reset.on.ic === "" && s21.reset.off === true,
+    "ec21 Reset is off with no pick and with the catalog's own pick, on after another pick, and hands the category back to Automatic", { s21, other });
+
   /* ---- The reply editor (item 19), in English and in Polish. */
   const foldName = pg => pg.evaluate(() => { openCardEditor(cards[0].id); return new Promise(r => setTimeout(() => {
     const d = document.querySelector('#modalCard details[data-fold="cat"] .mf-lab'); r(d ? d.textContent.trim() : null); }, 250)); });
@@ -297,6 +435,9 @@ try {
     await sleep(400);
     await p.click("#edFab"); await sleep(400);
   };
+  /* The control: in hand, with no showcase, the head's X and minimise stand visible. */
+  const small6 = await p.evaluate(() => ["#modalX", "#modalMin"].map(s => { const b = document.querySelector("#modalCard " + s);
+    return b && b.getClientRects().length && getComputedStyle(b).visibility === "visible" ? 1 : 0; }).join(""));
   await showcase();
   const xs = () => p.evaluate(() => {
     const m = document.getElementById("modal");
@@ -312,7 +453,8 @@ try {
           hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x || x.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } : null; }) };
   });
   const s6 = await xs();
-  check(s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 40) <= 1 && Math.abs(x.h - 40) <= 1 && x.off !== null && x.off <= 1
+  s6.small6 = small6;
+  check(small6 === "11" && s6.show && s6.n === 3 && s6.xs.every(x => x && Math.abs(x.w - 40) <= 1 && Math.abs(x.h - 40) <= 1 && x.off !== null && x.off <= 1
     && x.out > 0 && x.out <= 20 && x.hit && x.label === "Close this editor" && x.own === "Close this editor" && x.small === 0),
     "ec6 in the showcase each minimised editor carries a 40 px disc centred on its own X, a little outside the corner, under the pointer and named Close this editor as its own X is; the head's small controls are hidden", s6);
 
@@ -365,7 +507,13 @@ try {
   await ppl.evaluate(() => openCategoryEditor(catOrder.filter(k => CATS[k])[0], true)); await sleep(250);
   const pl11 = await iconNames(ppl);
   const pl12 = await hueNames(ppl);
+  const plWords = await ppl.evaluate(() => { const l = document.querySelector("#modalCard #ceAlways").closest("label");
+    return { auto: document.querySelector("#modalCard .ic-auto").textContent.trim() + " / " + document.querySelector("#modalCard .col-auto").textContent.trim(),
+      tick: l.textContent.trim(), tip: l.title }; });
   await ppl.close();
+  check(plWords.auto === "Automatycznie / Automatycznie" && plWords.tick === "Kategoria wspierająca"
+    && plWords.tip === "Ustaw jako kategorię wspierającą, przydatną niezależnie od wybranej sytuacji",
+    "ec5b in Polish Automatic reads Automatycznie in both grids, and the tick box carries its Polish words and tooltip", plWords);
   check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
     "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
   const both = o => Object.values(o).map(v => (v || "").split(" / ")[0]).join(",") + (Object.values(o).every(v => v && v.split(" / ")[0] === v.split(" / ")[1]) ? "" : " (label differs)");
@@ -374,6 +522,31 @@ try {
   /* By slot, as the swatches are numbered (icons.js E_HUE_NAMES); pink is named but no longer offered. */
   check(en12 === "Blue,Orange,Green,Red,Violet,Magenta,Cyan" && pl12 === "Niebieski,Pomarańczowy,Zielony,Czerwony,Fioletowy,Magenta,Cyjan",
     "ec12 the colour swatches' tooltips are the designer's colour names, in English and in Polish", { en12, pl12 });
+
+  /* ---- The colours' marks in the dark. */
+  const dk = await boot({ width: 1280, height: 900 }, [["eTheme", "dark"]]);
+  await dk.evaluate(() => openCategoryEditor(catOrder.filter(k => CATS[k])[1], true)); await sleep(250);
+  const ringRead = () => dk.evaluate(() => {
+    const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.getElementById("modalCard").appendChild(probe);
+    const accent = getComputedStyle(probe).color; probe.remove();
+    const st = s => getComputedStyle(document.querySelector("#modalCard " + s));
+    return { dark: document.documentElement.getAttribute("data-theme") || document.body.className, accent,
+      chosen: st(".col-opt.on:not(.col-auto)") ? st(".col-opt.on:not(.col-auto)").borderTopColor : null,
+      unchosen: st('.col-opt:not(.on):not(.col-auto)').borderTopColor,
+      auto: { ground: st(".col-auto").backgroundColor, ring: st(".col-auto").boxShadow, on: document.querySelector("#modalCard .col-auto").classList.contains("on") } };
+  });
+  await dk.evaluate(() => document.querySelector('#modalCard #ceCols .col-opt[data-col="2"]').click());
+  await dk.mouse.move(5, 5); await sleep(100);
+  const r22 = { picked: await ringRead() };
+  await dk.evaluate(() => document.querySelector("#modalCard .col-auto").click()); await dk.mouse.move(5, 5); await sleep(100);
+  r22.auto = await dk.evaluate(() => { const a = getComputedStyle(document.querySelector("#modalCard .col-auto"));
+    return { ground: a.backgroundColor, ring: a.boxShadow, swatchOn: !!document.querySelector("#modalCard .col-opt.on:not(.col-auto)") }; });
+  await dk.close();
+  const clear = c => /rgba\(0, 0, 0, 0\)|transparent/.test(c);
+  check(r22.picked.chosen === r22.picked.accent && r22.picked.unchosen !== r22.picked.accent && clear(r22.picked.unchosen)
+    && !r22.picked.auto.on && clear(r22.picked.auto.ground) && r22.picked.auto.ring === "none"
+    && !clear(r22.auto.ground) && r22.auto.ring === "none" && !r22.auto.swatchOn,
+    "ec22 in the dark the chosen colour is ringed in the accent, an unchosen one is not, and Automatic chosen wears the fill with no ring", r22);
 
   /* ---- The screens' headings (item 25). */
   const q = await boot({ width: 1500, height: 950 });
@@ -405,23 +578,29 @@ try {
     "ec9 no crumb above the title in Settings, the Library and Maintenance, on a page and on a search: the title is the first line", seen);
   await q.close();
 
-  const n = await boot({ width: 546, height: 800 });
-  const sides = {};
-  const side = (sel) => n.evaluate(sel => { const nav = document.querySelector(sel), r = nav && nav.getBoundingClientRect();
-    return r ? { w: Math.round(r.width), left: Math.round(r.left), rows: [...nav.querySelectorAll(".sx-sec")].filter(b => b.getClientRects().length).length } : null; }, sel);
-  await n.evaluate(() => openSettings("appearance")); await sleep(300);
-  sides.settings = await side('#screenHost nav[aria-label="Settings"]');
-  await n.click('#sxSecs [data-sx="all"]'); await sleep(300);
-  sides.back = await n.evaluate(() => ({ onePage: !!document.querySelector("#setBody .sx-all") || document.querySelectorAll("#setBody [data-open]").length > 3,
-    chosen: (document.querySelector('#sxSecs [aria-current="page"]') || {}).textContent }));
-  await n.evaluate(() => openManage()); await sleep(400);
-  sides.library = await side("#screenHost .lib-list .sx-nav");
-  await n.evaluate(() => openMaintenance()); await sleep(400);
-  sides.maintenance = await side("#screenHost .mt-screen .sx-nav");
-  await n.close();
-  check(["settings", "library", "maintenance"].every(k => sides[k] && sides[k].w >= 150 && sides[k].left >= 0 && sides[k].rows >= 3)
-    && sides.back.onePage && /All settings/.test(sides.back.chosen || ""),
-    "ec10 at 546 px the side lists of Settings, the Library and Maintenance stay, and All settings takes a section back to the one page", sides);
+  const sidesAt = async width => {
+    const n = await boot({ width, height: 800 });
+    const sides = {};
+    const side = (sel) => n.evaluate(sel => { const nav = document.querySelector(sel), r = nav && nav.getBoundingClientRect();
+      return r ? { w: Math.round(r.width), left: Math.round(r.left), rows: [...nav.querySelectorAll(".sx-sec")].filter(b => b.getClientRects().length).length } : null; }, sel);
+    await n.evaluate(() => openSettings("appearance")); await sleep(300);
+    sides.settings = await side('#screenHost nav[aria-label="Settings"]');
+    await n.click('#sxSecs [data-sx="all"]'); await sleep(300);
+    sides.back = await n.evaluate(() => ({ onePage: !!document.querySelector("#setBody .sx-all") || document.querySelectorAll("#setBody [data-open]").length > 3,
+      chosen: (document.querySelector('#sxSecs [aria-current="page"]') || {}).textContent }));
+    await n.evaluate(() => openManage()); await sleep(400);
+    sides.library = await side("#screenHost .lib-list .sx-nav");
+    await n.evaluate(() => openMaintenance()); await sleep(400);
+    sides.maintenance = await side("#screenHost .mt-screen .sx-nav");
+    await n.close();
+    return sides;
+  };
+  const sidesOk = sides => ["settings", "library", "maintenance"].every(k => sides[k] && sides[k].w >= 150 && sides[k].left >= 0 && sides[k].rows >= 3)
+    && sides.back.onePage && /All settings/.test(sides.back.chosen || "");
+  const at546 = await sidesAt(546), at1280 = await sidesAt(1280);
+  check(sidesOk(at546) && sidesOk(at1280),
+    "ec10 at 546 px and at 1280 px the side lists of Settings, the Library and Maintenance stay, and All settings takes a section back to the one page",
+    { at546, at1280 });
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack : e));
 } finally {
