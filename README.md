@@ -84,8 +84,8 @@ written out in full for a tool that does not expand variables. The exit code say
 | 25 | A file the package lists was written at another size than the list gives | Look at that machine |
 | 26 | The old version could not be moved back after a failed swap | Look at that machine |
 | 27 | An all-users install named a folder that accounts other than administrators can change, or whose parent they can, or whose permissions could not be read | Install into Program Files, or a folder only administrators can change |
-| 28 | A step of the install failed in a way no other code names, such as a file that could not be written | Look at that machine |
-| 29 | The install was cancelled | Run it again |
+| 28 | A step of the install failed for a reason no other code covers, such as a file that could not be written | Look at that machine |
+| 29 | The install was cancelled before it finished | Run it again |
 
 An upgrade writes the new version into a folder beside the installed one, `<folder>.setup-staging`, while the old
 version stays installed, registered and startable. Only once every file the package lists is there, at its size, does it
