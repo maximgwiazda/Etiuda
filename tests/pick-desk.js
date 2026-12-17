@@ -268,22 +268,25 @@ function installedDesks() {
   await ask("pkeys ctrl+shift+space");
   check(await until(async () => (await ask("fg")) === "True"), "i a second press closes it the same way");
 
-  /* The clipboard still holds clip1 from e, so "Enter copies it again" would pass on an Enter that
-     copied nothing. A sentinel goes on first, written by the chat's own program, and is read back. */
+  /* j: AT REST THE REPLY COPIED LAST LEADS, AND THE ROW AFTER IT IS MARKED (shell/picker-host.cjs), so open-then-Enter never
+     pastes the same reply twice; Ctrl+0 is the one press that copies the reply copied last. The clipboard still holds clip1 from
+     e, so a Ctrl+0 that copied nothing would pass: a sentinel goes on first, written by the chat's own program, and is read back. */
   const SENTINEL = "pick-desk sentinel " + process.pid;
   await ask("setclip " + Buffer.from(SENTINEL, "utf8").toString("base64"));
   const armed = b64(await ask("clip")) === SENTINEL;
   await ask("keys ctrl+shift+space");
   const jUp = await until(async () => { pp = await pickerPage(); return !!pp && await pp.evaluate(() => document.hasFocus()); });
   const jSaw = await pp.evaluate(() => ({ box: (document.getElementById("q") || {}).value || "",
-    rows: Array.from(document.querySelectorAll("#rows li")).map(li => (li.classList.contains("on") ? "*" : "") + ((li.querySelector(".t") || {}).textContent || "")) }));
-  const marked = await pp.evaluate(() => { const on = document.querySelector("#rows li.on"); return on ? on.querySelector(".t").textContent : ""; });
-  await ask("pkeys enter");
+    rows: Array.from(document.querySelectorAll("#rows li")).map(li => ({ on: li.classList.contains("on"), t: (li.querySelector(".t") || {}).textContent || "" })) }));
+  const lead = jSaw.rows.length ? jSaw.rows[0].t : "", markedAt = jSaw.rows.findIndex(r => r.on);
+  await ask("pkeys ctrl+0");
   await until(async () => (await ask("fg")) === "True");
   const again = b64(await ask("clip"));
-  check(armed && marked === "Lamp delivery" && again === clip1, "j the reply copied last opens marked, and Enter copies it again over a sentinel ("
-    + (armed ? "sentinel read back" : "SENTINEL NOT PLACED") + ", " + (again === SENTINEL ? "the sentinel still there" : again.length + " characters after") + "; picker up " + jUp + ", marked " + JSON.stringify(marked) + ", rows "
-    + JSON.stringify(jSaw.rows) + ", box " + JSON.stringify(jSaw.box) + ", copied " + JSON.stringify(again.slice(0, 40)) + ")");
+  check(armed && jUp && lead === "Lamp delivery" && markedAt === 1 && again === clip1,
+    "j reopened, the reply copied last leads and the row after it is marked, and Ctrl+0 copies the reply copied last over a sentinel ("
+    + (armed ? "sentinel read back" : "SENTINEL NOT PLACED") + ", " + (again === SENTINEL ? "the sentinel still there" : again.length + " characters after")
+    + "; picker up " + jUp + ", rows " + JSON.stringify(jSaw.rows.map(r => (r.on ? "*" : "") + r.t)) + ", box " + JSON.stringify(jSaw.box)
+    + ", copied " + JSON.stringify(again.slice(0, 40)) + ")");
 
   const heldByForm = await ask("hold 3 6 120");
   const refused = await desk.evaluate(() => window.E_HOST.setHotkey("Control+Shift+F9"));
