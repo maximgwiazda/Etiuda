@@ -6,10 +6,11 @@
  * tests/test.js [2f/5] holds what electron-builder.js asks for, and cannot see the program: a
  * build that lost a fuse on the way to Etiuda Desk.exe stayed green there. Nothing here packages
  * anything. What each leg holds:
- *   1  the reader asks for the same seven fuses [2f/5] holds, and with plant:fuse-cookie lifted from a copy of
- *      electron-builder.js the cookie fuse goes unasked, so a program built without it passes
- *   2  CONTROL: the stock Electron binary, which ships five of them the other way, reads wrong on each of
- *      those and as asked on the two the config leaves to Electron's defaults
+ *   1  the reader asks for the same seven fuses [2f/5] holds, and with plant:fuse-cookie or
+ *      plant:fuse-integrity lifted from a copy of electron-builder.js that fuse goes unasked, so a
+ *      program built without it passes
+ *   2  CONTROL: the stock Electron binary, which ships six of them the other way, reads wrong on each of
+ *      those and as asked on the one the config leaves to Electron's defaults
  *   3  a wire lifted from that binary and flipped as electron-builder flips it reads as asked, and
  *      each fuse turned back alone is named, and only that one; a program holding a second wire is
  *      refused, whichever of the two is the wrong one
@@ -31,7 +32,7 @@ import { SIGNING_VARS } from '../tools/sellable.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 19;
+const EXPECTED = 20;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -43,11 +44,11 @@ function check(ok, line) {
 function skip(why, legs) { for (let i = 0; i < legs; i++) notRun.push(why); console.log('  NOT RUN ' + why); }
 
 const WANT = { runAsNode: false, enableCookieEncryption: true, enableNodeOptionsEnvironmentVariable: false,
-               enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: false,
+               enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: true,
                onlyLoadAppFromAsar: true, grantFileProtocolExtraPrivileges: true };
-/* The two the stock binary already carries as asked. */
-const KEPT = ['enableEmbeddedAsarIntegrityValidation', 'grantFileProtocolExtraPrivileges'];
-const FIVE = Object.keys(WANT).filter(k => !KEPT.includes(k));
+/* The one the stock binary already carries as asked. */
+const KEPT = ['grantFileProtocolExtraPrivileges'];
+const SIX = Object.keys(WANT).filter(k => !KEPT.includes(k));
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'etiuda-fuses-'));
 try {
   const want = wantedFuses();
@@ -58,8 +59,8 @@ try {
   const stock = require('electron');
   let onStock;
   try { onStock = await fuseProblems(stock, want); } catch (e) { onStock = [String(e && e.message)]; }
-  check(onStock.length === 5 && FIVE.every(k => onStock.some(l => l.indexOf(k + ' is ') === 0)),
-    '2a CONTROL: the stock Electron binary, which ships five the other way, reads wrong on each and as asked on the two kept: '
+  check(onStock.length === 6 && SIX.every(k => onStock.some(l => l.indexOf(k + ' is ') === 0)),
+    '2a CONTROL: the stock Electron binary, which ships six the other way, reads wrong on each and as asked on the one kept: '
     + JSON.stringify(onStock));
 
   /* A PROGRAM IN MINIATURE: the stock binary's wire behind a few bytes, which is all the reader and
@@ -81,26 +82,33 @@ try {
   check(at > 0 && wireLen >= 6 && onGood.length === 0,
     '3a the stock wire flipped as electron-builder flips it reads as asked: ' + JSON.stringify(onGood)
     + ', a wire of ' + wireLen);
-  if (process.env.ETIUDA_PLANTS === 'off') skip('1b, plant:fuse-cookie lifted (ETIUDA_PLANTS=off)', 1);
+  if (process.env.ETIUDA_PLANTS === 'off') skip('1b, 1c, plant:fuse-cookie and plant:fuse-integrity lifted (ETIUDA_PLANTS=off)', 2);
   else {
-    /* 1b, THE PLANT: electron-builder.js's text with plant:fuse-cookie's line put in another form, evaluated as the build
-       reads it, every signing variable cleared; its ask then lacks the cookie fuse, and a program flipped without it,
-       refused under the real ask, passes under the lifted one. */
+    // 1b (plant:fuse-cookie) and 1c (plant:fuse-integrity), THE PLANTS: electron-builder.js's text with plant:fuse-cookie
+    // ('    /* plant:fuse-cookie */') or plant:fuse-integrity ('    /* plant:fuse-integrity */') put in another form,
+    // evaluated as the build reads it, every signing variable cleared; its ask then lacks that fuse, and a program
+    // flipped without it, refused under the real ask, passes under the lifted one.
     const EBT = fs.readFileSync(path.join(ROOT, 'electron-builder.js'), 'utf8');
-    const EBL = EBT.split('\n').map(l => l.includes('plant:fuse-cookie') ? '    /* plant:fuse-cookie */' : l).join('\n');
-    const liftedAsk = (() => {
+    const liftAsk = tag => {
+      const EBL = EBT.split('\n').map(l => l.includes(tag) ? '    /* ' + tag + ' */' : l).join('\n');
       const quiet = SIGNING_VARS, was = {};
       for (const k of quiet) { was[k] = process.env[k]; delete process.env[k]; }
       try { const m = { exports: {} };
         new Function('require', '__dirname', 'module', 'exports', EBL)(createRequire(path.join(ROOT, 'electron-builder.js')), ROOT, m, m.exports);
-        return m.exports.electronFuses || {}; }
+        return { changed: EBL !== EBT, ask: m.exports.electronFuses || {} }; }
       finally { for (const k of quiet) if (was[k] != null) process.env[k] = was[k]; }
-    })();
-    const noCookie = await program('no-cookie.exe', [WANT, { enableCookieEncryption: false }]);
-    const realOn = await fuseProblems(noCookie, want), liftedOn = await fuseProblems(noCookie, liftedAsk);
-    check(EBL !== EBT && !('enableCookieEncryption' in liftedAsk) && liftedOn.length === 0
-      && realOn.length === 1 && /^enableCookieEncryption is off where electron-builder\.js asks for it on/.test(realOn[0]),
-      '1b with plant:fuse-cookie lifted the ask has no cookie fuse and a program without it passes, which the real ask refuses: ' + JSON.stringify(realOn));
+    };
+    for (const [id, tag, fuse, exeName] of [
+      ['1b', 'plant:fuse-cookie', 'enableCookieEncryption', 'no-cookie.exe'],
+      ['1c', 'plant:fuse-integrity', 'enableEmbeddedAsarIntegrityValidation', 'no-integrity.exe'],
+    ]) {
+      const { changed, ask: liftedAsk } = liftAsk(tag);
+      const without = await program(exeName, [WANT, { [fuse]: false }]);
+      const realOn = await fuseProblems(without, want), liftedOn = await fuseProblems(without, liftedAsk);
+      check(changed && !(fuse in liftedAsk) && liftedOn.length === 0
+        && realOn.length === 1 && realOn[0].indexOf(fuse + ' is off where electron-builder.js asks for it on') === 0,
+        id + ' with ' + tag + ' lifted the ask has no ' + fuse + ' and a program without it passes, which the real ask refuses: ' + JSON.stringify(realOn));
+    }
   }
   const oneEach = [];
   for (const k of Object.keys(WANT)) {

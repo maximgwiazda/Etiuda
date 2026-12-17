@@ -57,6 +57,7 @@
 "use strict";
 const puppeteer = require("puppeteer-core");
 const asar = require("@electron/asar");
+const { flipFuses, FuseVersion, FuseV1Options } = require("@electron/fuses");
 const { spawn, execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -241,11 +242,14 @@ const phase = what => {
 
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-shell-"));
 const PRISTINE = path.join(LAB, "app.pristine.asar");
+const EXE_PRISTINE = path.join(LAB, "Etiuda Desk.pristine.exe");
+const EXE_VARIANT = path.join(LAB, "Etiuda Desk.variant.exe");
 const WORK = path.join(LAB, "asar-work");
 const PROC_PS1 = path.join(LAB, "lab-processes.ps1");
 const PIXELS_PS1 = path.join(LAB, "lab-pixels.ps1");
 let APPDIR = "";                              // win-unpacked
 let ASAR = "";
+let EXE = "";
 
 /* Win32, because "is this window frameless" is not a question the page can answer: the style
    bits say WS_CAPTION either way (Electron removes the non-client RENDERING, not the style) and
@@ -318,7 +322,7 @@ function killPid(pid) {
 
 /* ---- building the app once ---------------------------------------------------------------- */
 
-function buildApp() {
+async function buildApp() {
   const given = process.env.ETIUDA_SHELL_APP;
   if (given) {
     if (!fs.existsSync(path.join(given, "resources", "app.asar")))
@@ -336,8 +340,18 @@ function buildApp() {
     { cwd: E.ROOT, env: E.unsignedEnv({ ETIUDA_DIST: out }), stdio: "ignore" });
   APPDIR = path.join(out, "win-unpacked");
   ASAR = path.join(APPDIR, "resources", "app.asar");
+  EXE = path.join(APPDIR, "Etiuda Desk.exe");
   if (!fs.existsSync(ASAR)) E.refuse("electron-builder wrote no asar into " + out);
+  if (!fs.existsSync(EXE)) E.refuse("electron-builder wrote no executable into " + out);
   fs.copyFileSync(ASAR, PRISTINE);
+  /* The integrity fuse is turned off on the lab's variant copy alone: the original exe holds
+     app.asar to its hash and still runs for every pristine launch. */
+  fs.copyFileSync(EXE, EXE_PRISTINE);
+  fs.copyFileSync(EXE, EXE_VARIANT);
+  await flipFuses(EXE_VARIANT, {
+    version: FuseVersion.V1,
+    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
+  });
   return Math.round((Date.now() - t) / 100) / 10;
 }
 
@@ -347,13 +361,14 @@ async function variant(mutate) {
   asar.extractAll(PRISTINE, WORK);
   if (mutate) mutate(WORK);
   await asar.createPackageWithOptions(WORK, ASAR, {});
+  fs.copyFileSync(EXE_VARIANT, EXE);
   /* @electron/asar caches an archive's header by PATH, and every variant is written to the same
      path, so without this a read-back after a repack answers with the PREVIOUS archive's offsets
      and hands you the file you thought you had just replaced. Measured 2026-09-14: check 6a read
      the pristine engine out of an asar holding the planted one. */
   asar.uncacheAll();
 }
-function pristine() { fs.copyFileSync(PRISTINE, ASAR); asar.uncacheAll(); }
+function pristine() { fs.copyFileSync(PRISTINE, ASAR); fs.copyFileSync(EXE_PRISTINE, EXE); asar.uncacheAll(); }
 
 /* Directories come back in the listing too, and on Windows with backslashes; the allowlist is
    about FILES, so only entries carrying a dot are counted, in one place rather than at each site. */
@@ -689,7 +704,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + (process.env.ETIUDA_PORT_SHIFT ? " (ETIUDA_PORT_SHIFT " + process.env.ETIUDA_PORT_SHIFT + ")"
                                      : " (the port table's own number)")
     + "; leases: " + LEASED.said);
-  built = buildApp();
+  built = await buildApp();
   names = asarNames();
   const inAsar = crypto.createHash("sha256").update(asar.extractFile(ASAR, "engine/etiuda.html")).digest("hex");
   const inTree = E.sha256(E.ENGINE_PATH);
@@ -3308,6 +3323,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + ", refusal on screen " + (wrongpin.refusal.en && wrongpin.refusal.pl)
     + ", and the reason on the shell's own output names the shape it wanted");
   await s.stop();
+  pristine();
 
   /* ---- 6: a plant into the served copy ----------------------------------------------------- */
 

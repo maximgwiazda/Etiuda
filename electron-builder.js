@@ -135,17 +135,15 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
           // (`icon:` below) is a build input and never reaches the asar by itself.
           "shell/etiuda.ico"],
   asar: true,
-  // THE FUSES, flipped in the binary before signing. Off: running the executable as plain Node, NODE_OPTIONS, and --inspect,
-  // none of which the shell or the harness uses. On: the app is read from app.asar alone, and cookies on disk are encrypted
-  // under Local State's key (DPAPI on Windows), so a cookie store dies with Local State, and with the fuse turned off.
-  // Asar integrity stays off while tests/shell-smoke.js rewrites the asar in place for its variants; the file protocol
-  // keeps its extra privileges, since the engine is served from file:// and nothing has been measured without them.
+  // THE FUSES, flipped in the binary before signing. Off: running the executable as plain Node, NODE_OPTIONS, and --inspect.
+  // On: app.asar is held to the hash electron-builder embeds in the exe, nothing but that asar is loaded, and cookies are
+  // encrypted under Local State's key (DPAPI on Windows); the file protocol keeps its extra privileges for file://.
   electronFuses: {
     runAsNode: false,
     enableCookieEncryption: true, /* plant:fuse-cookie */
     enableNodeOptionsEnvironmentVariable: false,
     enableNodeCliInspectArguments: false,
-    enableEmbeddedAsarIntegrityValidation: false,
+    enableEmbeddedAsarIntegrityValidation: true, /* plant:fuse-integrity */
     onlyLoadAppFromAsar: true,
     grantFileProtocolExtraPrivileges: true,
   },
