@@ -2653,7 +2653,6 @@ Var RemoveDataBox
     IntCmp $R1 -1 unDocsLast
     IntOp $R1 $R1 & 0x410
     IntCmp $R1 0x10 0 unDocsDone unDocsDone
-    unDocsAsk:
     Call un.DeskFolderChosen
     Pop $R2
     StrCmp $R2 "0" 0 unDocsDone
