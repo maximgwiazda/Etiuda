@@ -799,6 +799,12 @@ function pickPage() {
     keys.innerHTML = [["Enter", words.keyCopy], ["Shift+Enter", words.keyOther], ["Ctrl", words.keyNumbers]] /* plant:pick-keys-ctrl */
       .filter(k => k[1]).map(k => '<span>' + esc(k[1]).split("{KEY}:").join('<kbd class="c">' + k[0] + '</kbd>:').split("{KEY}").join('<kbd>' + k[0] + '</kbd>') + '</span>').join(""); /* plant:pick-foot-colon */
   };
+  /* The digit a press names, by its code; by its key only where the code is empty, as for a key sent with no scan code. */
+  const digitOf = e => {
+    const m = /^(Digit|Numpad)([0-9])$/.exec(e.code || "");
+    if (m) return m[2];
+    return !e.code && /^[0-9]$/.test(e.key || "") ? e.key : "";
+  };
   const matchChord = (e, c) => {
     if (!c || (!c.code && !c.key)) return false;
     if (!!e.ctrlKey !== !!c.ctrl) return false;
@@ -958,7 +964,7 @@ function pickPage() {
     if (rwMode === "foot" && rwShowing()) {
       if (e.key === "Escape") { e.preventDefault(); rwBack(); return; }
       if (e.key === "Enter") { e.preventDefault(); rwPut(); return; }
-      if (e.ctrlKey && /^(Digit|Numpad)[0-9]$/.test(e.code || "")) { e.preventDefault(); return; }
+      if (e.ctrlKey && digitOf(e)) { e.preventDefault(); return; }
     }
     if (e.key === "Escape") { e.preventDefault(); P.close(); return; }
     if (e.key === "Tab") {
@@ -1008,17 +1014,17 @@ function pickPage() {
       take(all[at], e.shiftKey);
       return;
     }
-    const chip = /^(Digit|Numpad)([1-5])$/.exec(e.code || "");
+    const chip = /^[1-5]$/.test(digitOf(e)) ? +digitOf(e) : 0;
     if (chip && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && suggest.length > 0 && blank()) { /* plant:pick-chip-alt */
       e.preventDefault();
-      if (suggest[+chip[2] - 1]) takeSuggest(suggest[+chip[2] - 1].id, false);
+      if (suggest[chip - 1]) takeSuggest(suggest[chip - 1].id, false);
       return;
     }
-    const d = /^(Digit|Numpad)([0-9])$/.exec(e.code || "");
+    const d = digitOf(e);
     if (d && e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
-      if (d[2] === "0") { take({ again: true }, e.shiftKey); return; }
-      take(all.filter(r => !r.again)[+d[2] - 1], e.shiftKey);
+      if (d === "0") { take({ again: true }, e.shiftKey); return; }
+      take(all.filter(r => !r.again)[+d - 1], e.shiftKey);
     }
   });
   if (who) {
@@ -1112,8 +1118,8 @@ function pickPage() {
       if (rwOut && acts[rwAt] && rwGroupOf(rwOn) === acts[rwAt][0]) rwPut(); else rwPress(rwAt);
       return;
     }
-    const d = /^(Digit|Numpad)([1-9])$/.exec(e.code || "");
-    if (d && e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (+d[2] <= acts.length) rwPress(+d[2] - 1); }
+    const d = digitOf(e);
+    if (d && d !== "0" && e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (+d <= acts.length) rwPress(+d - 1); }
   });
   /* The bubbles: a press of a choice is the one thing that sends; the arrows move between the choices by where they stand. */
   [rwBubP, rwBubL].forEach(el => {
