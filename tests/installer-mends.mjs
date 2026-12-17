@@ -55,6 +55,8 @@
  *       everything gone, the relay mirror and catalog-history with it, then the folder; a survivor named in the failure log, once
  *       b  where the clearing runs: the person's own instance where another account's administrator elevated it, in place otherwise
  *       c  un.etiudaLeftLog run: one appended block an entry in the failure log, under its own head
+ *       d  the default catalog folder, Documents\Etiuda's catalogs and desks, by Reset's rule (planReset), never through a link
+ *       e  --delete-app-data clears as the ticked box does
  *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
  *       the program's files gone, a person's kept, before the folder's own removal
  *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
@@ -1757,6 +1759,87 @@ check(!leftLogHolds(NSH.replace("    FileOpen $R7 \"$TEMP\\${ETIUDA_FAIL_LOG}\" 
   "im15c control: the log opened for writing over, losing an earlier block, reads red");
 check(!leftLogHolds(NSH.replace("      FileWrite $R7 \"step: $R0 could not be removed$\\r$\\n\"\n", "")).ok,
   "im15c control: the block without the entry's path reads red");
+
+/* im15d: the default catalog folder, un.ClearDeskDocs replayed: Documents\Etiuda's catalogs and desks go where no desk file names a
+   folder (un.DeskFolderChosen's stand-in answers), never through a link, Etiuda once empty; a survivor named. Held beside planReset,
+   the desk's own Reset, on real folders: the uninstaller never takes a default Reset would not. */
+const DOCS = "$DOCUMENTS\\Etiuda";
+const docsTree = () => ({
+  dirs: new Set([DOCS, DOCS + "\\catalogs", DOCS + "\\desks", DOCS + "\\desks\\k-1", "Y"]),
+  files: new Map([[DOCS + "\\catalogs\\Team.ec", F(1)], [DOCS + "\\desks\\k-1\\Own.ec", F(1)], ["Y\\Chosen.ec", F(1)]]), links: new Map() });
+const docsRun = (nsh, fsys, chosen) => tryOr(() => replay(nsh, "un.ClearDeskDocs", fsys, {}, [], { fns: ["un.ClearDeskDocs"],
+  stubs: { "un.etiudaRemoveTree": removeTreeStub, "un.etiudaLeftLog": leftStub, "un.DeskFolderChosen": st => st.push(chosen ? "1" : "0") } }), null);
+const docsHold = nsh => {
+  const r1 = docsRun(nsh, docsTree(), false);
+  const takes = !!r1 && !has(r1, DOCS) && has(r1, "Y\\Chosen.ec") && r1.stack.length === 0 && !(r1.fsys.left || []).length;
+  const own = docsTree(); own.files.set(DOCS + "\\notes.txt", F(1));
+  const r2 = docsRun(nsh, own, false);
+  const leavesOwn = !!r2 && has(r2, DOCS + "\\notes.txt") && !has(r2, DOCS + "\\catalogs") && !has(r2, DOCS + "\\desks");
+  const r3 = docsRun(nsh, docsTree(), true);
+  const chosenKept = !!r3 && has(r3, DOCS + "\\catalogs\\Team.ec") && has(r3, DOCS + "\\desks\\k-1\\Own.ec");
+  const linkedTop = { dirs: new Set(["Z", "Z\\catalogs"]), files: new Map([["Z\\catalogs\\Team.ec", F(1)]]), links: new Map([[DOCS, "Z"]]) };
+  const r4 = docsRun(nsh, linkedTop, false);
+  const topLink = !!r4 && r4.fsys.links.has(DOCS) && has(r4, "Z\\catalogs\\Team.ec");
+  const linkedCat = docsTree(); linkedCat.links.set(DOCS + "\\catalogs", "Y");
+  for (const p of [...linkedCat.dirs]) if (p.startsWith(DOCS + "\\catalogs")) linkedCat.dirs.delete(p);
+  linkedCat.files.delete(DOCS + "\\catalogs\\Team.ec");
+  const r5 = docsRun(nsh, linkedCat, false);
+  const catLink = !!r5 && r5.fsys.links.has(DOCS + "\\catalogs") && has(r5, "Y\\Chosen.ec") && has(r5, DOCS + "\\desks\\k-1\\Own.ec");
+  const held = docsTree(); held.stuck = new Set([DOCS + "\\desks"]);
+  const r6 = docsRun(nsh, held, false);
+  const named = !!r6 && JSON.stringify(r6.fsys.left || []) === JSON.stringify([DOCS + "\\desks"]) && !has(r6, DOCS + "\\catalogs");
+  const clear = code(macro(nsh, "etiudaDeskDataClear"));
+  const first = clear[0] === "!if \"${APP_ID}\" == \"app.etiuda.desktop\"" && clear[1] === "Call un.ClearDeskDocs";
+  const guarded = /\n[ \t]*!if "\$\{APP_ID\}" == "app\.etiuda\.desktop"\n[ \t]*Function un\.ClearDeskDocs\n/.test("\n" + nsh);
+  const chooser = code(fnIn(nsh, "un.DeskFolderChosen"));
+  const asks = chooser[1] === "nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:eCatalogFolder ${ETIUDA_DESK_FILES}`"
+    && chooser.join("\n").includes("StrCmp $R0 \"1\" 0 unChosenYes\nStrCpy $R0 \"0\"");
+  const ok = takes && leavesOwn && chosenKept && topLink && catLink && named && first && guarded && asks;
+  return { ok, why: JSON.stringify({ takes, leavesOwn, chosenKept, topLink, catLink, named, first, guarded, asks }) };
+};
+const dh = docsHold(NSH);
+check(dh.ok, "im15d Remove my data takes the desk's default catalog folder, Documents\\Etiuda's catalogs and desks, then Etiuda once empty,"
+  + " read in the same profile as the data folder and before it; never where a desk file names a catalog folder, never through a link"
+  + " (Etiuda or catalogs), a person's own file there kept; a survivor named; only in the shipped desk's uninstaller", dh.why);
+check(!docsHold(NSH.replace("    StrCmp $R2 \"0\" 0 unDocsDone\n", "")).ok, "im15d control: the default taken though a desk file names a folder reads red");
+check(!docsHold(NSH.replace("    IntCmp $R1 0 0 unDocsDone unDocsDone\n    unDocsAsk:\n", "    unDocsAsk:\n")).ok, "im15d control: a linked catalogs folder not skipped reads red");
+{
+  /* planReset on real folders: the default is a root with no setting, not with another folder set, not where catalogs is a link. */
+  const DR = require(path.join(ROOT, "shell", "desk-reset.cjs"));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "im15d-"));
+  const mk = p => { fs.mkdirSync(p, { recursive: true }); return p; };
+  const user = mk(path.join(base, "user")), top = mk(path.join(base, "Docs", "Etiuda")), def = mk(path.join(top, "catalogs")), other = mk(path.join(base, "Other"));
+  const isRoot = (setting) => { const p = DR.planReset({ userData: user, catalogSetting: setting, defaultCatalog: def, defaultDeskRoot: top });
+    return !!p.ok && p.roots.some(r => path.resolve(r) === path.resolve(def)); };
+  const unset = isRoot(""), otherSet = isRoot(other);
+  let linkCase = null;
+  try { fs.rmdirSync(def); fs.symlinkSync(other, def, "junction"); linkCase = isRoot(""); } catch (e) { linkCase = null; }
+  try { fs.unlinkSync(def); } catch (e) { /* not made */ }
+  fs.rmSync(base, { recursive: true, force: true });
+  const r1 = docsRun(NSH, docsTree(), false), r3 = docsRun(NSH, docsTree(), true);
+  const lc = docsTree(); lc.links.set(DOCS + "\\catalogs", "Y"); for (const p of [...lc.dirs]) if (p.startsWith(DOCS + "\\catalogs")) lc.dirs.delete(p); lc.files.delete(DOCS + "\\catalogs\\Team.ec");
+  const r5 = docsRun(NSH, lc, false);
+  const nsisTakes = { unset: !!r1 && !has(r1, DOCS + "\\catalogs"), otherSet: !!r3 && !has(r3, DOCS + "\\catalogs"), linkCase: !!r5 && !r5.fsys.links.has(DOCS + "\\catalogs") };
+  const same = unset === true && otherSet === false && linkCase === false
+    && nsisTakes.unset === unset && nsisTakes.otherSet === otherSet && nsisTakes.linkCase === linkCase;
+  check(same, "im15d the uninstaller's line is Reset's (shell/desk-reset.cjs planReset): with no catalog folder set the default is taken by"
+    + " both, with another folder set by neither, with catalogs a link by neither; a setting naming the default itself is kept by the"
+    + " uninstaller, which reads no path", JSON.stringify({ planReset: { unset, otherSet, linkCase }, nsisTakes }));
+}
+
+/* im15e: --delete-app-data asks for what the box asks: customUnInit sets the data step on it, and the page then is not shown. */
+const flagHolds = nsh => {
+  const init = code(macro(nsh, "customUnInit")).join("\n");
+  const sets = init.includes("${GetParameters} $R0\nClearErrors\n${GetOptions} $R0 \"--delete-app-data\" $R1\n${IfNot} ${Errors}\nStrCpy $RemoveMyData \"1\"\n${EndIf}")
+    && init.indexOf("StrCpy $RemoveMyData \"0\"") > -1 && init.indexOf("StrCpy $RemoveMyData \"0\"") < init.indexOf("${GetOptions}");
+  const create = code(fnIn(nsh, "un.RemoveDataCreate")).join("\n");
+  const skips = create.includes("${If} $RemoveMyData == \"1\"\nAbort\n${EndIf}");
+  return { ok: sets && skips, sets, skips };
+};
+check(flagHolds(NSH).ok, "im15e an uninstall given --delete-app-data clears as a ticked Remove my data does (the same step, its profile and its default"
+  + " folder), and does not ask; the stock --delete-app-data section still runs after it", JSON.stringify(flagHolds(NSH)));
+check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n  ${EndIf}\n  ClearErrors\n", "  ${EndIf}\n  ClearErrors\n")).ok,
+  "im15e control: the flag read and not acted on reads red");
 
 /* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
 const besideTree = () => {
