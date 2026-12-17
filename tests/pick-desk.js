@@ -149,7 +149,11 @@ function installedDesks() {
   if (!installed.asked) E.refuse("tests/pick-desk.js could not ask Windows whether an installed desk is running (" + installed.why + "), and one would hold Ctrl+Shift+Space");
   if (installed.desks.length) E.refuse("tests/pick-desk.js presses Ctrl+Shift+Space, which an installed desk holds while it runs: "
     + installed.desks.map(d => d.path + " (pid " + d.pid + ")").join(", "), "close the installed desk, then run the leg again");
-  const block = deskInput.idleBlock(await deskInput.readIdleMinutes());
+  /* A GITHUB-HOSTED RUNNER HAS NO PERSON AT IT: the idle wait guards someone's own desk, so it is held everywhere but on a
+     machine GitHub itself provides and discards (RUNNER_ENVIRONMENT "github-hosted"; a self-hosted runner keeps it). */
+  const hostedRunner = process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted";
+  if (hostedRunner) console.log("       a GitHub-hosted runner, with no person at it: the desk-idle wait is not held");
+  const block = hostedRunner ? null : deskInput.idleBlock(await deskInput.readIdleMinutes());
   if (block) { block.lines.forEach(l => console.log(l)); return; }
   const PORT = E.portBlock("pick-desk");
   const LEASED = E.takeLeases(["ports:" + PORT, "desk:foreground"], 10, "tests/pick-desk.js");
