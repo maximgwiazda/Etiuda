@@ -73,7 +73,7 @@ const ROWS = {
     terms: ["Do własnych spraw bezpłatnie; w pracy każda osoba ma własną subskrypcję.",
             "W pracy każda osoba ma własną subskrypcję."],
     licButton: "Przeczytaj umowę",
-    credit: "\u00a9 2026 Max Gwiazda. Etiuda jest znakiem towarowym Maxa Gwiazdy.",
+    credit: "\u00a9 2026 Max Gwiazda. Etiuda jest znakiem towarowym Maksa Gwiazdy.",
     licensor: "Licencjodawca: Stardust Maxim Gwiazda, NIP\u00a05242711262, Polska.",
     maker: "Etiuda. Tworzy ją Stardust.",
     earlier: "Poprzednie wersje Etiudy", close: "Zamknij",

@@ -164,6 +164,8 @@ const step = async (label, body, opts) => {
  *     The same anchored grep returns 132 here.
  *   - 128 SINCE THE 1.x KEY CARRY WENT: phase 4's four sites (4a, 4b, 4c, 4C) are retired with
  *     eCarryOldKeys(), and the same anchored grep returns 128 here.
+ *   - 128: 1y and 1y2 are the two sites retired with the desk's footer, whose credit now shows in the status text's place at opening.
+ *     The same anchored grep returns 128 here.
  *   - 130: 1a0 and 5f0 are the two sites added, the shell's own line naming the event that showed the window, on an
  *     ordinary launch and on the refused pin's. The same anchored grep returns 130 here.
  *
@@ -184,7 +186,7 @@ const step = async (label, body, opts) => {
  * it is what the count now sees: a mismatch is NO VERDICT, exit 78, not a tally.
  */
 const PHASE_MAJORS = ["0", "1", "2", "3", "5", "6", "7"];
-const EXPECTED = KEEP ? null : 130;
+const EXPECTED = KEEP ? null : 128;
 /* 1g3 may record NOT RUN instead of calling its check (board 655). NOT RUN only when an early
    sample, taken straight after connect, was on a display and not iconic, and the late sample
    is iconic. iconic is the window pickWindow chose. Already iconic at the early sample is a
@@ -945,123 +947,6 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(resizedW != null && resizedW >= 546,
     "1x asking the window to 300 by its height leaves it at least 546 wide: "
     + JSON.stringify(resizedHit ? resizedHit[0] : s.said.slice(0, 6)));
-  await s.stop();
-  pristine();
-  /* A launch of its own, seated: a packaged desk with no sign-in hides the footer behind its door. */
-  s = await seatedLaunch(newUserData("footer"));
-  /* 1y AND 1y2: HOW THE LICENCE NAME ENDS, AND WHERE ITS INK SITS.
-     Nothing in Etiuda ends in an ellipsis now: a cut line fades.
-     This leg asserted the ellipsis, which was the truth before and the opposite of the
-     rule now, so it is re-aimed rather than deleted - what it guarded is the END OF A CUT
-     LINE, and that still wants guarding. 8cd7684 took text-overflow off footer .nw and put the
-     name into the cut pass's own list instead.
-     WHAT IS MEASURED HERE, AND WHAT IS NOT. A mask is not a substring, and neither is a class:
-     "it fades" is a fact about paint, and the only honest reading of paint is ink on a shot. What
-     this launch can hold is the three facts under the fade, each of which a person would see go
-     wrong, and none of which is a rule read back at itself:
-       the line     nowrap and clipped, so the name never wraps and never widens the footer
-       the end      text-overflow is clip, and no ellipsis GLYPH is in the ink either - the second
-                    being the one a translator can put there by hand, which no stylesheet governs
-       the pass     the name is driven into overflow and the ENGINE'S OWN pass is asked what it
-                    makes of it: the cut classes arrive and cut-peek fills the title with the
-                    whole name, which is what a reader who cannot finish the line is left with.
-                    Take footer .nw back out of CUT_SEL and this clause is false, which is the
-                    regression the re-aiming exists to catch.
-     THE INK'S POSITION IS 1y2, AND IT IS THE FAULT MAXIM REPORTED: the name rode 4.75px above the
-     line it sits in, because an inline-block whose overflow is not visible takes its baseline
-     from its bottom margin edge. Nothing in this harness was watching, and the fix of 2026-09-22
-     (vertical-align:bottom) would be undone in silence by any rule that moved it. A Range gives
-     where the INK lands rather than where the box is, and the measure is that ink against the ink
-     of the footer text BESIDE it - which is what the eye compares it to, and the only comparison
-     available at this width, because below 620px the footer wraps and the name has that line to
-     itself (measured in Chrome at eight widths, 2026-09-22). Reproduced with
-     vertical-align:baseline put back: 4.75px against 0 as it now stands, at 12.5px type.
-     WHAT IS STILL NOT PROVED HERE: that the fade PAINTS. The mask is a rule until a shot is read;
-     tests/smoke.js holds the rule at eleven widths, nothing holds the paint, and what it would
-     take to hold it is open. */
-  const foot = await s.p.evaluate(() => {
-    const ELL = String.fromCharCode(0x2026);
-    const foo = document.querySelector("footer");
-    const bolds = Array.from(foo.querySelectorAll("b"));
-    const licence = bolds.filter(el => /Licence/.test(el.textContent))[0];
-    if (!licence) return { step: "no licence name" };
-    /* A Range over the CONTENTS, which works the same for the element and for a bare text node,
-       and gives where the ink lands rather than where a box is. */
-    const inkOf = node => {
-      const r = document.createRange();
-      r.selectNodeContents(node);
-      const b = r.getBoundingClientRect();
-      return { top: Math.round(b.top * 100) / 100, bottom: Math.round(b.bottom * 100) / 100,
-               rects: r.getClientRects().length };
-    };
-    const cs = getComputedStyle(licence);
-    const mine = inkOf(licence);
-    /* NEIGHBOURS ON THE SAME LINE ONLY, and "the same line" is a window far wider than the fault
-       being looked for (4.75px) and far narrower than a line of this footer (18.75px), so a
-       neighbour is never chosen for agreeing. One rect, because a run broken across two lines has
-       no single baseline to compare with. */
-    const SAME_LINE = 12;
-    const near = [];
-    const walk = n => {
-      for (const c of n.childNodes) {
-        if (c === licence) continue;
-        if (c.nodeType === 3 && c.textContent.trim()) {
-          const ink = inkOf(c);
-          if (ink.rects === 1 && Math.abs(ink.bottom - mine.bottom) < SAME_LINE)
-            near.push({ text: c.textContent.trim().slice(0, 16), ink });
-        } else if (c.nodeType === 1) walk(c);
-      }
-    };
-    walk(foo);
-    const off = near.map(o => Math.round(Math.abs(o.ink.bottom - mine.bottom) * 100) / 100);
-    return { step: "read", whiteSpace: cs.whiteSpace, overflow: cs.overflow,
-             textOverflow: cs.textOverflow, verticalAlign: cs.verticalAlign,
-             text: licence.textContent, glyph: licence.textContent.indexOf(ELL) > -1,
-             ink: mine, near, off, worst: off.length ? Math.max.apply(null, off) : -1 };
-  });
-  /* THE OVERFLOW IS MADE, NOT WAITED FOR: at the window's floor the name still fits (205px of ink
-     in the room it has), and a fade nothing can reach is a fade nothing can check. The room is
-     taken from the element rather than from the window, because that is the same geometry a
-     longer licence name or a larger type gives - and both have happened this month. Put back
-     afterwards, and the leg says what it found before, during and after. */
-  const cutPass = await s.p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    const el = document.querySelector("footer .nw");
-    if (!el) return { step: "no footer .nw" };
-    /* THE WHOLE PASS, NOT markCut(el). Handing the element to markCut() would prove only that the
-       engine can mark an element it is given, which it can for any element on the page;
-       markCutText() is the pass the product runs, it takes its subjects from CUT_SEL, and taking
-       footer .nw back out of that list is exactly the regression this clause is here to catch. */
-    if (typeof markCutText !== "function") return { step: "no markCutText on the page" };
-    const before = { cls: el.className, title: el.title };
-    el.style.maxWidth = "120px";
-    markCutText();
-    await wait(300);
-    const cs = getComputedStyle(el);
-    const after = { cls: el.className, title: el.title,
-                    mask: cs.maskImage === "none" ? cs.webkitMaskImage : cs.maskImage,
-                    over: Math.round((el.scrollWidth - el.clientWidth) * 100) / 100 };
-    el.style.maxWidth = "";
-    markCutText();
-    await wait(300);
-    return { step: "read", before, after, back: { cls: el.className, title: el.title } };
-  });
-  const cutNow = cutPass.step === "read"
-    && cutPass.before.cls.indexOf("is-cut") < 0 && cutPass.before.title === ""
-    && cutPass.after.cls.indexOf("is-cut") > -1 && cutPass.after.cls.indexOf("cut-r") > -1
-    && cutPass.after.title === (foot.text || "?").trim()
-    && cutPass.after.over > 0 && cutPass.after.mask.indexOf("linear-gradient") === 0
-    && cutPass.back.cls.indexOf("is-cut") < 0 && cutPass.back.title === "";
-  check(foot.step === "read" && foot.whiteSpace === "nowrap"
-    && foot.overflow === "hidden" && foot.textOverflow === "clip" && !foot.glyph && cutNow,
-    "1y the footer's licence name is one line, contained, and ends in NO ellipsis - the cut pass"
-    + " is what says where it stops, and taking its room away puts the fade on it and the whole"
-    + " name on its title: " + JSON.stringify(foot) + " " + JSON.stringify(cutPass));
-  check(foot.step === "read" && foot.off.length >= 1 && foot.worst >= 0 && foot.worst <= 1,
-    "1y2 and its ink sits on the line it is part of: the worst of " + foot.off.length
-    + " comparison(s) with the footer text beside it is " + foot.worst + "px, against 4.75px under"
-    + " the rule that lifted it (an inline-block takes its baseline from its bottom margin edge): "
-    + JSON.stringify(foot.ink) + " against " + JSON.stringify(foot.near));
   await s.stop();
   pristine();
 

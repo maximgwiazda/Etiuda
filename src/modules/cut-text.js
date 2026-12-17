@@ -12,7 +12,7 @@ import { cutInk, cutRange, $ } from "./dom.js";
    the rest are measured when the scroll brings them in. */
 const CUT_SEL=".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,"
   +"#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,"
-  +".mf input:not([type]),.mf input[type=text],.rail-t,footer .nw,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,"
+  +".mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,"
   +".lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,"
   +"#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
 // Boxes of more than one line, a whole number of lines high: one that runs out is cut at its foot.

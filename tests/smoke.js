@@ -86,7 +86,7 @@ const WHICH = (process.argv[2] || "chrome").toLowerCase();
    greens only that block's spine, a reply's title has the row while its controls wait, the
    scrollbar's thumb is opaque, every theme has one blue, an idle tab's dot is the band's ink, and
    Maintenance fits its window unscrolled; 278 was the tour's walk by its acts. */
-const EXPECTED = { chrome: 307 };
+const EXPECTED = { chrome: 304 };
 /* Hook coverage, board 341, opt-in and inert without the variable. The one-way valve's slots are
    CALLED and never imported, so no graph of import statements can say one was ever exercised.
    wireHooks freezes the object as its last act, so a driver that stands in front of
@@ -1306,7 +1306,7 @@ const t0 = Date.now();
   /* About names the person as he is known, Max Gwiazda, in the © line and the trademark sentence alike;
      the installer's licences keep the registered owner, and tests/test.js holds those. */
   const TM_EN = /^© 2026 Max Gwiazda\. Etiuda is a (registered )?trademark of Max Gwiazda\.$/,
-    TM_PL = /^© 2026 Max Gwiazda\. Etiuda jest (zarejestrowanym )?znakiem towarowym Maxa Gwiazdy\.$/;
+    TM_PL = /^© 2026 Max Gwiazda\. Etiuda jest (zarejestrowanym )?znakiem towarowym Maksa Gwiazdy\.$/;
   const hits = (s, w) => s.split(w).length - 1;
   check(TM_EN.test(tm.en.last) && hits(tm.en.all, "trademark") === 1 && TM_PL.test(tm.pl.last)
         && hits(tm.pl.all, "znakiem towarowym") === 1 && hits(tm.pl.all, "trademark") === 0
@@ -1342,43 +1342,6 @@ const t0 = Date.now();
     check(r.search >= r.pax, w + "px: the search box is never the narrowest field (pax " + r.pax + ", search " + r.search + ")");
     clean(e, w + "px");
   }
-
-  /* ---- THE FOOTER AND THE ADD BUTTON, board item 300 ---------------------------------------
-     The centred line has no gutter of its own, so at a narrow window it runs under #addCardFab.
-     The sheet keeps the clearance on the footer: the line's box, as the client rects of a Range
-     over it, must not meet the button. 1500px is the control, where they never met; 390px is
-     the narrowest this suite drives, below the shed floor. Polish is the longer line. */
-  e = since();
-  const footerGap = async (w, lang) => {
-    await p.setViewport({ width: w, height: 950 });
-    await p.evaluate(l => setUiLang(l), lang);
-    await settle(p, "s46 evaluate(l => setUiLang(l), lang)");
-    return p.evaluate(() => {
-      const foot = document.querySelector("footer"), fab = document.getElementById("addCardFab");
-      if (!foot || !fab || fab.hidden) return { hit: true, gap: null };
-      foot.scrollIntoView({ block: "end" });
-      const range = document.createRange();
-      range.selectNodeContents(foot);
-      let rgt = 0, lft = Infinity, bot = 0, top = Infinity;
-      for (const r of range.getClientRects()) {
-        if (!r.width && !r.height) continue;
-        rgt = Math.max(rgt, r.right); lft = Math.min(lft, r.left);
-        bot = Math.max(bot, r.bottom); top = Math.min(top, r.top);
-      }
-      const b = fab.getBoundingClientRect();
-      const hit = rgt > b.left && lft < b.right && bot > b.top && top < b.bottom;
-      return { hit, gap: +(b.left - rgt).toFixed(1) };
-    });
-  };
-  const footWide = await footerGap(1500, "en");
-  const footNarrow = await footerGap(390, "pl");
-  await p.evaluate(() => setUiLang("en"));
-  await sized(p, 1500, 950, "the footer and the add button", 30000);
-  check(!footWide.hit && footWide.gap > 0,
-    "1500px: the footer line clears the add button (gap " + footWide.gap + "px)");
-  check(!footNarrow.hit && footNarrow.gap >= 0,
-    "390px: the footer line stays clear of the add button in Polish (gap " + footNarrow.gap + "px)");
-  clean(e, "the footer and the add button");
 
   /* ---- THE SECOND ROW'S SHED, board item 459 -----------------------------------------------
      The covenant is the two fields' floors, and the floors are the sheet's own flex bases, so
@@ -3703,17 +3666,17 @@ const t0 = Date.now();
     });
     check([railLine.now, railLine.narrow].every(x => x.kids === 1 && x.items === 0 && x.lines === 1 && x.text > 0),
       "quiet-3 the empty rail holds exactly one line of its own, at its width and at the narrowest (" + JSON.stringify(railLine) + ")");
-    /* quiet-9, motion-10, pixels-20: on the empty desk, where the footer is on screen. A refusal
-       wears its own ground and glyph, stands clear of the footer and rests with no transform; a
+    /* quiet-9, motion-10, pixels-20: on the empty desk. A refusal
+       wears its own ground and glyph and rests with no transform; a
        second toast over it dips out (the lowest opacity sampled each frame) before its words. */
     step("the toast on the empty desk");
     const toasts = await q.evaluate(async () => {
-      const el = document.getElementById("toast"), f = document.querySelector("footer");
+      const el = document.getElementById("toast");
       toastRefusal("invented.ec could not be read.");
       await __smokeSettle(10000, "i89 toastRefusal('invented.ec could not be read.')");
-      const a = el.getBoundingClientRect(), b = f.getBoundingClientRect(), cs = getComputedStyle(el);
+      const cs = getComputedStyle(el);
       const first = { refusal: el.classList.contains("refusal"), glyph: !!el.querySelector("svg"), ground: cs.backgroundColor,
-        transform: cs.transform, clear: a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right };
+        transform: cs.transform };
       const op = [], t0 = performance.now();
       toast("An invented second message");
       await new Promise(res => { (function tick() { op.push(+getComputedStyle(el).opacity); if (performance.now() - t0 < 300) requestAnimationFrame(tick); else res(); })(); });
@@ -3722,8 +3685,8 @@ const t0 = Date.now();
       return { first, second };
     });
     check(toasts.first.refusal && toasts.first.glyph && toasts.first.ground === "rgb(194, 65, 12)" && toasts.first.transform === "none"
-          && toasts.first.clear && toasts.second.dip < 0.2 && toasts.second.words && !toasts.second.refusal,
-      "quiet-9 a refusal toast has its own ground and glyph, clears the footer and rests untransformed, and a toast over it dips before its words ("
+          && toasts.second.dip < 0.2 && toasts.second.words && !toasts.second.refusal,
+      "quiet-9 a refusal toast has its own ground and glyph and rests untransformed, and a toast over it dips before its words ("
       + JSON.stringify(toasts) + ")");
     /* ADOPTING THE SAMPLE RELOADS THE DOCUMENT - catalog-file.js ends on location.reload(),
        because a catalog arrives on a clean desk and the per-tab state has to go with it. The old
