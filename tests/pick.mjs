@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 190 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 191 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1920,6 +1920,8 @@ try {
       const chips = () => host.el ? host.el.children.filter(c => c.tagName === "button") : [];
       const alt = [];
       for (let n = 1; n <= 6; n++) { const c0 = calls.length; const stopped = key(String(n), "Digit" + n, { altKey: true }); await tick(5); alt.push([n, calls.slice(c0).join(","), stopped]); }
+      const cBare = calls.length; const bareStopped = key("3", "", { altKey: true }); await tick(5);
+      const bareAlt = [calls.slice(cBare).join(","), bareStopped];
       const c1 = calls.length;
       key("1", "Numpad1", { altKey: true, ctrlKey: true }); key("1", "Digit1", { altKey: true, shiftKey: true });
       q3.value = "lamp"; key("1", "Digit1", { altKey: true }); q3.value = "";
@@ -1933,7 +1935,7 @@ try {
       key("ArrowRight", "ArrowRight"); const afterRight0 = mark();
       key("ArrowUp", "ArrowUp"); key("ArrowUp", "ArrowUp"); const afterUp = mark();
       key("ArrowRight", "ArrowRight"); const afterRight = mark(); key("ArrowRight", "ArrowRight"); const afterWrap = mark(); key("ArrowLeft", "ArrowLeft"); key("ArrowLeft", "ArrowLeft"); const afterLeft = mark();
-      return { alt, ignored, clicked, afterRight0, afterUp, afterRight, afterWrap, afterLeft, keys: chips().map(c => c.getAttribute("aria-keyshortcuts")),
+      return { alt, bareAlt, ignored, clicked, afterRight0, afterUp, afterRight, afterWrap, afterLeft, keys: chips().map(c => c.getAttribute("aria-keyshortcuts")),
         names: chips().map(c => c.textContent), label: host.el.children[0] && host.el.children[0].children[1] && host.el.children[0].children[1].textContent,
         hint: (host.el.children.find(c => c.className === "sg-hint") || {}).textContent };
     };
@@ -1948,6 +1950,8 @@ try {
       && chipsOn.afterUp === "falsefalsefalsetruefalse" && chipsOn.afterRight === "falsefalsefalsefalsetrue" && chipsOn.afterWrap === "truefalsefalsefalsefalse" && chipsOn.afterLeft === "falsefalsefalsetruefalse",
       "4chips2 Alt with Ctrl or Shift, or over a typed query, takes nothing; a click takes the chip as the row's Enter does; with a chip marked the"
       + " arrows still step among them, Left and Right as Up and Down do: " + J4c(chipsOn));
+    check(J4c(chipsOn.bareAlt) === J4c(["take t:wick", true]),
+      "4g2 Alt+3 pressed with no scan code, its code empty, takes the third suggestion as it does with one: " + J4c(chipsOn.bareAlt));
     const sheetOf = (d, sel) => { const i = d.indexOf("\n" + sel + "{"); return i < 0 ? "" : d.slice(i + sel.length + 2, d.indexOf("}", i)); };
     const prop = (r, name) => { const m = new RegExp("(?:^|;)" + name + ":([^;]*)").exec(r); return m ? m[1].trim() : ""; };
     const px = v => parseFloat(v) || 0;
