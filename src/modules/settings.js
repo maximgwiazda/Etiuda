@@ -344,6 +344,7 @@ function payName(p){ return PAY_NAMES[p] || ""; }
 function payDay(at){ return new Date(at).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"short", year:"numeric"}); }
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
+  if(p.previousOwner) return row("buy","forward",t("This account's licence"),t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(payDay(p.until)),""); /* words: the designer's */
   return p.portal
     ? row("buy","forward",t("This account's licence"),t("This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.").split("{PROVIDER}").join(who), /* words: the copywriter's */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')

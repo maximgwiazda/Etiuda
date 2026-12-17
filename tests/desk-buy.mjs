@@ -31,7 +31,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const PLANTS = 14;
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 13 + (PLANTS_OFF ? 0 : PLANTS);
+const EXPECTED = 14 + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -314,6 +314,26 @@ CASES.paysPage = async () => {
     && plHeld.indexOf("Płatność z tego konta, z " + day("pl-PL") + ", jest wstrzymana do ręcznego sprawdzenia. Zostanie zwrócona albo przypisana do licencji, a wtedy ten wiersz sam zniknie.") >= 0;
 };
 
+/* The service told an owner who is not the subscription's payer (`previousOwner`, `until`): Account's Buy row is the one line saying the licence is
+   paid to that day on the previous owner's account, with no button, no address and no "already pays"; the shell offers and opens nothing. */
+CASES.paidUntil = async () => {
+  const storage = await import(MOD("storage.js"));
+  const UNTIL = Date.UTC(2027, 2, 5, 9);
+  const v = Object.assign({}, signed, { buy: { pays: { provider: "stripe", portal: false, previousOwner: true, until: UNTIL } } });
+  const day = lang => new Date(UNTIL).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
+  const S = shellOf({ lab: labWith({ order: ORDER }), code: CODE, signedIn: true, pays: { provider: "stripe", previousOwner: true, until: UNTIL } });
+  const st = S.state(); S.click(); const opened = S.open();
+  storage.lsSet("eUiLang", "en");
+  const en = buyLineOf(await acctOf(v, OFFER));
+  storage.lsSet("eUiLang", "pl");
+  let pl = "";
+  try { pl = buyLineOf(await acctOf(v, OFFER)); } finally { storage.lsSet("eUiLang", "en"); }
+  return !!st && st.offer === false && opened === false && S.opened.length === 0
+    && words(en).indexOf("The licence is paid until " + day("en-GB") + ", on the previous owner's account.") >= 0
+    && !/<button/.test(en) && !/data-e-open/.test(en) && en.indexOf("http") < 0 && words(en).indexOf("already pays") < 0
+    && words(pl).indexOf("Licencja jest opłacona do " + day("pl-PL") + " z konta poprzedniego właściciela.") >= 0 && !/<button/.test(pl) && pl.indexOf("http") < 0;
+};
+
 /* b10: where the service said the account's organisation holds its licence (a managed tenant), on any computer, the shell offers no order
    page and a press opens nothing, and Account draws no Buy, signed in or out, saying instead that the organisation holds the licence;
    and why, where the person also bought one of their own (placeholder words, the copywriter's to write). */
@@ -342,6 +362,7 @@ const LEGS = [
   ["b7", "pagePress", "the page's Buy asks the shell's open and names no address"],
   ["b11", "paysPortal", "a person who already pays: Buy goes to the subscription's portal alone, offers nothing where there is none, never an order page; managed, signed out and a non-payer as before"],
   ["b12", "paysPage", "Account says the person already pays, its button only with a portal, and draws a held payment as one line by kind, in English and Polish"],
+  ["b14", "paidUntil", "an owner who is not the subscription's payer: the Buy row is the one line saying the licence is paid until the day on the previous owner's account, no button or address, in English and Polish; the shell offers nothing"],
   ["b10", "managed", "a managed tenant's account: no order page offered, a press opens nothing, Account draws no Buy but who holds the licence, and why"],
 ];
 if (sliced) console.log("  (the slices did not load: " + sliced + ")");

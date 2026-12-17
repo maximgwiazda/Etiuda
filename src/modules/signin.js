@@ -24,7 +24,8 @@ const SIGNIN_NAMES={microsoft:"Microsoft", google:"Google", lab:"Lab"};
 function signinPayRead(b){
   if(!b || typeof b!=="object") return null;
   const prov=p=>p==="stripe" || p==="paddle";
-  const p=b.pays && typeof b.pays==="object" && prov(b.pays.provider) ? {provider:b.pays.provider, portal:b.pays.portal===true} : null;
+  const p=b.pays && typeof b.pays==="object" && prov(b.pays.provider)
+    ? Object.assign({provider:b.pays.provider, portal:b.pays.portal===true}, b.pays.previousOwner===true && Number.isSafeInteger(b.pays.until) && b.pays.until>0 ? {previousOwner:true, until:b.pays.until} : {}) : null;
   const h=b.held && typeof b.held==="object" && prov(b.held.provider) && Number.isSafeInteger(b.held.at) && b.held.at>0
     && (b.held.kind==="already-pays" || b.held.kind==="managed" || b.held.kind==="review" || b.held.kind==="pending") ? {kind:b.held.kind, provider:b.held.provider, at:b.held.at} : null;
   return p || h ? Object.assign({}, p ? {pays:p} : {}, h ? {held:h} : {}) : null;
