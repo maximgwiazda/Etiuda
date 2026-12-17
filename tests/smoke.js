@@ -1717,7 +1717,7 @@ const t0 = Date.now();
   check(mgList.step === "open" && mgList.n === 1 && mgList.loaded && mgList.act === "Eject"
         && mgList.actEdited === "Export…|Eject"
         && mgList.name === "Unnamed catalog" && !mgList.open && !mgList.change
-        && /card/.test(mgList.meta || ""),
+        && /repl/.test(mgList.meta || ""),
     "the Library lists the catalog this browser holds as its one row, marked and carrying Eject -"
     + " and Export beside it the moment there is an edit to export - with none of the host's file"
     + " rows and no folder on the title line, left unnamed because the catalog has no file of its own ("
@@ -1871,7 +1871,7 @@ const t0 = Date.now();
     "571 a catalog missing its second language");
   const wholeSample = await readLibraryAwaiting(asDoc(sampleData),
     "571 the whole sample");
-  const awaitPhrase = /\d+ cards? awaiting PL/i;
+  const awaitPhrase = /\d+ repl(y|ies) awaiting PL/i;
   check(missingSecond.step === "open" && missingSecond.marks === 1 && missingSecond.inAwait
         && Math.round(missingSecond.w) === 14 && Math.round(missingSecond.h) === 14
         && awaitPhrase.test(missingSecond.meta || "")
@@ -2298,9 +2298,9 @@ const t0 = Date.now();
       const b = document.querySelector('#list .card [data-act="note"]');
       if (!b) return true;
       const card = b.closest(".card"), r = card.getBoundingClientRect();
-      if (r.top > 60 && r.top < innerHeight - 120) return true;
+      if (r.top > 240 && r.top < innerHeight - 200) return true;
       const sc = document.getElementById("pageScroll") || document.scrollingElement;
-      sc.scrollTop += r.top - 90;
+      sc.scrollTop += r.top - 320;
       return false;
     });
     if (done) break;
@@ -3196,6 +3196,8 @@ const t0 = Date.now();
      both, as the claim that the press reached the copy route and marked that block. */
   const marked = () => p.evaluate(() => { const els = [...document.querySelectorAll("#list .txt.sel")];
     const cards = [...document.querySelectorAll("#list .card[data-id]")];
+    /* In columns the list's order is the stamped one, not the document's (entry-walk.js listCardsOrdered). */
+    if (document.getElementById("list").classList.contains("cols")) cards.sort((x, y) => (+x.dataset.ord || 0) - (+y.dataset.ord || 0));
     const el = els[0], c = el && el.closest(".card[data-id]");
     return { n: els.length, idx: c ? cards.indexOf(c) : -1, v: el ? el.dataset.v : null, cards: cards.length }; });
   const firstTxt = await p.evaluate(() => { const el = document.querySelector("#list .card[data-id] .txt[data-v]");
@@ -3236,7 +3238,13 @@ const t0 = Date.now();
       const got = await p.evaluate(async () => {
         const el = document.querySelector("#list .card[data-id] .txt[data-v]");
         let shown = null;
-        if (el) { const c = el.cloneNode(true); c.querySelectorAll(".tag, .fillmiss").forEach(n => n.remove()); shown = c.textContent; }
+        if (el) {
+          const c = el.cloneNode(true); c.querySelectorAll(".tag").forEach(n => n.remove());
+          /* The copy writes no space between a word and an empty token's punctuation, so the chip leaves none behind. */
+          c.querySelectorAll(".fillmiss").forEach(n => { const q = n.previousSibling, x = n.nextSibling;
+            if (q && q.nodeType === 3 && x && /^[.,;:!?]/.test(x.textContent)) q.textContent = q.textContent.replace(/[ \t]+$/, ""); n.remove(); });
+          shown = c.textContent;
+        }
         let pasted = null, err = null;
         /* Chrome's clipboard on Windows reads a written LF back as CRLF (measured: 97,10,98 in,
            97,13,10,98 out), which is the platform's convention and not the engine's fault, so
@@ -3591,7 +3599,7 @@ const t0 = Date.now();
   /* A query first, so the press that clears it is NOT the last rung and the view must survive it.
      This is what "the LAST step scrolls" means as a measurement rather than a description. */
   await p.evaluate(() => document.querySelector("#intent").focus());
-  await p.keyboard.type("refund", { delay: 10 }); await settle(p, "s181 keyboard.type('refund', { delay: 10 })");
+  await p.keyboard.type("re", { delay: 10 }); await settle(p, "s181 keyboard.type('re', { delay: 10 })");
   await scrollDown(); await settle(p, "s182 scrollDown()");
   await p.keyboard.press("Escape"); await settle(p, "s183 keyboard.press('Escape')");
   const sc2 = await p.evaluate(() => {
@@ -3679,10 +3687,12 @@ const t0 = Date.now();
        height, at the rail's width now and at the narrowest the rail allows. */
     step("the empty rail's one line");
     const railLine = await q.evaluate(async () => {
+      /* The rail's add button stands under the line and is not one of its kids. */
+      const kidsOf = box => box.querySelectorAll(":scope > :not(.rail-add)").length;
       const read = () => { const box = document.getElementById("intentRailList"), el = box && box.querySelector(".rail-empty");
-        if (!el) return { kids: box ? box.children.length : -1, lines: 0 };
+        if (!el) return { kids: box ? kidsOf(box) : -1, lines: 0 };
         const r = document.createRange(); r.selectNodeContents(el);
-        return { kids: box.children.length, items: box.querySelectorAll(".rail-item").length,
+        return { kids: kidsOf(box), items: box.querySelectorAll(".rail-item").length,
                  lines: new Set([...r.getClientRects()].map(x => Math.round(x.top))).size, text: el.textContent.length }; };
       const now = read();
       document.documentElement.style.setProperty("--rail-max", "200px"); dispatchEvent(new Event("resize")); await __smokeSettle(10000, "i87 document.documentElement.style.setProperty('--rail-max',...");
