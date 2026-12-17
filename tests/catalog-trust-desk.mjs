@@ -229,6 +229,8 @@ function makeDocument() {
   doc.body.appendChild(new El("div", doc)).id = "toast";
   // The status text's event line, where what nobody pressed for is said (status-text.js).
   doc.body.appendChild(new El("div", doc)).id = "stxEvent";
+  // Where a problem that stands is drawn: the wait for a newer Etiuda is one (catalog-offer.js).
+  doc.body.appendChild(new El("div", doc)).id = "stxProblems";
   doc.activeElement = doc.body;
   doc.createRange = () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }) });
   doc.contains = n => doc.documentElement.contains(n);
@@ -749,7 +751,7 @@ async function launch(plan) {
   obs.editionMarks = ST.lsKeys().filter(k => /EditionMarks$/.test(k) && ST.lsGet(k)).length;
   obs.editionName = (() => { const k = ST.lsKeys().find(k => /EditionMarks$/.test(k) && ST.lsGet(k));
     try { const m = k ? JSON.parse(ST.lsGet(k)) : null; return m ? { e: m.e, r: m.r } : null; } catch { return null; } })();
-  obs.toast = (doc.getElementById("toast") && doc.getElementById("toast").textContent) || (doc.getElementById("stxEvent") && doc.getElementById("stxEvent").textContent) || "";
+  obs.toast = (doc.getElementById("toast") && doc.getElementById("toast").textContent) || (doc.getElementById("stxEvent") && doc.getElementById("stxEvent").textContent) || (doc.getElementById("stxProblems") && doc.getElementById("stxProblems").textContent) || "";
   obs.session = Object.fromEntries(session);
   process.stdout.write("#launch " + JSON.stringify(obs) + "\n", () => process.exit(0));
 }
