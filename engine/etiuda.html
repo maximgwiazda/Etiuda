@@ -3546,14 +3546,16 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
    editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
 /* THE ICONS ARE STUDIO'S TILES (the designer's values): each glyph in a bordered tile 34px high, 6px apart, on a fixed grid
    of 13 columns, Automatic first and three columns wide, so it and the 46 icons fill four rows at any width the editor
-   takes; the chosen one ringed, the hover the desk's. The colours stand on the same grid, so the two Automatics align. */
+   takes. One mark: only the chosen tile wears the blue fill, Automatic included; the pointer tints the ground in ink and
+   keyboard focus is a ring, so neither reads as a second choice. The colours stand on the same grid, so the Automatics align. */
 .ic-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
 .col-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
 .ic-opt.ic-auto,.col-opt.col-auto{grid-column:span 3;padding:0 6px;font:13px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ic-opt{min-width:0;height:34px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:default}
-.ic-opt:hover,.ic-opt:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
-.ic-opt.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ic-opt:hover,.col-opt.col-auto:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);border-color:color-mix(in srgb,var(--ink) 35%,var(--line-strong))}
+.ic-opt:focus-visible,.col-opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ic-opt.on,.col-opt.col-auto.on{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
 .ic-opt svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;
   stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .col-opt{width:30px;height:30px;padding:0;margin:0;border:2px solid transparent;justify-self:center;align-self:center;
@@ -3561,10 +3563,8 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
   display:inline-flex;align-items:center;justify-content:center}
 /* Automatic among the colours wears the icon tiles' dress. */
 .col-opt.col-auto{width:auto;height:34px;justify-self:stretch;border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:var(--ink)}
-.col-opt.col-auto:hover,.col-opt.col-auto:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
-.col-opt.col-auto.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .col-opt i{display:block;width:17px;height:17px;border-radius:999px;background:var(--sw)}
-.col-opt:hover,.col-opt:focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+.col-opt:not(.col-auto):hover{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
 /* The chosen colour is ringed in the accent, as Studio rings it. */
 .col-opt.on{border-color:var(--accent)}
 /* The supporting-category tick box, under the colours in the body's flow, as Studio places it. */
