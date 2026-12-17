@@ -256,7 +256,7 @@ function historyBubble(){
   const opts={width:EH_WIDE, prefer:"below", leave:()=>shut(true)};
   /* Hung again after every paint, since a change inside a bubble does not move it and the height has changed. */
   let drop=null;
-  el.__ehHang=()=>{ drop=hangBubble(el, ()=>{ const b=ehButton(); if(b) historyFit(el,b,opts); return b; }, opts); };
+  el.__ehHang=()=>{ drop=hangBubble(el, ()=>{ const b=ehButton(); if(b) historyFit(el,b,opts); return b; }, {width:EH_WIDE, prefer:"below", leave:()=>shut(true)}); };
   const btn=ehButton();
   if(btn) btn.setAttribute("aria-expanded","true");
   /* A press on the button is the button's own; one in the right-click list or on the Undo is inside the bubble's work. */

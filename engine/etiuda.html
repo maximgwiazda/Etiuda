@@ -41771,7 +41771,7 @@ What is typed here stays in this browser.`;
         const b = ehButton();
         if (b) historyFit(el, b, opts);
         return b;
-      }, opts);
+      }, { width: EH_WIDE, prefer: "below", leave: () => shut(true) });
     };
     const btn = ehButton();
     if (btn) btn.setAttribute("aria-expanded", "true");
