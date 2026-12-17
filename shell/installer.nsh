@@ -1286,9 +1286,9 @@ Var etiudaWholeWhy
   ${endif}
 !macroend
 
-# A RUN NSIS ITSELF ENDS is caught here, its own code logged and left as the exit code, which the outer copy of an elevated run
-# shows: a section aborted (a file NSIS could not write, answered Abort) ends 28 in .onInstFailed, and Cancel 29 in
-# etiudaUserAbort, MUI's last call in .onUserAbort. Each stops the turning first and takes back the stage; Cancel boxes only past it.
+# A RUN NSIS ITSELF ENDS is caught here, its own code logged and left as the exit code: a section aborted (a file NSIS could not
+# write, answered Abort) ends 28 in .onInstFailed, boxed here and in the outer copy of an elevated run; Cancel ends 29 in etiudaUserAbort,
+# MUI's last call in .onUserAbort, and is the person's choice, boxed nowhere (patch-nsis fix 1). Each stops the turning, takes the stage back.
 !macro etiudaCatchAllFunctions
 Function .onInstFailed
   ${IfNot} ${Silent}
@@ -1308,7 +1308,6 @@ Function etiudaUserAbort
   !insertmacro etiudaStageAbort
   ${If} $etiudaStage != ""
     RMDir "$etiudaStage"
-    !insertmacro etiudaFailBox 29
   ${EndIf}
   SetErrorLevel 29 # plant:code-user-abort
 FunctionEnd
