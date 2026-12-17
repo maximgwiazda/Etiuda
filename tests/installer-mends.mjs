@@ -1708,7 +1708,7 @@ const placeHolds = nsh => {
   const unreached = clearedWhere(nsh, { mode: "all", inner: true, ownAppdata: "A" });
   const ok = same(perUser, [{ by: "person", at: "P" }]) && same(sameAdmin, [{ by: "elevated", at: "P" }])
     && same(otherAdmin, [{ by: "person", at: "P" }]) && same(noOuter, [{ by: "person", at: "A" }]) && otherAdmin.ctx === "all"
-    && otherAdmin.outerCtx === "all" && same(unreached, [{ by: "elevated", logged: "the data of the account that started the uninstall" }]);
+    && otherAdmin.outerCtx === "all" && same(unreached, [{ by: "elevated", logged: "the data of the Windows account that started the uninstall" }]);
   return { ok, why: JSON.stringify({ perUser, sameAdmin, otherAdmin, noOuter, unreached }) };
 };
 const ph = placeHolds(NSH);
@@ -1915,7 +1915,7 @@ const pairHolds = nsh => {
       $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile }, [], { fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null);
     return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove + "|" + (r.fsys.left || []).join(";") : null; };
   const OWN = "C:\\Users\\pat\\AppData\\Local\\Programs\\Etiuda", user = (profile) => ({ mode: "user", inst: OWN, profile });
-  const LOG = "the data of the account the program was installed for";
+  const LOG = "the data of the Windows account this copy was installed for";
   const out = { reinstall: after("\"U.exe\" /S /KEEP_APP_DATA --delete-app-data _?=C:\\P", "1") === "0|", update: after("\"U.exe\" /S --updated", "1") === "0|",
     flagAlone: after("\"U.exe\" /S --delete-app-data", "1") === "1|" };
   const per = { own: after("\"U.exe\"", "1", user("C:\\Users\\pat")) === "1|", otherCase: after("\"U.exe\"", "1", user("c:\\users\\PAT")) === "1|",
