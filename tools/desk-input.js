@@ -53,8 +53,6 @@ function idleBlock(minutes) {
 /* A GITHUB-HOSTED RUNNER, the one place pick-desk does not hold the desk-idle wait: both variables, exactly, as GitHub
    sets them on a machine it provides and discards. A self-hosted runner, or a desk with one of them set by hand, keeps the
    wait. */
-/* The --guards suite's checks, declared once: the #counts line and the completeness test both read it. */
-const SUITE_EXPECTED = 17;
 
 function hostedRunner(env) {
   return !!env && env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted";
