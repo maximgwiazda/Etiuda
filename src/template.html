@@ -1228,6 +1228,9 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 /* An object's own menu (context-menu.js) stands where it was asked for, over the page and under a dialog. */
 .menu.e-ctx{position:fixed;right:auto;top:0;left:0;z-index:150;max-width:min(320px,calc(100vw - 8px))}
 .menu.e-ctx.e-ctx-ed{z-index:230}
+.menu .ctx-tick{flex:none;display:flex;width:16px;height:16px}
+.menu .ctx-tick .ic{color:var(--accent);stroke-width:2}
+.menu.e-ctx .ctx-tick+span{flex:1 1 auto;text-align:left}
 .menu.e-ctx.e-ctx-bub{z-index:237}
 .menu.e-ctx:focus{outline:none}
 .menu.e-ctx button{display:flex;align-items:center;justify-content:space-between;width:100%}
@@ -3440,6 +3443,8 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
   border-radius:var(--radius-xs);background:var(--bg);color:var(--ink);font:13px var(--sans);outline:none;
   box-shadow:inset 0 -1px 0 0 var(--field-edge)}
 .manage-row input:focus,.manage-row input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 0 var(--accent)}
+/* The ring marks the walked row of the Library's lists, and the row a right-click list stands open for (context-menu.js ctx-on). */
+.mg-cat-row:focus-visible,.mg-card-row:focus-visible,.mg-int:focus-visible,.mg-cat-row.ctx-on,.mg-card-row.ctx-on,.mg-int.ctx-on{outline:2px solid var(--accent);outline-offset:-2px}
 .manage-empty{font-size:13px;color:var(--dim);padding:4px 0}
 /* THE CATALOG LIST, in the Library and on the empty state's offer. One row per file: what it is,
    when it was written and how big, then the one act it offers. The name is the only part allowed
@@ -4676,6 +4681,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   border-radius:10px;background:var(--panel);font:600 14px var(--sans);color:var(--ink);user-select:none;outline:none;
   cursor:default;min-width:0;box-sizing:border-box}
 .lw-name:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.lw-name.ctx-on{outline:2px solid var(--accent);outline-offset:1px}
 .lw-name.dragging{opacity:.4}
 .lw-name .g{color:var(--dim);opacity:.55;cursor:default;display:flex;width:14px;justify-content:center;flex:0 0 auto}
 .lw-name .n{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}

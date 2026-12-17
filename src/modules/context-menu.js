@@ -97,7 +97,44 @@ function ctxRowsFor(target){
   if(cat) return catalogRows(cat);
   const copy=target.closest("#ehView .eh-row");
   if(copy) return savedCopyRows(copy);
+  const lib=target.closest(LIB_ROW);
+  if(lib) return libRows(lib);
   return null;
+}
+
+/* A ROW OF THE LIBRARY'S LISTS (Categories & replies, Scenarios, ROLE suggestions) offers its buttons' acts in their own words:
+   Edit first, then what the row adds or marks, then a fold, and a button that removes last, under a line. A switch whose word
+   does not change with its state (Supporting category) is checkable: `checked` in its row. A button's name is its label; a fold's is its
+   title, since its label carries the category's name. */
+const LIB_ROW=".mg-tree .mg-cat-row, .mg-tree .mg-card-row, .mg-intents .mg-int, .lw-names .lw-name:not(.add)";
+function libRows(row){
+  const q=s=>row.querySelector(s);
+  const item=(b,word,hint)=>({ label:word, hint:hint, act:()=>press(b) });
+  const named=sels=>sels.map(q).filter(Boolean).map(b=>item(b,label(b,b.title)));
+  const gone=sel=>{ const b=q(sel); return b ? ["-", item(b,label(b,b.title))] : []; };
+  let rows=[];
+  if(row.classList.contains("mg-cat-row")){
+    const fold=q("[data-toggle]"), role=q("[data-role-always]");
+    rows=named(["[data-editcat]","[data-add-card]"]);
+    if(role) rows.push(Object.assign(item(role,label(role,role.title),role.title), { checked:role.getAttribute("aria-pressed")==="true" }));
+    if(fold) rows.push(item(fold,fold.title));
+    rows=rows.concat(gone("[data-delcat]"));
+  } else if(row.classList.contains("mg-card-row")){
+    rows=named(["[data-edit-card]","[data-fav-card]","[data-hide-card],[data-show-card]"]).concat(gone("[data-remove-card]"));
+  } else if(row.classList.contains("mg-int")){
+    const more=q("[data-chips-more]:not([hidden])");
+    rows=named(["[data-edit-intent-mg]","[data-fav-intent-mg]","[data-hide-intent],[data-show-intent]"]);
+    if(more) rows.push(item(more,more.title));
+    rows=rows.concat(gone("[data-remove-intent]"));
+  } else {
+    /* Move up and Move down stand where the name has room to go, and the mark has no row: a click marks. */
+    const names=Array.from(row.parentNode.querySelectorAll(".lw-name[data-wrow]")), at=names.indexOf(row);
+    const move=(word,step)=>({ label:t(word), act:()=>row.dispatchEvent(new CustomEvent("who-move",{ bubbles:false, detail:step })) });
+    if(at>0) rows.push(move("Move up",-1));
+    if(at>-1 && at<names.length-1) rows.push(move("Move down",1));
+    rows=rows.concat(gone(".lw-del"));
+  }
+  return rows.length ? rows : null;
 }
 
 /* A catalog's row in the Library offers the acts its buttons already are, in their own words: Load or Eject, then Export…;
@@ -114,6 +151,7 @@ function catalogRows(row){
   if(row.hasAttribute("data-ec-file") && !row.hasAttribute("data-ec-builtin"))
     rows.push("-", { label:t("Show in folder"), act:fileAct("show") }, { label:t("Copy the path"), act:fileAct("copy") });
   if(del) rows.push("-", { label:label(del,del.textContent), act:fileAct("delete") });
+  if(rows[0]==="-") rows.shift();
   return rows.length ? rows : null;
 }
 
@@ -254,14 +292,21 @@ function openCtxMenu(rows, x, y, byKey, over, owner){
   m.setAttribute("role","menu");
   m.tabIndex=-1;
   const items=[];
+  /* A menu with a switch in it gives every row a place for the tick, so the words stand in one column. */
+  const checks=rows.some(r=>r && r!=="-" && typeof r.checked==="boolean");
+  const TICK='<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.8 10.4 8.3 13.9 15.2 6.6"/></svg>';
   rows.forEach((r,i)=>{
     if(r==="-"){ if(i && i<rows.length-1 && rows[i-1]!=="-"){ const s=document.createElement("div"); s.className="menu-sep"; m.appendChild(s); } return; }
     const b=document.createElement("button");
     b.type="button";
     b.setAttribute("role","menuitem");
     if(r.hint) b.title=r.hint;
-    if(r.key){
-      b.innerHTML='<span>'+esc(r.label)+'</span><small>'+esc(r.key)+'</small>';
+    if(typeof r.checked==="boolean"){
+      b.setAttribute("role","menuitemcheckbox");
+      b.setAttribute("aria-checked",r.checked ? "true" : "false");
+    }
+    if(r.key || checks){
+      b.innerHTML=(checks ? '<span class="ctx-tick">'+(r.checked ? TICK : "")+'</span>' : "")+'<span>'+esc(r.label)+'</span>'+(r.key ? '<small>'+esc(r.key)+'</small>' : "");
     } else {
       b.textContent=r.label;
     }
@@ -310,7 +355,7 @@ function wireContextMenus(){
     let x=e.clientX, y=e.clientY;
     if(byKey && target && target.getBoundingClientRect){ const r=target.getBoundingClientRect(); x=r.left+8; y=r.bottom; }
     const over=target && target.closest ? (target.closest("#modal") ? "editor" : target.closest(".bub") ? "bubble" : "") : "";
-    openCtxMenu(rows, x, y, byKey, over, target.closest ? target.closest("#ehView .eh-row") : null);
+    openCtxMenu(rows, x, y, byKey, over, target.closest ? target.closest("#ehView .eh-row, "+LIB_ROW) : null);
   });
   addEventListener("pointerdown",e=>{ if(ctxEl && !ctxEl.contains(e.target)) closeCtxMenu(false); }, true);
   addEventListener("blur",()=>closeCtxMenu(false));

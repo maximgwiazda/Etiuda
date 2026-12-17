@@ -44,6 +44,7 @@ import { lmIcon } from "./lm-icon.js";
 import { hooks } from "./hooks.js";
 import { formatActionChord } from "./shortcuts.js";
 import { foldAccents } from "./words.js";
+import { wireListRows, listRowsRove } from "./list-rows.js";
 
 
 /* THE CATALOG FOLDER, the first row of On this computer: the whole path, which still opens the folder when it is pressed, and the two
@@ -1359,7 +1360,7 @@ function mgWhoRowsHtml(names, markedName){
     const on = name === markedName ? " on" : "";
     const moveTitle = t("Move {NAME}").replace("{NAME}", name);
     const takeTitle = t("Take {NAME} off the wheel").replace("{NAME}", name);
-    return '<div class="lw-name'+on+'" tabindex="0" role="listitem" data-wrow="'+esc(name)+'">'+
+    return '<div class="lw-name'+on+'" tabindex="-1" role="listitem" data-wrow="'+esc(name)+'">'+
       '<span class="g" aria-label="'+esc(moveTitle)+'" title="'+esc(moveTitle)+'">'+ICON_GRIP+'</span>'+
       '<span class="n" data-i18n-skip>'+esc(name)+'</span>'+
       '<button type="button" class="lw-del" aria-label="'+esc(takeTitle)+'" title="'+esc(takeTitle)+'">'+ICON_REMOVE+'</button>'+
@@ -1419,11 +1420,25 @@ function refreshRolePage(page){
   const fk = focusKey(document.activeElement, sec);
   sec.innerHTML = mgWhoSectionHtml();
   wireRolePage(page);
+  listRowsRove(page);
   hugDottedGround(sec);
   if(fk) focusSame(sec, fk);
   const cnt = page.querySelector('details.manage-sec[data-mg="who"] .mg-count');
   if(cnt) cnt.textContent = String(whoOptions().length);
   markCutText(page);
+}
+
+/* A name one place up (-1) or down (1) the wheel, and the focus on it where it stands now. */
+function moveWho(page, name, step){
+  const current = whoOptions().slice();
+  const idx = current.indexOf(name), to = idx + step;
+  if(idx < 0 || to < 0 || to >= current.length) return;
+  current.splice(idx, 1);
+  current.splice(to, 0, name);
+  setWhoList(current);
+  refreshRolePage(page);
+  const newRow = page.querySelector('.lw-name[data-wrow="'+esc(name)+'"]');
+  if(newRow) newRow.focus();
 }
 
 function wireRolePage(page){
@@ -1454,6 +1469,8 @@ function wireRolePage(page){
       refreshRolePage(page);
     };
 
+    /* Move up and Move down of the name's right-click list (context-menu.js) are the Alt+arrows' move. */
+    row.addEventListener("who-move", e => { const name = row.getAttribute("data-wrow"); if(name) moveWho(page, name, e.detail); });
     row.onkeydown = e => {
       const name = row.getAttribute("data-wrow");
       if(!name || e.target !== row) return;
@@ -1465,17 +1482,7 @@ function wireRolePage(page){
       }
       if(e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")){
         e.preventDefault();
-        const current = whoOptions().slice();
-        const idx = current.indexOf(name);
-        if(idx < 0) return;
-        const targetIdx = e.key === "ArrowDown" ? idx + 1 : idx - 1;
-        if(targetIdx < 0 || targetIdx >= current.length) return;
-        current.splice(idx, 1);
-        current.splice(targetIdx, 0, name);
-        setWhoList(current);
-        refreshRolePage(page);
-        const newRow = page.querySelector('.lw-name[data-wrow="'+esc(name)+'"]');
-        if(newRow) newRow.focus();
+        moveWho(page, name, e.key === "ArrowDown" ? 1 : -1);
         return;
       }
       if(e.key === "Enter" || (e.key === " " && focusRingOn(row))){
@@ -1488,6 +1495,7 @@ function wireRolePage(page){
     if(delBtn){
       delBtn.onclick = e => {
         e.stopPropagation();
+        if(e.detail > 1) return;   /* the second click of a double click lands on whatever moved up */
         const name = row.getAttribute("data-wrow");
         if(!name) return;
         const current = whoOptions();
@@ -1858,6 +1866,7 @@ function wireLibrary(page){
   if(addIntent) addIntent.onclick=()=>openIntentEditor(null, true);
   if(addCat) addCat.onclick=()=>startMgCatAdd();
   wireRolePage(page);
+  wireListRows(page);
   $("#mgImportCatalog").onclick=importCatalogHere;
   if($("#mgHistory")) $("#mgHistory").onclick=()=>toggleHistory();
   paintCatalogList();
@@ -1979,7 +1988,7 @@ function wireLibrary(page){
     };
   });
   page.querySelectorAll("[data-remove-card]").forEach(btn=>{
-    btn.onclick=()=>{ const id=btn.getAttribute("data-remove-card");
+    btn.onclick=e=>{ if(e.detail>1) return; const id=btn.getAttribute("data-remove-card");
       // Confirm FIRST, outside the animation: a cancelled delete must not re-render anything.
       if(!findCard(id)) return;
       mgRefreshAround(()=>{ removeCard(id); }); };   // removeCard ends in rebuildCards()
@@ -2057,7 +2066,7 @@ function wireLibrary(page){
     btn.onclick=()=>mgRefreshAround(()=>setIntentHidden(btn.getAttribute("data-show-intent"), false));
   });
   page.querySelectorAll("[data-remove-intent]").forEach(btn=>{
-    btn.onclick=()=>{ if(removeIntent(btn.getAttribute("data-remove-intent"))) paintLibrary(); };
+    btn.onclick=e=>{ if(e.detail>1) return; if(removeIntent(btn.getAttribute("data-remove-intent"))) paintLibrary(); };
   });
   page.querySelectorAll(".mg-cat-lab2[data-rename]").forEach(inp=>{
     const k=inp.getAttribute("data-rename");
@@ -2086,6 +2095,7 @@ function wireLibrary(page){
   page.querySelectorAll("[data-delcat]").forEach(btn=>{
     btn.onclick=e=>{
       e.preventDefault(); e.stopPropagation();
+      if(e.detail>1) return;
       const k=btn.getAttribute("data-delcat");
       if(cardCounts[k]){ toast("Move or delete replies in this category first"); return; }
       if(removeCategory(k)){ mgOpen.delete("cat:"+k); drawPills(); render(); paintLibrary(); }

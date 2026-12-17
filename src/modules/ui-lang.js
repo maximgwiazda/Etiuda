@@ -464,6 +464,8 @@ UI_STRINGS.pl={
   "Enter adds it; commas between names add several":"Enter dodaje; kilka nazw rozdziela się przecinkami",
   "Take {NAME} off the wheel":"Usuń {NAME} z pokrętła",
   "Move {NAME}":"Przesuń {NAME}",
+  "Move up":"Przesuń wyżej",
+  "Move down":"Przesuń niżej",
   "Taken off the wheel: {NAME}.":"Usunięto z pokrętła: {NAME}.",
   "On the wheel":"Na pokrętle",
   "How it reads":"Jak to brzmi",
