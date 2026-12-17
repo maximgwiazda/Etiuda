@@ -2534,7 +2534,7 @@ Var RemoveDataBox
 
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera należy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Usuń także dane z tego komputera"
-    LangString RemoveDataLine ${ID} "Pliki katalogów nie należą do tych danych i zostają w folderach, w których je zapisano."
+    LangString RemoveDataLine ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
   !else
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
@@ -2554,7 +2554,7 @@ Var RemoveDataBox
 
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Remove my data"
-    LangString RemoveDataLine ${ID} "Catalog files are not part of this data: they stay in the folders where they were saved."
+    LangString RemoveDataLine ${ID} "Catalogs in a folder you chose are not removed."
   !endif
 !macroend
 !insertmacro TurnLang 1033
