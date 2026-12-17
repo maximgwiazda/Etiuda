@@ -299,7 +299,10 @@ const UNDOS = [
   ["Category reset, in its editor", () => {
     const k = document.querySelector("#pills [data-k]:not([data-k=''])").dataset.k;
     openCategoryEditor(k, true);
-    const col=[...document.querySelectorAll("#ceCols .col-opt")].find(b=>b.getAttribute("aria-pressed")!=="true");
+    /* Moved: was the first colour not pressed. Automatic is pressed now, so that was the first swatch, which can be the
+       colour the catalog gives the category, and saving that is no change, so Reset has nothing to restore. */
+    const auto = document.querySelector("#cePrev .pill").dataset.ec;
+    const col=[...document.querySelectorAll("#ceCols .col-opt[data-col]:not([data-col=''])")].find(b=>b.dataset.col!==auto);
     col.click(); document.getElementById("ceSave").click();
     openCategoryEditor(k, true);
     document.getElementById("ceReset").click();
