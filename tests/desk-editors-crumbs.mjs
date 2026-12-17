@@ -215,16 +215,20 @@ try {
   await p.mouse.move(5, 5); await sleep(100);
   const marks = () => p.evaluate(() => {
     const lk = b => { const st = getComputedStyle(b); return [st.color, st.backgroundColor, st.borderTopColor, st.boxShadow, st.outlineStyle].join(" | "); };
-    const read = sel => { const ts = [...document.querySelectorAll(sel)], plain = lk(ts.find(b => !b.classList.contains("on") && !b.classList.contains("ic-auto")));
-      return ts.filter(b => lk(b) !== plain && !b.matches(".col-opt:not(.col-auto).on")).map(b => (b.getAttribute("data-ic") ?? b.getAttribute("data-col")) || "auto"); };
+    const plain = lk([...document.querySelectorAll("#modalCard #ceIcons .ic-opt:not(.ic-auto):not(.on)")][0]);
+    const sw = [...document.querySelectorAll("#modalCard #ceCols .col-opt:not(.col-auto):not(.on)")], swPlain = lk(sw[0]);
+    const icons = [...document.querySelectorAll("#modalCard #ceIcons .ic-opt")].filter(b => lk(b) !== plain).map(b => b.getAttribute("data-ic") || "auto");
+    const cols = [document.querySelector("#modalCard .col-auto")].filter(b => lk(b) !== plain).map(() => "auto")
+      .concat(sw.filter(b => lk(b) !== swPlain).map(b => b.getAttribute("data-col")));
     const look = b => b ? lk(b) : null;
     const pill = document.querySelector("#modalCard #cePrev .pill svg");
-    return { icons: read("#modalCard #ceIcons .ic-opt"), cols: read("#modalCard #ceCols .col-opt.col-auto, #modalCard #ceCols .col-opt:not(.on)"),
+    return { icons, cols,
       autoIc: look(document.querySelector("#modalCard .ic-auto")), autoCol: look(document.querySelector("#modalCard .col-auto")),
       onIc: look(document.querySelector("#modalCard #ceIcons .ic-opt.on:not(.ic-auto)")), chip: pill && pill.innerHTML };
   });
   const s16 = { auto: await marks() };
-  s16.guess = await p.evaluate(k => catIconInner(catIconAuto(k)), k14).catch(e => "no catIconAuto: " + e.message);
+  s16.guess = await p.evaluate(k => { const g = document.createElementNS("http://www.w3.org/2000/svg", "svg"); g.innerHTML = catIconInner(catIconAuto(k));
+    return g.innerHTML; }, k14).catch(e => "no catIconAuto: " + e.message);
   await p.focus("#modalCard .ic-auto"); await p.keyboard.press("Tab"); await sleep(100);
   s16.focus = await p.evaluate(() => { const b = document.activeElement, st = getComputedStyle(b);
     return { ic: b.getAttribute("data-ic"), visible: b.matches(":focus-visible"), outline: st.outlineStyle + " " + st.outlineWidth, ground: st.backgroundColor,
