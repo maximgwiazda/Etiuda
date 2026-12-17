@@ -39,7 +39,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 35;
+const EXPECTED = 36;
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
 /* ETIUDA_STATUS_PAGE names another built page to judge, as the leg's red is shown against the page before the change. */
@@ -119,33 +119,42 @@ const sample = page => page.evaluate(() => {
 const unsample = page => page.evaluate(() => { window.__run = false; return window.__frames; });
 const shut = page => page.evaluate(() => { document.getElementById("stxProblems").textContent = ""; });
 
-/* st13: every statusProblem call in the tree names how its words are spoken: a clearing call, or a route that is "bubble" (and
-   then its file raises one) or "say" (heard through the live region). */
-function problemCallers() {
-  const dir = path.join(E.ROOT, "src", "modules"), bad = []; let n = 0;
-  for (const f of fs.readdirSync(dir)) {
-    if (f === "status-text.js") continue;
-    const src = fs.readFileSync(path.join(dir, f), "utf8");
-    for (let i = src.indexOf("statusProblem("); i >= 0; i = src.indexOf("statusProblem(", i + 1)) {
-      let depth = 0, j = i + "statusProblem".length, from = j + 1; const args = [];
-      for (; j < src.length; j++) {
-        const c = src[j];
-        if (c === "(") depth++;
-        else if (c === ")") { depth--; if (!depth) { args.push(src.slice(from, j)); break; } }
-        else if (c === "," && depth === 1) { args.push(src.slice(from, j)); from = j + 1; }
-      }
-      n++;
-      const route = (args[2] || "").trim();
-      const ok = (args.length === 2 && args[1].trim() === '""') || (args.length === 3 && (route === '"say"' || (route === '"bubble"' && src.indexOf("eNotice(") >= 0)));
-      if (!ok) bad.push(f + ": " + src.slice(i, j + 1).slice(0, 90));
+/* st13: every statusProblem call in the tree names how its words are spoken: a clearing call, or a route that is "say" (heard
+   through the live region) or "bubble", and then the call sits inside an eNotice(...) call's own arguments or in the same
+   top-level function as one: a notice raised elsewhere in the file covers nothing. */
+function callsIn(src, f, out) {
+  for (let i = src.indexOf("statusProblem("); i >= 0; i = src.indexOf("statusProblem(", i + 1)) {
+    let depth = 0, j = i + "statusProblem".length, from = j + 1; const args = [];
+    for (; j < src.length; j++) {
+      const c = src[j];
+      if (c === "(") depth++;
+      else if (c === ")") { depth--; if (!depth) { args.push(src.slice(from, j)); break; } }
+      else if (c === "," && depth === 1) { args.push(src.slice(from, j)); from = j + 1; }
     }
+    out.n++;
+    const route = (args[2] || "").trim();
+    const fnFrom = src.lastIndexOf("\nfunction ", i), fnTo = src.indexOf("\nfunction ", i), fn = src.slice(Math.max(0, fnFrom), fnTo < 0 ? src.length : fnTo);
+    const ok = (args.length === 2 && args[1].trim() === '""') || (args.length === 3 && (route === '"say"' || (route === '"bubble"' && fn.indexOf("eNotice(") >= 0)));
+    if (!ok) out.bad.push(f + ": " + src.slice(i, j + 1).slice(0, 90));
   }
-  return { n, bad };
+  return out;
+}
+function problemCallers() {
+  const dir = path.join(E.ROOT, "src", "modules"), out = { n: 0, bad: [] };
+  for (const f of fs.readdirSync(dir)) if (f !== "status-text.js") callsIn(fs.readFileSync(path.join(dir, f), "utf8"), f, out);
+  return out;
 }
 
 async function main() {
   const callers = problemCallers();
   check(callers.n >= 4 && !callers.bad.length, "st13 every statusProblem call is a clearing one or names its route: a bubble that spoke it, or the live region", callers);
+  /* The scan shown red on invented sources: a notice raised in another function covers nothing, one in the same function or in the call's own arguments does. */
+  const toy = src => callsIn(src, "toy.js", { n: 0, bad: [] }).bad.length;
+  check(toy('function a(){ eNotice("x",t,b,()=>{ statusProblem("k",m,"bubble"); }); }') === 0
+    && toy('function a(){ eNotice("x",t,b); statusProblem("k",m,"bubble"); }') === 0
+    && toy('function a(){ eNotice("x",t,b); }\nfunction b(){ statusProblem("k",m,"bubble"); }') === 1
+    && toy('function a(){ statusProblem("k",m); }') === 1 && toy('function a(){ statusProblem("k",m,"say"); statusProblem("k",""); }') === 0,
+    "st13 the scan bites: a bubble route needs a notice raised in the same function or by the call's own arguments, and no route at all is refused");
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   {
     const page = await boot();
