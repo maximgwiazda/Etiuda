@@ -397,12 +397,12 @@ function wireModalX(){
 /* Where "leave this screen" goes for the dialog on screen NOW; null means nothing
    behind it, so leaving closes the modal. Set by whichever dialog knows it was opened
    from another; cleared by every dialog as it writes itself into the card, so it cannot
-   outlive its screen. Kept here rather than in each opener's closure because three
-   controls consume it - the X, Escape and the backdrop - and delegated handlers cannot
-   see a closure. */
+   outlive its screen. Kept here rather than in each opener's closure because two
+   controls consume it - the X and Escape - and delegated handlers cannot see a closure.
+   A press outside an editor sets it down rather than closing it, and consumes nothing. */
 let modalBack=null;
 function setModalBack(fn){ modalBack=(typeof fn==="function")?fn:null; }
-/** X, Escape and the backdrop all mean "never mind", so all three land where Cancel lands.
+/** X and Escape both mean "never mind", so both land where Cancel lands; a press outside an editor sets it down instead.
  *  Consumed on use: the parent redraws and sets its own, and a hook that survived its screen
  *  would be worse than none. */
 function dismissModal(alone){
