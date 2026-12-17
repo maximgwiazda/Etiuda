@@ -2814,16 +2814,23 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
    buttons stay at their 22px, and the lists end 28px or more below their last row. 48: over the lanes (47), under the buttons. */
 #stx{position:fixed;left:20px;bottom:7px;z-index:48;display:flex;flex-direction:column;pointer-events:none;
   font:12.5px/17px var(--sans);color:var(--ink)}
-#stxEvent,.stx-bad{position:relative;width:max-content;max-width:var(--stx-max,calc(100vw - 260px));
-  text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
-#stxEvent{opacity:0;transition:opacity var(--m-surface) var(--m-ease)}
-#stxEvent.on{opacity:1}
+#stxEvent,.stx-bad{position:relative;width:max-content;max-width:var(--stx-max,calc(100vw - 260px))}
+/* THE FADE NEVER TOUCHES THE HOST'S OPACITY: that would make the host the backdrop root and the blur would arrive only when
+   the fade is done. The words' colour and shadow fade, and the patch behind them by its own opacity, so the blur is live throughout. */
+#stxEvent{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent;
+  transition:color var(--m-surface) var(--m-ease),text-shadow var(--m-surface) var(--m-ease)}
+#stxEvent.on{color:var(--ink);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
+#stxEvent::before{opacity:0;transition:opacity var(--m-surface) var(--m-ease)}
+#stxEvent.on::before{opacity:1}
 #stxProblems{display:flex;flex-direction:column;gap:7px}
 #stxProblems:not(:empty){margin-top:7px}
-.stx-bad{display:flex;align-items:center;gap:7px;font-weight:600;color:#a34a08;animation:stxIn var(--m-surface) var(--m-ease) both}
+.stx-bad{display:flex;align-items:center;gap:7px;font-weight:600;color:#a34a08;text-shadow:0 0 2px var(--bg),0 0 4px var(--bg);
+  animation:stxIn var(--m-surface) var(--m-ease) both}
+.stx-bad::before{animation:stxVeil var(--m-surface) var(--m-ease) both}
 :root[data-theme=dark] .stx-bad{color:#f5a623}
 .stx-bad .ic{width:15px;height:15px;flex:none}
-@keyframes stxIn{from{opacity:0}}
+@keyframes stxIn{from{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent}}
+@keyframes stxVeil{from{opacity:0}}
 #stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
   background:color-mix(in srgb,var(--bg) 26%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
   mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),

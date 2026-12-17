@@ -39,7 +39,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 30;
+const EXPECTED = 31;
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
 fs.writeFileSync(path.join(lab, "etiuda.html"), fs.readFileSync(E.ENGINE_PATH, "utf8"));
@@ -106,6 +106,13 @@ const problemLine = page => page.evaluate(() => {
   const cs = getComputedStyle(el), r = el.getBoundingClientRect();
   return { text: el.textContent, weight: cs.fontWeight, color: cs.color, glyph: !!el.querySelector("svg"), top: r.top, bottom: r.bottom, live: el.getAttribute("aria-live") };
 });
+/* Every frame's host opacity, patch opacity and patch backdrop-filter, from `sample(page)` until `unsample(page)` gives them back. */
+const sample = page => page.evaluate(() => {
+  const el = document.getElementById("stxEvent"); window.__run = true; window.__frames = [];
+  const tick = () => { if (!window.__run) return; const b = getComputedStyle(el, "::before"); window.__frames.push([+getComputedStyle(el).opacity, +b.opacity, b.backdropFilter]); requestAnimationFrame(tick); };
+  tick();
+});
+const unsample = page => page.evaluate(() => { window.__run = false; return window.__frames; });
 const shut = page => page.evaluate(() => { document.getElementById("stxProblems").textContent = ""; });
 
 async function main() {
@@ -168,7 +175,7 @@ async function main() {
       check(s3.on && s3.text === ARRIVED.en, "st7 and it restarts the clock: still shown past the first six seconds", s3);
       await sleep(Math.max(0, 9700 - (Date.now() - t0)));
       const s4 = await line(page);
-      check(!s4.on && s4.text === "" && s4.opacity === 0, "st6 and it goes out when the restarted clock runs down", s4);
+      check(!s4.on && s4.text === "", "st6 and it goes out when the restarted clock runs down", s4);
 
       // st12: a press's answer is a green message, and the team copy notice stays one.
       await page.evaluate(() => { window.toast("Category added"); });
@@ -185,15 +192,25 @@ async function main() {
     const page = await boot();
     try {
       const t0 = Date.now();
+      await sample(page);
       await page.evaluate(() => { window.statusEvent("One of the desk's own words."); });
+      await sleep(500);
+      const fin = await unsample(page);
       await sleep(5400 - (Date.now() - t0));
       const a = await line(page);
+      await sleep(5900 - (Date.now() - t0));
+      await sample(page);
+      await sleep(6500 - (Date.now() - t0));
+      const fout = await unsample(page);
       await sleep(6700 - (Date.now() - t0));
       const b = await line(page);
-      check(a.on && a.opacity === 1 && !b.on && b.text === "" && b.opacity === 0,
+      const steady = frames => frames.length > 3 && frames.every(f => f[0] === 1 && f[2] === "blur(2.5px)") && frames.some(f => f[1] > 0 && f[1] < 1);
+      check(steady(fin) && steady(fout), "st6 through the fade, in and out, the host's opacity is 1 and the patch's backdrop-filter is present, the patch itself fading",
+        { in: [fin.length, fin.some(f => f[1] > 0 && f[1] < 1), [...new Set(fin.map(f => f[0] + "/" + f[2]))]], out: [fout.length, fout.some(f => f[1] > 0 && f[1] < 1), [...new Set(fout.map(f => f[0] + "/" + f[2]))]] });
+      check(a.on && a.opacity === 1 && !b.on && b.text === "",
         "st6 an event stays six seconds and goes out on the surface tier", { at5_4: a, at6_7: b });
       const tier = await page.evaluate(() => getComputedStyle(document.getElementById("stxEvent")).transitionDuration);
-      check(tier === "0.18s", "st6 in and out on the surface tier", tier);
+      check(tier === "0.18s, 0.18s", "st6 in and out on the surface tier", tier);
 
       await page.evaluate(() => { window.statusEvent("First words."); window.statusEvent("Second words."); });
       await sleep(250);
@@ -282,7 +299,7 @@ async function main() {
         return { still: document.documentElement.classList.contains("e-still"), fade: getComputedStyle(e).transitionDuration, entry: getComputedStyle(b).animationName,
           role: e.getAttribute("role"), live: e.getAttribute("aria-live"), toast: [document.getElementById("toast").getAttribute("role"), document.getElementById("toast").getAttribute("aria-live")] };
       });
-      check(d.still && d.fade === "0s" && d.entry === "none", "st11 under reduced motion the text comes and goes with no fade, and a problem has no entry animation", d);
+      check(d.still && d.fade === "0s, 0s" && d.entry === "none", "st11 under reduced motion the text comes and goes with no fade, and a problem has no entry animation", d);
       const t0 = Date.now();
       await page.evaluate(() => { window.statusEvent("Quiet words."); });
       await sleep(6150 - (Date.now() - t0));
