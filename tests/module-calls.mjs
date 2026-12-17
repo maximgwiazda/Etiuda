@@ -6399,6 +6399,7 @@ const CARD_B = {
       this._h = String(h || "");
       Object.keys(byId).forEach(k => { if (!keepIds.has(k)) delete byId[k]; });
       nodes.length = 0;
+      let strip = null;
       const re = /<(input|textarea|select|button|div|span|h2)\b([^>]*)>/gi;
       for (const m of this._h.matchAll(re)) {
         const tag = m[1].toUpperCase(), raw = m[2], attrs = {};
@@ -6408,11 +6409,13 @@ const CARD_B = {
           dataset: { l: attrs["data-l"], ic: attrs["data-ic"], col: attrs["data-col"], v: attrs["data-v"] } });
         nodes.push(n);
         if (n.id) byId["#" + n.id] = n;
+        /* The strip answers for its own children only, its label and its tabs as lang-tabs.js writes them in a row. */
+        if (strip && ((tag === "SPAN" && n.classList.contains("lang-tabs-lab")) || (tag === "BUTTON" && attrs.role === "tab"))) strip.kids.push(n);
+        else strip = null;
         if (n.classList.contains("lang-tabs")) {
           byId[".lang-tabs"] = n;
-          /* The category editor reads the chosen tab from its own strip (editors.js), not from the page. */
-          n.querySelector = sel => sel === "button.on"
-            ? nodes.find(x => x.tag === "BUTTON" && x.attrs["data-l"] != null && x.classList.contains("on")) || null : null;
+          strip = n; n.kids = [];
+          n.querySelector = sel => sel === "button.on" ? n.kids.find(x => x.tag === "BUTTON" && x.classList.contains("on")) || null : null;
         }
       }
     }
@@ -6427,10 +6430,13 @@ const CARD_B = {
     : sel === "[data-v]" ? nodes.filter(x => x.attrs["data-v"] != null) : [];
   byId["#toast"] = toastEl; byId["#modal"] = modalEl; byId["#modalCard"] = modalCard;
   byId["#list"] = listEl; byId["#pills"] = pillsEl; byId["#intent"] = intentEl;
+  const strayTab = () => { const first = nodes.find(x => x.tag === "BUTTON" && x.attrs.role === "tab");
+    return first ? mkNode({ tag: "BUTTON", className: "on", attrs: { "data-l": first.attrs["data-l"], role: "tab" } }) : null; };
   globalThis.document = {
     body, activeElement: body,
-    querySelector: sel => sel === ".lang-tabs button.on"
-      ? nodes.find(x => x.tag === "BUTTON" && x.attrs["data-l"] != null && x.classList.contains("on")) || null
+    /* The page's first strip is another editor's, still on its primary tab: an editor that reads its tab from the page
+       instead of its own strip previews the primary name, and 908ce2 and 908ce3 say so. */
+    querySelector: sel => sel === ".lang-tabs button.on" ? strayTab()
       : sel === "#eUndo" ? made.filter(n => n.id === "eUndo" && !n.gone).pop() || null
       : byId[sel] || null,
     querySelectorAll: () => [],

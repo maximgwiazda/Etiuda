@@ -142,12 +142,13 @@ function openCategoryEditor(k,fromPill){
       '<button type="button" class="btn" id="ceCancel">Cancel</button>'+
       '<button type="button" class="btn primary" id="ceSave">Save</button>'
   });
+  /* This editor's own controls, found in its own card as it is built: a lookup across the page finds the first editor
+     standing, which may be another category editor beside this one or minimised. */
+  const own=sel=>modalCard.querySelector(sel);
   const nameEls={};
-  CONTENT_LANGS.forEach(l=>{ nameEls[l]=$("#"+langFieldId("ce","name",l)); });
+  CONTENT_LANGS.forEach(l=>{ nameEls[l]=own("#"+langFieldId("ce","name",l)); });
   const nameVal=l=>(nameEls[l] && typeof nameEls[l].value==="string") ? nameEls[l].value.trim() : "";
-  /* This editor's own strip and preview, held from its build: a lookup across the page finds the first editor standing,
-     which may be another category editor beside this one or minimised. */
-  const ceStrip=modalCard.querySelector(".lang-tabs"), prevEl=$("#cePrev");
+  const ceStrip=own(".lang-tabs"), prevEl=own("#cePrev");
   if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
   function drawPrev(){
     /* Previews the language of the OPEN TAB, not the interface. With a strip on screen the tab
@@ -169,29 +170,29 @@ function openCategoryEditor(k,fromPill){
     });
   }
   CONTENT_LANGS.forEach(l=>{ if(nameEls[l]) nameEls[l].oninput=drawPrev; });
-  $("#ceIcons").onclick=e=>{
+  own("#ceIcons").onclick=e=>{
     const b=e.target.closest("[data-ic]"); if(!b) return;
     iconKey=b.getAttribute("data-ic"); markOn("[data-ic]","data-ic",iconKey); drawPrev();
   };
-  $("#ceCols").onclick=e=>{
+  own("#ceCols").onclick=e=>{
     const b=e.target.closest("[data-col]"); if(!b) return;
     const v=b.getAttribute("data-col");
     slot=v==="" ? null : +v; markOn("[data-col]","data-col",slot==null ? "" : slot); drawPrev();
   };
   /* Staged like the icon and the colour and written by Save; the Library's asterisk applies on
      the spot because it has no Save. */
-  const supBox=$("#ceAlways");
+  const supBox=own("#ceAlways");
   supBox.onchange=()=>{ always=supBox.checked; };
-  $("#ceCancel").onclick=leave;
-  const del=$("#ceDelete");
+  own("#ceCancel").onclick=leave;
+  const del=own("#ceDelete");
   if(del && canDelete) del.onclick=()=>{
     /* removeCategory keeps its own guard and its own Undo - this button is the affordance, not
        the safety. Leaving rather than reopening afterwards: the screen you were editing no longer
        exists. */
     if(removeCategory(k)) leave();
   };
-  if($("#ceReset")) $("#ceReset").onclick=()=>{
-    const from=originOf($("#ceReset"));
+  if(own("#ceReset")) own("#ceReset").onclick=()=>{
+    const from=originOf(own("#ceReset"));
     const was=packSnapshot();
     resetCategory(k);
     drawPills(); render();
@@ -204,7 +205,7 @@ function openCategoryEditor(k,fromPill){
     }, null, from);
     openCategoryEditor(k, fromPill);   // redraws the fields, and the button goes with them
   };
-  $("#ceSave").onclick=()=>{
+  own("#ceSave").onclick=()=>{
     if(!edCanSave()) return;   // its entry is gone (dialog.js, edMarkGone)
     const nm=nameVal(primary);
     if(nm && nm!==orig){

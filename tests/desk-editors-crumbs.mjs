@@ -32,7 +32,8 @@
  *   ec17 two category editors and the tick box: ticking one leaves the other's box and both flags alone, Save writes only its
  *        own flag, the other keeps its tick while minimised, and brought forward and cancelled it writes nothing
  *   ec18 staged until Save: the flag and the pack are unchanged while a tile, a colour and the tick are chosen; Automatic then
- *        Cancel keeps the pick on reopening; the X, Escape and the backdrop discard as Cancel does
+ *        Cancel keeps the pick on reopening; the X and Escape discard as Cancel does, and a press outside the editor, which
+ *        sets it down rather than closing it, writes nothing either
  *   ec19 colour slot 0, Blue, is written by Save and taken away by Automatic and Save
  *   ec20 a pick pinned by an earlier build, equal to the guess, opens on its own tile and swatch and survives a Save
  *   ec21 Reset is off with no pick and with a pick equal to the catalog's; after another pick it is on, and it hands the
@@ -363,14 +364,15 @@ try {
       if (at) await p.mouse.click(at.x, at.y);
     }
     await sleep(300);
-    s18.ways[way] = { open: await p.evaluate(() => !!document.querySelector("#modalCard #ceIcons")), picks: await picks(C), flag: (await flags(C))[0] };
+    s18.ways[way] = { open: await p.evaluate(() => !!document.querySelector("#modalCard #ceIcons")), rest: await p.evaluate(() => document.getElementById("modal").classList.contains("ed-rest")),
+      picks: await picks(C), flag: (await flags(C))[0] };
     await undoAway(); await p.evaluate(() => closeAllDialogs()); await sleep(250);
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check(same(s18.mid.picks, s18.before) && s18.mid.flag === s18.flag && same(s18.cancelled.picks, s18.before) && s18.cancelled.flag === s18.flag
     && s18.saved.ic === tC && s18.saved.col === 3 && s18.reopened.on.ic === tC && s18.reopened.on.col === "3" && same(s18.reopened.picks, s18.saved)
-    && Object.values(s18.ways).every(w => !w.open && same(w.picks, s18.saved) && w.flag === s18.flag),
-    "ec18 staged until Save: flag and pack unchanged mid-edit; Automatic then Cancel keeps the pick; the X, Escape and the backdrop discard as Cancel does",
+    && Object.values(s18.ways).every(w => same(w.picks, s18.saved) && w.flag === s18.flag) && !s18.ways.x.open && !s18.ways.escape.open,
+    "ec18 staged until Save: flag and pack unchanged mid-edit; Automatic then Cancel keeps the pick; the X and Escape discard as Cancel does, and a press outside writes nothing",
     { s18, tC });
 
   /* ec19: Blue is slot 0. */

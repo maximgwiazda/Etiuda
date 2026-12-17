@@ -37645,12 +37645,13 @@ What is typed here stays in this browser.`;
         return '<div class="mf-left"><span title="' + esc(why) + '"><button type="button" class="btn danger mf-del" id="ceDelete"' + (canDelete ? "" : ' disabled aria-disabled="true"') + ' title="' + esc(why) + '">Delete</button></span><button type="button" class="btn mf-reset" id="ceReset">Reset</button></div>';
       })() + '<button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">Save</button>'
     });
+    const own = (sel) => modalCard.querySelector(sel);
     const nameEls = {};
     CONTENT_LANGS.forEach((l) => {
-      nameEls[l] = $("#" + langFieldId("ce", "name", l));
+      nameEls[l] = own("#" + langFieldId("ce", "name", l));
     });
     const nameVal = (l) => nameEls[l] && typeof nameEls[l].value === "string" ? nameEls[l].value.trim() : "";
-    const ceStrip = modalCard.querySelector(".lang-tabs"), prevEl = $("#cePrev");
+    const ceStrip = own(".lang-tabs"), prevEl = own("#cePrev");
     if (ceStrip) ceStrip.addEventListener("click", () => setTimeout(drawPrev, 0));
     function drawPrev() {
       const onTab = ceStrip && ceStrip.querySelector("button.on");
@@ -37669,14 +37670,14 @@ What is typed here stays in this browser.`;
     CONTENT_LANGS.forEach((l) => {
       if (nameEls[l]) nameEls[l].oninput = drawPrev;
     });
-    $("#ceIcons").onclick = (e) => {
+    own("#ceIcons").onclick = (e) => {
       const b = e.target.closest("[data-ic]");
       if (!b) return;
       iconKey = b.getAttribute("data-ic");
       markOn("[data-ic]", "data-ic", iconKey);
       drawPrev();
     };
-    $("#ceCols").onclick = (e) => {
+    own("#ceCols").onclick = (e) => {
       const b = e.target.closest("[data-col]");
       if (!b) return;
       const v = b.getAttribute("data-col");
@@ -37684,17 +37685,17 @@ What is typed here stays in this browser.`;
       markOn("[data-col]", "data-col", slot == null ? "" : slot);
       drawPrev();
     };
-    const supBox = $("#ceAlways");
+    const supBox = own("#ceAlways");
     supBox.onchange = () => {
       always = supBox.checked;
     };
-    $("#ceCancel").onclick = leave;
-    const del = $("#ceDelete");
+    own("#ceCancel").onclick = leave;
+    const del = own("#ceDelete");
     if (del && canDelete) del.onclick = () => {
       if (removeCategory(k)) leave();
     };
-    if ($("#ceReset")) $("#ceReset").onclick = () => {
-      const from = originOf($("#ceReset"));
+    if (own("#ceReset")) own("#ceReset").onclick = () => {
+      const from = originOf(own("#ceReset"));
       const was = packSnapshot();
       resetCategory(k);
       drawPills();
@@ -37711,7 +37712,7 @@ What is typed here stays in this browser.`;
       }, null, from);
       openCategoryEditor(k, fromPill);
     };
-    $("#ceSave").onclick = () => {
+    own("#ceSave").onclick = () => {
       if (!edCanSave()) return;
       const nm = nameVal(primary);
       if (nm && nm !== orig) {
