@@ -53,10 +53,13 @@
  *          on an elevated start
  *   im15 REMOVE MY DATA TAKES THE WHOLE DATA FOLDER: un.ClearDataFolder and un.ClearDeskFolder replayed over a data folder in memory,
  *       everything gone, the relay mirror and catalog-history with it, then the folder; a survivor named in the failure log, once
- *       b  where the clearing runs: the person's own instance where another account's administrator elevated it, in place otherwise
+ *       b  where the clearing runs: the person's own instance where another account's administrator elevated it, in place where the run
+ *          was never elevated from the person's; an elevated run whose hand-off failed clears nothing and names it
  *       c  un.etiudaLeftLog run: one appended block an entry in the failure log, under its own head
- *       d  the default catalog folder, Documents\Etiuda's catalogs and desks, by Reset's rule (planReset), never through a link
- *       e  --delete-app-data clears as the ticked box does
+ *       d  the default catalog folder, Documents\Etiuda\catalogs, by Reset's rule (planReset): only the files Reset takes, never a
+ *          folder, never through a link; desks\ stays whole
+ *       e  --delete-app-data clears as the ticked box does, and an update's or a reinstall's /KEEP_APP_DATA beside it keeps everything
+ *       g  a desk file that is there and cannot be read keeps the default catalog folder, as one naming a folder does
  *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
  *       the program's files gone, a person's kept, before the folder's own removal
  *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
@@ -114,7 +117,8 @@ function replay(nsh, entry, fsys, vars, args, more) {
   const bodies = {}, stubs = (more && more.stubs) || {};
   for (const name of ["etiudaListWalk", "etiudaStageWhole"].concat((more && more.fns) || [])) {
     const b = fnOf(nsh, name) || fnIn(nsh, name);
-    if (b) bodies[name] = code(b).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+    /* more.pre: a compiler directive inside the function is read as compiled, every define given. */
+    if (b) bodies[name] = code(b).map(l => l.replace(/\s+[#;] ?plant:\S+$/, "")).filter(l => !(more && more.pre && /^!/.test(l)));
   }
   if (!bodies[entry]) return null;
   const V = Object.assign({ $R0: "", $R1: "", $R2: "", $R3: "", $R4: "", $R5: "", $R6: "", $0: "", $1: "" }, vars);
@@ -175,7 +179,14 @@ function replay(nsh, entry, fsys, vars, args, more) {
       else if (op === "StrCmp") go(val(t[1]).toLowerCase() === val(t[2]).toLowerCase() ? t[3] : t[4]);
       else if (op === "IntCmp") { const a = parseInt(val(t[1]), 0) || 0, b = parseInt(val(t[2]), 0) || 0; go(a === b ? t[3] : a < b ? t[4] : t[5]); }
       else if (op === "IntOp") { const a = parseInt(val(t[2]), 0) || 0, b = parseInt(val(t[4]), 0) || 0; V[t[1]] = String(t[3] === "&" ? a & b : t[3] === "+" ? a + b : NaN); }
-      else if (op === "FindFirst") { const d = fullOf(val(t[3]).replace(/\\\*\.\*$/, "")); finds.push(fsys.dirs.has(d) ? [".", ".."].concat(kids(d)) : []); V[t[1]] = String(finds.length - 1); V[t[2]] = finds[finds.length - 1].shift() || ""; }
+      else if (op === "FindFirst") {
+        const p = val(t[3]), cut = p.lastIndexOf("\\"), d = fullOf(p.slice(0, cut)), mask = p.slice(cut + 1);
+        const re = new RegExp("^" + mask.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
+        finds.push(fsys.dirs.has(d) ? (mask === "*.*" ? [".", ".."].concat(kids(d)) : kids(d).filter(n => re.test(n))) : []);
+        V[t[1]] = String(finds.length - 1); V[t[2]] = finds[finds.length - 1].shift() || "";
+      }
+      else if (op === "StrLen") V[t[1]] = String(val(t[2]).length);
+      else if (op === "nsExec::Exec") { (fsys.ran = fsys.ran || []).push(l); stack.push(String(more && more.exec !== undefined ? more.exec : "1")); }
       else if (op === "FindNext") V[t[2]] = finds[+V[t[1]]].shift() || "";
       else if (op === "FindClose") { /* nothing held */ }
       else if (op === "ReadINIStr") { const f = fsys.files.get(parentOf(val(t[2]))); const got = f ? iniGet(f.text || "", val(t[3]), val(t[4])) : ""; if (!got) errors = true; V[t[1]] = got; }
@@ -1652,12 +1663,15 @@ const clearedWhere = (nsh, c) => {
       const live = open.every(Boolean);
       let m;
       if ((m = /^\$\{If\} (\S+) (==|!=) (\S+)$/.exec(l))) { const a = env.val(m[1]), b = env.val(m[3]); open.push(m[2] === "==" ? a === b : a !== b); continue; }
+      if (l === "${OrIfNot} ${UAC_IsInnerInstance}") { open.push(open.pop() || !c.inner); continue; }
       if (l === "${Else}") { open.push(!open.pop()); continue; }
       if (l === "${EndIf}") { if (!open.length) return; open.pop(); continue; }
       if (!live) continue;
       if ((m = /^StrCpy (\$R\d) (\S+)$/.exec(l))) env.R[m[1]] = env.val(m[2]);
       else if ((m = /^Push (\$R\d)$/.exec(l))) env.stack.push(env.R[m[1]]);
       else if ((m = /^Pop (\$R\d)$/.exec(l))) env.R[m[1]] = env.stack.pop();
+      else if ((m = /^Push "([^"$]*)"$/.exec(l))) env.stack.push(m[1]);
+      else if (l === "Call un.etiudaLeftLog") out.push({ by: env.who, logged: env.stack.pop() });
       else if (l === "SetShellVarContext current") env.ctx = "current";
       else if (l === "SetShellVarContext all") env.ctx = "all";
       else if (l === "!insertmacro etiudaDeskDataClear") out.push({ by: env.who, at: env.appdata() });
@@ -1685,19 +1699,23 @@ const placeHolds = nsh => {
   const sameAdmin = clearedWhere(nsh, { mode: "all", inner: true, ownAppdata: "P", outerAppdata: "P" });
   const otherAdmin = clearedWhere(nsh, { mode: "all", inner: true, ownAppdata: "A", outerAppdata: "P" });
   const noOuter = clearedWhere(nsh, { mode: "all", inner: false, ownAppdata: "A" });
+  const unreached = clearedWhere(nsh, { mode: "all", inner: true, ownAppdata: "A" });
   const ok = same(perUser, [{ by: "person", at: "P" }]) && same(sameAdmin, [{ by: "elevated", at: "P" }])
     && same(otherAdmin, [{ by: "person", at: "P" }]) && same(noOuter, [{ by: "person", at: "A" }]) && otherAdmin.ctx === "all"
-    && otherAdmin.outerCtx === "all";
-  return { ok, why: JSON.stringify({ perUser, sameAdmin, otherAdmin, noOuter }) };
+    && otherAdmin.outerCtx === "all" && same(unreached, [{ by: "elevated", logged: "the data of the account that started the uninstall" }]);
+  return { ok, why: JSON.stringify({ perUser, sameAdmin, otherAdmin, noOuter, unreached }) };
 };
 const ph = placeHolds(NSH);
 check(ph.ok, "im15b Remove my data clears the profile of the person who ran the uninstall: where an administrator of another account answered"
   + " the elevation prompt it is cleared once, in the person's own instance and never in the administrator's profile; the same account, a"
-  + " per-user uninstall and a run with no person's instance clear in place once as before; $R8 and $R9 come back as they were", ph.why);
+  + " per-user uninstall and a run never elevated from the person's clear in place once as before; an elevated run whose hand-off to the"
+  + " person's instance failed clears nothing and names it in the failure log; $R8 and $R9 come back as they were", ph.why);
 check(!placeHolds(NSH.replace("    !insertmacro etiudaAsUser etiudaDeskDataRun\n", "")).ok,
   "im15b control: no run in the person's instance, the administrator's profile cleared, reads red");
-check(!placeHolds(NSH.replace("    ${If} $R9 != \"ran\"\n      !insertmacro etiudaDeskDataClear\n    ${EndIf}\n", "    !insertmacro etiudaDeskDataClear\n")).ok,
+check(!placeHolds(NSH.replace("    ${If} $R9 != \"ran\"\n", "    ${If} 1 == 1\n")).ok,
   "im15b control: the elevated instance clearing whatever the person's instance did reads red");
+check(!placeHolds(NSH.replace("      ${OrIfNot} ${UAC_IsInnerInstance}\n", "      ${OrIf} $R9 == \"unreached\"\n")).ok,
+  "im15b control: the elevated instance clearing the administrator's profile where the hand-off failed reads red");
 check(!placeHolds(NSH.replace("  ${If} $APPDATA == $R8\n    StrCpy $R9 \"same\"\n  ${Else}\n    !insertmacro etiudaDeskDataClear\n    StrCpy $R9 \"ran\"\n  ${EndIf}\n",
   "  !insertmacro etiudaDeskDataClear\n  StrCpy $R9 \"ran\"\n")).ok,
   "im15b control: the same account's profile cleared from the person's instance, the same-account path changed, reads red");
@@ -1760,72 +1778,103 @@ check(!leftLogHolds(NSH.replace("    FileOpen $R7 \"$TEMP\\${ETIUDA_FAIL_LOG}\" 
 check(!leftLogHolds(NSH.replace("      FileWrite $R7 \"step: $R0 could not be removed$\\r$\\n\"\n", "")).ok,
   "im15c control: the block without the entry's path reads red");
 
-/* im15d: the default catalog folder, un.ClearDeskDocs replayed: Documents\Etiuda's catalogs and desks go where no desk file names a
-   folder (un.DeskFolderChosen's stand-in answers), never through a link, Etiuda once empty; a survivor named. Held beside planReset,
-   the desk's own Reset, on real folders: the uninstaller never takes a default Reset would not. */
-const DOCS = "$DOCUMENTS\\Etiuda";
+/* im15d: the default catalog folder, un.ClearDeskDocs replayed: in Documents\Etiuda\catalogs only the files Reset takes (desk-reset.cjs
+   ownedName: etiuda-ring.json, etiuda-team.json and *.ec), a link among them as itself, never a folder; desks\ whole, as its folders are
+   named by a hash of each desk's key; the folders once empty; never where a desk file names a folder or a team (un.DeskFolderChosen's
+   stand-in answers), never through a link; a survivor named. Held beside planReset, the desk's own Reset, on real folders. */
+const DOCS = "$DOCUMENTS\\Etiuda", CATS = DOCS + "\\catalogs";
 const docsTree = () => ({
-  dirs: new Set([DOCS, DOCS + "\\catalogs", DOCS + "\\desks", DOCS + "\\desks\\k-1", "Y"]),
-  files: new Map([[DOCS + "\\catalogs\\Team.ec", F(1)], [DOCS + "\\desks\\k-1\\Own.ec", F(1)], ["Y\\Chosen.ec", F(1)]]), links: new Map() });
+  dirs: new Set([DOCS, CATS, CATS + "\\Sub", CATS + "\\Folder.ec", DOCS + "\\desks", DOCS + "\\desks\\k-1", "Y"]),
+  files: new Map([[CATS + "\\Team.ec", F(1)], [CATS + "\\etiuda-ring.json", F(1)], [CATS + "\\ETIUDA-TEAM.JSON", F(1)], [CATS + "\\notes.txt", F(1)],
+    [CATS + "\\.ec", F(1)], [CATS + "\\Sub\\Inner.ec", F(1)], [DOCS + "\\desks\\k-1\\Own.ec", F(1)], ["Y\\Chosen.ec", F(1)]]),
+  links: new Map([[CATS + "\\Linked.ec", "Y"]]) });
 const docsRun = (nsh, fsys, chosen) => tryOr(() => replay(nsh, "un.ClearDeskDocs", fsys, {}, [], { fns: ["un.ClearDeskDocs"],
   stubs: { "un.etiudaRemoveTree": removeTreeStub, "un.etiudaLeftLog": leftStub, "un.DeskFolderChosen": st => st.push(chosen ? "1" : "0") } }), null);
+const OWNED_GONE = [CATS + "\\Team.ec", CATS + "\\etiuda-ring.json", CATS + "\\ETIUDA-TEAM.JSON", CATS + "\\Linked.ec"];
 const docsHold = nsh => {
   const r1 = docsRun(nsh, docsTree(), false);
-  const takes = !!r1 && !has(r1, DOCS) && has(r1, "Y\\Chosen.ec") && r1.stack.length === 0 && !(r1.fsys.left || []).length;
-  const own = docsTree(); own.files.set(DOCS + "\\notes.txt", F(1));
-  const r2 = docsRun(nsh, own, false);
-  const leavesOwn = !!r2 && has(r2, DOCS + "\\notes.txt") && !has(r2, DOCS + "\\catalogs") && !has(r2, DOCS + "\\desks");
+  const takes = !!r1 && OWNED_GONE.every(p => !has(r1, p)) && r1.stack.length === 0 && !(r1.fsys.left || []).length;
+  const stays = !!r1 && [CATS + "\\notes.txt", CATS + "\\.ec", CATS + "\\Sub\\Inner.ec", CATS + "\\Folder.ec", DOCS + "\\desks\\k-1\\Own.ec", "Y\\Chosen.ec"]
+    .every(p => has(r1, p));
+  const bare = { dirs: new Set([DOCS, CATS]), files: new Map([[CATS + "\\Team.ec", F(1)]]), links: new Map() };
+  const r2 = docsRun(nsh, bare, false);
+  const emptied = !!r2 && !has(r2, CATS) && !has(r2, DOCS);
   const r3 = docsRun(nsh, docsTree(), true);
-  const chosenKept = !!r3 && has(r3, DOCS + "\\catalogs\\Team.ec") && has(r3, DOCS + "\\desks\\k-1\\Own.ec");
+  const chosenKept = !!r3 && OWNED_GONE.every(p => has(r3, p));
   const linkedTop = { dirs: new Set(["Z", "Z\\catalogs"]), files: new Map([["Z\\catalogs\\Team.ec", F(1)]]), links: new Map([[DOCS, "Z"]]) };
   const r4 = docsRun(nsh, linkedTop, false);
   const topLink = !!r4 && r4.fsys.links.has(DOCS) && has(r4, "Z\\catalogs\\Team.ec");
-  const linkedCat = docsTree(); linkedCat.links.set(DOCS + "\\catalogs", "Y");
-  for (const p of [...linkedCat.dirs]) if (p.startsWith(DOCS + "\\catalogs")) linkedCat.dirs.delete(p);
-  linkedCat.files.delete(DOCS + "\\catalogs\\Team.ec");
+  const linkedCat = { dirs: new Set([DOCS, "Y"]), files: new Map([["Y\\Team.ec", F(1)]]), links: new Map([[CATS, "Y"]]) };
   const r5 = docsRun(nsh, linkedCat, false);
-  const catLink = !!r5 && r5.fsys.links.has(DOCS + "\\catalogs") && has(r5, "Y\\Chosen.ec") && has(r5, DOCS + "\\desks\\k-1\\Own.ec");
-  const held = docsTree(); held.stuck = new Set([DOCS + "\\desks"]);
+  const catLink = !!r5 && r5.fsys.links.has(CATS) && has(r5, "Y\\Team.ec");
+  const held = docsTree(); held.locked = new Set([CATS + "\\Team.ec"]);
   const r6 = docsRun(nsh, held, false);
-  const named = !!r6 && JSON.stringify(r6.fsys.left || []) === JSON.stringify([DOCS + "\\desks"]) && !has(r6, DOCS + "\\catalogs");
+  const named = !!r6 && JSON.stringify(r6.fsys.left || []) === JSON.stringify([CATS + "\\Team.ec"]) && !has(r6, CATS + "\\etiuda-ring.json");
   const clear = code(macro(nsh, "etiudaDeskDataClear"));
   const first = clear[0] === "!if \"${APP_ID}\" == \"app.etiuda.desktop\"" && clear[1] === "Call un.ClearDeskDocs";
   const guarded = /\n[ \t]*!if "\$\{APP_ID\}" == "app\.etiuda\.desktop"\n[ \t]*Function un\.ClearDeskDocs\n/.test("\n" + nsh);
-  const chooser = code(fnIn(nsh, "un.DeskFolderChosen"));
-  const asks = chooser[1] === "nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:eCatalogFolder ${ETIUDA_DESK_FILES}`"
-    && chooser.join("\n").includes("StrCmp $R0 \"1\" 0 unChosenYes\nStrCpy $R0 \"0\"");
-  const ok = takes && leavesOwn && chosenKept && topLink && catLink && named && first && guarded && asks;
-  return { ok, why: JSON.stringify({ takes, leavesOwn, chosenKept, topLink, catLink, named, first, guarded, asks }) };
+  const chooser = code(fnIn(nsh, "un.DeskFolderChosen")).join("\n");
+  const asks = chooser.includes("nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`")
+    && chooser.includes("StrCmp $R0 \"1\" 0 unChosenYes\nStrCpy $R0 \"0\"");
+  const ok = takes && stays && emptied && chosenKept && topLink && catLink && named && first && guarded && asks;
+  return { ok, why: JSON.stringify({ takes, stays, emptied, chosenKept, topLink, catLink, named, first, guarded, asks }) };
 };
 const dh = docsHold(NSH);
-check(dh.ok, "im15d Remove my data takes the desk's default catalog folder, Documents\\Etiuda's catalogs and desks, then Etiuda once empty,"
-  + " read in the same profile as the data folder and before it; never where a desk file names a catalog folder, never through a link"
-  + " (Etiuda or catalogs), a person's own file there kept; a survivor named; only in the shipped desk's uninstaller", dh.why);
+check(dh.ok, "im15d Remove my data takes from Documents\\Etiuda\\catalogs only the files Reset takes (etiuda-ring.json, etiuda-team.json, *.ec), a link"
+  + " among them as itself, never a folder; desks\\ stays whole; each folder once empty; never where a desk file names a catalog folder or a"
+  + " team, never through a link (Etiuda or catalogs); a survivor named; only in the shipped desk's uninstaller", dh.why);
 check(!docsHold(NSH.replace("    StrCmp $R2 \"0\" 0 unDocsDone\n", "")).ok, "im15d control: the default taken though a desk file names a folder reads red");
 check(!docsHold(NSH.replace("    IntCmp $R1 0 0 unDocsDone unDocsDone\n    unDocsAsk:\n", "    unDocsAsk:\n")).ok, "im15d control: a linked catalogs folder not skipped reads red");
+check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15d control: a folder among the owned names taken reads red");
 {
-  /* planReset on real folders: the default is a root with no setting, not with another folder set, not where catalogs is a link. */
+  /* planReset on real folders: what it removes under the default is what the replay removes, over the same tree; a setting naming
+     another folder, a share holding the default, and catalogs a link make neither take anything. */
   const DR = require(path.join(ROOT, "shell", "desk-reset.cjs"));
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "im15d-"));
   const mk = p => { fs.mkdirSync(p, { recursive: true }); return p; };
   const user = mk(path.join(base, "user")), top = mk(path.join(base, "Docs", "Etiuda")), def = mk(path.join(top, "catalogs")), other = mk(path.join(base, "Other"));
-  const isRoot = (setting) => { const p = DR.planReset({ userData: user, catalogSetting: setting, defaultCatalog: def, defaultDeskRoot: top });
-    return !!p.ok && p.roots.some(r => path.resolve(r) === path.resolve(def)); };
-  const unset = isRoot(""), otherSet = isRoot(other);
+  mk(path.join(def, "Sub")); mk(path.join(def, "Folder.ec")); mk(path.join(top, "desks", "k-1"));
+  for (const f of ["Team.ec", "etiuda-ring.json", "ETIUDA-TEAM.JSON", "notes.txt", ".ec", "Sub\\Inner.ec"]) fs.writeFileSync(path.join(def, f), "x");
+  fs.writeFileSync(path.join(top, "desks", "k-1", "Own.ec"), "x");
+  const plan = (setting, shares) => DR.planReset({ userData: user, catalogSetting: setting, defaultCatalog: def, defaultDeskRoot: top, shares: shares || [] });
+  const under = p => (p.ok ? p.remove : []).filter(r => r.startsWith(top + path.sep)).map(r => path.relative(def, r).toUpperCase()).sort();
+  const unset = under(plan("")), otherSet = under(plan(other)), shared = under(plan("", [top]));
   let linkCase = null;
-  try { fs.rmdirSync(def); fs.symlinkSync(other, def, "junction"); linkCase = isRoot(""); } catch (e) { linkCase = null; }
+  try { fs.renameSync(def, def + "-real"); fs.symlinkSync(other, def, "junction"); linkCase = under(plan("")); } catch (e) { linkCase = null; }
   try { fs.unlinkSync(def); } catch (e) { /* not made */ }
   fs.rmSync(base, { recursive: true, force: true });
-  const r1 = docsRun(NSH, docsTree(), false), r3 = docsRun(NSH, docsTree(), true);
-  const lc = docsTree(); lc.links.set(DOCS + "\\catalogs", "Y"); for (const p of [...lc.dirs]) if (p.startsWith(DOCS + "\\catalogs")) lc.dirs.delete(p); lc.files.delete(DOCS + "\\catalogs\\Team.ec");
-  const r5 = docsRun(NSH, lc, false);
-  const nsisTakes = { unset: !!r1 && !has(r1, DOCS + "\\catalogs"), otherSet: !!r3 && !has(r3, DOCS + "\\catalogs"), linkCase: !!r5 && !r5.fsys.links.has(DOCS + "\\catalogs") };
-  const same = unset === true && otherSet === false && linkCase === false
-    && nsisTakes.unset === unset && nsisTakes.otherSet === otherSet && nsisTakes.linkCase === linkCase;
-  check(same, "im15d the uninstaller's line is Reset's (shell/desk-reset.cjs planReset): with no catalog folder set the default is taken by"
-    + " both, with another folder set by neither, with catalogs a link by neither; a setting naming the default itself is kept by the"
-    + " uninstaller, which reads no path", JSON.stringify({ planReset: { unset, otherSet, linkCase }, nsisTakes }));
+  const fromTree = docsTree(); fromTree.links.clear();
+  const r1 = docsRun(NSH, fromTree, false), r3 = docsRun(NSH, docsTree(), true);
+  const gone = r => [...docsTree().files.keys()].filter(p => p.startsWith(CATS + "\\") && !has(r, p)).map(p => p.slice(CATS.length + 1).toUpperCase()).sort();
+  const nsis = { unset: r1 ? gone(r1) : null, chosen: r3 ? gone(r3) : null };
+  const same = JSON.stringify(unset) === JSON.stringify(nsis.unset) && unset.length === 3 && otherSet.length === 0 && shared.length === 0
+    && Array.isArray(linkCase) && linkCase.length === 0 && JSON.stringify(nsis.chosen) === "[]";
+  check(same, "im15d the uninstaller's line is Reset's (shell/desk-reset.cjs planReset): over the same tree both take the same files from"
+    + " the default and no folder; with another folder set, a team's share over the default or catalogs a link neither takes anything (the"
+    + " uninstaller keeps for any setting or team its desk file names, and keeps desks\\ whole where Reset takes this desk's own)",
+    JSON.stringify({ planReset: { unset, otherSet, shared, linkCase }, nsis }));
 }
+
+/* im15g: un.DeskFolderChosen replayed: a desk file under any of the desk's folder names that is there and cannot be read (locked, or
+   barred to this account) answers "1", as findstr would answer it "not found"; readable files are searched, "1" from findstr alone
+   answering "0". */
+const chosenRun = (nsh, held, exec) => {
+  const D = "$APPDATA\\${APP_FILENAME}";
+  const fsys = { dirs: new Set([D]), files: new Map([[D + "\\desk.json", F(1)], [D + "\\desk.bak1.json", F(1)]]), links: new Map(),
+    held: new Map(held ? [[D + "\\" + held, Infinity]] : []) };
+  return tryOr(() => replay(nsh, "un.DeskFolderChosen", fsys, { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4", $R5: "r5" }, [],
+    { fns: ["un.DeskFolderChosen", "un.etiudaAllRead"], pre: true, exec }), null);
+};
+const chosenHolds = nsh => {
+  const answer = r => r && r.stack.length === 1 && ["$R0", "$R1", "$R2", "$R3", "$R4", "$R5"].every(k => r.V[k] === k.slice(1).toLowerCase()) ? r.stack[0] : null;
+  const readable = chosenRun(nsh, "", "1"), named = chosenRun(nsh, "", "0"), locked = chosenRun(nsh, "desk.json", "1"), lockedBak = chosenRun(nsh, "desk.bak1.json", "1");
+  const out = { readable: answer(readable) === "0" && (readable.fsys.ran || []).length === 1, named: answer(named) === "1",
+    locked: answer(locked) === "1" && !(locked.fsys.ran || []).length, lockedBak: answer(lockedBak) === "1" };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+check(chosenHolds(NSH).ok, "im15g a desk file that is there and cannot be read keeps the default catalog folder, desk.json or a backup, before findstr is"
+  + " asked; readable files with nothing named let it go", JSON.stringify(chosenHolds(NSH)));
+check(!chosenHolds(NSH.replace("    StrCpy $R4 \"unread\"\n", "")).ok, "im15g control: a file that cannot be read counted as read reads red");
 
 /* im15e: --delete-app-data asks for what the box asks: customUnInit sets the data step on it, and the page then is not shown. */
 const flagHolds = nsh => {
@@ -1840,6 +1889,21 @@ check(flagHolds(NSH).ok, "im15e an uninstall given --delete-app-data clears as a
   + " folder), and does not ask (the template's own reading of the flag is held off by tools/patch-nsis.cjs, install-plan-selftest 14e)", JSON.stringify(flagHolds(NSH)));
 check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n  ${EndIf}\n  ClearErrors\n", "  ${EndIf}\n  ClearErrors\n")).ok,
   "im15e control: the flag read and not acted on reads red");
+/* The pair a reinstall passes: the template runs the old uninstaller with /KEEP_APP_DATA and, where the installer was given it,
+   --delete-app-data. customUnInit sets the step on the flag; customUnInstall's $CMDLINE scan, before the step, keeps everything. */
+const pairHolds = nsh => {
+  const un = code(macro(nsh, "customUnInstall")), from = un.indexOf("StrCpy $R0 $CMDLINE"), to = un.indexOf("${If} $RemoveMyData == \"1\"");
+  if (from < 3 || to < from) return { ok: false, found: false };
+  const body = un.slice(from - 3, to).join("\n").replace(/\$CMDLINE/g, "$etiudaCmd").replace(/\$RemoveMyData/g, "$etiudaRemove");
+  const after = (cmd, was) => { const r = tryOr(() => replay("Function un.Scan\n" + body + "\nFunctionEnd\n", "un.Scan", { dirs: new Set(), files: new Map(), links: new Map() },
+    { $R0: "r0", $R1: "r1", $R2: "r2", $etiudaCmd: cmd, $etiudaRemove: was }, [], { fns: ["un.Scan"] }), null);
+    return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove : null; };
+  const out = { reinstall: after("\"U.exe\" /S /KEEP_APP_DATA --delete-app-data _?=C:\\P", "1") === "0", update: after("\"U.exe\" /S --updated", "1") === "0",
+    flagAlone: after("\"U.exe\" /S --delete-app-data", "1") === "1" };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+check(pairHolds(NSH).ok, "im15e a reinstall's uninstall, /KEEP_APP_DATA with --delete-app-data beside it, keeps everything: the $CMDLINE scan runs after"
+  + " customUnInit's flag and before the step; --delete-app-data alone still clears", JSON.stringify(pairHolds(NSH)));
 
 /* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
 const besideTree = () => {
