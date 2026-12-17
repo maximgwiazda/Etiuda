@@ -701,9 +701,6 @@ try {
     return m ? m[1] : null;
   };
   const wantSettingsPl = plKey("Settings");
-  const wantCreatedByPl = plKey("Created by");
-  /* MOVED: the footer ends at the licence name, so the Polish table is read for that and for the credit. Was: the credit and "· free for personal use". */
-  const wantLicencePl = plKey("Etiuda Source-Available Licence 1.0");
   const pLang = await boot(browser, urlFull, "light", "en", true, { width: 560, height: 850 });
   await pLang.evaluate(() => window.openScreenTab("settings"));
   await pLang.waitForSelector("#setUiLang", { timeout: 10000 });
@@ -713,17 +710,14 @@ try {
     sel.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await sleep(300);
-  const plCheck = await pLang.evaluate((want, createdPl, licencePl) => {
+  const plCheck = await pLang.evaluate(want => {
     const h2 = document.querySelector("#screenHost .sx-page h2");
     const got = h2 ? h2.textContent.trim() : "";
-    const ft = document.querySelector("footer");
-    const ftTxt = ft ? ft.textContent : "";
     return {
       h2MatchesTable: !!want && got === want,
-      footerMatchesTable: !!(createdPl && licencePl && ftTxt.includes(createdPl) && ftTxt.includes(licencePl)),
       got, want
     };
-  }, wantSettingsPl, wantCreatedByPl, wantLicencePl);
+  }, wantSettingsPl);
   const resPlAfterSwitch = await auditGround(pLang, "settings-after-en-to-pl");
   await pLang.evaluate(() => {
     const sel = document.getElementById("setUiLang");
@@ -736,7 +730,7 @@ try {
   });
   const resEnAfterSwitch = await auditGround(pLang, "settings-after-pl-to-en");
   EXPECTED += 4;
-  check(plCheck.h2MatchesTable && plCheck.footerMatchesTable, "live switch EN -> PL translates Settings heading & footer from UI_STRINGS.pl", plCheck);
+  check(plCheck.h2MatchesTable, "live switch EN -> PL translates the Settings heading from UI_STRINGS.pl", plCheck);
   check(resPlAfterSwitch.counts.misses === 0 && resPlAfterSwitch.counts.wide === 0, "no miss & no wide ground after live switch EN -> PL", resPlAfterSwitch);
   check(enCheck.h2En, "live switch PL -> EN restores Settings heading", enCheck);
   check(resEnAfterSwitch.counts.misses === 0 && resEnAfterSwitch.counts.wide === 0, "no miss & no wide ground after live switch PL -> EN", resEnAfterSwitch);

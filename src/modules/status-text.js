@@ -66,7 +66,7 @@ function statusEvent(m){
   held=false;
   news=true;
   sig=false;
-  el.classList.remove("sig");
+  if(el.classList.contains("sig")) el.classList.remove("sig");
   if(!el.classList.contains("on") || evText!==m){
     el.textContent=m;
     evText=m;

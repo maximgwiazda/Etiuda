@@ -11194,7 +11194,7 @@ What is typed here stays in this browser.`;
     held = false;
     news = true;
     sig = false;
-    el.classList.remove("sig");
+    if (el.classList.contains("sig")) el.classList.remove("sig");
     if (!el.classList.contains("on") || evText !== m) {
       el.textContent = m;
       evText = m;

@@ -989,22 +989,25 @@ try {
   fhPlant("fh5b putting the copy back where no role is chosen turns fh5a red", "src/modules/agent.js", "if(!roleHeld()){", "if(false){", fhRoleOk, fhRoleRun);
 
   /* fh46: nothing on the desk says it is free for personal use. */
+  /* The credit is the status text's words at opening, read as they stand; the desk has no footer. */
   const fhFooter = async (url, lang) => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 800, desk: { eUiLang: lang } });
-    const r = await page.evaluate(() => { const f = document.querySelector("footer"); return f ? f.textContent.replace(/\s+/g, " ").trim() : null; });
+    const r = await page.waitForFunction(() => { const e = document.getElementById("stxEvent"); return e && e.textContent ? e.textContent : null; },
+      { timeout: 20000, polling: 50 }).then(h => h.jsonValue(), () => null);
     await ctx.close();
     return r;
   };
-  const fhFooterOk = r => r && /Max Gwiazda/.test(r.en) && /Max Gwiazda/.test(r.pl) && !/personal use|użytku|osobist|prywatn/i.test(r.en + " " + r.pl);
+  const fhFooterOk = r => r && /Max Gwiazda ©/.test(r.en) && /Maksa Gwiazdy ©/.test(r.pl) && /Licence 1\.0$/.test(r.en) && /Licence 1\.0$/.test(r.pl)
+    && !/personal use|użytku|osobist|prywatn/i.test(r.en + " " + r.pl);
   const fhFooterRun = async url => ({ en: await fhFooter(url, "en"), pl: await fhFooter(url, "pl") });
   const fhUiSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
   const fhTableOk = txt => !/personal use|użytku prywatnego|użytku osobistego/i.test(txt);
   {
     const r = await fhFooterRun("");
-    check(fhFooterOk(r), "fh46a the footer carries the author's credit and the licence's name and no line about personal use, in English and Polish", r);
+    check(fhFooterOk(r), "fh46a the credit shown at opening carries the author's name and the licence's name and no line about personal use, in English and Polish", r);
     check(fhTableOk(fhUiSrc), "fh46b the interface's string table holds no line about personal use, the footer's or a sign-in line that no screen draws");
   }
-  fhPlant("fh46c putting the footer's line back turns fh46a red", "src/template.html", "Etiuda Source-Available Licence 1.0</b>", "Etiuda Source-Available Licence 1.0</b> · free for personal use", fhFooterOk, fhFooterRun);
+  fhPlant("fh46c putting the line about personal use into the credit turns fh46a red", "src/main.js", '+" · "+lic,[', '+" · "+lic+" · free for personal use",[', fhFooterOk, fhFooterRun);
   domPlants.push(["fh46d a table holding the sign-in line again turns fh46b red", async () => !fhTableOk(fhUiSrc + "\n  \"Etiuda for personal use, outside work, needs no sign-in.\":\"x\",")]);
 
 

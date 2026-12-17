@@ -86,9 +86,8 @@ async function boot({ theme = "light", lang = "en", still = false, watch = false
        not by when this leg looked, since a seated page may take longer to settle than the signature stays. Seven tenths of a second
        after it first shows, its look is kept and the leg's stimulus, if any, is raised: news arrives while it stands. */
     window.__log = []; window.__look = null; window.__stim = null;
-    document.addEventListener("DOMContentLoaded", () => {
-      const el = document.getElementById("stxEvent");
-      if (!el) return;
+    /* The page's own script runs before DOMContentLoaded, so the watch is laid the moment the element is parsed. */
+    const watch = el => {
       let armed = false;
       new MutationObserver(() => {
         window.__log.push({ t: performance.now(), text: el.textContent, on: el.classList.contains("on") });
@@ -103,7 +102,12 @@ async function boot({ theme = "light", lang = "en", still = false, watch = false
           window.__stim = performance.now();
         }, 700);
       }).observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+    };
+    const found = new MutationObserver(() => {
+      const el = document.getElementById("stxEvent");
+      if (el) { found.disconnect(); watch(el); }
     });
+    found.observe(document, { childList: true, subtree: true });
   }, stim);
   await seatPage(page);
   await E.seedCatalog(page, SEED_CATALOG);
