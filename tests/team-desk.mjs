@@ -514,9 +514,9 @@ try {
     process.env.ETIUDA_TEST_SAVE_AS = SAVED;
     const made = text(catalog("lamp-export", 1, "Lamp Shop", "2026-02-04"));
     const lampFrom = { id: "lamp-shop", sha: JSON.parse(lamps.text).grew.sha }, teaFrom = { id: "tea-room", sha: "sha256:" + "0".repeat(64) };
-    const exportAs = async (D, name, from) => {
+    const exportAs = async (D, name, from, bytes) => {
       await D.ask("etiuda:choose-catalog-save", "Export", name, "Catalogs");
-      const r = await D.ask("etiuda:write-catalog-save", made, from);
+      const r = await D.ask("etiuda:write-catalog-save", bytes === undefined ? made : bytes, from);
       const at = path.join(SAVED, name);
       return { r: r, text: fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null };
     };
@@ -532,10 +532,96 @@ try {
       "14ao an export the page made from a catalog that came sealed is written sealed for that team under the newest key the"
       + " desk keeps, the page's text inside it byte for byte, and a member opens it: " + said(sealedOut.r) + ", epoch " + env.epoch
       + ", the catalog's text in " + inSaved("Good day, Lamp Shop.") + " file(s) of the save folder");
-    const plain = [await exportAs(D9, "Tea.ec", teaFrom), await exportAs(D9, "Loose.ec", null), await exportAs(D13, "Outside.ec", lampFrom)];
-    check(plain.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === made),
+    /* Export made from what grew from the sealed catalog: never in the clear. Sealed for the team, or refused and nothing written. */
+    const notPlain = (p, bytes) => (said(p.r) === said({ name: p.r.name, ok: false, sealed: true }) && p.text === null)
+      || (said(p.r) === said({ name: p.r.name, ok: true, sealed: true }) && !!p.text && p.text !== (bytes || made)
+        && (() => { try { const e = JSON.parse(p.text); return e.kind === "etiuda-sealed" && e.team === TEAM && D1.api.openSealed(K2, e) === (bytes || made); } catch { return false; } })());
+    const sealedFor = (p, bytes) => said(p.r) === said({ name: p.r.name, ok: true, sealed: true }) && notPlain(p, bytes);
+    const refusedNone = p => said(p.r) === said({ name: p.r.name, ok: false, sealed: true }) && p.text === null;
+    const how = p => (p.text === null ? "no file" : p.text.indexOf("etiuda-sealed") >= 0 ? "sealed" : "in the clear");
+    const pinA1 = "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(JSON.parse(A1)))).digest("hex");
+    const oldOut = await exportAs(D9, "Old edition.ec", { id: "lamp-shop", sha: pinA1 });
+    check(notPlain(oldOut), "14ew an export made from an older edition of the sealed catalog is sealed or refused, never in the clear: "
+      + said(oldOut.r) + ", " + (oldOut.text === made ? "in the clear" : oldOut.text === null ? "no file" : "sealed"));
+    const branchPin = ((await ownRow(D9)) || {}).sha || "";
+    const branchOut = await exportAs(D9, "Own file.ec", { id: lampsId, sha: branchPin });
+    check(/^sha256:[0-9a-f]{64}$/.test(branchPin) && sealedFor(branchOut),
+      "14ex an export made from the desk's own file, grown from the catalog it opened from an envelope, is sealed for that"
+      + " team: " + said(branchOut.r) + ", " + (branchOut.text === made ? "in the clear" : branchOut.text === null ? "no file" : "sealed"));
+    const d9fresh = loadDesk(D9.ud);
+    const freshOut = await exportAs(d9fresh, "Own file fresh.ec", { id: lampsId, sha: branchPin });
+    d9fresh.close();
+    check(notPlain(freshOut), "14ey in a fresh run of the shell that has not opened the catalog, the same export is sealed or"
+      + " refused, never in the clear: " + said(freshOut.r) + ", " + (freshOut.text === made ? "in the clear" : freshOut.text === null ? "no file" : "sealed"));
+    /* A copy of the desk's own file, as the page's branchCatalog makes it from that file: a chain of two hops. */
+    const hexOf = s => crypto.createHash("sha256").update(String(s)).digest("hex").slice(0, 8);
+    const copyDoc = Object.assign(JSON.parse(lamps.text), { id: me9.id + "-" + hexOf(lampsId), name: "Lamp Shop, copied",
+      grew: { id: lampsId, rev: 3, sha: branchPin, root: "lamp-shop" } });
+    const copyStem = "lampcopy-" + hexOf(lampsId);
+    const copyW = await D9.ask("etiuda:branch-write", copyStem, JSON.stringify(copyDoc));
+    const copyFile = path.join(OWN, "desks", me9.id, copyStem + ".ec");
+    const copyEnv = fs.existsSync(copyFile) ? JSON.parse(fs.readFileSync(copyFile, "utf8")) : {};
+    const copyInner = copyEnv.kind === "etiuda-sealed" ? D1.api.openSealed(K2, copyEnv) : null;
+    const copyOut = await exportAs(D9, "Copy.ec", { id: copyDoc.id, sha: "sha256:" + "1".repeat(64) });
+    const copyGone = await D9.ask("etiuda:branch-write", copyStem, "");
+    check(said(copyW) === said({ ok: true, rev: 1 }) && copyEnv.team === TEAM && copyEnv.epoch === 2 && !!copyInner
+      && JSON.parse(copyInner).id === copyDoc.id && sealedFor(copyOut) && !!copyGone && copyGone.ok === true && !fs.existsSync(copyFile),
+      "14ez a copy of the desk's own sealed file, a copy of a copy of the team's sealed catalog, is written sealed for that team,"
+      + " not held, and an export made from it is sealed for that team: the write " + said(copyW) + ", the file "
+      + (copyEnv.kind || "none") + ", the export " + said(copyOut.r) + ", " + how(copyOut));
+    /* The text's own word first. An old edition of the desk's own file, grown from an edition this desk never opened, is judged
+       by its own grew.sha, which no seal can be placed for; the newest edition recorded, grown from one it opened, would seal. */
+    const pinA1Old = "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(JSON.parse(A1)))).digest("hex");
+    const oldBranch = text(Object.assign(JSON.parse(lamps.text), { name: "Lamp Shop, old", grew: { id: "lamp-shop", rev: 1, sha: pinA1Old } }));
+    const newBranch = text(Object.assign(JSON.parse(lamps.text), { name: "Lamp Shop, newer" }));
+    const oldBranchOut = await exportAs(D9, "Own old.ec", { id: lampsId, sha: branchPin }, oldBranch);
+    const newBranchOut = await exportAs(D9, "Own newer.ec", { id: lampsId, sha: branchPin }, newBranch);
+    check(refusedNone(oldBranchOut) && sealedFor(newBranchOut, newBranch),
+      "14et an old edition's export is judged by its own grew.sha, not the newest this desk recorded: grown from an edition it"
+      + " cannot place, refused, " + said(oldBranchOut.r) + " " + how(oldBranchOut) + "; grown from the one it opened, sealed, "
+      + said(newBranchOut.r) + " " + how(newBranchOut));
+    /* A copy this desk never recorded, whose text names the team-opened catalog as its parent or as the root it states. */
+    const unseen = text(sign(Object.assign(catalog("lamp-unseen", 1, "Unseen Room", "2026-02-07"), { grew: { id: "lamp-shop", rev: 2, sha: lampFrom.sha } }), lead.privateKey, LEAD.keyId));
+    const rooted = text(sign(Object.assign(catalog("lamp-rooted", 1, "Rooted Room", "2026-02-08"),
+      { grew: { id: "lamp-nowhere", rev: 1, sha: "sha256:" + "4".repeat(64), root: "lamp-shop" } }), lead.privateKey, LEAD.keyId));
+    const unseenOut = [await exportAs(D9, "Unseen.ec", { id: "lamp-unseen", sha: "sha256:" + "5".repeat(64) }, unseen),
+      await exportAs(D9, "Unseen loose.ec", null, unseen)];
+    const rootedOut = await exportAs(D9, "Rooted.ec", { id: "lamp-rooted", sha: "sha256:" + "6".repeat(64) }, rooted);
+    check(unseenOut.every(p => sealedFor(p, unseen)) && notPlain(rootedOut, rooted) && rootedOut.text !== rooted,
+      "14ev a copy whose chain this desk never recorded, its text naming the team-opened catalog as its parent, is sealed for"
+      + " that team, from a named catalog or none: " + unseenOut.map(p => said(p.r) + " " + how(p)).join(", ")
+      + "; naming it only as the root it states, sealed or refused: " + said(rootedOut.r) + " " + how(rootedOut));
+    /* Two plain hops from the sealed catalog, each read by this desk: the chain's first catalog decides the seal. */
+    const pinOfDoc = d => "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(d))).digest("hex");
+    const midDoc = sign(Object.assign(catalog("lamp-mid", 1, "Mid Room", "2026-02-05"), { grew: { id: "lamp-shop", rev: 2, sha: lampFrom.sha } }), lead.privateKey, LEAD.keyId);
+    const farDoc = sign(Object.assign(catalog("lamp-far", 1, "Far Room", "2026-02-06"), { grew: { id: "lamp-mid", rev: 1, sha: pinOfDoc(midDoc) } }), lead.privateKey, LEAD.keyId);
+    put(OWN, "lamp-mid.ec", text(midDoc));
+    put(OWN, "lamp-far.ec", text(farDoc));
+    const hopsRead = [await read(D9, "lamp-mid.ec"), await read(D9, "lamp-far.ec"),
+      ((await D9.ask("etiuda:catalog-read", "lamp-mid.ec", null, true)) || {}).text, ((await D9.ask("etiuda:catalog-read", "lamp-far.ec", null, true)) || {}).text];
+    const farOut = await exportAs(D9, "Far.ec", { id: "lamp-far", sha: pinOfDoc(farDoc) });
+    fs.unlinkSync(path.join(OWN, "lamp-mid.ec"));
+    fs.unlinkSync(path.join(OWN, "lamp-far.ec"));
+    syncFolder(OWN);
+    check(hopsRead.every(t => !!t) && sealedFor(farOut),
+      "14eu an export made from a catalog two plain hops from the sealed catalog, the chain read by this desk, is sealed for"
+      + " that team: read " + hopsRead.map(t => (t ? "yes" : "no")).join(", ") + ", " + said(farOut.r) + ", "
+      + (farOut.text === made ? "in the clear" : farOut.text === null ? "no file" : "sealed"));
+    /* The page's export takes a new id each time; 14ao's text, read back sealed above, is now a catalog this desk opened. */
+    const fresh = text(catalog("lamp-fresh", 1, "Lamp Shop", "2026-02-09"));
+    const openedBytes = await exportAs(D9, "Opened bytes.ec", teaFrom);
+    check(D9.envelope().teamOpened.indexOf("lamp-export") >= 0 && notPlain(openedBytes),
+      "14eq bytes that are themselves a catalog this desk opened from an envelope are sealed or refused, whatever catalog the page"
+      + " says it made them from: " + said(openedBytes.r) + " " + how(openedBytes));
+    const localOut = [await exportAs(D9, "Tea own.ec", { id: JSON.parse(tea.text).id, sha: "sha256:" + "2".repeat(64) }, fresh),
+      await exportAs(D9, "Mine.ec", { id: "made-here", sha: "sha256:" + "3".repeat(64) }, fresh)];
+    check(localOut.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === fresh),
+      "14EX THE CONTROL: an export made from the desk's own file of an unsealed catalog, or from a catalog with no team behind"
+      + " it, is written as the page sent it: " + localOut.map(p => said(p.r) + " " + (p.text === fresh ? "byte for byte" : "changed")).join(", "));
+    const plain = [await exportAs(D9, "Tea.ec", teaFrom, fresh), await exportAs(D9, "Loose.ec", null, fresh), await exportAs(D13, "Outside.ec", lampFrom, fresh)];
+    check(plain.every(p => said(p.r) === said({ name: p.r.name, ok: true }) && p.text === fresh),
       "14AO THE CONTROL: an export made from an unsealed catalog, from no catalog, or on a desk that never opened an envelope is"
-      + " written as the page sent it: " + plain.map(p => said(p.r) + " " + (p.text === made ? "byte for byte" : "changed")).join(", "));
+      + " written as the page sent it: " + plain.map(p => said(p.r) + " " + (p.text === fresh ? "byte for byte" : "changed")).join(", "));
     put(OWN, "etiuda-team.json", JSON.stringify(teamFile({ epoch: 2, roster: [entry(me9, K2, 2)], catalogs: ["tea-room"] })));
     const refused = await exportAs(D9, "Refused.ec", lampFrom);
     put(OWN, "etiuda-team.json", JSON.stringify(teamFile({ epoch: 2, roster: [entry(me9, K2, 2)] })));
