@@ -26,6 +26,8 @@
  *        event, in both languages, with the version as the page reads it and no "v" before it; the desk's footer is gone; any
  *        news or problem replaces it at once and it does not come back; under reduced motion it goes with no fade
  *   sg11 the credit is for the program's opening: a reload of the page in the same run does not show it again
+ *   sg12 its six seconds start when the launch cover lifts: with a cover held for seven seconds the credit is not shown under it
+ *        and is shown for the full six after
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -43,7 +45,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 47;
+const EXPECTED = 48;
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
 /* ETIUDA_STATUS_FORCE_REDUCED=1 makes the browser report reduced motion as a runner without animations does. */
@@ -527,6 +529,31 @@ async function main() {
       await sleep(1500);
       const again = (await page.evaluate(() => window.__log)).filter(e => e.text);
       check(first && again.length === 0, "sg11 shown at the opening, and not again when the page is reloaded within the same run", { first, again: again.length });
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+  {
+    // sg12: the six seconds start when the launch cover lifts. A cover is held for seven seconds on the next opening, longer than the six.
+    const page = await boot({ watch: true });
+    try {
+      await happens(page, () => !!window.__look, 3000);
+      await page.evaluate(() => sessionStorage.clear());
+      await page.evaluateOnNewDocument(() => {
+        const lay = () => {
+          const v = document.createElement("div");
+          v.className = "e-launch-veil";
+          document.body.appendChild(v);
+          setTimeout(() => v.remove(), Math.max(0, 7000 - performance.now()));
+        };
+        const found = new MutationObserver(() => { if (document.body) { found.disconnect(); lay(); } });
+        found.observe(document, { childList: true, subtree: true });
+      });
+      await page.reload({ waitUntil: "load", timeout: 60000 });
+      await happens(page, () => { const l = window.__log, i = l.findIndex(e => e.on && e.text); return i >= 0 && l.slice(i).some(e => !e.on); }, 20000);
+      await sleep(500);
+      const log = await page.evaluate(() => window.__log), shown = log.find(e => e.on && e.text), off = log.find(e => !e.on && shown && e.t > shown.t);
+      const under = log.filter(e => e.text && e.t < 7000).length;
+      check(!!shown && !!off && under === 0 && shown.t >= 7000 && off.t - shown.t > 5800 && off.t - shown.t < 6400,
+        "sg12 under a launch cover held seven seconds the credit waits, then stands the full six seconds", { shown: shown && shown.t, off: off && off.t, under });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
 }
