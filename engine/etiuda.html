@@ -1228,6 +1228,8 @@ body.shed-segfold #seg::before{width:100%;transform:none}
 /* An object's own menu (context-menu.js) stands where it was asked for, over the page and under a dialog. */
 .menu.e-ctx{position:fixed;right:auto;top:0;left:0;z-index:150;max-width:min(320px,calc(100vw - 8px))}
 .menu.e-ctx.e-ctx-ed{z-index:230}
+.menu .ctx-tick{flex:none;display:flex;width:16px;height:16px}
+.menu .ctx-tick .ic{color:var(--accent);stroke-width:2}
 .menu.e-ctx.e-ctx-bub{z-index:237}
 .menu.e-ctx:focus{outline:none}
 .menu.e-ctx button{display:flex;align-items:center;justify-content:space-between;width:100%}
@@ -46346,10 +46348,10 @@ What is typed here stays in this browser.`;
     let rows = [];
     if (row2.classList.contains("mg-cat-row")) {
       const fold = q("[data-toggle]"), role = q("[data-role-always]");
+      rows = named2(["[data-editcat]", "[data-add-card]"]);
+      if (role) rows.push(Object.assign(item(role, label(role, role.title), role.title), { checked: role.getAttribute("aria-pressed") === "true" }));
       if (fold) rows.push(item(fold, fold.title));
-      rows = rows.concat(named2(["[data-editcat]"]));
-      if (role) rows.push(item(role, label(role, role.title), role.title));
-      rows = rows.concat(named2(["[data-add-card]"]), gone("[data-delcat]"));
+      rows = rows.concat(gone("[data-delcat]"));
     } else if (row2.classList.contains("mg-card-row")) {
       rows = named2(["[data-edit-card]", "[data-fav-card]", "[data-hide-card],[data-show-card]"]).concat(gone("[data-remove-card]"));
     } else if (row2.classList.contains("mg-int")) {
@@ -46516,6 +46518,8 @@ What is typed here stays in this browser.`;
     m.setAttribute("role", "menu");
     m.tabIndex = -1;
     const items = [];
+    const checks = rows.some((r) => r && r !== "-" && typeof r.checked === "boolean");
+    const TICK = '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.8 10.4 8.3 13.9 15.2 6.6"/></svg>';
     rows.forEach((r, i) => {
       if (r === "-") {
         if (i && i < rows.length - 1 && rows[i - 1] !== "-") {
@@ -46529,8 +46533,12 @@ What is typed here stays in this browser.`;
       b.type = "button";
       b.setAttribute("role", "menuitem");
       if (r.hint) b.title = r.hint;
-      if (r.key) {
-        b.innerHTML = "<span>" + esc(r.label) + "</span><small>" + esc(r.key) + "</small>";
+      if (typeof r.checked === "boolean") {
+        b.setAttribute("role", "menuitemcheckbox");
+        b.setAttribute("aria-checked", r.checked ? "true" : "false");
+      }
+      if (r.key || checks) {
+        b.innerHTML = (checks ? '<span class="ctx-tick">' + (r.checked ? TICK : "") + "</span>" : "") + "<span>" + esc(r.label) + "</span>" + (r.key ? "<small>" + esc(r.key) + "</small>" : "");
       } else {
         b.textContent = r.label;
       }

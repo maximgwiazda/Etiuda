@@ -102,8 +102,9 @@ function ctxRowsFor(target){
   return null;
 }
 
-/* A ROW OF THE LIBRARY'S LISTS (Categories & replies, Scenarios, ROLE suggestions) offers its buttons' acts in their own words,
-   in the order they are used, and a button that removes last, under a line. A button's name is its label; a fold's is its
+/* A ROW OF THE LIBRARY'S LISTS (Categories & replies, Scenarios, ROLE suggestions) offers its buttons' acts in their own words:
+   Edit first, then what the row adds or marks, then a fold, and a button that removes last, under a line. A switch whose word
+   does not change with its state (Supporting category) is checkable: `checked` in its row. A button's name is its label; a fold's is its
    title, since its label carries the category's name. */
 const LIB_ROW=".mg-tree .mg-cat-row, .mg-tree .mg-card-row, .mg-intents .mg-int, .lw-names .lw-name:not(.add)";
 function libRows(row){
@@ -114,10 +115,10 @@ function libRows(row){
   let rows=[];
   if(row.classList.contains("mg-cat-row")){
     const fold=q("[data-toggle]"), role=q("[data-role-always]");
+    rows=named(["[data-editcat]","[data-add-card]"]);
+    if(role) rows.push(Object.assign(item(role,label(role,role.title),role.title), { checked:role.getAttribute("aria-pressed")==="true" }));
     if(fold) rows.push(item(fold,fold.title));
-    rows=rows.concat(named(["[data-editcat]"]));
-    if(role) rows.push(item(role,label(role,role.title),role.title));
-    rows=rows.concat(named(["[data-add-card]"]), gone("[data-delcat]"));
+    rows=rows.concat(gone("[data-delcat]"));
   } else if(row.classList.contains("mg-card-row")){
     rows=named(["[data-edit-card]","[data-fav-card]","[data-hide-card],[data-show-card]"]).concat(gone("[data-remove-card]"));
   } else if(row.classList.contains("mg-int")){
@@ -291,14 +292,21 @@ function openCtxMenu(rows, x, y, byKey, over, owner){
   m.setAttribute("role","menu");
   m.tabIndex=-1;
   const items=[];
+  /* A menu with a switch in it gives every row a place for the tick, so the words stand in one column. */
+  const checks=rows.some(r=>r && r!=="-" && typeof r.checked==="boolean");
+  const TICK='<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.8 10.4 8.3 13.9 15.2 6.6"/></svg>';
   rows.forEach((r,i)=>{
     if(r==="-"){ if(i && i<rows.length-1 && rows[i-1]!=="-"){ const s=document.createElement("div"); s.className="menu-sep"; m.appendChild(s); } return; }
     const b=document.createElement("button");
     b.type="button";
     b.setAttribute("role","menuitem");
     if(r.hint) b.title=r.hint;
-    if(r.key){
-      b.innerHTML='<span>'+esc(r.label)+'</span><small>'+esc(r.key)+'</small>';
+    if(typeof r.checked==="boolean"){
+      b.setAttribute("role","menuitemcheckbox");
+      b.setAttribute("aria-checked",r.checked ? "true" : "false");
+    }
+    if(r.key || checks){
+      b.innerHTML=(checks ? '<span class="ctx-tick">'+(r.checked ? TICK : "")+'</span>' : "")+'<span>'+esc(r.label)+'</span>'+(r.key ? '<small>'+esc(r.key)+'</small>' : "");
     } else {
       b.textContent=r.label;
     }
