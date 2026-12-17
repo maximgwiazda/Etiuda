@@ -12,6 +12,7 @@
  *   m1 a right click on a row offers the words of its own buttons, in that order; a name offers Move up (not the first), Move down (not the last), then taking it off the wheel
  *   m2 anything that removes is the last row, under a line
  *   m3 the Menu key's event, on a focused row, opens the list with its first row focused, and Escape gives the focus back
+ *   m5 a switch in a list carries a tick when it is on (Supporting category), as a checkable menu item, and nothing else is checkable
  *   m4 a row of the list does what its button does
  */
 import fs from "node:fs";
@@ -119,7 +120,7 @@ const WORDS = {
   cat: `(row) => {
     const cat = row.closest(".mg-cat"), b = s => cat.querySelector(".mg-cat-row " + s);
     const tw = b("[data-toggle]"), ed = b("[data-editcat]"), ro = b("[data-role-always]"), ad = b("[data-add-card]"), dl = b("[data-delcat]");
-    return { main: [tw && tw.title, ed && ed.getAttribute("aria-label"), ro && ro.getAttribute("aria-label"), ad && ad.getAttribute("aria-label")].filter(Boolean),
+    return { main: [ed && ed.getAttribute("aria-label"), ad && ad.getAttribute("aria-label"), ro && ro.getAttribute("aria-label"), tw && tw.title].filter(Boolean),
       gone: dl ? [dl.getAttribute("aria-label")] : [] };
   }`,
   card: `(row) => {
@@ -335,6 +336,19 @@ try {
   await menuOn(page, '.lw-name[data-wrow="' + victim + '"]', 2);
   m4.take = (await pick("Take " + victim + " off the wheel")) && (await rowsOf(page, "who")).length === n1 - 1;
   check(m4.edit && m4.fav && m4.toggle && m4.down && m4.up && m4.take, "m4 a row of the list does what its button does: edit, star, fold, move a name down and up, take off the wheel", m4);
+  /* m5: the supporting-category switch, on one category and off in another */
+  await section(page, "catmac");
+  const rowsC = await page.evaluate(() => [...document.querySelectorAll(".mg-cat-row[data-crow]")].map(r => ({ k: r.getAttribute("data-crow"), on: r.querySelector("[data-role-always]").getAttribute("aria-pressed") })));
+  const onCat = rowsC.find(r => r.on === "true"), offCat = rowsC.find(r => r.on === "false");
+  const tickOf = async k => { await menuOn(page, '.mg-cat-row[data-crow="' + k + '"]', 2);
+    const r = await page.evaluate(() => { const m = [...document.querySelectorAll(".e-ctx")].pop(), items = [...m.querySelectorAll("button[role^=menuitem]")];
+      const sw = items.find(b => b.textContent.trim() === "Supporting category");
+      return { role: sw && sw.getAttribute("role"), checked: sw && sw.getAttribute("aria-checked"), tick: !!(sw && sw.querySelector(".ctx-tick svg")), others: items.filter(b => b !== sw && b.hasAttribute("aria-checked")).length }; });
+    await page.keyboard.press("Escape"); await sleep(80); return r; };
+  const m5 = { on: onCat && await tickOf(onCat.k), off: offCat && await tickOf(offCat.k) };
+  check(m5.on && m5.off && m5.on.role === "menuitemcheckbox" && m5.on.checked === "true" && m5.on.tick && m5.off.role === "menuitemcheckbox"
+    && m5.off.checked === "false" && !m5.off.tick && m5.on.others === 0 && m5.off.others === 0,
+    "m5 Supporting category is a checkable item, ticked where the category has it on and not where it has it off, and no other row is checkable", m5);
 } catch (e) {
   check(false, "run crashed: " + (e && e.message ? e.message : e));
 } finally {
@@ -342,5 +356,5 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=10");
-process.exit(fails || checks !== 10 ? 1 : 0);
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=11");
+process.exit(fails || checks !== 11 ? 1 : 0);
