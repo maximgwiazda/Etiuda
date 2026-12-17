@@ -17,7 +17,7 @@
 !ifdef BUILD_UNINSTALLER
   !define MUI_CUSTOMFUNCTION_UNABORT un.TurnStill # plant:turn-unabort-still
 !else
-  !define MUI_CUSTOMFUNCTION_ABORT TurnStill # plant:turn-abort-still
+  !define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort # plant:turn-abort-still
 !endif
 # THE HAND-OFF TO THE ELEVATED COPY STOPS THE TURNING. The outer copy waits on the elevated one, and the elevated copy's work
 # (every call it makes as the person who started it) runs in that wait. tools/patch-nsis.cjs (fix 8) puts a call to TurnStill
@@ -658,7 +658,7 @@
   FunctionEnd
   !endif
 
-  # The swap's walks (etiudaDropOldFiles, etiudaListWalk) and the stage's judge (etiudaStageWhole), in the installer
+  # The swap's walks (etiudaDropOldFiles, etiudaListWalk), the stage's judge (etiudaStageWhole) and the catch-all, in the installer
   # only: here, after electron-builder's !addplugindir, because its System::Call compiled where this file is read breaks makensis 3.12's every later one.
   !ifndef BUILD_UNINSTALLER
   !ifmacrodef etiudaDropOldFilesFunction
@@ -666,6 +666,9 @@
   !endif
   !ifmacrodef etiudaListWalkFunction
     !insertmacro etiudaListWalkFunction
+  !endif
+  !ifmacrodef etiudaCatchAllFunctions
+    !insertmacro etiudaCatchAllFunctions
   !endif
   !endif
 !macroend
@@ -1281,6 +1284,33 @@ Var etiudaWholeWhy
   ${if} $installMode == "all"
     SetShellVarContext all
   ${endif}
+!macroend
+
+# A RUN NSIS ITSELF ENDS is caught here, its own code logged and left as the exit code: a section aborted (a file NSIS could not
+# write, answered Abort) ends 28 in .onInstFailed, boxed here and in the outer copy of an elevated run; Cancel ends 29 in etiudaUserAbort,
+# MUI's last call in .onUserAbort, and is the person's choice, boxed nowhere (patch-nsis fix 1). Each stops the turning, takes the stage back.
+!macro etiudaCatchAllFunctions
+Function .onInstFailed
+  ${IfNot} ${Silent}
+    Call TurnStill
+  ${EndIf}
+  !insertmacro etiudaFailLog 28 "an install step failed" "none"
+  !insertmacro etiudaStageAbort
+  ${If} $etiudaStage != ""
+    RMDir "$etiudaStage"
+  ${EndIf}
+  !insertmacro etiudaFailBox 28
+  SetErrorLevel 28 # plant:code-inst-failed
+FunctionEnd
+Function etiudaUserAbort
+  Call TurnStill
+  !insertmacro etiudaFailLog 29 "the install was cancelled" "none"
+  !insertmacro etiudaStageAbort
+  ${If} $etiudaStage != ""
+    RMDir "$etiudaStage"
+  ${EndIf}
+  SetErrorLevel 29 # plant:code-user-abort
+FunctionEnd
 !macroend
 
 !macro etiudaStageBegin
