@@ -2823,8 +2823,8 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 #stxEvent{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent;
   transition:color var(--m-surface) var(--m-ease),text-shadow var(--m-surface) var(--m-ease)}
 #stxEvent.on{color:var(--ink);text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
-/* The signature is the same words a little dimmer: it is a credit and no news. */
-#stxEvent.sig.on{color:var(--dim)}
+/* The signature is the event's ink at 78 per cent, as Studio's: a credit, and no news. */
+#stxEvent.sig.on{color:color-mix(in srgb,var(--ink) 78%,transparent)}
 #stxEvent::before{opacity:0;transition:opacity var(--m-surface) var(--m-ease)}
 #stxEvent.on::before{opacity:1}
 #stxProblems{display:flex;flex-direction:column;gap:7px}

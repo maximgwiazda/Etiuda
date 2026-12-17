@@ -25,6 +25,7 @@
  *   sg1-sg10 the signature: at each opening the credit stands in the event's place for six seconds, a little dimmer than an
  *        event, in both languages, with the version as the page reads it and no "v" before it; the desk's footer is gone; any
  *        news or problem replaces it at once and it does not come back; under reduced motion it goes with no fade
+ *   sg11 the credit is for the program's opening: a reload of the page in the same run does not show it again
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -42,11 +43,12 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 46;
+const EXPECTED = 47;
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-status-"));
 /* ETIUDA_STATUS_FORCE_REDUCED=1 makes the browser report reduced motion as a runner without animations does. */
-/* ETIUDA_STATUS_PAGE names another built page to judge, as the leg's red is shown against the page before the change. */
+/* ETIUDA_STATUS_PAGE names another built page to judge, as the leg's red is shown against the page before the change: a scratch copy
+   of the old built engine page, which the credit's checks then judge one by one rather than crashing on. */
 fs.writeFileSync(path.join(lab, "etiuda.html"), fs.readFileSync(process.env.ETIUDA_STATUS_PAGE || E.ENGINE_PATH, "utf8"));
 const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
 const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
@@ -190,7 +192,13 @@ function problemCallers() {
 
 /* The luminance of an "rgb(...)" colour, and how far it stands from the page: the measure of how loud words are. */
 const lum = c => { const m = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(c) || [0, 0, 0, 0]; return [m[1], m[2], m[3]].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); };
-const loud = (c, bg) => Math.abs(lum(c) - lum(bg));
+/* An "rgb(...)", "rgba(...)" or "color(srgb r g b / a)" colour laid over `bg`: the colour the eye gets, and its alpha. */
+const alphaOf = c => { if (/^rgb\(/.test(c || "")) return 1; const m = /\/\s*([\d.]+)\s*\)|,\s*([\d.]+)\)$/.exec(c || ""); return m ? +(m[1] || m[2]) : 1; };
+const seen = (c, bg) => { const a = alphaOf(c), m = /(-?[\d.]+)[, ]+(-?[\d.]+)[, ]+(-?[\d.]+)/.exec(c || ""), b = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(bg || "");
+  if (!m || !b) return "rgb(0, 0, 0)";
+  const scale = /^color\(/.test(c) ? 255 : 1;
+  return "rgb(" + [1, 2, 3].map(i => Math.round(a * m[i] * scale + (1 - a) * b[i])).join(", ") + ")"; };
+const loud = (c, bg) => Math.abs(lum(seen(c, bg)) - lum(bg));
 const VERSION = /const E_VERSION="([^"]+)"/.exec(fs.readFileSync(path.join(E.ROOT, "src", "modules", "env.js"), "utf8"))[1];
 const SIGN = { en: "Created by Max Gwiazda © 2026 · Etiuda Desk " + VERSION + " · Etiuda Source-Available Licence 1.0",
   pl: "Autorstwa Maksa Gwiazdy © 2026 · Etiuda Desk " + VERSION + " · Etiuda Source-Available Licence 1.0" };
@@ -199,7 +207,9 @@ const colours = page => page.evaluate(() => { const el = document.getElementById
   return { color: getComputedStyle(el).color, bg, ink, now: performance.now(), text: el.textContent, on: el.classList.contains("on") }; });
 /* Until the credit has shown and been taken down again, and its words cleared. */
 const settled = page => page.waitForFunction(() => { const l = window.__log, i = l.findIndex(e => e.on && e.text); return i >= 0 && l.slice(i).some(e => !e.on); },
-  { timeout: 30000, polling: 100 }).then(() => sleep(500));
+  { timeout: 9000, polling: 100 }).then(() => sleep(500), () => sleep(100));
+/* A wait on something the page may never do: it answers false after `ms`, so the check that wanted it goes red by name. */
+const happens = (page, fn, ms) => page.waitForFunction(fn, { timeout: ms, polling: 50 }).then(() => true, () => false);
 
 async function main() {
   const callers = problemCallers();
@@ -444,8 +454,8 @@ async function main() {
     const page = await boot({ watch: true });
     try {
       const gone = await page.evaluate(() => ({ footer: !!document.querySelector("footer"), ever: !!document.getElementById("eVer") }));
-      await page.waitForFunction(() => !!window.__look, { timeout: 30000, polling: 100 });
-      const look = await page.evaluate(() => window.__look);
+      await happens(page, () => !!window.__look, 3000);
+      const look = (await page.evaluate(() => window.__look)) || { color: "", bg: "", html: "" };
       await settled(page);
       const log = await page.evaluate(() => window.__log), after = await line(page);
       const shown = log.find(e => e.on && e.text), off = log.find(e => !e.on && e.t > (shown ? shown.t : 0));
@@ -458,10 +468,10 @@ async function main() {
       await page.evaluate(() => { window.statusEvent("An event."); });
       await sleep(400);
       const ev = await colours(page);
-      check(loud(look.color, look.bg) < loud(ev.color, ev.bg) && loud(look.color, look.bg) > 0.4 * loud(ev.color, ev.bg),
-        "sg4 it is dimmer than an event, and still readable", { sign: [look.color, loud(look.color, look.bg)], event: [ev.color, loud(ev.color, ev.bg)] });
+      check(look.color !== "" && Math.abs(alphaOf(look.color) - 0.78) < 0.01 && loud(look.color, look.bg) < loud(ev.color, ev.bg) && loud(look.color, look.bg) > 0.4 * loud(ev.color, ev.bg),
+        "sg4 it is the event's ink at 78 per cent, so a little dimmer than an event, and still readable", { sign: [look.color, loud(look.color, look.bg)], event: [ev.color, loud(ev.color, ev.bg)] });
       await sleep(6500);
-      const again = await line(page), n = (await page.evaluate(() => window.__log)).filter(e => e.text === SIGN.en && e.t > off.t).length;
+      const again = await line(page), n = (await page.evaluate(() => window.__log)).filter(e => e.text === SIGN.en && e.t > (off ? off.t : 0)).length;
       check(again.text === "" && !again.on && n === 0, "sg5 once it has gone it does not come back in the session", { again, n });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
@@ -469,14 +479,14 @@ async function main() {
     // sg6-sg8: dark and Polish; news takes the place at once, and the credit stays away.
     const page = await boot({ theme: "dark", lang: "pl", watch: true, stim: "event" });
     try {
-      await page.waitForFunction(() => !!window.__stim, { timeout: 30000, polling: 100 });
-      await page.waitForFunction(() => !!window.__after, { timeout: 10000, polling: 50 });
-      const c = await page.evaluate(() => window.__after);
+      await happens(page, () => !!window.__stim, 3000);
+      await happens(page, () => !!window.__after, 3000);
+      const c = (await page.evaluate(() => window.__after)) || { text: "", color: "", ink: "-" };
       const first = (await page.evaluate(() => window.__log)).find(e => e.text);
       await sleep(6600);
       const log = await page.evaluate(() => window.__log), end = await line(page);
       const nIdx = log.findIndex(e => e.text === "News."), back = log.slice(nIdx + 1).some(e => e.text === SIGN.pl);
-      check(first && first.text === SIGN.pl && !/ v\d/.test(first.text), "sg6 in Polish the credit is the whole Polish phrase, the licence keeping its English name", first);
+      check(!!first && first.text === SIGN.pl && !/ v\d/.test(first.text), "sg6 in Polish the credit is the whole Polish phrase, the licence keeping its English name", first);
       check(nIdx > 0 && c.text === "News." && c.color === c.ink, "sg7 news replaces the credit at once, in the event's own ink", c);
       check(!back && end.text === "" && !end.on, "sg8 and the credit does not return when the news has gone", { back, end });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
@@ -496,14 +506,27 @@ async function main() {
     // sg10: a problem takes the credit's place at once, and the credit is not there when the problem is solved.
     const page = await boot({ watch: true, stim: "problem" });
     try {
-      await page.waitForFunction(() => !!window.__stim, { timeout: 30000, polling: 100 });
+      await happens(page, () => !!window.__stim, 3000);
       await sleep(450);
       const during = await line(page), prob = await problemLine(page);
       await page.evaluate(() => { window.statusProblem("sig", ""); });
       await sleep(450);
       const after = await line(page), log = await page.evaluate(() => window.__log), shownOnce = log.some(e => e.text === SIGN.en);
-      check(shownOnce && during.text === "" && !during.on && !!prob && after.text === "" && !after.on,
+      check(shownOnce && !!prob && during.text === "" && !during.on && !!prob && after.text === "" && !after.on,
         "sg10 a problem takes the credit's place at once, and the credit does not return when it is solved", { during, prob, after });
+    } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
+  }
+  {
+    // sg11: the credit is for the program's opening; a reload of the page in the same run does not show it again.
+    const page = await boot({ watch: true });
+    try {
+      await happens(page, () => !!window.__look, 3000);
+      const first = (await page.evaluate(() => window.__log)).some(e => e.text === SIGN.en);
+      await page.reload({ waitUntil: "load", timeout: 60000 });
+      await happens(page, () => document.querySelectorAll("#list .card").length > 0, 40000);
+      await sleep(1500);
+      const again = (await page.evaluate(() => window.__log)).filter(e => e.text);
+      check(first && again.length === 0, "sg11 shown at the opening, and not again when the page is reloaded within the same run", { first, again: again.length });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
 }
