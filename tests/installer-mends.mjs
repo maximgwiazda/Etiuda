@@ -59,7 +59,9 @@
  *       d  the default catalog folder, Documents\Etiuda\catalogs, by Reset's rule (planReset): only the files Reset takes, never a
  *          folder, never through a link; desks\ stays whole
  *       e  --delete-app-data clears as the ticked box does, and an update's or a reinstall's /KEEP_APP_DATA beside it keeps everything
- *       g  a desk file that is there and cannot be read keeps the default catalog folder, as one naming a folder does
+ *       g  a desk file that is there and cannot be read, before findstr or after it, keeps the default catalog folder, as one naming a
+ *          folder does
+ *       h  a per-user uninstall clears only where the program lies under the running account's profile; otherwise it names it
  *   im16 THE UNINSTALL TAKES WHAT A RUN LEFT BESIDE THE FOLDER: un.etiudaBesideClear replayed over a stage and numbered copies aside,
  *       the program's files gone, a person's kept, before the folder's own removal
  *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
@@ -186,7 +188,11 @@ function replay(nsh, entry, fsys, vars, args, more) {
         V[t[1]] = String(finds.length - 1); V[t[2]] = finds[finds.length - 1].shift() || "";
       }
       else if (op === "StrLen") V[t[1]] = String(val(t[2]).length);
-      else if (op === "nsExec::Exec") { (fsys.ran = fsys.ran || []).push(l); stack.push(String(more && more.exec !== undefined ? more.exec : "1")); }
+      else if (op === "nsExec::Exec") {
+        (fsys.ran = fsys.ran || []).push(l);
+        if (more && more.onExec) more.onExec(fsys);
+        stack.push(String(more && more.exec !== undefined ? more.exec : "1"));
+      }
       else if (op === "FindNext") V[t[2]] = finds[+V[t[1]]].shift() || "";
       else if (op === "FindClose") { /* nothing held */ }
       else if (op === "ReadINIStr") { const f = fsys.files.get(parentOf(val(t[2]))); const got = f ? iniGet(f.text || "", val(t[3]), val(t[4])) : ""; if (!got) errors = true; V[t[1]] = got; }
@@ -1815,7 +1821,7 @@ const docsHold = nsh => {
   const guarded = /\n[ \t]*!if "\$\{APP_ID\}" == "app\.etiuda\.desktop"\n[ \t]*Function un\.ClearDeskDocs\n/.test("\n" + nsh);
   const chooser = code(fnIn(nsh, "un.DeskFolderChosen")).join("\n");
   const asks = chooser.includes("nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`")
-    && chooser.includes("StrCmp $R0 \"1\" 0 unChosenYes\nStrCpy $R0 \"0\"");
+    && chooser.includes("Pop $R0\nStrCmp $R0 \"1\" 0 unChosenYes\n");
   const ok = takes && stays && emptied && chosenKept && topLink && catLink && named && first && guarded && asks;
   return { ok, why: JSON.stringify({ takes, stays, emptied, chosenKept, topLink, catLink, named, first, guarded, asks }) };
 };
@@ -1858,23 +1864,28 @@ check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15
 /* im15g: un.DeskFolderChosen replayed: a desk file under any of the desk's folder names that is there and cannot be read (locked, or
    barred to this account) answers "1", as findstr would answer it "not found"; readable files are searched, "1" from findstr alone
    answering "0". */
-const chosenRun = (nsh, held, exec) => {
+const chosenRun = (nsh, held, exec, onExec) => {
   const D = "$APPDATA\\${APP_FILENAME}";
   const fsys = { dirs: new Set([D]), files: new Map([[D + "\\desk.json", F(1)], [D + "\\desk.bak1.json", F(1)]]), links: new Map(),
     held: new Map(held ? [[D + "\\" + held, Infinity]] : []) };
   return tryOr(() => replay(nsh, "un.DeskFolderChosen", fsys, { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4", $R5: "r5" }, [],
-    { fns: ["un.DeskFolderChosen", "un.etiudaAllRead"], pre: true, exec }), null);
+    { fns: ["un.DeskFolderChosen", "un.etiudaAllRead"], pre: true, exec, onExec }), null);
 };
 const chosenHolds = nsh => {
   const answer = r => r && r.stack.length === 1 && ["$R0", "$R1", "$R2", "$R3", "$R4", "$R5"].every(k => r.V[k] === k.slice(1).toLowerCase()) ? r.stack[0] : null;
   const readable = chosenRun(nsh, "", "1"), named = chosenRun(nsh, "", "0"), locked = chosenRun(nsh, "desk.json", "1"), lockedBak = chosenRun(nsh, "desk.bak1.json", "1");
+  /* Locked between the first look and findstr's answer, which then reads "not found" too. */
+  const during = chosenRun(nsh, "", "1", fsys => fsys.held.set("$APPDATA\\${APP_FILENAME}\\desk.bak1.json", Infinity));
   const out = { readable: answer(readable) === "0" && (readable.fsys.ran || []).length === 1, named: answer(named) === "1",
-    locked: answer(locked) === "1" && !(locked.fsys.ran || []).length, lockedBak: answer(lockedBak) === "1" };
+    locked: answer(locked) === "1" && !(locked.fsys.ran || []).length, lockedBak: answer(lockedBak) === "1",
+    lockedDuring: answer(during) === "1" && (during.fsys.ran || []).length === 1 };
   return { ok: Object.values(out).every(Boolean), out };
 };
-check(chosenHolds(NSH).ok, "im15g a desk file that is there and cannot be read keeps the default catalog folder, desk.json or a backup, before findstr is"
-  + " asked; readable files with nothing named let it go", JSON.stringify(chosenHolds(NSH)));
+check(chosenHolds(NSH).ok, "im15g a desk file that is there and cannot be read keeps the default catalog folder, desk.json or a backup, asked before"
+  + " findstr and again after its answer, so one locked while it searched counts too; readable files with nothing named let it go",
+  JSON.stringify(chosenHolds(NSH)));
 check(!chosenHolds(NSH.replace("    StrCpy $R4 \"unread\"\n", "")).ok, "im15g control: a file that cannot be read counted as read reads red");
+check(!chosenHolds(NSH.replace("    Goto unChosenRead\n", "")).ok, "im15g control: the files not looked at again after findstr reads red");
 
 /* im15e: --delete-app-data asks for what the box asks: customUnInit sets the data step on it, and the page then is not shown. */
 const flagHolds = nsh => {
@@ -1894,14 +1905,30 @@ check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n  ${EndIf}\n  Clea
 const pairHolds = nsh => {
   const un = code(macro(nsh, "customUnInstall")), from = un.indexOf("StrCpy $R0 $CMDLINE"), to = un.indexOf("${If} $RemoveMyData == \"1\"");
   if (from < 3 || to < from) return { ok: false, found: false };
-  const body = un.slice(from - 3, to).join("\n").replace(/\$CMDLINE/g, "$etiudaCmd").replace(/\$RemoveMyData/g, "$etiudaRemove");
-  const after = (cmd, was) => { const r = tryOr(() => replay("Function un.Scan\n" + body + "\nFunctionEnd\n", "un.Scan", { dirs: new Set(), files: new Map(), links: new Map() },
-    { $R0: "r0", $R1: "r1", $R2: "r2", $etiudaCmd: cmd, $etiudaRemove: was }, [], { fns: ["un.Scan"] }), null);
-    return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove : null; };
-  const out = { reinstall: after("\"U.exe\" /S /KEEP_APP_DATA --delete-app-data _?=C:\\P", "1") === "0", update: after("\"U.exe\" /S --updated", "1") === "0",
-    flagAlone: after("\"U.exe\" /S --delete-app-data", "1") === "1" };
-  return { ok: Object.values(out).every(Boolean), out };
+  const named = t => t.replace(/\$CMDLINE/g, "$etiudaCmd").replace(/\$RemoveMyData/g, "$etiudaRemove").replace(/\$installMode/g, "$etiudaMode")
+    .replace(/\$INSTDIR/g, "$etiudaInst").replace(/\$PROFILE/g, "$etiudaProfile");
+  const body = named(un.slice(from - 3, to).join("\n")), own = named(fnIn(nsh, "un.etiudaOwnInstall") || "");
+  const text = "Function un.Scan\n" + body + "\nFunctionEnd\n" + (own ? "Function un.etiudaOwnInstall\n" + own + "\nFunctionEnd\n" : "");
+  const after = (cmd, was, where) => { const fsys = { dirs: new Set(), files: new Map(), links: new Map() };
+    const w = where || { mode: "all", inst: "C:\\Program Files\\Etiuda", profile: "C:\\Users\\admin" };
+    const r = tryOr(() => replay(text, "un.Scan", fsys, { $R0: "r0", $R1: "r1", $R2: "r2", $etiudaCmd: cmd, $etiudaRemove: was,
+      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile }, [], { fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null);
+    return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove + "|" + (r.fsys.left || []).join(";") : null; };
+  const OWN = "C:\\Users\\pat\\AppData\\Local\\Programs\\Etiuda", user = (profile) => ({ mode: "user", inst: OWN, profile });
+  const LOG = "the data of the account the program was installed for";
+  const out = { reinstall: after("\"U.exe\" /S /KEEP_APP_DATA --delete-app-data _?=C:\\P", "1") === "0|", update: after("\"U.exe\" /S --updated", "1") === "0|",
+    flagAlone: after("\"U.exe\" /S --delete-app-data", "1") === "1|" };
+  const per = { own: after("\"U.exe\"", "1", user("C:\\Users\\pat")) === "1|", otherCase: after("\"U.exe\"", "1", user("c:\\users\\PAT")) === "1|",
+    other: after("\"U.exe\" --delete-app-data", "1", user("C:\\Users\\admin")) === "0|" + LOG, prefix: after("\"U.exe\"", "1", user("C:\\Users\\pa")) === "0|" + LOG,
+    notAsked: after("\"U.exe\"", "0", user("C:\\Users\\admin")) === "0|", allUsers: after("\"U.exe\"", "1") === "1|" };
+  return { ok: Object.values(out).every(Boolean), out, perUser: Object.values(per).every(Boolean), per };
 };
+check(pairHolds(NSH).perUser, "im15h a per-user uninstall clears only where the program lies under the running account's own profile; another"
+  + " account's per-user copy, uninstalled from an administrator's session, clears nothing and is named in the failure log; an all-users"
+  + " uninstall is not asked", JSON.stringify(pairHolds(NSH).per));
+check(!pairHolds(NSH.replace("    Call un.etiudaOwnInstall\n", "")).perUser, "im15h control: a per-user uninstall clearing whichever account runs it reads red");
+check(!pairHolds(NSH.replace("    StrCmp $R2 \"$PROFILE\\\" unOwnDone\n", "    StrCmp $R2 \"$PROFILE\" unOwnDone\n")).perUser,
+  "im15h control: the profile compared without its closing backslash, so C:\\Users\\pa holds C:\\Users\\pat, reads red");
 check(pairHolds(NSH).ok, "im15e a reinstall's uninstall, /KEEP_APP_DATA with --delete-app-data beside it, keeps everything: the $CMDLINE scan runs after"
   + " customUnInit's flag and before the step; --delete-app-data alone still clears", JSON.stringify(pairHolds(NSH)));
 
