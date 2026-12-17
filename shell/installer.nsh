@@ -1075,7 +1075,7 @@
       ${OrIfNot} ${UAC_IsInnerInstance}
         !insertmacro etiudaDeskDataClear
       ${Else}
-        Push "the data of the account that started the uninstall"
+        Push "the data of the Windows account that started the uninstall"
         Call un.etiudaLeftLog
       ${EndIf}
     ${EndIf}
@@ -2827,7 +2827,7 @@ Var RemoveDataBox
     StrCpy $R2 $INSTDIR $R1
     StrCmp $R2 "$PROFILE\" unOwnDone
     StrCpy $R0 "0"
-    Push "the data of the account the program was installed for"
+    Push "the data of the Windows account this copy was installed for"
     Call un.etiudaLeftLog
     unOwnDone:
     Pop $R2
