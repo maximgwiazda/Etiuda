@@ -9044,6 +9044,8 @@ What is typed here stays in this browser.`;
     "Enter adds it; commas between names add several": "Enter dodaje; kilka nazw rozdziela się przecinkami",
     "Take {NAME} off the wheel": "Usuń {NAME} z pokrętła",
     "Move {NAME}": "Przesuń {NAME}",
+    "Move up": "Przesuń wyżej",
+    "Move down": "Przesuń niżej",
     "Taken off the wheel: {NAME}.": "Usunięto z pokrętła: {NAME}.",
     "On the wheel": "Na pokrętle",
     "How it reads": "Jak to brzmi",
@@ -43402,6 +43404,17 @@ What is typed here stays in this browser.`;
     if (cnt) cnt.textContent = String(whoOptions().length);
     markCutText(page);
   }
+  function moveWho(page, name, step) {
+    const current = whoOptions().slice();
+    const idx = current.indexOf(name), to = idx + step;
+    if (idx < 0 || to < 0 || to >= current.length) return;
+    current.splice(idx, 1);
+    current.splice(to, 0, name);
+    setWhoList(current);
+    refreshRolePage(page);
+    const newRow = page.querySelector('.lw-name[data-wrow="' + esc(name) + '"]');
+    if (newRow) newRow.focus();
+  }
   function wireRolePage(page) {
     if (!page) return;
     const addInput = page.querySelector("#mgAddWho");
@@ -43428,6 +43441,10 @@ What is typed here stays in this browser.`;
         mgRoleMarked = name;
         refreshRolePage(page);
       };
+      row2.addEventListener("who-move", (e) => {
+        const name = row2.getAttribute("data-wrow");
+        if (name) moveWho(page, name, e.detail);
+      });
       row2.onkeydown = (e) => {
         const name = row2.getAttribute("data-wrow");
         if (!name || e.target !== row2) return;
@@ -43439,17 +43456,7 @@ What is typed here stays in this browser.`;
         }
         if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
           e.preventDefault();
-          const current = whoOptions().slice();
-          const idx = current.indexOf(name);
-          if (idx < 0) return;
-          const targetIdx = e.key === "ArrowDown" ? idx + 1 : idx - 1;
-          if (targetIdx < 0 || targetIdx >= current.length) return;
-          current.splice(idx, 1);
-          current.splice(targetIdx, 0, name);
-          setWhoList(current);
-          refreshRolePage(page);
-          const newRow = page.querySelector('.lw-name[data-wrow="' + esc(name) + '"]');
-          if (newRow) newRow.focus();
+          moveWho(page, name, e.key === "ArrowDown" ? 1 : -1);
           return;
         }
         if (e.key === "Enter" || e.key === " " && focusRingOn(row2)) {
@@ -46351,7 +46358,11 @@ What is typed here stays in this browser.`;
       if (more) rows.push(item(more, more.title));
       rows = rows.concat(gone("[data-remove-intent]"));
     } else {
-      rows = gone(".lw-del");
+      const names = Array.from(row2.parentNode.querySelectorAll(".lw-name[data-wrow]")), at = names.indexOf(row2);
+      const move = (word, step) => ({ label: t(word), act: () => row2.dispatchEvent(new CustomEvent("who-move", { bubbles: false, detail: step })) });
+      if (at > 0) rows.push(move("Move up", -1));
+      if (at > -1 && at < names.length - 1) rows.push(move("Move down", 1));
+      rows = rows.concat(gone(".lw-del"));
     }
     return rows.length ? rows : null;
   }

@@ -126,7 +126,12 @@ function libRows(row){
     if(more) rows.push(item(more,more.title));
     rows=rows.concat(gone("[data-remove-intent]"));
   } else {
-    rows=gone(".lw-del");
+    /* Move up and Move down stand where the name has room to go, and the mark has no row: a click marks. */
+    const names=Array.from(row.parentNode.querySelectorAll(".lw-name[data-wrow]")), at=names.indexOf(row);
+    const move=(word,step)=>({ label:t(word), act:()=>row.dispatchEvent(new CustomEvent("who-move",{ bubbles:false, detail:step })) });
+    if(at>0) rows.push(move("Move up",-1));
+    if(at>-1 && at<names.length-1) rows.push(move("Move down",1));
+    rows=rows.concat(gone(".lw-del"));
   }
   return rows.length ? rows : null;
 }

@@ -1428,6 +1428,19 @@ function refreshRolePage(page){
   markCutText(page);
 }
 
+/* A name one place up (-1) or down (1) the wheel, and the focus on it where it stands now. */
+function moveWho(page, name, step){
+  const current = whoOptions().slice();
+  const idx = current.indexOf(name), to = idx + step;
+  if(idx < 0 || to < 0 || to >= current.length) return;
+  current.splice(idx, 1);
+  current.splice(to, 0, name);
+  setWhoList(current);
+  refreshRolePage(page);
+  const newRow = page.querySelector('.lw-name[data-wrow="'+esc(name)+'"]');
+  if(newRow) newRow.focus();
+}
+
 function wireRolePage(page){
   if(!page) return;
   const addInput = page.querySelector("#mgAddWho");
@@ -1456,6 +1469,8 @@ function wireRolePage(page){
       refreshRolePage(page);
     };
 
+    /* Move up and Move down of the name's right-click list (context-menu.js) are the Alt+arrows' move. */
+    row.addEventListener("who-move", e => { const name = row.getAttribute("data-wrow"); if(name) moveWho(page, name, e.detail); });
     row.onkeydown = e => {
       const name = row.getAttribute("data-wrow");
       if(!name || e.target !== row) return;
@@ -1467,17 +1482,7 @@ function wireRolePage(page){
       }
       if(e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")){
         e.preventDefault();
-        const current = whoOptions().slice();
-        const idx = current.indexOf(name);
-        if(idx < 0) return;
-        const targetIdx = e.key === "ArrowDown" ? idx + 1 : idx - 1;
-        if(targetIdx < 0 || targetIdx >= current.length) return;
-        current.splice(idx, 1);
-        current.splice(targetIdx, 0, name);
-        setWhoList(current);
-        refreshRolePage(page);
-        const newRow = page.querySelector('.lw-name[data-wrow="'+esc(name)+'"]');
-        if(newRow) newRow.focus();
+        moveWho(page, name, e.key === "ArrowDown" ? 1 : -1);
         return;
       }
       if(e.key === "Enter" || (e.key === " " && focusRingOn(row))){
