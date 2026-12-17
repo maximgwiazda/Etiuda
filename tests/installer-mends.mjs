@@ -58,8 +58,9 @@
  *   im17 THE HAND-OFF NEVER DOWNGRADES: un.etiudaVersionNewer replayed over pairs of versions, the per-user copy's against the build's;
  *       only a newer one, by number part by part and a release over its own prerelease, is kept (install-plan-selftest 16v plays the rest)
  *   im18 A RUN NSIS ITSELF ENDS IS CAUGHT: a section's abort (.onInstFailed) and Cancel (etiudaUserAbort, chained into MUI's .onUserAbort
- *       after the turning stops) each log a code of their own, take the stage back, remove its folder where empty, box as the other
- *       codes do (Cancel only past the stage) and leave the code as the exit code the outer copy shows; the two codes are used nowhere else
+ *       after the turning stops) each log a code of their own, take the stage back, remove its folder where empty and leave the code as
+ *       the exit code; 28 boxes as the other codes do, and Cancel, the person's own choice, boxes nowhere: neither here nor in the outer
+ *       copy, whose did-not-finish box (tools/patch-nsis.cjs fix 1, applied to a copy) passes 29 by; the two codes are used nowhere else
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -1680,18 +1681,19 @@ const catchAll = (nsh, readme) => {
   const fns = {};
   for (const [k, c] of Object.entries(CATCH)) fns[k] = code(fnIn(body, c.fn)).map(unplant);
   /* One function's lines in order: the turning stopped before any box, the log, the stage taken back, its empty folder removed
-     under the stage's guard, the box (for Cancel inside that guard alone), the code set last. */
-  const shape = (ls, c, boxGuarded) => {
+     under the stage's guard, the box after that guard (for Cancel none at all), the code set last. */
+  const shape = (ls, c, boxed) => {
     const at = x => ls.indexOf(x), still = ls.findIndex(l => l === "Call TurnStill");
     const log = ls.findIndex(l => l.startsWith("!insertmacro etiudaFailLog " + c + " "));
     const abort = at("!insertmacro etiudaStageAbort"), guard = at("${If} $etiudaStage != \"\""), rm = at("RMDir \"$etiudaStage\"");
     const box = at("!insertmacro etiudaFailBox " + c), end = guard > -1 ? ls.indexOf("${EndIf}", guard) : -1;
     const inGuard = i => guard > -1 && i > guard && i < end;
-    return still > -1 && log > still && abort > log && rm > abort && inGuard(rm) && box > abort && (boxGuarded ? inGuard(box) : box > end)
+    const boxes = ls.filter(l => /^!insertmacro etiudaFailBox\b/.test(l)).length;
+    return still > -1 && log > still && abort > log && rm > abort && inGuard(rm) && (boxed ? box > end && boxes === 1 : boxes === 0)
       && ls[ls.length - 1] === "SetErrorLevel " + c && ls.filter(l => /^SetErrorLevel /.test(l)).length === 1;
   };
-  const failedOk = shape(fns.failed, CATCH.failed.code, false) && /^\$\{IfNot\} \$\{Silent\}$/.test(fns.failed[0] || "");
-  const cancelOk = shape(fns.cancel, CATCH.cancel.code, true) && fns.cancel[0] === "Call TurnStill";
+  const failedOk = shape(fns.failed, CATCH.failed.code, true) && /^\$\{IfNot\} \$\{Silent\}$/.test(fns.failed[0] || "");
+  const cancelOk = shape(fns.cancel, CATCH.cancel.code, false) && fns.cancel[0] === "Call TurnStill";
   /* Chained, never clobbered: MUI owns .onUserAbort and calls the installer pass's MUI_CUSTOMFUNCTION_ABORT last; no script here defines
      .onUserAbort, and .onInstFailed once. customHeader compiles the functions in the installer pass only. */
   const top = code(nsh).map(unplant).join("\n");
@@ -1713,8 +1715,26 @@ const catchAll = (nsh, readme) => {
 };
 const ca1 = catchAll(NSH, README);
 check(ca1.ok, "im18 a section's abort ends 28 (.onInstFailed) and Cancel 29 (etiudaUserAbort, MUI's last call in .onUserAbort), each after the"
-  + " turning stops: logged, the stage taken back and its folder removed where empty, the box shown (Cancel only once a stage was begun),"
-  + " the code left for the outer copy's box; both codes are their own and listed in README.md", JSON.stringify(ca1));
+  + " turning stops: logged, the stage taken back and its folder removed where empty, the code left as the exit code; 28 shows the box and"
+  + " Cancel none; both codes are their own and listed in README.md", JSON.stringify(ca1));
+/* The outer copy as tools/patch-nsis.cjs fix 1 leaves multiUserUi.nsh, applied to a copy of node_modules' template in whichever state it is
+   in: the elevated child's code read, 0 quitting, and the did-not-finish box for every other code but 0x666666 and Cancel's 29. */
+const outerOf = () => {
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "installer-mends-outer-"));
+  try {
+    const tool = require(path.join(ROOT, "tools", "patch-nsis.cjs")), from = tool.getPaths(ROOT), to = tool.getPaths(lab);
+    fs.mkdirSync(path.dirname(to.multiUserUi), { recursive: true });
+    fs.copyFileSync(from.multiUserUi, to.multiUserUi);
+    fs.copyFileSync(from.installSection, to.installSection);
+    tool.applyNsisPatches(lab);
+    return fs.readFileSync(to.multiUserUi, "utf8").replace(/\r\n/g, "\n");
+  } catch (e) { return ""; } finally { fs.rmSync(lab, { recursive: true, force: true }); }
+};
+const outerSkips = ui => /\n\$\{If\} \$1 = 1\n\$\{If\} \$2 = 0\nQuit\b[^\n]*\n\$\{ElseIf\} \$2 <> 0x666666\n\$\{AndIf\} \$2 <> 29\nMessageBox [^\n]*"\$\(etiudaSetupNotFinished\)"[^\n]*\n\$\{EndIf\}\n/
+  .test("\n" + code(ui).join("\n") + "\n");
+const OUTER = outerOf();
+check(outerSkips(OUTER), "im18 the outer copy of an elevated run shows its did-not-finish box for the child's code, except 0 (it quits), 0x666666"
+  + " (the template's own) and 29, a Cancel the person chose", OUTER ? "" : "the patched copy could not be read");
 {
   const ctl = (from, to, what) => {
     const x = NSH.replace(from, to);
@@ -1728,12 +1748,13 @@ check(ca1.ok, "im18 a section's abort ends 28 (.onInstFailed) and Cancel 29 (eti
   ctl("  !insertmacro etiudaFailLog 28 \"an install step failed\" \"none\"\n  !insertmacro etiudaStageAbort\n",
     "  !insertmacro etiudaFailLog 28 \"an install step failed\" \"none\"\n", "the stage left behind a section's abort");
   ctl("  !insertmacro etiudaFailLog 29 \"the install was cancelled\" \"none\"\n", "", "Cancel unlogged");
-  ctl("    RMDir \"$etiudaStage\"\n    !insertmacro etiudaFailBox 29\n  ${EndIf}\n", "    RMDir \"$etiudaStage\"\n  ${EndIf}\n  !insertmacro etiudaFailBox 29\n",
-    "Cancel's box shown before any stage was begun");
+  ctl("  SetErrorLevel 29 # plant:code-user-abort\n", "  !insertmacro etiudaFailBox 29\n  SetErrorLevel 29 # plant:code-user-abort\n", "Cancel showing the box");
   ctl("  !insertmacro etiudaFailBox 28\n", "", "the section's abort with no box");
   ctl("      SetErrorLevel 27\n", "      SetErrorLevel 28\n", "28 also set by another step");
   const unlisted = README.replace(/^\| 29 \|[^\n]*\n/m, "");
   check(unlisted !== README && !catchAll(NSH, unlisted).ok, "im18 control: 29 missing from README.md's table reads red");
+  const boxed29 = OUTER.replace(/\n[ \t]*\$\{AndIf\} \$2 <> 29\r?\n/, "\n");
+  check(boxed29 !== OUTER && !outerSkips(boxed29), "im18 control: the outer copy's box shown for 29 reads red");
 }
 
 /* ---- im17: the hand-off compares the per-user copy's version with the build's ---- */
