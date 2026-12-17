@@ -1027,7 +1027,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14b control: main's RMDir /r $INSTDIR put back reads red");
   ok(rmdirStray(T, NSH.replace(/!define ETIUDA_REMOVE_TREE\b/g, "!define ETIUDA_REMOVE_TREE_GONE")).length === 3,
     "14b control: the walk's define gone, the template's three RMDir /r of $APPDATA compile again and read red");
-  /* WAS: the data step's Call un.etiudaRemoveTree. NOW: un.ClearDataFolder, which keeps the catalog files (installer-mends im15). */
+  /* WAS: the data step's Call un.etiudaRemoveTree. NOW: un.ClearDataFolder (installer-mends im15). */
   ok(rmdirStray(T, NSH.replace(/Push "\$APPDATA\\\$\{APP_FILENAME\}"\r?\n\s*Call un\.ClearDataFolder/, "RMDir /r \"$APPDATA\\${APP_FILENAME}\"")).length === 1,
     "14b control: main's RMDir /r of the roaming folder put back in the data step reads red");
 
@@ -1040,7 +1040,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const linkArm = link > -1 ? b.slice(link, b.indexOf("${EndIf}", link)) : [];
     const root = b.indexOf("StrLen $R1 $R0") > -1 && b.indexOf("StrLen $R1 $R0") < attr && b.includes("${If} $R1 < 4");
     const recurse = b.filter(l => /^Call\b/.test(l));
-    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall")].join("\n");
+    const callers = [macro(nsh, "customRemoveFiles"), macro(nsh, "customUnInstall"), macro(nsh, "etiudaDeskDataClear")].join("\n");
     return attr === b.indexOf("${If} $R1 = -1") - 1 && attr > -1 && link > attr && dir > link && find > dir && root
       && linkArm.includes("RMDir $R0") && linkArm.includes("Delete $R0") && linkArm.includes("Goto etiudaTreeDone") && !linkArm.some(l => /\/r\b|FindFirst/.test(l))
       && recurse.length === 1 && recurse[0] === "Call ${ETIUDA_REMOVE_TREE}" && b.slice(find).includes("RMDir $R0")
@@ -1048,7 +1048,9 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       /* WAS: the three data folders handed to the walk whole. NOW: to un.ClearDataFolder, whose every removal is the walk. */
       && (callers.match(/Push "\$APPDATA\\\$\{APP_\w+\}"\r?\n\s*Call un\.ClearDataFolder/g) || []).length === 3
       && (() => { const d = code((/Function un\.ClearDataFolder\r?\n([\s\S]*?)FunctionEnd/.exec(nsh) || [])[1] || "");
-        return d.filter(l => /^Call\b/.test(l)).length === 2 && d.filter(l => /^Call\b/.test(l)).every(l => l === "Call un.etiudaRemoveTree")
+        /* Beside the walk, only the failure log's line for what it could not take (installer-mends im15). */
+        const calls = d.filter(l => /^Call\b/.test(l));
+        return calls.filter(l => l === "Call un.etiudaRemoveTree").length === 2 && calls.every(l => l === "Call un.etiudaRemoveTree" || l === "Call un.etiudaLeftLog")
           && !d.some(l => /\/r\b|^Delete\b/.test(l)); })()
       && /!define ETIUDA_REMOVE_TREE "un\.etiudaRemoveTree"/.test(nsh);
   };
@@ -1089,6 +1091,17 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "14d control: the Polish branch without its string reads red");
   ok(!finishSays(NSH.replace("!define MUI_FINISHPAGE_TEXT \"$etiudaFinishText\"", "")),
     "14d control: the page left on Modern UI's fixed text reads red");
+
+  /* 14e: the template's own reading of --delete-app-data, whose section would take the roaming folders as the elevated account,
+     is held off by the patch tool's row under the define the desk's uninstaller pass carries; customUnInit reads the flag for the
+     desk's own Remove my data step (tests/installer-mends.mjs im15e). */
+  const flagSets = (tpl, nsh) => liveLines(tpl, nsh).filter(({ f, l }) => f === "uninstaller.nsh" && l === 'StrCpy $isDeleteAppData "1"').length;
+  const passDefines = /\n!ifdef BUILD_UNINSTALLER\nVar RemoveMyData\nVar RemoveDataBox\n!define ETIUDA_OWN_DELETE_APP_DATA\n/.test("\n" + NSH);
+  ok(flagSets(T, NSH) === 0 && passDefines && status.ownDataFlagPatched === true,
+    "14e the template's --delete-app-data reading never compiles into the desk's uninstaller, so its section takes nothing: "
+    + JSON.stringify({ live: flagSets(T, NSH), passDefines, ownDataFlagPatched: status.ownDataFlagPatched }));
+  ok(flagSets(T, NSH.replace(/!define ETIUDA_OWN_DELETE_APP_DATA\b/, "!define ETIUDA_OWN_DELETE_APP_DATA_GONE")) === 2,
+    "14e control: the define gone from the hook file, the template's reading compiles again and reads red");
 }
 
 /* ---- 15. the NSIS that compiles the installer, read without fetching it ------------------------ */

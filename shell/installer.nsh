@@ -1053,35 +1053,34 @@
     Pop $R2
     Pop $R1
     Pop $R0
+    StrCmp $installMode "all" unOwnAsked
+    Push $RemoveMyData
+    Call un.etiudaOwnInstall
+    Pop $RemoveMyData
+    unOwnAsked:
 
   ${If} $RemoveMyData == "1"
     ${If} $installMode == "all"
       SetShellVarContext current
     ${EndIf}
-    !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
-      # Three folder names, licence included, the catalog files kept (un.ClearDataFolder). Reset's keep list is the other one, on purpose.
-      Push "$APPDATA\${APP_FILENAME}"
-      Call un.ClearDataFolder
-      !ifdef APP_PRODUCT_FILENAME
-        Push "$APPDATA\${APP_PRODUCT_FILENAME}"
-        Call un.ClearDataFolder
-      !endif
-      !ifdef APP_PACKAGE_NAME
-        Push "$APPDATA\${APP_PACKAGE_NAME}"
-        Call un.ClearDataFolder
-      !endif
-    !else
-      Push "$APPDATA\${APP_FILENAME}"
-      Call un.ClearDeskFolder
-      !ifdef APP_PRODUCT_FILENAME
-        Push "$APPDATA\${APP_PRODUCT_FILENAME}"
-        Call un.ClearDeskFolder
-      !endif
-      !ifdef APP_PACKAGE_NAME
-        Push "$APPDATA\${APP_PACKAGE_NAME}"
-        Call un.ClearDeskFolder
-      !endif
-    !endif
+    # THE PERSON'S OWN PROFILE, where an administrator of another account answered the elevation prompt: the instance that started
+    # this one runs as the person and clears there (etiudaDeskDataRun). The same account, or no such instance, clears here as before.
+    Push $R8
+    Push $R9
+    StrCpy $R8 $APPDATA
+    !insertmacro etiudaAsUser etiudaDeskDataRun
+    ${If} $R9 != "ran"
+      # An elevated instance whose hand-off to the person's failed clears nothing: never the administrator's own profile in its place.
+      ${If} $R9 == "same"
+      ${OrIfNot} ${UAC_IsInnerInstance}
+        !insertmacro etiudaDeskDataClear
+      ${Else}
+        Push "the data of the account that started the uninstall"
+        Call un.etiudaLeftLog
+      ${EndIf}
+    ${EndIf}
+    Pop $R9
+    Pop $R8
     ${If} $installMode == "all"
       SetShellVarContext all
     ${EndIf}
@@ -2266,6 +2265,18 @@ FunctionEnd
 
 !macro customUnInit
   StrCpy $RemoveMyData "0"
+  # --delete-app-data asks for what the box asks: the data step clears as if it were ticked (customUnInstall), and the page is not shown.
+  Push $R0
+  Push $R1
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "--delete-app-data" $R1
+  ${IfNot} ${Errors}
+    StrCpy $RemoveMyData "1"
+  ${EndIf}
+  ClearErrors
+  Pop $R1
+  Pop $R0
   ${IfNot} ${Silent}
     InitPluginsDir
     CreateDirectory "$PLUGINSDIR\turn"
@@ -2299,11 +2310,64 @@ Var etiudaFinishText
 !define MUI_FINISHPAGE_TEXT "$etiudaFinishText"
 !endif
 # The uninstaller's own: the installer pass never reads them, and makensis's warning 6001 for an unused variable
-# is an error in this build.
+# is an error in this build. ETIUDA_OWN_DELETE_APP_DATA keeps the template's own reading of --delete-app-data out
+# (tools/patch-nsis.cjs): customUnInit reads the flag for Remove my data, and the template's section would take the
+# roaming folders as the elevated account.
 !ifdef BUILD_UNINSTALLER
 Var RemoveMyData
 Var RemoveDataBox
+!define ETIUDA_OWN_DELETE_APP_DATA
+!ifndef ETIUDA_FAIL_LOG
+  !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
+!endif
+
+# REMOVE MY DATA'S THREE FOLDER NAMES, in the profile $APPDATA names where this runs: everything goes, the licence with it (un.ClearDataFolder).
+# Reset's keep list is the other one, on purpose.
+!macro etiudaDeskDataClear
+  !if "${APP_ID}" == "app.etiuda.desktop"
+    Call un.ClearDeskDocs
+  !endif
+  !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
+    Push "$APPDATA\${APP_FILENAME}"
+    Call un.ClearDataFolder
+    !ifdef APP_PRODUCT_FILENAME
+      Push "$APPDATA\${APP_PRODUCT_FILENAME}"
+      Call un.ClearDataFolder
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      Push "$APPDATA\${APP_PACKAGE_NAME}"
+      Call un.ClearDataFolder
+    !endif
+  !else
+    Push "$APPDATA\${APP_FILENAME}"
+    Call un.ClearDeskFolder
+    !ifdef APP_PRODUCT_FILENAME
+      Push "$APPDATA\${APP_PRODUCT_FILENAME}"
+      Call un.ClearDeskFolder
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      Push "$APPDATA\${APP_PACKAGE_NAME}"
+      Call un.ClearDeskFolder
+    !endif
+  !endif
+!macroend
+# Run as the person (etiudaAsUser), the elevated instance's own $APPDATA in $R8: another profile is cleared here and $R9 reads "ran";
+# the same profile is left to the elevated instance, which clears it as before. An all-users run's context is put back after, as customUnInstall does.
+!macro etiudaDeskDataRun
+  ${If} $installMode == "all"
+    SetShellVarContext current
+  ${EndIf}
+  ${If} $APPDATA == $R8
+    StrCpy $R9 "same"
+  ${Else}
+    !insertmacro etiudaDeskDataClear
+    StrCpy $R9 "ran"
+  ${EndIf}
+  ${If} $installMode == "all"
+    SetShellVarContext all
+  ${EndIf}
+!macroend
 
 !macro TurnEmit UN
   !ifdef TURN_PFX
@@ -2530,7 +2594,7 @@ Var RemoveDataBox
 
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera należy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Usuń także dane z tego komputera"
-    LangString RemoveDataLine ${ID} "Usuwa również dane Etiudy Desk z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają."
+    LangString RemoveDataLine ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
   !else
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
@@ -2550,7 +2614,7 @@ Var RemoveDataBox
 
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Remove my data"
-    LangString RemoveDataLine ${ID} "Also removes Etiuda Desk's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay."
+    LangString RemoveDataLine ${ID} "Catalogs in a folder you chose are not removed."
   !endif
 !macroend
 !insertmacro TurnLang 1033
@@ -2601,6 +2665,217 @@ Var RemoveDataBox
     SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeTitle)"
     SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
   FunctionEnd
+  # THE DEFAULT CATALOG FOLDER, by the desk's own Reset (shell/desk-reset.cjs planReset): from Documents\Etiuda\catalogs only the files
+  # Reset takes (ownedName: etiuda-ring.json, etiuda-team.json and *.ec), a link among them removed as itself, never a folder; only
+  # where no desk file names a catalog folder or a team and neither Etiuda nor catalogs is a link. desks\ stays whole: Reset takes this
+  # desk's own folders there by a hash of its keys, which this cannot read. Each folder goes once empty. Only the shipped desk's: a
+  # test build shares the folder with it.
+  !if "${APP_ID}" == "app.etiuda.desktop"
+  Function un.ClearDeskDocs
+    Push $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R0 "$DOCUMENTS\Etiuda"
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unDocsDone
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 0 unDocsDone unDocsDone
+    StrCpy $R3 "$R0\catalogs"
+    System::Call 'kernel32::GetFileAttributesW(w R3) i .R1'
+    IntCmp $R1 -1 unDocsLast
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 0 unDocsDone unDocsDone
+    Call un.DeskFolderChosen
+    Pop $R2
+    StrCmp $R2 "0" 0 unDocsDone
+    FindFirst $R4 $R2 "$R3\*.*"
+    unDocsEach:
+      StrCmp $R2 "" unDocsClose
+      StrCmp $R2 "etiuda-ring.json" unDocsOwned
+      StrCmp $R2 "etiuda-team.json" unDocsOwned
+      StrLen $R1 $R2
+      IntCmp $R1 3 unDocsNext unDocsNext
+      StrCpy $R1 $R2 "" -3
+      StrCmp $R1 ".ec" unDocsOwned unDocsNext
+    unDocsOwned:
+      StrCpy $R5 "$R3\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R5) i .R1'
+      IntOp $R1 $R1 & 0x410
+      IntCmp $R1 0x10 unDocsNext
+      IntCmp $R1 0x410 0 unDocsFile unDocsFile
+      RMDir $R5
+      Goto unDocsLeft
+    unDocsFile:
+      Delete $R5
+    unDocsLeft:
+      IfFileExists $R5 0 unDocsNext
+        Push $R5
+        Call un.etiudaLeftLog
+    unDocsNext:
+      FindNext $R4 $R2
+      Goto unDocsEach
+    unDocsClose:
+      FindClose $R4
+      RMDir $R3
+    unDocsLast:
+      RMDir $R0
+    unDocsDone:
+      Pop $R5
+      Pop $R4
+      Pop $R3
+      Pop $R2
+      Pop $R1
+      Pop $R0
+  FunctionEnd
+  # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder) or a team
+  # (teamShown, whose folder may hold the default), is there and cannot be read, or the search could not run; "0" where none does. Any
+  # naming counts as chosen, the default's own path included, so a chosen folder is never taken.
+  !define /redef ETIUDA_DESK_FILES `"$APPDATA\${APP_FILENAME}\desk.json" "$APPDATA\${APP_FILENAME}\desk.bak*.json"`
+  !ifdef APP_PRODUCT_FILENAME
+    !define /redef ETIUDA_DESK_FILES `${ETIUDA_DESK_FILES} "$APPDATA\${APP_PRODUCT_FILENAME}\desk.json" "$APPDATA\${APP_PRODUCT_FILENAME}\desk.bak*.json"`
+  !endif
+  !ifdef APP_PACKAGE_NAME
+    !define /redef ETIUDA_DESK_FILES `${ETIUDA_DESK_FILES} "$APPDATA\${APP_PACKAGE_NAME}\desk.json" "$APPDATA\${APP_PACKAGE_NAME}\desk.bak*.json"`
+  !endif
+  Function un.DeskFolderChosen
+    Push $R0
+    Push $R1
+    StrCpy $R1 "before"
+    unChosenRead:
+    Push "$APPDATA\${APP_FILENAME}"
+    Push "desk*.json"
+    Call un.etiudaAllRead
+    Pop $R0
+    StrCmp $R0 "read" 0 unChosenYes
+    !ifdef APP_PRODUCT_FILENAME
+      Push "$APPDATA\${APP_PRODUCT_FILENAME}"
+      Push "desk*.json"
+      Call un.etiudaAllRead
+      Pop $R0
+      StrCmp $R0 "read" 0 unChosenYes
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      Push "$APPDATA\${APP_PACKAGE_NAME}"
+      Push "desk*.json"
+      Call un.etiudaAllRead
+      Pop $R0
+      StrCmp $R0 "read" 0 unChosenYes
+    !endif
+    StrCmp $R1 "after" unChosenNo
+    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`
+    Pop $R0
+    StrCmp $R0 "1" 0 unChosenYes
+    # A file locked while findstr searched reads "not found" too: the files are looked at again after its answer.
+    StrCpy $R1 "after"
+    Goto unChosenRead
+    unChosenNo:
+      StrCpy $R0 "0"
+      Goto unChosenSaid
+    unChosenYes:
+      StrCpy $R0 "1"
+    unChosenSaid:
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # "unread" on the stack where a file the mask finds in the folder is there and cannot be opened (locked, or barred to this account),
+  # which findstr would answer as not found; "read" otherwise. Pushed: the folder, then the mask.
+  Function un.etiudaAllRead
+    Exch $R1
+    Exch
+    Exch $R0
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R4 "read"
+    FindFirst $R2 $R3 "$R0\$R1"
+    unAllReadEach:
+      StrCmp $R3 "" unAllReadDone
+      ClearErrors
+      FileOpen $R5 "$R0\$R3" r
+      IfErrors 0 unAllReadClose
+    StrCpy $R4 "unread"
+      Goto unAllReadNext
+    unAllReadClose:
+      FileClose $R5
+    unAllReadNext:
+      FindNext $R2 $R3
+      Goto unAllReadEach
+    unAllReadDone:
+    FindClose $R2
+    StrCpy $R1 $R4
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R0
+    Exch $R1
+  FunctionEnd
+  !endif
+  # A PER-USER COPY'S DATA IS ITS OWN ACCOUNT'S: where $INSTDIR does not lie under the running account's profile (another account's
+  # per-user copy, uninstalled from an administrator's session), the data step clears nothing and names it. The step's "1" or "0"
+  # pushed; the same, or "0", on the stack after.
+  Function un.etiudaOwnInstall
+    Exch $R0
+    Push $R1
+    Push $R2
+    StrCmp $R0 "1" 0 unOwnDone
+    StrLen $R1 "$PROFILE\"
+    StrCpy $R2 $INSTDIR $R1
+    StrCmp $R2 "$PROFILE\" unOwnDone
+    StrCpy $R0 "0"
+    Push "the data of the account the program was installed for"
+    Call un.etiudaLeftLog
+    unOwnDone:
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
+  # of the account that ran the removal), one block an entry; the uninstall goes on and ends as it would have.
+  Function un.etiudaLeftLog
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    Push $R7
+    System::Alloc 16
+    Pop $R7
+    System::Call 'kernel32::GetLocalTime(p R7)'
+    System::Call '*$R7(&i2 .R1, &i2 .R2, &i2, &i2 .R3, &i2 .R4, &i2 .R5, &i2 .R6)'
+    System::Free $R7
+    IntFmt $R2 "%02d" $R2
+    IntFmt $R3 "%02d" $R3
+    IntFmt $R4 "%02d" $R4
+    IntFmt $R5 "%02d" $R5
+    IntFmt $R6 "%02d" $R6
+    ClearErrors
+    FileOpen $R7 "$TEMP\${ETIUDA_FAIL_LOG}" a
+    IfErrors unLeftLogDone
+      FileSeek $R7 0 END
+      FileWrite $R7 "${PRODUCT_NAME} uninstall left data$\r$\n"
+      FileWrite $R7 "time: $R1-$R2-$R3 $R4:$R5:$R6$\r$\n"
+      FileWrite $R7 "code: 0$\r$\n"
+      FileWrite $R7 "step: $R0 could not be removed$\r$\n"
+      FileWrite $R7 "windows: none$\r$\n$\r$\n"
+      FileClose $R7
+    unLeftLogDone:
+    ClearErrors
+    Pop $R7
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  FunctionEnd
   # Leaves the two licence files and the folder. Used only when the licence switch (ETIUDA_REMOVE_LICENCE_WITH_DATA)
   # is commented out; while it is defined nothing calls this, and makensis's warning 6010 for an unreferenced
   # function is an error in this build, so the function is compiled only when it is called.
@@ -2621,11 +2896,11 @@ Var RemoveDataBox
       StrCmp $R2 ".." unClearDeskNext
       StrCmp $R2 "etiuda-license.js" unClearDeskNext
       StrCmp $R2 "etiuda-revoked.json" unClearDeskNext
-      # The catalog files stay (un.ClearDataFolder).
-      StrCmp $R2 "relay" unClearDeskNext
-      StrCmp $R2 "catalog-history" unClearDeskNext
       Push "$R0\$R2"
       Call un.etiudaRemoveTree
+      IfFileExists "$R0\$R2" 0 unClearDeskNext
+        Push "$R0\$R2"
+        Call un.etiudaLeftLog
       unClearDeskNext:
         FindNext $R1 $R2
         Goto unClearDeskLoop
@@ -2637,9 +2912,9 @@ Var RemoveDataBox
       Pop $R0
   FunctionEnd
   !endif
-  # THE CATALOG FILES STAY, as the Remove my data note says: a relay team's mirror with this desk's catalog not yet sent (relay),
-  # and the editions kept (catalog-history). Everything else goes, the licence with it, and the folder once empty. A data folder
-  # that is itself a link goes as itself (un.etiudaRemoveTree). Compiled only where the licence switch calls it, as above.
+  # EVERYTHING GOES, the licence, a relay team's mirror (relay) and the kept editions (catalog-history) with it, then the folder. What
+  # the walk could not take is named in the failure log (un.etiudaLeftLog) and the uninstall goes on. A data folder that is itself a
+  # link goes as itself (un.etiudaRemoveTree). Compiled only where the licence switch calls it, as above.
   !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
   Function un.ClearDataFolder
     Exch $R0
@@ -2651,6 +2926,9 @@ Var RemoveDataBox
     IntCmp $R1 0x10 unClearDataWalk
       Push $R0
       Call un.etiudaRemoveTree
+      IfFileExists $R0 0 unClearDataDone
+        Push $R0
+        Call un.etiudaLeftLog
       Goto unClearDataDone
     unClearDataWalk:
     FindFirst $R1 $R2 "$R0\*.*"
@@ -2658,10 +2936,11 @@ Var RemoveDataBox
       StrCmp $R2 "" unClearDataClose
       StrCmp $R2 "." unClearDataNext
       StrCmp $R2 ".." unClearDataNext
-      StrCmp $R2 "relay" unClearDataNext
-      StrCmp $R2 "catalog-history" unClearDataNext
       Push "$R0\$R2"
       Call un.etiudaRemoveTree
+      IfFileExists "$R0\$R2" 0 unClearDataNext
+        Push "$R0\$R2"
+        Call un.etiudaLeftLog
       unClearDataNext:
         FindNext $R1 $R2
         Goto unClearDataLoop
@@ -2676,6 +2955,9 @@ Var RemoveDataBox
   !endif
   Function un.RemoveDataCreate
     ${If} ${Silent}
+      Abort
+    ${EndIf}
+    ${If} $RemoveMyData == "1"
       Abort
     ${EndIf}
     !insertmacro MUI_HEADER_TEXT "$(TurnUnWelcomeTitle)" "$(RemoveDataBox)"
