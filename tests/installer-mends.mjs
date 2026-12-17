@@ -1663,9 +1663,10 @@ const clearedWhere = (nsh, c) => {
         env.R.$R9 = "unreached";
         if (c.inner && c.outerAppdata) {
           const outer = { who: "person", ctx: "all", R: Object.assign({}, env.R), stack: [], appdata() { return this.ctx === "current" ? c.outerAppdata : "ProgramData"; } };
-          outer.val = s => /^\$R\d$/.test(s) ? outer.R[s] : s === "$APPDATA" ? outer.appdata() : s.replace(/^"(.*)"$/, "$1");
+          outer.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? outer.R[s] : s === "$APPDATA" ? outer.appdata() : s.replace(/^"(.*)"$/, "$1");
           exec(code(macro(nsh, m[1])), outer);
           Object.assign(env.R, outer.R);
+          env.outerCtx = outer.ctx;
         }
       }
     }
@@ -1674,7 +1675,7 @@ const clearedWhere = (nsh, c) => {
     appdata() { return this.ctx === "current" ? c.ownAppdata : "ProgramData"; } };
   env.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? env.R[s] : s === "$APPDATA" ? env.appdata() : s.replace(/^"(.*)"$/, "$1");
   exec(body, env);
-  return { out, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx };
+  return { out, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
 };
 const placeHolds = nsh => {
   const same = (got, want) => JSON.stringify(got.out) === JSON.stringify(want) && got.kept;
@@ -1683,7 +1684,8 @@ const placeHolds = nsh => {
   const otherAdmin = clearedWhere(nsh, { mode: "all", inner: true, ownAppdata: "A", outerAppdata: "P" });
   const noOuter = clearedWhere(nsh, { mode: "all", inner: false, ownAppdata: "A" });
   const ok = same(perUser, [{ by: "person", at: "P" }]) && same(sameAdmin, [{ by: "elevated", at: "P" }])
-    && same(otherAdmin, [{ by: "person", at: "P" }]) && same(noOuter, [{ by: "person", at: "A" }]) && otherAdmin.ctx === "all";
+    && same(otherAdmin, [{ by: "person", at: "P" }]) && same(noOuter, [{ by: "person", at: "A" }]) && otherAdmin.ctx === "all"
+    && otherAdmin.outerCtx === "all";
   return { ok, why: JSON.stringify({ perUser, sameAdmin, otherAdmin, noOuter }) };
 };
 const ph = placeHolds(NSH);

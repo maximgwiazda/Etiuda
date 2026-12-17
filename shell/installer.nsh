@@ -1055,30 +1055,17 @@
     ${If} $installMode == "all"
       SetShellVarContext current
     ${EndIf}
-    !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
-      # Three folder names, licence included, the catalog files kept (un.ClearDataFolder). Reset's keep list is the other one, on purpose.
-      Push "$APPDATA\${APP_FILENAME}"
-      Call un.ClearDataFolder
-      !ifdef APP_PRODUCT_FILENAME
-        Push "$APPDATA\${APP_PRODUCT_FILENAME}"
-        Call un.ClearDataFolder
-      !endif
-      !ifdef APP_PACKAGE_NAME
-        Push "$APPDATA\${APP_PACKAGE_NAME}"
-        Call un.ClearDataFolder
-      !endif
-    !else
-      Push "$APPDATA\${APP_FILENAME}"
-      Call un.ClearDeskFolder
-      !ifdef APP_PRODUCT_FILENAME
-        Push "$APPDATA\${APP_PRODUCT_FILENAME}"
-        Call un.ClearDeskFolder
-      !endif
-      !ifdef APP_PACKAGE_NAME
-        Push "$APPDATA\${APP_PACKAGE_NAME}"
-        Call un.ClearDeskFolder
-      !endif
-    !endif
+    # THE PERSON'S OWN PROFILE, where an administrator of another account answered the elevation prompt: the instance that started
+    # this one runs as the person and clears there (etiudaDeskDataRun). The same account, or no such instance, clears here as before.
+    Push $R8
+    Push $R9
+    StrCpy $R8 $APPDATA
+    !insertmacro etiudaAsUser etiudaDeskDataRun
+    ${If} $R9 != "ran"
+      !insertmacro etiudaDeskDataClear
+    ${EndIf}
+    Pop $R9
+    Pop $R8
     ${If} $installMode == "all"
       SetShellVarContext all
     ${EndIf}
@@ -2273,7 +2260,54 @@ Var etiudaFinishText
 !ifdef BUILD_UNINSTALLER
 Var RemoveMyData
 Var RemoveDataBox
+!ifndef ETIUDA_FAIL_LOG
+  !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
+!endif
+
+# REMOVE MY DATA'S THREE FOLDER NAMES, in the profile $APPDATA names where this runs: everything goes, the licence with it (un.ClearDataFolder).
+# Reset's keep list is the other one, on purpose.
+!macro etiudaDeskDataClear
+  !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
+    Push "$APPDATA\${APP_FILENAME}"
+    Call un.ClearDataFolder
+    !ifdef APP_PRODUCT_FILENAME
+      Push "$APPDATA\${APP_PRODUCT_FILENAME}"
+      Call un.ClearDataFolder
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      Push "$APPDATA\${APP_PACKAGE_NAME}"
+      Call un.ClearDataFolder
+    !endif
+  !else
+    Push "$APPDATA\${APP_FILENAME}"
+    Call un.ClearDeskFolder
+    !ifdef APP_PRODUCT_FILENAME
+      Push "$APPDATA\${APP_PRODUCT_FILENAME}"
+      Call un.ClearDeskFolder
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      Push "$APPDATA\${APP_PACKAGE_NAME}"
+      Call un.ClearDeskFolder
+    !endif
+  !endif
+!macroend
+# Run as the person (etiudaAsUser), the elevated instance's own $APPDATA in $R8: another profile is cleared here and $R9 reads "ran";
+# the same profile is left to the elevated instance, which clears it as before. An all-users run's context is put back after, as customUnInstall does.
+!macro etiudaDeskDataRun
+  ${If} $installMode == "all"
+    SetShellVarContext current
+  ${EndIf}
+  ${If} $APPDATA == $R8
+    StrCpy $R9 "same"
+  ${Else}
+    !insertmacro etiudaDeskDataClear
+    StrCpy $R9 "ran"
+  ${EndIf}
+  ${If} $installMode == "all"
+    SetShellVarContext all
+  ${EndIf}
+!macroend
 
 !macro TurnEmit UN
   !ifdef TURN_PFX
@@ -2500,7 +2534,7 @@ Var RemoveDataBox
 
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera należy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Usuń także dane z tego komputera"
-    LangString RemoveDataLine ${ID} "Usuwa również dane Etiudy Desk z tego komputera: ustawienia, rozmowy, licencję, własne odpowiedzi i gwiazdki oraz miejsce tego stanowiska w zespole, więc zapieczętowany katalog otworzy się dopiero po nowym zaproszeniu od lidera zespołu. Pliki katalogów zostają."
+    LangString RemoveDataLine ${ID} "Pliki katalogów nie należą do tych danych i zostają w folderach, w których je zapisano."
   !else
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
@@ -2520,7 +2554,7 @@ Var RemoveDataBox
 
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Remove my data"
-    LangString RemoveDataLine ${ID} "Also removes Etiuda Desk's data on this computer: settings, conversations, the licence, own replies and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team leader. The catalog files stay."
+    LangString RemoveDataLine ${ID} "Catalog files are not part of this data: they stay in the folders where they were saved."
   !endif
 !macroend
 !insertmacro TurnLang 1033
@@ -2571,6 +2605,48 @@ Var RemoveDataBox
     SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeTitle)"
     SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
   FunctionEnd
+  # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
+  # of the account that ran the removal), one block an entry; the uninstall goes on and ends as it would have.
+  Function un.etiudaLeftLog
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    Push $R7
+    System::Alloc 16
+    Pop $R7
+    System::Call 'kernel32::GetLocalTime(p R7)'
+    System::Call '*$R7(&i2 .R1, &i2 .R2, &i2, &i2 .R3, &i2 .R4, &i2 .R5, &i2 .R6)'
+    System::Free $R7
+    IntFmt $R2 "%02d" $R2
+    IntFmt $R3 "%02d" $R3
+    IntFmt $R4 "%02d" $R4
+    IntFmt $R5 "%02d" $R5
+    IntFmt $R6 "%02d" $R6
+    ClearErrors
+    FileOpen $R7 "$TEMP\${ETIUDA_FAIL_LOG}" a
+    IfErrors unLeftLogDone
+      FileSeek $R7 0 END
+      FileWrite $R7 "${PRODUCT_NAME} uninstall left data$\r$\n"
+      FileWrite $R7 "time: $R1-$R2-$R3 $R4:$R5:$R6$\r$\n"
+      FileWrite $R7 "code: 0$\r$\n"
+      FileWrite $R7 "step: $R0 could not be removed$\r$\n"
+      FileWrite $R7 "windows: none$\r$\n$\r$\n"
+      FileClose $R7
+    unLeftLogDone:
+    ClearErrors
+    Pop $R7
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  FunctionEnd
   # Leaves the two licence files and the folder. Used only when the licence switch (ETIUDA_REMOVE_LICENCE_WITH_DATA)
   # is commented out; while it is defined nothing calls this, and makensis's warning 6010 for an unreferenced
   # function is an error in this build, so the function is compiled only when it is called.
@@ -2591,11 +2667,11 @@ Var RemoveDataBox
       StrCmp $R2 ".." unClearDeskNext
       StrCmp $R2 "etiuda-license.js" unClearDeskNext
       StrCmp $R2 "etiuda-revoked.json" unClearDeskNext
-      # The catalog files stay (un.ClearDataFolder).
-      StrCmp $R2 "relay" unClearDeskNext
-      StrCmp $R2 "catalog-history" unClearDeskNext
       Push "$R0\$R2"
       Call un.etiudaRemoveTree
+      IfFileExists "$R0\$R2" 0 unClearDeskNext
+        Push "$R0\$R2"
+        Call un.etiudaLeftLog
       unClearDeskNext:
         FindNext $R1 $R2
         Goto unClearDeskLoop
@@ -2607,9 +2683,9 @@ Var RemoveDataBox
       Pop $R0
   FunctionEnd
   !endif
-  # THE CATALOG FILES STAY, as the Remove my data note says: a relay team's mirror with this desk's catalog not yet sent (relay),
-  # and the editions kept (catalog-history). Everything else goes, the licence with it, and the folder once empty. A data folder
-  # that is itself a link goes as itself (un.etiudaRemoveTree). Compiled only where the licence switch calls it, as above.
+  # EVERYTHING GOES, the licence, a relay team's mirror (relay) and the kept editions (catalog-history) with it, then the folder. What
+  # the walk could not take is named in the failure log (un.etiudaLeftLog) and the uninstall goes on. A data folder that is itself a
+  # link goes as itself (un.etiudaRemoveTree). Compiled only where the licence switch calls it, as above.
   !ifdef ETIUDA_REMOVE_LICENCE_WITH_DATA
   Function un.ClearDataFolder
     Exch $R0
@@ -2621,6 +2697,9 @@ Var RemoveDataBox
     IntCmp $R1 0x10 unClearDataWalk
       Push $R0
       Call un.etiudaRemoveTree
+      IfFileExists $R0 0 unClearDataDone
+        Push $R0
+        Call un.etiudaLeftLog
       Goto unClearDataDone
     unClearDataWalk:
     FindFirst $R1 $R2 "$R0\*.*"
@@ -2628,10 +2707,11 @@ Var RemoveDataBox
       StrCmp $R2 "" unClearDataClose
       StrCmp $R2 "." unClearDataNext
       StrCmp $R2 ".." unClearDataNext
-      StrCmp $R2 "relay" unClearDataNext
-      StrCmp $R2 "catalog-history" unClearDataNext
       Push "$R0\$R2"
       Call un.etiudaRemoveTree
+      IfFileExists "$R0\$R2" 0 unClearDataNext
+        Push "$R0\$R2"
+        Call un.etiudaLeftLog
       unClearDataNext:
         FindNext $R1 $R2
         Goto unClearDataLoop
