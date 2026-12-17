@@ -17,7 +17,7 @@
  *            serialised to depth 6; a DOM node is written as its tag and id; and the copy count,
  *            which only a getter exports
  *   dom      document.body's markup, scripts and the passing surfaces removed (the toast, the Undo
- *            bubble, a leaving copy), style attributes kept
+ *            bubble, a leaving copy, the status text's event), style attributes kept
  * Tab ids are minted from the clock, so each part has them replaced by their place in the tab
  * list first. What else is volatile is named in VOLATILE, or for the markup in VOLATILE_MARKUP,
  * with its reason, and nothing else is.
@@ -151,7 +151,10 @@ async function fingerprint(q) {
       if (n.nodeType === 3) return n.data;
       if (n.nodeType !== 1) return "";
       const tag = n.nodeName.toLowerCase();
-      if (tag === "script" || n.id === "toast" || n.id === "eUndo" || (n.classList && n.classList.contains("e-gone"))) return "";
+      /* The status text's event (#stxEvent) passes like the toast: it holds the credit for six seconds at each opening, or
+         whatever the desk last told, so a fresh start and a page that has been running differ in it by the time alone.
+         A problem line (#stxProblems) is state and stays compared. */
+      if (tag === "script" || n.id === "toast" || n.id === "eUndo" || n.id === "stxEvent" || (n.classList && n.classList.contains("e-gone"))) return "";
       // A tour put away keeps its last step's placement on hidden markup until it next runs.
       if (n.id === "tourRoot" && n.hidden) return "<tourroot hidden>";
       const masked = volMarkup.filter(v => n.matches(v.sel)
