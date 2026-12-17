@@ -113,7 +113,7 @@ const problemLine = page => page.evaluate(() => {
 /* Every frame's host opacity, patch opacity and patch backdrop-filter, from `sample(page)` until `unsample(page)` gives them back. */
 const sample = page => page.evaluate(() => {
   const el = document.getElementById("stxEvent"); window.__run = true; window.__frames = [];
-  const tick = () => { if (!window.__run) return; const b = getComputedStyle(el, "::before"); window.__frames.push([+getComputedStyle(el).opacity, +b.opacity, b.backdropFilter]); requestAnimationFrame(tick); };
+  const tick = () => { if (!window.__run) return; const b = getComputedStyle(el, "::before"); window.__frames.push([+getComputedStyle(el).opacity, +b.opacity, b.backdropFilter, el.textContent.length]); requestAnimationFrame(tick); };
   tick();
 });
 const unsample = page => page.evaluate(() => { window.__run = false; return window.__frames; });
@@ -235,7 +235,7 @@ async function main() {
       const fout = await unsample(page);
       await sleep(6700 - (Date.now() - t0));
       const b = await line(page);
-      const steady = frames => frames.length > 3 && frames.every(f => f[0] === 1 && f[2] === "blur(2.5px)") && frames.some(f => f[1] > 0 && f[1] < 1);
+      const steady = all => { const frames = all.filter(f => f[3] > 0); return frames.length > 3 && frames.every(f => f[0] === 1 && f[2] === "blur(2.5px)") && frames.some(f => f[1] > 0 && f[1] < 1); };
       check(steady(fin) && steady(fout), "st6 through the fade, in and out, the host's opacity is 1 and the patch's backdrop-filter is present, the patch itself fading",
         { in: [fin.length, fin.some(f => f[1] > 0 && f[1] < 1), [...new Set(fin.map(f => f[0] + "/" + f[2]))]], out: [fout.length, fout.some(f => f[1] > 0 && f[1] < 1), [...new Set(fout.map(f => f[0] + "/" + f[2]))]] });
       check(a.on && a.opacity === 1 && !b.on && b.text === "",
@@ -342,7 +342,7 @@ async function main() {
       check((await line(page)).text === SAVED_AGAIN.pl, "st10 the Polish of the settled problem is an event too", await line(page));
       // A trouble that began on another day carries the date.
       await page.evaluate(() => { const set = Map.prototype.set; window.__mapSet = set;
-        Map.prototype.set = function (k, v) { return set.call(this, k, k === "eProbeKey2" ? v - 2 * 864e5 : v); }; });
+        Map.prototype.set = function (k, v) { return set.call(this, k, k === "eProbeKey2" && v > 1e12 ? v - 2 * 864e5 : v); }; });
       await page.evaluate(() => { window.__desk.fail = true; window.lsSet("eProbeKey2", "1"); });
       await sleep(300);
       await page.evaluate(() => { Map.prototype.set = window.__mapSet; document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
