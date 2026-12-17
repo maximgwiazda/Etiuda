@@ -1014,10 +1014,10 @@ function pickPage() {
       take(all[at], e.shiftKey);
       return;
     }
-    const chip = /^(Digit|Numpad)([1-5])$/.exec(e.code || "");
+    const chip = /^[1-5]$/.test(digitOf(e)) ? +digitOf(e) : 0;
     if (chip && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && suggest.length > 0 && blank()) { /* plant:pick-chip-alt */
       e.preventDefault();
-      if (suggest[+chip[2] - 1]) takeSuggest(suggest[+chip[2] - 1].id, false);
+      if (suggest[chip - 1]) takeSuggest(suggest[chip - 1].id, false);
       return;
     }
     const d = digitOf(e);
