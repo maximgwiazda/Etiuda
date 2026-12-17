@@ -343,11 +343,13 @@ try {
   const tickOf = async k => { await menuOn(page, '.mg-cat-row[data-crow="' + k + '"]', 2);
     const r = await page.evaluate(() => { const m = [...document.querySelectorAll(".e-ctx")].pop(), items = [...m.querySelectorAll("button[role^=menuitem]")];
       const sw = items.find(b => b.textContent.trim() === "Supporting category");
-      return { role: sw && sw.getAttribute("role"), checked: sw && sw.getAttribute("aria-checked"), tick: !!(sw && sw.querySelector(".ctx-tick svg")), others: items.filter(b => b !== sw && b.hasAttribute("aria-checked")).length }; });
+      return { role: sw && sw.getAttribute("role"), checked: sw && sw.getAttribute("aria-checked"), tick: !!(sw && sw.querySelector(".ctx-tick svg")), others: items.filter(b => b !== sw && b.hasAttribute("aria-checked")).length,
+        /* the words stand in one column at the left, beside the tick, not spread across the row */
+        lefts: [...new Set(items.map(b => Math.round(b.querySelector("span:last-of-type").getBoundingClientRect().left)))].length, near: sw.querySelector("span:last-of-type").getBoundingClientRect().left - sw.getBoundingClientRect().left < 40 }; });
     await page.keyboard.press("Escape"); await sleep(80); return r; };
   const m5 = { on: onCat && await tickOf(onCat.k), off: offCat && await tickOf(offCat.k) };
   check(m5.on && m5.off && m5.on.role === "menuitemcheckbox" && m5.on.checked === "true" && m5.on.tick && m5.off.role === "menuitemcheckbox"
-    && m5.off.checked === "false" && !m5.off.tick && m5.on.others === 0 && m5.off.others === 0,
+    && m5.off.checked === "false" && !m5.off.tick && m5.on.others === 0 && m5.off.others === 0 && m5.on.lefts === 1 && m5.on.near && m5.off.lefts === 1 && m5.off.near,
     "m5 Supporting category is a checkable item, ticked where the category has it on and not where it has it off, and no other row is checkable", m5);
 } catch (e) {
   check(false, "run crashed: " + (e && e.message ? e.message : e));
