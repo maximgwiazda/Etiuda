@@ -530,11 +530,15 @@ function boot(){
   try{ personalPack.showDeskNotices(); }catch(e){}
   try{ pick.hotkeyNotice(); }catch(e){}
   /* The credit, once at each opening, in the status text's place; the version is the one the build carries, and the name,
-     inflected in Polish, is the two words before the sign. News already told here keeps the place. */
+     inflected in Polish, is the two words before the sign. News already told here keeps the place. The program's opening,
+     not the page's: the app's session, which a reload keeps and a new run does not, says it was offered. */
   try{
-    const by=uiLang.t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}","2026"), lic=uiLang.t("Etiuda Source-Available Licence 1.0");
-    const who=/(\S+ \S+) ©/.exec(by);
-    statusText.statusSignature(by+" · "+uiLang.t("Etiuda Desk")+" "+env.E_VERSION+" · "+lic,[who?who[1]:"",env.E_VERSION,lic]);
+    if(!storage.ssGet("eSignOffered")){
+      storage.ssSet("eSignOffered","1");
+      const by=uiLang.t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}","2026"), lic=uiLang.t("Etiuda Source-Available Licence 1.0");
+      const who=/(\S+ \S+) ©/.exec(by);
+      statusText.statusSignature(by+" · "+uiLang.t("Etiuda Desk")+" "+env.E_VERSION+" · "+lic,[who?who[1]:"",env.E_VERSION,lic]);
+    }
   }catch(e){}
 }
 /* The cycle gate loads this file in bare node to see whether anything reads across an import

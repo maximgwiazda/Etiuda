@@ -49522,9 +49522,12 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     try {
-      const by = t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}", "2026"), lic = t("Etiuda Source-Available Licence 1.0");
-      const who = /(\S+ \S+) ©/.exec(by);
-      statusSignature(by + " · " + t("Etiuda Desk") + " " + E_VERSION + " · " + lic, [who ? who[1] : "", E_VERSION, lic]);
+      if (!ssGet("eSignOffered")) {
+        ssSet("eSignOffered", "1");
+        const by = t("Created by Max Gwiazda © {YEAR}").replace("{YEAR}", "2026"), lic = t("Etiuda Source-Available Licence 1.0");
+        const who = /(\S+ \S+) ©/.exec(by);
+        statusSignature(by + " · " + t("Etiuda Desk") + " " + E_VERSION + " · " + lic, [who ? who[1] : "", E_VERSION, lic]);
+      }
     } catch (e) {
     }
   }
