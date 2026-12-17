@@ -5450,7 +5450,7 @@ function shippedFlagTests() {
      "Licensor: Stardust Maxim Gwiazda, " + NBSP_NIP + ", Poland."]);
   eq("control: the trademark line above the licensor line is unchanged in each language, after the copyright",
     ["en", "pl", "de"].map(l => { const p = aboutParts(l); return typeof p === "string" ? p : p[0]; }),
-    ["© 2026 Max Gwiazda. Etiuda is a trademark of Max Gwiazda.", "© 2026 Max Gwiazda. Etiuda jest znakiem towarowym Maxa Gwiazdy.",
+    ["© 2026 Max Gwiazda. Etiuda is a trademark of Max Gwiazda.", "© 2026 Max Gwiazda. Etiuda jest znakiem towarowym Maksa Gwiazdy.",
      "© 2026 Max Gwiazda. Etiuda is a trademark of Max Gwiazda."]);
 
   const offer = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-offer.js"), "utf8");

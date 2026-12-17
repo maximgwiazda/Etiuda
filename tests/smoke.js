@@ -1306,7 +1306,7 @@ const t0 = Date.now();
   /* About names the person as he is known, Max Gwiazda, in the © line and the trademark sentence alike;
      the installer's licences keep the registered owner, and tests/test.js holds those. */
   const TM_EN = /^© 2026 Max Gwiazda\. Etiuda is a (registered )?trademark of Max Gwiazda\.$/,
-    TM_PL = /^© 2026 Max Gwiazda\. Etiuda jest (zarejestrowanym )?znakiem towarowym Maxa Gwiazdy\.$/;
+    TM_PL = /^© 2026 Max Gwiazda\. Etiuda jest (zarejestrowanym )?znakiem towarowym Maksa Gwiazdy\.$/;
   const hits = (s, w) => s.split(w).length - 1;
   check(TM_EN.test(tm.en.last) && hits(tm.en.all, "trademark") === 1 && TM_PL.test(tm.pl.last)
         && hits(tm.pl.all, "znakiem towarowym") === 1 && hits(tm.pl.all, "trademark") === 0

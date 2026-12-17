@@ -11,7 +11,7 @@ const TILE_MARK='<svg viewBox="-17.4545 -17.4545 290.9091 290.9091" aria-hidden=
 /* The trademark notice as About shows it, both languages on one line. About names the person as he is known;
    the installer's licence texts name the registered owner.
    A language without a key reads English. */
-const TRADEMARK={en:"Etiuda is a trademark of Max Gwiazda.", pl:"Etiuda jest znakiem towarowym Maxa Gwiazdy."};
+const TRADEMARK={en:"Etiuda is a trademark of Max Gwiazda.", pl:"Etiuda jest znakiem towarowym Maksa Gwiazdy."};
 /* The licensor line, between the notice and the maker line. A no-break space holds NIP to its number, so the
    line never wraps between them. A language without a key reads English. */
 const LICENSOR={en:"Licensor: Stardust Maxim Gwiazda, NIP\u00a05242711262, Poland.", pl:"Licencjodawca: Stardust Maxim Gwiazda, NIP\u00a05242711262, Polska."};
