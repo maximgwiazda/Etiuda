@@ -32,7 +32,7 @@ const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const PLANTS = 20;
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 73 + (PLANTS_OFF ? 0 : PLANTS);
+const EXPECTED = 76 + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -555,6 +555,28 @@ try {
   const built = fs.readFileSync(path.join(ROOT, "engine", "etiuda.html"), "utf8");
   check(built.indexOf("Whether a newer version exists could not be checked just now.") > 0 && built.indexOf('id="menuUpdateSee"') > 0,
     "u7d the built engine carries the offer's words and markup");
+
+  /* ---- u8: the page is told of the edition that waits for a newer Etiuda, and told when it is gone ------------------------------ */
+  /* The shell's section for it (waitNewer, newerKey, sayNewer), evaluated over stand-ins; `gone` clears the wait as each read of the folder does. */
+  const newerText = sectionOf(MAIN, "/* AN EDITION FOR A NEWER ENGINE IS KEPT AND NOT READ", ["function refusedByEngine"]);
+  const newerShell = () => {
+    const sent = [], env = { path, editionRev: d => d.rev, openedWith: null, refuseOpened: () => {} };
+    const api = new Function(...Object.keys(env), newerText + "\nreturn { waitNewer, sayNewer, gone: () => { catalogWaitNewer = null; } };")(...Object.values(env));
+    return Object.assign(api, { sent, win: { isDestroyed: () => false, webContents: { send: (ch, v) => sent.push([ch, v]) } } });
+  };
+  {
+    const a = newerShell();
+    a.waitNewer("C:/lab/lamp-2.ec", "99.0.0", { rev: 2 });
+    a.sayNewer(a.win); a.sayNewer(a.win);
+    check(a.sent.length === 1 && a.sent[0][0] === "etiuda:catalog-newer" && a.sent[0][1].name === "lamp-2.ec" && a.sent[0][1].version === "99.0.0",
+      "u8a the waiting edition is told to the page once: its name and the release it needs");
+    a.gone(); a.sayNewer(a.win); a.sayNewer(a.win);
+    check(a.sent.length === 2 && a.sent[1][0] === "etiuda:catalog-newer" && a.sent[1][1] === null,
+      "u8b when the waiting edition is gone the page is told null, once, so the problem the page stood on its account is taken down");
+    const b = newerShell();
+    b.sayNewer(b.win); b.gone(); b.sayNewer(b.win);
+    check(b.sent.length === 0, "u8c with no edition ever waiting, nothing is told");
+  }
 
   /* ---- u-plants: each guard lifted in memory, its case read again ------------------------------------------------- */
   if (PLANTS_OFF) console.log("  NOT RUN u-plants: ETIUDA_PLANTS=off");
