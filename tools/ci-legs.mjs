@@ -184,8 +184,11 @@ function recordOf(leg, status, stdout, stderr, exitCode, spawned, wallMs) {
   };
 }
 
+/* A LEG THAT SAYS NOTHING IS NOT GREEN: an exit 0 with no #counts or RESULT line is red, since a leg that stopped
+   before its tally, or never counted, would otherwise pass on its exit code alone. */
 function judgeRan(rec) {
   if (rec.fail > 0 || rec.error > 0 || rec.exitCode !== 0) return "red";
+  if (!rec.resultLine) return "red";
   return "green";
 }
 

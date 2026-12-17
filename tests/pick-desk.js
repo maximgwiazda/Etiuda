@@ -183,7 +183,9 @@ function installedDesks() {
     + first.n + " rows, " + first.text.length + " characters)");
 
   fs.writeFileSync(path.join(LAB, "form.ps1"), deskInput.helperScript(), "utf8");
-  form = spawn("powershell.exe", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", path.join(LAB, "form.ps1"), "-Dir", LAB],
+  /* -WindowStyle Hidden hides the helper's own console, which on a runner took the front back from the chat window after
+     Enter (e); the chat form shows itself, so it is not hidden. */
+  form = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-File", path.join(LAB, "form.ps1"), "-Dir", LAB],
     { stdio: "ignore", windowsHide: false });
   check(await until(async () => (await ask("fg")) === "True", 30000), "b the chat window stands in front with its text box focused");
 

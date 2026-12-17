@@ -62,9 +62,11 @@ async function main() {
 
     if (nonZero && hasPrefix && hasError) {
       console.log("  ok   1a lab shell whose main.js throws at load exited non-zero with prefix on stderr: exit " + exitCode);
+      console.log("#counts checks=1 failed=0");
       process.exit(0);
     } else {
       console.error("  FAIL 1a lab shell did not exit as expected: exit=" + exitCode + ", prefix=" + hasPrefix + ", stderr=" + stderr);
+      console.log("#counts checks=1 failed=1");
       process.exit(1);
     }
   } finally {
