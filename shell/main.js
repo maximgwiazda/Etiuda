@@ -658,7 +658,7 @@ function needsNewerEngine(data) {
   return "";
 }
 /* AN EDITION FOR A NEWER ENGINE IS KEPT AND NOT READ: passed over as a key not yet brought is, so the edition in use stays,
-   and the page is told which release it waits for. {name, version, rev}, the newest such edition, or null. */
+   and the page is told which release it waits for, and told null when none waits any more. {name, version, rev}, the newest such edition, or null. */
 let catalogWaitNewer = null, catalogNewerSaid = "";
 function waitNewer(file, version, data) {
   const rev = editionRev(data);
@@ -668,9 +668,9 @@ function waitNewer(file, version, data) {
 function newerKey() { return catalogWaitNewer ? catalogWaitNewer.name + " " + catalogWaitNewer.version : ""; }
 function sayNewer(win) {
   const key = newerKey();
-  if (!key || key === catalogNewerSaid || !win || win.isDestroyed()) return;
+  if (key === catalogNewerSaid || !win || win.isDestroyed()) return;
   catalogNewerSaid = key;
-  win.webContents.send("etiuda:catalog-newer", { name: catalogWaitNewer.name, version: catalogWaitNewer.version });
+  win.webContents.send("etiuda:catalog-newer", key ? { name: catalogWaitNewer.name, version: catalogWaitNewer.version } : null);
 }
 function refusedByEngine(file) {
   if (!engineRefused.has(file)) return false;

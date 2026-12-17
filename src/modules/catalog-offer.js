@@ -19,6 +19,7 @@ import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
 import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
+import { statusEvent, statusProblem } from "./status-text.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
@@ -1026,7 +1027,7 @@ function acceptOffer(c,sig,src,ed){
     const counts=editionCountWords(ed.changes.counts);
     // A load nobody pressed for is always said, and says whose it is.
     const told=!!ed.told; /* plant:lead-next-told */
-    if(told) toast(counts.length
+    if(told) statusEvent(counts.length
       ? editionSaid(ed.name,t("Rev {R} loaded from the team leader: {COUNTS}"),t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
       : editionSaid(ed.name,t("Rev {R} loaded from the team leader."),t("Revision {E} loaded from the team leader.")));
     else if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
@@ -1494,8 +1495,10 @@ function wireHostCatalogWatch(){
   /* AN EDITION IN THE FOLDER WAITS FOR A NEWER ETIUDA: said at boot with the same hand, and again whenever the host finds
      another. The edition in use stays; the host has not handed the waiting one over. */
   const newer=h.catalogNewer;
-  if(newer && newer.version) setTimeout(()=>{ whenDoorLowers(()=>{ try{ toastRefusal(eNeedsNewerLine(newer.version)); }catch(e){} }); },cold?2800:1400);
-  if(typeof h.onCatalogNewer==="function") h.onCatalogNewer(v=>{ if(v && v.version) whenDoorLowers(()=>toastRefusal(eNeedsNewerLine(v.version))); });
+  /* That wait is a problem that stands in the status text, with no button, heard once through the live region the marks use;
+     a host that says there is none any more takes it down, and a newer desk starting takes it with the page. */
+  if(newer && newer.version) setTimeout(()=>{ whenDoorLowers(()=>{ try{ statusProblem("newer",eNeedsNewerLine(newer.version),"say"); }catch(e){} }); },cold?2800:1400);
+  if(typeof h.onCatalogNewer==="function") h.onCatalogNewer(v=>{ if(v && v.version) whenDoorLowers(()=>statusProblem("newer",eNeedsNewerLine(v.version),"say")); else statusProblem("newer",""); });
   eOnCatalogListing(onCatalogListing);
   h.onCatalogFile((text,name,where,asked,why,builtIn,notOnTeam,code)=>{
     takeHostCatalogFile([text,name,where,asked,why,builtIn,notOnTeam,code]);

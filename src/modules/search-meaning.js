@@ -13,7 +13,8 @@ import { intentIdAt } from "./intent-id.js";
 import { intentEl } from "./dom.js";
 import { eAiModel, eHost, eSearchOn, eTellSearch } from "./host.js";
 import { hooks } from "./hooks.js";
-import { t, toast } from "./ui-lang.js";
+import { t } from "./ui-lang.js";
+import { statusEvent } from "./status-text.js";
 
 /* Letters and digits, the same count the shell uses. A space is not one. */
 function searchAlnumLen(text) {
@@ -217,7 +218,7 @@ function noteCatalog() {
        then goes on unannounced. */
     if (res.ready === false && toasted !== mine && rows.some(r => r.surface === "card")) {
       toasted = mine;
-      try { toast(t("Preparing the catalog for search by meaning; word search works meanwhile.")); } catch (e) {}
+      try { statusEvent(t("Preparing the catalog for search by meaning; word search works meanwhile.")); } catch (e) {}
     }
   }).catch(() => { if (sending === mine) sending = ""; });
   meaning = null;
