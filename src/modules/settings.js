@@ -1031,20 +1031,20 @@ function deskLookHtml(){
 function settingsPageHtml(on,query){
   const q=String(query||"").trim();
   if(q){
-    const found=settingsFound(q), head='<div class="sx-crumb">'+esc(t("Settings"))+'</div><h2 class="sx-found" data-i18n-skip>'+esc(q)+'</h2>';
+    const found=settingsFound(q), head='<h2 class="sx-found" data-i18n-skip>'+esc(q)+'</h2>';
     if(!found.length) return head+'<p class="sx-none">'+esc(t("No setting matches this search."))+'</p>';
     const secs=found.map(f=>({id:f.sec.id, name:f.sec.name, groups:[{rows:f.rows}]}));
     return head+allColumnsHtml(secs, false);
   }
   if(!on || on==="all") return onePageHtml();
   const secs=settingsSections(), s=secs.find(x=>x.id===on)||secs[0];
-  if(s.off) return '<a class="sx-crumb sx-back" href="#settings">'+esc(t("All settings"))+'</a><h2 class="team-off"'+teamOffTitle()+'>'+esc(s.name)+'</h2>'
+  if(s.off) return '<h2 class="team-off"'+teamOffTitle()+'>'+esc(s.name)+'</h2>'
     +'<p class="lede team-off"'+teamOffTitle()+'>'+esc(s.lede)+'</p>';
   const rows=s.groups.map(groupHtml).join("");
   const body=(s.id==="appearance" || s.id==="layout")
     ? '<div class="sx-look"><div class="sx-lookrows">'+rows+'</div>'+deskLookHtml()+'</div>'
     : s.id==="ai" ? rows : '<div class="sx-tiles">'+rows+'</div>';
-  return '<a class="sx-crumb sx-back" href="#settings">'+esc(t("All settings"))+'</a><h2>'+esc(s.name)+'</h2>'
+  return '<h2>'+esc(s.name)+'</h2>'
     +'<p class="lede">'+esc(s.lede)+'</p>'+body;
 }
 function settingsHost(){
@@ -1119,15 +1119,15 @@ function showSection(id){
   paintNav(); paintSettings();
   const page=host && host.querySelector("#setBody");
   if(page) page.scrollTop=0;
-  sxRefocus(host,fk,"a.sx-back");
+  sxRefocus(host,fk,'#sxSecs [aria-current="page"]');
 }
 /* Where the keyboard was in Settings it stays: a rail row keeps its own place, and a control on the page that the
-   page took away hands focus to the way back, the crumb into a section and the section's heading out of one. */
-function sxRefocus(host,fk,inPage){
+   page took away hands focus to the way back, the section's row in the rail into a section and its heading out of one. */
+function sxRefocus(host,fk,want){
   if(!host || !fk) return;
-  const nav=host.querySelector("#sxSecs"), page=host.querySelector("#setBody");
+  const nav=host.querySelector("#sxSecs");
   if(nav && fk.k && fk.k.a==="data-sx"){ focusSame(nav,fk); return; }
-  const to=page && inPage && page.querySelector(inPage);
+  const to=want && host.querySelector(want);
   if(to) try{ to.focus({preventScroll:true}); }catch(e){ to.focus(); }
 }
 let agentNoteDrop=null, agentNoteObs=null, agentNoteEsc=null;
@@ -1213,9 +1213,6 @@ function syncDeskLook(){
   cols.style.setProperty("--sx-floor", Math.round(28+((floor-12.5)/37.5)*36)+"px");
 }
 function wirePage(box){
-  box.querySelectorAll("a.sx-back").forEach(a=>{
-    a.onclick=e=>{ e.preventDefault(); showAll(); };
-  });
   box.querySelectorAll("[data-open]").forEach(b=>{
     b.onclick=()=>showSection(b.getAttribute("data-open"));
   });

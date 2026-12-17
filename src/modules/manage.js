@@ -1672,8 +1672,7 @@ function paintLibrary(host,body){
     +'<nav class="sx-nav" aria-label="'+esc(t("Library"))+'">'+libraryHeadHtml()
     +'<div class="sx-secs" id="libSecs">'+libNavHtml()+'</div>'
     +'<div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">'+lmIcon("general")+esc(t("Settings"))+'</button></div></nav>'
-    +'<div class="sx-page" id="libPage"><div class="sx-crumb">'+esc(t("Library"))
-      +(name?' · <span data-i18n-skip>'+esc(name)+'</span>':'')+'</div>'
+    +'<div class="sx-page" id="libPage">'
       +'<h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p>'
       +'<div class="sx-card">'+bodyHtml+'</div></div>'
     +'</div></div>';

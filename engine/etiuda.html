@@ -3037,6 +3037,19 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-show .modal-card.ed-pick{outline:6px solid var(--accent);outline-offset:12px}
 .modal.ed-show .modal-card.ed-min:hover{outline:6px solid var(--accent-soft);outline-offset:12px}
 .modal.ed-show .modal-card.ed-pick:hover{outline-color:var(--accent)}
+/* THE SHOWCASE'S X (dialog.js, edShowX): the designer's 40px disc, its centre on the editor's own X and standing a little
+   outside the corner, sized against the showcase's scale so it is 40px on screen at any scale; the head's controls' hover. */
+.ed-show-x{display:none}
+.modal.ed-show .modal-card.ed-min{overflow:visible}
+/* The head's small controls do nothing in the showcase, so they stand hidden there; the disc stands where the X was. */
+.modal.ed-show .modal-card h2 .modal-x{visibility:hidden}
+.modal.ed-show .modal-card>.ed-show-x{--s:var(--ed-show-s,1);display:flex;align-items:center;justify-content:center;
+  position:absolute;z-index:3;translate:-50% -50%;width:calc(40px / var(--s));height:calc(40px / var(--s));
+  margin:0;padding:0;border:calc(1px / var(--s)) solid var(--line-strong);border-radius:50%;background:var(--panel-raised);
+  color:var(--ink);box-shadow:0 calc(2px / var(--s)) calc(8px / var(--s)) rgba(0,0,0,.22);cursor:default}
+.modal.ed-show .modal-card>.ed-show-x svg{width:calc(18px / var(--s));height:calc(18px / var(--s))}
+.modal.ed-show .modal-card>.ed-show-x:hover,.modal.ed-show .modal-card>.ed-show-x:focus-visible{color:var(--accent);
+  border-color:var(--accent);background:var(--accent-soft)}
 :root:not([data-theme=light]) .modal.ed-multi:not(.ed-rest) #modalCard::after{display:none}
 body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
@@ -3577,38 +3590,36 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .cat-pick .cat-chip-new input{background:transparent!important;border:0!important;
   border-radius:999px!important;outline:none;color:var(--ink);font:inherit!important;
   padding:6px 11px!important;width:130px!important;max-width:40vw}
-/* ---- Category editor: the icon grid and the colour swatches. Both are plain buttons in a
-   bordered well, the same construction as .cat-pick above, so the dialog has one language. */
-/* THE GRID SHOWS WHOLE and never scrolls on its own: the editor grows to hold it, and a window too
-   short for the editor scrolls the editor's body instead. */
-.ic-pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:8px;
-  border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.ic-opt{display:flex;align-items:center;justify-content:center;padding:7px;margin:0;
-  border:0;border-radius:var(--radius-sm);background:transparent;color:var(--dim);cursor:default}
-.ic-opt:hover,.ic-opt:focus-visible{color:var(--accent);background:var(--accent-soft)}
-.ic-opt.on{color:var(--ecat,var(--accent));background:var(--accent-soft);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.ic-opt svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;
-  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.col-pick{display:flex;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);
-  border-radius:10px;background:var(--bg)}
-.col-opt{width:30px;height:30px;padding:0;margin:0;border:2px solid transparent;
+/* ---- Category editor: the icon grid and the colour swatches. The grid shows whole and never scrolls on its own: the
+   editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
+/* THE ICONS ARE STUDIO'S TILES (the designer's values): each glyph in a bordered tile 34px high, 6px apart, on a fixed grid
+   of 13 columns, Automatic first and three columns wide, so it and the 46 icons fill four rows at any width the editor
+   takes. One mark: only the chosen tile wears the blue fill, Automatic included; the pointer tints the ground in ink and
+   keyboard focus is a ring, so neither reads as a second choice. The colours stand on the same grid, so the Automatics align. */
+.ic-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
+.col-pick{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px}
+.ic-opt.ic-auto,.col-opt.col-auto{grid-column:span 3;padding:0 6px;font:13px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic-opt{min-width:0;height:34px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:default}
+.ic-opt:hover,.col-opt.col-auto:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);border-color:color-mix(in srgb,var(--ink) 35%,var(--line-strong))}
+.ic-opt:focus-visible,.col-opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ic-opt.on,.col-opt.col-auto.on{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
+.ic-opt svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.col-opt{width:30px;height:30px;padding:0;margin:0;border:2px solid transparent;justify-self:center;align-self:center;
   border-radius:999px;background:transparent;cursor:default;
   display:inline-flex;align-items:center;justify-content:center}
+/* Automatic among the colours wears the icon tiles' dress. */
+.col-opt.col-auto{width:auto;height:34px;justify-self:stretch;border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:var(--ink)}
 .col-opt i{display:block;width:17px;height:17px;border-radius:999px;background:var(--sw)}
-.col-opt:hover,.col-opt:focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
-.col-opt.on{border-color:var(--sw)}
+.col-opt:not(.col-auto):hover{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+/* The chosen colour is ringed in the accent, as Studio rings it. */
+.col-opt.on{border-color:var(--accent)}
+/* The supporting-category tick box, under the colours in the body's flow, as Studio places it. */
+.ce-sup{display:flex;align-items:center;gap:8px;width:fit-content;margin:2px 0 10px;font:13.5px var(--sans);color:var(--ink);cursor:default}
+.ce-sup input{margin:0;flex:0 0 auto}
 /* A live pill, exactly as it will look in the bar, so the two pickers are judged together
    rather than one at a time. */
-/* A zero-height anchor at the body's top edge, so the control hangs from the head's rule
-   without moving anything below it. */
-.ce-topright{position:relative;height:0}
-/* The window controls' box; the offsets are set beside drawPrev, against the two lines it must
-   sit on. This top is the fallback if that measurement never runs. */
-.ce-topright .mg-role{position:absolute;top:-.5px;right:0;width:26px;height:26px;min-width:26px}
-/* The tile the intent panel's own header buttons wear - see .rail-lock. In the Library this
-   button sits in a row of icons with their own idiom and keeps it. */
-.ce-topright .mg-role:hover,.ce-topright .mg-role:focus-visible{color:var(--accent);background:var(--accent-soft)}
 .ce-preview{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .ce-preview .pill{pointer-events:none}
 
@@ -4155,7 +4166,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-maint:hover,.sx-maint:focus-visible{background:var(--sx-hover);color:var(--ink)}
 .sx kbd{font:11.5px var(--mono);padding:1px 5px;border:1px solid var(--line-strong);border-radius:4px}
 .sx-page{flex:1 1 auto;min-width:0;overflow-y:auto;padding:24px 32px 32px}
-.sx-crumb{color:var(--dim);font-size:13px;margin-bottom:2px}
 .sx-page h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 .sx-page .lede{color:var(--dim);font-size:14px;margin:0 0 20px}
 /* THE DOTTED PAGE of Settings, the Library and Maintenance, Studio's own: a 16 px grid of fine dots in the dim ink,
@@ -4188,7 +4198,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
    thin its patch to the dots; its clip leaves room for the patch's 3px cushion. */
 .sx-page .mg-count{opacity:1;color:color-mix(in srgb,var(--dim) 80%,var(--bg));overflow:clip;overflow-clip-margin:3px}
 .sx-page .lw-name.add{background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:10px}
-.sx-crumb+h2{margin-top:2px}
 /* The page ground, and only while the control rests. Hover, focus and press do not match
    this rule, so they keep the colours they already have. A button's veil is its own token,
    laid over that ground: a colour read off the screen would stay after the theme changed. */
@@ -4308,8 +4317,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .sx-lookrows{min-width:0}
 .sx:not(.lm) .sx-lookside>h3{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
 .sx:not(.lm) .sx-lookside>p{font-size:13px;color:var(--dim);margin:10px 0 0}
-.sx:not(.lm) a.sx-crumb{color:var(--dim);text-decoration:none;background:var(--bg);box-shadow:0 0 0 3px var(--bg);
-  border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .sx-mini{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:16/9;
   display:flex;flex-direction:column}
 .sx-mini,.sx-mini *{pointer-events:none}
@@ -8605,6 +8612,62 @@ What is typed here stays in this browser.`;
     "Matching your scenario": "Pasujące do sytuacji",
     "Settings reset": "Przywrócono ustawienia domyślne",
     "Restores every setting on this screen to its default.": "Przywraca domyślne wartości wszystkich ustawień na tym ekranie.",
+    "Automatic": "Automatycznie",
+    /* The colour names, the designer's. */
+    "Blue": "Niebieski",
+    "Orange": "Pomarańczowy",
+    "Green": "Zielony",
+    "Red": "Czerwony",
+    "Violet": "Fioletowy",
+    "Pink": "Różowy",
+    "Magenta": "Magenta",
+    "Cyan": "Cyjan",
+    /* The category icons' names, the designer's. */
+    "icon␟Note": "Nuta",
+    "Two notes": "Dwie nuty",
+    "Sharp": "Krzyżyk",
+    "Flat": "Bemol",
+    "Natural": "Kasownik",
+    "Fermata": "Fermata",
+    "Staff": "Pięciolinia",
+    "Tuning fork": "Kamerton",
+    "Speech bubble": "Dymek",
+    "Shield": "Tarcza",
+    "Pause": "Pauza",
+    "Clock": "Zegar",
+    "Tick": "Znacznik",
+    "Identity card": "Dowód osobisty",
+    "Link": "Ogniwo",
+    "Split": "Rozwidlenie",
+    "Plane": "Samolot",
+    "Back arrow": "Strzałka wstecz",
+    "Payment card": "Karta płatnicza",
+    "Arrow out": "Strzałka na zewnątrz",
+    "Lightning": "Błyskawica",
+    "Document": "Dokument",
+    "Bag": "Torba",
+    "icon␟Seat": "Fotel",
+    "Person": "Osoba",
+    "Child": "Dziecko",
+    "Calendar": "Kalendarz",
+    "Ticket": "Bilet",
+    "Wheelchair": "Wózek inwalidzki",
+    "Two circles": "Dwa koła",
+    "Gift": "Prezent",
+    "Lock": "Kłódka",
+    "Car": "Samochód",
+    "Heart": "Serce",
+    "Sticky note": "Karteczka",
+    "Star": "Gwiazdka",
+    "Cat": "Kot",
+    "Paw": "Łapa",
+    "Fish": "Ryba",
+    "Parcel": "Paczka",
+    "Truck": "Ciężarówka",
+    "Broken": "Stłuczone",
+    "Receipt": "Paragon",
+    "Brush": "Pędzel",
+    "Cup": "Filiżanka",
     "maintenance␟hidden": "ukryte",
     "maintenance␟starred": "ulubione",
     "maintenance␟edited": "zmienione",
@@ -8996,6 +9059,7 @@ What is typed here stays in this browser.`;
     "What you have made your own on this desk.": "Własne zmiany na tym stanowisku.",
     "Content": "Zawartość",
     "Category": "Kategoria",
+    "Parent category": "Kategoria nadrzędna",
     "Linked scenarios": "Powiązane sytuacje",
     "Advanced": "Zaawansowane",
     "Favourites": "Ulubione",
@@ -9655,6 +9719,7 @@ What is typed here stays in this browser.`;
     "Edit quick facts": "Edytuj szybkie fakty",
     "Edit quick facts text": "Edytuj treść szybkich faktów",
     "Close this screen": "Zamknij ten ekran",
+    "Close this editor": "Zamknij ten edytor",
     "Minimise this editor": "Zminimalizuj ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Bring back the minimised editors": "Przywróć zminimalizowane edytory",
@@ -13409,10 +13474,12 @@ What is typed here stays in this browser.`;
   // src/modules/cat-identity.js
   var cat_identity_exports = {};
   __export(cat_identity_exports, {
+    catIconAuto: () => catIconAuto,
     catIconKey: () => catIconKey,
     catIconSvg: () => catIconSvg,
     catMarkHtml: () => catMarkHtml,
     catSlot: () => catSlot,
+    catSlotAuto: () => catSlotAuto,
     categoryIsOverridden: () => categoryIsOverridden,
     hueIsOffered: () => hueIsOffered,
     resetCategory: () => resetCategory
@@ -13522,6 +13589,10 @@ What is typed here stays in this browser.`;
     if (!id) return -1;
     const ov = pack && pack.catColors ? pack.catColors[id] : null;
     if (hueIsOffered(ov)) return ov | 0;
+    return catSlotAuto(id);
+  }
+  function catSlotAuto(id) {
+    if (!id) return -1;
     const dec = CAT_COLORS_CATALOG[id];
     if (hueIsOffered(dec)) return dec | 0;
     if (pack && pack.customCats && pack.customCats[id] != null) return E_HUE_CYCLE[catHash(id) % E_HUE_CYCLE.length];
@@ -13561,6 +13632,10 @@ What is typed here stays in this browser.`;
     if (!id) return null;
     const ov = pack && pack.catIcons ? pack.catIcons[id] : null;
     if (ov && CAT_ICONS[ov]) return ov;
+    return catIconAuto(id);
+  }
+  function catIconAuto(id) {
+    if (!id) return null;
     const dec = CAT_ICONS_CATALOG[id];
     if (dec && CAT_ICONS[dec]) return dec;
     const label2 = String(pack && pack.catLabels && pack.catLabels[id] || BASE_CATS[id] || pack && pack.customCats && pack.customCats[id] || id);
@@ -23078,7 +23153,7 @@ What is typed here stays in this browser.`;
     if (el) el.focus();
   }
   function modalHead(title, lead, nav, name, place2) {
-    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place2) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button></h2>";
+    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place2) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + (ED_PLACE_KINDS.indexOf(place2) >= 0 ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">' + ICON_X + "</button>" : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button>") + "</h2>";
   }
   var lastInputWasKey = false;
   function wireFocusModality() {
@@ -23100,7 +23175,7 @@ What is typed here stays in this browser.`;
   function setModalBack(fn) {
     modalBack = typeof fn === "function" ? fn : null;
   }
-  function dismissModal() {
+  function dismissModal(alone) {
     const was = edDirty() ? edTyped() : null;
     const ret = was ? edReturn : null;
     const from = was ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
@@ -23108,7 +23183,7 @@ What is typed here stays in this browser.`;
     edReturn = null;
     const back = modalBack;
     modalBack = null;
-    if (back) back();
+    if (back && !alone) back();
     else closeModal();
     if (was && ret) offerUndo("Moved on without saving the changes", () => edNavTo(() => {
       ret.go(ret.cur);
@@ -23619,11 +23694,50 @@ What is typed here stays in this browser.`;
       if (r === edActiveWin) edPutCard(x, top, room);
       else edPutShell(r.shell, x, top, w, room, null);
       el.style.setProperty("scale", String(s));
+      el.style.setProperty("--ed-show-s", String(s));
       el.classList.toggle("ed-pick", i === edShowAt);
+      const close = edShowX(el, r);
       Array.prototype.forEach.call(el.children || [], (c) => {
-        c.inert = true;
+        c.inert = c !== close;
       });
+      edShowXAt(el, close, s);
     });
+  }
+  function edShowXAt(el, b, s) {
+    const own = el.querySelector('#modalX, [data-ed-id="modalX"]');
+    if (!own || !own.getClientRects().length || !(s > 0)) return;
+    const r = el.getBoundingClientRect(), o = own.getBoundingClientRect();
+    b.style.left = (o.left + o.width / 2 - r.left) / s - el.clientLeft + "px";
+    b.style.top = (o.top + o.height / 2 - r.top) / s - el.clientTop + "px";
+  }
+  function edShowX(el, rec) {
+    let b = el.querySelector(":scope > .ed-show-x");
+    if (b && b.edRec === rec) return b;
+    if (b) b.remove();
+    b = document.createElement("button");
+    b.type = "button";
+    b.className = "ed-show-x";
+    b.title = t("Close this editor");
+    b.setAttribute("aria-label", b.title);
+    b.innerHTML = ICON_X;
+    b.edRec = rec;
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      edShowClose(rec);
+    });
+    el.appendChild(b);
+    return b;
+  }
+  function edShowClose(rec) {
+    if (!edShow || !rec || edWins.indexOf(rec) < 0) return false;
+    edShowEnd();
+    if (rec !== edActiveWin) {
+      edShelve();
+      edUnshelve(rec);
+    }
+    dismissModal(true);
+    if (edMinList().length >= 2) edShowOpen();
+    return true;
   }
   function edShowEnd() {
     if (!edShow) return false;
@@ -23634,6 +23748,9 @@ What is typed here stays in this browser.`;
       if (!el) return;
       el.classList.remove("ed-off", "ed-pick");
       el.style.removeProperty("scale");
+      el.style.removeProperty("--ed-show-s");
+      const x = el.querySelector(":scope > .ed-show-x");
+      if (x) x.remove();
       Array.prototype.forEach.call(el.children || [], (c) => {
         c.inert = false;
       });
@@ -23841,6 +23958,7 @@ What is typed here stays in this browser.`;
     });
     modalCard.addEventListener("pointerdown", (e) => {
       if (!edShow || !edActiveWin) return;
+      if (e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
       e.preventDefault();
       e.stopPropagation();
       edShowPick(edActiveWin);
@@ -24114,6 +24232,7 @@ What is typed here stays in this browser.`;
     });
     sh.addEventListener("pointerdown", (e) => {
       if (rec.shell !== sh) return;
+      if (edShow && e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
       if (edShow) {
         if (!rec.min) return;
         if (e.preventDefault) e.preventDefault();
@@ -37455,7 +37574,7 @@ What is typed here stays in this browser.`;
   }
   function mtShellHtml() {
     const pages = mtPages(), page = pages.filter((p) => p.key === mtOn)[0] || pages[0];
-    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + "</div></div></div>";
+    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + "</div></div></div>";
   }
   function wireMtShell(root) {
     if (!root || typeof root.querySelectorAll !== "function") return;
@@ -37598,6 +37717,69 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/editors.js
+  var CAT_ICON_NAME = {
+    notehead: () => tc("icon", "Note"),
+    beam: () => t("Two notes"),
+    sharp: () => t("Sharp"),
+    flat: () => t("Flat"),
+    natural: () => t("Natural"),
+    fermata: () => t("Fermata"),
+    staff: () => t("Staff"),
+    fork: () => t("Tuning fork"),
+    bubble: () => t("Speech bubble"),
+    shield: () => t("Shield"),
+    pause: () => t("Pause"),
+    clock: () => t("Clock"),
+    check: () => t("Tick"),
+    idcard: () => t("Identity card"),
+    link: () => t("Link"),
+    split: () => t("Split"),
+    plane: () => t("Plane"),
+    undo: () => t("Back arrow"),
+    card: () => t("Payment card"),
+    external: () => t("Arrow out"),
+    bolt: () => t("Lightning"),
+    doc: () => t("Document"),
+    bag: () => t("Bag"),
+    seat: () => tc("icon", "Seat"),
+    person: () => t("Person"),
+    child: () => t("Child"),
+    calendar: () => t("Calendar"),
+    pass: () => t("Ticket"),
+    access: () => t("Wheelchair"),
+    circles: () => t("Two circles"),
+    gift: () => t("Gift"),
+    lock: () => t("Lock"),
+    key: () => t("Key"),
+    car: () => t("Car"),
+    heart: () => t("Heart"),
+    note: () => t("Sticky note"),
+    star: () => t("Star"),
+    cat: () => t("Cat"),
+    paw: () => t("Paw"),
+    fish: () => t("Fish"),
+    parcel: () => t("Parcel"),
+    truck: () => t("Truck"),
+    broken: () => t("Broken"),
+    receipt: () => t("Receipt"),
+    brush: () => t("Brush"),
+    cup: () => t("Cup")
+  };
+  var catIconName = (k) => CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k;
+  var HUE_SAID = {
+    Blue: () => t("Blue"),
+    Orange: () => t("Orange"),
+    Green: () => t("Green"),
+    Red: () => t("Red"),
+    Violet: () => t("Violet"),
+    Pink: () => t("Pink"),
+    Magenta: () => t("Magenta"),
+    Cyan: () => t("Cyan")
+  };
+  var hueName = (i) => {
+    const n = E_HUE_NAMES[i];
+    return n && HUE_SAID[n] ? HUE_SAID[n]() : n || "Colour " + (i + 1);
+  };
   function openCategoryEditor(k, fromPill) {
     if (!k || k === "__orphan") return;
     if (edAlreadyOpen("category", k)) return;
@@ -37611,10 +37793,12 @@ What is typed here stays in this browser.`;
     const primary = CONTENT_LANGS[0] || "en";
     const orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
     const origFor = (l) => l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
-    let iconKey = catIconKey(k), slot = catSlot(k), always = isAlwaysCat(k);
+    const ownIc = (pack.catIcons || {})[k], ownCol = (pack.catColors || {})[k];
+    let iconKey = ownIc && ownIc === catIconKey(k) ? ownIc : "", slot = hueIsOffered(ownCol) ? ownCol | 0 : null, always = isAlwaysCat(k);
+    const shownIcon = () => iconKey || catIconAuto(k), shownSlot = () => slot == null ? catSlotAuto(k) : slot;
     const iconGridKeys = () => iconKey && CAT_ICON_KEYS.indexOf(iconKey) < 0 ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
-    const iconGrid = () => iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(key) + '" aria-label="' + esc(key) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
-    const colGrid = () => E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-label="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
+    const iconGrid = () => '<button type="button" class="ic-opt ic-auto' + (iconKey ? "" : " on") + '" data-ic="" aria-pressed="' + (iconKey ? "false" : "true") + '">' + esc(t("Automatic")) + "</button>" + iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
+    const colGrid = () => '<button type="button" class="col-opt col-auto' + (slot == null ? " on" : "") + '" data-col="" aria-pressed="' + (slot == null ? "true" : "false") + '">' + esc(t("Automatic")) + "</button>" + E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(hueName(i)) + '" aria-label="' + esc(hueName(i)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
     openDialog({
       back: fromPill ? null : () => hooks.closeToLibrary(),
       title: "Edit category",
@@ -37633,21 +37817,16 @@ What is typed here stays in this browser.`;
       resetOn: "Discard your changes and restore the catalog's category.",
       resetOff: isCustomCat ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
       nav: edNavHtml(),
-      body: (
-        /* Under the head's rule, the same distance below it as the window controls sit above, on
-           the body's own right edge: the flag belongs to the category, not to one of its
-           languages. Zero-height anchor, so nothing below it moves. */
-        '<div class="ce-topright"><button type="button" class="mg-role' + (always ? " on" : "") + '" id="ceAlways" aria-pressed="' + (always ? "true" : "false") + '" title="' + esc(t(always ? "Supporting category, relevant regardless of the scenario" : "Make this a supporting category, relevant regardless of the scenario")) + '" aria-label="' + esc(t("Supporting category")) + '">' + ICON_ROLE_ALWAYS + '</button></div><div class="ce-preview" id="cePrev"></div>' + /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the
-           format carries each. One box filled from the RESOLVED label meant editing under a
-           Polish interface wrote the Polish name into the primary slot and lost the primary
-           one. Every secondary box is optional - empty means "no separate name", falling back to
-           the primary one: the engine does not translate category names. */
-        langTabs() + CONTENT_LANGS.map((l, i) => langPane(
-          l,
-          i,
-          '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
-        )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + "</div></div>"
-      ),
+      body: '<div class="ce-preview" id="cePrev"></div>' + /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the
+         format carries each. One box filled from the RESOLVED label meant editing under a
+         Polish interface wrote the Polish name into the primary slot and lost the primary
+         one. Every secondary box is optional - empty means "no separate name", falling back to
+         the primary one: the engine does not translate category names. */
+      langTabs() + CONTENT_LANGS.map((l, i) => langPane(
+        l,
+        i,
+        '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
+      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
       /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
          category, so an undeletable category simply had no control and nothing said why.
          Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -37657,19 +37836,20 @@ What is typed here stays in this browser.`;
         return '<div class="mf-left"><span title="' + esc(why) + '"><button type="button" class="btn danger mf-del" id="ceDelete"' + (canDelete ? "" : ' disabled aria-disabled="true"') + ' title="' + esc(why) + '">Delete</button></span><button type="button" class="btn mf-reset" id="ceReset">Reset</button></div>';
       })() + '<button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">Save</button>'
     });
+    const own = (sel) => modalCard.querySelector(sel);
     const nameEls = {};
     CONTENT_LANGS.forEach((l) => {
-      nameEls[l] = $("#" + langFieldId("ce", "name", l));
+      nameEls[l] = own("#" + langFieldId("ce", "name", l));
     });
     const nameVal = (l) => nameEls[l] && typeof nameEls[l].value === "string" ? nameEls[l].value.trim() : "";
-    const ceStrip = $(".lang-tabs");
+    const ceStrip = own(".lang-tabs"), prevEl = own("#cePrev");
     if (ceStrip) ceStrip.addEventListener("click", () => setTimeout(drawPrev, 0));
     function drawPrev() {
-      const onTab = $(".lang-tabs button.on");
+      const onTab = ceStrip && ceStrip.querySelector("button.on");
       const cur = onTab && onTab.getAttribute("data-l") || primary;
       const nm = nameVal(cur) || nameVal(primary) || orig;
-      const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(iconKey) + "</svg>";
-      $("#cePrev").innerHTML = '<span class="pill" data-ec="' + slot + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + slot + '">' + ic + esc(nm) + "</span>";
+      const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(shownIcon()) + "</svg>";
+      prevEl.innerHTML = '<span class="pill" data-ec="' + shownSlot() + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + shownSlot() + '">' + ic + esc(nm) + "</span>";
     }
     function markOn(sel, attr, val) {
       modalCard.querySelectorAll(sel).forEach((b) => {
@@ -37681,44 +37861,32 @@ What is typed here stays in this browser.`;
     CONTENT_LANGS.forEach((l) => {
       if (nameEls[l]) nameEls[l].oninput = drawPrev;
     });
-    $("#ceIcons").onclick = (e) => {
+    own("#ceIcons").onclick = (e) => {
       const b = e.target.closest("[data-ic]");
       if (!b) return;
       iconKey = b.getAttribute("data-ic");
       markOn("[data-ic]", "data-ic", iconKey);
       drawPrev();
     };
-    $("#ceCols").onclick = (e) => {
+    own("#ceCols").onclick = (e) => {
       const b = e.target.closest("[data-col]");
       if (!b) return;
-      slot = +b.getAttribute("data-col");
-      markOn("[data-col]", "data-col", slot);
+      const v = b.getAttribute("data-col");
+      slot = v === "" ? null : +v;
+      markOn("[data-col]", "data-col", slot == null ? "" : slot);
       drawPrev();
     };
-    requestAnimationFrame(() => {
-      const tr = $(".ce-topright"), bd = modalCard.querySelector(".modal-body"), btn = $("#ceAlways");
-      if (!tr || !bd || !btn) return;
-      tr.style.marginRight = bd.clientWidth - bd.offsetWidth + "px";
-      const pill = modalCard.querySelector("#cePrev .pill") || $("#cePrev");
-      if (pill) {
-        const pr = pill.getBoundingClientRect(), ar = tr.getBoundingClientRect();
-        btn.style.top = (pr.top + pr.height / 2 - ar.top - btn.offsetHeight / 2).toFixed(1) + "px";
-      }
-    });
-    $("#ceAlways").onclick = () => {
-      always = !always;
-      const b = $("#ceAlways");
-      b.classList.toggle("on", always);
-      b.setAttribute("aria-pressed", always ? "true" : "false");
-      b.title = t(always ? "Supporting category, relevant regardless of the scenario" : "Make this a supporting category, relevant regardless of the scenario");
+    const supBox = own("#ceAlways");
+    supBox.onchange = () => {
+      always = supBox.checked;
     };
-    $("#ceCancel").onclick = leave;
-    const del = $("#ceDelete");
+    own("#ceCancel").onclick = leave;
+    const del = own("#ceDelete");
     if (del && canDelete) del.onclick = () => {
       if (removeCategory(k)) leave();
     };
-    if ($("#ceReset")) $("#ceReset").onclick = () => {
-      const from = originOf($("#ceReset"));
+    if (own("#ceReset")) own("#ceReset").onclick = () => {
+      const from = originOf(own("#ceReset"));
       const was = packSnapshot();
       resetCategory(k);
       drawPills();
@@ -37735,7 +37903,7 @@ What is typed here stays in this browser.`;
       }, null, from);
       openCategoryEditor(k, fromPill);
     };
-    $("#ceSave").onclick = () => {
+    own("#ceSave").onclick = () => {
       if (!edCanSave()) return;
       const nm = nameVal(primary);
       if (nm && nm !== orig) {
@@ -37751,8 +37919,12 @@ What is typed here stays in this browser.`;
           pack[bag][k] = v;
         }
       });
-      pack.catIcons[k] = iconKey;
-      pack.catColors[k] = slot;
+      if (!pack.catIcons || typeof pack.catIcons !== "object") pack.catIcons = {};
+      if (!pack.catColors || typeof pack.catColors !== "object") pack.catColors = {};
+      if (iconKey) pack.catIcons[k] = iconKey;
+      else delete pack.catIcons[k];
+      if (slot != null) pack.catColors[k] = slot;
+      else delete pack.catColors[k];
       const roleMoved = always !== isAlwaysCat(k);
       if (roleMoved) setCatAlways(k, always);
       savePack();
@@ -39087,7 +39259,7 @@ What is typed here stays in this browser.`;
            the one being made had it decided by the door, which stopped being one door. */
         mfSec({
           key: "cat",
-          label: "Category",
+          label: "Parent category",
           sum: m.c && CATS[m.c] ? catIconSvg(m.c, "cat-ic") + esc(CATS[m.c]) : esc(t("none")),
           sumId: "meCatSum",
           sumSkip: true,
@@ -43363,7 +43535,7 @@ What is typed here stays in this browser.`;
     ].join("");
     const kept = libDrawn && libDrawn.key === key && libDrawn.page.isConnected === false ? libDrawn.page : null;
     if (kept) host.replaceChildren(kept);
-    else host.innerHTML = '<div class="sx lm lm-lib lib-screen lib-list" tabindex="-1"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Library")) + '">' + libraryHeadHtml() + '<div class="sx-secs" id="libSecs">' + libNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">' + lmIcon("general") + esc(t("Settings")) + '</button></div></nav><div class="sx-page" id="libPage"><div class="sx-crumb">' + esc(t("Library")) + (name ? " · <span data-i18n-skip>" + esc(name) + "</span>" : "") + '</div><h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p><div class="sx-card">' + bodyHtml + "</div></div></div></div>";
+    else host.innerHTML = '<div class="sx lm lm-lib lib-screen lib-list" tabindex="-1"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Library")) + '">' + libraryHeadHtml() + '<div class="sx-secs" id="libSecs">' + libNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="libSettings">' + lmIcon("general") + esc(t("Settings")) + '</button></div></nav><div class="sx-page" id="libPage"><h2 id="libTitle" data-i18n-skip></h2><p class="lede" id="libLede" data-i18n-skip></p><div class="sx-card">' + bodyHtml + "</div></div></div></div>";
     const page = kept || host.querySelector(".lib-list");
     libDrawn = { key, page };
     if (kept) {
@@ -44953,17 +45125,17 @@ What is typed here stays in this browser.`;
   function settingsPageHtml(on, query) {
     const q = String(query || "").trim();
     if (q) {
-      const found = settingsFound(q), head = '<div class="sx-crumb">' + esc(t("Settings")) + '</div><h2 class="sx-found" data-i18n-skip>' + esc(q) + "</h2>";
+      const found = settingsFound(q), head = '<h2 class="sx-found" data-i18n-skip>' + esc(q) + "</h2>";
       if (!found.length) return head + '<p class="sx-none">' + esc(t("No setting matches this search.")) + "</p>";
       const secs2 = found.map((f) => ({ id: f.sec.id, name: f.sec.name, groups: [{ rows: f.rows }] }));
       return head + allColumnsHtml(secs2, false);
     }
     if (!on || on === "all") return onePageHtml();
     const secs = settingsSections(), s = secs.find((x) => x.id === on) || secs[0];
-    if (s.off) return '<a class="sx-crumb sx-back" href="#settings">' + esc(t("All settings")) + '</a><h2 class="team-off"' + teamOffTitle() + ">" + esc(s.name) + '</h2><p class="lede team-off"' + teamOffTitle() + ">" + esc(s.lede) + "</p>";
+    if (s.off) return '<h2 class="team-off"' + teamOffTitle() + ">" + esc(s.name) + '</h2><p class="lede team-off"' + teamOffTitle() + ">" + esc(s.lede) + "</p>";
     const rows = s.groups.map(groupHtml).join("");
     const body = s.id === "appearance" || s.id === "layout" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : s.id === "ai" ? rows : '<div class="sx-tiles">' + rows + "</div>";
-    return '<a class="sx-crumb sx-back" href="#settings">' + esc(t("All settings")) + "</a><h2>" + esc(s.name) + '</h2><p class="lede">' + esc(s.lede) + "</p>" + body;
+    return "<h2>" + esc(s.name) + '</h2><p class="lede">' + esc(s.lede) + "</p>" + body;
   }
   function settingsHost() {
     if (screenOn !== "settings" || typeof document === "undefined") return null;
@@ -45041,16 +45213,16 @@ What is typed here stays in this browser.`;
     paintSettings();
     const page = host && host.querySelector("#setBody");
     if (page) page.scrollTop = 0;
-    sxRefocus(host, fk, "a.sx-back");
+    sxRefocus(host, fk, '#sxSecs [aria-current="page"]');
   }
-  function sxRefocus(host, fk, inPage) {
+  function sxRefocus(host, fk, want) {
     if (!host || !fk) return;
-    const nav = host.querySelector("#sxSecs"), page = host.querySelector("#setBody");
+    const nav = host.querySelector("#sxSecs");
     if (nav && fk.k && fk.k.a === "data-sx") {
       focusSame(nav, fk);
       return;
     }
-    const to = page && inPage && page.querySelector(inPage);
+    const to = want && host.querySelector(want);
     if (to) try {
       to.focus({ preventScroll: true });
     } catch (e) {
@@ -45163,12 +45335,6 @@ What is typed here stays in this browser.`;
     cols.style.setProperty("--sx-floor", Math.round(28 + (floor - 12.5) / 37.5 * 36) + "px");
   }
   function wirePage(box) {
-    box.querySelectorAll("a.sx-back").forEach((a) => {
-      a.onclick = (e) => {
-        e.preventDefault();
-        showAll();
-      };
-    });
     box.querySelectorAll("[data-open]").forEach((b) => {
       b.onclick = () => showSection(b.getAttribute("data-open"));
     });

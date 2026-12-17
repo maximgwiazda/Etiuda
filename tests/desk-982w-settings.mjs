@@ -14,7 +14,8 @@
  *      with As the desk will look on the right; Notifications' rows sit side by side at 2000
  *   s5 the picture's ground follows Dark, its blur follows Blur effects, its cards follow
  *      Columns, and it takes no click and no Tab stop
- *   s6 a section heading opens that section; the crumb (All settings, absent on the one page) and All settings return; Escape returns
+ *   s6 a section heading opens that section, its title the page's first line with no crumb above it (none on the one page
+ *      either); All settings and Escape return
  *   s9 from 1100 to 2560 px no row's words run under its control, on the one page and three sections opened alone
  *   s10 sections on the one page read left to right with no hole under one, at every column count (1, 2, 3 and 4 columns)
  *   s7 a search in the header's bar on the one page leaves only the matching rows, each under its heading
@@ -373,7 +374,7 @@ try {
     if (auto) auto.click();
   });
 
-  /* s6. Heading, crumb, All settings, Escape. */
+  /* s6. Heading, no crumb, All settings, Escape. */
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
   await page.evaluate(() => openSettings("all"));
   await sleep(80);
@@ -389,13 +390,8 @@ try {
   });
   const s6crumb = await page.evaluate(() => {
     const box = document.getElementById("setBody");
-    const a = [...box.querySelectorAll("a")].find(x => x.textContent.trim() === "All settings");
-    if (!a) return { ok: false, why: "crumb is not a link" };
-    a.click();
-    const h2 = (box.querySelector("h2") || {}).textContent || "";
-    const heads = [...box.querySelectorAll("h3")].map(h => h.textContent.trim());
-    const crumbOnOnePage = !!box.querySelector(".sx-crumb");
-    return { h2: h2.trim(), heads: heads.filter(t => t === "General" || t === "Appearance"), crumbOnOnePage };
+    return { first: (box.firstElementChild || {}).tagName, crumb: !!box.querySelector(".sx-crumb, a.sx-back"),
+      links: [...box.querySelectorAll("a")].filter(x => x.textContent.trim() === "All settings").length };
   });
   await page.evaluate(() => {
     const b = [...document.querySelectorAll('nav[aria-label="Settings"] button')].find(x => x.textContent.trim() === "Appearance");
@@ -405,8 +401,9 @@ try {
     const b = [...document.querySelectorAll('nav[aria-label="Settings"] button')].find(x => x.textContent.trim() === "All settings");
     if (!b) return { why: "no All settings row" };
     b.click();
-    const h2 = (document.querySelector("#setBody h2") || {}).textContent || "";
-    return { h2: h2.trim() };
+    const box = document.getElementById("setBody");
+    const h2 = (box.querySelector("h2") || {}).textContent || "";
+    return { h2: h2.trim(), first: (box.firstElementChild || {}).tagName, crumb: !!box.querySelector(".sx-crumb, a.sx-back") };
   });
   await page.evaluate(() => {
     const b = [...document.querySelectorAll('nav[aria-label="Settings"] button')].find(x => x.textContent.trim() === "General");
@@ -420,10 +417,10 @@ try {
   await sleep(80);
   const s6esc = await readPage(page);
   const s6ok = s6open && s6open.title === "Opens this section alone" && s6open.h2 === "Appearance" && !s6open.still
-    && s6crumb && s6crumb.h2 === "Settings" && s6crumb.heads.length === 2 && !s6crumb.crumbOnOnePage
-    && s6all && s6all.h2 === "Settings"
+    && s6crumb && s6crumb.first === "H2" && !s6crumb.crumb && s6crumb.links === 0
+    && s6all && s6all.h2 === "Settings" && s6all.first === "H2" && !s6all.crumb
     && s6esc.h2 === "Settings" && s6esc.chosen.length === 1 && s6esc.chosen[0] === "All settings";
-  check(s6ok, "s6 a section heading opens that section, and the crumb, All settings and Escape each return to the one page",
+  check(s6ok, "s6 a section heading opens that section with no crumb above its title, and All settings and Escape each return to the one page",
     { open: s6open, crumb: s6crumb, all: s6all, esc: { h2: s6esc.h2, chosen: s6esc.chosen } });
   /* s9: "A row's words wrap before its control, never under it, at every column
      width." Every line of a row's words ends left of its control wherever the two share a band, on the one page and

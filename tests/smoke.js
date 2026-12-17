@@ -2621,10 +2621,10 @@ const t0 = Date.now();
   await settle(p, "s120 if (!b) return false; b.click(); return true; }, emptyCat)");
   const sup = await p.evaluate(k => { const c = document.getElementById("ceAlways"); if (!c) return { present: false };
     const was = isAlwaysCat(k);   // read BEFORE the save, or the check asserts nothing
-    c.click(); const lit = c.classList.contains("on"); document.getElementById("ceSave").click();
+    c.click(); const lit = c.checked; document.getElementById("ceSave").click();
     return { present: true, was, lit }; }, emptyCat);
   await settle(p, "s121 return { present: true, was, lit }; }, emptyCat)");
-  check(pencil && sup.present && !sup.was && sup.lit && await p.evaluate(k => isAlwaysCat(k), emptyCat), "the pill's pencil opens the category editor, and its asterisk lights and saves");
+  check(pencil && sup.present && !sup.was && sup.lit && await p.evaluate(k => isAlwaysCat(k), emptyCat), "the pill's pencil opens the category editor, and its Supporting category tick box ticks and saves");
   const round = await p.evaluate(() => {
     const m = cards.find(c => /\{GREET\}/.test(c.en || "") && /\{GREET\}/.test(c.pl || "")) || cards[0];
     const en = fill("{GREET}", m, 0, "en"), pl = fill("{GREET}", m, 0, "pl");
@@ -2751,11 +2751,12 @@ const t0 = Date.now();
 
   const tip = await p.evaluate(k => {
     openCategoryEditor(k);
-    const c = document.getElementById("ceAlways");
-    const one = c.title; c.click();
-    return { one, two: c.title };
-  }, emptyCat); await settle(p, "s126 the asterisk flipped twice");
-  check(!!tip.one && !!tip.two && tip.one !== tip.two, "the asterisk's tooltip follows the flag");
+    const c = document.getElementById("ceAlways"), l = c.closest("label");
+    const one = l ? l.title : ""; c.click();
+    return { one, two: l ? l.title : "" };
+  }, emptyCat); await settle(p, "s126 the tick box ticked");
+  check(tip.one === "Make this a supporting category, relevant regardless of the scenario" && tip.two === tip.one,
+    "the Supporting category tick box's tooltip is the desk's sentence, ticked or not");
   await p.keyboard.press("Escape"); await settle(p, "s127 keyboard.press('Escape')");
 
   /* A CATALOG category, not the one made above: only a category the catalog declared has a

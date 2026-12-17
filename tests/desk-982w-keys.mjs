@@ -11,7 +11,8 @@
  *   k3 after Enter on a name, Delete, Enter in the add field, Ctrl+Z and Escape from a reply's editor, focus is on the
  *      matching control of the ROLE page
  *   k4 after Enter on a sorting heading focus is on that heading
- *   k5 in Settings, after a section's heading, Escape, a rail row and the crumb, focus is on the matching control
+ *   k5 in Settings, after a section's heading (focus on that section's row in the rail), Escape, a rail row and All settings,
+ *      focus is on the matching control
  *   k6 the cross, a reply, a sorting heading, a section's heading and All settings each look different focused
  */
 import fs from "node:fs";
@@ -198,16 +199,12 @@ try {
   await page.keyboard.press("Enter");
   await sleep(200);
   k5.rail = await where(page);
-  await focusOn(page, "#setBody a.sx-back");
-  await page.keyboard.press("Enter");
-  await sleep(200);
-  k5.crumb = await where(page);
   await focusOn(page, '#sxSecs [data-sx="all"]');
   await page.keyboard.press("Enter");
   await sleep(200);
   k5.all = await where(page);
-  check(k5.heading.back && k5.escape.open === "appearance" && k5.rail.sx === "layout" && k5.crumb.open === "layout" && k5.all.sx === "all",
-    "k5 in Settings, after a section's heading, Escape, a rail row, the crumb and All settings, focus is on the matching control", k5);
+  check(k5.heading.sx === "appearance" && k5.escape.open === "appearance" && k5.rail.sx === "layout" && k5.all.sx === "all",
+    "k5 in Settings, after a section's heading (its row in the rail), Escape, a rail row and All settings, focus is on the matching control", k5);
 
   /* k6 */
   const k6 = [];

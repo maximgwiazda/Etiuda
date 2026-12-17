@@ -397,7 +397,7 @@ function openCardEditor(id, presetCat, fromManage){
        position above the text, because that is the reading order of a card. */
     /* A NEW CARD GETS THE PICKER TOO. Every other card treats its category as a field; only
        the one being made had it decided by the door, which stopped being one door. */
-    mfSec({key:"cat", label:"Category",
+    mfSec({key:"cat", label:"Parent category",
       sum:(m.c&&CATS[m.c]) ? catIconSvg(m.c,"cat-ic")+esc(CATS[m.c]) : esc(t("none")),
       sumId:"meCatSum", sumSkip:true,
       body:

@@ -4,14 +4,14 @@
  *
  * The bar in the header searches the tab it stands in, as the words are typed; Settings, the Library and Maintenance
  * have no field of their own. Each tab keeps its own words while another is in front, Escape clears them and a second
- * Escape leaves the bar, and choosing a section on the left clears them. The found page is the tab's name as the crumb,
+ * Escape leaves the bar, and choosing a section on the left clears them. The found page has no crumb above it,
  * the words as the heading and the results under their sections' names in the All page's columns, with nothing on the
  * left marked; a word that is a section's own name brings the whole section. Typing in a screen tab never opens a
  * chat. The class, the customer's name and EN | PL are faded, inert and empty in a screen tab, and live in a chat.
  *
  *   sb1  no small field stands in the left panel of Settings, the Library or Maintenance, whose sections stand there
  *   sb2  the bar says what it searches in each screen tab, without the chat's keys; a chat shows its words and keys
- *   sb3  a word typed in Settings: the found page, crumb Settings, the words as heading, the Layout section, nothing
+ *   sb3  a word typed in Settings: the found page, no crumb, the words as heading, the Layout section, nothing
  *        on the left marked, and no chat opened
  *   sb4  a word found in several sections: the sections stand in two columns or more, placed by the packed columns
  *   sb5  a section's own name brings every row of that section
@@ -20,10 +20,10 @@
  *   sb8  a section chosen in Settings clears the words and opens the section
  *   sb9  each tab keeps its own words while another is in front, a chat its own
  *   sb10 typing in the Library and Maintenance opens no chat either
- *   sb11 the Library's found page: the words as heading, nothing marked, sections in the All page's columns
+ *   sb11 the Library's found page: no crumb, the words as heading, nothing marked, sections in the All page's columns
  *   sb12 the Library: a section's own name brings every row; nothing found, the one line
  *   sb13 a section chosen in the Library clears the words
- *   sb14 Maintenance finds readings on every page, a section by its own name whole, in two columns, nothing marked;
+ *   sb14 Maintenance finds readings on every page, no crumb, a section by its own name whole, in two columns, nothing marked;
  *        a reading without the words stands hidden
  *   sb15 Maintenance finds Reset, and hides it where the words are not in it; nothing found, the one line
  *   sb16 a section chosen in Maintenance clears the words
@@ -159,14 +159,14 @@ try {
   await typeBar("column");
   const s3 = await p.evaluate(() => {
     const body = document.getElementById("setBody") || document.createElement("div");
-    return { crumb: (body.querySelector(".sx-crumb") || {}).textContent, head: (body.querySelector("h2") || {}).textContent,
+    return { crumb: !!body.querySelector(".sx-crumb, .sx-back"), first: (body.firstElementChild || {}).tagName, head: (body.querySelector("h2") || {}).textContent,
       secs: [...body.querySelectorAll(".sx-block")].map(b => b.getAttribute("data-sec")),
       marked: document.querySelectorAll("#sxSecs .sx-sec.on").length };
   });
   const b3 = await bar();
-  check(s3.crumb === "Settings" && s3.head === "column" && s3.secs.join() === "layout" && s3.marked === 0
+  check(!s3.crumb && s3.first === "H2" && s3.head === "column" && s3.secs.join() === "layout" && s3.marked === 0
     && b3.screen === "settings" && b3.chats === chatsBefore && b3.value === "column" && b3.focused,
-    "sb3 a word typed in Settings shows the found page: crumb Settings, the words as heading, the Layout section, nothing marked, no chat opened",
+    "sb3 a word typed in Settings shows the found page: no crumb, the words as heading, the Layout section, nothing marked, no chat opened",
     { s3, b3, chatsBefore });
 
   await typeBar("desk");
@@ -249,13 +249,13 @@ try {
     const page = document.querySelector(".lib-list"), card = document.querySelector("#libPage>.sx-card");
     const secs = [...document.querySelectorAll("details.manage-sec")].filter(d => !d.hidden && d.getClientRects().length);
     return { all: !!page && page.classList.contains("is-all"), head: (document.getElementById("libTitle") || {}).textContent,
-      crumb: ((document.querySelector("#libPage .sx-crumb") || {}).textContent || "").split(" · ")[0],
+      crumb: !!document.querySelector("#libPage .sx-crumb"), first: (document.querySelector("#libPage") || {}).firstElementChild?.id,
       marked: document.querySelectorAll("#libSecs .sx-sec.on").length, secs: secs.length,
       cols: card ? getComputedStyle(card).gridTemplateColumns.split(" ").filter(Boolean).length : 0,
       placed: [...new Set(secs.map(d => d.style.gridColumn))].filter(Boolean).length };
   });
-  check(s11.all && s11.head === "lo" && s11.crumb === "Library" && s11.marked === 0 && s11.secs >= 2 && s11.cols >= 2 && s11.placed >= 2,
-    "sb11 the Library's found page: crumb Library, the words as heading, nothing marked, the sections in the All page's columns", s11);
+  check(s11.all && s11.head === "lo" && !s11.crumb && s11.first === "libTitle" && s11.marked === 0 && s11.secs >= 2 && s11.cols >= 2 && s11.placed >= 2,
+    "sb11 the Library's found page: no crumb, the words as heading, nothing marked, the sections in the All page's columns", s11);
 
   await typeBar("scenarios");
   const s12 = await p.evaluate(() => {
@@ -284,7 +284,7 @@ try {
     const hits = [...root.querySelectorAll(".mt-sec")].filter(s => s.getClientRects().length).map(s => s.getAttribute("data-mt-sec"));
     const cat = sec("Catalog"), file = sec("Catalog file");
     return { page: root.getAttribute("data-page"), head: (root.querySelector("#mtTitle") || {}).textContent,
-      crumb: (root.querySelector("#mtPage .sx-crumb") || {}).textContent,
+      crumb: !!root.querySelector("#mtPage .sx-crumb"), first: ((root.querySelector("#mtPage") || {}).firstElementChild || {}).id,
       marked: root.querySelectorAll("#mtSecs .sx-sec.on").length, hits,
       whole: !!cat && cat.querySelectorAll(".mt-miss").length === 0 && cat.querySelectorAll(".mt-row").length > 3,
       cols: [cat, file].map(s => s && s.style.gridColumn).join(),
@@ -295,10 +295,10 @@ try {
       wrongRows: [...root.querySelectorAll(".mt-sec .mt-row")].filter(r => !/catalog/i.test((r.closest(".mt-sec").querySelector("h3") || {}).textContent)
         && (r.getClientRects().length > 0) !== /catalog/i.test(r.textContent)).map(r => r.closest(".mt-sec").getAttribute("data-mt-sec") + ": " + r.textContent.slice(0, 60)) };
   });
-  check(s14.page === "find" && s14.head === "catalog" && s14.crumb === "Maintenance" && s14.marked === 0
+  check(s14.page === "find" && s14.head === "catalog" && !s14.crumb && s14.first === "mtTitle" && s14.marked === 0
     && s14.hits.includes("Catalog") && s14.hits.includes("Catalog file") && s14.hits.includes("Desk") && s14.whole && s14.cols === "1,2"
     && s14.wrong === 0 && s14.hidden > 5,
-    "sb14 Maintenance finds readings on every page, the Catalog section whole by its name, in two columns, nothing marked", s14);
+    "sb14 Maintenance finds readings on every page, no crumb, the Catalog section whole by its name, in two columns, nothing marked", s14);
 
   const resetShown = () => p.evaluate(() => { const r = document.getElementById("mtResetRow"); return !!r && r.getClientRects().length > 0; });
   const resetHas = w => p.evaluate(w => { const r = document.getElementById("mtResetRow"); return !!r && r.textContent.toLowerCase().includes(w); }, w);

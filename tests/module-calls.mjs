@@ -6399,6 +6399,7 @@ const CARD_B = {
       this._h = String(h || "");
       Object.keys(byId).forEach(k => { if (!keepIds.has(k)) delete byId[k]; });
       nodes.length = 0;
+      let strip = null;
       const re = /<(input|textarea|select|button|div|span|h2)\b([^>]*)>/gi;
       for (const m of this._h.matchAll(re)) {
         const tag = m[1].toUpperCase(), raw = m[2], attrs = {};
@@ -6408,7 +6409,14 @@ const CARD_B = {
           dataset: { l: attrs["data-l"], ic: attrs["data-ic"], col: attrs["data-col"], v: attrs["data-v"] } });
         nodes.push(n);
         if (n.id) byId["#" + n.id] = n;
-        if (n.classList.contains("lang-tabs")) byId[".lang-tabs"] = n;
+        /* The strip answers for its own children only, its label and its tabs as lang-tabs.js writes them in a row. */
+        if (strip && ((tag === "SPAN" && n.classList.contains("lang-tabs-lab")) || (tag === "BUTTON" && attrs.role === "tab"))) strip.kids.push(n);
+        else strip = null;
+        if (n.classList.contains("lang-tabs")) {
+          byId[".lang-tabs"] = n;
+          strip = n; n.kids = [];
+          n.querySelector = sel => sel === "button.on" ? n.kids.find(x => x.tag === "BUTTON" && x.classList.contains("on")) || null : null;
+        }
       }
     }
   });
@@ -6422,10 +6430,13 @@ const CARD_B = {
     : sel === "[data-v]" ? nodes.filter(x => x.attrs["data-v"] != null) : [];
   byId["#toast"] = toastEl; byId["#modal"] = modalEl; byId["#modalCard"] = modalCard;
   byId["#list"] = listEl; byId["#pills"] = pillsEl; byId["#intent"] = intentEl;
+  const strayTab = () => { const first = nodes.find(x => x.tag === "BUTTON" && x.attrs.role === "tab");
+    return first ? mkNode({ tag: "BUTTON", className: "on", attrs: { "data-l": first.attrs["data-l"], role: "tab" } }) : null; };
   globalThis.document = {
     body, activeElement: body,
-    querySelector: sel => sel === ".lang-tabs button.on"
-      ? nodes.find(x => x.tag === "BUTTON" && x.attrs["data-l"] != null && x.classList.contains("on")) || null
+    /* The page's first strip is another editor's, still on its primary tab: an editor that reads its tab from the page
+       instead of its own strip previews the primary name, and 908ce2 and 908ce3 say so. */
+    querySelector: sel => sel === ".lang-tabs button.on" ? strayTab()
       : sel === "#eUndo" ? made.filter(n => n.id === "eUndo" && !n.gone).pop() || null
       : byId[sel] || null,
     querySelectorAll: () => [],
@@ -6454,8 +6465,9 @@ const CARD_B = {
     AS.setCatOrder(["gen"]);
     Object.keys(AS.cardCounts).forEach(k => delete AS.cardCounts[k]);
   };
-  const liveButtons = () => ["#ceAlways", "#ceIcons", "#ceCols", "#ceCancel", "#ceDelete", "#ceReset", "#ceSave"]
-    .every(id => byId[id] && typeof byId[id].onclick === "function");
+  /* The supporting-category tick box answers its change; the rest are pressed. */
+  const liveButtons = () => ["#ceIcons", "#ceCols", "#ceCancel", "#ceDelete", "#ceReset", "#ceSave"]
+    .every(id => byId[id] && typeof byId[id].onclick === "function") && !!byId["#ceAlways"] && typeof byId["#ceAlways"].onchange === "function";
   const prevText = () => {
     const m = /<span class="pill-lab">([^<]*)<\/span>/.exec((byId["#cePrev"] && byId["#cePrev"].innerHTML) || "");
     return m ? un(m[1]) : "";
@@ -9218,7 +9230,9 @@ const CARD_B = {
           rd("restart.js").indexOf("edCatalogTaken") < 0,
           /edCatalogTaken\(same\);\n\s*hooks\.restartDesk\(\);/.test(rd("catalog-file.js")),
           (rd("local-memory.js").match(/edCatalogTaken\(false\);\n\s*hooks\.restartDesk\(\);/g) || []).length === (rd("local-memory.js").match(/hooks\.restartDesk\(\);/g) || []).length,
-          [["card-editor.js", "meSave"], ["editors.js", "ceSave"], ["editors.js", "ieSave"]].every(([n, b]) => rd(n).indexOf('$("#' + b + '").onclick=()=>{\n    if(!edCanSave()) return;') >= 0),
+          /* The category editor finds its Save in its own card (editors.js, own). */
+          [["card-editor.js", "meSave", "$"], ["editors.js", "ceSave", "own"], ["editors.js", "ieSave", "$"]]
+            .every(([n, b, q]) => rd(n).indexOf(q + '("#' + b + '").onclick=()=>{\n    if(!edCanSave()) return;') >= 0),
           ed.indexOf("name: ()=>{ const at=isNew ? -1 : intentIdxOfId(id); return at>-1 ? intentNavName(at) : \"\"; },") >= 0 && ce.indexOf("if(!c || (pack.removed||[]).indexOf(savedId)>=0) return null;") >= 0,
           lines.length, "missing Polish " + pl.length];
         return eq(got.join("|"), "1|2|true|true|true|true|true|true|9|missing Polish 0");

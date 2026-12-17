@@ -371,8 +371,9 @@ function modalHead(title, lead, nav, name, place){
     (name?'<span class="modal-name">'+esc(name)+'</span>':'')+(nav||"")+
     (ED_PLACE_KINDS.indexOf(place)>=0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" '+
       'aria-label="Minimise this editor">'+ICON_MIN+'</button>' : '')+
-    '<button type="button" class="modal-x" id="modalX" title="Close this screen" '+
-    'aria-label="Close this screen">'+ICON_X+'</button></h2>';
+    (ED_PLACE_KINDS.indexOf(place)>=0
+      ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">'+ICON_X+'</button>'
+      : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">'+ICON_X+'</button>')+'</h2>';
 }
 /* WHICH HAND OPENED THE DIALOG, which is what decides whether the ring comes back with the
    focus when it closes. Chromium paints a script focus() as keyboard focus whenever the last
@@ -396,15 +397,15 @@ function wireModalX(){
 /* Where "leave this screen" goes for the dialog on screen NOW; null means nothing
    behind it, so leaving closes the modal. Set by whichever dialog knows it was opened
    from another; cleared by every dialog as it writes itself into the card, so it cannot
-   outlive its screen. Kept here rather than in each opener's closure because three
-   controls consume it - the X, Escape and the backdrop - and delegated handlers cannot
-   see a closure. */
+   outlive its screen. Kept here rather than in each opener's closure because two
+   controls consume it - the X and Escape - and delegated handlers cannot see a closure.
+   A press outside an editor sets it down rather than closing it, and consumes nothing. */
 let modalBack=null;
 function setModalBack(fn){ modalBack=(typeof fn==="function")?fn:null; }
-/** X, Escape and the backdrop all mean "never mind", so all three land where Cancel lands.
+/** X and Escape both mean "never mind", so both land where Cancel lands; a press outside an editor sets it down instead.
  *  Consumed on use: the parent redraws and sets its own, and a hook that survived its screen
  *  would be worse than none. */
-function dismissModal(){
+function dismissModal(alone){
   /* plant:maintenance-unsaved-edit-guard */
   /* Leaving keeps the edit the way the next entry does: go back, and retype. */
   const was=edDirty()?edTyped():null;
@@ -414,7 +415,8 @@ function dismissModal(){
   edBaseline=null; edReturn=null;
   const back=modalBack;
   modalBack=null;
-  if(back) back(); else closeModal();
+  /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
+  if(back && !alone) back(); else closeModal();
   if(was && ret) offerUndo("Moved on without saving the changes", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
   return true;
 }
@@ -836,9 +838,45 @@ function edShowLay(){
     const el=edElOf(r), x=Math.round(x0+i*(w*s+ED_SHOW_GAP));
     if(r===edActiveWin) edPutCard(x, top, room); else edPutShell(r.shell, x, top, w, room, null);
     el.style.setProperty("scale", String(s));
+    el.style.setProperty("--ed-show-s", String(s));
     el.classList.toggle("ed-pick", i===edShowAt);
-    Array.prototype.forEach.call(el.children||[], c=>{ c.inert=true; });
+    const close=edShowX(el, r);
+    Array.prototype.forEach.call(el.children||[], c=>{ c.inert=c!==close; });
+    edShowXAt(el, close, s);
   });
+}
+/* Centred on the editor's own X, in the editor's unscaled frame: measured on screen, then taken back through the scale. */
+function edShowXAt(el, b, s){
+  const own=el.querySelector('#modalX, [data-ed-id="modalX"]');
+  if(!own || !own.getClientRects().length || !(s>0)) return;
+  const r=el.getBoundingClientRect(), o=own.getBoundingClientRect();
+  b.style.left=((o.left+o.width/2-r.left)/s-el.clientLeft)+"px";
+  b.style.top=((o.top+o.height/2-r.top)/s-el.clientTop)+"px";
+}
+/* EACH EDITOR IN THE SHOWCASE CARRIES A LARGE X over its own, which closes that editor as its own X would and leaves the
+   others where they are. It lives inside the scaled editor and is sized against the scale, so it stands at one size. */
+function edShowX(el, rec){
+  let b=el.querySelector(":scope > .ed-show-x");
+  if(b && b.edRec===rec) return b;
+  if(b) b.remove();
+  b=document.createElement("button");
+  b.type="button";
+  b.className="ed-show-x";
+  b.title=t("Close this editor");
+  b.setAttribute("aria-label", b.title);
+  b.innerHTML=ICON_X;
+  b.edRec=rec;
+  b.addEventListener("click",e=>{ e.stopPropagation(); edShowClose(rec); });
+  el.appendChild(b);
+  return b;
+}
+function edShowClose(rec){
+  if(!edShow || !rec || edWins.indexOf(rec)<0) return false;
+  edShowEnd();
+  if(rec!==edActiveWin){ edShelve(); edUnshelve(rec); }
+  dismissModal(true);
+  if(edMinList().length>=2) edShowOpen();
+  return true;
 }
 function edShowEnd(){
   if(!edShow) return false;
@@ -849,6 +887,9 @@ function edShowEnd(){
     if(!el) return;
     el.classList.remove("ed-off","ed-pick");
     el.style.removeProperty("scale");
+    el.style.removeProperty("--ed-show-s");
+    const x=el.querySelector(":scope > .ed-show-x");
+    if(x) x.remove();
     Array.prototype.forEach.call(el.children||[], c=>{ c.inert=false; });
   });
   edPlaceSync();
@@ -1020,6 +1061,7 @@ function wireEditorRest(){
   });
   modalCard.addEventListener("pointerdown",e=>{
     if(!edShow || !edActiveWin) return;
+    if(e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
     e.preventDefault(); e.stopPropagation();
     edShowPick(edActiveWin);
   },true);
@@ -1209,6 +1251,7 @@ function edShelve(){
      the press picks it. */
   sh.addEventListener("pointerdown",e=>{
     if(rec.shell!==sh) return;
+    if(edShow && e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
     if(edShow){
       if(!rec.min) return;
       if(e.preventDefault) e.preventDefault();

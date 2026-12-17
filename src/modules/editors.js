@@ -1,15 +1,15 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
 import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
-import { ICON_ROLE_ALWAYS, catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
+import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
-import { offerUndo, t, toast } from "./ui-lang.js";
+import { offerUndo, t, tc, toast } from "./ui-lang.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeIntent } from "./favourites.js";
-import { catIconKey, catSlot, categoryIsOverridden, resetCategory } from "./cat-identity.js";
+import { catIconAuto, catIconKey, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
 import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
@@ -20,6 +20,26 @@ import { uid } from "./ids.js";
 import { catOrder, cards, cardCounts } from "./app-state.js";
 import { hooks } from "./hooks.js";
 
+/* The designer's names for the icons, their tooltips in the editor; Note and Seat name other things elsewhere, so they
+   take the icon's context. A key without a name shows itself. */
+const CAT_ICON_NAME={
+  notehead:()=>tc("icon","Note"), beam:()=>t("Two notes"), sharp:()=>t("Sharp"), flat:()=>t("Flat"),
+  natural:()=>t("Natural"), fermata:()=>t("Fermata"), staff:()=>t("Staff"), fork:()=>t("Tuning fork"),
+  bubble:()=>t("Speech bubble"), shield:()=>t("Shield"), pause:()=>t("Pause"), clock:()=>t("Clock"),
+  check:()=>t("Tick"), idcard:()=>t("Identity card"), link:()=>t("Link"), split:()=>t("Split"), plane:()=>t("Plane"),
+  undo:()=>t("Back arrow"), card:()=>t("Payment card"), external:()=>t("Arrow out"), bolt:()=>t("Lightning"),
+  doc:()=>t("Document"), bag:()=>t("Bag"), seat:()=>tc("icon","Seat"), person:()=>t("Person"), child:()=>t("Child"),
+  calendar:()=>t("Calendar"), pass:()=>t("Ticket"), access:()=>t("Wheelchair"), circles:()=>t("Two circles"),
+  gift:()=>t("Gift"), lock:()=>t("Lock"), key:()=>t("Key"), car:()=>t("Car"), heart:()=>t("Heart"),
+  note:()=>t("Sticky note"), star:()=>t("Star"), cat:()=>t("Cat"), paw:()=>t("Paw"), fish:()=>t("Fish"),
+  parcel:()=>t("Parcel"), truck:()=>t("Truck"), broken:()=>t("Broken"), receipt:()=>t("Receipt"),
+  brush:()=>t("Brush"), cup:()=>t("Cup")
+};
+const catIconName=k=>(CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k);
+/* The designer's colour names, keyed by the English names icons.js keeps in slot order. */
+const HUE_SAID={Blue:()=>t("Blue"), Orange:()=>t("Orange"), Green:()=>t("Green"), Red:()=>t("Red"), Violet:()=>t("Violet"),
+  Pink:()=>t("Pink"), Magenta:()=>t("Magenta"), Cyan:()=>t("Cyan")};
+const hueName=i=>{ const n=E_HUE_NAMES[i]; return n && HUE_SAID[n] ? HUE_SAID[n]() : (n || "Colour "+(i+1)); };
 /* ---- Category editor: name, icon and colour on one screen, via the pencil on a
    category row. Everything it writes lives in `pack` - so a catalog update can never
    overwrite a choice made here, and "Reset look" deletes the overrides to hand the
@@ -41,22 +61,28 @@ function openCategoryEditor(k,fromPill){
   const orig=(pack.catLabels && pack.catLabels[k]) || BASE_CATS[k] || (pack.customCats&&pack.customCats[k]) || k;
   const origFor=l=>l===primary ? orig
     : ((pack[catPackKey(l,primary)] && pack[catPackKey(l,primary)][k]) || catCatalogLabel(l,k));
-  let iconKey=catIconKey(k), slot=catSlot(k), always=isAlwaysCat(k);
+  /* AUTOMATIC IS NO PICK OF THIS DESK'S OWN: "" for the icon and null for the colour, so the category shows what the
+     catalog declares or the guess, and Save takes the pick away rather than pinning what it resolves to. */
+  const ownIc=(pack.catIcons||{})[k], ownCol=(pack.catColors||{})[k];
+  let iconKey=(ownIc && ownIc===catIconKey(k)) ? ownIc : "", slot=hueIsOffered(ownCol) ? ownCol|0 : null, always=isAlwaysCat(k);
+  const shownIcon=()=>iconKey || catIconAuto(k), shownSlot=()=>(slot==null ? catSlotAuto(k) : slot);
   /* A key retired from the roster (pencil today) still shows HERE while this category wears
      it - the grid must reflect the state on screen, or the current icon would be invisibly
      stuck with no way to see what is selected. Choosing anything else retires it for real. */
   const iconGridKeys=()=>(iconKey && CAT_ICON_KEYS.indexOf(iconKey)<0)
     ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
-  const iconGrid=()=>iconGridKeys().map(key=>
+  const iconGrid=()=>'<button type="button" class="ic-opt ic-auto'+(iconKey?"":" on")+'" data-ic="" aria-pressed="'+(iconKey?"false":"true")+'">'
+    +esc(t("Automatic"))+'</button>'+iconGridKeys().map(key=>
     '<button type="button" class="ic-opt'+(key===iconKey?" on":"")+'" data-ic="'+esc(key)+'" '+
-    'title="'+esc(key)+'" aria-label="'+esc(key)+'" aria-pressed="'+(key===iconKey?"true":"false")+'">'+
+    'title="'+esc(catIconName(key))+'" aria-label="'+esc(catIconName(key))+'" aria-pressed="'+(key===iconKey?"true":"false")+'">'+
     '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(key)+'</svg></button>').join("");
   /* Offered in CYCLE order, not 0..7: the swatches then read as the sequence the app itself
      deals from, and the two newcomers sit where they belong rather than tacked on the end. */
-  const colGrid=()=>E_HUE_CYCLE.map(i=>
+  const colGrid=()=>'<button type="button" class="col-opt col-auto'+(slot==null?" on":"")+'" data-col="" aria-pressed="'+(slot==null?"true":"false")+'">'
+    +esc(t("Automatic"))+'</button>'+E_HUE_CYCLE.map(i=>
     '<button type="button" class="col-opt'+(i===slot?" on":"")+'" data-col="'+i+'" '+
-    'style="--sw:var(--e-c'+i+')" title="'+esc(E_HUE_NAMES[i]||("Colour "+(i+1)))+'" '+
-    'aria-label="'+esc(E_HUE_NAMES[i]||("Colour "+(i+1)))+'" '+
+    'style="--sw:var(--e-c'+i+')" title="'+esc(hueName(i))+'" '+
+    'aria-label="'+esc(hueName(i))+'" '+
     'aria-pressed="'+(i===slot?"true":"false")+'"><i></i></button>').join("");
   openDialog({
     back: fromPill?null:()=>hooks.closeToLibrary(),
@@ -72,14 +98,6 @@ function openCategoryEditor(k,fromPill){
     resetOff: isCustomCat ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
     nav: edNavHtml(),
     body:
-      /* Under the head's rule, the same distance below it as the window controls sit above, on
-         the body's own right edge: the flag belongs to the category, not to one of its
-         languages. Zero-height anchor, so nothing below it moves. */
-      '<div class="ce-topright"><button type="button" class="mg-role'+(always?" on":"")+'" id="ceAlways" aria-pressed="'+(always?"true":"false")+'"'+
-        ' title="'+esc(t(always
-          ? "Supporting category, relevant regardless of the scenario"
-          : "Make this a supporting category, relevant regardless of the scenario"))+'"'+
-        ' aria-label="'+esc(t("Supporting category"))+'">'+ICON_ROLE_ALWAYS+'</button></div>'+
       '<div class="ce-preview" id="cePrev"></div>'+
       /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the
          format carries each. One box filled from the RESOLVED label meant editing under a
@@ -93,7 +111,11 @@ function openCategoryEditor(k,fromPill){
           +' aria-label="'+esc(t("Category name"))+' ('+esc(langEndonym(l))+')"></div>'
       )).join("")+
       '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">'+iconGrid()+'</div></div>'+
-      '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div></div>',
+      '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div></div>'+
+      /* In the body's flow under the colours, as Studio places it: a control measured into place
+         from a document-wide lookup found a minimised editor's anchor and stood in the icon grid. */
+      '<label class="ce-sup" title="'+esc(t("Make this a supporting category, relevant regardless of the scenario"))+'"><input type="checkbox" id="ceAlways"'+(always?" checked":"")+'>'+
+        '<span>'+esc(t("Supporting category"))+'</span></label>',
     /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
        category, so an undeletable category simply had no control and nothing said why.
        Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -120,21 +142,25 @@ function openCategoryEditor(k,fromPill){
       '<button type="button" class="btn" id="ceCancel">Cancel</button>'+
       '<button type="button" class="btn primary" id="ceSave">Save</button>'
   });
+  /* This editor's own controls, found in its own card as it is built: a lookup across the page finds the first editor
+     standing, which may be another category editor beside this one or minimised. */
+  const own=sel=>modalCard.querySelector(sel);
   const nameEls={};
-  CONTENT_LANGS.forEach(l=>{ nameEls[l]=$("#"+langFieldId("ce","name",l)); });
+  CONTENT_LANGS.forEach(l=>{ nameEls[l]=own("#"+langFieldId("ce","name",l)); });
   const nameVal=l=>(nameEls[l] && typeof nameEls[l].value==="string") ? nameEls[l].value.trim() : "";
-  const ceStrip=$(".lang-tabs"); if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
+  const ceStrip=own(".lang-tabs"), prevEl=own("#cePrev");
+  if(ceStrip) ceStrip.addEventListener("click",()=>setTimeout(drawPrev,0));
   function drawPrev(){
     /* Previews the language of the OPEN TAB, not the interface. With a strip on screen the tab
        is the clearer statement of which name is being written, and an empty box falls back to
        the primary name exactly as the runtime does. */
-    const onTab=$(".lang-tabs button.on");
+    const onTab=ceStrip && ceStrip.querySelector("button.on");
     const cur=(onTab && onTab.getAttribute("data-l")) || primary;
     const nm=nameVal(cur) || nameVal(primary) || orig;
-    const ic='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(iconKey)+'</svg>';
-    $("#cePrev").innerHTML=
-      '<span class="pill" data-ec="'+slot+'">'+ic+'<span class="pill-lab">'+esc(nm)+'</span></span>'+
-      '<span class="ccat" data-ec="'+slot+'">'+ic+esc(nm)+'</span>';
+    const ic='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+catIconInner(shownIcon())+'</svg>';
+    prevEl.innerHTML=
+      '<span class="pill" data-ec="'+shownSlot()+'">'+ic+'<span class="pill-lab">'+esc(nm)+'</span></span>'+
+      '<span class="ccat" data-ec="'+shownSlot()+'">'+ic+esc(nm)+'</span>';
   }
   function markOn(sel,attr,val){
     modalCard.querySelectorAll(sel).forEach(b=>{
@@ -144,49 +170,29 @@ function openCategoryEditor(k,fromPill){
     });
   }
   CONTENT_LANGS.forEach(l=>{ if(nameEls[l]) nameEls[l].oninput=drawPrev; });
-  $("#ceIcons").onclick=e=>{
+  own("#ceIcons").onclick=e=>{
     const b=e.target.closest("[data-ic]"); if(!b) return;
     iconKey=b.getAttribute("data-ic"); markOn("[data-ic]","data-ic",iconKey); drawPrev();
   };
-  $("#ceCols").onclick=e=>{
+  own("#ceCols").onclick=e=>{
     const b=e.target.closest("[data-col]"); if(!b) return;
-    slot=+b.getAttribute("data-col"); markOn("[data-col]","data-col",slot); drawPrev();
+    const v=b.getAttribute("data-col");
+    slot=v==="" ? null : +v; markOn("[data-col]","data-col",slot==null ? "" : slot); drawPrev();
   };
   /* Staged like the icon and the colour and written by Save; the Library's asterisk applies on
      the spot because it has no Save. */
-  /* TWO LINES DECIDE WHERE THE FLAG SITS: the window controls' above it, and the preview pill's
-     across. The body reserves a lane for its scrollbar, so its content edge stops short of the
-     head's - the anchor is pulled across that lane, measured, since its width is the browser's.
-     A frame late: the body wrapper is built by the observer at mountModalBody, after this runs. */
-  requestAnimationFrame(()=>{
-    const tr=$(".ce-topright"), bd=modalCard.querySelector(".modal-body"), btn=$("#ceAlways");
-    if(!tr||!bd||!btn) return;
-    tr.style.marginRight=(bd.clientWidth-bd.offsetWidth)+"px";
-    const pill=modalCard.querySelector("#cePrev .pill")||$("#cePrev");
-    if(pill){
-      const pr=pill.getBoundingClientRect(), ar=tr.getBoundingClientRect();
-      btn.style.top=(pr.top+pr.height/2-ar.top-btn.offsetHeight/2).toFixed(1)+"px";
-    }
-  });
-  $("#ceAlways").onclick=()=>{
-    always=!always;
-    const b=$("#ceAlways");
-    b.classList.toggle("on",always);
-    b.setAttribute("aria-pressed",always?"true":"false");
-    b.title=t(always
-      ? "Supporting category, relevant regardless of the scenario"
-      : "Make this a supporting category, relevant regardless of the scenario");
-  };
-  $("#ceCancel").onclick=leave;
-  const del=$("#ceDelete");
+  const supBox=own("#ceAlways");
+  supBox.onchange=()=>{ always=supBox.checked; };
+  own("#ceCancel").onclick=leave;
+  const del=own("#ceDelete");
   if(del && canDelete) del.onclick=()=>{
     /* removeCategory keeps its own guard and its own Undo - this button is the affordance, not
        the safety. Leaving rather than reopening afterwards: the screen you were editing no longer
        exists. */
     if(removeCategory(k)) leave();
   };
-  if($("#ceReset")) $("#ceReset").onclick=()=>{
-    const from=originOf($("#ceReset"));
+  if(own("#ceReset")) own("#ceReset").onclick=()=>{
+    const from=originOf(own("#ceReset"));
     const was=packSnapshot();
     resetCategory(k);
     drawPills(); render();
@@ -199,7 +205,7 @@ function openCategoryEditor(k,fromPill){
     }, null, from);
     openCategoryEditor(k, fromPill);   // redraws the fields, and the button goes with them
   };
-  $("#ceSave").onclick=()=>{
+  own("#ceSave").onclick=()=>{
     if(!edCanSave()) return;   // its entry is gone (dialog.js, edMarkGone)
     const nm=nameVal(primary);
     if(nm && nm!==orig){
@@ -215,8 +221,10 @@ function openCategoryEditor(k,fromPill){
       if(!v || v===base){ if(pack[bag]) delete pack[bag][k]; }
       else { if(!pack[bag] || typeof pack[bag]!=="object") pack[bag]={}; pack[bag][k]=v; }
     });
-    pack.catIcons[k]=iconKey;
-    pack.catColors[k]=slot;
+    if(!pack.catIcons || typeof pack.catIcons!=="object") pack.catIcons={};
+    if(!pack.catColors || typeof pack.catColors!=="object") pack.catColors={};
+    if(iconKey) pack.catIcons[k]=iconKey; else delete pack.catIcons[k];
+    if(slot!=null) pack.catColors[k]=slot; else delete pack.catColors[k];
     const roleMoved=always!==isAlwaysCat(k);
     if(roleMoved) setCatAlways(k,always);
     savePack(); applyCatsToGlobal();
