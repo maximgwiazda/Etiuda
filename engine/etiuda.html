@@ -11214,13 +11214,32 @@ What is typed here stays in this browser.`;
     clearTimeout(evTimer);
     evTimer = setTimeout(expire, STX_MS);
   }
+  function whenUncovered(fn) {
+    const covered = () => !!document.querySelector(".e-launch-veil");
+    if (!covered() || !document.body) {
+      fn();
+      return;
+    }
+    const mo = new MutationObserver(() => {
+      if (!covered()) {
+        mo.disconnect();
+        fn();
+      }
+    });
+    mo.observe(document.body, { childList: true });
+  }
   function statusSignature(m, bold) {
     const el = eventEl();
     m = String(m || "");
     if (!el || !m || signed || news) return;
+    signed = true;
+    whenUncovered(() => show(el, m, bold));
+  }
+  function show(el, m, bold) {
+    if (news) return;
     wire();
     place();
-    sig = signed = true;
+    sig = true;
     clearTimeout(evOut);
     held = false;
     el.textContent = "";
@@ -26166,8 +26185,8 @@ What is typed here stays in this browser.`;
     }
     const suppressed = railSuppressed();
     const searching = !!railQuery() && markSurface() === "intent";
-    const show = !!(modifierHeld || railTouchOpen || searching || railEdgeHover && !suppressed);
-    if (show) {
+    const show2 = !!(modifierHeld || railTouchOpen || searching || railEdgeHover && !suppressed);
+    if (show2) {
       clearTimeout(railReachT);
       railReachT = 0;
       railSearchPeek = searching;
@@ -26182,10 +26201,10 @@ What is typed here stays in this browser.`;
       clearTimeout(railReachT);
       railReachT = 0;
     }
-    document.body.classList.toggle("rail-peek", show);
-    if (show) document.body.classList.remove("rail-col");
-    if (show) scheduleRailGeometry();
-    else if (show) syncRailGeometry();
+    document.body.classList.toggle("rail-peek", show2);
+    if (show2) document.body.classList.remove("rail-col");
+    if (show2) scheduleRailGeometry();
+    else if (show2) syncRailGeometry();
   }
   function updateModifierPeek(e) {
     const held2 = !!(e && (e.ctrlKey || e.metaKey));
@@ -32734,9 +32753,9 @@ What is typed here stays in this browser.`;
   function paintSigninButton() {
     const wrap = $2("#signinWrap"), btn = $2("#signinBtn");
     if (!wrap || !btn) return;
-    const v = signinV, show = signinShown(v);
-    wrap.hidden = !show;
-    if (!show) {
+    const v = signinV, show2 = signinShown(v);
+    wrap.hidden = !show2;
+    if (!show2) {
       closeSigninPanel();
       return;
     }
@@ -37615,7 +37634,7 @@ What is typed here stays in this browser.`;
     if (!root || typeof root.querySelectorAll !== "function") return;
     const buttons = root.querySelectorAll(".sx-sec[data-mt]");
     if (!buttons || !buttons.length) return;
-    const show = (key) => {
+    const show2 = (key) => {
       mtOn = key || "health";
       const had = !!mtQuery;
       mtQuery = "";
@@ -37623,7 +37642,7 @@ What is typed here stays in this browser.`;
       mtApplyFind(root);
     };
     buttons.forEach((b) => {
-      b.onclick = () => show(b.getAttribute("data-mt"));
+      b.onclick = () => show2(b.getAttribute("data-mt"));
     });
     const reset = root.querySelector("#mtReset");
     if (reset) reset.onclick = () => openResetConfirm();
@@ -38699,7 +38718,7 @@ What is typed here stays in this browser.`;
       away = false;
       unmarkTabs();
     };
-    const show = (b, fl, i, viaKey) => {
+    const show2 = (b, fl, i, viaKey) => {
       if (tokUp && !viaKey) {
         held2 = () => pause(b);
         return;
@@ -38768,7 +38787,7 @@ What is typed here stays in this browser.`;
         place2();
         return;
       }
-      show(b, fl, 0, false);
+      show2(b, fl, 0, false);
     };
     const onInput = (e) => {
       const b = boxes.find((x) => x.ta === e.target);
@@ -38807,7 +38826,7 @@ What is typed here stays in this browser.`;
       }
       spoken = new Set(fl.filter((f) => f.kind === "field").map((f) => f.raw));
       const at = bub && !folded && box === b && cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
-      show(b, fl, at < 0 ? 0 : (at + 1) % fl.length, true);
+      show2(b, fl, at < 0 ? 0 : (at + 1) % fl.length, true);
     };
     const onAway = (e) => {
       if (!bub) return;
@@ -38821,7 +38840,7 @@ What is typed here stays in this browser.`;
       if (!b || !b.ta.isConnected) return;
       const fl = findings(b), p = b.ta.selectionStart;
       const i = b.ta.selectionStart !== b.ta.selectionEnd ? -1 : fl.findIndex((f) => f.kind === "field" && p >= f.at && p <= f.end);
-      if (i > -1) show(b, fl, i, false);
+      if (i > -1) show2(b, fl, i, false);
     };
     const onCaretKey = (e) => {
       if (/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e);
@@ -43137,16 +43156,16 @@ What is typed here stays in this browser.`;
       const whole = !!q && !(d.classList && d.classList.contains("team-off")) && libFold(names[key]).indexOf(q) >= 0;
       if (whole) totalHits++;
       if (!q || whole) {
-        const show = whole || isAll || key === libOn;
+        const show2 = whole || isAll || key === libOn;
         const off = d.classList && d.classList.contains("team-off");
-        if (show) d.removeAttribute("hidden");
+        if (show2) d.removeAttribute("hidden");
         else d.setAttribute("hidden", "");
-        d.open = show && !off;
+        d.open = show2 && !off;
         if (!q && key === libOn) {
           const c = d.querySelector(".mg-count");
           if (c) countEl = c;
         }
-        if (show && !off && key === "catmac") {
+        if (show2 && !off && key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const k = cat.getAttribute("data-cat");
             const op = mgOpen.has("cat:" + k);
@@ -43159,9 +43178,9 @@ What is typed here stays in this browser.`;
             }
             cat.querySelectorAll(".mg-card-row").forEach((r) => r.removeAttribute("hidden"));
           });
-        } else if (show && !off && key === "intents") {
+        } else if (show2 && !off && key === "intents") {
           d.querySelectorAll(".manage-row[data-introw]").forEach((r) => r.removeAttribute("hidden"));
-        } else if (show && !off && key === "who") {
+        } else if (show2 && !off && key === "who") {
           d.querySelectorAll(".lw-name[data-wrow]").forEach((r) => r.removeAttribute("hidden"));
         }
       } else {

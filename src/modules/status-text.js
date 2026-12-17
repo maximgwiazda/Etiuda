@@ -78,14 +78,27 @@ function statusEvent(m){
   clearTimeout(evTimer);
   evTimer=setTimeout(expire,STX_MS);
 }
-/* The credit at opening: words already translated, and the parts of them that stand in bold. Once, and not at all after news. */
+/* Runs `fn` once no launch cover stands over the page: at once where none does, else as the cover leaves. */
+function whenUncovered(fn){
+  const covered=()=>!!document.querySelector(".e-launch-veil");
+  if(!covered() || !document.body){ fn(); return; }
+  const mo=new MutationObserver(()=>{ if(!covered()){ mo.disconnect(); fn(); } });
+  mo.observe(document.body,{childList:true});
+}
+/* The credit at opening: words already translated, and the parts of them that stand in bold. Once, and not at all after news.
+   Its six seconds start when the launch cover lifts, so they are seen whole; news told meanwhile keeps the place. */
 function statusSignature(m,bold){
   const el=eventEl();
   m=String(m||"");
   if(!el || !m || signed || news) return;
+  signed=true;
+  whenUncovered(()=>show(el,m,bold));
+}
+function show(el,m,bold){
+  if(news) return;
   wire();
   place();
-  sig=signed=true;
+  sig=true;
   clearTimeout(evOut);
   held=false;
   el.textContent="";
