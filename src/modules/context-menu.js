@@ -26,7 +26,7 @@ import { toggleFavourite } from "./favourites.js";
 import { shareOfferedNow, cardIsShareable, sharePressed } from "./card-share.js";
 import { noteHoverOn } from "./note-pane.js";
 
-let ctxEl=null, ctxBack=null;
+let ctxEl=null, ctxBack=null, ctxOwner=null;
 
 /* A click as the control's own gesture makes it, modifiers included: the handlers read e.ctrlKey and e.shiftKey off the
    click itself. */
@@ -95,6 +95,8 @@ function ctxRowsFor(target){
   if(tab) return tabRows(tab);
   const cat=target.closest("#mgCatList .ec-row");
   if(cat) return catalogRows(cat);
+  const copy=target.closest("#ehView .eh-row");
+  if(copy) return savedCopyRows(copy);
   return null;
 }
 
@@ -113,6 +115,17 @@ function catalogRows(row){
     rows.push("-", { label:t("Show in folder"), act:fileAct("show") }, { label:t("Copy the path"), act:fileAct("copy") });
   if(del) rows.push("-", { label:label(del,del.textContent), act:fileAct("delete") });
   return rows.length ? rows : null;
+}
+
+/* A saved copy's row in its bubble: Open, Put back where the row has it, then Export…, which saves that copy as a catalog file
+   without loading it (catalog-history.js, reached by an eh-export event on the row). */
+function savedCopyRows(row){
+  const open=row.querySelector("button[data-eh-open]"), put=row.querySelector("button[data-eh-put]");
+  const rows=[];
+  if(open) rows.push({ label:open.textContent.trim(), act:()=>press(open) });
+  if(put) rows.push({ label:put.textContent.trim(), act:()=>press(put) });
+  rows.push({ label:t("Export…"), act:()=>row.dispatchEvent(new CustomEvent("eh-export",{ bubbles:true })) });
+  return rows;
 }
 
 /* `o.card` is the desk's own reply when the menu was asked on it; inside an editor: `anchor` where the copy shows itself when
@@ -222,18 +235,22 @@ function tabRows(tab){
 function closeCtxMenu(giveBack){
   const el=ctxEl; ctxEl=null;
   if(el && el.parentNode) el.parentNode.removeChild(el);
+  if(ctxOwner && ctxOwner.classList) ctxOwner.classList.remove("ctx-on");
+  ctxOwner=null;
   const to=ctxBack; ctxBack=null;
   if(giveBack && to && typeof to.focus==="function" && document.contains(to)) try{ to.focus({preventScroll:true}); }catch(_){}
 }
 function ctxMenuOpen(){ return !!ctxEl; }
-function openCtxMenu(rows, x, y, byKey, over){
+/* `owner`, where given, is the row the menu was asked on, marked ctx-on while the menu stands. */
+function openCtxMenu(rows, x, y, byKey, over, owner){
   closeCtxMenu(false);
+  if(owner && owner.classList){ owner.classList.add("ctx-on"); ctxOwner=owner; }
   const a=document.activeElement;
   ctxBack=(a && a!==document.body) ? a : null;
   const m=document.createElement("div");
   m.className="menu e-ctx";
-  /* Asked for inside an editor, the menu stands above every editor. */
-  if(over) m.classList.add("e-ctx-ed");
+  /* Asked for inside an editor, the menu stands above every editor; asked for inside a bubble, above the bubble. */
+  if(over) m.classList.add(over==="bubble" ? "e-ctx-bub" : "e-ctx-ed");
   m.setAttribute("role","menu");
   m.tabIndex=-1;
   const items=[];
@@ -292,7 +309,8 @@ function wireContextMenus(){
     e.preventDefault();
     let x=e.clientX, y=e.clientY;
     if(byKey && target && target.getBoundingClientRect){ const r=target.getBoundingClientRect(); x=r.left+8; y=r.bottom; }
-    openCtxMenu(rows, x, y, byKey, !!(target && target.closest && target.closest("#modal")));
+    const over=target && target.closest ? (target.closest("#modal") ? "editor" : target.closest(".bub") ? "bubble" : "") : "";
+    openCtxMenu(rows, x, y, byKey, over, target.closest ? target.closest("#ehView .eh-row") : null);
   });
   addEventListener("pointerdown",e=>{ if(ctxEl && !ctxEl.contains(e.target)) closeCtxMenu(false); }, true);
   addEventListener("blur",()=>closeCtxMenu(false));

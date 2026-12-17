@@ -84,7 +84,8 @@ async function buildPlanted(relMod, anchor, put, outPath) {
 }
 
 const SAMPLE = JSON.parse(fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8"));
-/* A seated desk page with the sample catalog taken, and a host that keeps saved copies so the Library's Saved copies page exists. */
+/* A seated desk page with the sample catalog taken, and a host that keeps saved copies, as the shell's does. Saved copies is a
+   bubble over the Library's Catalog & data, not a page of its own, so the walk has no stop for it. */
 async function sampleDeskPage(browser, cfg) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
@@ -122,9 +123,6 @@ async function tabWalk(page, visit) {
     await sleep(300);
     await visit("Library " + k);
   }
-  await page.evaluate(() => document.getElementById("mgHistory").click());
-  await sleep(400);
-  await visit("Library saved copies" + (await page.evaluate(() => document.getElementById("ehClose") ? "" : " (not shown)")));
   await page.evaluate(() => openSettings());
   await sleep(500);
   const n = await page.evaluate(() => document.querySelectorAll("#screenHost .sx-nav .sx-sec").length);
