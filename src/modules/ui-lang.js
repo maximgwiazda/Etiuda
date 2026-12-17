@@ -81,7 +81,7 @@ UI_STRINGS.pl={
   "Car":"Samochód",
   "Heart":"Serce",
   "Sticky note":"Karteczka",
-  "Star":"Gwiazda",
+  "Star":"Gwiazdka",
   "Cat":"Kot",
   "Paw":"Łapa",
   "Fish":"Ryba",
