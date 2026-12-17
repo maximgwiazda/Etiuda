@@ -10794,12 +10794,14 @@ function signinComputersOf(v) {
 /* WHAT THE SERVICE SAYS OF THE PERSON'S PAYMENTS (board 1020), beside a seating answer and only where it holds something: "pays", of which the
    desk reads `team` alone (the licence of the person's own that a subscription pays; any other key changes nothing here), its
    provider and the provider's portal where the address is Stripe's own login link; and "held", newest first, of which the desk keeps the
-   first entry it can read, its kind, provider and day. Kept as `buy`: {pays?: {provider, portal?}, held?: {kind, provider, at}}. */
+   first entry it can read, its kind, provider and day. Kept as `buy`: {pays?: {provider, portal?} or {provider, previousOwner, until}, held?: {kind, provider, at}}. */
 const SIGNIN_PAY_PROVIDERS = ["stripe", "paddle"];
 const SIGNIN_HELD_KINDS = ["already-pays", "managed", "review", "pending"];
 const SIGNIN_PORTAL = /^https:\/\/billing\.stripe\.com\/p\/login\/(?:test_)?[A-Za-z0-9]{8,64}$/; /* plant:portal-shape */
 function signinPaysOk(d) {
   if (!d || typeof d !== "object" || Array.isArray(d) || SIGNIN_PAY_PROVIDERS.indexOf(d.provider) < 0) return null;
+  /* An owner who is not the payer is told `previousOwner` and `until` (ms) and has no portal. */
+  if (d.previousOwner === true && Number.isSafeInteger(d.until) && d.until > 0) return { provider: d.provider, previousOwner: true, until: d.until };
   return Object.assign({ provider: d.provider }, typeof d.portal === "string" && SIGNIN_PORTAL.test(d.portal) ? { portal: d.portal } : {});
 }
 function signinHeldOk(e) {
@@ -11043,7 +11045,7 @@ function signinViewOf(kept, o) {
   if (signedIn && held && Array.isArray(held.invited) && held.invited.length) view.invited = signinOfferedView(signinInvitedView(held.invited), held.invited, now); /* plant:view-offered */
   if (signedIn && held && typeof held.joinWait === "string" && held.joinWait) view.joinWait = held.joinWait;
   /* What the person pays and what is held, for the page: the portal as a yes or no, never its address (the shell builds the address, buyAddress). */
-  if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
+  if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: Object.assign({ provider: held.buy.pays.provider, portal: !!held.buy.pays.portal }, held.buy.pays.previousOwner ? { previousOwner: true, until: held.buy.pays.until } : {}) } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
   /* Freed by the person's signing out everywhere, or their removal from the licence, not by a lead: only where it was, as `freed`. */

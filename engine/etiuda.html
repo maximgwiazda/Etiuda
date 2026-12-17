@@ -10187,6 +10187,7 @@ What is typed here stays in this browser.`;
     "Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.": "W tej wersji Etiudy Desk zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj.",
     "This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.": "To konto już płaci za licencję, więc ten przycisk otwiera jej subskrypcję w serwisie {PROVIDER}, gdzie dodaje się miejsca dla członków zespołu.",
     "Add seats…": "Dodaj miejsca…",
+    "The licence is paid until {DATE}, on the previous owner's account.": "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela.",
     "This account already pays for a licence, so a second one cannot be bought.": "To konto już płaci za licencję, więc nie można kupić drugiej.",
     "A second payment from this account, of {DATE}, is held: the licence it already pays for takes more seats at {PROVIDER} instead, and the second payment is refunded.": "Druga płatność z tego konta, z {DATE}, jest wstrzymana: licencja, za którą to konto już płaci, przyjmuje dodatkowe miejsca w serwisie {PROVIDER}, a druga płatność zostanie zwrócona.",
     "A payment from this account, of {DATE}, is held, because this account's organisation holds its Etiuda licence. It is refunded or attached by hand, and this line then goes by itself.": "Płatność z tego konta, z {DATE}, jest wstrzymana, bo licencję Etiudy dla tego konta ma jego organizacja. Zostanie zwrócona albo przypisana ręcznie, a wtedy ten wiersz sam zniknie.",
@@ -31614,7 +31615,7 @@ What is typed here stays in this browser.`;
   function signinPayRead(b) {
     if (!b || typeof b !== "object") return null;
     const prov = (p2) => p2 === "stripe" || p2 === "paddle";
-    const p = b.pays && typeof b.pays === "object" && prov(b.pays.provider) ? { provider: b.pays.provider, portal: b.pays.portal === true } : null;
+    const p = b.pays && typeof b.pays === "object" && prov(b.pays.provider) ? Object.assign({ provider: b.pays.provider, portal: b.pays.portal === true }, b.pays.previousOwner === true && Number.isSafeInteger(b.pays.until) && b.pays.until > 0 ? { previousOwner: true, until: b.pays.until } : {}) : null;
     const h = b.held && typeof b.held === "object" && prov(b.held.provider) && Number.isSafeInteger(b.held.at) && b.held.at > 0 && (b.held.kind === "already-pays" || b.held.kind === "managed" || b.held.kind === "review" || b.held.kind === "pending") ? { kind: b.held.kind, provider: b.held.provider, at: b.held.at } : null;
     return p || h ? Object.assign({}, p ? { pays: p } : {}, h ? { held: h } : {}) : null;
   }
@@ -44468,6 +44469,7 @@ What is typed here stays in this browser.`;
   }
   function buyPaysRow(v) {
     const p = v.buy.pays, who = payName(p.provider);
+    if (p.previousOwner) return row("buy", "forward", t("This account's licence"), t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(payDay(p.until)), "");
     return p.portal ? row(
       "buy",
       "forward",
