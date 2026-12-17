@@ -48,6 +48,9 @@ function idleBlock(minutes) {
 /* A GITHUB-HOSTED RUNNER, the one place pick-desk does not hold the desk-idle wait: both variables, exactly, as GitHub
    sets them on a machine it provides and discards. A self-hosted runner, or a desk with one of them set by hand, keeps the
    wait. */
+/* The --guards suite's checks, declared once: the #counts line and the completeness test both read it. */
+const SUITE_EXPECTED = 17;
+
 function hostedRunner(env) {
   return !!env && env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted";
 }
@@ -848,9 +851,9 @@ async function runSuite() {
   check(!plain && held.every(h => h === false) && both === true && /hostedRunner\(process\.env\)/.test(fs.readFileSync(PICK, "utf8")),
     "17pd the desk-idle wait is skipped only on a GitHub-hosted runner: a plain run, either variable alone, a self-hosted runner and"
     + " a GITHUB_ACTIONS other than \"true\" all keep it (" + held.join(", ") + "), both set skip it (" + both + ")");
-  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=17");
-  if (asserted + skipped !== 16) {
-    console.log("SUITE DID NOT COMPLETE: " + (asserted + skipped) + " of 14 checks ran");
+  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=" + SUITE_EXPECTED);
+  if (asserted + skipped !== SUITE_EXPECTED) {
+    console.log("SUITE DID NOT COMPLETE: " + (asserted + skipped) + " of " + SUITE_EXPECTED + " checks ran");
     return 78;
   }
   return failed > 63 ? 63 : failed;
