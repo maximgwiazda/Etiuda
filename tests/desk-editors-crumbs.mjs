@@ -29,7 +29,7 @@
  *   ec15 the chosen colour is ringed in the accent, as Studio rings it
  *   ec16 one mark: with Automatic chosen it alone is marked in each grid, with the icon tiles' blue fill, and the chip shows
  *        the guess; a picked icon takes the same fill and Automatic goes plain; keyboard focus shows a ring, never the fill
- *   ec17 two category editors and the tick box: ticking one leaves the other's box and both flags alone, Save writes only its
+ *   ec17 two category editors and the tick box: no id stands twice, ticking one leaves the other's box and both flags alone, Save writes only its
  *        own flag, the other keeps its tick while minimised, and brought forward and cancelled it writes nothing
  *   ec18 staged until Save: the flag and the pack are unchanged while a tile, a colour and the tick are chosen; Automatic then
  *        Cancel keeps the pick on reopening; the X and Escape discard as Cancel does, and a press outside the editor, which
@@ -314,6 +314,9 @@ try {
   /* Read by place, never by id: the ids a set-aside editor carries are what a fault would change. */
   const boxes = () => p.evaluate(() => ({ aside: [...document.querySelectorAll('.modal-card.ed-shell .ce-sup input[type="checkbox"]')].map(c => c.checked),
     hand: (document.querySelector('#modalCard .ce-sup input[type="checkbox"]') || {}).checked }));
+  /* Two editors of one kind stand together, so the page must still hold every id once: the one aside carries none. */
+  s17.twice = await p.evaluate(() => { const seen = {}; document.querySelectorAll("#modal [id]").forEach(e => { seen[e.id] = (seen[e.id] || 0) + 1; });
+    return Object.keys(seen).filter(k => seen[k] > 1); });
   s17.mid = { boxes: await boxes(), flags: await flags(A, B) };
   await clickIn("#ceSave"); await sleep(250);
   s17.saved = { boxes: await boxes(), flags: await flags(A, B) };
@@ -325,10 +328,10 @@ try {
   s17.cancelled = await flags(A, B);
   await p.evaluate(() => closeAllDialogs()); await sleep(250);
   const [wA, wB] = s17.was;
-  check(s17.mid.boxes.aside.join() === String(!wA) && s17.mid.boxes.hand === !wB && s17.mid.flags.join() === [wA, wB].join()
+  check(s17.twice.length === 0 && s17.mid.boxes.aside.join() === String(!wA) && s17.mid.boxes.hand === !wB && s17.mid.flags.join() === [wA, wB].join()
     && s17.saved.flags.join() === [wA, !wB].join() && s17.saved.boxes.aside.join() === String(!wA)
     && s17.front.name === nameA && s17.front.boxes.hand === !wA && s17.cancelled.join() === [wA, !wB].join(),
-    "ec17 two category editors: ticking one leaves the other's box and flags alone, Save writes its own flag only, the other keeps its tick minimised and cancelled writes nothing",
+    "ec17 two category editors: no id stands twice, ticking one leaves the other's box and flags alone, Save writes its own flag only, the other keeps its tick minimised and cancelled writes nothing",
     { s17, nameA });
   /* B's flag back as it was. */
   await p.evaluate(k => openCategoryEditor(k, true), B); await sleep(250);
