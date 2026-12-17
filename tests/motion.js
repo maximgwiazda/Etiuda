@@ -17,7 +17,8 @@
  * their start for one read and put back: that read is where the glide begins, which is the
  * place the eye is shown first. Over the frames, an element on screen before and after:
  *   - that ends where it began must not move in any frame by more than 1px (a snap);
- *   - that ends elsewhere must be animated in at least one frame (else it jumped), and its glide
+ *   - that ends elsewhere must be animated in at least one frame, or for a pill painted in steps
+ *     between its two ends (a neighbour's width tween carries it), else it jumped; and its glide
  *     must begin within 1px of where it was painted (else it jumped to the glide's start);
  *   - must be in the page in every frame (else it vanished for a frame);
  *   - that ends elsewhere must be painted, in every frame, near the straight line from where it
@@ -175,9 +176,16 @@ function judge(r, opts) {
         continue;
       }
       moved++;
-      if (!r.frames.some(f => f[k].anim)) { bad.jumped.push(name(k) + " " + Math.round(travel) + "px"); continue; }
+      /* A pill beside one whose width tweens is carried by it: no animation of its own, but painted
+         in steps. A snap has no frame between its two ends. */
+      const carried = (k[0] === "k" || k === "add") && r.frames.some(f => {
+        const from = (A, P) => Math.max(Math.abs(P.x - A.x), Math.abs(P.y - A.y), Math.abs(P.w - A.w));
+        return from(b, f[k]) > 1 && from(e, f[k]) > 1; });
+      if (!carried && !r.frames.some(f => f[k].anim)) { bad.jumped.push(name(k) + " " + Math.round(travel) + "px"); continue; }
       const s = (r.frames.find(f => f[k].start) || {})[k];
-      const off = s && s.start ? Math.max(Math.abs(s.start.x - b.x), Math.abs(s.start.y - b.y), Math.abs(s.start.w - b.w)) : 0;
+      /* A width within 1.5px of where it was is not tweened (the pill bar's floor for fractional scales). */
+      const dw = s && s.start ? Math.abs(s.start.w - b.w) : 0;
+      const off = s && s.start ? Math.max(Math.abs(s.start.x - b.x), Math.abs(s.start.y - b.y), dw < 1.5 ? 0 : dw) : 0;
       if (off > 1) bad.startOff.push(name(k) + " " + Math.round(off) + "px");
       const far = Math.max(...r.frames.map(f => offBy(b, e, f[k])));
       if (far > 12 + 0.03 * travel) bad.offPath.push(name(k) + " " + Math.round(far) + "px");
@@ -330,8 +338,18 @@ leg("m4", "a pill's glide begins where it was painted, on a settle that changes 
   await rest(p);
   await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][3].click());
   await sleep(1500);
+  /* The first scenario from the sixth row on that brings a category the pick has not made green: a
+     catalog whose scenarios share their categories gives a Ctrl pick no pill to move. */
+  const fresh = await p.evaluate(() => {
+    const have = new Set(intentCats().specific);
+    const rows = [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")];
+    const at = rows.findIndex((el, i) => i >= 5 && categoriesForIntent(+el.dataset.si).some(c => !have.has(c)));
+    window.__mtRow = at;
+    return at;
+  });
+  if (fresh < 0) return { ok: false, text: "settle: " + j1.text + " | no scenario adds a category to the pick, so a Ctrl pick moves no pill" };
   const r2 = await track(p, "pills", 900, () => { window.__mtAct = () =>
-    [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][5]
+    [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][window.__mtRow]
       .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
   const j2 = judge(r2, { only: ["startOff"] });
   ok = ok && j2.ok && j2.moved > 0;
