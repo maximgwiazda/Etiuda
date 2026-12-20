@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 348;
+const EXPECTED = 375;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -156,6 +156,7 @@ function worldOf(o) {
     if (u === STAGING + "signout/desk") {
       if (w.serviceDown) throw new TypeError("fetch failed");
       (w.signouts = w.signouts || []).push(body);
+      if (w.onSignout) w.onSignout();
       return json(200, { ok: true });
     }
     if (u === STAGING + "store/grant") {
@@ -282,7 +283,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld"];
+  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -300,7 +301,7 @@ function boot(src, o) {
   };
   const sealed = s => safeStorage.encryptString(s).toString("base64");
   const electron = {
-    app: { getPath: () => UD, setPath: noop, requestSingleInstanceLock: () => true, quit: noop, on: (ev, fn) => { (appOn[ev] = appOn[ev] || []).push(fn); }, getVersion: () => "0.0.0", getLocale: () => "en",
+    app: { getPath: k => (opt.docs && k === "documents" ? opt.docs : UD), setPath: noop, requestSingleInstanceLock: () => true, quit: noop, on: (ev, fn) => { (appOn[ev] = appOn[ev] || []).push(fn); }, getVersion: () => "0.0.0", getLocale: () => "en",
       getPreferredSystemLanguages: () => ["en"], whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop, hasSwitch: () => false },
       getLoginItemSettings: () => ({ openAtLogin: false, args: [], launchItems: [] }), setLoginItemSettings: noop, setAppUserModelId: noop,
       setJumpList: () => ({ result: "ok" }), getJumpListSettings: () => ({ minItems: 0 }) },
@@ -926,16 +927,29 @@ const sameStore = (a, b) => { try { const x = JSON.parse(a), y = JSON.parse(b); 
 /* The keys the relay's store holds enrolled, by the store's own object in memory. */
 const enrolled = (w, rt) => { const st = w.R.stores.get(rt); return st ? st.list("dev:").length : -1; };
 
-/* (d4h) This computer, turned off here, leaves the store's list: the relay withdraws its key by this computer's own signed leave, the
+/* The person's second computer, holding all this one synced, so this one may leave the list. */
+async function heldElsewhere(src, T, w) {
+  const two = boot(src, { world: w, held: true, lab: labOf() }).T;
+  two.branchIdentity(true);
+  await two.signinRenewNow();
+  if (two.get().storeFlight) await two.get().storeFlight;
+  await T.storeTurn(); await roundOf(T);
+  await two.storeTurn(); await roundOf(two); await roundOf(two);
+  await roundOf(T);
+  const s = two.get().storeSyncing; if (s) s.stop();
+  clearTimeout(two.get().storeSyncTimer);
+}
+/* (d4h) This computer, turned off here with another holding what it synced, leaves the store's list: the relay withdraws its key by this computer's own signed leave, the
    folder's file left as it was (before: written without it), no grant asked, and nothing is left owed. */
 async function leaveScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
+  await heldElsewhere(src, T, w);
   const was = w.file, rt = was ? JSON.parse(was).rt : "";
   const before = enrolled(w, rt), asked = w.service.length;
   const off = await T.storeSetNow("here");
   const left = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
   const leaves = w.relayAt.filter(x => /\/leave$/.test(x)).length;
-  const ok = !!rt && before === 1 && off.line === "off" && enrolled(w, rt) === 0 && w.file === was && leaves === 1 && w.service.length === asked && !left.leave && !left.keys;
+  const ok = !!rt && before === 2 && off.line === "off" && enrolled(w, rt) === 1 && w.file === was && leaves === 1 && w.service.length === asked && !left.leave && !left.keys;
   return { ok, detail: brief({ before, after: enrolled(w, rt), line: off.line, folderUntouched: w.file === was, leaves, serviceAsked: w.service.length - asked, leaveKept: !!left.leave }) };
 }
 /* (d4i) The relay not reached at This computer: the keys are kept sealed as owed (no relay team id in the file's text), the folder's file
@@ -943,6 +957,7 @@ async function leaveScene(src) {
    fresh store certificate); then nothing is owed. */
 async function leaveOwedScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
+  await heldElsewhere(src, T, w);
   const rt = w.file ? JSON.parse(w.file).rt : "";
   w.relayDown = true;
   const off = await T.storeSetNow("here");
@@ -954,8 +969,8 @@ async function leaveOwedScene(src) {
   const flight = T.get().storeLeaveFlight;
   if (flight) await flight;
   const left = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
-  const ok = !!rt && off.line === "off" && !!kept.leave && text.indexOf(rt) < 0 && still === 1 && fileDown === w.file && !!fileDown
-    && enrolled(w, rt) === 0 && !left.leave && w.service.filter(b => /"lead"/.test(b)).length === grants && T.storeView().line === "off";
+  const ok = !!rt && off.line === "off" && !!kept.leave && text.indexOf(rt) < 0 && still === 2 && fileDown === w.file && !!fileDown
+    && enrolled(w, rt) === 1 && !left.leave && w.service.filter(b => /"lead"/.test(b)).length === grants && T.storeView().line === "off";
   return { ok, detail: brief({ line: off.line, keptSealed: !!kept.leave && text.indexOf(rt) < 0, whileDown: still, folderUntouched: fileDown === w.file,
     after: enrolled(w, rt), owedAfter: !!left.leave, grantsAsked: w.service.filter(b => /"lead"/.test(b)).length - grants }) };
 }
@@ -1151,7 +1166,8 @@ const hasKeysOf = (text, keys) => !!text && !!keys && (String(text).indexOf(keys
 async function anotherScene(src, door, out) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
   const a = w.file ? JSON.parse(w.file) : null;
-  if (door === "leave") { w.relayDown = true; await T.storeSetNow("here"); w.relayDown = false; }
+  let owed = true;
+  if (door === "leave") { await heldElsewhere(src, T, w); w.relayDown = true; await T.storeSetNow("here"); w.relayDown = false; owed = !!T.storeState().leave; }
   if (door === "owed") { w.endDown = true; await T.storeSetNow("everywhere"); w.endDown = false; }
   const heldA = T.signinState().held;
   if (out) T.signinOutNow();
@@ -1162,7 +1178,7 @@ async function anotherScene(src, door, out) {
   if (door === "look") { await T.storeTurn(); }
   const intoB = hasKeysOf(w.file, a), b = w.file ? JSON.parse(w.file) : null;
   const n = T.get().storeNow;
-  const ok = !!a && !intoB && (door !== "owed" || endsPosted(w) === ends) && (door !== "look" || (!!n && n.state === "on" && !!b && b.rt !== a.rt))
+  const ok = !!a && owed && !intoB && (door !== "owed" || endsPosted(w) === ends) && (door !== "look" || (!!n && n.state === "on" && !!b && b.rt !== a.rt))
     && (!out || (!left.keys && !left.leave));
   return { ok, detail: brief({ door, out: !!out, keptAtOut: !!left.keys || !!left.leave, aKeysInB: intoB, bFile: b ? (b.kind || "?") : null, bStore: !!b && !!a && b.rt !== a.rt, look: n && n.state + "/" + n.why, endsUnderB: endsPosted(w) - ends }) };
 }
@@ -1716,7 +1732,9 @@ async function answerNeighboursScene(src) {
   /* Leave owed by A, then B seated and set aside by itself -> B's folder never gets A's keys. */
   const rLeave = await renewScene(src), Tl = rLeave.shell.T, wl = rLeave.world;
   const aLeave = wl.file ? JSON.parse(wl.file) : null;
+  await heldElsewhere(src, Tl, wl);
   wl.relayDown = true; await Tl.storeSetNow("here"); wl.relayDown = false;
+  const leaveOwed = !!Tl.storeState().leave;
   seatAnother(Tl, wl, Tl.signinState().held);
   await Tl.storeTurn();
   await Tl.storeLeaveNow(null);
@@ -1748,8 +1766,8 @@ async function answerNeighboursScene(src) {
   await To2.storeTurn();
   const orgKept = To2.storeView().why === "consent";
 
-  const ok = !leaveLeaked && !endLeaked && !usedOldTok && orgKept;
-  return { ok, detail: brief({ leaveLeaked, endLeaked, usedOldTok, orgKept }) };
+  const ok = leaveOwed && !leaveLeaked && !endLeaked && !usedOldTok && orgKept;
+  return { ok, detail: brief({ leaveOwed, leaveLeaked, endLeaked, usedOldTok, orgKept }) };
 }
 
 /* (w4) A look of A's still out when B is seated keeps nothing for B: its keys are not sealed here under B's name, and its folder
@@ -3370,6 +3388,385 @@ async function sharedComputerScene(src) {
   return { ok, detail: brief({ forB, forA, calls, folders: asidesOf(UD).length }) };
 }
 
+/* The page's own event, and the folders of one run's data: every file under it with its bytes, for a desk nothing may change. */
+const PAGE_EVENT = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } };
+const bytesUnder = UD => filesUnder(UD).sort().map(f => path.relative(UD, f) + ":" + crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex").slice(0, 12)).join("\n");
+/* The next start over the same data folder, then `x` signed in on it anew, as the service answers a desk with a new key. */
+async function startedFor(src, w, UD, x) {
+  const s = boot(src, { ud: UD, world: w, lab: labOf() }), T = s.T;
+  const fresh = { cards: cardsOf(UD), lists: T.listingRows().filter(r => !r.builtIn).map(r => r.name).join(), who: T.storeState().who || "", marker: fs.existsSync(path.join(UD, "reset-pending.json")) };
+  T.branchIdentity(true);
+  T.signinState().held = Object.assign({}, x.held, { cert: null }); w.file = x.file;
+  await T.signinRenewNow();
+  if (T.get().storeFlight) await T.get().storeFlight;
+  await idleOf(T);
+  return { T, shell: s, fresh };
+}
+/* Reset as its question presses it: what waits is sent, and what still does is taken as read. */
+const pressReset = async sh => sh.ipc.handle["etiuda:desk-reset"](PAGE_EVENT, (await sh.ipc.handle["etiuda:reset-send"](PAGE_EVENT)).waits !== "");
+/* (rs1) A'S WORK SET ASIDE AND B'S RESET, the sign-in gone from the desk while Reset waits on the service and its first pass stopped by a file
+   another program holds: A's folder, one naming nobody, one whose mark does not read and A's kept versions stay; B's own earlier folder and
+   versions go. The desk starts new and shows none of it; A signing in has all of it back, and what A never sent reaches A's other computer. */
+async function resetKeepsScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), root = path.join(UD, "Previous account"), hist = path.join(UD, "catalog-history");
+  fs.mkdirSync(dir, { recursive: true });
+  const put = (d, n, words) => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, n + ".ec"), ecText(n, words)); };
+  put(dir, "alpha", "first");
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const two = boot(src, { world: w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  await T.storeTurn(); await roundOf(T); await roundOf(T2); await roundOf(T2);
+  w.relayDown = true;
+  await tick();
+  const loaded = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "a-loaded", cards: [] });
+  put(dir, "alpha", "A's unsent edit"); put(dir, "unsent", "never sent");
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "a2"), eCatalog: loaded }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null }, whoA = whoOf(A.held.provider, SUB), whoB = whoOf(A.held.provider, "sub-of-another-person");
+  w.relayDown = false;
+  await seatOf(T, w, B, UD);
+  const aSet = asidesOf(UD)[0];
+  put(dir, "bob", "B's"); T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  const set = (name, owner) => { put(path.join(root, name), "kept", name); if (owner !== null) fs.writeFileSync(path.join(root, name, "owner.json"), owner); };
+  set("2020-01-02 10.00", JSON.stringify({ format: 1, kind: "etiuda-set-aside", who: whoB, at: 1577959200000, kept: true, back: true }));
+  set("2020-01-03 10.00", null); set("2020-01-04 10.00", "{not read");
+  for (const who of [whoA, whoB]) { fs.mkdirSync(path.join(hist, who), { recursive: true }); fs.writeFileSync(path.join(hist, who, "index.json"), "{\"versions\":\"" + who.slice(0, 4) + "\"}"); }
+  w.onSignout = () => { T.signinState().held = null; };
+  const ans = await pressReset(r.shell);
+  w.onSignout = null;
+  for (const x of [T]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+  clearTimeout(T.get().storeSyncTimer);
+  /* The first pass, stopped at store.json; B's sign-in is gone by then. */
+  const held = path.join(UD, "store.json"), fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "unlinkSync") return p => { if (path.resolve(String(p)) === held) throw Object.assign(new Error("EPERM"), { code: "EPERM", path: String(p) }); return t.unlinkSync(p); };
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v; } });
+  const stopped = boot(src, { ud: UD, world: w, lab: labOf(), fsWrap });
+  const half = { left: fs.existsSync(held), signin: fs.existsSync(path.join(UD, "signin.json")), marker: fs.existsSync(path.join(UD, "reset-pending.json")), aThere: fs.existsSync(path.join(root, aSet, "unsent.ec")) };
+  const again = stopped.ipc.handle["etiuda:reset-retry"](PAGE_EVENT);
+  const n = await startedFor(src, w, UD, A), N = n.T, nDir = N.storeSyncFolder();
+  const sets = asidesOf(UD), kept = { a: sets.indexOf(aSet) >= 0, b: sets.indexOf("2020-01-02 10.00") >= 0, none: readIf(path.join(root, "2020-01-03 10.00", "kept.ec")) !== null, unread: readIf(path.join(root, "2020-01-04 10.00", "owner.json")) === "{not read",
+    histA: fs.existsSync(path.join(hist, whoA, "index.json")), histB: fs.existsSync(path.join(hist, whoB)) };
+  const found = { alpha: readIf(path.join(nDir, "alpha.ec")) === ecText("alpha", "A's unsent edit"), unsent: readIf(path.join(nDir, "unsent.ec")) === ecText("unsent", "never sent"),
+    lists: N.listingRows().filter(x => !x.builtIn).map(x => x.name).sort().join(), cards: cardsOf(UD), loaded: keysOf(UD).eCatalog === loaded, line: N.storeView().line, desk: N.branchIdentity(false).id !== r.me.id };
+  await T2.storeTurn(); for (let i = 0; i < 3; i++) { await roundOf(N); await roundOf(T2); }
+  const there = { unsent: readIf(path.join(T2.storeSyncFolder(), "unsent.ec")) === ecText("unsent", "never sent"), cards: cardsOf(two.UD), bob: fs.existsSync(path.join(T2.storeSyncFolder(), "bob.ec")) };
+  for (const x of [N, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+  const ok = !!ans && ans.ok === true && half.left && !half.signin && half.marker && half.aThere && !!again && again.ok === true && n.fresh.cards === "" && n.fresh.lists === "" && n.fresh.who === "" && !n.fresh.marker
+    && !kept.a && !kept.b && kept.none && kept.unread && kept.histA && !kept.histB && found.alpha && found.unsent && found.lists === "alpha.ec,unsent.ec" && found.cards === "a1,a2" && found.loaded && found.line === "on" && found.desk
+    && there.unsent && there.cards === "a1,a2" && !there.bob;
+  return { ok, detail: brief({ ans, half, fresh: n.fresh, kept, found, there }) };
+}
+
+/* (rs8) ANOTHER'S WORK STILL IN PLACE, its set-aside failing: B's Reset tries it once more, refuses and stages nothing, A's work as it was;
+   the set-aside working again, the Reset puts it aside first and keeps it. */
+async function resetOthersScene(src) {
+  let fail = false;
+  const fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "renameSync") return (a, b) => { if (fail && /alpha\.ec$/i.test(String(a))) throw new Error("disk full"); return t.renameSync(a, b); };
+    const v = t[k];
+    return typeof v === "function" ? v.bind(t) : v;
+  } });
+  const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), alpha = ecText("alpha", "A's");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  fail = true;
+  await seatOf(T, w, { held: anotherHeld(T.signinState().held), file: null }, UD);
+  const marker = () => fs.existsSync(path.join(UD, "reset-pending.json"));
+  const no = await pressReset(r.shell), same = readIf(path.join(dir, "alpha.ec")) === alpha && cardsOf(UD) === "a1" && !marker() && !!T.signinState().held;
+  fail = false;
+  let went = await pressReset(r.shell);
+  if (went.reason === "unsent") went = await pressReset(r.shell);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  const kept = filesUnder(path.join(UD, "Previous account")).some(f => path.basename(f) === "alpha.ec" && readIf(f) === alpha);
+  return { ok: no.ok === false && no.reason === "others" && same && went.ok === true && marker() && kept, detail: brief({ no, same, went, kept }) };
+}
+
+/* (rs9) B'S RESET UNFINISHED, the desk's own file held by another program, and A signed in since: Try again takes nothing of A's. */
+async function resetRetryScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), desk = path.join(UD, "desk.json"), alpha = ecText("alpha", "A's");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const A = { held: T.signinState().held, file: w.file };
+  await seatOf(T, w, { held: anotherHeld(A.held), file: null }, UD);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  const ans = await pressReset(r.shell), s = T.get().storeSyncing;
+  if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  const fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "unlinkSync") return p => { if (path.resolve(String(p)) === desk) throw Object.assign(new Error("EPERM"), { code: "EPERM", path: String(p) }); return t.unlinkSync(p); };
+    const v = t[k];
+    return typeof v === "function" ? v.bind(t) : v;
+  } });
+  boot(src, { ud: UD, world: w, lab: labOf(), fsWrap });
+  const half = fs.existsSync(desk) && fs.existsSync(path.join(UD, "reset-pending.json"));
+  const n = await startedFor(src, w, UD, A), has = () => cardsOf(UD) + "/" + (readIf(path.join(dir, "alpha.ec")) === alpha), before = has();
+  const again = n.shell.ipc.handle["etiuda:reset-retry"](PAGE_EVENT), y = n.T.get().storeSyncing;
+  if (y) y.stop();
+  clearTimeout(n.T.get().storeSyncTimer);
+  boot(src, { ud: UD, world: w, lab: labOf() });
+  const after = has(), marker = fs.existsSync(path.join(UD, "reset-pending.json"));
+  return { ok: ans.ok === true && half && before === "a1/true" && after === "a1/true" && !marker, detail: brief({ ans: ans.ok, half, before, again: again && again.ok, after, marker }) };
+}
+
+/* (rs2) SIGNED OUT, NOBODY IS RESETTING: the shell refuses, stages nothing and leaves every byte as it was, the sets included. */
+async function resetSignedOutScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  await seatOf(T, w, B, UD);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  await T.signinOutNow();
+  await tick();
+  clearTimeout(T.get().storeSyncTimer);
+  const was = bytesUnder(UD), ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT), now = bytesUnder(UD);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  const ok = !!ans && ans.ok === false && ans.reason === "signed-out" && was === now && cardsOf(UD) === "b1" && asidesOf(UD).length === 1;
+  return { ok, detail: brief({ ans, same: was === now, cards: cardsOf(UD), sets: asidesOf(UD).length }) };
+}
+
+/* (rs3) A DEFAULT FOLDER HOLDING ANOTHER ACCOUNT'S CATALOGS, which the desk has not yet turned from, is not B's to empty: B's Reset leaves it. */
+async function resetApartScene(src) {
+  const docs = fs.mkdtempSync(path.join(WORK, "docs-")), r = await renewScene(src, { boot: { docs } }), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+  const A = { held: T.signinState().held, file: w.file };
+  await seatOf(T, w, { held: anotherHeld(A.held), file: null }, UD);
+  const run = async apart => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+    T.storeState().apart = apart ? path.resolve(dir) : "";
+    return pressReset(r.shell);
+  };
+  const ans = await run(true);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  boot(src, { ud: UD, docs, world: w, lab: labOf() });
+  const out = { done: !fs.existsSync(path.join(UD, "reset-pending.json")) && !fs.existsSync(path.join(UD, "signin.json")), alpha: readIf(path.join(dir, "alpha.ec")) === ecText("alpha", "A's") };
+  /* THE CONTROL, the folder this account's own: the same Reset empties it. */
+  T.signinState().held = anotherHeld(A.held);
+  await run(false);
+  boot(src, { ud: UD, docs, world: w, lab: labOf() });
+  const control = !fs.existsSync(path.join(dir, "alpha.ec"));
+  return { ok: !!ans && ans.ok === true && out.done && out.alpha && control, detail: brief({ ans, out, control }) };
+}
+
+/* (rs5) THE SYNCED COPY OUTLASTS THE RESET: on the person's only computer, and where another has not yet taken the last of it, the computer
+   stays on the relay's list, so the person signing in on the new desk has it all back and the other computer takes what it lacked; where the
+   other holds everything, the computer leaves the list as it goes. */
+async function resetCopyScene(src) {
+  const run = async how => {
+    const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+    fs.mkdirSync(dir, { recursive: true });
+    let two = null;
+    const other = async () => { await two.storeTurn(); await roundOf(two); await roundOf(two); };
+    if (how !== "alone") {
+      two = boot(src, { world: w, held: true, lab: labOf() }).T;
+      two.branchIdentity(true);
+      await two.signinRenewNow();
+      if (two.get().storeFlight) await two.get().storeFlight;
+      await T.storeTurn();
+    }
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "synced"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T);
+    if (how === "held") { await other(); await roundOf(T); }
+    const A = { held: T.signinState().held, file: w.file }, from = w.relayAt.length;
+    const ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT, true);
+    const left = w.relayAt.slice(from).filter(x => /\/leave$/.test(x)).length;
+    for (const s of [T.get().storeSyncing]) if (s) s.stop();
+    clearTimeout(T.get().storeSyncTimer);
+    const n = await startedFor(src, w, UD, A);
+    for (let i = 0; i < 3; i++) { await roundOf(n.T); if (two) await other(); }
+    const out = { went: !!ans && ans.ok === true, fresh: n.fresh.cards === "" && n.fresh.lists === "", left, cards: cardsOf(UD), alpha: readIf(path.join(n.T.storeSyncFolder(), "alpha.ec")) === ecText("alpha", "synced"),
+      other: !two || readIf(path.join(two.storeSyncFolder(), "alpha.ec")) === ecText("alpha", "synced"), line: n.T.storeView().line };
+    for (const x of [n.T, two]) { const s = x && x.get().storeSyncing; if (s) s.stop(); }
+    out.ok = out.went && out.fresh && out.cards === "a1" && out.alpha && out.other && out.line === "on" && left === (how === "held" ? 1 : 0);
+    return out;
+  };
+  const out = { alone: await run("alone"), late: await run("late"), held: await run("held") };
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+
+/* (rs6) SYNC OFF ON THE ONLY COMPUTER keeps its place on the relay's list: on again here it is the same one place, and a new computer, or this
+   one after a Reset, finds the work. Where another computer holds everything, this one leaves the list as it turns off. */
+async function offCopyScene(src) {
+  const run = async how => {
+    const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), rt = JSON.parse(w.file).rt, all = [T];
+    const look = async X => { await X.signinRenewNow(); if (X.get().storeFlight) await X.get().storeFlight; for (let i = 0; i < 3; i++) await roundOf(X); };
+    const another = () => { const n = boot(src, { world: w, held: true, lab: labOf() }).T; n.branchIdentity(true); all.push(n); return n; };
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "synced"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    let two = null;
+    if (how === "held") { two = another(); await look(two); await T.storeTurn(); }
+    await roundOf(T);
+    if (how === "held") { await two.storeTurn(); await roundOf(two); await roundOf(two); await roundOf(T); }
+    const A = { held: T.signinState().held }, listed = enrolled(w, rt), off = await T.storeSetNow("here"), kept = enrolled(w, rt);
+    const out = { off: off.line, owed: !!T.storeState().leave, listed, kept };
+    let at = null;
+    if (how === "again") {
+      T.patchDesk(JSON.stringify({ ePack: packText("a1", "later") }));
+      await T.storeSetNow("on");
+      if (T.get().storeFlight) await T.get().storeFlight;
+      await roundOf(T); await roundOf(T);
+      out.again = T.storeView().line + " " + enrolled(w, rt);
+    }
+    if (how === "reset") {
+      out.went = (await pressReset(r.shell)).ok === true;
+      A.file = w.file;
+      const n = await startedFor(src, w, UD, A);
+      all.push(n.T); at = n.T;
+      for (let i = 0; i < 3; i++) await roundOf(at);
+      out.fresh = n.fresh.cards === "";
+    } else if (how !== "held") { at = another(); await look(at); }
+    if (at) { out.cards = JSON.stringify(at.storeSyncLocal()); out.alpha = readIf(path.join(at.storeSyncFolder(), "alpha.ec")) === ecText("alpha", "synced"); }
+    for (const x of all) { const s = x.get().storeSyncing; if (s) s.stop(); clearTimeout(x.get().storeSyncTimer); }
+    const cards = out.cards || "";
+    out.cards = ["a1", "later"].filter(c => cards.indexOf(c) >= 0).join();
+    out.ok = out.off === "off" && !out.owed && kept === (how === "held" ? 1 : listed) && listed === (how === "held" ? 2 : 1)
+      && (!at || (out.alpha && out.cards === (how === "again" ? "a1,later" : "a1"))) && (how !== "again" || out.again === "on 1") && (how !== "reset" || (out.went && out.fresh));
+    return out;
+  };
+  const out = {};
+  for (const how of ["new", "again", "reset", "held"]) out[how] = await run(how);
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+/* (rs7) A PLACE THAT CANNOT BE READ IS NOT TAKEN AS HELD ELSEWHERE: another computer holding everything, this one's own place missing, or its
+   sync state lost with it, keeps it on the list; so does a catalog the other names without holding its bytes. */
+async function offUnreadScene(src) {
+  const run = async how => {
+    const r = await renewScene(src), T = r.shell.T, w = r.world, rt = JSON.parse(w.file).rt, two = boot(src, { world: w, held: true, lab: labOf() }).T;
+    two.branchIdentity(true);
+    await two.signinRenewNow();
+    if (two.get().storeFlight) await two.get().storeFlight;
+    await T.storeTurn();
+    fs.mkdirSync(T.storeSyncFolder(), { recursive: true });
+    fs.writeFileSync(path.join(T.storeSyncFolder(), "alpha.ec"), ecText("alpha", "synced"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T); await two.storeTurn(); await roundOf(two); await roundOf(two); await roundOf(T);
+    const own = path.join(r.shell.UD, "store", "mirror", rt, "desks", T.branchIdentity(false).id, "sync.json"), was = fs.existsSync(own);
+    if (how === "missing" || how === "state") fs.unlinkSync(own);
+    if (how === "named") fs.rmSync(path.join(path.dirname(path.dirname(own)), two.branchIdentity(false).id, "c"), { recursive: true });
+    if (how === "state") T.get().storeSyncing.state().rt = "";
+    await T.storeSetNow("here");
+    const kept = enrolled(w, rt);
+    for (const x of [T, two]) { const s = x.get().storeSyncing; if (s) s.stop(); clearTimeout(x.get().storeSyncTimer); }
+    return { was, kept, ok: was && kept === (how === "whole" ? 1 : 2) };
+  };
+  const out = { whole: await run("whole"), named: await run("named"), missing: await run("missing"), state: await run("state") };
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+
+/* (rs4) WHAT HAS NOT REACHED THE SYNCED COPY: the relay reached, the first Confirm sends it and the Reset goes on, the edit on the other computer;
+   unreached, or refusing it, it is "some"; a folder that does not answer, or a team's mirror in place of the person's catalogs, "unknown". In each
+   the shell removes nothing until the person has read it, and then goes on though it finds the other. Sync off, nothing is sent or held. */
+async function resetUnsentScene(src) {
+  const at = "function relayWorks() {\n", led = src.split(at).length === 2 ? src.replace(at, at + "  if (__test.relay) return __test.relay;\n") : null;
+  if (!led) return { ok: false, detail: "relayWorks is not in shell/main.js once" };
+  const marker = UD => fs.existsSync(path.join(UD, "reset-pending.json")), took = [];
+  const desk = async o => {
+    const r = await renewScene(led, o), T = r.shell.T, dir = T.storeSyncFolder(), ask = (ch, ...a) => r.shell.ipc.handle[ch](PAGE_EVENT, ...a);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "first"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T);
+    return { T, w: r.world, UD: r.shell.UD, dir, send: async () => { const t0 = Date.now(), a = await ask("etiuda:reset-send"); took.push(Date.now() - t0); return a.waits; }, reset: read => ask("etiuda:desk-reset", read) };
+  };
+  const stop = x => { const s = x.T.get().storeSyncing; if (s) s.stop(); clearTimeout(x.T.get().storeSyncTimer); };
+  const out = {};
+  /* Nothing waits: nothing is asked of the person. */
+  let x = await desk();
+  out.none = { waits: await x.send(), went: (await x.reset()).ok === true && marker(x.UD) };
+  stop(x);
+  /* An edit waits and the relay is there. */
+  x = await desk();
+  const two = boot(led, { world: x.w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  x.T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  fs.writeFileSync(path.join(x.dir, "late.ec"), ecText("late", "just now"));
+  const before = await x.reset();
+  out.sent = { first: before.ok === false && before.reason === "unsent" && !marker(x.UD), waits: await x.send(), went: (await x.reset()).ok === true };
+  stop(x);
+  await T2.storeTurn(); for (let i = 0; i < 3; i++) await roundOf(T2);
+  out.sent.there = cardsOf(two.UD) === "a1,late" && readIf(path.join(T2.storeSyncFolder(), "late.ec")) === ecText("late", "just now");
+  stop({ T: T2 });
+  /* Each case that holds: one Confirm removes nothing, read or not said alike; after the shell has said it, the next goes on. */
+  const holds = async (name, want, o, change, then) => {
+    const y = await desk(o);
+    await change(y);
+    const was = bytesUnder(y.UD + path.sep + "Etiuda"), unsaid = await y.reset(true), waits = await y.send(), first = await y.reset(), same = !marker(y.UD) && bytesUnder(y.UD + path.sep + "Etiuda") === was;
+    if (then) await then(y);
+    const again = then ? await y.send() : waits, second = await y.reset(true);
+    out[name] = { waits, held: unsaid.reason === "unsent" && first.ok === false && first.waits === want && same, again, went: second.ok === true && marker(y.UD) };
+    out[name].ok = waits === want && out[name].held && out[name].went;
+    y.T.setRelay(null); y.T.setDown("");
+    stop(y);
+  };
+  const edit = y => y.T.patchDesk(JSON.stringify({ ePack: packText("a1", "a2") }));
+  await holds("offline", "some", null, async y => { y.w.relayDown = true; edit(y); }, async y => y.T.setDown(y.dir));
+  await holds("removal", "some", null, async y => { y.w.relayDown = true; fs.unlinkSync(path.join(y.dir, "alpha.ec")); });
+  await holds("refused", "some", { limits: { teamMax: 64 * 1024 } }, async y => y.T.patchDesk(JSON.stringify({ eAgent: "a".repeat(160 * 1024) })));
+  await holds("unread", "some", null, async y => fs.writeFileSync(path.join(y.dir, "half.ec"), "{\"kind\":"));
+  await holds("shut", "unknown", null, async y => y.T.setDown(y.dir), async y => { y.T.setDown(""); y.w.relayDown = true; edit(y); });
+  await holds("team", "unknown", null, async y => y.T.setRelay({ team: "t".repeat(32), rt: "r".repeat(32), url: "", joining: false }));
+  /* Off: what the question says stands from the start, and nothing is sent or held. */
+  x = await desk();
+  const kind = () => { const v = x.T.storeView(); return v.ledgered !== true ? "" : v.on === true ? "on" : "off"; }, kinds = [kind()];
+  await x.T.storeSetNow("here"); kinds.push(kind());
+  edit(x);
+  out.off = { waits: await x.send(), went: (await x.reset()).ok === true };
+  stop(x);
+  /* The copy deleted, here or from another computer once this one looks, or sync never on: no copy is promised. */
+  x = await desk(); await x.T.storeSetNow("everywhere"); kinds.push(kind()); stop(x);
+  x = await desk(); x.w.file = JSON.stringify(Object.assign(JSON.parse(x.w.file), {})); await x.T.storeSetNow("here"); await x.T.storeSetNow("on"); if (x.T.get().storeFlight) await x.T.get().storeFlight; kinds.push(kind()); stop(x);
+  const never = boot(led, { world: worldOf(), held: true, store: { off: true }, lab: labOf() });
+  never.T.branchIdentity(true); await never.T.signinRenewNow(); x = { T: never.T }; kinds.push(kind());
+  out.kinds = kinds.join();
+  const ok = out.none.waits === "" && out.none.went && out.sent.first && out.sent.waits === "" && out.sent.went && out.sent.there && ["offline", "removal", "refused", "unread", "shut", "team"].every(k => out[k].ok)
+    && out.off.waits === "" && out.off.went && out.kinds === "on,off,,on," && took.every(t => t < 7000);
+  return { ok, detail: brief(Object.assign(out, { slowest: Math.max(...took) })) };
+}
+
+/* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
+   to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
+async function ownFolderScene(src) {
+  const ud = fs.mkdtempSync(path.join(WORK, "ud-")), own = path.join(ud, "catalogs"), chosen = path.join(ud, "chosen"), key = "eCatalogFolder";
+  for (const d of [own, chosen]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { [key]: own } }));
+  const r = await renewScene(src, { boot: { ud } }), T = r.shell.T, w = r.world, ecs = d => { try { return fs.readdirSync(d).filter(n => /\.ec$/.test(n)).sort().join(); } catch { return "none"; } };
+  fs.writeFileSync(path.join(own, "one.ec"), ecText("one", "A's"));
+  T.deskSetOwn(key, chosen);
+  await T.storeSetNow("here");
+  fs.writeFileSync(path.join(chosen, "two.ec"), ecText("two", "A's"));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  await seatOf(T, w, B, ud);
+  T.deskSetOwn(key, own);
+  const forB = { own: ecs(own), lists: T.listingRows().filter(x => !x.builtIn).map(x => x.name).join() };
+  fs.writeFileSync(path.join(own, "bob.ec"), ecText("bob", "B's"));
+  B.file = w.file;
+  await seatOf(T, w, A, ud);
+  const forA = { own: ecs(own), chosen: ecs(chosen), reads: path.relative(ud, T.catalogFolder()), one: readIf(path.join(own, "one.ec")) === ecText("one", "A's") };
+  await seatOf(T, w, B, ud);
+  const bAgain = { own: ecs(own), chosen: ecs(chosen), sets: asidesOf(ud).length };
+  const ans = await pressReset(r.shell);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  const n = await startedFor(src, w, ud, A), after = { own: ecs(own), theirs: ecs(chosen), reads: path.relative(ud, n.T.catalogFolder()), off: n.T.storeState().off === true, line: n.T.storeView().line, fresh: n.fresh.lists, sets: asidesOf(ud).length };
+  const s2 = n.T.get().storeSyncing; if (s2) s2.stop();
+  const ok = forB.own === "" && forB.lists === "" && forA.own === "one.ec" && forA.chosen === "two.ec" && forA.reads === "chosen" && forA.one && bAgain.own === "bob.ec" && bAgain.sets === 1
+    && !!ans && ans.ok === true && after.own === "one.ec" && after.theirs === "two.ec" && after.reads === "chosen" && after.off && after.line === "off" && after.fresh === "" && after.sets === 0;
+  return { ok, detail: brief({ forB, forA, bAgain, ans, after }) };
+}
+
 /* (mk) A MANAGED COMPUTER NOBODY SHARES keeps its account through a lapse, a licence ended and a service not reached: another account is
    refused, its work untouched. Once the service has ended the account's sign-in, freed, without a role or removed, another account
    signs in, also after the first has signed in again to no seat; the first one's work goes aside and comes back with it. */
@@ -3872,7 +4269,7 @@ async function signoutToldScene(src) {
 /* (z10) OFF WHILE THE FIRST LOOK IS OUT ACTS ON WHAT THAT LOOK FOUND: a computer holding no store keys at its start starts a look; the
    person turns sync off before it answers. Everywhere ends the store that look read (store/end posted, the ended mark in the folder); This computer, its
    enrolment at the relay landing after the switch moved (before: its enrolment written to the folder), takes this computer off the relay's
-   list once that enrolment lands. The look itself keeps nothing (s5). */
+   list once that enrolment lands, another computer holding all it synced. The look itself keeps nothing (s5). */
 async function offFirstLookScene(src) {
   const hold = w => { let open = null; w.grantGate = new Promise(a => { open = a; }); const at = new Promise(a => { w.onGrant = a; }); return { at, open: () => open() }; };
   const settleOff = async T => { const a = T.get().storeOffAfter; if (a) await a; };
@@ -3889,6 +4286,7 @@ async function offFirstLookScene(src) {
   try { const j = JSON.parse(w.file); mark = !!j && j.format === 1 && typeof j.rt === "string" && !Array.isArray(j.devices); } catch { mark = false; }
   const everywhere = { ended: endsPosted(w) > ends0, mark, keys: !!T.storeState().keys, line: T.storeView().line };
   const r2 = await renewScene(src), T2 = r2.shell.T, w2 = r2.world, me = r2.me;
+  await heldElsewhere(src, T2, w2);
   T2.storeState().keys = "";
   const rt2 = JSON.parse(w2.file).rt, rows2 = w2.R.stores.get(rt2);
   rows2.del("dev:" + me.id);
@@ -4216,6 +4614,16 @@ const LEGS = [
   ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
   ["ct4", tabsLeftScene, "a sign-in that ends seals the open conversations at once: a close loses none, the same person has the page's own, another's set-aside takes the one copy and its count, the close question leaves them out, and the 30th day takes them from the page"],
   ["fl1", flagsAsideScene, "A's flags to the lead and their answers are off the desk once B is seated, and back when A is"],
+  ["sa13", ownFolderScene, "catalogs an account left in the desk's own folder before it chose another go aside with it, show to nobody else and come back there, another's Reset in between included"],
+  ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
+  ["rs2", resetSignedOutScene, "signed out the shell refuses a Reset: nothing is staged and nothing changes"],
+  ["rs8", resetOthersScene, "another account's work still in place, its set-aside failing, is no Reset's to take: refused with a reason of its own, everything as it was; once it can be put aside the Reset does so and goes on"],
+  ["rs9", resetRetryScene, "a Reset left unfinished and tried again once another account's work is on the desk takes nothing of it"],
+  ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
+  ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
+  ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
+  ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
+  ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
   ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
@@ -4407,6 +4815,23 @@ const PLANTS = [
   ["sa6", swap("  if (!(auto && auto.name === name) && (name ||", "  if ((name ||"), "a name filled from the other account's sign-in brought back as this one's"],
   ["sa6", swap("    if (auto && auto.name === deskKeys.eAgent && hasKey(\"eAccountName\")) delete clear.eAgent; /* plant:aside-name-now */\n    else if", "    if"), "the name this account's sign-in just filled set aside with the earlier account's"],
   ["sa7", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "nothing set aside ever brought back"],
+  ["sa13", swap("    if (path.resolve(catDir) !== path.resolve(ownDir) && fs.existsSync(ownDir)) filesAside(ownDir, path.join(aside, STORE_OWN_DIR)); /* plant:aside-own-folder */\n", ""), "what an account left in the desk's own folder shown to the next one"],
+  ["sa13", swap("  filesBack(ownSet, storeAsideFiles(ownSet), path.resolve(ownDir)); /* plant:back-own-folder */\n", ""), "those catalogs not brought back"],
+  ["sa13", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "an account's own switch and folder not taken up on the desk a Reset left new"],
+  ["rs1", swap("    if (!who || !isDir(at) || owner(at) !== who) {", "    if (!isDir(at)) {"), "another's set-aside work removed by the Reset"],
+  ["rs1", swap("who: who, apart: storeApart()", "who: storeSeatedWho(), apart: storeApart()"), "whose Reset it is read after the sign-out it sends"],
+  ["rs1", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "A's sync taken up without its ledger, so its own unsent edit reads as a conflict"],
+  ["rs2", swap("  if (!signinState().held) return { ok: false, reason: \"signed-out\" }; /* plant:reset-signed-out */\n", ""), "a Reset taken with nobody signed in"],
+  ["rs8", swap("  if (resetOthersHere()) return { ok: false, reason: \"others\" }; /* plant:reset-others-here */\n", ""), "a Reset taking another account's work still in place"],
+  ["rs5", swap("  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */", "  if (keys) { /* plant:reset-copy-kept */"), "the computer leaving the list with the only copy"],
+  ["rs5", swap("  return !!sync && sync.carried(rt);", "  return false;"), "a computer whose place another holds left on the list"],
+  ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
+  ["rs4", swap("  if (left === null || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
+  ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
+  ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
+  ["rs6", swap("  const leaving = mine && storeCarried(mine.rt) ? mine : null; /* plant:off-copy-kept */", "  const leaving = mine; /* plant:off-copy-kept */"), "sync turned off taking the only copy off the list"],
+  ["rs7", swap("  return !!sync && sync.carried(rt);", "  return !!sync && (!fs.existsSync(storeSyncDir('mirror', rt, 'desks', branchIdentity(false).id, STORE_SYNC_FILE)) || sync.carried(rt));"), "a place that is not there taken as one held elsewhere"],
+  ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
   ["ow1", swap("if (L.follows(\"k:\" + k)) clear[k] = null;", "clear[k] = null;"), "every key of the desk cleared, whose it is with them"],
   ["ow1", swap("big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\"])", "big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"])"), "an earlier answer to whose desk it is brought back with the folder"],
   ["ow2", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "the first account's work left in its folder on its return"],

@@ -686,6 +686,37 @@ function createStoreSync(o) {
     const mine = "desks/" + o.me.id + "/c/";
     for (const rel of io.list()) if (rel.startsWith(mine) && !has(own, rel)) io.remove(rel);
   }
+  /* The files of this computer's place whose bytes the relay has not taken, by the channel's own record of what it took, a removal it has
+     not heard among them; null where that cannot be told: no store yet, the desk's items unread, or the place unread. Asks nobody. */
+  function unsent() {
+    if (!state.rt || !merge()) return null;
+    const rt = state.rt, io = o.io(mirrorOf(rt)), mine = "desks/" + o.me.id + "/", names = io.list();
+    if (Array.isArray(names.unread) && names.unread.length) return null;
+    let took = null;
+    if (ch && at === rt) took = ch.program.state().sent;
+    else try { took = JSON.parse(fs.readFileSync(mirrorOf(rt) + ".json", "utf8")).sent; } catch (e) { if (e.code !== "ENOENT") return null; }
+    if (!plain(took)) took = {};
+    const here = names.filter(rel => rel.startsWith(mine)), out = here.filter(rel => {
+      const was = has(took, rel) ? took[rel] : null, b = io.read(rel);
+      return !was || was.del || was.owe === true || !b || was.sha !== crypto.createHash("sha256").update(b).digest("hex");
+    });
+    for (const rel of Object.keys(took)) if (rel.startsWith(mine) && !took[rel].del && here.indexOf(rel) < 0) out.push(rel);
+    return out;
+  }
+  /* What waits here, sent now for `ms` at most: cycles of the channel until nothing waits or one of them takes nothing more. */
+  async function send(ms) {
+    const end = Date.now() + ms;
+    let was = "";
+    while (ch && Date.now() < end) {
+      const left = unsent(), now = left ? left.join() : "unknown";
+      if (now === "" || now === was) return;
+      was = now;
+      let timer = null;
+      ch.kick();
+      await Promise.race([ch.idle(), new Promise(r => { timer = setTimeout(r, end - Date.now()); })]);
+      clearTimeout(timer);
+    }
+  }
   function stop() {
     const old = ch;
     ch = null; at = "";
@@ -756,6 +787,17 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
+  /* Whether another computer on the list holds all this one's place does, each item as it stands there or later. A computer that leaves the
+     list is read by none after, so until then what it synced last is in no one else's reach. A place that does not read cannot be told, so it
+     is not carried; only a store this computer never synced to holds nothing of it. */
+  function carried(rt) {
+    const io = o.io(mirrorOf(rt)), b = io.read(syncRel(o.me.id));
+    if (!b) return state.rt !== rt && !fs.existsSync(mirrorOf(rt));
+    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(io, rt).list;
+    /* Its content there to be read: a setting's value, a catalog's bytes in some listed computer's place; a removal has none. */
+    const whole = (i, e) => e.h === null || (i.startsWith("f:") ? list.some(q => { const f = io.read(fileRel(q.by, i)); return !!f && sha(f.toString("utf8")) === e.h; }) : typeof e.v === "string");
+    return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i])) && whole(i, t.items[i])));
+  }
   /* The person has opened the notice of the versions kept: each kept now is marked so, and only the desk counts it; the copies stay. */
   function opened() {
     if (!state.kept.some(k => !k.opened)) return false;
@@ -763,7 +805,7 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
-  return { turn, merge, stop, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated };
+  return { turn, merge, stop, unsent, send, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,

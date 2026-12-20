@@ -350,8 +350,11 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
     try { fn(ask); } catch { /* the page has gone */ }
   }),
   proxyAnswer: (id, username, password) => ipcRenderer.invoke("etiuda:proxy-answer", Number(id) || 0, String(username == null ? "" : username), String(password == null ? "" : password)), /* plant:proxy-answer-strings */
-  /* Returns this desk to a fresh install. The shell does the work on the next start. */
-  resetDesk: () => ipcRenderer.invoke("etiuda:desk-reset"),
+  /* Returns this desk to a fresh install. The shell does the work on the next start. `read`: the person has read that what is not synced
+     will be lost. Before it, resetSend sends what waits and answers {waits}: "" nothing, "some", or "unknown" where the desk cannot tell. */
+  resetDesk: (read) => ipcRenderer.invoke("etiuda:desk-reset", read === true),
+  resetSend: () => ipcRenderer.invoke("etiuda:reset-send"),
+  resetKeeps: () => ipcRenderer.sendSync("etiuda:reset-keeps") === true,
   /* A reset that could not finish. The page asks to try again, or to stop and keep the desk. */
   onResetUnfinished: (fn) => ipcRenderer.on("etiuda:reset-unfinished", (_e, v) => {
     try { fn(v && typeof v === "object" ? v : {}); } catch { /* the page has gone */ }

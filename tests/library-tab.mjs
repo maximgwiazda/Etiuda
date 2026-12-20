@@ -1070,10 +1070,10 @@ await checkAsync("L34 with the switch off and the ledger kept, the clear's row, 
 const RESET_WARN = {
   en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
     off: "This cannot be undone. Joining the team again needs a new invitation from its team leader.",
-    ledger: "This cannot be undone on this computer, but the synced copy is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." },
+    ledger: "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader." },
   pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami zostają zachowane i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-    ledger: "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
+    ledger: "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Wszystko, czego w niej nie ma, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
 };
 await checkAsync("L32 the Reset question's warning line uses the sync words with sync carrying the changes, signed in or out, EN and PL, and the old line otherwise", async () => {
   if (wired) return wired;

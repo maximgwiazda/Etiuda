@@ -45,6 +45,13 @@ const GOES = "Reset removes every catalog file in Etiuda Desk's own folder, the 
 const GOES_SIGNED = "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.";
 const WARN = "This cannot be undone. Joining the team again needs a new invitation from its team leader.";
 const ASK = "Type RESET to confirm.";
+/* The question with sync: the sentence on other accounts' work, what a Confirm that found something not synced says, and the line with sync off. */
+const OTHERS = "Work kept on this computer for other accounts stays.", SENDING = "Sending the latest changes\u2026";
+const SOME = "Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const UNKNOWN = "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const STAYS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
+const OFF = "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.";
+const GOES_OTHERS = () => GOES_SIGNED.replace(" This computer is", " " + OTHERS + " This computer is");
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
 const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
 const AGAIN = "Etiuda Desk is starting again as freshly installed.";
@@ -65,6 +72,12 @@ const UNFINISHED_PL = {
 const PL = {
   [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
+  [STAYS]: "Niczego nie zresetowano: na tym komputerze nadal jest praca innego konta, a reset by ją teraz usunął. Etiuda Desk próbuje ją odłożyć przy każdym uruchomieniu, więc może pomóc ponowne uruchomienie programu i ponowny reset.",
+  [SENDING]: "Wysyłanie najnowszych zmian…",
+  [SOME]: "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [UNKNOWN]: "Etiuda Desk nie może sprawdzić, czy wszystkie zmiany są zsynchronizowane. Niezsynchronizowane zostaną utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [OFF]: "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Wszystko, czego w niej nie ma, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [GOES_OTHERS()]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Praca przechowywana na tym komputerze dla innych kont zostaje. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
   [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
   [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
   [WARN]: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
@@ -245,6 +258,74 @@ function typeInto(el, text) {
   el.dispatchEvent({ type: "input", target: el });
 }
 
+/* THE QUESTION WITH SYNC: the first Confirm asks the shell to send what waits and removes nothing while something does; the line says which of
+   the two it is, and the next Confirm goes on, whatever it finds then. */
+async function syncedLeg(doc, row) {
+  const H = globalThis.E_HOST, settle = () => new Promise(r => setTimeout(r, 0)), got = [];
+  const view = o => Object.assign({ shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "", aside: "", at: 0, ledgered: true }, o);
+  const was = { resetDesk: H.resetDesk }, ask = { at: null };
+  H.signinState = () => ({ offered: ["microsoft"], signedIn: "microsoft", code: "ABCDEFGHJKMNPQRS", seat: "held" });
+  H.resetDesk = read => { got.push(read); return Promise.resolve({ ok: true }); };
+  H.resetSend = () => new Promise((a, b) => { ask.at = { answer: w => a({ waits: w }), fail: () => b(new Error("gone")) }; });
+  const open = (v, others) => {
+    const c = doc.getElementById("mtResetCancel"); if (c) c.click();
+    for (let el; (el = doc.getElementById("eResetAsk"));) el.remove();
+    H.storeState = () => v; H.resetKeeps = () => others === true; got.length = 0; ask.at = null;
+    row.click();
+    const at = id => doc.getElementById(id);
+    typeInto(at("mtResetWord"), "reset");
+    return { el: at("eResetAsk"), go: at("mtResetGo"), cancel: at("mtResetCancel"), warn: at("mtResetWarn"), sends: at("mtResetSends") };
+  };
+  const press = (q, detail) => { if (!q.go.disabled) q.go.onclick({ type: "click", target: q.go, detail: detail || 1 }); };
+  const up = q => !!q.el && q.el.isConnected !== false && q.el.parentNode !== null;
+  try {
+    let q = open(view({}), true);
+    const lines = { others: q.el.textContent.indexOf(GOES_OTHERS()) >= 0, on: /synced across computers are kept/.test(q.warn.textContent) };
+    q = open(view({}), false);
+    lines.none = q.el.textContent.indexOf(OTHERS) < 0;
+    press(q); await settle();
+    const sending = q.sends.textContent === SENDING && q.go.disabled === true && q.go.textContent === "Confirm" && got.length === 0;
+    ask.at.answer(""); await settle(); await settle();
+    const arrived = sending && got.join() === "false";
+    check(lines.others && lines.on && lines.none && arrived, "4s1 the sentence on other accounts' work stands only where some lies here; while what waits is sent the press is off and says so beside it, and once all has"
+      + " arrived the Reset goes on: " + JSON.stringify({ lines, sending, got }));
+    const waits = {};
+    for (const [first, then, want] of [["some", "unknown", SOME], ["unknown", "some", UNKNOWN], ["fail", "", UNKNOWN]]) {
+      q = open(view({}), false);
+      press(q); await settle();
+      if (first === "fail") ask.at.fail(); else ask.at.answer(first);
+      await settle(); await settle();
+      const held = up(q) && got.length === 0 && q.warn.textContent === want && q.sends.textContent === "" && q.go.disabled === false;
+      press(q, 2); await settle();
+      const double = got.length === 0 && q.sends.textContent === "";
+      press(q); await settle(); ask.at.answer(then); await settle(); await settle();
+      waits[first] = { held, double, on: got.join() === "true" };
+    }
+    check(Object.values(waits).every(x => x.held && x.on), "4s2 with something not synced the first Confirm removes nothing and the line in place of today's says whether it is known to wait or cannot be told, an answer"
+      + " that fails among the latter; the second goes on, whatever it finds: " + JSON.stringify(waits));
+    q = open(view({}), false);
+    press(q); await settle(); q.cancel.click(); ask.at.answer(""); await settle(); await settle();
+    check(got.length === 0 && Object.values(waits).every(x => x.double), "4s3 cancelled while it sends, nothing is removed; the second click of a double one does not answer the line the first brought up");
+    const offs = {};
+    for (const [name, v, want] of [["here", view({ line: "off", on: false }), OFF], ["deleted", view({ line: "off", on: false, ledgered: false }), WARN], ["never", view({ line: "off", on: false, ledgered: false }), WARN]]) {
+      q = open(v, false);
+      const said = q.warn.textContent === want;
+      press(q); await settle();
+      offs[name] = said && ask.at === null && got.join() === "false";
+    }
+    check(Object.values(offs).every(Boolean), "4s4 with sync off and a synced copy kept the line says what it does not hold is lost; with no copy it says only that this cannot be undone; nothing is sent: " + JSON.stringify(offs));
+    const refused = {};
+    for (const reason of ["others", "refused", "signed-out"]) {
+      q = open(view({ line: "off", on: false }), false);
+      H.resetDesk = () => Promise.resolve({ ok: false, reason });
+      press(q); await settle(); await settle();
+      const at = doc.getElementById("mtResetWarn"), el = doc.getElementById("eResetAsk");
+      refused[reason] = !!el && el.textContent.indexOf(STAYS) >= 0 && at.textContent === STAYS && doc.getElementById("mtResetGo").disabled === true;
+    }
+    check(refused.others && !refused.refused && !refused["signed-out"], "4s5 a Reset refused for another account's work still in place says so where the warning stands, the word to be typed again; no other refusal says it: " + JSON.stringify(refused));
+  } finally { delete H.signinState; delete H.storeState; delete H.resetSend; delete H.resetKeeps; H.resetDesk = was.resetDesk; }
+}
+
 async function uiLeg() {
   const doc = makeDocument();
   const mem = new Map();
@@ -337,6 +418,7 @@ async function uiLeg() {
       check(resets === before + 1 && toast && toast.textContent.indexOf(AGAIN) >= 0,
         "4d3 the enabled press asks the shell once and says the desk is starting again (" + resets + ")");
     } else check(false, "4d3 the confirm has no word field or press");
+    if (row) await syncedLeg(doc, row);
   } catch (e) {
     const why = e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : String(e);
     if (!opened) check(false, "Maintenance did not open: " + why);
@@ -450,7 +532,7 @@ function shellLeg(mod) {
   check(lockAt > 0 && honourAt > lockAt && between.indexOf("!theOnlyOne") >= 0 && between.indexOf("app.quit()") >= 0
     && call.indexOf("holdsLock: true") >= 0,
     "4d6 the shell takes the single-instance lock, and only the process that holds it honours a pending reset");
-  check(/ipcMain\.handle\(\s*"etiuda:desk-reset"[\s\S]{0,400}fromEngine\(/.test(main) && /resetDesk:\s*\(\)\s*=>\s*ipcRenderer\.invoke\(\s*"etiuda:desk-reset"\s*\)/.test(pre),
+  check(/ipcMain\.handle\(\s*"etiuda:desk-reset"[\s\S]{0,400}fromEngine\(/.test(main) && /resetDesk:\s*\(read\)\s*=>\s*ipcRenderer\.invoke\(\s*"etiuda:desk-reset",\s*read === true\s*\)/.test(pre),
     "4d6 the page asks the shell, and the shell answers only its own engine");
   lockLeg(mod);
 }
@@ -953,12 +1035,102 @@ function review23Leg(mod) {
   }
 }
 
+/* ONE PERSON'S RESET AND ANOTHER'S WORK. B resets a desk folder holding A's set-aside work and B's, a set naming nobody, one whose mark throws
+   and a link, and both accounts' catalog versions, the loose ones A's. Each case answers what is left of it. */
+const WHO_A = "a".repeat(32), WHO_B = "b".repeat(32);
+function workDesk(lab, name) {
+  const user = path.join(lab, name), at = (...p) => path.join(user, "Previous account", ...p), hist = (...p) => path.join(user, "catalog-history", ...p);
+  write(path.join(user, "desk.json"), "{}");
+  write(path.join(user, "store.json"), "{}");
+  write(at("2026-01-01 10.00", "owner.json"), WHO_A); write(at("2026-01-01 10.00", "store", "sync.json"), "A's"); write(at("2026-01-01 10.00", "a.ec"), "A's");
+  write(at("2026-01-02 10.00", "owner.json"), WHO_B); write(at("2026-01-02 10.00", "store", "sync.json"), "B's"); write(at("2026-01-02 10.00", "z.ec"), "B's");
+  write(at("2026-01-03 10.00", "n.ec"), "nobody's"); write(at("2026-01-04 10.00", "owner.json"), "throws");
+  write(hist(WHO_A, "index.json"), "A's"); write(hist(WHO_B, "index.json"), "B's"); write(hist("index.json"), "A's, loose"); write(hist("scoped.json"), JSON.stringify({ format: 1, loose: WHO_A }));
+  return user;
+}
+const ownerIn = dir => { const t = fs.readFileSync(path.join(dir, "owner.json"), "utf8"); if (t === "throws") throw new Error("unreadable"); return t; };
+const leftOf = user => { const out = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.push(path.relative(user, p).split(path.sep).join("/")); } }; walk(user); return out.sort(); };
+const A_WORK = ["Previous account/2026-01-01 10.00/a.ec", "Previous account/2026-01-01 10.00/owner.json", "Previous account/2026-01-01 10.00/store/sync.json", "Previous account/2026-01-03 10.00/n.ec", "Previous account/2026-01-04 10.00/owner.json",
+  "catalog-history/" + WHO_A + "/index.json", "catalog-history/index.json", "catalog-history/scoped.json"];
+const B_WORK = ["Previous account/2026-01-02 10.00/owner.json", "Previous account/2026-01-02 10.00/store/sync.json", "Previous account/2026-01-02 10.00/z.ec", "catalog-history/" + WHO_B + "/index.json"];
+function workCases(M, lab, name) {
+  const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b.slice().sort());
+  const honour = user => M.honourPendingReset({ userData: user, holdsLock: true, ownerOf: ownerIn });
+  const stage = (user, who) => M.stageReset({ userData: user, who, ownerOf: ownerIn });
+  let user = workDesk(lab, name + "-whole");
+  stage(user, WHO_B);
+  out.whole = honour(user).ok === true && same(leftOf(user), A_WORK);
+  /* Stopped at each removal in turn, as a power cut stops it, the marker standing as it was staged, then started again. */
+  const nodeFs = require("node:fs"), real = nodeFs.unlinkSync, realDir = nodeFs.rmdirSync;
+  out.stops = 0; out.steps = 0; out.bad = "";
+  for (let k = 1, cut = true; cut && k < 100; k++) {
+    user = workDesk(lab, name + "-stop" + k);
+    stage(user, WHO_B);
+    const marker = path.join(user, M.MARKER_NAME), staged = fs.readFileSync(marker);
+    let n = 0;
+    cut = false;
+    const stop = fn => p => { if (cut || ++n === k) { cut = true; throw Object.assign(new Error("cut"), { code: "EIO", path: String(p) }); } return fn(p); };
+    nodeFs.unlinkSync = stop(real); nodeFs.rmdirSync = stop(realDir);
+    try { honour(user); } finally { nodeFs.unlinkSync = real; nodeFs.rmdirSync = realDir; }
+    if (!cut) break;
+    out.steps++;
+    for (const n2 of fs.readdirSync(user)) if (/^reset-/.test(n2)) real(path.join(user, n2));
+    fs.writeFileSync(marker, staged);
+    if (honour(user).ok === true && same(leftOf(user), A_WORK)) out.stops++; else out.bad = out.bad || k + ": " + leftOf(user).join();
+  }
+  /* A pass that could not finish, tried again at a later start: the sign-in is long gone and only the marker says whose Reset it is. */
+  user = workDesk(lab, name + "-failed");
+  stage(user, WHO_B);
+  const stuck = path.join(user, "desk.json");
+  nodeFs.unlinkSync = p => { if (path.resolve(String(p)) === stuck) throw Object.assign(new Error("EPERM"), { code: "EPERM", path: String(p) }); return real(p); };
+  let first = null;
+  try { first = honour(user); } finally { nodeFs.unlinkSync = real; }
+  let mark = {};
+  try { mark = JSON.parse(fs.readFileSync(path.join(user, M.MARKER_NAME), "utf8")); } catch (e) { mark = {}; }
+  M.retryPendingReset({ userData: user, holdsLock: true });
+  out.failed = !!first && first.notice === true && mark.who === WHO_B && honour(user).ok === true && same(leftOf(user), A_WORK);
+  /* Nobody known, or a marker that does not say: all of it stays. */
+  user = workDesk(lab, name + "-nobody");
+  stage(user, "");
+  out.nobody = honour(user).ok === true && same(leftOf(user), A_WORK.concat(B_WORK));
+  user = workDesk(lab, name + "-one");
+  fs.rmSync(path.join(user, "catalog-history"), { recursive: true }); for (const n of ["1", "3", "4"]) fs.rmSync(path.join(user, "Previous account", "2026-01-0" + n + " 10.00"), { recursive: true });
+  const others = M.keepsOthers({ userData: user, who: WHO_B, ownerOf: ownerIn });
+  stage(user, WHO_B);
+  out.alone = others === false && honour(user).ok === true && leftOf(user).length === 0 && !fs.existsSync(path.join(user, "Previous account"));
+  out.others = M.keepsOthers({ userData: workDesk(lab, name + "-asked"), who: WHO_B, ownerOf: ownerIn }) === true;
+  return out;
+}
+function workLeg(mod) {
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-reset-work-"));
+  try {
+    let r = {};
+    try { r = workCases(mod, lab, "now"); } catch (e) { r = { threw: String(e && e.message) }; }
+    check(r.whole === true && r.nobody === true && r.alone === true && r.others === true, "4w1 a Reset keeps another account's set-aside work and catalog versions and whatever names no owner or"
+      + " cannot be read, takes the resetting person's own, and with nobody known keeps them all: " + JSON.stringify(r));
+    check(r.steps > 0 && r.stops === r.steps && r.failed === true, "4w2 stopped at any removal, or failing and tried again at a later start, the Reset ends with the same kept and the same gone");
+    const tags = [["plant:reset-keep-others", "    if (!isDir(at)) { stays.push(at); return; }", r2 => !r2.whole, "another's set-aside work removed"],
+      ["plant:reset-keep-versions", "      const mine = true;", r2 => !r2.whole, "another's versions removed"],
+      ["plant:reset-owner-last", "", r2 => r2.whole && r2.stops < r2.steps, "the owner's mark removed before the rest, so a stop leaves the person's own as nobody's"],
+      ["plant:reset-who-kept", "", r2 => r2.whole && !r2.failed, "the failed pass's marker no longer saying whose Reset it is"]];
+    for (const [tag, line, red, what] of tags) {
+      if (!PLANTS) { skip("4w3 lifting " + tag + " (ETIUDA_PLANTS=off)"); continue; }
+      const L = liftedReset(lab, tag, line);
+      let r2 = null;
+      try { r2 = L ? workCases(L, lab, tag.slice(6)) : null; } catch (e) { r2 = { threw: String(e && e.message) }; }
+      check(!!r2 && !r2.threw && red(r2), "4w3 lifting " + tag + ", " + what + ": " + JSON.stringify(r2));
+    }
+  } finally { fs.rmSync(lab, { recursive: true, force: true }); }
+}
+
 /* 4r23d (review 23, finding 5): the shell's reset press, run in the real shell/main.js under a stand-in electron over a
    lab folder. The single-instance lock is let go only at will-quit, after before-quit has ended, so a new start cannot take
    it and honour the marker while this process still flushes; the relaunch and the quit are asked at once. */
 async function lockHeldLeg(src, lab, name) {
   const ud = path.join(lab, name, "user"), docs = path.join(lab, name, "Documents");
   write(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }));
+  /* A person signed in: signed out the shell refuses. */
+  write(path.join(ud, "signin.json"), JSON.stringify({ format: 2, held: { provider: "microsoft", sub: "x", refresh: "x", seed: "1".repeat(64) } }));
   fs.mkdirSync(docs, { recursive: true });
   const events = [], appOn = {}, handle = {};
   const noop = () => {};
@@ -1098,7 +1270,7 @@ async function leaveScene(main, M, swap) {
     const stand = {
       app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, writeReplacing: (p, s) => fs.writeFileSync(p, s),
       signinState: () => ({ held: w.held ? { provider: "microsoft" } : null, out: w.out }), branchIdentity: () => ({ id: "k-" + crypto.createHash("sha256").update(Buffer.from(w.branch.sign.pub, "hex")).digest("hex").slice(0, 16), key: w.branch.sign.pub }),
-      signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, StoreLib: () => ST,
+      signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, storeCarried: () => true, StoreLib: () => ST,
       harnessLaunch: () => false, signinLabHeld: () => false, net: { fetch() {} },
       signinIo: () => ({ serviceAsk: async (url, body) => { if (!w.online) throw new Error("offline"); w.posted.push({ url, body }); return { status: 200, bytes: Buffer.from("{\"ok\":true}") }; } }),
       storeRelayAt: () => keys.url, storeRelayPost: async (url, body) => { if (!w.online) return { ok: false, why: "relay" }; w.relay.push({ url, body }); return { ok: true }; },
@@ -1193,6 +1365,7 @@ function desksBesideLeg(mod) {
 await uiLeg();
 shellLeg(mod);
 desksBesideLeg(mod);
+workLeg(mod);
 await leaveLeg(mod);
 await unfinishedLeg(mod);
 review23Leg(mod);
