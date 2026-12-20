@@ -1951,6 +1951,7 @@ function createCore(deps) {
     if (!seat.ok && !exempt) return seat; /* plant:resume-seat */
     const who = seated({ key: null, inv: held.id, bound: b.key, letGo }, exempt ? { ok: true } : seat);
     if (is(HEX32, held.inv.person)) who.person = held.inv.person;
+    if (!exempt && is(HEX64, b.seat.person)) who.by = personMark(store.get("team"), b.seat.person);
     if (exempt) who.withdraw = true;
     return issue(b.challenge, who, () => {
       for (const [k, x] of store.list("ses:")) if (x.inv === held.id) store.del(k);
@@ -1961,7 +1962,8 @@ function createCore(deps) {
      seat certificate for a licence the lead registered (door) standing in for one. What it opens is a request of the relay's own
      making, `door: true`, spent at once and bound to the key, kept (one sealed upload at a desk place nobody holds, the lead's
      answer, a withdrawal) and held against the team's caps while it holds a slot. Its
-     session reads the lead's answer alone from the start, so a stranger holding a certificate learns nothing of the team. A key
+     session reads the lead's answer alone, so a stranger holding a certificate learns nothing of the team; a person with a computer on
+     the team also reads the lead's root files, once the request is up (waitingReader). A key
      the lead removed is never let back in by it. */
   function byDoor(team, rt, b, from) {
     if (entriesShut()) return later();
@@ -2027,7 +2029,7 @@ function createCore(deps) {
     const bound = boundInvite(b.key);
     if (bound && bound.inv.pub === b.pub) {
       const person = is(HEX32, bound.inv.person) ? bound.inv.person : personMark(team, b.door.person);
-      return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true, person }, knocked), () => {
+      return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true, person, by: personMark(team, b.door.person) }, knocked), () => {
         for (const [k, x] of store.list("ses:")) if (x.inv === bound.id) store.del(k);
       });
     }
@@ -2046,7 +2048,7 @@ function createCore(deps) {
     rated = !ownLicence && !moved; /* plant:door-move-rate */
     if (rated && stamps.length >= DOOR_RATE_MAX) return no("door-full"); /* plant:door-rate */
     const id = random(16);
-    return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
+    return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark, by: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
       store.put("ord", ord);
       const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, licence: b.door.licence, at: now, ord };
@@ -2090,9 +2092,11 @@ function createCore(deps) {
      their window included, so a drop makes no room for that person), the address's unsent ones, and, for a new knock (`besides` null),
      the team's unsent ones at DOOR_RATE_MAX, which knocks on the team's own licence also meet, so requests the lead is not served hold
      at most that many of DOOR_LIVE_MAX. `besides` is a held request's id not counted; `addr` null counts no address. `moved`, a move's
-     request: counted against DOOR_MOVE_LIVE_MAX among the moves' alone, and the person's cap alone of the rest. */
+     request: counted against DOOR_MOVE_LIVE_MAX among the moves' alone, and the person's cap alone of the rest. An ordinary request of a
+     person on the team (teamPersons) is outside the team's two caps, as it is held to its person's. */
   function doorFull(now, mark, addr, besides, moved) {
-    let live = 0, own = 0, near = 0, unsent = 0;
+    let live = 0, own = 0, near = 0, unsent = 0, onTeam = new Set();
+    if (moved !== true) onTeam = teamPersons(); /* plant:known-door */
     for (const [k, v] of store.list("inv:")) {
       if (k === "inv:" + besides || !doorLive(v, now)) continue;
       if (v.person === mark) own++; /* plant:door-own */
@@ -2102,7 +2106,7 @@ function createCore(deps) {
       if (!doorHeld(v, now)) continue;
       let apart = false;
       apart = (v.move === true) !== (moved === true); /* plant:door-move-apart */
-      if (apart) continue;
+      if (apart || onTeam.has(v.person)) continue;
       live++;
       if (v.uploaded !== true) unsent++;
     }
@@ -2112,11 +2116,11 @@ function createCore(deps) {
       if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-move-person */
       return null;
     }
-    if (live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
+    if (!onTeam.has(mark) && live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
     if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-person */
     if (near >= DOOR_PER_ADDRESS) return no("team-size"); /* plant:door-address */
     let unsentFull = false;
-    unsentFull = besides === null && unsent >= DOOR_RATE_MAX; /* plant:door-unsent-cap */
+    unsentFull = besides === null && !onTeam.has(mark) && unsent >= DOOR_RATE_MAX; /* plant:door-unsent-cap */
     if (unsentFull) return no("team-size");
     return null;
   }
@@ -2200,6 +2204,7 @@ function createCore(deps) {
       const row = who.bound ? { key: who.key, inv: who.inv, bound: who.bound, until } : { key: who.key, inv: who.inv, until };
       if (plain(who.seat)) row.seat = who.seat; /* plant:session-seat-kept */
       if (who.withdraw === true) row.withdraw = true;
+      if (is(HEX32, who.by)) row.person = who.by;
       store.put("ses:" + sha256(token), row);
     });
     const out = who.inv ? { ok: true, session: token, until, invite: true, lapse: told() } : { ok: true, session: token, until, lapse: told() };
@@ -2242,6 +2247,7 @@ function createCore(deps) {
     if (lapsed) return lapsed;
     const out = { ok: true, hash: h, key: s.key, inv: s.inv, bound: s.bound || null, until: s.until };
     if (s.withdraw === true) out.withdraw = true;
+    if (s.inv && is(HEX32, s.person) && plain(s.seat)) out.by = { licence: s.seat.licence, person: s.person };
     if (quietSession(out)) out.quiet = true; /* plant:rejoin-quiet */
     return out;
   }
@@ -2306,11 +2312,59 @@ function createCore(deps) {
     return out;
   }
 
-  /* Every unenrolled invitation session reads only its own answer, before and after its upload, and after a refusal or withdrawal. */
+  /* The people with a computer on the team, each by the mark its row keeps, where the mark's licence is the team's present one. */
+  function teamPersons() {
+    const team = store.get("team"), lic = teamLicence(), out = new Set();
+    if (!team || team.store || lic === null) return out;
+    for (const [, d] of store.list("dev:")) {
+      const who = d ? d.who : undefined;
+      let current = plain(who);
+      current = plain(who) && who.licence === lic; /* plant:known-licence */
+      if (current) out.add(who.person);
+    }
+    return out;
+  }
+  /* A PERSON ON THE TEAM READS ON A NEW COMPUTER WHILE ITS DOOR REQUEST WAITS. The person is the one this session's own certificate names,
+     and the right is asked again at every use: it ends with the person's last computer on the team, the lead's answer, the request's
+     drop, withdrawal or keep, and a change of the team's licence. What it reads is waitingReads alone, and it writes nothing. */
+  function waitingReader(s) {
+    if (!s || !s.inv || !s.bound || !s.by || s.quiet || s.withdraw === true) return false;
+    const inv = store.get("inv:" + s.inv), lic = teamLicence();
+    if (!inv || inv.key !== s.bound || !doorLive(inv, clock()) || lic === null || s.by.licence !== lic) return false;
+    if (inv.licence === lic && inv.person !== s.by.person) return false;
+    if (inv.uploaded !== true) return false; /* plant:known-uploaded */
+    if (isAnswer(store.get("blob:" + s.inv))) return false; /* plant:known-answered */
+    if (!teamPersons().has(s.by.person)) return false; /* plant:known-on-team */
+    return true;
+  }
+  /* The lead's root files and the session's own request, and no other blob: not a desk's, a request's, an answer, nor a copy made for one
+     desk. A root file from before its row said so is the present lead's alone. */
+  function waitingReads(s, m) {
+    if (!m || m.place) return false;
+    const inv = store.get("inv:" + s.inv);
+    return m.root === true || m.writer === store.get("team").lead.keyId || !!inv && m.id === inv.asked;
+  }
+  /* Why a socket's session may hold it no longer, or null. Only an invitation's can lose its reading while the session stands. */
+  function socketEnds(hash) {
+    const s = sessionByHash(hash);
+    if (!s.ok) return s;
+    if (s.inv && (s.quiet || s.withdraw === true || answerOnly(s))) return no("not-enrolled"); /* plant:known-sockets */
+    return null;
+  }
+  /* Whether a socket's session is told of a blob just stored. */
+  function socketHears(hash, id) {
+    const s = sessionByHash(hash);
+    if (s.ok && waitingReader(s)) return waitingReads(s, store.get("blob:" + id)); /* plant:known-announced */
+    return s.ok;
+  }
+
+  /* Every unenrolled invitation session reads only its own answer, before and after its upload, and after a refusal or withdrawal,
+     but for a waiting reader's. */
   function answerOnly(s) {
     let gate = false;
     gate = true; /* plant:S3-read-on */
     if (!gate || !s || !s.inv) return false;
+    if (waitingReader(s)) return false;
     if (s.bound && store.get("dev:" + s.bound)) return false;
     const inv = store.get("inv:" + s.inv);
     if (!inv) return true;
@@ -2357,7 +2411,7 @@ function createCore(deps) {
     if (answerOnly(s)) return no("not-enrolled");
     const lapsedSince = lapseGate(false);
     if (lapsedSince) return lapsedSince; /* plant:lapse-since */
-    const now = clock(), items = [], me = deskOfKey(s.key), lead = readsHeld(s);
+    const now = clock(), items = [], me = deskOfKey(s.key), lead = readsHeld(s), waiting = waitingReader(s);
     /* A FULL PAGE OR THE LAST: a row left out (an answer, an expired deletion) is read past, as many rows again as items are still
        wanted, so a page short of sinceMax items holds every item left, which is how the client reads a short page. `last` is the
        last row read; `ended`, that no row follows it. */
@@ -2375,6 +2429,7 @@ function createCore(deps) {
         const m = store.get("blob:" + id);
         let mine = true;
         mine = toOf(m) === null || toOf(m) === me; /* plant:to-since */
+        if (waiting && !waitingReads(s, m)) mine = false; /* plant:known-files */
         if (m && !expired(m, now) && !isAnswer(m) && mine) items.push({ seq: m.seq, meta: served(m, lead) });
       }
       if (!fill) break;
@@ -2406,6 +2461,7 @@ function createCore(deps) {
     /* An addressed blob is the addressee's alone: any other session, the lead's included, is told it is missing, expired or not. */
     let hidden = false;
     hidden = !!m && toOf(m) !== null && toOf(m) !== deskOfKey(s.key); /* plant:to-blob */
+    if (waitingReader(s) && m && !waitingReads(s, m)) hidden = true; /* plant:known-blob */
     if (hidden) return no("missing");
     if (m && expired(m, now)) return no("expired");
     /* The lead's answer to its own request reaches even a desk rejoining after its removal (the quiet session of board
@@ -2425,7 +2481,7 @@ function createCore(deps) {
     heldMine = !!h && (toOf(h) === null ? readsHeld(s) : toOf(h) === deskOfKey(s.key)); /* plant:held-to-blob */
     if (heldMine && heldLive(h, now)) return { ok: true, meta: served(h), obj: h.obj };
     const tomb = is(HEX32, id) ? store.get("tomb:" + id) : undefined;
-    if (tomb && now <= tomb.until) return no(tomb.why);
+    if (tomb && now <= tomb.until && !(waitingReader(s) && !waitingReads(s, tomb))) return no(tomb.why);
     return no("missing");
   }
 
@@ -2669,6 +2725,8 @@ function createCore(deps) {
       const rec = { id: m.id, supersedes: m.supersedes, epoch: m.epoch, writer: m.writer, counter: m.counter, del: m.del,
         size: ct.length, sig: m.sig, nonce: m.nonce, seq, at: now, obj };
       if (j.a.invite) rec.pub = j.a.pub;
+      /* A root file stays the lead's under whichever key leads next. */
+      if (j.a.lead && m.place === "root") rec.root = true;
       /* The box its door hello bound, served beside the request so the lead can make the key it is sealed under. */
       if (j.a.door && is(HEX64, j.a.inv.box)) rec.box = j.a.inv.box;
       /* And the id the relay named that request by, which the lead alone is served (served), so a drop names the request and not an id the desk wrote. */
@@ -2922,7 +2980,7 @@ function createCore(deps) {
   const hasTeam = rt => teamOf(rt) !== null;
 
   return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
-    prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, hasTeam };
+    prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, socketEnds, socketHears, hasTeam };
 }
 
 module.exports = {

@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 364; /* a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 376; /* a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2900,6 +2900,119 @@ async function main() {
   await leg("s38a", keyPersonScene, "an enrolled key, ordinary and Entra, is marked by the first person's certificate and by no bare hello; another person's is refused other-person at the hello and the door, nothing changed and the first person's session reading, before and after the lead's next list and a removal put back; a key the door admitted is its request's person's before its first hello");
   await leg("s38b", keyPersonMovesScene, "a key's person passes and another is refused after a handover; after the team's licence changes the same person's new pseudonym passes and marks the key afresh, and another is refused");
 
+  /* ---- A KNOWN PERSON'S NEW COMPUTER: its door request up, it reads what the lead sent while the request waits. ---- */
+  /* A licensed team with its door open: desks a (person P) and b (person Q) marked by their hellos, a root file and a desk's own copy from the
+     lead, and from b a file of its own and an item left for a. `asks` knocks on a fresh key for a person and sends the request up. */
+  const waitTeamOf = async kind => {
+    const w = await keyTeamOf(kind);
+    Object.assign(w, { P: hex(32), Q: hex(32), counters: {} });
+    w.put = async (key, s, place, extra, more) => {
+      const n = w.counters[key.keyId] = (w.counters[key.keyId] || 0) + 1;
+      const blob = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: key.keyId, privateKey: key.privateKey }, path: "f" + n + ".ec", body: "f" + n, counter: n, place: "root", kind: "file", ...(more || {}) });
+      blob.place = place;
+      return Object.assign(await putBlob(w, s.json && s.json.session, blob, extra), { id: blob.id });
+    };
+    w.read = (s, rel, up) => W.fetch(new Request("https://relay.test/relay/v1/t/" + w.rt + "/" + rel, { method: "GET", headers: Object.assign({ authorization: "Bearer " + (s.json && s.json.session) }, up ? { upgrade: "websocket" } : {}) }), w.R.env);
+    w.gets = async (s, id) => { const r = await w.read(s, "b/" + id); let j = null; try { j = JSON.parse(await r.text()); } catch { j = null; } return r.status === 200 ? 200 : j && j.error; };
+    w.lists = async s => { const r = await w.read(s, "since/0"), j = await r.json(); return r.status === 200 ? j.map(x => x.meta.id) : j.error; };
+    w.listens = async s => { const r = await w.read(s, "socket", true), id = r.headers.get("x-stand-in-socket"); return id ? w.R.hubs.get(w.rt).byId(id) : null; };
+    w.asks = async (person, lic) => {
+      const k = Object.assign(keyPair(true), { place: "k-" + hex(8) }), cert = certFor(k.pub, lic || w.licence, w.R.clock.now, DAY, { person });
+      const knock = await knockWith(w, k, cert), early = opened(knock) ? await w.lists(knock) : said(knock);
+      const up = opened(knock) ? await w.put(k, knock, "desk:" + k.place, { pub: k.pub }) : null;
+      return { k, cert, knock, early, up, inv: knock.json && knock.json.door, s: opened(knock) ? await session(w, k, cert) : knock };
+    };
+    w.drops = inv => { const t = w.R.clock.now; return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: withLeadSeat(w, { add: [], drop: [], dropDoor: [inv], t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], [], [inv])) }) }); };
+    await setDoor(w, [w.licence]);
+    w.sa = await keyAs(w, "a", w.P); w.sb = await keyAs(w, "b", w.Q);
+    w.sl = await session(w, w.lead, leadSeatOf(w));
+    w.root = await w.put(w.lead, w.sl, "root");
+    w.copy = await w.put(w.lead, w.sl, "invite:" + hex(16));
+    w.work = await w.put(w.desks.b, w.sb, "desk:" + w.desks.b.place);
+    w.left = await w.put(w.desks.b, w.sb, "to:" + w.desks.a.place);
+    if (![w.root, w.copy, w.work, w.left].every(r => r.status === 200)) throw new Error("the team's files were not taken: " + [w.root, w.copy, w.work, w.left].map(said).join());
+    return w;
+  };
+  /* A known person's new computer, its request up, lists and fetches the lead's root files and its own request alone, hears of no other
+     file, and writes nothing; not before its request is up. A person with no computer on the team reads nothing, and neither does one who
+     signs in on the waiting key. Once the lead takes the person's last computer off, the same session and socket end, and so do a newer
+     computer's and the removed one's. */
+  async function knownReadsScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await waitTeamOf(kind), k = await w.asks(w.P), u = await w.asks(hex(32));
+      const list = await w.lists(k.s), file = await w.gets(k.s, w.root.id), others = [await w.gets(k.s, w.copy.id), await w.gets(k.s, w.work.id), await w.gets(k.s, w.left.id)];
+      const write = said(await w.put(k.k, k.s, "desk:" + k.k.place, { pub: k.k.pub }));
+      const stranger = [u.early, await w.lists(u.s), await w.gets(u.s, w.root.id), await w.listens(u.s)];
+      const other = await session(w, k.k, certFor(k.k.pub, w.licence, w.R.clock.now, DAY, { person: hex(32) })), otherReads = await w.lists(other);
+      k.s = await session(w, k.k, k.cert);
+      const ws = await w.listens(k.s);
+      await w.put(w.desks.b, w.sb, "desk:" + w.desks.b.place);
+      const quiet = !!ws && ws.sent.length === 0;
+      const next = await w.put(w.lead, w.sl, "root"), heard = !!ws && ws.sent.length === 1 && JSON.parse(ws.sent[0]).id === next.id;
+      w.R.clock.now += MIN;
+      const off = await devicesOf(w, ["b", "c"]);
+      const shut = !!ws && !!ws.closed, after = [await w.lists(k.s), await w.gets(k.s, w.root.id), await w.listens(k.s)];
+      const later = await w.asks(w.P), laterReads = [await w.lists(later.s), await w.gets(later.s, w.root.id)];
+      const removed = [said(await keyAs(w, "a", w.P)), said(await knockWith(w, w.desks.a, certFor(w.desks.a.pub, w.licence, w.R.clock.now, DAY, { person: w.P })))];
+      out[kind] = { early: k.early, list: Array.isArray(list) ? list.length : list, file, others, write, stranger, otherReads, quiet, heard, off: said(off), shut, after, laterReads, removed };
+      okOf.push(k.early === "not-enrolled" && Array.isArray(list) && list.slice().sort().join() === [w.root.id, k.up.id].sort().join() && file === 200
+        && others.every(x => x === "missing") && write === "token-spent" && brief(stranger) === brief(["not-enrolled", "not-enrolled", "not-enrolled", null]) && opened(other) && otherReads === "not-enrolled"
+        && quiet && heard && off.status === 200 && shut && brief(after) === brief(["not-enrolled", "not-enrolled", null])
+        && opened(later.s) && laterReads.every(x => x === "not-enrolled") && removed.every(x => x === "removed"));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s39a", knownReadsScene, "a person with a computer on the team, ordinary and Entra, reads the lead's files from a new one while its request waits, and nothing of another computer's, and writes nothing; a stranger, another person on that key and a request not yet up read nothing; with the person's last computer taken off, the session, its socket, a newer computer and the removed one read nothing");
+  /* The right ends with what it rests on, and the socket with it: the lead's answer to the request, the request dropped, the team ended, and
+     a licence change, which leaves every mark behind until the person's computer on the team says hello on the new licence. */
+  async function knownEndsScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await waitTeamOf(kind), row = {};
+      const reads = async x => Array.isArray(await w.lists(x.s));
+      const ans = await w.asks(w.P), ansWs = await w.listens(ans.s), before = await reads(ans);
+      const told = await w.put(w.lead, w.sl, "answer:" + ans.inv, undefined, { id: ans.inv });
+      row.answered = [before, told.status, await w.lists(ans.s), await w.gets(ans.s, ans.inv), !!ansWs && !!ansWs.closed];
+      const drop = await w.asks(w.P), dropWs = await w.listens(drop.s), dropped = await w.drops(drop.inv);
+      row.dropped = [said(dropped), await w.lists(drop.s), !!dropWs && !!dropWs.closed];
+      w.R.clock.now += MIN;
+      const stays = await w.asks(w.P), k2 = keyPair(false);
+      const handed = await handWith(w, w.lead, k2, certFor(k2.pub, w.licence, w.R.clock.now, DAY, { lead: true }), w.grantOf(k2.pub, w.R.clock.now, w.licence));
+      row.handed = [said(handed), await w.gets(stays.s, w.root.id), await w.gets(stays.s, w.work.id)];
+      /* The same pseudonym on the new licence, so only the mark's licence tells the two apart. */
+      const L2 = hex(16), P2 = w.P;
+      w.lead = k2; await setDoor(w, [w.licence]);
+      w.R.clock.now += 2 * HOUR;
+      const lic = await w.asks(w.P), licWs = await w.listens(lic.s), was = await reads(lic);
+      const moved = await renew(w, w.grantOf(w.lead.pub, w.R.clock.now, L2));
+      const ended = [await w.lists(lic.s), !!licWs && !!licWs.closed];
+      const stale = certFor(lic.k.pub, L2, w.R.clock.now, DAY, { person: P2 }), unmarked = await session(w, lic.k, stale);
+      row.licence = [was, said(moved), ...ended, await w.lists(unmarked), said(await keyAs(w, "a", P2, L2)), Array.isArray(await w.lists(unmarked))];
+      const end = kind === "ordinary" ? await waitTeamOf(kind) : null;
+      if (end) {
+        const x = await end.asks(end.P), ws = await end.listens(x.s), n = await postFreed(end, teamEndOf(end, end.R.clock.now));
+        row.ended = [!!ws, said(n), !!ws && !!ws.closed, await end.lists(x.s)];
+      }
+      out[kind] = row;
+      okOf.push(brief(row.answered) === brief([true, 200, "not-enrolled", 200, true]) && brief(row.dropped) === brief([200, "no-hello", true]) && brief(row.handed) === brief([200, 200, "missing"])
+        && brief(row.licence) === brief([true, 200, "not-enrolled", true, "not-enrolled", 200, true]) && (!end || brief(row.ended) === brief([true, 200, true, "no-hello"])));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s39b", knownEndsScene, "a known person's waiting computer stops reading, and its socket closes, when the lead answers or drops its request, when the team ends, and when the team's licence changes, until that person's computer on the team says hello on the new licence; after a handover it goes on reading what the earlier lead sent");
+  /* The door's team caps hold strangers alone: with its live requests full, a known person's new computer is taken and a stranger is not,
+     and one person's own cap still holds. */
+  async function knownDoorScene() {
+    const w = await waitTeamOf("ordinary"), st = storeOf(w), now = w.R.clock.now;
+    st.atomic(() => { for (let i = 0; i < C.DOOR_LIVE_MAX; i++) st.put("inv:" + hex(16), { door: true, spent: true, spentAt: now, uploaded: true, fails: 0, key: "k-" + hex(8), pub: hex(32), box: hex(32), person: hex(16), licence: w.licence, at: now, ord: 100 + i }); });
+    const stranger = await w.asks(hex(32)), mine = [];
+    for (let i = 0; i < C.DOOR_PER_PERSON + 1; i++) mine.push(await w.asks(w.P));
+    const full = r => r.status === 429 && r.json.error === "door-full";
+    return { ok: full(stranger.knock) && mine.slice(0, -1).every(x => opened(x.knock)) && full(mine[mine.length - 1].knock), detail: brief({ stranger: said(stranger.knock), known: mine.map(x => said(x.knock)) }) };
+  }
+  await leg("s39c", knownDoorScene, "with the door's live requests full, a known person's new computer is still taken, up to one person's own cap, and a stranger is told the door is full");
+
   /* ---- the plants: each guard lifted in a copy of relay/core.cjs turns its named leg red, and the product file is never written ---- */
   const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy", "moveWhy"];
   /* A plant line lifted in a copy of relay/core.cjs, or of relay/team.cjs where the core carries no such line (the team's objects then
@@ -3134,6 +3247,15 @@ async function main() {
     ["key-person-back", "s38a", keyPersonScene, "a key taken off and put back takes the next person's mark"],
     ["key-person-asked", "s38a", keyPersonScene, "a key the door admitted takes the mark of whoever says hello first"],
     ["key-person-licence", "s38b", keyPersonMovesScene, "a mark of an earlier licence shuts out the key's own person"],
+    ["known-uploaded", "s39a", knownReadsScene, "a request reads before the lead can see it"],
+    ["known-on-team", "s39a", knownReadsScene, "a person with no computer on the team reads it"],
+    ["known-files", "s39a", knownReadsScene, "a waiting computer is listed other computers' work"],
+    ["known-blob", "s39a", knownReadsScene, "a waiting computer fetches other computers' work"],
+    ["known-announced", "s39a", knownReadsScene, "a waiting computer hears of other computers' work"],
+    ["known-sockets", "s39a", knownReadsScene, "a waiting computer's socket outlives its right to read"],
+    ["known-answered", "s39b", knownEndsScene, "a refused request goes on reading"],
+    ["known-licence", "s39b", knownEndsScene, "a mark of an earlier licence lets a computer read"],
+    ["known-door", "s39c", knownDoorScene, "a full door turns a known person away"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
