@@ -476,8 +476,9 @@ function syncRow(s, provider){
   const words=syncStateWords(state), r=row("sync","teams",t("Sync across computers"),words,sw);
   r.hintHtml='<span class="sx-state" data-sync-state="'+state+'">'+esc(words)+'</span>'
     +(reason ? ' <button type="button" class="sx-why" data-sync-act="why" aria-expanded="false">'+esc(t("Details"))+'</button>' : "")
-    /* Only the person's sign-in in the browser brings the account's keys, or lets them be ended: the account's own button, here too. */
-    +(syncWantsSignin(s) ? '<span class="sx-line"><button type="button" class="sx-why" data-e-open="signin" data-e-provider="'+esc(provider)+'">'+esc(t("Sign in again"))+'</button></span>' : "")
+    /* Only the person's sign-in in the browser brings the account's keys, or lets them be ended: the account's own button, here too, on the
+       reason's line, as the reason's bubble opens under that line and would cover it below. */
+    +(syncWantsSignin(s) ? ' <button type="button" class="sx-why" data-e-open="signin" data-e-provider="'+esc(provider)+'">'+esc(t("Sign in again"))+'</button>' : "")
     +(canDelete ? '<span class="sx-line"><button type="button" class="sx-why" data-sync-act="delete">'+esc(t("Delete the synced copy"))+'</button></span>' : "");
   return r;
 }

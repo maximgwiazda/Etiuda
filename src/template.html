@@ -5005,6 +5005,16 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}
 .e-notice p{color:var(--bub-ink)}
 .e-notice p.e-notice-err{font:12px var(--mono);color:var(--bub-dim);overflow-wrap:anywhere}
+/* THE TEAM LEADER'S NOTES (lead-notes.js), hung as a notice is: the notes scroll between the pointer and Close, which stays in view. */
+.e-lead-note{--bub-fit:0;z-index:235;max-width:none;box-sizing:border-box;display:flex;flex-direction:column;max-height:min(440px,calc(100vh - 76px))}
+.e-lead-note .eln-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -14px 10px;padding:0 14px;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
+.e-lead-note .eln-rev+.eln-rev{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.2)}
+.e-lead-note .eln-passed::first-letter{text-transform:uppercase}
+.e-lead-note .eln-counts{margin:-2px 0 8px;font:12px var(--mono);color:var(--bub-dim)}
+.e-lead-note small{display:block;color:var(--bub-dim);font:600 10.5px var(--sans);letter-spacing:.6px;text-transform:uppercase}
+.e-lead-note .eln-note{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:wrap}
+.e-lead-note .tour-actions{flex:none}
 /* A field on the fill: paper, so what is typed reads as the reader's own. */
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
@@ -5462,7 +5472,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
              <header>, which the sweep walks. Without it the sweep stamped data-i18n-text on the
              visible notch and a later language switch pasted that stale label over a live role.
              The drum keeps saying its own empty notch: syncRoleDrum is re-run by applyUiLang. -->
-        <div id="roleDrum" role="spinbutton" tabindex="0" aria-label="Role class" data-i18n-skip
+        <div id="roleDrum" role="spinbutton" tabindex="0" aria-label="Role" data-i18n-skip
              title="Who is on the chat, filling {ROLE} in internal comments">
           <div class="rd-track"><span class="rd-prev"></span><span class="rd-cur"></span><span class="rd-next"></span></div>
         </div>

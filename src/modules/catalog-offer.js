@@ -34,6 +34,7 @@ import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } f
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
+import { leadNoteFound, leadNoteLoads, leadNotesAsked, leadNoteShown, openLeadNotes, syncLeadNotes } from "./lead-notes.js";
 import { closeModal } from "./dialog.js";
 import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
@@ -997,6 +998,7 @@ function leadNextMaybe(c,src,active){
 const GAP_EVERY_MS=2000;
 let gapNext=null, gapTimer=0;
 function loadAtGap(c,src){
+  leadNoteFound(c);
   if(gapNext && +gapNext.c.rev>+c.rev) return;
   gapNext={c:c, src:src};
   tryGap();
@@ -1020,10 +1022,11 @@ function loadLeadNow(){
 function leadStillDue(w,held){
   return !!w && !!held && heldLed() && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
 }
+const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
+function offerUp(){ return up(document.getElementById("eCatalogOffer")); }
 /* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
    conversations. No tabs to ask is no gap. */
 function atGap(){
-  const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
   const tour=typeof hooks.tourActive==="function" && !!hooks.tourActive();
   const lanes=!!document.body && document.body.classList.contains("e-lanes");
   const asking=Array.from(document.querySelectorAll(".bub-ask")).some(n=>up(n) && n.getAttribute("role")!=="status");
@@ -1036,14 +1039,17 @@ function atGap(){
 function acceptOffer(c,sig,src,ed){
   const marks=ed ? editionMarksFrom(ed.held,ed.changes,ed.name) : null;
   const was=ed ? keepEditionMarks(c,marks) : null;
+  if(ed && ed.told) leadNoteLoads(c,ed.changes.counts);
   Promise.resolve(src.accept(sig)).then(()=>{
     const now=storedCatalog(), landed=!!now && eCatalogSignature(now)===sig;
     if(ed && !landed) putEditionMarksBack(c,was);
+    if(landed && !(ed && ed.told)) leadNotesAsked(c);
     paintCatWaiting();
     if(!ed || !landed) return;
     const counts=editionCountWords(ed.changes.counts);
-    // A load nobody pressed for is always said, and says whose it is.
+    // A load nobody pressed for is always said, and says whose it is: in its note's bubble where that stands now, else in the line.
     const told=!!ed.told; /* plant:lead-next-told */
+    if(told && leadNoteShown(c.rev)){ if(marks) washEdition(marks); return; }
     if(told) statusEvent(counts.length
       ? editionSaid(ed.name,t("Rev {R} loaded from the team leader: {COUNTS}"),t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
       : editionSaid(ed.name,t("Rev {R} loaded from the team leader."),t("Revision {E} loaded from the team leader.")));
@@ -1096,7 +1102,8 @@ function arriveAtName(wrap){
 /* AN UPDATE LEFT WAITING, by Not now, by Escape, or by a refusal remembered from before: the name on the band wears a
    dot and opens that offer again, forced past the refusal because opening it is asking. Only while it is still an
    edition of the catalog in use that is not the one loaded; otherwise the name is inert again. The team leader's next
-   revision waiting for a gap wears the same dot first, and its press loads it with nothing asked. */
+   revision waiting for a gap wears the same dot first, and its press loads it with nothing asked. The leader's notes
+   folded away (lead-notes.js) wear it last, and its press opens them. */
 let edWaiting=null;
 function leaveWaiting(c,src,active){
   if(!isCatalogUpdate(c,active) || catalogEditionOlder(c.version,active.version)) return;
@@ -1111,16 +1118,18 @@ function paintCatWaiting(){
   if(edWaiting && !(isCatalogUpdate(edWaiting.c,held) && eCatalogSignature(edWaiting.c)!==eCatalogSignature(held)
     && !catalogEditionOlder(edWaiting.c.version,held.version))) edWaiting=null;
   const lead=gapNext ? gapNext.c : null;
+  const noted=syncLeadNotes(atGap,offerUp,paintCatWaiting) && !lead && !edWaiting;
   let dot=el.querySelector(".cn-dot");
-  el.classList.toggle("is-waiting",!!(lead || edWaiting));
-  if(!lead && !edWaiting){
+  el.classList.toggle("is-waiting",!!(lead || edWaiting || noted));
+  if(!lead && !edWaiting && !noted){
     if(dot) dot.remove();
     ["role","tabindex","title","aria-label"].forEach(a=>el.removeAttribute(a));
     el.onclick=el.onkeydown=null;
     return;
   }
   if(!dot){ dot=document.createElement("span"); dot.className="cn-dot"; dot.setAttribute("aria-hidden","true"); el.insertBefore(dot,el.firstChild); }
-  const words=lead ? editionSaid(editionNameOf(lead),t("Load rev {R} from the team leader now"),t("Load revision {E} from the team leader now"))
+  const words=noted ? t("Note from the team leader")
+    : lead ? editionSaid(editionNameOf(lead),t("Load rev {R} from the team leader now"),t("Load revision {E} from the team leader now"))
     : editionSaid(editionNameOf(edWaiting.c),t("Show rev {R}, waiting to be loaded"),t("Show revision {E}, waiting to be loaded"));
   el.setAttribute("role","button");
   el.setAttribute("tabindex","0");
@@ -1129,7 +1138,7 @@ function paintCatWaiting(){
   el.onclick=pressWaiting;
   el.onkeydown=e=>{ if(e.key!=="Enter" && (e.key!==" " || !focusRingOn(el))) return; e.preventDefault(); e.stopPropagation(); if(!e.repeat) pressWaiting(); };
 }
-function pressWaiting(){ if(gapNext) loadLeadNow(); else reopenWaiting(); } /* plant:lead-press */
+function pressWaiting(){ if(gapNext) loadLeadNow(); else if(edWaiting) reopenWaiting(); else { openLeadNotes(true); paintCatWaiting(); } } /* plant:lead-press */
 function reopenWaiting(){
   const w=edWaiting, up=document.getElementById("eCatalogOffer");
   if(!w) return;
@@ -1501,6 +1510,8 @@ function takeHostCatalogFile(args){
   eOfferCatalog(c,name,where,!!asked,!!asked,builtIn,notOnTeam==="off-roster");
 }
 function wireHostCatalogWatch(){
+  // The notes nobody closed before this start, once the desk stands.
+  setTimeout(paintCatWaiting,0);
   const h=(typeof window!=="undefined" && window.E_HOST)||null;
   if(!h || typeof h.onCatalogFile!=="function") return;
   /* A FILE THE HOST HANDED AND THIS ENGINE REFUSED is said as a double-clicked one is, found or

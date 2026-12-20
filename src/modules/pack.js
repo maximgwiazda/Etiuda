@@ -93,14 +93,18 @@ function eNotice(id,lead,body,onDismiss,act){
   x.onclick=()=>{ dropNotice(d); if(onDismiss) onDismiss(); };
   row.appendChild(x);
   d.appendChild(row);
+  hangNotice(d,from);
+  return d;
+}
+/* A notice put on the page under the control `from` names, or under the notice already hanging there. */
+function hangNotice(d,from,opts){
   d.setAttribute("data-from",from);
   (document.body||document.documentElement).appendChild(d);
   hangBubble(d, ()=>{
     const all=[...document.querySelectorAll(".e-notice[data-from]")].filter(n=>n.getAttribute("data-from")===from && !n.closest(".e-gone"));
     const i=all.indexOf(d);
     return i>0 ? all[i-1] : document.querySelector(from);
-  });
-  return d;
+  }, opts);
 }
 /* Shown the moment a write fails and taken down by the write that settles it. A dismissal holds
    until then, and the person who saw the notice is told when the changes are safe again. The bubble is the first telling;
@@ -363,5 +367,5 @@ export {
   packSnapshot,
   packUndoFor,
   BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,
-  syncSaveNotice, showDeskNotices, eNotice, dropNotice, whoOptions, isFavourite, isIntentFavourite,
+  syncSaveNotice, showDeskNotices, eNotice, hangNotice, dropNotice, whoOptions, isFavourite, isIntentFavourite,
 };
