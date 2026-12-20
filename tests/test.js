@@ -3481,7 +3481,7 @@ function markLab(o) {
     const sg = read("signin.js");
     ["let firstSigninPending=", "function firstSigninStands(", "function onFirstSigninClosed(", "function tellFirstSigninClosed(",
       "function deskWorks(", "function firstSigninDue(", "function openFirstSignin(", "function closeFirstSignin(",
-      "function bootFirstSignin(", "function signinChanged("]
+      "function bootFirstSignin(", "function landDoor(", "function raiseDoor(", "const DOOR_LEAVES=", "function doorCover(", "function signinChanged("]
       .forEach(m => slices.push(extractDecl(sg, m)));
     sb.signinHasView = true;
     sb.signinV = { works: !o.signin.due };

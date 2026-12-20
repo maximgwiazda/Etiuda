@@ -6274,6 +6274,24 @@ CASES.stopInstant = async (s, swap) => {
       && ST.eSaveTrouble() !== null && ST.lsGet("ePendingEdit2") === "unsaved-retry"
       && replyField.value === "Half-written reply to customer";
 
+    /* Check 2c: a stop heard before the opening's own door has run raises nothing; bootFirstSignin then lands it. */
+    const pgEarly = await import("data:text/javascript;base64," + Buffer.from(
+      sgnText.replace(/from "\.\/storage\.js"/g, 'from "' + storageUrl + '"').replace(/from "\.\//g, 'from "' + dir) + "\n//early\n").toString("base64"));
+    fsHidden = true; classes.clear();
+    let cbEarly = null, curEarly = seatedView;
+    const lands = [];
+    globalThis.window.E_HOST = { signinState: () => curEarly, onSignin: fn => { cbEarly = fn; } };
+    pgEarly.wireSignin();
+    curEarly = stoppedView;
+    cbEarly(stoppedView);
+    pgEarly.signinNow();
+    await Promise.resolve();
+    const earlyHeld = pgEarly.firstSigninStands() === false && fsEl.hidden === true;
+    pgEarly.bootFirstSignin(fn => lands.push(fn));
+    const earlyWaits = fsEl.hidden === true && pgEarly.firstSigninStands() === true;
+    lands.splice(0).forEach(fn => fn());
+    const earlyOk = earlyHeld && earlyWaits && fsEl.hidden === false;
+
     /* Check 2b: eDeskFlush itself throwing does not stop the door from rising. */
     globalThis.__b3a2bFlushThrows = 0;
     const throwStorageUrl = "data:text/javascript;base64," + Buffer.from(
@@ -6287,13 +6305,14 @@ CASES.stopInstant = async (s, swap) => {
     let cb2 = null, cur2 = seatedView;
     globalThis.window.E_HOST = { signinState: () => cur2, onSignin: fn => { cb2 = fn; } };
     pgThrow.wireSignin();
+    pgThrow.bootFirstSignin();
     cur2 = stoppedView;
     cb2(stoppedView);
     const throwFlushOk = globalThis.__b3a2bFlushThrows === 1 && pgThrow.firstSigninStands() === true
       && fsEl.hidden === false && replyField.value === "Half-written reply to customer";
 
     return startsWorking && workingQuiet && flushBeforeDoor && doorStood && workUntouched
-      && noDoubleFlush && hasWayOut && wayOutKbdOk && returnedOk && signedOutRaises && signedOutLowers && failedStorageFlushOk && throwFlushOk;
+      && noDoubleFlush && hasWayOut && wayOutKbdOk && returnedOk && signedOutRaises && signedOutLowers && failedStorageFlushOk && earlyOk && throwFlushOk;
   } finally {
     if (!hadSyncNotice) delete HK.hooks.syncSaveNotice; else HK.hooks.syncSaveNotice = prevSyncNotice;
     if (!hadThrowCalls) delete globalThis.__b3a2bFlushThrows; else globalThis.__b3a2bFlushThrows = prevThrowCalls;
@@ -7903,8 +7922,8 @@ if (!PLANTS_OFF) {
     check(r.red, "dsgp20 plant " + from.trim().slice(0, 50) + " turns pickAskDoor red" + said(r));
   }
   /* B-3a2b plants: stop's instant flush and door raise, shell picker hide, and browser build's door. */
-  await plantWire("dsgp21", ["    try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */\n", ""], "stopInstant");
-  await plantWire("dsgp22", ["    openFirstSignin(); /* plant:stop-raise-door */\n", ""], "stopInstant");
+  await plantWire("dsgp21", ["  try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */\n", ""], "stopInstant");
+  await plantWire("dsgp22", ["  landDoor(); /* plant:stop-raise-door */\n", ""], "stopInstant");
   await plantWire("dsgp23", ["  if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */\n", ""], "stopHidePickerShell");
   await plantWire("dsgp24", ["    if(!signinHost()) return true; /* plant:door-due-browser */\n", ""], "browserDoor");
   await plantWire("dsgp25", ["  if(!signinHost()) return true; /* plant:door-holds-browser */\n", ""], "browserDoor");

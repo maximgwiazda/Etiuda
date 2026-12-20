@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 40;
+const EXPECTED = 48;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -150,6 +150,73 @@ async function launchDeskPage(browser, cfg) {
   if (cfg.catalog) await E.seedCatalog(page, cfg.catalog);
   await page.goto(cfg.url || ENGINE_URL, { waitUntil: "domcontentloaded" });
   return { ctx, page };
+}
+
+/* A seated desk with the sample loaded and `open` standing on it: Settings, a card's menu, or an editor typed in beside the network
+   proxy's question. */
+async function workingDesk(browser, url, open) {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 1280, height: 860 });
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.evaluateOnNewDocument(seated => {
+    try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eNameAsked"]) localStorage.setItem(k, "1"); } catch (e) {}
+    const heard = { store: [], signin: [] };
+    let view = seated;
+    window.__pickerShut = 0;
+    window.__say = (v, words) => { view = v; words.forEach(w => heard[w].forEach(fn => fn(w === "store" ? true : v))); };
+    window.E_HOST = { shown: true, signinState: () => view, onSignin: fn => { heard.signin.push(fn); }, onStore: fn => { heard.store.push(fn); },
+      storeState: () => ({ shown: false }), closePicker: () => { window.__pickerShut++; } };
+  }, SEATED_VIEW());
+  await E.seedCatalog(page, fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8"));
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.getElementById("ecYes") || document.querySelector("#list .card"), { timeout: 20000 });
+  await page.evaluate(() => { const b = document.getElementById("ecYes"); if (b) b.click(); });
+  await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil")
+    && !document.body.classList.contains("e-launch-out"), { timeout: 20000 });
+  if (open === "settings") {
+    await page.evaluate(() => { document.getElementById("settingsBtn").click(); document.querySelector('#settingsMenu [data-act="settings"]').click(); });
+    const account = () => [...document.querySelectorAll("#screenHost .sx-sec")].find(b => b.textContent.trim() === "Account");
+    await page.waitForFunction(account, { timeout: 10000 });
+    await (await page.evaluateHandle(account)).click();
+    await page.waitForFunction(() => /Account/.test((document.querySelector("#screenHost .sx-sec.on") || {}).textContent || ""), { timeout: 10000 });
+  } else if (open === "menu") {
+    await page.click("#list .card .txt", { button: "right" });
+    await page.waitForSelector("body > .menu.e-ctx", { visible: true, timeout: 10000 });
+  } else {
+    await page.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click());
+    await page.waitForSelector("#modalCard textarea", { visible: true, timeout: 10000 });
+    await page.focus("#modalCard textarea");
+    await page.evaluate(() => document.querySelector("#modalCard textarea").setSelectionRange(0, 0));
+    await page.keyboard.type("ZZZ");
+    await page.evaluate(() => { const p = document.createElement("div"); p.id = "eProxyAsk"; p.className = "bub bub-ask"; p.style.cssText = "position:fixed;left:40px;top:80px;width:120px;height:60px"; document.body.appendChild(p); });
+  }
+  return { ctx, page };
+}
+/* The desk stopped, told in the order `words`: whether the sign-in screen stands within a second, and whatever is drawn over it. */
+async function stopsHeard(page, words) {
+  await page.evaluate((v, w) => window.__say(v, w), DOOR_VIEW(), words);
+  await page.waitForFunction(() => document.body.classList.contains("e-first-signin"), { timeout: 1000 }).catch(() => {});
+  return page.evaluate(() => {
+    const fs = document.getElementById("firstSignin"), over = new Set();
+    for (let y = 50; y < innerHeight; y += 20) for (let x = 10; x < innerWidth; x += 20) {
+      const e = document.elementFromPoint(x, y);
+      if (e && !fs.contains(e)) { const top = e.closest("body > *"); over.add(top ? top.id || String(top.className) : e.tagName); }
+    }
+    const mark = document.getElementById("sampleMark");
+    return { up: document.body.classList.contains("e-first-signin") && !fs.hidden, over: [...over], inDoor: fs.contains(document.activeElement),
+      pickerShut: window.__pickerShut, settingsUnder: !!document.querySelector("#screenHost:not([hidden]) #setBody"), banner: !mark || getComputedStyle(mark).display === "none" };
+  });
+}
+async function signsBackIn(page) {
+  await page.evaluate(v => window.__say(v, ["store", "signin"]), SEATED_VIEW());
+  await page.waitForFunction(() => !document.body.classList.contains("e-first-signin"), { timeout: 2000 }).catch(() => {});
+  return page.evaluate(() => {
+    const ta = document.querySelector("#modalCard textarea"), r = ta && ta.getBoundingClientRect();
+    const at = ta && document.elementFromPoint(r.right - 12, r.bottom - 8);
+    return { down: !document.body.classList.contains("e-first-signin"), typed: ta ? (/^Z+Q?/.exec(ta.value) || [""])[0] : "", front: !!at && !!at.closest("#modal"),
+      under: document.querySelectorAll(".e-under-door").length };
+  });
 }
 
 const browser = await puppeteer.launch({
@@ -642,6 +709,37 @@ try {
     await ctx.close();
   }
 
+  /* Part 5: a running desk that stops working. The shell says the store before the sign-in as it signs out (shell/main.js signinLeave),
+     so Settings, where Sign out is, reads the stopped view before the sign-in's own word comes. */
+  const atSettings = await workingDesk(browser, ENGINE_URL, "settings");
+  const bySettings = await stopsHeard(atSettings.page, ["store", "signin"]);
+  await atSettings.page.keyboard.press("Escape");
+  const pageKept = await atSettings.page.evaluate(() => (document.querySelector("#screenHost .sx-sec.on") || {}).textContent || "");
+  check(bySettings.up && pageKept.trim() === "Account" && bySettings.over.length === 0 && bySettings.inDoor && bySettings.pickerShut === 1 && bySettings.settingsUnder,
+    "fs5a signed out in Settings, which hears of it first: the sign-in screen stands at once over Settings, holds the keyboard and puts the quick replies away, and Escape on it turns no page of Settings underneath (" + JSON.stringify([bySettings, pageKept]) + ")");
+  await atSettings.ctx.close();
+
+  const atPainter = await workingDesk(browser, ENGINE_URL, "settings");
+  const byPainter = await stopsHeard(atPainter.page, ["store"]);
+  check(byPainter.up && byPainter.over.length === 0 && byPainter.inDoor,
+    "fs5b a stop that only a repaint has read raises the sign-in screen all the same (" + JSON.stringify(byPainter) + ")");
+  await atPainter.ctx.close();
+
+  const atEditor = await workingDesk(browser, ENGINE_URL, "editor");
+  const byEditor = await stopsHeard(atEditor.page, ["store", "signin"]);
+  await atEditor.page.keyboard.type("Q");
+  const kept = await signsBackIn(atEditor.page);
+  check(byEditor.up && byEditor.over.join() === "eProxyAsk" && byEditor.inDoor && byEditor.banner
+    && kept.down && kept.typed === "ZZZ" && kept.front && kept.under === 0,
+    "fs5c an editor with typing in it waits under the sign-in screen, out of sight and of the keyboard's reach, with only the proxy's question left standing, and is in front again with its typing once signed in ("
+      + JSON.stringify([byEditor, kept]) + ")");
+  await atEditor.ctx.close();
+
+  const atMenu = await workingDesk(browser, ENGINE_URL, "menu");
+  const byMenu = await stopsHeard(atMenu.page, ["signin"]);
+  check(byMenu.up && byMenu.over.length === 0 && byMenu.inDoor, "fs5d a card's open menu does not stand over the sign-in screen (" + JSON.stringify(byMenu) + ")");
+  await atMenu.ctx.close();
+
   /* Part 4: inline plant proofs (ETIUDA_PLANTS=off skips cleanly with NOT RUN) */
   const plantSpecs = [
     ["fs4a lifting plant:door-due-works causes unseated desk to skip the door", "door-due-works", async lab => {
@@ -736,6 +834,40 @@ try {
       const opened = await page.evaluate(() => document.body.classList.contains("e-first-signin"));
       await ctx.close();
       return opened === true;
+    }],
+    ["fs4g lifting plant:door-any-reader leaves a stop that only a repaint has read without the sign-in screen", "door-any-reader", async lab => {
+      const htmlPath = path.join(lab, "any-reader.html");
+      if (await buildLiftedHtml("src/modules/signin.js", "door-any-reader", htmlPath) < 0) return false;
+      const d = await workingDesk(browser, "file:///" + htmlPath.replace(/\\/g, "/"), "settings");
+      const r = await stopsHeard(d.page, ["store"]);
+      await d.ctx.close();
+      return r.up === false;
+    }],
+    ["fs4j lifting plant:door-over-section lets Escape on the sign-in screen turn the page of Settings underneath", "door-over-section", async lab => {
+      const htmlPath = path.join(lab, "over-section.html");
+      if (await buildLiftedHtml("src/modules/settings.js", "door-over-section", htmlPath) < 0) return false;
+      const d = await workingDesk(browser, "file:///" + htmlPath.replace(/\\/g, "/"), "settings");
+      const r = await stopsHeard(d.page, ["store", "signin"]);
+      await d.page.keyboard.press("Escape");
+      const on = await d.page.evaluate(() => (document.querySelector("#screenHost .sx-sec.on") || {}).textContent || "");
+      await d.ctx.close();
+      return r.up === true && on.trim() !== "Account";
+    }],
+    ["fs4h lifting plant:door-cover leaves an open editor over the sign-in screen", "door-cover", async lab => {
+      const htmlPath = path.join(lab, "cover.html");
+      if (await buildLiftedHtml("src/modules/signin.js", "door-cover", htmlPath) < 0) return false;
+      const d = await workingDesk(browser, "file:///" + htmlPath.replace(/\\/g, "/"), "editor");
+      const r = await stopsHeard(d.page, ["store", "signin"]);
+      await d.ctx.close();
+      return r.up === true && r.over.includes("modal");
+    }],
+    ["fs4i lifting plant:door-at-once makes the sign-in screen wait out the opening's time limit", "door-at-once", async lab => {
+      const htmlPath = path.join(lab, "at-once.html");
+      if (await buildLiftedHtml("src/modules/signin.js", "door-at-once", htmlPath) < 0) return false;
+      const d = await workingDesk(browser, "file:///" + htmlPath.replace(/\\/g, "/"), "settings");
+      const r = await stopsHeard(d.page, ["store", "signin"]);
+      await d.ctx.close();
+      return r.up === false;
     }]
   ];
 

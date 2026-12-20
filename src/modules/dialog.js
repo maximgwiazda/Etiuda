@@ -1413,7 +1413,7 @@ function tabTargetIn(card, back){
    and the export's name, which stands over everything, the shared dialog included. The last one
    appended is the one on top. */
 function openCover(){
-  const all=document.querySelectorAll("body > .modal:not(#modal):not(.e-gone)");
+  const all=document.querySelectorAll("body > .modal:not(#modal):not(.e-gone):not(.e-under-door)");
   return all.length ? all[all.length-1] : null;
 }
 

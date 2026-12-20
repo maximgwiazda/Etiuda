@@ -705,7 +705,7 @@ body.e-backdrop{background:transparent}
    band pixel the tint leaves uncovered arrives sharp however heavy the scrim. Measured with a
    dialog up, band alpha .93 against 1.00 over the cards and 3.0x their edge energy. The floor
    goes back under the whole window while one is open, the tint above it unchanged. */
-body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest)){background:var(--bg)}
+body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest):not(.e-under-door)){background:var(--bg)}
 body.e-backdrop .dotfield{background:var(--bg)}
 body.e-backdrop header{
   background:linear-gradient(var(--header-bg) 0 0) no-repeat left bottom/100% calc(100% - var(--band-h,36px));
@@ -4026,11 +4026,14 @@ body.e-first-signin #railHit,
 body.e-first-signin #intentRail,
 body.e-first-signin #lanes,
 body.e-first-signin .fills,
+body.e-first-signin #sampleMark,
 body.e-first-signin .stage>.scroller>.shell{display:none!important}
 /* The tab strip leaves unseen and keeps its place: it gives the band its height, and the band is one height on every screen. */
 body.e-first-signin #tabsWrap{visibility:hidden!important} /* plant:door-band-height */
 body.e-first-signin header{padding-bottom:0;border-bottom:0}
 body.e-first-signin .stage>.dotfield{content-visibility:hidden}
+/* What stood open when the door rose over the desk (signin.js, doorCover): kept as it was, not drawn, not reached. */
+.e-under-door,.e-under-door *{visibility:hidden!important;pointer-events:none!important}
 .fs-screen{grid-area:1/1;position:relative;z-index:2;min-height:0;background:var(--bg);color:var(--ink);overflow:auto;display:flex;flex-direction:column}
 .fs-screen[hidden]{display:none!important}
 .fs-grid{display:grid;grid-template-columns:1fr 1fr;flex:1 1 auto;min-height:100%}
@@ -24503,7 +24506,7 @@ What is typed here stays in this browser.`;
     return null;
   }
   function openCover() {
-    const all = document.querySelectorAll("body > .modal:not(#modal):not(.e-gone)");
+    const all = document.querySelectorAll("body > .modal:not(#modal):not(.e-gone):not(.e-under-door)");
     return all.length ? all[all.length - 1] : null;
   }
 
@@ -31824,6 +31827,7 @@ What is typed here stays in this browser.`;
       signinV = signinRead(null);
       signinHasView = false;
     }
+    if (doorLand && signinHasView && !deskWorks() && !firstSigninStands()) queueMicrotask(raiseDoor);
     return signinV;
   }
   function deskWorks(v) {
@@ -31851,6 +31855,7 @@ What is typed here stays in this browser.`;
   var firstSigninPending = false;
   var firstSigninOpen = false;
   var firstSigninWaits = [];
+  var doorLand = null;
   function firstSigninStands() {
     return !!(firstSigninPending || firstSigninOpen);
   }
@@ -31941,6 +31946,7 @@ What is typed here stays in this browser.`;
     firstSigninPending = false;
     firstSigninOpen = false;
     doorMoreOpen = false;
+    doorCover(false);
     if (typeof document !== "undefined") {
       document.body.classList.remove("e-first-signin");
       const el = $2("#firstSignin");
@@ -31953,6 +31959,11 @@ What is typed here stays in this browser.`;
     tellFirstSigninClosed();
   }
   function bootFirstSignin(land) {
+    const now = (fn) => fn();
+    doorLand = typeof land === "function" ? land : now;
+    if (doorLand !== now) land(() => {
+      doorLand = now;
+    });
     if (!firstSigninPending && !firstSigninOpen && !firstSigninDue()) return;
     if (!firstSigninDue()) {
       if (firstSigninOpen) closeFirstSignin();
@@ -31960,16 +31971,44 @@ What is typed here stays in this browser.`;
       tellFirstSigninClosed();
       return;
     }
+    landDoor();
+  }
+  function landDoor() {
     firstSigninPending = true;
-    const run = () => {
+    doorLand(() => {
       if (!firstSigninDue()) {
         closeFirstSignin();
         return;
       }
       openFirstSignin();
-    };
-    if (typeof land === "function") land(run);
-    else run();
+    });
+  }
+  function raiseDoor() {
+    if (!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
+    try {
+      eDeskFlush();
+    } catch (e) {
+    }
+    try {
+      const h = eHost();
+      if (h && typeof h.closePicker === "function") h.closePicker();
+    } catch (e) {
+    }
+    if (signinOpen) closeSigninPanel(false);
+    doorCover(true);
+    landDoor();
+    return true;
+  }
+  var DOOR_LEAVES = "header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eRescue,#eTestBand,.e-launch-veil";
+  function doorCover(on) {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    if (!on) {
+      document.querySelectorAll(".e-under-door").forEach((el) => el.classList.remove("e-under-door"));
+      return;
+    }
+    Array.prototype.forEach.call(document.body.children || [], (el) => {
+      if (!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door");
+    });
   }
   function signinOwnTrialWords(v) {
     return [
@@ -32868,7 +32907,6 @@ What is typed here stays in this browser.`;
     }
   }
   function signinChanged(v, answered) {
-    const wasWorking = signinHasView && deskWorks();
     signinV = signinRead(v);
     signinHasView = true;
     paintSigninButton();
@@ -32883,18 +32921,7 @@ What is typed here stays in this browser.`;
       signinTell();
       return;
     }
-    if (wasWorking && !deskWorks()) {
-      try {
-        eDeskFlush();
-      } catch (e) {
-      }
-      try {
-        const h = eHost();
-        if (h && typeof h.closePicker === "function") h.closePicker();
-      } catch (e) {
-      }
-      if (signinOpen) closeSigninPanel(false);
-      openFirstSignin();
+    if (raiseDoor()) {
       signinTell();
       return;
     }
@@ -45335,6 +45362,7 @@ What is typed here stays in this browser.`;
   var sxEscWired = false;
   function onSectionEscape(e) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
+    if (firstSigninOpenNow()) return;
     if (screenOn !== "settings" || !sxOn || sxOn === "all" || String(sxQuery || "").trim()) return;
     if (scCaptureId || hkListening) return;
     const target = e.target, tag = target && target.tagName;

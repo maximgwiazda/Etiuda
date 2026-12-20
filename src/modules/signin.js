@@ -181,6 +181,8 @@ function signinNow(){
   const h=signinHost();
   if(!h) return signinRead(null);
   try{ signinV=signinRead(h.signinState()); signinHasView=true; }catch(e){ signinV=signinRead(null); signinHasView=false; }
+  /* A painter's read can be the first to find the desk stopped: the door rises once that paint is done. */
+  if(doorLand && signinHasView && !deskWorks() && !firstSigninStands()) queueMicrotask(raiseDoor); /* plant:door-any-reader */
   return signinV;
 }
 /* THE DESK'S ONE GATE ON THE PAGE: reads the shell view's works (shell/main.js signinWorksOf). No host answers false. */
@@ -206,7 +208,7 @@ function firstSigninDue(v){
   if(!v || typeof v!=="object") return false;
   return !deskWorks(signinRead(v));
 }
-let firstSigninPending=false, firstSigninOpen=false, firstSigninWaits=[];
+let firstSigninPending=false, firstSigninOpen=false, firstSigninWaits=[], doorLand=null;
 function firstSigninStands(){ return !!(firstSigninPending || firstSigninOpen); }
 /* Whether the door holds offers, intake and invitations: while the door stands, or once a view was read and deskWorks() is false. */
 function doorHolds(){
@@ -280,6 +282,7 @@ function closeFirstSignin(){
   firstSigninPending=false;
   firstSigninOpen=false;
   doorMoreOpen=false;
+  doorCover(false);
   if(typeof document!=="undefined"){
     document.body.classList.remove("e-first-signin");
     const el=$("#firstSignin");
@@ -288,14 +291,39 @@ function closeFirstSignin(){
   tellFirstSigninClosed();
 }
 function bootFirstSignin(land){
+  /* Once the opening has landed a door rises at once: asked again then, `land` would wait out its own time limit. */
+  const now=fn=>fn();
+  doorLand=typeof land==="function" ? land : now;
+  if(doorLand!==now) land(()=>{ doorLand=now; }); /* plant:door-at-once */
   if(!firstSigninPending && !firstSigninOpen && !firstSigninDue()) return;
   if(!firstSigninDue()){ if(firstSigninOpen) closeFirstSignin(); firstSigninPending=false; tellFirstSigninClosed(); return; }
+  landDoor();
+}
+function landDoor(){
   firstSigninPending=true;
-  const run=()=>{
+  doorLand(()=>{
     if(!firstSigninDue()){ closeFirstSignin(); return; }
     openFirstSignin();
-  };
-  if(typeof land==="function") land(run); else run();
+  });
+}
+/* THE DOOR RISES OVER A RUNNING DESK that a view says has stopped, whoever read that view first. Not before bootFirstSignin has run,
+   which lands the opening's door itself. True where this call raised it. */
+function raiseDoor(){
+  if(!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
+  try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */
+  try{ const h=eHost(); if(h && typeof h.closePicker==="function") h.closePicker(); }catch(e){}
+  if(signinOpen) closeSigninPanel(false);
+  doorCover(true); /* plant:door-cover */
+  landDoor(); /* plant:stop-raise-door */
+  return true;
+}
+/* WHAT STOOD OVER THE DESK WAITS UNDER THE DOOR AS IT WAS, an editor's typing and all, out of sight and of the keyboard's reach, and
+   stands again once the door lowers. What opens on the door itself is left alone, and so is the network proxy's question. */
+const DOOR_LEAVES="header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eRescue,#eTestBand,.e-launch-veil";
+function doorCover(on){
+  if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return;
+  if(!on){ document.querySelectorAll(".e-under-door").forEach(el=>el.classList.remove("e-under-door")); return; }
+  Array.prototype.forEach.call(document.body.children||[], el=>{ if(!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door"); });
 }
 /* The trial the ask-your-lead panel names, from the certificate's end. */
 function signinOwnTrialWords(v){
@@ -1115,7 +1143,6 @@ function closeSigninPanel(back){
 /* The view changed: the button, the open panel, and Settings where it is open. The panel opens by itself only when a sign-in's
    answer comes back, never at start. */
 function signinChanged(v, answered){
-  const wasWorking=signinHasView && deskWorks();
   signinV=signinRead(v);
   signinHasView=true;
   paintSigninButton();
@@ -1124,13 +1151,7 @@ function signinChanged(v, answered){
     if(!deskWorks()){ if(firstSigninOpen) paintFirstSignin(); signinTell(); return; } /* plant:door-close-works */
     closeFirstSignin(); signinTell(); return;
   }
-  if(wasWorking && !deskWorks()){
-    try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */
-    try{ const h=eHost(); if(h && typeof h.closePicker==="function") h.closePicker(); }catch(e){}
-    if(signinOpen) closeSigninPanel(false);
-    openFirstSignin(); /* plant:stop-raise-door */
-    signinTell(); return;
-  }
+  if(raiseDoor()){ signinTell(); return; }
   if(deskWorks() && firstSigninWaits.length) tellFirstSigninClosed();
   if(answered && signinShown(signinV) && !signinV.busy) signinOpen=true;
   if(signinOpen) paintSigninPanel();
