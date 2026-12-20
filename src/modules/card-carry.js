@@ -6,7 +6,9 @@ import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, toast } from "./ui-lang.js";
 import { CAT_LABELS_PL } from "./icons.js";
 import { CARD_BOOL_FLAGS } from "./card-fields.js";
+import { splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
+import { v2AltLabel, v2BracketLines, v2PlainMarker } from "./catalog-v2.js";
 
 /* WHAT A PERSON MADE OUTLIVES THE CATALOG UNDER IT. A card still there keeps its edit, star, hide
    and place; an edit whose card is gone becomes an own card, carrying all three; a star on a card
@@ -230,10 +232,37 @@ function takeTeamText(c,id,on){
   if(on) s.add(String(id)); else s.delete(String(id));
 }
 function teamTextTaken(c,id){ const s=takenFor.get(c); return !!s && s.has(String(id)); }
+/* THE SHAPE AN EDIT'S WORDS WERE WRITTEN IN: what the edit names, else what the card it was written against had; a labelled
+   alternative in the words says alternatives whatever either says. null where nothing tells. */
+const SHAPE=["alt","seq"];
+const shapeOf=x=>({alt:+x.alt ? 1 : 0, seq:+x.alt && +x.seq ? 1 : 0});
+const labelledIn=v=>v2BracketLines(v,true).some(l=>v2AltLabel(l));
+// Whether words can stand in a reply of that shape: one text holds no marker line, and steps no labelled one.
+const fitsShape=(v,s)=>s.alt ? !(s.seq && labelledIn(v)) : !v2PlainMarker(0,v);
+function editShape(o,b,bodies){
+  const s="alt" in o || b ? shapeOf(Object.assign({},b,o)) : null;
+  return bodies.some(k=>labelledIn(o[k])) ? {alt:1,seq:0} : s;
+}
+/* An edit's words keep that shape over the edition's card `m`; no line of them is touched. `left` is what still stands of `bodies`:
+   with none, or where the team's text was taken and what is left fits it, the edition's shape comes with its text. A language of `all` the
+   agent did not edit arrives with the edition only where it means the same in the edit's shape: the edition's shape is that one, or its
+   text is a single block that fits. Otherwise it stays as it was, or two alternatives would be copied as one message and one in pieces. */
+function keepShape(o,m,b,shape,bodies,left,took,all){
+  const was=JSON.stringify(o), team=shapeOf(m);
+  if(!left.length) SHAPE.forEach(k=>{ if(k in o && (took || !!+o[k]===!!team[k] || (b && !!+o[k]===!!+b[k]))) delete o[k]; });
+  else {
+    const s=took && left.length<bodies.length && left.every(k=>fitsShape(o[k],team)) ? team : shape;
+    SHAPE.forEach(k=>{ if(k in o || s[k]!==team[k]) o[k]=s[k]; });
+    const means=v=>(s.alt===team.alt && s.seq===team.seq) || (splitPartsRaw(v).length<2 && fitsShape(v,s)), txt=v=>String(v==null?"":v);
+    if(b) all.forEach(k=>{ if(!(k in o) && !means(m[k]) && fitsShape(b[k],s) && txt(b[k])!==txt(m[k])) o[k]=txt(b[k]); }); /* plant:other-language-means */
+  }
+  return JSON.stringify(o)!==was;
+}
 /* AFTER A MERGE, each of this desk's edits is read against the edition arriving: a field it now holds
    as the agent wrote it is dropped, so a later change of the lead's reaches this desk; one the lead
    changed otherwise stays the agent's unless the offer took the team's text; an own card the edition
-   now holds becomes that card, with whatever still differs kept as the agent's edit of it. `was` is
+   now holds becomes that card, with whatever still differs kept as the agent's edit of it; an edit of the
+   reply's words keeps the shape they were written in (keepShape). `was` is
    the edition being left, as far as it is known. Returns whether anything moved. */
 const UNSETTLED=["intents","next","nextWas","ext","changedAt"];
 function settleEdits(c,list,was){
@@ -241,17 +270,20 @@ function settleEdits(c,list,was){
   const now=new Map(list.map(m=>[catalogCardId(m),m])), old=new Map(was.map(m=>[m.id,m]));
   let moved=0;
   const flag=new Set(CARD_BOOL_FLAGS);
-  const text=new Set(editionFieldKeys(c,{langs:CONTENT_LANGS.map(code=>({code:code}))}).map(k=>k.key));
+  const fields=editionFieldKeys(c,{langs:CONTENT_LANGS.map(code=>({code:code}))}), bodyKeys=fields.filter(k=>k.field==="body").map(k=>k.key);
+  const text=new Set(fields.map(k=>k.key));
   const same=(k,a,b)=>flag.has(k) ? !!(+a||0)===!!(+b||0) : String(a==null?"":a)===String(b==null?"":b);
   const settled=k=>k.charAt(0)!=="_" && UNSETTLED.indexOf(k)<0;
   Object.keys(ov).forEach(id=>{
     const m=now.get(id), o=ov[id];
     if(!m || !o || typeof o!=="object") return;
     const b=old.get(id)||bases[id]||null, took=!!takes && takes.has(id);
+    const bodies=bodyKeys.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null;
     Object.keys(o).forEach(k=>{
-      if(!settled(k)) return;
+      if(!settled(k) || (shape && SHAPE.indexOf(k)>-1)) return;
       if(same(k,o[k],m[k]) || (took && text.has(k) && b && !same(k,b[k],m[k]))){ delete o[k]; moved++; }
     });
+    if(shape && keepShape(o,m,b,shape,bodies,bodies.filter(k=>k in o),took,bodyKeys)) moved++; /* plant:edit-keeps-shape */
     // The date stays with what is left of the edit, and alone is no edit.
     if(!Object.keys(o).some(k=>k!=="changedAt")){ delete ov[id]; moved++; }
   });
@@ -260,6 +292,8 @@ function settleEdits(c,list,was){
     if(!m || old.has(own.id)) return true;
     const o={};
     Object.keys(own).forEach(k=>{ if(k!=="id" && settled(k) && !same(k,own[k],m[k])) o[k]=own[k]; });
+    const left=bodyKeys.filter(k=>k in o);
+    if(left.length) keepShape(o,m,own,editShape(own,own,left),left,left,false,bodyKeys);
     if(Object.keys(o).length){ if(own.changedAt) o.changedAt=own.changedAt; ov[own.id]=o; }
     moved++;
     return false;

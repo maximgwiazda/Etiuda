@@ -13260,6 +13260,10 @@ What is typed here stays in this browser.`;
       if (CARD_UNBOXED_FLAGS.indexOf(f) > -1 && !(f in full)) return;
       if (!!full[f] !== !!base[f]) o[f] = full[f] ? 1 : 0;
     });
+    if (full.alt && cardFieldKeys("body").some((k) => k in o)) {
+      o.alt = 1;
+      o.seq = full.seq ? 1 : 0;
+    }
     if (!intentsEqualStored(full.intents, base.intents)) o.intents = full.intents;
     if ("next" in full && !nextEqualStored(full.next, base.next)) o.next = Array.isArray(full.next) ? full.next : [];
     if (o.next && Array.isArray(full.nextWas)) o.nextWas = full.nextWas.map(String);
@@ -29348,26 +29352,54 @@ What is typed here stays in this browser.`;
     const s = takenFor.get(c);
     return !!s && s.has(String(id));
   }
+  var SHAPE = ["alt", "seq"];
+  var shapeOf = (x) => ({ alt: +x.alt ? 1 : 0, seq: +x.alt && +x.seq ? 1 : 0 });
+  var labelledIn = (v) => v2BracketLines(v, true).some((l) => v2AltLabel(l));
+  var fitsShape = (v, s) => s.alt ? !(s.seq && labelledIn(v)) : !v2PlainMarker(0, v);
+  function editShape(o, b, bodies) {
+    const s = "alt" in o || b ? shapeOf(Object.assign({}, b, o)) : null;
+    return bodies.some((k) => labelledIn(o[k])) ? { alt: 1, seq: 0 } : s;
+  }
+  function keepShape(o, m, b, shape, bodies, left, took, all) {
+    const was = JSON.stringify(o), team = shapeOf(m);
+    if (!left.length) SHAPE.forEach((k) => {
+      if (k in o && (took || !!+o[k] === !!team[k] || b && !!+o[k] === !!+b[k])) delete o[k];
+    });
+    else {
+      const s = took && left.length < bodies.length && left.every((k) => fitsShape(o[k], team)) ? team : shape;
+      SHAPE.forEach((k) => {
+        if (k in o || s[k] !== team[k]) o[k] = s[k];
+      });
+      const means = (v) => s.alt === team.alt && s.seq === team.seq || splitPartsRaw(v).length < 2 && fitsShape(v, s), txt = (v) => String(v == null ? "" : v);
+      if (b) all.forEach((k) => {
+        if (!(k in o) && !means(m[k]) && fitsShape(b[k], s) && txt(b[k]) !== txt(m[k])) o[k] = txt(b[k]);
+      });
+    }
+    return JSON.stringify(o) !== was;
+  }
   var UNSETTLED = ["intents", "next", "nextWas", "ext", "changedAt"];
   function settleEdits(c, list2, was) {
     const ov = pack.overrides || {}, bases = pack.editBases || {}, takes = takenFor.get(c);
     const now = new Map(list2.map((m) => [catalogCardId(m), m])), old = new Map(was.map((m) => [m.id, m]));
     let moved = 0;
     const flag = new Set(CARD_BOOL_FLAGS);
-    const text = new Set(editionFieldKeys(c, { langs: CONTENT_LANGS.map((code) => ({ code })) }).map((k) => k.key));
+    const fields = editionFieldKeys(c, { langs: CONTENT_LANGS.map((code) => ({ code })) }), bodyKeys = fields.filter((k) => k.field === "body").map((k) => k.key);
+    const text = new Set(fields.map((k) => k.key));
     const same = (k, a, b) => flag.has(k) ? !!(+a || 0) === !!(+b || 0) : String(a == null ? "" : a) === String(b == null ? "" : b);
     const settled = (k) => k.charAt(0) !== "_" && UNSETTLED.indexOf(k) < 0;
     Object.keys(ov).forEach((id) => {
       const m = now.get(id), o = ov[id];
       if (!m || !o || typeof o !== "object") return;
       const b = old.get(id) || bases[id] || null, took = !!takes && takes.has(id);
+      const bodies = bodyKeys.filter((k) => k in o), shape = bodies.length ? editShape(o, b, bodies) : null;
       Object.keys(o).forEach((k) => {
-        if (!settled(k)) return;
+        if (!settled(k) || shape && SHAPE.indexOf(k) > -1) return;
         if (same(k, o[k], m[k]) || took && text.has(k) && b && !same(k, b[k], m[k])) {
           delete o[k];
           moved++;
         }
       });
+      if (shape && keepShape(o, m, b, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
       if (!Object.keys(o).some((k) => k !== "changedAt")) {
         delete ov[id];
         moved++;
@@ -29380,6 +29412,8 @@ What is typed here stays in this browser.`;
       Object.keys(own).forEach((k) => {
         if (k !== "id" && settled(k) && !same(k, own[k], m[k])) o[k] = own[k];
       });
+      const left = bodyKeys.filter((k) => k in o);
+      if (left.length) keepShape(o, m, own, editShape(own, own, left), left, left, false, bodyKeys);
       if (Object.keys(o).length) {
         if (own.changedAt) o.changedAt = own.changedAt;
         ov[own.id] = o;

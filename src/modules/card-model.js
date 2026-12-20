@@ -1,4 +1,4 @@
-import { cardFieldKey, cardStorageKeys, CARD_PLAIN_FIELDS, CARD_BOOL_FLAGS, CARD_UNBOXED_FLAGS } from "./card-fields.js";
+import { cardFieldKey, cardFieldKeys, cardStorageKeys, CARD_PLAIN_FIELDS, CARD_BOOL_FLAGS, CARD_UNBOXED_FLAGS } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { uiLang } from "./ui-lang.js";
 import { BASE_M, pack, savePack } from "./pack.js";
@@ -107,6 +107,8 @@ function overrideAgainstBase(base, full){
     if(CARD_UNBOXED_FLAGS.indexOf(f)>-1 && !(f in full)) return;
     if(!!full[f]!==!!base[f]) o[f]=full[f]?1:0;
   });
+  // An edit of a shaped reply's words names their shape, the same as the catalog's or not: a later edition may change the catalog's (card-carry.js).
+  if(full.alt && cardFieldKeys("body").some(k=>k in o)){ o.alt=1; o.seq=full.seq?1:0; }
   if(!intentsEqualStored(full.intents, base.intents)) o.intents=full.intents;
   // Whole list replaces, and only a caller that holds one says anything about it.
   if("next" in full && !nextEqualStored(full.next, base.next)) o.next=Array.isArray(full.next)?full.next:[];
