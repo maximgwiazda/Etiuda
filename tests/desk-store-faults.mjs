@@ -686,7 +686,7 @@ const PLANTS = [
   ["f8", "shell/sync/sync.cjs", swap("return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */", "return now; }; /* plant:saved-at-stamp */"), "a change stamped when it is merged"],
   ["f8", "shell/main.js", swap("  if (next) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }", "  if (false) try { deskSavedAt = savedAtNow(deskKeys || {}, next); }"), "no save time recorded"],
   ["f8", "shell/main.js", swap("    deskSavedAt = savedAtKept(doc && doc.savedAt); /* plant:saved-at-read */\n", ""), "the save times not read back from desk.json at a start"],
-  ["f8", "shell/main.js", swap("    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */\n", ""), "the save times not handed to the sync"],
+  ["f8", "shell/main.js", swap("    saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */\n", ""), "the save times not handed to the sync"],
 ];
 const only = process.argv.slice(2);
 const chosen = name => !only.length || only.indexOf(name.split(" ")[0]) >= 0;

@@ -75,7 +75,7 @@ const ALLOW = [
   [["shell/relay/channel.cjs"], /is the outbox: the files of this program's own/, "the relay channel's own outbox of files waiting for the relay", "outbox"],
   [["shell/sync/sync.cjs"], /this computer's outbox|plant:outbox-kept/, "personal sync's own outbox, a person's store and not a team's folder", "outbox"],
   [["shell/main.js"], /placeKindOk|driveTops|placeSlash|placeLeaf|placeJoin|placeUnder|placeRest|syncRootsFrom|placeCandidates|placeResolve|placeKept|readSyncRecords|driveSeen|liveSyncIo|gdriveSeen/,
-    "the Drive place rules: no desk calls them now, but Studio's pin slices them (its PLACE_DECLS) and tests/drive-join.mjs and tests/member-core.mjs run them, so they go once Studio stops slicing them", "drive-place"],
+    "the Drive place rules: the desk asks them only whether its catalog folder sits in a synced place (storeFolderShared), Studio's pin slices them (its PLACE_DECLS), and tests/drive-join.mjs and tests/member-core.mjs run them", "drive-place"],
   [["tests/README.md"], /^(    node tests\/|\| `)(shared-file-gone|team-join|folder-removed-sweep|drive-join|member-core)\.mjs/,
     "the harness's account of the legs that hold what was retired: the old sentence beside the new", null],
 ];

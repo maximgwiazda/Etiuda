@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 278; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
+const EXPECTED = 309;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -281,9 +281,9 @@ function worldOf(o) {
 
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
-const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
+const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
   "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave"];
-const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter"];
+const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
 function boot(src, o) {
@@ -1388,8 +1388,10 @@ async function backOf(src, off) {
 }
 async function backScene(src) {
   const off = await backOf(src, true), on = await backOf(src, false);
-  /* B's coming took the state, and with it A's switch: A back starts from its own account, on, whichever it had left it. */
-  const ok = [off, on].every(x => x.bStarted && x.backStarted && x.aside && !x.off && x.line === "on" && x.look === "on" && x.rt === "A's" && x.syncing);
+  /* The switch is A's own choice and comes back with the rest: off where A left it off, its sync state A's again and nothing looked at. Before
+     what was set aside came back it was on, whichever A had left it. */
+  const own = x => x.bStarted && x.backStarted && x.aside;
+  const ok = own(off) && off.off && off.line === "off" && !off.look && !off.syncing && own(on) && !on.off && on.line === "on" && on.look === "on" && on.rt === "A's" && on.syncing;
   return { ok, detail: brief({ off, on }) };
 }
 
@@ -1443,8 +1445,8 @@ async function answerMineJoinsScene(src) {
 
 /* (x6b) The account whose state it is keeps its own switch and owed end when another account's set-aside did not finish: A turned sync off
    everywhere with the store/end unanswered, signed out; B, seated, could not set the desk aside (a move failed and was put back) and went;
-   A back starts by itself (B's content aside), its switch stays off and its store/end stays owed: the row says ending, nothing is looked
-   at, and the next renewal posts the store/end. */
+   A back finds its own content where it was, nothing set aside from it, its switch off and its store/end owed: the row says ending, nothing is
+   looked at, and the next renewal posts the store/end. */
 async function answerMineOwnScene(src) {
   let failing = false;
   const fsWrap = real => new Proxy(real, {
@@ -1478,15 +1480,15 @@ async function answerMineOwnScene(src) {
   w.endDown = false;
   await T.signinRenewNow();
   await new Promise(a => setTimeout(a, 40));
-  const ended = w.ended === rt;
-  const ok = before.off && before.owed && before.line === "ending" && !b.ok && asked === "ask" && back.ok
+  const ended = w.ended === rt, beta = fs.existsSync(path.join(catDir, "beta.ec")), folders = asidesOf(UD).length;
+  const ok = before.off && before.owed && before.line === "ending" && !b.ok && asked === "ask" && !back.ok && !back.kept && beta && folders === 0
     && after.off && after.owed && after.line === "ending" && !after.look && after.relayCalls === 0 && ended;
-  return { ok, detail: brief({ before, bStarted: b.ok, asked, backStarted: back.ok, after, ended }) };
+  return { ok, detail: brief({ before, bStarted: b.ok, asked, backStarted: back.ok, beta, folders, after, ended }) };
 }
 
 /* (x6s) The set-aside by itself: B's first look sets aside desk.json, store.json, userData\store, and own .ec files byte for byte (team folders
    untouched), removes synced desk keys, drops the old sync instance, and loads this account's own store with none of the set-aside content
-   in any relay call; A's return does the same beside it, with (2), (3) on the same minute. */
+   in any relay call; A's return does the same and brings A's back, with (2), (3) on the same minute. */
 const BOB_BYTES = "{\"kind\":\"etiuda-catalog\",\"format\":2,\"id\":\"bob\"}\n";
 async function answerStartScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
@@ -1566,6 +1568,7 @@ async function answerStartScene(src) {
   const ans2 = await startOf(T, UD);
   const syncA2 = T.get().storeSyncing;
   if (syncA2) { const c = syncA2.channel(); if (c) { c.kick(); await c.idle(); } }
+  const aBack = fs.readFileSync(path.join(catDir, "alpha.ec")).equals(aBytes) && fs.readFileSync(path.join(catDir, "beta.ec")).equals(bBytes) && !fs.existsSync(path.join(catDir, "bob.ec"));
   const fixedAt = new Date(2026, 10, 15, 18, 10).getTime();
   const d1 = T.storeSetAsideDir(fixedAt), d2 = T.storeSetAsideDir(fixedAt), d3 = T.storeSetAsideDir(fixedAt);
   const numbering = path.basename(d1) === "2026-11-15 18.10" && path.basename(d2) === "2026-11-15 18.10 (2)" && path.basename(d3) === "2026-11-15 18.10 (3)";
@@ -1573,8 +1576,8 @@ async function answerStartScene(src) {
   const st = storeJson(UD) || {};
   const ok = !!ans && ans.ok === true && asideMatch && byteMatch && leftInCat === "bob.ec" && bobText === BOB_BYTES
     && deskAfter["e~sampled"] === "1" && !relayLeak && !ledgerLeak && teamIgnored && fs.existsSync(path.join(teamDir, "team.ec"))
-    && !!ans2 && ans2.ok === true && ans2.folder !== f1 && fs.existsSync(f1) && fs.existsSync(ans2.folder) && numbering && st.who !== whoB;
-  return { ok, detail: brief({ okAns: ans && ans.ok, asideMatch, byteMatch, leftInCat, agent: deskAfter.eAgent, sampled: deskAfter["e~sampled"], relayLeak, ledgerLeak, teamIgnored, second: ans2 && ans2.folder !== f1, numbering }) };
+    && !!ans2 && ans2.ok === true && ans2.folder !== f1 && !fs.existsSync(f1) && aBack && fs.existsSync(ans2.folder) && numbering && st.who !== whoB;
+  return { ok, detail: brief({ okAns: ans && ans.ok, asideMatch, byteMatch, leftInCat, agent: deskAfter.eAgent, sampled: deskAfter["e~sampled"], relayLeak, ledgerLeak, teamIgnored, second: ans2 && ans2.folder !== f1, firstGone: !fs.existsSync(f1), aBack, numbering }) };
 }
 
 /* (x6sn) Open case: an account with NO store yet is seated over A's: A's content is set aside by itself, B's new store is made with nothing
@@ -1696,12 +1699,12 @@ async function answerStartRollbackScene(src) {
     && fs.readFileSync(path.join(catDir, "alpha.ec")).equals(aBytes) && fs.readFileSync(path.join(catDir, "beta.ec")).equals(bBytes)
     && fs.readFileSync(path.join(UD, "desk.json")).equals(deskBefore) && exAsk(fs.readFileSync(path.join(UD, "store.json"), "utf8")) === exAsk(storeBefore.toString("utf8"))
     && leftovers.length === 0 && view.line === "ask" && r.shell.said.some(l => /set aside|aside/i.test(l)) && !T.get().storeAsideSay;
-  /* Held, the desk names B as the account last seated and owing its start, and a change on it sets no merge going. */
-  const whoB = whoOf(heldA.provider, "sub-of-another-person"), st1 = storeJson(UD) || {};
+  /* Held, the desk names B as owing its start and A, whose content is whole again, as the account last seated; a change on it sets no merge going. */
+  const whoA = whoOf(heldA.provider, SUB), whoB = whoOf(heldA.provider, "sub-of-another-person"), st1 = storeJson(UD) || {};
   T.patchDesk(JSON.stringify({ eTheme: "dark" }));
   const merging = !!T.get().storeSyncTimer;
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
-  const named = st1.ask === whoB && st1.last === whoB && !merging;
+  const named = st1.ask === whoB && st1.last === whoA && !merging;
   /* The next look tries again, and where the move now succeeds the desk starts from this account. */
   const again = await startOf(T, UD);
   const ok = held && named && again.ok === true && !fs.existsSync(path.join(catDir, "alpha.ec")) && T.storeView().line === "on";
@@ -2561,6 +2564,7 @@ async function consentSwitchScene(src) {
 /* (g6h) POLICY HOLDING SYNC ON, THE FOLDER NEVER ALLOWED: the row says so ("ungiven-held"), and the row's button asks the provider as the
    switch's On does: nothing without the person's trusted click, one request with it, then the look, sync on and still held. */
 const REG_HEAD = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda]\r\n";
+const SHARED_VALUES = { Managed: "1", SharedComputer: "1", NonPersistent: "1" };
 const regText = vals => REG_HEAD + Object.entries(vals).map(([k, v]) => "\"" + k + "\"=\"" + String(v) + "\"\r\n").join("") + "\r\n";
 async function heldUngivenScene(src) {
   const r = await signinFlow(src, { refuse: DECLINED, policyText: regText({ PersonalStore: "on" }) }), T = r.shell.T;
@@ -2932,6 +2936,344 @@ async function answerStartKeptScene(src) {
     && !none.kept && none.dirs === 0 && none.treeBefore && none.storeHome === "whole" && none.alphaHome === true && none.betaHome === true && none.line === "ask";
   return { ok, detail: brief({ cat, store, none }) };
 }
+/* ---- (sa) WHAT WAS SET ASIDE COMES BACK to its own account when it is seated here again ---- */
+const asidesOf = UD => { try { return fs.readdirSync(path.join(UD, "Previous account")).sort(); } catch { return []; } };
+const keysOf = UD => (JSON.parse(deskText(UD) || "{}").keys || {});
+const cardsOf = UD => { try { return (JSON.parse(keysOf(UD).ePack).custom || []).map(c => c.id).sort().join(); } catch { return ""; } };
+const packText = (...ids) => JSON.stringify({ custom: ids.map(id => ({ id, t: "Card " + id })) });
+const ecText = (id, words) => JSON.stringify({ kind: "etiuda-catalog", format: 2, id, note: words }) + "\n";
+const readIf = f => { try { return fs.readFileSync(f, "utf8"); } catch { return null; } };
+const idleOf = async T => { const s = T.get().storeSyncing, c = s && s.channel(); if (c) { c.kick(); await c.idle(); } };
+const roundOf = async T => { const s = T.get().storeSyncing; if (s) s.merge(); await idleOf(T); if (s) s.merge(); };
+const tick = () => new Promise(a => setTimeout(a, 25));
+/* Account `x` ({held, file}) seated after the one here signs out, its first look run. */
+async function seatOf(T, w, x, UD) {
+  T.signinOutNow();
+  T.signinState().held = x.held; w.file = x.file;
+  const ans = await startOf(T, UD);
+  await idleOf(T);
+  return ans;
+}
+const anotherHeld = heldA => Object.assign({}, heldA, { sub: sealedOf("sub-of-another-person"), refresh: sealedOf("rt-of-another-person") });
+
+/* (sa1) A's work, some of it never sent (the relay unreached), goes aside for B. A back, the relay still unreached, finds all of it and the
+   folder gone; the relay back, A's other computer's later edits stand over A's older unsent ones, which are kept as a version, and what
+   A never sent reaches it. B and A in turn after that lose nothing, mix nothing and leave one folder. */
+async function cameBackScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+  fs.mkdirSync(dir, { recursive: true });
+  const put = (d, n, words) => fs.writeFileSync(path.join(d, n + ".ec"), ecText(n, words));
+  put(dir, "alpha", "first");
+  T.patchDesk(JSON.stringify({ ePack: packText("a1"), eTheme: "dark", eAgent: "Alice" }));
+  await roundOf(T);
+  const two = boot(src, { world: w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  const dir2 = T2.storeSyncFolder();
+  fs.mkdirSync(dir2, { recursive: true });
+  await T.storeTurn(); await roundOf(T); await roundOf(T2); await roundOf(T2);
+  const control = readIf(path.join(dir2, "alpha.ec")) === ecText("alpha", "first");
+  /* Unsent: edits made with the relay unreached, none merged. */
+  w.relayDown = true;
+  await tick();
+  const cat = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "a-loaded", cards: [] }), kept = JSON.stringify({ own: { id: "own" } }), floor = "a".repeat(64);
+  put(dir, "alpha", "A's older edit"); put(dir, "unsent", "never sent");
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "a2"), eTheme: "light", eCatalog: cat, eKeptCatalogs: kept }));
+  T.get().catalogRevs["a-floor"] = { [floor]: 7 };
+  T.persistDeskEnvelope();
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  w.relayDown = false;
+  const b1 = await seatOf(T, w, B, UD);
+  B.file = w.file;
+  const bClean = !cardsOf(UD) && fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).length === 0 && T.catalogRevSlot("a-floor", floor) === 0;
+  put(dir, "bob", "B's"); T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  await roundOf(T);
+  /* Meanwhile A's other computer changes the same two. */
+  await tick();
+  put(dir2, "alpha", "the later edit"); T2.patchDesk(JSON.stringify({ eTheme: "auto" }));
+  await roundOf(T2);
+  w.relayDown = true;
+  await seatOf(T, w, A, UD);
+  const found = { line: T.storeView().line, alpha: readIf(path.join(dir, "alpha.ec")) === ecText("alpha", "A's older edit"), unsent: readIf(path.join(dir, "unsent.ec")) === ecText("unsent", "never sent"),
+    cards: cardsOf(UD), theme: keysOf(UD).eTheme, agent: keysOf(UD).eAgent, loaded: keysOf(UD).eCatalog === cat, kept: keysOf(UD).eKeptCatalogs === kept, floor: T.catalogRevSlot("a-floor", floor),
+    bobHere: fs.existsSync(path.join(dir, "bob.ec")), folders: asidesOf(UD).length };
+  w.relayDown = false;
+  await T.storeTurn(); for (let i = 0; i < 3; i++) { await roundOf(T); await roundOf(T2); }
+  const keptDir = path.join(UD, "store", "kept");
+  const merged = { here: readIf(path.join(dir, "alpha.ec")) === ecText("alpha", "the later edit"), there: readIf(path.join(dir2, "alpha.ec")) === ecText("alpha", "the later edit"),
+    olderKept: fs.existsSync(keptDir) && fs.readdirSync(keptDir).some(n => readIf(path.join(keptDir, n)).indexOf("A's older edit") >= 0), theme: keysOf(UD).eTheme,
+    unsentThere: readIf(path.join(dir2, "unsent.ec")) === ecText("unsent", "never sent"), cardsThere: cardsOf(two.UD), bobThere: fs.existsSync(path.join(dir2, "bob.ec")) };
+  const rounds = [];
+  for (let i = 0; i < 2; i++) {
+    await seatOf(T, w, B, UD);
+    rounds.push("B:" + cardsOf(UD) + ":" + fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join() + ":" + asidesOf(UD).length);
+    await seatOf(T, w, A, UD);
+    rounds.push("A:" + cardsOf(UD) + ":" + fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).sort().join() + ":" + asidesOf(UD).length);
+  }
+  for (const x of [T, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+  const ok = control && b1.ok && bClean && found.alpha && found.unsent && found.cards === "a1,a2" && found.theme === "light" && found.agent === "Alice" && found.loaded && found.kept && found.floor === 7
+    && !found.bobHere && found.folders === 1 && merged.here && merged.there && merged.olderKept && merged.theme === "auto" && merged.unsentThere && merged.cardsThere === "a1,a2" && !merged.bobThere
+    && rounds.join(" ") === "B:b1:bob.ec:1 A:a1,a2:alpha.ec,unsent.ec:1 B:b1:bob.ec:1 A:a1,a2:alpha.ec,unsent.ec:1";
+  return { ok, detail: brief({ control, bClean, found, merged, rounds }) };
+}
+
+/* (sa2) FOLDERS MADE BEFORE THEIR OWNER WAS KEPT: one whose copy of store.json names A alone comes back; one naming two accounts, one naming
+   none, one whose owner.json does not read and one of another account's stay byte for byte. An older one of A's beside it gives what the desk
+   lacks, its differing catalog staying in it, and what A removes after that does not come back. */
+async function olderFoldersScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), root = path.join(UD, "Previous account");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's latest"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await T.storeSetNow("here");
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null }, whoA = whoOf(A.held.provider, SUB), whoB = whoOf(A.held.provider, "sub-of-another-person");
+  const b = await seatOf(T, w, B, UD);
+  if (b.folder) fs.rmSync(path.join(b.folder, "owner.json"), { force: true });
+  const older = (name, store, o) => {
+    const d = path.join(root, name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { ePack: packText("a1", "old1") } }));
+    if (store) fs.writeFileSync(path.join(d, "store.json"), JSON.stringify(Object.assign({ format: 1, keys: "", said: "" }, store)));
+    fs.writeFileSync(path.join(d, "old.ec"), ecText("old", name)); fs.writeFileSync(path.join(d, "alpha.ec"), ecText("alpha", "an older one"));
+    if (o) fs.writeFileSync(path.join(d, "owner.json"), o);
+    return d;
+  };
+  const mine = older("2026-01-02 10.00", { who: whoA, last: whoA, off: true });
+  const left = [older("2026-01-03 10.00", { who: whoA, last: whoB, ask: whoB }), older("2026-01-04 10.00", null), older("2026-01-05 10.00", { who: whoA }, "{\"format\":"), older("2026-01-06 10.00", { who: "c".repeat(32) })];
+  const treeOf = d => filesUnder(d).sort().map(p => path.relative(d, p) + "=" + readIf(p)).join("|"), before = left.map(treeOf);
+  await seatOf(T, w, A, UD);
+  const first = { cards: cardsOf(UD), alpha: readIf(path.join(dir, "alpha.ec")) === ecText("alpha", "A's latest"), old: readIf(path.join(dir, "old.ec")) === ecText("old", "2026-01-02 10.00"),
+    newestGone: !!b.folder && !fs.existsSync(b.folder), olderStays: readIf(path.join(mine, "alpha.ec")) === ecText("alpha", "an older one"), others: left.every((d, i) => treeOf(d) === before[i]) };
+  for (const n of ["old.ec", "alpha.ec"]) fs.unlinkSync(path.join(dir, n));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await T.storeTurn();
+  await seatOf(T, w, B, UD);
+  await seatOf(T, w, A, UD);
+  const again = { cards: cardsOf(UD), files: fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join() };
+  const ok = b.ok && first.cards === "a1,old1" && first.alpha && first.old && first.newestGone && first.olderStays && first.others && again.cards === "a1" && again.files === "";
+  return { ok, detail: brief({ first, again }) };
+}
+
+/* (sa3) A STOP OR A FAILURE AT EVERY STEP of A's content going aside and B's coming back, the file system's nth write refused alone
+   ("fail", the desk running on) or with all after it ("stop", the desk started again): whichever account comes next, each in turn finds all
+   of its own, its sync switch as it left it, nothing of the other's, and no set-aside folder of its own left. */
+async function everyStepScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const dirOf = ud => path.join(ud, "Etiuda", "catalogs"), floor = "a".repeat(64);
+  fs.mkdirSync(dirOf(UD), { recursive: true });
+  const fill = (x, theme) => {
+    for (const n of ["one", "two"]) fs.writeFileSync(path.join(dirOf(UD), x + "-" + n + ".ec"), ecText(x + "-" + n, x));
+    T.patchDesk(JSON.stringify({ ePack: packText(x + "1"), eTheme: theme, eCatalog: ecText(x, "loaded") }));
+    T.get().catalogRevs[x + "-floor"] = { [floor]: 3 };
+    T.persistDeskEnvelope();
+  };
+  fill("aa", "dark");
+  await roundOf(T);
+  await T.storeSetNow("here");
+  const rtA = JSON.parse(w.file).rt;
+  const A = { held: T.signinState().held, file: w.file, x: "aa", theme: "dark", off: true }, B = { held: anotherHeld(A.held), file: null, x: "bb", theme: "light", off: true };
+  await seatOf(T, w, B, UD);
+  B.file = w.file;
+  const rtB = JSON.parse(w.file).rt;
+  fill("bb", "light");
+  await roundOf(T);
+  await T.storeSetNow("here");
+  await seatOf(T, w, A, UD);
+  if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
+  const rtOf = ud => { try { return JSON.parse(fs.readFileSync(path.join(ud, "store", "sync.json"), "utf8")).rt; } catch { return "none"; } };
+  const wrong = (ud, x, shell) => {
+    const k = keysOf(ud), doc = JSON.parse(deskText(ud) || "{}"), st = storeJson(ud) || {}, files = fs.readdirSync(dirOf(ud)).filter(n => /\.ec$/.test(n)).sort().join(), out = [];
+    if (files !== x.x + "-one.ec," + x.x + "-two.ec") out.push("files " + files);
+    if (cardsOf(ud) !== x.x + "1") out.push("cards " + cardsOf(ud));
+    if (k.eTheme !== x.theme || k.eCatalog !== ecText(x.x, "loaded")) out.push("keys");
+    if (Object.keys(doc.catalogRevs || {}).join() !== x.x + "-floor") out.push("floors " + Object.keys(doc.catalogRevs || {}));
+    if (rtOf(ud) !== (x === A ? rtA : rtB)) out.push("sync state " + (rtOf(ud) === "none" ? "none" : "another's"));
+    if (st.off !== true || shell.storeHeld()) out.push("store.json off " + st.off + " held " + shell.storeHeld());
+    /* None of its own is left in a set-aside folder, nor an empty copy of it: one a stop left before anything went into it holds nothing. */
+    const own = asidesOf(ud).map(d => path.join(ud, "Previous account", d)).filter(d => fs.readdirSync(d).some(f => !/^owner\.json/.test(f)) && (readIf(path.join(d, "owner.json")) || "").indexOf(whoOf(x.held.provider, x === A ? SUB : "sub-of-another-person")) >= 0);
+    if (own.length) out.push("own folders " + own.length);
+    return out.join("; ");
+  };
+  const ready = wrong(UD, A, T), bad = [];
+  const OPS = ["renameSync", "copyFileSync", "writeFileSync", "unlinkSync", "mkdirSync", "rmdirSync", "rmSync"];
+  let steps = 0;
+  const run = async (mode, n, order) => {
+    const ud = path.join(WORK, "step-" + mode + "-" + n + "-" + order[0].x);
+    fs.cpSync(UD, ud, { recursive: true });
+    let at = 0, armed = false;
+    const fsWrap = real => new Proxy(real, { get(target, prop) {
+      const v = target[prop];
+      if (typeof v !== "function") return v;
+      if (OPS.indexOf(prop) < 0) return v.bind(target);
+      return (...args) => {
+        if (armed && ++at >= n && (mode === "stop" || at === n)) throw Object.assign(new Error("no space left"), { code: "ENOSPC" });
+        return v.apply(target, args);
+      };
+    } });
+    let s = boot(src, { ud, world: w, lab: labOf(), fsWrap });
+    s.T.branchIdentity(true);
+    s.T.signinState().held = B.held; w.file = B.file;
+    s.T.storeState();
+    armed = true;
+    await s.T.storeTurn().catch(() => {});
+    armed = false;
+    /* The desk is let go only once all of B's is back: a merge before that would read what still waits as removed. */
+    const whoB = whoOf(B.held.provider, "sub-of-another-person"), marks = asidesOf(ud).map(d => readIf(path.join(ud, "Previous account", d, "owner.json")) || "");
+    if (mode === "fail" && !s.T.storeHeld() && marks.some(m => m.indexOf(whoB) >= 0 && m.indexOf("\"back\":true") < 0)) bad.push("fail " + n + ": let go before all of B's was back");
+    if (mode === "stop") { s = boot(src, { ud, world: w, lab: labOf() }); s.T.branchIdentity(true); }
+    for (const x of order) {
+      s.T.signinState().held = x.held; w.file = x.file;
+      await s.T.storeTurn();
+      const what = wrong(ud, x, s.T);
+      if (what) bad.push(mode + " " + n + " then " + order.map(y => y.x).join() + ", " + x.x + ": " + what);
+    }
+    fs.rmSync(ud, { recursive: true, force: true });
+    return at;
+  };
+  /* Each step with the two accounts in one order, the other at the next step; ended early once it has failed. */
+  for (const mode of ["stop", "fail"]) for (let n = 1; n < 200 && bad.length < 3; n++) {
+    const at = await run(mode, n, (mode === "stop") === (n % 2 === 1) ? [B, A] : [A, B]);
+    if (at < n) break; /* the write refused was past the last one */
+    if (mode === "stop") steps = n;
+  }
+  const ok = !ready && steps > 20 && bad.length === 0;
+  return { ok, detail: brief({ ready, steps, bad: bad.length, first: bad.slice(0, 4) }) };
+}
+
+/* (sa4) A CATALOG FOLDER OTHERS REACH IS LEFT AS IT IS (how: "cloud" by its path, "mapped" a letter whose real place is a network share):
+   its catalogs stay for everyone; B sees them there, B's sync takes none of them and puts none of B's into it, with B's own edits still
+   synced; A back goes on syncing the folder, and B back holds it apart again. */
+async function leftFolderScene(src) {
+  const run = async how => {
+    const ud = fs.mkdtempSync(path.join(WORK, "ud-")), dir = path.join(ud, how === "cloud" ? "OneDrive" : "Mapped", "cats");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: dir } }));
+    const share = p => (String(p).startsWith(dir) ? "\\\\server\\share" + String(p).slice(dir.length) : String(p)), real = Object.assign(share, { native: share });
+    const fsWrap = how === "cloud" ? null : fsReal => new Proxy(fsReal, { get(t, k) { if (k === "realpathSync") return real; const v = t[k]; return typeof v === "function" ? v.bind(t) : v; } });
+    const r = await renewScene(src, { boot: Object.assign({ ud }, fsWrap ? { fsWrap } : {}) }), T = r.shell.T, w = r.world, alpha = ecText("alpha", "everyone's"), bobs = ecText("bob", "B's own");
+    fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+    await roundOf(T);
+    const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+    /* B's own store, holding a catalog B made on another computer. */
+    w.file = null;
+    const two = boot(src, { world: w, held: true, store: { off: true }, lab: labOf() }), T2 = two.T;
+    T2.branchIdentity(true);
+    await T2.signinRenewNow();
+    if (T2.get().storeFlight) await T2.get().storeFlight;
+    seatAnother(T2, w, T2.signinState().held);
+    await T2.storeTurn();
+    fs.mkdirSync(T2.storeSyncFolder(), { recursive: true });
+    fs.writeFileSync(path.join(T2.storeSyncFolder(), "bob.ec"), bobs);
+    await roundOf(T2);
+    B.file = w.file;
+    const b = await seatOf(T, w, B, ud);
+    T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+    await T2.storeTurn();
+    for (let i = 0; i < 3; i++) { await roundOf(T); await roundOf(T2); }
+    const led = () => Object.keys((T.get().storeSyncing ? T.get().storeSyncing.state() : { ledger: {} }).ledger).filter(i => i.startsWith("f:")).sort().join();
+    const there = () => fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).sort().join();
+    const forB = { started: b.ok, there: there(), alpha: readIf(path.join(dir, "alpha.ec")) === alpha, aside: !!b.folder && fs.existsSync(path.join(b.folder, "alpha.ec")), ledger: led(),
+      reachedBs: fs.existsSync(path.join(T2.storeSyncFolder(), "alpha.ec")), editSynced: cardsOf(two.UD) };
+    fs.writeFileSync(path.join(dir, "later.ec"), ecText("later", "put there by anyone"));
+    await seatOf(T, w, A, ud);
+    await roundOf(T);
+    const forA = { folder: T.storeSyncFolder() === dir, ledger: led(), there: there() };
+    await seatOf(T, w, B, ud);
+    await roundOf(T);
+    const bAgain = { ledger: led(), cards: cardsOf(ud), there: there(), folders: asidesOf(ud).length };
+    for (const x of [T, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+    const ok = forB.started && forB.there === "alpha.ec" && forB.alpha && !forB.aside && forB.ledger.indexOf("alpha") < 0 && !forB.reachedBs && forB.editSynced === "b1"
+      && forA.folder && forA.ledger === "f:alpha.ec,f:later.ec" && forA.there === "alpha.ec,later.ec" && bAgain.ledger.indexOf("alpha") < 0 && bAgain.ledger.indexOf("later") < 0
+      && bAgain.cards === "b1" && bAgain.there === "alpha.ec,later.ec" && bAgain.folders === 1;
+    return { ok, forB, forA, bAgain };
+  };
+  const cloud = await run("cloud"), mapped = await run("mapped");
+  return { ok: cloud.ok && mapped.ok, detail: brief({ cloud, mapped }) };
+}
+
+/* (sa5) CATALOGS WAIT WHERE THE FOLDER IS NOT THE PERSON'S: the desk turned to a folder others reach while A was away: A back finds the
+   rest, and A's catalogs wait in the set-aside folder, read as removed by no merge; the folder A's own again, they are back and the
+   set-aside folder is gone. */
+async function waitingFilesScene(src) {
+  const r = await renewScene(src), w = r.world, UD = r.shell.UD, own = r.shell.T.storeSyncFolder(), shared = path.join(UD, "Dropbox", "cats");
+  let T = r.shell.T;
+  fs.mkdirSync(own, { recursive: true }); fs.mkdirSync(shared, { recursive: true });
+  fs.writeFileSync(path.join(own, "alpha.ec"), ecText("alpha", "A's")); fs.writeFileSync(path.join(shared, "team.ec"), ecText("team", "everyone's"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  await seatOf(T, w, B, UD);
+  B.file = w.file;
+  const turnTo = async folder => {
+    const s = T.get().storeSyncing; if (s) s.stop();
+    const d = JSON.parse(deskText(UD)); if (folder) d.keys.eCatalogFolder = folder; else delete d.keys.eCatalogFolder;
+    fs.writeFileSync(path.join(UD, "desk.json"), JSON.stringify(d));
+    T = boot(src, { ud: UD, world: w, lab: labOf() }).T;
+    T.branchIdentity(true);
+  };
+  await turnTo(shared);
+  T.signinState().held = A.held; w.file = A.file;
+  await startOf(T, UD); await roundOf(T);
+  const waits = asidesOf(UD).filter(n => fs.existsSync(path.join(UD, "Previous account", n, "alpha.ec")));
+  const away = { cards: cardsOf(UD), shared: fs.readdirSync(shared).join(), waits: waits.length, line: T.storeView().line };
+  await turnTo("");
+  T.signinState().held = A.held;
+  T.storeSyncLocal();
+  const heldBack = (T.get().storeSyncHeld || []).indexOf("f:alpha.ec") >= 0;
+  await T.storeTurn(); await roundOf(T);
+  const led = T.get().storeSyncing ? T.get().storeSyncing.state().ledger["f:alpha.ec"] : null;
+  const home = { alpha: readIf(path.join(own, "alpha.ec")) === ecText("alpha", "A's"), stands: !!led && led.h !== null, gone: waits.every(n => !fs.existsSync(path.join(UD, "Previous account", n))) };
+  if (T.get().storeSyncing) T.get().storeSyncing.stop();
+  const ok = away.cards === "a1" && away.shared === "team.ec" && away.waits === 1 && away.line === "on" && heldBack && home.alpha && home.stands && home.gone;
+  return { ok, detail: brief({ away, heldBack, home }) };
+}
+
+/* (sa6) THE REPLY NAME: the one filled from B's sign-in over A's desk stays B's and is never A's on A's return; one B typed is B's again when
+   B is back, and leaves A's to be filled from A's own sign-in. */
+async function replyNameScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const filled = n => ({ eAgent: n, eAgentAuto: JSON.stringify({ name: n, form: "whole" }), eAccountName: n + " Example" });
+  T.patchDesk(JSON.stringify(filled("Alice")));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  const signIn = async (x, n) => {
+    T.signinOutNow();
+    T.signinState().held = x.held; w.file = x.file;
+    const k = keysOf(UD);
+    /* As the sign-in fills it (signinNameTake): the account's name always, the reply name only where none was typed. */
+    T.patchDesk(JSON.stringify(k.eAgentAuto === "typed" ? { eAccountName: n + " Example" } : filled(n)));
+    await startOf(T, UD);
+    return keysOf(UD);
+  };
+  const b1 = await signIn(B, "Bob");
+  B.file = w.file;
+  const bob = b1.eAgent;
+  T.patchDesk(JSON.stringify({ eAgent: "Bobby", eAgentAuto: "typed" }));
+  const a = await signIn(A, "Alice"), b2 = await signIn(B, "Bob"), a2 = await signIn(A, "Alice");
+  const got = { bob, a: a.eAgent || "", aMark: a.eAgentAuto || "", b: b2.eAgent, bMark: b2.eAgentAuto, a2: a2.eAgent || "" };
+  const ok = bob === "Bob" && got.a === "" && got.aMark === "" && got.b === "Bobby" && got.bMark === "typed" && got.a2 === "";
+  return { ok, detail: brief(got) };
+}
+
+/* (sa7) A COMPUTER THE ORGANISATION MANAGES AND SHARES, pooled, policy keeping sync off: each person in turn finds their own and nothing of the
+   other's, nothing reaches the relay, the service's store or the folder, and the row says what it said. */
+async function sharedComputerScene(src) {
+  const r = await renewScene(src, { boot: { store: { off: true } } }), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+  T.setPolicyText(regText(SHARED_VALUES));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const A = { held: T.signinState().held, file: null }, B = { held: anotherHeld(A.held), file: null }, from = w.relay.length + w.graph.length;
+  const b = await seatOf(T, w, B, UD);
+  const forB = { ok: b.ok, cards: cardsOf(UD), files: fs.readdirSync(dir).join(), line: T.storeView().line };
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  await seatOf(T, w, A, UD);
+  const forA = { cards: cardsOf(UD), files: fs.readdirSync(dir).join(), line: T.storeView().line };
+  const calls = w.relay.length + w.graph.length - from;
+  const ok = forB.ok && forB.cards === "" && forB.files === "" && forB.line === "org-off" && forA.cards === "a1" && forA.files === "alpha.ec" && forA.line === "org-off" && calls === 0 && asidesOf(UD).length === 1;
+  return { ok, detail: brief({ forB, forA, calls, folders: asidesOf(UD).length }) };
+}
+
 /* (x6r) After a restart the button's channel opens the desk's folder when it is the only dated one under Set aside, or Set aside
    itself when more than one dated folder (including a hand-made one beside the desk's) exists; all removed, it answers gone; a name
    in store.json of another shape is ignored and opens nothing. (Moved from "opens the desk's" to "opens Set aside holding both",
@@ -3481,14 +3823,21 @@ const LEGS = [
   ["x4", recordScene, "with B seated over A's content store.json names B's account as the state's and as last seated, owing no answer; B's sign-out deletes nothing of the store's state, mirror or desk.json but the signed-in account's own name and address; A back starts in turn, and is the state's"],
   ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it starts from its own account as B did: B's edit is set aside with the rest, A's store is looked at and merged as A's own"],
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],
-  ["x3", backScene, "A turned sync off here, signed out; B came (B took the state with the switch) and went; A back starts from its own account, on, its own store, B's content set aside"],
+  ["x3", backScene, "A turned sync off here, signed out; B came and went; A back finds its switch off as it left it, nothing looked at; left on, A's own store is on and syncing; B's content set aside both times"],
   ["x6j", answerMineJoinsScene, "the earlier account's ledger and kept list never reach the new account's store: a catalog A removed that B's other computer holds stays there through every merge, reaches this desk, and no kept version of A's is here"],
-  ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return starts by itself, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
-  ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return puts a second set-aside beside the first"],
+  ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return finds its content where it was and sets none of it aside, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
+  ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return sets B's content aside in its turn and brings A's back, its folder gone (before what was set aside came back, the second lay beside the first)"],
   ["x6sn", answerStartNewAccountScene, "a second account with no store yet: A's content is set aside and B's store is made empty with nothing of A's uploaded"],
   ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so; the next look tries again and, the move now succeeding, starts from this account"],
   ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave, owed store/end and folder token still never reach B"],
   /* RETIRED (etiuda:open-set-aside removed after the set-aside notice was dropped): x6o, x6r, x6l, x6a. */
+  ["sa1", cameBackScene, "what was set aside of A's comes back when A is seated again, the relay unreached or not: catalogs, cards, settings, the loaded and kept catalogs, the floors; A's later edits from another computer stand over A's older unsent ones, kept as a version, and what was never sent reaches it; B and A in turn lose nothing, mix nothing and leave one folder"],
+  ["sa2", olderFoldersScene, "folders made before their owner was kept: one naming A alone comes back, an older one of A's adds what the desk lacks and keeps what differs, once; one naming two accounts, none, one damaged and another account's stay byte for byte"],
+  ["sa3", everyStepScene, "a stop or a failure at each write of A's content going aside and B's coming back: whichever account is seated next, each in turn finds all of its own, its switch as it left it and nothing of the other's"],
+  ["sa4", leftFolderScene, "a catalog folder others reach, by its path or its real place, is left as it is: B's sync takes none of it and puts none into it, B's edits still sync, A back syncs it again"],
+  ["sa5", waitingFilesScene, "the desk turned to a folder others reach while A was away: A's catalogs wait, never read as removed, and are back once the folder is A's own again"],
+  ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
+  ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
@@ -3621,29 +3970,53 @@ const PLANTS = [
   ["s5", swap("    storeFlight = null; /* plant:store-on-fresh */\n", ""), "On waits on the look already out, begun before the switch was turned off"],
   ["x1", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */"), "another account takes the desk's store state and looks, makes and syncs as its own"],
   ["x6f", swap("  if (!storeSyncing || storeHeld()) return; /* plant:store-held-merge */", "  if (!storeSyncing) return; /* plant:store-held-merge */"), "a change on the desk sets the merge going while another account's content is still on it"],
-  ["x6f", swap("      if (s.ask !== who || s.last !== who) { s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */", "      /* plant:store-ask */"), "the account owing the answer, and the one last seated, are not kept"],
-  ["x6b", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = !!s.who && s.who !== who; /* plant:store-held */"), "the hold keyed on whose the state is, so A's return keeps B's unfinished content on the desk"],
+  ["x6f", swap("        if (s.ask !== who || s.last !== who) { s.ask = who; s.last = who; if (!storeSave()) throw new Error(\"store.json could not be written\"); } /* plant:store-ask */", "        /* plant:store-ask */"), "the account owing the answer, and the one last seated, are not kept"],
+  ["x6f", swap("      if (!set.folder && s.last !== last) { s.last = last; storeSave(); } /* plant:start-last-back */\n", ""), "a set-aside put back leaves B named as last seated"],
+  ["x6b", text => { const one = swap("    if (held && owner !== who) { /* plant:start-owner */", "    if (held) { /* plant:start-owner */")(text); return one && swap("      if (!set.folder && s.last !== last) { s.last = last; storeSave(); } /* plant:start-last-back */\n", "")(one); }, "the account whose content is on the desk taken for another by who sat down last, so its own is set aside from it"],
   ["x1n", swap("    if (out === false) got = { ok: false, reason: \"signin-switch-unmade\" }; /* plant:switch-unanswered */", "    /* plant:switch-unanswered */"), "the switch made though the service never answered"],
   ["x1d", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */"), "another account seated straight over takes the store as its own"],
   ["x1u", swap("    if (out === true) { signinLeave(st, me, true); signinSave(); tellSignin(); } /* plant:switch-leaves */\n", ""), "the sign-in as another account leaves the account it replaces as it was"],
   ["x3", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */"), "B's seat takes the state, so B's turn leaves its store in the desk's sync state before A is back"],
   ["w4", swap("  const ours = () => storeState().who === who && storeWho(signinState().held) === who && storeSwitchNo === switchAt && storeOn(); /* plant:store-look-ours */", "  const ours = () => true; /* plant:store-look-ours */"), "a look ends under whoever is seated"],
   ["d", swap(".indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes", ".indexOf(String(url)) < -1) throw new Error(\"the licence service's door takes"), "the door takes any route"],
-  ["x6f", swap("    s.who = who; s.last = who; s.ask = \"\"; /* plant:start-who */", "    s.who = who; s.last = who; /* plant:start-who */"), "a set-aside that follows a failed one leaves the hold on"],
+  ["x6f", swap("    if (held) { s.ask = \"\"; storeSave(); } /* plant:start-who */", "    /* plant:start-who */"), "a set-aside that follows a failed one leaves the hold on"],
   ["x1", swap("  await storeStartNow(); /* plant:start-auto */\n", ""), "another account seated keeps the earlier account's content on the desk, held"],
   ["x1", swap("  if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */", "  /* plant:store-view-aside */"), "the page is never told the content was set aside"],
   ["x6j", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    /* plant:aside-store-patient */"), "the earlier account's sync state left where it was, so its ledger and kept list reach the new account's store"],
-  ["x6b", swap("? { off: s.off === true, owed: s.owed, here: storeOwedHere } : null; /* plant:start-own */", "? null : null; /* plant:start-own */"), "the account whose state it is starts with its switch on and its owed store/end dropped"],
+  ["x3", swap("for (const k of STORE_OWN_FIELDS) s[k] = chosen[k]; /* plant:back-choices */", "; /* plant:back-choices */"), "the account back starts with its switch on, whatever it chose"],
   ["x6s", swap("  if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error(\"desk.json could not be updated\"); /* plant:answer-aside-clear */", "  /* plant:answer-aside-clear */"), "Start from my account does not clear synced desk keys before the new store syncs"],
   ["x6sn", swap("  storeSyncStop(); storeSyncing = null; /* plant:start-syncing */", "  storeSyncStop(); /* plant:start-syncing */"), "the set-aside keeps the old sync instance in memory"],
   ["x6f", swap("  if (movedStore) storeMoveFile(movedStore.to, movedStore.from); /* plant:answer-aside-rollback */", "  /* plant:answer-aside-rollback */"), "a failure during set-aside does not put userData/store back"],
   ["x6w", swap("  s.keys = \"\"; s.leave = \"\"; s.owed = \"\"; s.made = \"\"; /* plant:start-keys */", "  /* plant:start-keys */"), "the set-aside leaves the earlier account's keys, leave and owed end"],
+  ["sa1", swap("    else storeMoveFile(from, to);\n", ""), "the catalogs left in the set-aside folder"],
+  ["sa1", swap("deskSavedWas, item) ? deskSavedWas[item] : now; /* plant:back-saved-at */", "deskSavedWas, item) ? now : now; /* plant:back-saved-at */"), "an unsent setting brought back stamped as saved now, over the account's later one"],
+  ["sa1", swap("return t <= left ? t : undefined; } catch { return undefined; } /* plant:file-saved */", "return undefined; } catch { return undefined; } /* plant:file-saved */"), "an unsent catalog edit brought back stamped as written now, over the account's later one"],
+  ["sa1", swap("patch[key] = keys[key]; /* plant:back-catalog */", "{ /* plant:back-catalog */ }"), "the loaded and the kept catalogs not brought back"],
+  ["sa1", swap("      catalogRevs[id][pub] = n; floors = true; /* plant:back-floors */\n", ""), "the floors not brought back"],
+  ["sa1", swap("  if (!a.kept) storeAsideRetire(a.dir);\n", ""), "a folder brought back in full left behind, one more at each turn"],
+  ["sa2", swap("  if (named.length !== 1) return null; /* plant:aside-one-owner */", "  if (!named.length) return null; /* plant:aside-one-owner */"), "a folder whose copy names two accounts given to the first it names"],
+  ["sa2", swap("o.who === who && o.back === (done === true))", "o.back === (done === true))"), "another account's folder brought back to whoever is seated"],
+  ["sa2", swap("if (!fs.readFileSync(to).equals(fs.readFileSync(from))) a.kept = true; } /* plant:back-file-differs */", "} /* plant:back-file-differs */"), "an older catalog that differs from the desk's removed with its folder"],
+  ["sa2", swap("  a.back = true;\n  storeOwnerKeep(a.dir, a);\n", ""), "a folder that stays brought back again at each turn, what was removed since with it"],
+  ["sa3", swap("{ who: owner, at: at }); /* plant:aside-owner */", "{ who: storeWho(signinState().held), at: at }); /* plant:aside-owner */"), "the folder named for the account arriving until its content has all moved"],
+  ["sa3", swap("    storeOwnerKeep(aside, { who: owner, at: at, keys: true }); /* plant:aside-keys-mark */\n", ""), "the folder not marked as holding the desk's keys before they go"],
+  ["sa3", swap("  for (const a of storeAsides(who, true)) if (!a.kept) storeAsideRetire(a.dir); /* plant:retire-again */\n", ""), "a folder half gone when the desk stopped left for good"],
+  ["sa3", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    storeBringBack(who); /* plant:start-back */"), "a bringing back that failed taken as finished, the desk let go"],
+  ["sa4", swap("    const h = folderHost(p, process.env);\n    if (h.host || h.cloud ||", "    const h = folderHost(p, process.env);\n    if (!h.host) return false;\n    if (h.host || h.cloud ||"), "a folder a client syncs taken for this computer's own"],
+  ["sa4", swap("    try { return there(real(at)); } /* plant:shared-real */", "    try { real(at); return false; } /* plant:shared-real */"), "a mapped letter not read as the share it is"],
+  ["sa4", swap("  if (storeApart()) return \"\"; /* plant:store-apart */\n", ""), "the next account's sync takes the folder's catalogs as its own"],
+  ["sa4", swap(" || storeAsideState(mine.dir).apart === raw; } catch { apart = true; } /* plant:start-apart */", " || true; } catch { apart = true; } /* plant:start-apart */"), "the folder's own account held apart from it on its return"],
+  ["sa5", swap("(!storeApart() || (desk.raw === raw && was.apart !== raw)); /* plant:back-place */", "true; /* plant:back-place */"), "A's catalogs put into a folder others reach"],
+  ["sa5", swap(" if (found.indexOf(n) < 0) held.push(\"f:\" + n); /* plant:waiting-held */", " ; /* plant:waiting-held */"), "a catalog still waiting read as removed"],
+  ["sa6", swap("  if (!(auto && auto.name === name) && (name ||", "  if ((name ||"), "a name filled from the other account's sign-in brought back as this one's"],
+  ["sa6", swap("    if (auto && auto.name === deskKeys.eAgent && hasKey(\"eAccountName\")) delete clear.eAgent; /* plant:aside-name-now */\n    else if", "    if"), "the name this account's sign-in just filled set aside with the earlier account's"],
+  ["sa7", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "nothing set aside ever brought back"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
   ["x6p", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    if (fs.existsSync(sDir)) { fs.renameSync(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */"), "storeSetAside moves userData/store with a bare fs.renameSync"],
   ["x6k", swap("    if (aside && back) { try { fs.rmSync(aside, { recursive: true, force: true }); } catch {} } /* plant:aside-kept */", "    if (aside) { try { fs.rmSync(aside, { recursive: true, force: true }); } catch {} } /* plant:aside-kept */"), "the set-aside folder removed whether or not every move back succeeded"],
-  ["z2c", swap("    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, \"eCatalog\")) clear.eCatalog = null; /* plant:aside-catalog */\n", ""), "the loaded catalog left on the desk for the next account"],
-  ["z2c", swap("    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, \"eKeptCatalogs\")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */\n", ""), "the kept catalogs left on the desk for the next account"],
+  ["z2c", swap("    if (hasKey(\"eCatalog\")) clear.eCatalog = null; /* plant:aside-catalog */\n", ""), "the loaded catalog left on the desk for the next account"],
+  ["z2c", swap("    if (hasKey(\"eKeptCatalogs\")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */\n", ""), "the kept catalogs left on the desk for the next account"],
   ["z14", swap("      if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */", "      /* plant:kept-told */"), "a merge that keeps a version tells the page nothing"],
   ["z14", swap("(!!held.said || held.ask === true || signinRevokedHas(", "(!!held.said || signinRevokedHas("), "a lost refresh token read as nothing wrong"],
   ["z2r", swap("if (!leads.has(pub)) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */", "if (false) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */"), "the floors kept on the desk, so the next account's own edition is refused"],
@@ -3653,7 +4026,7 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
-  ["n1", swap(" || !storeHeld() || !storeOffered()) return false; /* plant:start-offer */", " || !storeHeld()) return false; /* plant:start-offer */"), "the set-aside run without the offer, so a desk the service gives no store has its content taken aside"],
+  ["n1", swap(" || !storeOffered()) return false; /* plant:start-offer */", ") return false; /* plant:start-offer */"), "the set-aside run without the offer, so a desk the service gives no store has its content taken aside"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
   ["pic", swap("  const picture = !access && !noPicture && p.id === \"microsoft\" ? \" User.Read\" : \"\"; /* plant:picture-scope */", "  const picture = \"\"; /* plant:picture-scope */"), "Microsoft's first request asks no User.Read, so Graph's photo is never asked"],
   ["pic", swap("  return k && who && k.who === who && k.provider === held.provider ? k.url : \"\"; /* plant:picture-who */", "  return k ? k.url : \"\"; /* plant:picture-who */"), "another account seated shown the last one's picture"],
