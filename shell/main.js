@@ -12249,6 +12249,8 @@ function signinView() {
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
+    /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
+    signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
     typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */
     typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */

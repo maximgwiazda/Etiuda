@@ -15,7 +15,7 @@ import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
 import { dismissNode } from "./motion.js";
 import { eDeskFlush } from "./storage.js";
-import { deskOwnerKept, deskOwnerTake } from "./desk-owner.js";
+import { deskOwnerKept, deskOwnerTake, deskOwnerOther } from "./desk-owner.js";
 import { scCaptureId, scRepaint, scStopCapture } from "./shortcuts-list.js";
 
 /* "lab" is offered only by the sign-in lab (shell/main.js signinLabRead), never by a desk installed or packaged. */
@@ -40,6 +40,8 @@ function signinRead(v){
     offered: Array.isArray(o.offered) ? o.offered.filter(known) : [],
     signedIn: signedIn,
     seat: o.seat==="held" || o.seat==="lapsed" || o.seat==="none" ? o.seat : "",
+    /* The account as the shell tells people apart (shell/main.js storeWho), a hash of provider and subject; "" where none is given. */
+    who: signedIn && typeof o.who==="string" && /^[0-9a-f]{32}$/.test(o.who) ? o.who : "",
     /* Retained for certificates from earlier services, but no longer read for behaviour. */
     deskOnly: !!signedIn && o.deskOnly===true,
     askLead: !!signedIn && o.askLead===true,
@@ -1193,21 +1195,18 @@ function closeSigninPanel(back){
   if(was && back && btn) try{ btn.focus({preventScroll:true}); }catch(e){}
   if(was && syncWaiting){ const again=syncWaiting; syncWaiting=null; again(); }
 }
-/* WHETHER ANOTHER ACCOUNT IS SEATED NOW than the one last seated, in this run or before it (desk-owner.js): by provider and address, or
-   by name where no address was given. Asked only at the shell's own word, which follows the names it puts on the desk; a view read in
-   between may lack them. One that gave neither is the same one only where nobody signed out in between. */
+/* WHETHER ANOTHER ACCOUNT IS SEATED NOW than the one last seated, in this run or before it (desk-owner.js deskOwnerOther): as the shell
+   tells people apart, by the view's `who`. Asked only at the shell's own word, which follows the names it puts on the desk; a view read in
+   between may lack them. */
 let deskWho=null, deskWhoLeft=false, deskLeaving=false;
 function deskChangedHands(){
   if(!deskWho) deskWho=deskOwnerKept(); /* plant:person-across-start */
   if(deskWho && !deskWorks()){ if(!signinV.signedIn) deskWhoLeft=true; return false; }
   if(!signinV.signedIn) return false;
-  const was=deskWho, left=deskWhoLeft, now=deskWho=deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+  const was=deskWho, left=deskWhoLeft, now=deskWho=deskOwnerTake(signinV.signedIn, was ? was.salt : "", signinV.who);
   deskWhoLeft=false;
   if(!was) return false;
-  if(was.by!==now.by) return true;
-  if(was.address && now.address) return was.address!==now.address;
-  if(was.name && now.name) return was.name!==now.name;
-  return left;
+  return deskOwnerOther(was, now, left);
 }
 /* The view changed: the button, the open panel, and Settings where it is open. The panel opens by itself only when a sign-in's
    answer comes back, never at start. */
