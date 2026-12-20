@@ -944,17 +944,21 @@ const CARD_B = {
     () => eq(typeof C.catIconKey("nosuch"), "string"));
   /* A Polish name asks for its drawing before the English hints do, a stem at the start of a word and Polish letters counting as letters:
      "Loteria" and "Pilot" hold "lot" and are no plane, "Lot" and "Loty zagraniczne" are; an earlier entry wins ("Parking lot" is a car, a split
-     before a booking); "niepełnosprawnych" holds "prawn" and is access; an English name that holds a Polish stem is drawn as before. */
+     before a booking); "niepełnosprawnych" holds "prawn" and is access; an English name that holds a Polish stem is drawn as before. The last stems (delivery, parcel, damage, receipt, warranty, repair) take a name
+     only at the start of a word and only where no earlier entry does ("Order form" stays a document, "Delivery time" a clock, "Border" none). */
   check("cat-identity.js", "a Polish category name takes its drawing by the Polish stems, an English one as before",
     () => eq(["Bagaż", "Bony podarunkowe", "RODO", "Zwroty i wymiany", "Płatności", "Reklamacje", "Rezerwacje", "Konto i newsletter", "Pożegnanie",
       "Dzieci i rodziny", "Lot", "Loty zagraniczne", "Opóźnienia lotów", "Loteria", "Pilot", "Refunds", "Parking", "Delivery",
       "Pomoc dla niepełnosprawnych", "Podział rezerwacji", "Powiązane rezerwacje", "Zmiana rezerwacji", "Parking lot", "A lot", "Terminal", "Terminology",
-      "Annotations", "Prawn", "Doradztwo prawne"]
+      "Annotations", "Prawn", "Doradztwo prawne", "Dostawa", "Paczki", "Uszkodzone lampy", "Paragon", "Gwarancja", "Naprawa", "Sklepy", "Shops", "Orders", "Border",
+      "Damage", "Warranty", "Cleaning", "Default", "Order form", "Delivery time"]
       .map((n) => n + "=" + C.catIconFor(n)).join(", "),
       "Bagaż=bag, Bony podarunkowe=gift, RODO=lock, Zwroty i wymiany=undo, Płatności=card, Reklamacje=doc, Rezerwacje=calendar, Konto i newsletter=key,"
       + " Pożegnanie=check, Dzieci i rodziny=child, Lot=plane, Loty zagraniczne=plane, Opóźnienia lotów=bolt, Loteria=null, Pilot=null, Refunds=undo,"
-      + " Parking=car, Delivery=null, Pomoc dla niepełnosprawnych=access, Podział rezerwacji=split, Powiązane rezerwacje=link, Zmiana rezerwacji=calendar,"
-      + " Parking lot=car, A lot=plane, Terminal=null, Terminology=note, Annotations=circles, Prawn=null, Doradztwo prawne=lock"));
+      + " Parking=car, Delivery=truck, Pomoc dla niepełnosprawnych=access, Podział rezerwacji=split, Powiązane rezerwacje=link, Zmiana rezerwacji=calendar,"
+      + " Parking lot=car, A lot=plane, Terminal=null, Terminology=note, Annotations=circles, Prawn=null, Doradztwo prawne=lock, Dostawa=truck, Paczki=parcel, Uszkodzone lampy=broken, Paragon=receipt,"
+      + " Gwarancja=shield, Naprawa=brush, Sklepy=null, Shops=null, Orders=parcel, Border=null, Damage=broken, Warranty=shield, Cleaning=brush, Default=null,"
+      + " Order form=doc, Delivery time=clock"));
 }
 
 /* ------------------------------------------------------------------ cat-roles.js */
