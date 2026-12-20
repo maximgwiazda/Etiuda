@@ -8816,6 +8816,11 @@ function relaunchAfterReset() {
 /* WHAT A RESET WOULD LOSE OF WHAT IS NOT SYNCED: "" nothing, "some" where something is known to wait, "unknown" where the desk cannot tell,
    which counts as waiting. Asked only with sync on and a copy it can reach (resetSyncOn). */
 const RESET_SEND_MS = 5000;
+/* Another account's work still in place on the desk, its set-aside not done: nobody else's Reset takes it. */
+function resetOthersHere() {
+  const s = storeState(), owner = s.who || s.last;
+  return storeHeld() && !!owner && owner !== storeSeatedWho();
+}
 let resetRead = "";
 function resetSyncOn() {
   const v = storeView();
@@ -8829,8 +8834,10 @@ function resetWaitsNow() {
   const sync = storeMine() ? storeSyncOf() : null, left = sync ? sync.unsent() : null;
   if (!sync) return "unknown";
   const raw = path.resolve(rawCatalogFolder()), goes = [defaultCatalogFolder(), ownCatalogFolder()].some(d => path.resolve(d) === raw);
+  /* Catalogs left in the desk's own folder with another in use go with the Reset, and no sync reads them there. */
+  const own = path.resolve(ownCatalogFolder()), leftOwn = own !== raw && storeAsideFiles(own).some(n => !isTheSample(path.join(own, n)));
   const held = storeSyncHeld, here = goes && !storeApart() ? storeAsideFiles(raw) : [];
-  if ((left && left.length) || storeAsides(storeSeatedWho()).length || held.some(h => h.startsWith("k:") || here.indexOf(h.slice(2)) >= 0)) return "some";
+  if ((left && left.length) || leftOwn || storeAsides(storeSeatedWho()).length || held.some(h => h.startsWith("k:") || here.indexOf(h.slice(2)) >= 0)) return "some";
   /* A relay team's mirror is the catalog folder: the person's own catalogs, which the Reset takes, are not read for the sync. */
   if (left === null || (held.indexOf("f:") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return "unknown"; /* plant:reset-unknown-waits */
   return "";
@@ -8838,7 +8845,7 @@ function resetWaitsNow() {
 /* The Reset's Confirm, sync on: what waits is sent for RESET_SEND_MS at most, and the page is told what still does. */
 async function resetSend() {
   resetRead = "";
-  if (!signinState().held || !resetSyncOn()) return "";
+  if (!signinState().held || resetOthersHere() || !resetSyncOn()) return "";
   const who = storeSeatedWho(), end = Date.now() + RESET_SEND_MS;
   if (!storeSyncing || !storeSyncing.running()) {
     let timer = null;
@@ -8865,6 +8872,8 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   /* Signed out, nobody is resetting. Whose Reset it is is read before anything is sent: what it sends signs this computer out. */
   if (!signinState().held) return { ok: false, reason: "signed-out" }; /* plant:reset-signed-out */
   const who = storeSeatedWho(); /* plant:reset-who-first */
+  if (resetOthersHere()) await storeStartNow().catch(() => false);
+  if (resetOthersHere()) return { ok: false, reason: "others" }; /* plant:reset-others-here */
   /* Nothing goes while something still waits to sync, until the person has read that it will be lost (`read`, after resetSend said so). */
   const waits = resetSyncOn() && !(read === true && !!who && resetRead === who) ? resetWaits() : "";
   if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */

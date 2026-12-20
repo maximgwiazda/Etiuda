@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 350;
+const EXPECTED = 352;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3441,6 +3441,33 @@ async function resetKeepsScene(src) {
   return { ok, detail: brief({ ans, half, fresh: n.fresh, kept, found, there }) };
 }
 
+/* (rs8) ANOTHER'S WORK STILL IN PLACE, its set-aside failing: B's Reset tries it once more, refuses and stages nothing, A's work as it was;
+   the set-aside working again, the Reset puts it aside first and keeps it. */
+async function resetOthersScene(src) {
+  let fail = false;
+  const fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "renameSync") return (a, b) => { if (fail && /alpha\.ec$/i.test(String(a))) throw new Error("disk full"); return t.renameSync(a, b); };
+    const v = t[k];
+    return typeof v === "function" ? v.bind(t) : v;
+  } });
+  const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), alpha = ecText("alpha", "A's");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  fail = true;
+  await seatOf(T, w, { held: anotherHeld(T.signinState().held), file: null }, UD);
+  const marker = () => fs.existsSync(path.join(UD, "reset-pending.json"));
+  const no = await pressReset(r.shell), same = readIf(path.join(dir, "alpha.ec")) === alpha && cardsOf(UD) === "a1" && !marker() && !!T.signinState().held;
+  fail = false;
+  let went = await pressReset(r.shell);
+  if (went.reason === "unsent") went = await pressReset(r.shell);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  const kept = filesUnder(path.join(UD, "Previous account")).some(f => path.basename(f) === "alpha.ec" && readIf(f) === alpha);
+  return { ok: no.ok === false && no.reason === "others" && same && went.ok === true && marker() && kept, detail: brief({ no, same, went, kept }) };
+}
+
 /* (rs2) SIGNED OUT, NOBODY IS RESETTING: the shell refuses, stages nothing and leaves every byte as it was, the sets included. */
 async function resetSignedOutScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
@@ -4265,6 +4292,7 @@ const LEGS = [
   ["sa13", ownFolderScene, "catalogs an account left in the desk's own folder before it chose another go aside with it, show to nobody else and come back there, another's Reset in between included"],
   ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
   ["rs2", resetSignedOutScene, "signed out the shell refuses a Reset: nothing is staged and nothing changes"],
+  ["rs8", resetOthersScene, "another account's work still in place, its set-aside failing, is no Reset's to take: refused with a reason of its own, everything as it was; once it can be put aside the Reset does so and goes on"],
   ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
   ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
@@ -4462,6 +4490,7 @@ const PLANTS = [
   ["rs1", swap("who: who, apart: storeApart()", "who: storeSeatedWho(), apart: storeApart()"), "whose Reset it is read after the sign-out it sends"],
   ["rs1", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "A's sync taken up without its ledger, so its own unsent edit reads as a conflict"],
   ["rs2", swap("  if (!signinState().held) return { ok: false, reason: \"signed-out\" }; /* plant:reset-signed-out */\n", ""), "a Reset taken with nobody signed in"],
+  ["rs8", swap("  if (resetOthersHere()) return { ok: false, reason: \"others\" }; /* plant:reset-others-here */\n", ""), "a Reset taking another account's work still in place"],
   ["rs5", swap("  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */", "  if (keys) { /* plant:reset-copy-kept */"), "the computer leaving the list with the only copy"],
   ["rs5", swap("  return !!sync && sync.carried(rt);", "  return false;"), "a computer whose place another holds left on the list"],
   ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],

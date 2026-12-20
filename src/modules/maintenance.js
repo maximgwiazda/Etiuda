@@ -634,6 +634,8 @@ const RESET_WAITS={
   some:"Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
   unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
 };
+/* Nothing reset: another account's work could not be put aside first. */
+const RESET_OTHERS="Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
 /* What goes and what stays, the line on other accounts' work only where some lies here. */
 function resetGoes(){
   const h=eHost(), signed=signinNow().signedIn;
@@ -658,7 +660,7 @@ function openResetConfirm(waits){
   const word=el.querySelector("#mtResetWord"), go=el.querySelector("#mtResetGo"), warn=el.querySelector("#mtResetWarn"), sends=el.querySelector("#mtResetSends");
   const ready=()=>/^reset$/i.test(String(word.value||"").trim());
   let sending=false, read=false;
-  const hold=why=>{ read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
+  const hold=why=>{ if(why==="others"){ warn.textContent=t(RESET_OTHERS); return; } read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
   const busy=on=>{ sending=on; go.disabled=on || !ready(); sends.textContent=on ? t("Sending the latest changes…") : ""; };
   sends.style.marginRight="auto";
   if(waits) hold(waits);
@@ -669,7 +671,7 @@ function openResetConfirm(waits){
     let answer=null;
     try{ answer=h.resetDesk(read); }catch(e){ return; }
     const say=()=>{ try{ toast(t("Etiuda Desk is starting again as freshly installed.")); }catch(e){} };
-    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); };
+    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); else if(r && r.reason==="others") openResetConfirm("others"); };
     if(answer && typeof answer.then==="function") answer.then(take,()=>{});
     else take(answer);
   };

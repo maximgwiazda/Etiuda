@@ -49,6 +49,7 @@ const ASK = "Type RESET to confirm.";
 const OTHERS = "Work kept on this computer for other accounts stays.", SENDING = "Sending the latest changes\u2026";
 const SOME = "Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
 const UNKNOWN = "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const STAYS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
 const OFF = "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.";
 const GOES_OTHERS = () => GOES_SIGNED.replace(" This computer is", " " + OTHERS + " This computer is");
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
@@ -71,6 +72,7 @@ const UNFINISHED_PL = {
 const PL = {
   [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
+  [STAYS]: "Niczego nie zresetowano: na tym komputerze nadal jest praca innego konta, a reset by ją teraz usunął. Etiuda Desk próbuje ją odłożyć przy każdym uruchomieniu, więc może pomóc ponowne uruchomienie programu i ponowny reset.",
   [SENDING]: "Wysyłanie najnowszych zmian…",
   [SOME]: "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
   [UNKNOWN]: "Etiuda Desk nie może sprawdzić, czy wszystkie zmiany są zsynchronizowane. Niezsynchronizowane zostaną utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
@@ -312,6 +314,15 @@ async function syncedLeg(doc, row) {
       offs[name] = said && ask.at === null && got.join() === "false";
     }
     check(Object.values(offs).every(Boolean), "4s4 with sync off and a synced copy kept the line says what it does not hold is lost; with no copy it says only that this cannot be undone; nothing is sent: " + JSON.stringify(offs));
+    const refused = {};
+    for (const reason of ["others", "refused", "signed-out"]) {
+      q = open(view({ line: "off", on: false }), false);
+      H.resetDesk = () => Promise.resolve({ ok: false, reason });
+      press(q); await settle(); await settle();
+      const at = doc.getElementById("mtResetWarn"), el = doc.getElementById("eResetAsk");
+      refused[reason] = !!el && el.textContent.indexOf(STAYS) >= 0 && at.textContent === STAYS && doc.getElementById("mtResetGo").disabled === true;
+    }
+    check(refused.others && !refused.refused && !refused["signed-out"], "4s5 a Reset refused for another account's work still in place says so where the warning stands, the word to be typed again; no other refusal says it: " + JSON.stringify(refused));
   } finally { delete H.signinState; delete H.storeState; delete H.resetSend; delete H.resetKeeps; H.resetDesk = was.resetDesk; }
 }
 
