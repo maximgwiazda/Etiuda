@@ -15465,15 +15465,14 @@ function trayToastTrace(o) {
   return { electron: { Notification: Stand, app: standApp }, end };
 }
 /* Quit from the tray seals open conversations the way an installer close does, then leaves without asking.
-   Where the seal fails, the window comes back and the page is asked, and the process stays. */
+   Where the seal fails, the window comes back and its held close asks, and the process stays until it is answered. */
 function trayQuit() {
   const win = deskWindow();
   const saved = writeSavedTabs(win);
   if (saved === false) {
     showDesk(win);
-    try {
-      if (win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:ask-close");
-    } catch { /* the page is gone */ }
+    /* The window's own held close asks, so its answer is heard: Confirm ends the program, Cancel leaves it all as it was. */
+    try { if (win) { win.etiudaQuitAsked = true; win.close(); } } catch { /* the window is gone */ }
     return false;
   }
   quitting = true;

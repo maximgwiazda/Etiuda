@@ -172,7 +172,7 @@ const mainTest = {};
 const desktopWas = process.env.XDG_CURRENT_DESKTOP;
 process.env.XDG_CURRENT_DESKTOP = "GNOME";
 /* What the test reads from main.js, appended to its source; a second boot over the same folders appends it again. */
-const MAIN_TAIL = "\n__test.tryHeldBranches = tryHeldBranches; __test.catalogChanged = catalogChanged; __test.sealsForReal = sealsForReal; __test.closeHeld = closeHeld; __test.closeAnswered = closeAnswered; __test.wireHold = wireHold; __test.closeFromRefusal = closeFromRefusal; __test.createWindow = createWindow; __test.CLOSE_WAIT_MS = CLOSE_WAIT_MS; if (typeof tabsFile === 'function') __test.tabsFile = tabsFile; if (typeof writeSavedTabs === 'function') __test.writeSavedTabs = writeSavedTabs; if (typeof readSavedTabs === 'function') __test.readSavedTabs = readSavedTabs; if (typeof sessionHeld !== 'undefined') __test.sessionHeld = sessionHeld; if (typeof handleUpdateClose === 'function') __test.handleUpdateClose = handleUpdateClose; __test.setQuitting = v => { quitting = !!v; }; __test.windowFile = windowFile; if (typeof setQuitOnClose === 'function') __test.setQuitOnClose = setQuitOnClose; if (typeof trayQuit === 'function') __test.trayQuit = trayQuit; if (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof onSecondInstance === 'function') __test.onSecondInstance = onSecondInstance; if (typeof launchHidden === 'function') __test.launchHidden = launchHidden; if (typeof syncJumpList === 'function') __test.syncJumpList = syncJumpList; if (typeof syncLoginItemPath === 'function') __test.syncLoginItemPath = syncLoginItemPath; if (typeof catalogFolder === 'function') __test.catalogFolder = catalogFolder; if (typeof offerFile === 'function') __test.offerFile = offerFile; if (typeof recordRecentCatalog === 'function') __test.recordRecentCatalog = recordRecentCatalog; if (typeof rebuildTrayMenu === 'function') __test.rebuildTrayMenu = rebuildTrayMenu; if (typeof dispatchColdStartArgs === 'function') __test.dispatchColdStartArgs = dispatchColdStartArgs; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon; if (typeof deskTray !== 'undefined') __test.resetTray = () => { deskTray = null; };";
+const MAIN_TAIL = "\n__test.tryHeldBranches = tryHeldBranches; __test.catalogChanged = catalogChanged; __test.sealsForReal = sealsForReal; __test.closeHeld = closeHeld; __test.closeAnswered = closeAnswered; __test.wireHold = wireHold; __test.closeFromRefusal = closeFromRefusal; __test.createWindow = createWindow; __test.CLOSE_WAIT_MS = CLOSE_WAIT_MS; if (typeof tabsFile === 'function') __test.tabsFile = tabsFile; if (typeof writeSavedTabs === 'function') __test.writeSavedTabs = writeSavedTabs; if (typeof readSavedTabs === 'function') __test.readSavedTabs = readSavedTabs; if (typeof sessionHeld !== 'undefined') __test.sessionHeld = sessionHeld; if (typeof handleUpdateClose === 'function') __test.handleUpdateClose = handleUpdateClose; __test.setQuitting = v => { quitting = !!v; }; __test.windowFile = windowFile; if (typeof setQuitOnClose === 'function') __test.setQuitOnClose = setQuitOnClose; if (typeof trayQuit === 'function') __test.trayQuit = trayQuit; if (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof onSecondInstance === 'function') __test.onSecondInstance = onSecondInstance; if (typeof launchHidden === 'function') __test.launchHidden = launchHidden; if (typeof syncJumpList === 'function') __test.syncJumpList = syncJumpList; if (typeof syncLoginItemPath === 'function') __test.syncLoginItemPath = syncLoginItemPath; if (typeof catalogFolder === 'function') __test.catalogFolder = catalogFolder; if (typeof offerFile === 'function') __test.offerFile = offerFile; if (typeof recordRecentCatalog === 'function') __test.recordRecentCatalog = recordRecentCatalog; if (typeof rebuildTrayMenu === 'function') __test.rebuildTrayMenu = rebuildTrayMenu; if (typeof dispatchColdStartArgs === 'function') __test.dispatchColdStartArgs = dispatchColdStartArgs; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon; if (typeof deskTray !== 'undefined') __test.resetTray = () => { deskTray = null; }; __test.deskWindow = deskWindow;";
 /* The shell's code, main.js and the parts it requires through the same stand-ins (tests/shell-code.cjs). */
 const SHELL_CODE = shellText(ROOT);
 seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
@@ -1839,7 +1839,7 @@ try {
   } catch (e) { d6NeverWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6Never, "D6-never-hide Stay hides an ordinary close, and the installer, the session ending, a refusal and a quit do not (" + d6NeverWhy + ")");
 
-  let d6Quit = false, d6QuitWhy = "";
+  let d6Quit = false, d6QuitWhy = "", stayOk = false, closeOk = false;
   try {
     if (typeof mainTest.trayQuit !== "function") d6QuitWhy = "no trayQuit";
     else {
@@ -1856,17 +1856,35 @@ try {
       const text = raw.toString("utf8");
       const sealedOk = sealed && appQuits === q0 + 1 && asks() === asks0 && text.indexOf("Tray draft") < 0 && text.indexOf("Tray Person") < 0 && raw.length > 0;
       try { fs.unlinkSync(tf); } catch { /* none */ }
-      sealOk = false;
-      const q1 = appQuits;
-      const asked = mainTest.trayQuit() === false && asks() === asks0 + 1 && appQuits === q1;
-      sealOk = true;
+      /* A failed seal asks through the desk window's own close, held; Confirm ends the program, Cancel leaves it all as it was. */
       mainTest.setQuitting(false);
+      const dw = mainTest.deskWindow();
+      /* an earlier leg drove this window's close and left it let go */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.webContents.etiudaLost = null; dw.etiudaSessionEnd = false; dw.etiudaInstallerClose = false; dw.etiudaRefusalClose = false;
+      dw.close = function () {
+        this.closes++;
+        const ev = closeEv();
+        (this.listeners.close || []).forEach(fn => fn(ev));
+        if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
+      };
+      const askedOf = () => (dw.sentEvents || []).filter(x => x.ch === "etiuda:ask-close");
+      for (const answer of ["stay", "close"]) {
+        sealOk = false;
+        const q1 = appQuits, a1 = askedOf().length;
+        const asked = mainTest.trayQuit() === false && askedOf().length === a1 + 1 && askedOf()[a1].args[0] === "quit" && appQuits === q1;
+        sealOk = true;
+        mainTest.closeAnswered(dw, "asked");
+        mainTest.closeAnswered(dw, answer);
+        const after = answer === "stay" ? appQuits === q1 && dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked : appQuits === q1 + 1;
+        (answer === "stay" ? (v) => { stayOk = v; } : (v) => { closeOk = v; })(asked && after);
+        mainTest.setQuitting(false);
+      }
       mainTest.sessionHeld.delete(w.webContents.id);
-      d6Quit = sealedOk && asked;
-      if (!d6Quit) d6QuitWhy = JSON.stringify({ sealedOk: sealedOk, asked: asked, quits: appQuits - q0, bytes: raw.length });
+      d6Quit = sealedOk && stayOk && closeOk;
+      if (!d6Quit) d6QuitWhy = JSON.stringify({ sealedOk: sealedOk, stayOk: stayOk, closeOk: closeOk, quits: appQuits - q0, bytes: raw.length });
     }
   } catch (e) { d6QuitWhy = String(e && e.message || e).split("\n")[0]; sealOk = true; mainTest.setQuitting(false); }
-  check(d6Quit, "D6-quit-tabs Quit from the tray seals the open tabs and quits, and where the seal fails it asks and does not quit (" + d6QuitWhy + ")");
+  check(d6Quit, "D6-quit-tabs Quit from the tray seals the open tabs and quits, and where the seal fails it asks as a close does, Cancel leaving everything as it was and Confirm ending the program (" + d6QuitWhy + ")");
 
   let d6Update = false, d6UpdateWhy = "";
   try {
