@@ -23,6 +23,13 @@
  *           stays 12 or more from what lies under it; the hand-over steps the corner by under 2 levels
  *   1071o14 a key or a click in the flight's last stretch, light and dark: the window usable within 200 ms of the press
  *           while the corner finishes its blend within 1071o13's limits; earlier in the flight it lands within 150 ms
+ *   o15 the band and its mark at their final height and place from the first frame the band stands in, at display scales
+ *       100, 125 and 150 per cent and at 110 and 137.5, where the band's foot falls between two pixels: in the frames
+ *       the compositor made, in device pixels, no row of the band changes and the mark's centre and size hold to the
+ *       end, with a catalog loaded and with none, and the header row's box never changes in layout
+ *   o16 the name's second word stands at 72 per cent of the ink and its first at the whole of it, on the band and in
+ *       About, light and dark: that tone from the first frame of the opening to the last, the two words never moving
+ *       against one another, and the name as wide as the same words set as one run, to the 1/64 px the browser lays a run out in
  *
  * Exit code is the number of failed checks.
  */
@@ -382,6 +389,159 @@ async function blendRun(browser, decoder, theme, press, when) {
     if (dp < -1e-9 || fast) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
   return { why, worst, floor, inside, usable, frames: rows.length };
+}
+
+/* THE BAND AND THE MARK FROM THE FIRST FRAME TO THE LAST, in device pixels: the browser itself runs at the display scale
+   (an emulated scale is resampled in the screencast), so each scale is a browser of its own. The band is read down one
+   column left of the tile, every row of it and none below; the last frame is what each is held to. The
+   mark turns, so it is its centre and its spread that are held, from the first frame after the flight's end. */
+const HOLD_SCALES = [1, 1.25, 1.5, 1.1, 1.375];
+const HOLD_LEVELS = 6, HOLD_PLACE = 0.2, HOLD_SIZE = 0.015, HOLD_FRAMES = 15;
+const SAMPLE = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8");
+async function holdRun(browser, decoder, scale, theme, catalog) {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.evaluateOnNewDocument(theme => {
+    try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eFirstSigninSeen", "eNameAsked"]) localStorage.setItem(k, "1"); localStorage.setItem("eTheme", theme); } catch (e) {}
+    window.E_HOST = { platform: "win32", backdrop: "acrylic" };
+    window.__hold = [];
+    const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(" "); };
+    const tick = ts => {
+      requestAnimationFrame(tick);
+      const row = document.querySelector(".row"), tile = document.querySelector(".brand-tile");
+      const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
+      if (row && tile) window.__hold.push({ t: performance.timeOrigin + ts, row: box(row), tile: box(tile),
+        landed: document.body.classList.contains("e-launch-landed"), done: !!(s && s.ended) && !document.querySelector(".e-launch-veil") });
+    };
+    requestAnimationFrame(tick);
+  }, theme);
+  await seatPage(page);
+  if (catalog) {
+    await E.seedCatalog(page, SAMPLE);
+    await page.goto("file://" + ENGINE_HTML);
+    await page.waitForFunction(() => document.getElementById("ecYes") || document.querySelector("#list .card"), { timeout: 30000 });
+    await page.evaluate(() => { const b = document.getElementById("ecYes"); if (b) b.click(); });
+    await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
+    await sleep(1000);
+    await page.evaluate(() => sessionStorage.clear());
+  }
+  const cdp = await page.createCDPSession();
+  const frames = [];
+  cdp.on("Page.screencastFrame", async f => {
+    frames.push({ t: f.metadata.timestamp * 1000, data: f.data });
+    try { await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); } catch (x) {}
+  });
+  await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1, maxWidth: 4096, maxHeight: 4096 });
+  if (catalog) await page.reload(); else await page.goto("file://" + ENGINE_HTML);
+  await waitLaunchGone(page);
+  await sleep(600);
+  await cdp.send("Page.stopScreencast");
+  await cdp.detach();
+  const log = await page.evaluate(() => window.__hold);
+  const at = await page.evaluate(() => ({ dpr: devicePixelRatio, cards: document.querySelectorAll("#list .card").length }));
+  await ctx.close();
+  const why = [];
+  if (Math.abs(at.dpr - scale) > 0.001) why.push("the page ran at " + at.dpr);
+  if (catalog !== at.cards > 0) why.push(at.cards + " cards drawn");
+  for (const k of ["row", "tile"]) if (new Set(log.map(e => e[k])).size !== 1) why.push("the " + k + "'s box takes " + new Set(log.map(e => e[k])).size + " values");
+  const landing = (log.find(e => e.landed) || {}).t || 0;
+  if (!landing) { why.push("no landing was read"); return { why }; }
+  const [bl, bt, bw, bh] = log[0].tile.split(" ").map(Number), foot = log[0].row.split(" ").map(Number);
+  const read = data => decoder.evaluate((b64, x, rows, box) => new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+      const c = cv.getContext("2d"); c.drawImage(img, 0, 0);
+      const col = Array.from(c.getImageData(x, 0, 1, rows).data).filter((v, i) => i % 4 < 3);
+      const d = c.getImageData(box.x, box.y, box.w, box.h).data, W = box.w;
+      const g = [0, 1, 2].map(k => { const a = []; for (let i = k; i < d.length; i += 4) a.push(d[i]); return a.sort((p, q) => p - q)[a.length >> 1]; });
+      let S = 0, sx = 0, sy = 0; const w = [];
+      for (let i = 0; i < d.length / 4; i++) {
+        let v = Math.abs(d[i * 4] - g[0]) + Math.abs(d[i * 4 + 1] - g[1]) + Math.abs(d[i * 4 + 2] - g[2]);
+        if (v < 24) v = 0;
+        w.push(v); S += v; sx += v * (i % W); sy += v * Math.floor(i / W);
+      }
+      const cx = S ? sx / S : 0, cy = S ? sy / S : 0;
+      let r2 = 0; w.forEach((v, i) => { r2 += v * ((i % W - cx) ** 2 + (Math.floor(i / W) - cy) ** 2); });
+      res({ col, cx, cy, spread: S ? Math.sqrt(r2 / S) : 0 });
+    };
+    img.src = "data:image/png;base64," + b64;
+  }), data, Math.round(6 * scale), Math.round((foot[1] + foot[3]) * scale),
+  { x: Math.floor(bl * scale) - 3, y: Math.floor(bt * scale) - 3, w: Math.ceil(bw * scale) + 6, h: Math.ceil(bh * scale) + 6 });
+  /* from 30 ms before the landing: the flight's settle has under a tenth of a pixel left to go there */
+  const rows = [];
+  for (const f of frames.filter(f => f.t >= landing - 30)) rows.push(Object.assign({ t: Math.round(f.t - landing) }, await read(f.data)));
+  if (rows.length < HOLD_FRAMES || !rows.length || rows[0].t > 10) why.push(rows.length + " frames read, the first at " + (rows.length ? rows[0].t : "none") + " ms");
+  const last = rows[rows.length - 1], worst = { band: 0, row: -1, place: 0, size: 0 };
+  for (const m of rows) {
+    m.col.forEach((v, i) => { const e = Math.abs(v - last.col[i]); if (e > worst.band) { worst.band = e; worst.row = Math.floor(i / 3); worst.at = m.t; } });
+    worst.place = Math.max(worst.place, Math.hypot(m.cx - last.cx, m.cy - last.cy));
+    worst.size = Math.max(worst.size, Math.abs(m.spread / last.spread - 1));
+  }
+  if (worst.band > HOLD_LEVELS) why.push("the band's row " + worst.row + " of " + last.col.length / 3 + " changes by " + worst.band + " levels at " + worst.at + " ms");
+  if (worst.place > HOLD_PLACE) why.push("the mark moves by " + worst.place.toFixed(2) + " px");
+  if (worst.size > HOLD_SIZE) why.push("the mark's size changes by " + (100 * worst.size).toFixed(1) + " per cent");
+  return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
+}
+
+/* THE NAME IN TWO TONES. The strip prices the name's width (shed.js), so the split may cost it no more than the unit a run is laid out in:
+   it is held to a twin of itself with its words set as one run. The ratios are printed, not judged: a name is a logotype. */
+const QUIET = 0.72;
+async function nameRun(browser, theme) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.evaluateOnNewDocument(theme => {
+    try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eFirstSigninSeen", "eNameAsked"]) localStorage.setItem(k, "1"); localStorage.setItem("eTheme", theme); } catch (e) {}
+    window.E_HOST = { platform: "win32" };
+    window.__name = [];
+    const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+    /* a colour as red, green, blue and its alpha, whatever form the computed style writes it in */
+    window.__rgba = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 2.55) / 100]; };
+    window.__words = name => {
+      const part = name && name.querySelector(".name-quiet");
+      if (!part) return null;
+      const a = name.getBoundingClientRect(), b = part.getBoundingClientRect(), twin = name.cloneNode(true);
+      return { text: name.textContent, quiet: part.textContent, lead: window.__rgba(getComputedStyle(name).color), tone: window.__rgba(getComputedStyle(part).color),
+        at: (b.left - a.left).toFixed(3) + " " + (b.top - a.top).toFixed(3), w: a.width, twin: twin };
+    };
+    const tick = () => {
+      requestAnimationFrame(tick);
+      const w = window.__words(document.querySelector(".brand-long"));
+      if (w) window.__name.push(JSON.stringify([w.lead, w.tone, w.at]));
+    };
+    requestAnimationFrame(tick);
+  }, theme);
+  await seatPage(page);
+  await page.goto("file://" + ENGINE_HTML);
+  await waitLaunchGone(page);
+  await page.evaluate(() => openSettings("about"));
+  await page.waitForSelector(".about-name", { timeout: 10000 });
+  const seen = await page.evaluate(() => {
+    const one = sel => {
+      const name = document.querySelector(sel), w = window.__words(name);
+      if (!w) return null;
+      const twin = w.twin;
+      const q = twin.querySelector(".name-quiet"), up = q.parentNode; q.replaceWith(q.textContent); up.normalize(); twin.style.position = "absolute"; twin.style.visibility = "hidden"; twin.style.width = "max-content";
+      name.parentNode.appendChild(twin);
+      const tw = twin.getBoundingClientRect().width; twin.remove();
+      return Object.assign(w, { twin: tw });
+    };
+    const bg = getComputedStyle(document.querySelector(".row"), "::before").backgroundColor;
+    return { band: one(".brand-long"), about: one(".about-name"), bandBg: window.__rgba(bg), frames: window.__name.length, kinds: new Set(window.__name).size };
+  });
+  await page.close();
+  const why = [], over = (c, bg) => c.slice(0, 3).map((v, i) => v * c[3] + bg[i] * (1 - c[3]));
+  for (const k of ["band", "about"]) {
+    const w = seen[k];
+    if (!w) { why.push("no second word on the " + k); continue; }
+    if (w.text !== "Etiuda Desk" || w.quiet !== "Desk") why.push(k + ": the words read " + w.text + " / " + w.quiet);
+    if (w.lead[3] !== 1 || Math.abs(w.tone[3] - QUIET) > 0.01 || w.tone.slice(0, 3).some((v, i) => Math.abs(v - w.lead[i]) > 2)) why.push(k + ": the ink " + w.lead + " and the tone " + w.tone);
+    if (Math.abs(w.w - w.twin) > 1 / 64) why.push(k + ": " + w.w + " px wide against " + w.twin + " as one run");
+  }
+  if (seen.frames < 60 || seen.kinds !== 1) why.push("the tone or the words' place takes " + seen.kinds + " values over " + seen.frames + " frames");
+  if (why.length) return { why };
+  return { why, said: "band " + seen.band.w.toFixed(3) + " px, About " + seen.about.w.toFixed(3) + " px, one tone over " + seen.frames + " frames, on the band "
+    + contrastRatio(seen.band.lead, seen.bandBg).toFixed(2) + " and " + contrastRatio(over(seen.band.tone, seen.bandBg), seen.bandBg).toFixed(2) + " to 1" };
 }
 
 async function run() {
@@ -926,6 +1086,38 @@ async function run() {
     }
   } finally {
     await browser.close();
+  }
+
+  /* -------------------------------------------------------------------------
+   * o16: the name in two tones
+   * ------------------------------------------------------------------------- */
+  {
+    const own = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--no-sandbox", "--disable-gpu"] });
+    try {
+      const seen = [];
+      for (const theme of ["light", "dark"]) seen.push([theme, await nameRun(own, theme)]);
+      check(seen.every(([, r]) => !r.why.length), "o16 the name's second word stands at " + 100 * QUIET + " per cent of the ink from the first frame, at no cost in width ("
+        + seen.map(([k, r]) => k + ": " + (r.why.length ? r.why.join("; ") : r.said)).join("; ") + ")");
+    } finally {
+      await own.close();
+    }
+  }
+
+  /* -------------------------------------------------------------------------
+   * o15: the band and the mark never move once drawn, at each display scale
+   * ------------------------------------------------------------------------- */
+  for (const scale of HOLD_SCALES) {
+    const own = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, defaultViewport: null,
+      args: ["--no-sandbox", "--disable-gpu", "--window-size=1280,800", "--force-device-scale-factor=" + scale] });
+    try {
+      const decoder = await own.newPage(), seen = [];
+      for (const [theme, catalog] of [["light", false], ["dark", true]])
+        seen.push([theme + (catalog ? ", a catalog loaded" : ", no catalog"), await holdRun(own, decoder, scale, theme, catalog)]);
+      check(seen.every(([, r]) => !r.why.length), "o15 at " + +(100 * scale).toFixed(1) + " per cent the band and its mark stand at their final height and place from the first frame ("
+        + seen.map(([k, r]) => k + ": " + (r.why.length ? r.why.join("; ") : r.said)).join("; ") + ")");
+    } finally {
+      await own.close();
+    }
   }
 
   console.log("#counts legs=" + checks + " failed=" + fails);

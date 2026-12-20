@@ -56,11 +56,19 @@ const lerpAt = (a, b, f) => ({
   k: a.k * Math.pow(b.k / a.k, f)
 });
 
+/* A CSS length at the device pixel it is painted from: the band's foot and the corner's canvas are both painted on whole
+   device pixels, so what hands over to them aims there, or both step by a part of a pixel at a fractional scale. */
+function onPixel(v) {
+  const dpr = (typeof globalThis !== "undefined" && globalThis.devicePixelRatio) || 1;
+  return Math.round(v * dpr) / dpr;
+}
+
 function cornerTarget() {
   const svg = (typeof document !== "undefined" && typeof document.querySelector === "function")
     && (document.querySelector(".brand-tile svg") || document.querySelector(".brand svg"));
   if (svg) {
-    const r = svg.getBoundingClientRect();
+    const q = svg.getBoundingClientRect(), left = onPixel(q.left), top = onPixel(q.top);
+    const r = { left, top, width: q.width, height: q.height };
     const path = typeof svg.querySelector === "function" ? svg.querySelector("path") : null;
     const mf = fifthMarkFrame(svg, path && path.parentElement), u = r.width / mf.w;
     // the figure's centre where the mark's frame puts it, and its scale from this flight's fit to the mark's own size
@@ -369,9 +377,9 @@ function launchMark(opts) {
     if (stripAt < 0) {
       const tile = brandTile();
       const row = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
-      stripAt = row ? Math.round(row.getBoundingClientRect().bottom) : 0;
+      stripAt = row ? row.getBoundingClientRect().bottom : 0;
     }
-    return stripAt;
+    return onPixel(stripAt);
   }
   // The corner mark's own ink, which the flight's ink turns into.
   let inkAt = null;
