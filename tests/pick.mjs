@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 206 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 211 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1899,7 +1899,7 @@ try {
     }
   }
 
-  /* cr1 to cr3, cr7 to cr9: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
+  /* cr1 to cr3, cr7 to cr9, cr16 to cr20: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
      answers only when a check lets it, in the order it was asked, so a press or a keystroke can come before the answer. Every
      call is listed as it leaves the page. */
   let seenRun = null;
@@ -1908,19 +1908,20 @@ try {
     seenRun = () => {
       const L = {}, calls = [], out = [], E = {};
       let onOpen = null;
-      ["q", "who", "rows", "lang"].forEach(n => { E[n] = { value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0,
-        focus() { E.focused = n; }, setAttribute() {}, querySelectorAll: () => [], addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }; });
-      const ask = line => { calls.push(line); return new Promise(done => out.push({ line, done })); };
+      ["q", "who", "rows", "lang"].forEach(n => { E[n] = { value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0, attrs: {},
+        focus() { E.focused = n; }, setAttribute(k, v) { this.attrs[k] = String(v); }, querySelectorAll: () => [], addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }; });
+      const ask = line => { calls.push(line); return new Promise((done, fail) => out.push({ line, done, fail })); };
       const D = { getElementById: id => E[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
       new Function("window", "document", script)({ E_PICK: { who: name => ask("who " + name), tab: id => ask("tab " + id), lang: () => ask("lang"), find: qy => ask("find " + qy),
-        takeSuggest: id => ask("take " + id), rowsOf: id => ask("rows " + id), copy: w => { calls.push("copy " + w); }, close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
+        takeSuggest: id => ask("take " + id), rowsOf: id => ask("rows " + id), copy: w => ask("copy " + w), close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
       return { E, calls,
         open: o => { onOpen(J5(Object.assign({ rows: pRows, words: {}, chords: { tabNext: [{ ctrl: true, code: "Tab", key: "Tab" }] }, lang: "en", langs: 2, who: "Anna", name: "Anna" }, o || {}))); calls.length = 0; },
         key: (el, k, mods) => L[el + ":keydown"](Object.assign({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} }, mods || {})),
         click: i => L["rows:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
         lang: () => L["lang:click"](),
         type: (el, text) => { E[el].value = text; if (L[el + ":input"]) L[el + ":input"](); },
-        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; } };
+        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; },
+        fail: async line => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].fail(new Error("refused")); await tick(2); return true; } };
     };
     const CTRL = { ctrlKey: true };
     /* The same calls, put to the desk's own page in the order they left: what the copy would be. */
@@ -1960,14 +1961,7 @@ try {
     c3.open();
     c3.E.who.value = "Marek";
     c3.lang();
-    const c4 = seenRun();
-    c4.open();
-    c4.E.who.value = "Marek";
-    c4.key("who", "Tab", CTRL);
-    c4.key("q", "Enter");
-    check(J5(c3.calls) === J5(["who Marek", "lang"]) && J5(c4.calls) === J5(["who Marek", "tab tabNext", 'copy {"id":"a","vi":0}']),
-      "cr3 the language button sends a name typed first too, and a copy pressed straight after a change of conversation reaches the desk after the change: "
-      + J5({ lang: c3.calls, tab: c4.calls }));
+    check(J5(c3.calls) === J5(["who Marek", "lang"]), "cr3 the language button sends a name typed first too: " + J5(c3.calls));
 
     /* A desk's answer for one customer: its index holds each reply as that customer would read it. */
     const deskFor = (name, over) => {
@@ -2003,6 +1997,72 @@ try {
     await c9.answer("tab tabNext", deskFor("Anna"));
     check(c9first === "Anna" && c9then === "Celina" && face(c9).name === "Dora",
       "cr9 of two changes the last alone is shown, and an answer from before an opening does not land in it: " + J5([c9first, c9then, face(c9).name]));
+
+    /* cr16 to cr20: NO CHOICE IS TAKEN WHILE THE ROWS SHOWN ARE ONES THE DESK HAS LEFT. */
+    const copiesOf = c => c.calls.filter(x => x.indexOf("copy ") === 0).map(x => JSON.parse(x.slice(5)).id).join();
+    const everyWay = c => { c.key("q", "Enter"); c.key("q", "Enter", { shiftKey: true }); c.key("q", "1", { code: "Digit1", ctrlKey: true }); c.click(1); };
+    const busy = c => c.E.rows.attrs["aria-busy"] === "true";
+    const rowsOfB = { rows: [R("new-1"), R("new-2")] };
+    const c16 = seenRun();
+    c16.open(); c16.key("q", "Tab", CTRL); everyWay(c16);
+    const c16out = [copiesOf(c16), busy(c16)];
+    await c16.answer("tab tabNext", Object.assign({ who: "Bella", name: "Bella" }, rowsOfB));
+    const c16back = busy(c16);
+    c16.key("q", "Enter");
+    const c16l = seenRun();
+    c16l.open(); c16l.lang(); everyWay(c16l);
+    const c16lang = copiesOf(c16l);
+    const dimRule = (/#rows\[aria-busy=true\]\{([^}]*)\}/.exec(doc) || [])[1] || "";
+    check(J5(c16out) === J5(["", true]) && c16back === false && copiesOf(c16) === "new-1" && c16lang === ""
+      && /opacity:\.\d+;transition:opacity [^;]* 120ms/.test(dimRule) && /prefers-reduced-motion:reduce\)\{[^\n]*#rows\[aria-busy=true\]\{transition-duration:0s\}/.test(doc),
+      "cr16 Enter, Shift+Enter, Ctrl+1 and a click between a change of conversation or language and its answer copy nothing, the list busy and dimmed after a moment; then Enter copies the new row: "
+      + J5({ out: c16out, back: c16back, copied: copiesOf(c16), lang: c16lang, rule: dimRule }));
+
+    const c17 = seenRun();
+    c17.open(SELB); c17.key("q", "1", { code: "Digit1", altKey: true }); everyWay(c17); c17.key("q", "1", { code: "Digit1", altKey: true });
+    const c17out = [copiesOf(c17), c17.calls.filter(x => x.indexOf("take ") === 0).length];
+    await c17.answer("take t:lamp", Object.assign({ picked: ["t:lamp"] }, rowsOfB));
+    c17.key("q", "Enter");
+    check(J5(c17out) === J5(["", 1]) && copiesOf(c17) === "new-1", "cr17 and the same after a suggestion is taken, which is not taken twice either: " + J5({ out: c17out, copied: copiesOf(c17) }));
+
+    const c18 = seenRun();
+    c18.open(); c18.click(0); c18.click(1);
+    const c18one = copiesOf(c18);
+    await c18.answer('copy {"id":"a","vi":0}', false);
+    c18.click(1);
+    const c18two = copiesOf(c18);
+    const freed = [];
+    for (const how of ["empty", "refused"]) {
+      const end = (c, line) => how === "empty" ? c.answer(line, null) : c.fail(line);
+      const t = seenRun(); t.open(); t.key("q", "Tab", CTRL); const tBusy = busy(t); await end(t, "tab tabNext");
+      t.type("q", "b"); await t.answer("find b", rowsOfB); t.key("q", "Enter");
+      const s = seenRun(); s.open(SELB); s.key("q", "1", { code: "Digit1", altKey: true }); const sBusy = busy(s); await end(s, "take t:lamp"); s.click(1);
+      const p = seenRun(); p.open(); p.click(0); const pBusy = busy(p); await end(p, 'copy {"id":"a","vi":0}'); p.click(1);
+      freed.push([tBusy, sBusy, pBusy, copiesOf(t), copiesOf(s), copiesOf(p)].join(" "));
+    }
+    check(c18one === "a" && c18two === "a,b" && freed.every(f => f === "true true true new-1 b a,b"),
+      "cr18 another row pressed while a copy is out is not copied, and once that copy comes back with nothing the next press is; an empty answer and a refused one free the window alike: " + J5({ c18one, c18two, freed }));
+
+    const c19 = seenRun();
+    c19.open(); c19.key("q", "Tab", CTRL); c19.open();
+    const c19open = busy(c19);
+    c19.key("q", "Tab", CTRL);
+    await c19.answer("tab tabNext", Object.assign({ who: "Old", name: "Old" }, rowsOfB));
+    c19.key("q", "Enter");
+    const c19old = [busy(c19), copiesOf(c19), c19.E.who.value];
+    await c19.answer("tab tabNext", Object.assign({ who: "Bella", name: "Bella" }, rowsOfB));
+    c19.key("q", "Enter");
+    check(c19open === false && J5(c19old) === J5([true, "", "Anna"]) && copiesOf(c19) === "new-1",
+      "cr19 an opening clears the wait, and an answer from before it ends no wait begun since: " + J5({ open: c19open, old: c19old, then: copiesOf(c19) }));
+
+    const c20 = seenRun();
+    c20.open(); c20.key("who", "Tab", CTRL);
+    const c20shut = c20.E.who.readOnly;
+    await c20.answer("tab tabNext", Object.assign({ who: "Bella", name: "Bella" }, rowsOfB));
+    const c20free = c20.E.who.readOnly;
+    c20.E.who.value = "Marek"; c20.key("who", "Enter"); const c20name = busy(c20); c20.key("q", "Enter");
+    check(c20shut === true && c20free === false && c20name === false && J5(c20.calls.slice(1)) === J5(["who Marek", 'copy {"id":"new-1","vi":0}']),
+      "cr20 the name field takes no typing while the conversation changes and is free at its answer; a name, Enter and Enter still copy at once: " + J5({ shut: c20shut, free: c20free, calls: c20.calls }));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the

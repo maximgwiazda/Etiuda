@@ -151,6 +151,16 @@ function pickPage() {
      facts land and the box's words are found again in them. `turns` counts the openings and the changes of conversation or
      language, and only a newer one of those drops such an answer. */
   let turns = 0;
+  /* NO CHOICE IS TAKEN WHILE THE ROWS SHOWN ARE ONES THE DESK HAS LEFT: from a change of conversation or language, a suggestion
+     taken or a copy until its answer, whatever it is. A press meanwhile is refused and not kept, since it would copy a row nobody
+     has seen. `waiting` numbers the newest such request, so an older answer ends no newer wait; a name sent begins none. */
+  let waiting = 0, waits = 0;
+  const wait = (on, changing) => {
+    waiting = on;
+    box.setAttribute("aria-busy", on ? "true" : "false");
+    if (who) who.readOnly = !!on && !!changing;
+  };
+  const waitFor = changing => { const mine = ++waits; wait(mine, changing); return () => { if (waiting === mine) wait(0); }; };
   const FOLD = {
     "ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z",
     "Ą": "a", "Ć": "c", "Ę": "e", "Ł": "l", "Ń": "n", "Ó": "o", "Ś": "s", "Ź": "z", "Ż": "z",
@@ -479,11 +489,13 @@ function pickPage() {
     if (!typed) who.value = sent;
   };
   function takeSuggest(id, multi) {
-    if (typeof P.takeSuggest !== "function") return;
+    if (waiting || typeof P.takeSuggest !== "function") return;
     sendName();
+    const done = waitFor();
     const mine = ++asked, name = sent, turn = turns;
     rowsAsk++;
     Promise.resolve(P.takeSuggest(id, !!multi)).then(text => {
+      done();
       if (turn !== turns) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
@@ -502,7 +514,7 @@ function pickPage() {
       if (who && o.who != null) who.hidden = !o.who;
       heldName(o.name, name);
       paint(false);
-    });
+    }, done);
   }
   const rwSay = line => String(line || "").split("{ADDRESS}").join(reword ? reword.host : "");
   /* THE ROW OF THREE: Fix spelling acts at once; Paraphrase and Translate each open a bubble of choices from their button. */
@@ -826,10 +838,11 @@ function pickPage() {
     }
   };
   const take = (r, other) => {
-    if (!r) return;
+    if (!r || waiting) return;
     const what = r.again ? { last: true } : r.of ? { id: r.id, vi: r.vi, of: r.of } : { id: r.id, vi: r.vi };
     sendName();
-    P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what));
+    const done = waitFor();
+    Promise.resolve(P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what))).then(done, done);
   };
   /* The keys as they work, under the list: each line holds {KEY} where its key is drawn. */
   const legend = () => {
@@ -925,13 +938,15 @@ function pickPage() {
   };
   /* A change of conversation or language, asked of the desk: its answer lands unless a newer one, or an opening, came first. */
   const turnTo = answer => {
-    const mine = ++turns, was = ++asked;
-    answer.then(text => {
+    const mine = ++turns, was = ++asked, done = waitFor(true);
+    const land = text => {
+      done();
       if (mine !== turns) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (_) { o = {}; }
       paintOpen(o, !!o.fresh, was !== asked);
-    });
+    };
+    answer.then(land, () => land("null"));
   };
   const onTabKey = (e, tabId) => {
     e.preventDefault();
@@ -973,6 +988,7 @@ function pickPage() {
     if (langBtn) langBtn.title = words.langTitle || "";
     legend();
     turns++;
+    wait(0);
     paintOpen(o, false);
     P.ready(paintTour(o.tour));
   });
@@ -1281,6 +1297,7 @@ function pickerDoc() {
     + ':root[data-theme=dark] .rw-bub .rw-how{background:var(--field);color:var(--ink)}\n'
     + '#rows{flex:1 1 auto;min-width:0;min-height:0;margin:0;padding:0;list-style:none;overflow-x:hidden;overflow-y:auto;'
     + 'overscroll-behavior:contain;scrollbar-width:thin}\n'
+    + '#rows[aria-busy=true]{opacity:.55;transition:opacity .1s linear 120ms}\n' /* the delay keeps a quick answer from flickering */
     + '#rows li{position:relative;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px 0 18px;border-radius:var(--radius-sm);'
     + 'white-space:nowrap;transition:background-color .1s}\n'
     + '#rows li.on{background:color-mix(in srgb,var(--accent) 20%,transparent)}\n'
@@ -1323,8 +1340,8 @@ function pickerDoc() {
     + '.tour-actions button.primary{background:#fff;border-color:#fff;color:var(--bub)}\n'
     + '.tour-actions button.primary:hover,.tour-actions button.primary:focus-visible{background:#fff;filter:brightness(.94)}\n'
     + '.tour-actions .tour-skip{margin-right:auto}\n'
-    + ':root.still #rows li{transition:none}\n'
-    + '@media (prefers-reduced-motion:reduce){#rows li{transition:none}}\n'
+    + ':root.still #rows li{transition:none}\n:root.still #rows[aria-busy=true]{transition-duration:0s}\n'
+    + '@media (prefers-reduced-motion:reduce){#rows li{transition:none}#rows[aria-busy=true]{transition-duration:0s}}\n'
     + '@media (forced-colors:active){#rows li.on{outline:2px solid Highlight;outline-offset:-2px}'
     + '#q:focus{outline:2px solid Highlight}}\n'
     + '</style>\n'
