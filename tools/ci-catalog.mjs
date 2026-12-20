@@ -10,7 +10,7 @@
  *   - every word of every title, body, keyword list, tag label and the facts is replaced by an
  *     invented word, built from a syllabary by a seeded hash of the word it replaces, so one word
  *     always becomes the same word and the output is the same bytes on every machine;
- *   - every {PLACEHOLDER}, every punctuation mark, line and bracket line stays where it stood, so
+ *   - every {PLACEHOLDER}, every punctuation mark, line break and line in square brackets stays where it stood, so
  *     the document keeps the sample's structure and the engine's own checks still apply;
  *   - every card gets a new id, and every value that named an old id names the new one;
  *   - 14 cards more than the sample, its id, edition, date and roles its own, `sample` false.
@@ -59,8 +59,8 @@ function invent(word) {
   return w;
 }
 
-/* Letters outside {...} become invented words; everything else stays byte for byte. A line that
-   is wholly in brackets is a body marker, format vocabulary the engine reads, and stays as it is. */
+/* Letters outside {...} become invented words; everything else stays byte for byte. A line wholly
+   in square brackets stays as it is: [step], [alt] and [alt: label] are markers the engine reads, and any other is text. */
 function reword(text) {
   return String(text).split("\n").map(line => /^\[[^\]]*\]$/.test(line.trim()) ? line
     : line.split(/(\{[^{}]*\})/).map(part => /^\{[^{}]*\}$/.test(part) ? part

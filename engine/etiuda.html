@@ -5018,6 +5018,8 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
 .rw-chip{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;color:var(--dim)}
 .rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
+.rw-no+.rw-ans{margin-top:0}
 .rw-ans{display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 10px}
 .bub .e-proxy-inp+.e-proxy-inp{margin-top:8px}
 .bub .e-proxy-inp:last-of-type{margin-bottom:10px}
@@ -8881,12 +8883,9 @@ What is typed here stays in this browser.`;
     "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.": "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
     "This computer did not open the catalog folder just now. Clicking the link again tries again.": "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik.",
     "{FILE} could not be saved.": "Nie udało się zapisać pliku {FILE}.",
-    'placeholder: In the reply "{TITLE}", the line {LINE} is in brackets but does not mark a step or an alternative, so it is shown as text.': "placeholder: W odpowiedzi „{TITLE}” wiersz {LINE} jest w nawiasach, ale nie oznacza kroku ani wariantu, więc jest widoczny jako tekst.",
-    /* words: placeholder */
-    "placeholder: The line {LINE} marks a step or an alternative, so a reply with one text cannot hold it.": "placeholder: Wiersz {LINE} oznacza krok albo wariant, więc odpowiedź z jednym tekstem nie może go zawierać.",
-    /* words: placeholder */
-    "placeholder: Other such lines: {N}.": "placeholder: Inne takie wiersze: {N}.",
-    /* words: placeholder */
+    "In the reply “{TITLE}”, the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.": "W odpowiedzi „{TITLE}” wiersz {LINE} jest w nawiasach kwadratowych, ale nie oznacza kroku ani wariantu, więc będzie widoczny jako tekst.",
+    "The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.": "Wiersz {LINE} oznacza krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć ten wiersz.",
+    "Other such lines: {N}.": "Inne takie wiersze: {N}.",
     "{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.": "Plik {FILE} zapisano, ale nie ma w nim wszystkich odpowiedzi. Nadal są na tym stanowisku, więc należy wyeksportować je ponownie.",
     "Add a reply to {CAT}": "Dodaj odpowiedź do kategorii {CAT}",
     "Clear search text": "Wyczyść tekst wyszukiwania",
@@ -12189,6 +12188,7 @@ What is typed here stays in this browser.`;
     v2Mark: () => v2Mark,
     v2NeedsEngine: () => v2NeedsEngine,
     v2PartText: () => v2PartText,
+    v2PlainMarker: () => v2PlainMarker,
     v2Problems: () => v2Problems,
     v2RetiredTokens: () => v2RetiredTokens,
     v2RingRead: () => v2RingRead,
@@ -12581,6 +12581,9 @@ What is typed here stays in this browser.`;
   var V2_MARKER_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
   function v2BracketLines(text, marks) {
     return v2Str(text).split("\n").map((s) => s.trim()).filter((s) => s.length > 2 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]" && V2_MARKER_RE.test(s) === !!marks);
+  }
+  function v2PlainMarker(alt, text) {
+    return alt ? "" : v2BracketLines(text, true)[0] || "";
   }
   function v2BodyProblems(c, id, primary, out) {
     const shape = v2Str(c && c.bodyShape);
@@ -26902,6 +26905,938 @@ What is typed here stays in this browser.`;
     rewordState: () => rewordState,
     rewordSwitchSet: () => rewordSwitchSet
   });
+
+  // src/modules/card-margin.js
+  var card_margin_exports = {};
+  __export(card_margin_exports, {
+    MARGIN_ARGS: () => MARGIN_ARGS,
+    MARGIN_BARE: () => MARGIN_BARE,
+    MARGIN_KEPT: () => MARGIN_KEPT,
+    marginAgain: () => marginAgain,
+    marginBubbleHtml: () => marginBubbleHtml,
+    marginFindings: () => marginFindings,
+    marginHeading: () => marginHeading,
+    marginHtml: () => marginHtml,
+    marginKnown: () => marginKnown,
+    marginMarkWords: () => marginMarkWords,
+    marginNear: () => marginNear,
+    marginReplace: () => marginReplace,
+    marginSame: () => marginSame,
+    marginSay: () => marginSay,
+    marginShowMark: () => marginShowMark,
+    marginTokens: () => marginTokens,
+    wireCardMargin: () => wireCardMargin
+  });
+
+  // src/modules/lang-tabs.js
+  var lang_tabs_exports = {};
+  __export(lang_tabs_exports, {
+    edReportMissing: () => edReportMissing,
+    langEndonym: () => langEndonym,
+    langFieldId: () => langFieldId,
+    langFocus: () => langFocus,
+    langPane: () => langPane,
+    langTabs: () => langTabs,
+    markMissing: () => markMissing,
+    wireLangTabs: () => wireLangTabs
+  });
+  function langTabs() {
+    return '<div class="lang-tabs" role="tablist" title="' + esc(t("Switch the language being edited") + " · " + formatActionChord("edPrevLang") + " / " + formatActionChord("edNextLang")) + '"><span class="lang-tabs-lab">' + esc(t("Editing")) + "</span>" + CONTENT_LANGS.map((l, i) => '<button type="button" role="tab" data-i18n-skip data-l="' + esc(l) + '"' + (i ? ' data-alt="1"' : ' class="on"') + ">" + esc(langEndonym(l)) + "</button>").join("") + "</div>";
+  }
+  function langPane(l, i, body) {
+    return '<div class="lang-pane' + (i ? "" : " on") + '" data-l="' + esc(l) + '">' + body + "</div>";
+  }
+  function langFieldId(prefix, field, l) {
+    return prefix + "_" + field + "_" + l;
+  }
+  function markMissing(el, ev) {
+    if (!el || el.classList.contains("is-missing")) return;
+    const kind = ev || "input";
+    el.classList.add("is-missing");
+    const fold = el.closest ? el.closest("details.mf-fold") : null;
+    if (fold) fold.classList.add("mf-missing");
+    const clear = () => {
+      el.classList.remove("is-missing");
+      el.removeEventListener(kind, clear);
+      if (fold && !fold.querySelector(".is-missing")) fold.classList.remove("mf-missing");
+    };
+    el.addEventListener(kind, clear);
+  }
+  function edReportMissing(items) {
+    if (!items.length) return false;
+    items.forEach((it) => it.mark());
+    items[0].land();
+    toast(items.length === 1 ? items[0].msg : "Some required fields are empty");
+    return true;
+  }
+  function langFocus(id, l) {
+    const el = document.getElementById(id);
+    const pane = el && el.closest ? el.closest(".lang-pane") : null;
+    const strip = pane && pane.parentNode ? pane.parentNode.querySelector(".lang-tabs") : null;
+    const b = strip ? strip.querySelector('button[data-l="' + cssEsc(l) + '"]') : null;
+    if (b) b.click();
+    if (!el) return;
+    el.focus();
+    markMissing(el);
+  }
+  function wireLangTabs() {
+    document.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest && e.target.closest(".lang-tabs button[data-l]");
+      if (!b) return;
+      const strip = b.closest(".lang-tabs"), l = b.getAttribute("data-l");
+      const tabs2 = Array.prototype.slice.call(strip.querySelectorAll("button[data-l]"));
+      const was = tabs2.findIndex((x) => x.classList.contains("on")), now = tabs2.indexOf(b);
+      const still = mgReduceMotion();
+      const dir = still || was < 0 || now === was ? "" : now > was ? "lang-in-next" : "lang-in-prev";
+      tabs2.forEach((x) => x.classList.toggle("on", x === b));
+      const scope = strip.parentNode;
+      if (scope) scope.querySelectorAll(".lang-pane[data-l]").forEach((p) => {
+        if (p.parentNode !== scope) return;
+        const on = p.dataset.l === l;
+        p.classList.remove("lang-in-next", "lang-in-prev");
+        p.classList.toggle("on", on);
+        if (on && dir) p.classList.add(dir);
+      });
+    }, true);
+  }
+  var LANG_ENDONYM = { en: "English", pl: "Polski", uk: "Українська" };
+  function langEndonym(l) {
+    return LANG_ENDONYM[l] || String(l || "").toUpperCase();
+  }
+
+  // src/modules/token-bubble.js
+  var TOK_REST_MS = 400;
+  var TOK_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
+  var TOK_FRAME = { en: "help with", pl: "pomoc z" };
+  var TOK_FIXED = {
+    PAX: { en: "Anna", pl: "Anno" },
+    NAME_VOCATIVE: { en: "Anna", pl: "Anno" },
+    NAME_GENITIVE: { en: "Anna", pl: "Anny" },
+    NAME_NOMINATIVE: { en: "Anna", pl: "Anna" },
+    NAME: { en: "Anna Nowak", pl: "Anna Nowak" }
+  };
+  var TOK_AGENT = "Ola";
+  var TOK_SCENARIO = { en: { clause: "booking a seat", topic: "seat booking" }, pl: { clause: "rezerwacją miejsca", topic: "rezerwacja miejsca" } };
+  function tokSentence(s) {
+    const w = String(s || "").trim();
+    if (!w) return "";
+    const c = w.charAt(0).toUpperCase() + w.slice(1);
+    return /[.?!]$/.test(c) ? c : c + ".";
+  }
+  function tokenLines(inner, L, own, what, src) {
+    const m = TOK_NAME.exec(String(inner || "")), name = m ? m[1] : String(inner || ""), args = m ? m[2] : null;
+    const out = { name, what: tokSentence(what), lead: "", pre: "", words: "", rules: [] };
+    const now = () => src.now("{" + inner + "}", L);
+    const fixed = (k) => TOK_FIXED[k] ? TOK_FIXED[k][L] || TOK_FIXED[k].en : "";
+    if (own) {
+      out.lead = t("In this catalog, for example:");
+      out.words = now();
+    } else switch (name) {
+      case "SCENARIO_INSTRUMENTAL":
+      case "SCENARIO_NOMINATIVE": {
+        const inst = name === "SCENARIO_INSTRUMENTAL";
+        const field = inst ? "clause" : "topic";
+        let words = "";
+        if (src.picked()) words = now();
+        if (!words) words = src.first(field, L);
+        out.lead = t("In this catalog, for example:");
+        if (!words && TOK_SCENARIO[L]) {
+          words = TOK_SCENARIO[L][field];
+          out.lead = t("For example:");
+        }
+        out.words = words;
+        if (words && inst && TOK_FRAME[L]) out.pre = L === "pl" ? TOK_FRAME.pl.replace(/z$/, () => zForm(words)) : TOK_FRAME[L];
+        if (inst && L === "pl") out.rules.push(t("Write a plain z before it in Polish; Etiuda turns it into ze where needed."));
+        out.rules.push(inst ? t("A scenario with no instrumental puts its nominative here.") : t("A scenario with no nominative puts its instrumental here."));
+        break;
+      }
+      case "GREET":
+      case "DAYPART":
+        out.lead = t("Now:");
+        out.words = now();
+        break;
+      case "ROLE":
+        out.lead = t("In this catalog, for example:");
+        out.words = now() || src.role();
+        break;
+      case "ACTION":
+        out.lead = t("In this catalog, for example:");
+        out.words = src.picked() && now() || src.first("cmt", L);
+        break;
+      case "GENDER":
+        out.lead = t("Its options:");
+        out.words = (args == null ? [] : args.split("|").map((s) => s.trim()).filter(Boolean)).join(" · ");
+        break;
+      case "AGENT":
+      case "INIT": {
+        out.words = now();
+        if (out.words) {
+          out.lead = t("On this desk:");
+          break;
+        }
+        const a = agentParts(TOK_AGENT);
+        out.lead = t("For example:");
+        out.words = name === "AGENT" ? a.display : a.init;
+        break;
+      }
+      default:
+        if (TOK_FIXED[name]) {
+          out.lead = t("For a customer named Anna Nowak:");
+          out.words = fixed(name);
+        }
+    }
+    if (!out.words) out.lead = "";
+    return out;
+  }
+  function tokenBubbleHtml(o, L) {
+    let ui = (h2) => h2, tab = (h2) => h2;
+    if (uiLang() === "pl") ui = plBindHtml;
+    if (L === "pl") tab = plBindHtml;
+    let h = "<h3><code>" + esc(o.name) + "</code></h3>";
+    if (o.what) h += '<p class="e-tok-what">' + ui(esc(o.what)) + "</p>";
+    if (o.lead) {
+      h += '<p class="e-tok-ex"><span class="e-tok-lead">' + ui(esc(o.lead)) + "</span>";
+      if (o.words) h += "<br>" + tab((o.pre ? esc(o.pre) + " " : "") + "<b>" + esc(o.words) + "</b>");
+      h += "</p>";
+    }
+    if (o.rules.length) h += '<div class="e-tok-rule">' + o.rules.map((r) => "<p>" + ui(esc(r)) + "</p>").join("") + "</div>";
+    return h;
+  }
+  function tokenDeskSource() {
+    return {
+      now: (raw, L) => {
+        const v = String(fill(raw, null, false, L) || "").trim();
+        return v === raw ? "" : v;
+      },
+      picked: () => {
+        const X = deskContext();
+        return X.intents.length > 0 || !!String(X.intentText || "").trim();
+      },
+      first: (field, L) => {
+        const n = intentCount(), col = intentArr(field, L) || [];
+        const order = intentOrder && intentOrder.length ? intentOrder : Array.from({ length: n }, (_, i) => i);
+        for (const i of order) {
+          if (intentIsAway(i)) continue;
+          const v = String(col[i] == null ? "" : col[i]).trim();
+          if (v) return v;
+        }
+        return "";
+      },
+      role: () => (whoOptions() || []).map((x) => String(x || "").trim()).find(Boolean) || ""
+    };
+  }
+  function tokFit(el, box, cx) {
+    const w = el.offsetWidth, left = Math.max(box.left, Math.min(el.getBoundingClientRect().left, box.right - w));
+    el.style.left = left + "px";
+    const tip = el.querySelector(":scope > .bub-tip");
+    if (tip) tip.style.left = cx - left - tip.offsetWidth / 2 + "px";
+  }
+  function wireTokenBubble(o) {
+    const boxes = o.boxes;
+    let bub = null, on = null, restT = 0, dead = false, told = false;
+    const boxOf = (el) => boxes.find((b) => b.ta === el) || null;
+    const chipsOf = (b) => Array.from(b.mir.querySelectorAll(".me-chip"));
+    const hit = (b, x, y) => {
+      const cs = chipsOf(b);
+      for (let k = 0; k < cs.length; k++) for (const r of cs[k].getClientRects()) {
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { k, r };
+      }
+      return null;
+    };
+    const atCaret = (b) => {
+      const ta = b.ta;
+      if (ta.selectionStart !== ta.selectionEnd) return -1;
+      const p = ta.selectionStart, list2 = o.tokens(ta.value);
+      let k = list2.findIndex((x) => p > x.at && p < x.end);
+      if (k < 0) k = list2.findIndex((x) => p === x.end);
+      if (k < 0) k = list2.findIndex((x) => p === x.at);
+      return k;
+    };
+    const cancel = () => {
+      clearTimeout(restT);
+      restT = 0;
+    };
+    const close = (quiet) => {
+      if (bub) {
+        const el = bub;
+        bub = null;
+        dismissNode(el);
+      }
+      on = null;
+      if (told && !quiet) {
+        told = false;
+        if (o.onClose) o.onClose();
+      }
+    };
+    const open = (b, k, r, viaKey) => {
+      const tok = o.tokens(b.ta.value)[k];
+      if (!tok || !r) return;
+      if (o.keepsFocus && o.keepsFocus()) return;
+      close(true);
+      const m = TOK_NAME.exec(tok.inner), name = m ? m[1] : tok.inner;
+      bub = document.createElement("div");
+      bub.className = "bub bub-ask e-tok";
+      bub.setAttribute("role", "tooltip");
+      bub.innerHTML = tokenBubbleHtml(tokenLines(tok.inner, b.l, o.own(name), o.what(name), tokenDeskSource()), b.l);
+      document.body.appendChild(bub);
+      const at = placeBubble(bub, { left: r.left, top: r.top, width: r.width, height: r.height }, { prefer: "below" });
+      if (at.side === "below" || at.side === "above") tokFit(bub, b.ta.getBoundingClientRect(), r.left + r.width / 2);
+      on = { b, k };
+      if (!told) {
+        told = true;
+        if (o.onOpen) o.onOpen();
+      }
+      if (viaKey) sayLive(bub.textContent);
+    };
+    const onMove = (e) => {
+      const b = boxOf(e.target);
+      if (!b) return;
+      const h = hit(b, e.clientX, e.clientY);
+      if (on && h && on.b === b && on.k === h.k) return;
+      close(!!h);
+      cancel();
+      if (!h) return;
+      const x = e.clientX, y = e.clientY;
+      restT = setTimeout(() => {
+        restT = 0;
+        if (dead || !b.ta.isConnected) return;
+        const a = hit(b, x, y);
+        if (a && a.k === h.k) open(b, a.k, a.r, false);
+      }, TOK_REST_MS);
+    };
+    const shut = () => {
+      cancel();
+      close();
+    };
+    const onKey = (e) => {
+      const b = e.key === "F1" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey ? boxOf(e.target) : null;
+      if (b) {
+        e.preventDefault();
+        cancel();
+        const k = atCaret(b);
+        if (k < 0) {
+          close();
+          return;
+        }
+        if (on && on.b === b && on.k === k) return;
+        const c = chipsOf(b)[k];
+        open(b, k, c && c.getClientRects()[0], true);
+        return;
+      }
+      cancel();
+      if (!bub) {
+        close();
+        return;
+      }
+      close();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    function down() {
+      if (dead) return;
+      dead = true;
+      cancel();
+      if (bub) {
+        const el = bub;
+        bub = null;
+        el.remove();
+      }
+      on = null;
+      boxes.forEach((b) => {
+        b.ta.removeEventListener("mousemove", onMove);
+        b.ta.removeEventListener("mouseleave", shut);
+        b.ta.removeEventListener("input", shut);
+      });
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", shut, true);
+      document.removeEventListener("pointerdown", shut, true);
+      removeEventListener("blur", shut);
+    }
+    boxes.forEach((b) => {
+      b.ta.addEventListener("mousemove", onMove);
+      b.ta.addEventListener("mouseleave", shut);
+      b.ta.addEventListener("input", shut);
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", shut, true);
+    document.addEventListener("pointerdown", shut, true);
+    addEventListener("blur", shut);
+    return { down };
+  }
+
+  // src/modules/card-margin.js
+  var MARGIN_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "SCENARIO_INSTRUMENTAL", "ACTION", "SCENARIO_NOMINATIVE"];
+  var MARGIN_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE", "DAYPART"];
+  var MARGIN_KEPT = ["PAX"];
+  var MARGIN_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
+  var MARGIN_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
+  var MARGIN_PAUSE_MS = 1e3;
+  function marginKnown(vars) {
+    const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
+    return { bare: new Set(MARGIN_BARE.concat(MARGIN_KEPT, own)), args: new Set(MARGIN_ARGS.concat(MARGIN_KEPT, own)), own: new Set(own) };
+  }
+  function marginTokens(text, known) {
+    const out = [], s = String(text == null ? "" : text);
+    s.replace(MARGIN_TOKEN, (raw, inner, at) => {
+      if (s.charAt(at - 1) === "{" && s.charAt(at + raw.length) === "}") return raw;
+      const m = MARGIN_NAME.exec(inner);
+      const ok = !!m && (m[2] == null ? known.bare.has(m[1]) : known.args.has(m[1]));
+      out.push({ at, end: at + raw.length, raw, inner, known: ok });
+      return raw;
+    });
+    return out;
+  }
+  function marginDist(a, b) {
+    const d = [];
+    for (let i = 0; i <= a.length; i++) d.push([i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function marginNear(inner, known) {
+    const m = /^([^:]*)(:[^]*)?$/.exec(String(inner == null ? "" : inner));
+    const name = m[1].toUpperCase(), rest = m[2] || "";
+    if (!name) return "";
+    const hits = Array.from(rest ? known.args : known.bare).filter((k) => {
+      if (k === "GENDER" || MARGIN_KEPT.indexOf(k) > -1) return false;
+      const limit = k.length <= 2 || name.length <= 2 ? 0 : Math.max(k.length, name.length) >= 6 ? 2 : 1;
+      return marginDist(name, k) <= limit;
+    });
+    return hits.length === 1 ? "{" + hits[0] + rest + "}" : "";
+  }
+  function marginNorm(s) {
+    return String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim();
+  }
+  function marginCount(text, raw) {
+    return String(text == null ? "" : text).split(raw).length - 1;
+  }
+  function marginMarks(text) {
+    const out = [];
+    let at = 0;
+    String(text == null ? "" : text).split("\n").forEach((l) => {
+      const raw = v2PlainMarker(false, l);
+      if (raw) out.push({ kind: "mark", at, end: at + l.length, raw, nth: out.length + 1 });
+      at += l.length + 1;
+    });
+    return out;
+  }
+  function marginMarkWords(line) {
+    return t("The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.").replace("{LINE}", () => line);
+  }
+  function marginFindings(o) {
+    const known = o.known, text = String(o.text == null ? "" : o.text), sil = o.silenced || {};
+    const theirs = new Set(marginTokens(o.base || "", known).map((x) => x.raw));
+    const out = o.plain ? marginMarks(text) : [], nth = {};
+    marginTokens(text, known).forEach((x) => {
+      if (x.known || theirs.has(x.raw)) return;
+      if (sil.fields && sil.fields[x.raw] === marginCount(text, x.raw)) return;
+      nth[x.raw] = (nth[x.raw] || 0) + 1;
+      out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: marginNear(x.inner, known) });
+    });
+    if (o.base != null && marginNorm(text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
+      const now = marginNorm(x.text);
+      if (!marginNorm(x.base) || now !== marginNorm(x.base)) return;
+      if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now) return;
+      out.push({ kind: "lang", l: x.l });
+    });
+    return out;
+  }
+  function marginReplace(text, f, sug) {
+    const s = String(text == null ? "" : text);
+    return s.slice(0, f.at) + sug + s.slice(f.end);
+  }
+  function marginHtml(text, known, bad) {
+    const s = String(text == null ? "" : text);
+    let out = "", i = 0;
+    marginTokens(s, known).forEach((x) => {
+      out += esc(s.slice(i, x.at));
+      if (x.known) out += '<span class="me-chip"><span class="me-br">{</span>' + esc(x.inner) + '<span class="me-br">}</span></span>';
+      else if (bad && bad.has(x.at)) out += '<span class="me-bad" data-at="' + x.at + '">' + esc(x.raw) + "</span>";
+      else out += esc(x.raw);
+      i = x.end;
+    });
+    out += esc(s.slice(i));
+    if (!s || s.charAt(s.length - 1) === "\n") out += String.fromCharCode(8203);
+    return out;
+  }
+  function marginWhat(name, known) {
+    if (known && known.own.has(name)) return t("filled by this catalog");
+    switch (name) {
+      case "GREET":
+        return t("the greeting for the time of day");
+      case "PAX":
+      case "NAME_VOCATIVE":
+      case "NAME_GENITIVE":
+        return t("the customer's name");
+      case "NAME_NOMINATIVE":
+        return t("the customer's first name, as written");
+      case "NAME":
+        return t("the customer's full name");
+      case "AGENT":
+        return t("the name customers see");
+      case "INIT":
+        return t("the initials of the name customers see");
+      case "ROLE":
+        return t("who is on the chat");
+      case "SCENARIO_INSTRUMENTAL":
+        return t("the chosen scenario in the instrumental");
+      case "ACTION":
+        return t("what was done, for internal comments");
+      case "SCENARIO_NOMINATIVE":
+        return t("the chosen scenario in the nominative");
+      case "DAYPART":
+        return t("words chosen by the time of day");
+      case "GENDER":
+        return t("words chosen by the customer's gender");
+    }
+    return "";
+  }
+  function marginSugName(sug) {
+    const m = /^\{([A-Z][A-Z0-9_]*)/.exec(String(sug || ""));
+    return m ? m[1] : "";
+  }
+  function marginTab(l) {
+    return '"' + langEndonym(l) + '"';
+  }
+  function marginHeading(f, known) {
+    if (f.kind === "mark") return marginMarkWords(f.raw);
+    if (f.kind === "lang") return t("{TAB} still has the earlier text").replace("{TAB}", () => marginTab(f.l));
+    if (f.sug) return t("Perhaps {SUGGESTED}, {WHAT}?").replace(/\{SUGGESTED\}|\{WHAT\}/g, (k) => k === "{WHAT}" ? marginWhat(marginSugName(f.sug), known) : f.sug);
+    return t("{TOKEN} goes out exactly as typed").replace("{TOKEN}", () => f.raw);
+  }
+  function marginLine(f) {
+    if (f.kind === "mark") return "";
+    if (f.kind === "lang") return t("Copied in that language, the reply goes out as it was before this edit.");
+    if (f.sug) return t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.").replace("{TOKEN}", () => f.raw);
+    return t("This catalog fills no variable by that name.");
+  }
+  function marginCode(words, tok, val) {
+    return esc(words).split(tok).join("<code>" + esc(val) + "</code>");
+  }
+  function marginBubbleHtml(f, at, all, known) {
+    let head = "", line, acts = "";
+    if (f.kind === "mark") line = esc(marginMarkWords(f.raw));
+    else if (f.kind === "lang") {
+      head = esc(t("{TAB} still has the earlier text")).split("{TAB}").join(esc(marginTab(f.l)));
+      line = esc(marginLine(f));
+      acts = '<button type="button" class="btn primary" data-act="open">' + esc(t("Open {TAB}").replace("{TAB}", () => marginTab(f.l))) + "</button>";
+    } else if (f.sug) {
+      head = esc(t("Perhaps {SUGGESTED}, {WHAT}?")).replace(
+        /\{SUGGESTED\}|\{WHAT\}/g,
+        (k) => k === "{WHAT}" ? esc(marginWhat(marginSugName(f.sug), known)) : "<code>" + esc(f.sug) + "</code>"
+      );
+      line = marginCode(t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all."), "{TOKEN}", f.raw);
+      acts = '<button type="button" class="btn primary" data-act="fix">' + esc(t("Change it to {SUGGESTED}").replace("{SUGGESTED}", () => f.sug)) + "</button>";
+    } else {
+      head = marginCode(t("{TOKEN} goes out exactly as typed"), "{TOKEN}", f.raw);
+      line = esc(marginLine(f));
+    }
+    if (f.kind !== "mark") acts += '<button type="button" class="btn" data-act="leave">' + esc(t("Leave it as it is")) + "</button>";
+    const html = (head ? "<h3>" + head + "</h3>" : "") + "<p>" + line + '</p><div class="tour-actions">' + acts + '<span class="e-margin-at">' + esc(t("{AT} of {ALL} · F8: next").replace("{AT}", at).replace("{ALL}", all)) + "</span></div>";
+    return uiLang() === "pl" ? plBindHtml(html) : html;
+  }
+  function marginSay(words) {
+    sayLive(words);
+  }
+  var marginSame = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === "lang" ? a.l === b.l : a.nth === b.nth && (a.kind === "mark" || a.raw === b.raw));
+  var MG = null;
+  function marginDown() {
+    if (MG) {
+      const m = MG;
+      MG = null;
+      m.down();
+    }
+  }
+  function wireCardMargin(base) {
+    marginDown();
+    const boxes = CONTENT_LANGS.map((l) => {
+      const ta = document.getElementById(langFieldId("me", "body", l)), mir = ta && ta.nextElementSibling;
+      if (!ta || !mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
+      return { l, ta, mir, base: base ? String(base[cardFieldKey("body", l)] == null ? "" : base[cardFieldKey("body", l)]) : null };
+    }).filter(Boolean);
+    if (!boxes.length) return;
+    const known = marginKnown(catalogVariables());
+    const sil = { fields: {}, langs: {} };
+    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
+    let tokUp = false, held2 = null;
+    const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
+    const plain = () => {
+      const a = document.getElementById("meAlt");
+      return !!a && !a.checked;
+    };
+    const findings = (b) => marginFindings({
+      text: b.ta.value,
+      base: b.base,
+      known,
+      silenced: sil,
+      plain: plain(),
+      others: b.base == null ? [] : boxes.filter((o) => o !== b).map((o) => ({ l: o.l, text: o.ta.value, base: o.base }))
+    });
+    const metrics = (b) => {
+      const cs = getComputedStyle(b.ta);
+      [
+        "fontFamily",
+        "fontSize",
+        "fontWeight",
+        "fontStyle",
+        "lineHeight",
+        "letterSpacing",
+        "wordSpacing",
+        "tabSize",
+        "textIndent",
+        "textTransform",
+        "paddingTop",
+        "paddingRight",
+        "paddingLeft",
+        "paddingBottom",
+        "borderTopWidth",
+        "borderRightWidth",
+        "borderBottomWidth",
+        "borderLeftWidth"
+      ].forEach((k) => {
+        b.mir.style[k] = cs[k];
+      });
+    };
+    const paint = (b, fl) => {
+      const bad = new Set((fl || findings(b)).filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.at));
+      b.mir.innerHTML = marginHtml(b.ta.value, known, bad);
+      b.ta.classList.toggle("me-chipped", !!b.ta.value);
+      b.mir.scrollTop = b.ta.scrollTop;
+    };
+    const describe = (b, fl) => {
+      const f = cur && box === b && fl.find((x) => marginSame(x, cur)) || fl[0];
+      if (f) b.ta.setAttribute("aria-description", t("Finding: {HEADING}").replace("{HEADING}", () => marginHeading(f, known)));
+      else b.ta.removeAttribute("aria-description");
+    };
+    const tabFor = (b, l) => {
+      const pane = b.ta.closest(".lang-pane"), strip = pane && pane.parentNode && pane.parentNode.querySelector(".lang-tabs");
+      return strip ? strip.querySelector('button[data-l="' + l + '"]') : null;
+    };
+    const unmarkTabs = () => {
+      if (modalCard) modalCard.querySelectorAll(".lang-tabs .me-stale").forEach((x) => x.classList.remove("me-stale"));
+    };
+    const place2 = () => {
+      if (!bub || !box) return;
+      if (!box.ta.isConnected) {
+        down();
+        return;
+      }
+      const r = box.ta.getBoundingClientRect();
+      let target = { left: r.left + 24, width: 0, top: r.top, height: r.height }, prefer = "below";
+      if (cur && cur.kind === "lang") {
+        const tab = tabFor(box, cur.l), tr = tab && tab.getBoundingClientRect();
+        if (tr && tr.width) {
+          target = { left: tr.left, width: tr.width, top: tr.top, height: Math.max(tr.height, r.bottom - tr.top) };
+          prefer = "above";
+        }
+      } else if (cur) {
+        const sp = box.mir.querySelector('.me-bad[data-at="' + cur.at + '"]'), sr = sp && sp.getClientRects()[0];
+        if (sr) {
+          const x = Math.max(r.left, Math.min(r.right, sr.left));
+          target.left = x;
+          target.width = Math.max(0, Math.min(sr.width, r.right - x));
+        }
+      }
+      const res = r.width && r.height ? placeBubble(bub, target, { prefer }) : { side: "none" };
+      bub.style.visibility = res.side === "none" ? "hidden" : "";
+    };
+    const hide = () => {
+      if (bub) {
+        const b = bub;
+        bub = null;
+        dismissNode(b);
+      }
+      cur = null;
+      folded = false;
+      away = false;
+      unmarkTabs();
+    };
+    const show2 = (b, fl, i, viaKey) => {
+      if (tokUp && !viaKey) {
+        held2 = () => pause(b);
+        return;
+      }
+      const f = fl[i], was = bub && !folded && bub.style.visibility !== "hidden" ? bub.getBoundingClientRect() : null;
+      if (!bub) {
+        bub = document.createElement("div");
+        bub.className = "bub bub-ask e-margin";
+        bub.addEventListener("click", onAct);
+        bub.addEventListener("keydown", onBubKey);
+        bub.innerHTML = marginBubbleHtml(f, i + 1, fl.length, known);
+        document.body.appendChild(bub);
+      } else bub.innerHTML = marginBubbleHtml(f, i + 1, fl.length, known);
+      box = b;
+      cur = f;
+      folded = false;
+      away = false;
+      unmarkTabs();
+      if (f.kind === "lang") {
+        const tab = tabFor(b, f.l);
+        if (tab) tab.classList.add("me-stale");
+      }
+      paint(b, fl);
+      place2();
+      if (was && !mgReduceMotion() && bub.animate) {
+        const now = bub.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
+        if (dx || dy) bub.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: M_MS.travel, easing: E_SPRING });
+      }
+      describe(b, fl);
+      const head = marginHeading(f, known);
+      marginSay(viaKey ? t("Finding {AT} of {ALL}: {HEADING}").replace("{AT}", i + 1).replace("{ALL}", fl.length).replace("{HEADING}", () => head) : head + (/[.?!]$/.test(head) ? " " : ". ") + marginLine(f));
+    };
+    const fold = (words) => {
+      const fl = findings(box);
+      spoken = new Set(fl.filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.raw));
+      if (!fl.length) {
+        hide();
+        paint(box, fl);
+        describe(box, fl);
+        marginSay(t("Every finding is answered."));
+        return;
+      }
+      folded = true;
+      cur = null;
+      unmarkTabs();
+      bub.innerHTML = '<p class="e-margin-said">' + esc(words.replace("{N}", fl.length)) + "</p>";
+      paint(box, fl);
+      place2();
+      describe(box, fl);
+      marginSay(bub.textContent);
+    };
+    const pause = (b) => {
+      if (dead || active() !== b) return;
+      const fl = findings(b);
+      spoken = new Set(fl.filter((f) => f.kind === "field").map((f) => f.raw));
+      paint(b, fl);
+      describe(b, fl);
+      if (!fl.length) {
+        if (bub && !folded) hide();
+        return;
+      }
+      const i = bub && !folded && box === b && cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
+      if (i > -1) {
+        cur = fl[i];
+        bub.innerHTML = marginBubbleHtml(cur, i + 1, fl.length, known);
+        place2();
+        return;
+      }
+      show2(b, fl, 0, false);
+    };
+    const onInput = (e) => {
+      const b = boxes.find((x) => x.ta === e.target);
+      if (!b) return;
+      const fl = findings(b);
+      paint(b, fl);
+      if (acting) return;
+      if (bub && folded) hide();
+      else if (bub && box === b) {
+        const i = cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
+        if (i < 0) hide();
+        else {
+          cur = fl[i];
+          place2();
+        }
+      }
+      clearTimeout(pauseT);
+      pauseT = setTimeout(() => pause(b), MARGIN_PAUSE_MS);
+    };
+    const onScroll = (e) => {
+      const b = boxes.find((x) => x.ta === e.target);
+      if (b) b.mir.scrollTop = b.ta.scrollTop;
+      place2();
+    };
+    const onKey = (e) => {
+      if (e.key !== "F8" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const b = active();
+      if (!b) return;
+      e.preventDefault();
+      clearTimeout(pauseT);
+      const fl = findings(b);
+      if (!fl.length) {
+        if (bub) hide();
+        describe(b, fl);
+        return;
+      }
+      spoken = new Set(fl.filter((f) => f.kind === "field").map((f) => f.raw));
+      const at = bub && !folded && box === b && cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
+      show2(b, fl, at < 0 ? 0 : (at + 1) % fl.length, true);
+    };
+    const onAway = (e) => {
+      if (!bub) return;
+      if (e && e.target && e.target.nodeType && (bub.contains(e.target) || box && box.ta === e.target)) return;
+      hide();
+      away = true;
+    };
+    const onCaret = (e) => {
+      if (!away || bub || acting) return;
+      const b = boxes.find((x) => x.ta === e.target);
+      if (!b || !b.ta.isConnected) return;
+      const fl = findings(b), p = b.ta.selectionStart;
+      const i = b.ta.selectionStart !== b.ta.selectionEnd ? -1 : fl.findIndex((f) => f.kind !== "lang" && p >= f.at && p <= f.end);
+      if (i > -1) show2(b, fl, i, false);
+    };
+    const onCaretKey = (e) => {
+      if (/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e);
+    };
+    const onFocus = (e) => {
+      setTimeout(() => onCaret(e), 0);
+    };
+    const onBubKey = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      const b = box;
+      hide();
+      if (b && b.ta.isConnected) b.ta.focus({ preventScroll: true });
+    };
+    function onAct(e) {
+      const btn = e.target.closest && e.target.closest("button[data-act]");
+      if (!btn || !cur || !box) return;
+      const f = cur, b = box, act = btn.getAttribute("data-act");
+      if (act === "fix") {
+        const ta = b.ta, s0 = ta.selectionStart, s1 = ta.selectionEnd, d = f.sug.length - (f.end - f.at);
+        const moved = (p) => p >= f.end ? p + d : p > f.at ? f.at + f.sug.length : p;
+        const want = marginReplace(ta.value, f, f.sug);
+        acting = true;
+        try {
+          ta.focus({ preventScroll: true });
+          ta.setSelectionRange(f.at, f.end);
+          try {
+            document.execCommand("insertText", false, f.sug);
+          } catch (x) {
+          }
+          if (ta.value !== want) {
+            ta.value = want;
+            ta.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          ta.setSelectionRange(moved(s0), moved(s1));
+        } finally {
+          acting = false;
+        }
+        fold(t("Changed to {SUGGESTED}. Still to answer: {N}. F8: next").replace("{SUGGESTED}", () => f.sug));
+      } else if (act === "leave") {
+        if (f.kind === "field") sil.fields[f.raw] = marginCount(b.ta.value, f.raw);
+        else {
+          const o = boxes.find((x) => x.l === f.l);
+          sil.langs[f.l] = marginNorm(o ? o.ta.value : "");
+        }
+        fold(t("Left as it is. Still to answer: {N}. F8: next"));
+        b.ta.focus({ preventScroll: true });
+      } else if (act === "open") {
+        const tab = tabFor(b, f.l), o = boxes.find((x) => x.l === f.l);
+        hide();
+        if (tab) tab.click();
+        if (o) o.ta.focus({ preventScroll: true });
+      }
+    }
+    const onTabs = (e) => {
+      if (!e.target.closest || !e.target.closest(".lang-tabs button[data-l]")) return;
+      clearTimeout(pauseT);
+      hide();
+    };
+    const onResize = () => {
+      boxes.forEach((b) => {
+        if (b.ta.offsetWidth) metrics(b);
+      });
+      place2();
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
+    const mo = typeof MutationObserver === "function" && modalCard ? new MutationObserver(() => {
+      if (!modalCard.contains(boxes[0].ta)) down();
+    }) : null;
+    function down() {
+      if (dead) return;
+      dead = true;
+      if (MG && MG.down === down) MG = null;
+      clearTimeout(pauseT);
+      tok.down();
+      if (bub) {
+        const b = bub;
+        bub = null;
+        b.remove();
+      }
+      unmarkTabs();
+      boxes.forEach((b) => {
+        b.ta.removeEventListener("input", onInput);
+        b.ta.removeEventListener("scroll", onScroll);
+        b.ta.removeEventListener("click", onCaret);
+        b.ta.removeEventListener("keyup", onCaretKey);
+        b.ta.removeEventListener("focus", onFocus);
+      });
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onAway, true);
+      removeEventListener("blur", onAway);
+      removeEventListener("resize", onResize);
+      if (modalCard) {
+        modalCard.removeEventListener("click", onTabs);
+        modalCard.removeEventListener("scroll", place2, true);
+      }
+      if (ro) ro.disconnect();
+      if (mo) mo.disconnect();
+    }
+    boxes.forEach((b) => {
+      b.ta.addEventListener("input", onInput);
+      b.ta.addEventListener("scroll", onScroll);
+      b.ta.addEventListener("click", onCaret);
+      b.ta.addEventListener("keyup", onCaretKey);
+      b.ta.addEventListener("focus", onFocus);
+      if (ro) ro.observe(b.ta);
+      if (b.ta.offsetWidth) metrics(b);
+      paint(b);
+    });
+    const tok = wireTokenBubble({
+      boxes,
+      own: (n) => known.own.has(n),
+      what: (n) => marginWhat(n, known),
+      tokens: (text) => marginTokens(text, known).filter((x) => x.known),
+      keepsFocus: () => !!bub && bub.contains(document.activeElement),
+      onOpen: () => {
+        tokUp = true;
+        if (bub) bub.classList.add("e-held");
+      },
+      /* plant:margin-held-token */
+      onClose: () => {
+        tokUp = false;
+        if (bub) bub.classList.remove("e-held");
+        const h = held2;
+        held2 = null;
+        if (h && !dead) h();
+      }
+    });
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onAway, true);
+    addEventListener("blur", onAway);
+    addEventListener("resize", onResize);
+    if (modalCard) {
+      modalCard.addEventListener("click", onTabs);
+      modalCard.addEventListener("scroll", place2, true);
+    }
+    if (mo) mo.observe(modalCard, { childList: true });
+    const mark = (l) => {
+      const b = boxes.find((x) => x.l === l), fl = b ? findings(b) : [];
+      if (!fl.length || fl[0].kind !== "mark") return false;
+      clearTimeout(pauseT);
+      show2(b, fl, 0, true);
+      return bub.style.visibility !== "hidden";
+    };
+    MG = { down, mark, again: () => {
+      const b = active();
+      if (b && !mark(b.l)) pause(b);
+    } };
+  }
+  function marginShowMark(l) {
+    return !!MG && MG.mark(l);
+  }
+  function marginAgain() {
+    if (MG) MG.again();
+  }
+
+  // src/modules/card-reword.js
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
   var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["natural", "More natural"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
   var rwHostAt = 0;
@@ -26943,8 +27878,8 @@ What is typed here stays in this browser.`;
     const chip = act ? t("Paraphrased: {ACT}").split("{ACT}").join(t(act[1])) : r.act === "spelling" ? t("Spelling fixed") : r.act === "translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to)) : t("Paraphrased as described");
     return '<div class="rw-chip"><span class="rw-badge">' + esc(chip) + '</span><span class="rw-unsaved" title="' + esc(t("Shown until Etiuda Desk is next opened, unless you approve it.")) + '">' + esc(t("Not saved.")) + "</span></div>";
   }
-  function rewordAnswersHtml() {
-    return '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="' + esc(t("Keep these words as your own edit of the reply")) + '">' + esc(t("Approve")) + '</button><button type="button" class="btn" data-rw="revert" title="' + esc(t("Show the reply as it was")) + '">' + esc(t("Revert")) + "</button></div>";
+  function rewordAnswersHtml(r) {
+    return (r && r.no ? '<p class="rw-no" role="alert">' + esc(marginMarkWords(r.no)) + "</p>" : "") + '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="' + esc(t("Keep these words as your own edit of the reply")) + '">' + esc(t("Approve")) + '</button><button type="button" class="btn" data-rw="revert" title="' + esc(t("Show the reply as it was")) + '">' + esc(t("Revert")) + "</button></div>";
   }
   var RW_MARK_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
   function rewordTokens(s) {
@@ -27079,6 +28014,12 @@ What is typed here stays in this browser.`;
   }
   function approveReword(id) {
     const r = REWORDED.get(id), m = findCard(id);
+    const line = r && m ? v2PlainMarker(m.alt, r.text) : "";
+    if (line && rewordShown(m) === r) {
+      rewordKeep(id, Object.assign({}, r, { no: line }));
+      hooks.rebuildCards();
+      return false;
+    }
     REWORDED.delete(id);
     const key = r ? cardFieldKey("body", r.L) : "";
     if (!r || !m || !key || cardText(m, "body", r.L) !== r.from) {
@@ -27661,7 +28602,7 @@ What is typed here stays in this browser.`;
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
     }
-    if (rw) cardH += rewordAnswersHtml();
+    if (rw) cardH += rewordAnswersHtml(rw);
     const sws = lang === "pl" ? m.swpl || m.sw : m.sw || m.swpl;
     if (sws && !railActive()) cardH += swapStripHtml(sws);
     cardH += "</div>";
@@ -38840,84 +39781,6 @@ What is typed here stays in this browser.`;
     openCategoryEditor: () => openCategoryEditor,
     openIntentEditor: () => openIntentEditor
   });
-
-  // src/modules/lang-tabs.js
-  var lang_tabs_exports = {};
-  __export(lang_tabs_exports, {
-    edReportMissing: () => edReportMissing,
-    langEndonym: () => langEndonym,
-    langFieldId: () => langFieldId,
-    langFocus: () => langFocus,
-    langPane: () => langPane,
-    langTabs: () => langTabs,
-    markMissing: () => markMissing,
-    wireLangTabs: () => wireLangTabs
-  });
-  function langTabs() {
-    return '<div class="lang-tabs" role="tablist" title="' + esc(t("Switch the language being edited") + " · " + formatActionChord("edPrevLang") + " / " + formatActionChord("edNextLang")) + '"><span class="lang-tabs-lab">' + esc(t("Editing")) + "</span>" + CONTENT_LANGS.map((l, i) => '<button type="button" role="tab" data-i18n-skip data-l="' + esc(l) + '"' + (i ? ' data-alt="1"' : ' class="on"') + ">" + esc(langEndonym(l)) + "</button>").join("") + "</div>";
-  }
-  function langPane(l, i, body) {
-    return '<div class="lang-pane' + (i ? "" : " on") + '" data-l="' + esc(l) + '">' + body + "</div>";
-  }
-  function langFieldId(prefix, field, l) {
-    return prefix + "_" + field + "_" + l;
-  }
-  function markMissing(el, ev) {
-    if (!el || el.classList.contains("is-missing")) return;
-    const kind = ev || "input";
-    el.classList.add("is-missing");
-    const fold = el.closest ? el.closest("details.mf-fold") : null;
-    if (fold) fold.classList.add("mf-missing");
-    const clear = () => {
-      el.classList.remove("is-missing");
-      el.removeEventListener(kind, clear);
-      if (fold && !fold.querySelector(".is-missing")) fold.classList.remove("mf-missing");
-    };
-    el.addEventListener(kind, clear);
-  }
-  function edReportMissing(items) {
-    if (!items.length) return false;
-    items.forEach((it) => it.mark());
-    items[0].land();
-    toast(items.length === 1 ? items[0].msg : "Some required fields are empty");
-    return true;
-  }
-  function langFocus(id, l) {
-    const el = document.getElementById(id);
-    const pane = el && el.closest ? el.closest(".lang-pane") : null;
-    const strip = pane && pane.parentNode ? pane.parentNode.querySelector(".lang-tabs") : null;
-    const b = strip ? strip.querySelector('button[data-l="' + cssEsc(l) + '"]') : null;
-    if (b) b.click();
-    if (!el) return;
-    el.focus();
-    markMissing(el);
-  }
-  function wireLangTabs() {
-    document.addEventListener("click", (e) => {
-      const b = e.target && e.target.closest && e.target.closest(".lang-tabs button[data-l]");
-      if (!b) return;
-      const strip = b.closest(".lang-tabs"), l = b.getAttribute("data-l");
-      const tabs2 = Array.prototype.slice.call(strip.querySelectorAll("button[data-l]"));
-      const was = tabs2.findIndex((x) => x.classList.contains("on")), now = tabs2.indexOf(b);
-      const still = mgReduceMotion();
-      const dir = still || was < 0 || now === was ? "" : now > was ? "lang-in-next" : "lang-in-prev";
-      tabs2.forEach((x) => x.classList.toggle("on", x === b));
-      const scope = strip.parentNode;
-      if (scope) scope.querySelectorAll(".lang-pane[data-l]").forEach((p) => {
-        if (p.parentNode !== scope) return;
-        const on = p.dataset.l === l;
-        p.classList.remove("lang-in-next", "lang-in-prev");
-        p.classList.toggle("on", on);
-        if (on && dir) p.classList.add(dir);
-      });
-    }, true);
-  }
-  var LANG_ENDONYM = { en: "English", pl: "Polski", uk: "Українська" };
-  function langEndonym(l) {
-    return LANG_ENDONYM[l] || String(l || "").toUpperCase();
-  }
-
-  // src/modules/editors.js
   var CAT_ICON_NAME = {
     notehead: () => tc("icon", "Note"),
     beam: () => t("Two notes"),
@@ -39315,822 +40178,6 @@ What is typed here stays in this browser.`;
     openCardEditor: () => openCardEditor,
     syncAddFab: () => syncAddFab
   });
-
-  // src/modules/card-margin.js
-  var card_margin_exports = {};
-  __export(card_margin_exports, {
-    MARGIN_ARGS: () => MARGIN_ARGS,
-    MARGIN_BARE: () => MARGIN_BARE,
-    MARGIN_KEPT: () => MARGIN_KEPT,
-    marginBubbleHtml: () => marginBubbleHtml,
-    marginFindings: () => marginFindings,
-    marginHeading: () => marginHeading,
-    marginHtml: () => marginHtml,
-    marginKnown: () => marginKnown,
-    marginNear: () => marginNear,
-    marginReplace: () => marginReplace,
-    marginSame: () => marginSame,
-    marginSay: () => marginSay,
-    marginTokens: () => marginTokens,
-    wireCardMargin: () => wireCardMargin
-  });
-
-  // src/modules/token-bubble.js
-  var TOK_REST_MS = 400;
-  var TOK_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
-  var TOK_FRAME = { en: "help with", pl: "pomoc z" };
-  var TOK_FIXED = {
-    PAX: { en: "Anna", pl: "Anno" },
-    NAME_VOCATIVE: { en: "Anna", pl: "Anno" },
-    NAME_GENITIVE: { en: "Anna", pl: "Anny" },
-    NAME_NOMINATIVE: { en: "Anna", pl: "Anna" },
-    NAME: { en: "Anna Nowak", pl: "Anna Nowak" }
-  };
-  var TOK_AGENT = "Ola";
-  var TOK_SCENARIO = { en: { clause: "booking a seat", topic: "seat booking" }, pl: { clause: "rezerwacją miejsca", topic: "rezerwacja miejsca" } };
-  function tokSentence(s) {
-    const w = String(s || "").trim();
-    if (!w) return "";
-    const c = w.charAt(0).toUpperCase() + w.slice(1);
-    return /[.?!]$/.test(c) ? c : c + ".";
-  }
-  function tokenLines(inner, L, own, what, src) {
-    const m = TOK_NAME.exec(String(inner || "")), name = m ? m[1] : String(inner || ""), args = m ? m[2] : null;
-    const out = { name, what: tokSentence(what), lead: "", pre: "", words: "", rules: [] };
-    const now = () => src.now("{" + inner + "}", L);
-    const fixed = (k) => TOK_FIXED[k] ? TOK_FIXED[k][L] || TOK_FIXED[k].en : "";
-    if (own) {
-      out.lead = t("In this catalog, for example:");
-      out.words = now();
-    } else switch (name) {
-      case "SCENARIO_INSTRUMENTAL":
-      case "SCENARIO_NOMINATIVE": {
-        const inst = name === "SCENARIO_INSTRUMENTAL";
-        const field = inst ? "clause" : "topic";
-        let words = "";
-        if (src.picked()) words = now();
-        if (!words) words = src.first(field, L);
-        out.lead = t("In this catalog, for example:");
-        if (!words && TOK_SCENARIO[L]) {
-          words = TOK_SCENARIO[L][field];
-          out.lead = t("For example:");
-        }
-        out.words = words;
-        if (words && inst && TOK_FRAME[L]) out.pre = L === "pl" ? TOK_FRAME.pl.replace(/z$/, () => zForm(words)) : TOK_FRAME[L];
-        if (inst && L === "pl") out.rules.push(t("Write a plain z before it in Polish; Etiuda turns it into ze where needed."));
-        out.rules.push(inst ? t("A scenario with no instrumental puts its nominative here.") : t("A scenario with no nominative puts its instrumental here."));
-        break;
-      }
-      case "GREET":
-      case "DAYPART":
-        out.lead = t("Now:");
-        out.words = now();
-        break;
-      case "ROLE":
-        out.lead = t("In this catalog, for example:");
-        out.words = now() || src.role();
-        break;
-      case "ACTION":
-        out.lead = t("In this catalog, for example:");
-        out.words = src.picked() && now() || src.first("cmt", L);
-        break;
-      case "GENDER":
-        out.lead = t("Its options:");
-        out.words = (args == null ? [] : args.split("|").map((s) => s.trim()).filter(Boolean)).join(" · ");
-        break;
-      case "AGENT":
-      case "INIT": {
-        out.words = now();
-        if (out.words) {
-          out.lead = t("On this desk:");
-          break;
-        }
-        const a = agentParts(TOK_AGENT);
-        out.lead = t("For example:");
-        out.words = name === "AGENT" ? a.display : a.init;
-        break;
-      }
-      default:
-        if (TOK_FIXED[name]) {
-          out.lead = t("For a customer named Anna Nowak:");
-          out.words = fixed(name);
-        }
-    }
-    if (!out.words) out.lead = "";
-    return out;
-  }
-  function tokenBubbleHtml(o, L) {
-    let ui = (h2) => h2, tab = (h2) => h2;
-    if (uiLang() === "pl") ui = plBindHtml;
-    if (L === "pl") tab = plBindHtml;
-    let h = "<h3><code>" + esc(o.name) + "</code></h3>";
-    if (o.what) h += '<p class="e-tok-what">' + ui(esc(o.what)) + "</p>";
-    if (o.lead) {
-      h += '<p class="e-tok-ex"><span class="e-tok-lead">' + ui(esc(o.lead)) + "</span>";
-      if (o.words) h += "<br>" + tab((o.pre ? esc(o.pre) + " " : "") + "<b>" + esc(o.words) + "</b>");
-      h += "</p>";
-    }
-    if (o.rules.length) h += '<div class="e-tok-rule">' + o.rules.map((r) => "<p>" + ui(esc(r)) + "</p>").join("") + "</div>";
-    return h;
-  }
-  function tokenDeskSource() {
-    return {
-      now: (raw, L) => {
-        const v = String(fill(raw, null, false, L) || "").trim();
-        return v === raw ? "" : v;
-      },
-      picked: () => {
-        const X = deskContext();
-        return X.intents.length > 0 || !!String(X.intentText || "").trim();
-      },
-      first: (field, L) => {
-        const n = intentCount(), col = intentArr(field, L) || [];
-        const order = intentOrder && intentOrder.length ? intentOrder : Array.from({ length: n }, (_, i) => i);
-        for (const i of order) {
-          if (intentIsAway(i)) continue;
-          const v = String(col[i] == null ? "" : col[i]).trim();
-          if (v) return v;
-        }
-        return "";
-      },
-      role: () => (whoOptions() || []).map((x) => String(x || "").trim()).find(Boolean) || ""
-    };
-  }
-  function tokFit(el, box, cx) {
-    const w = el.offsetWidth, left = Math.max(box.left, Math.min(el.getBoundingClientRect().left, box.right - w));
-    el.style.left = left + "px";
-    const tip = el.querySelector(":scope > .bub-tip");
-    if (tip) tip.style.left = cx - left - tip.offsetWidth / 2 + "px";
-  }
-  function wireTokenBubble(o) {
-    const boxes = o.boxes;
-    let bub = null, on = null, restT = 0, dead = false, told = false;
-    const boxOf = (el) => boxes.find((b) => b.ta === el) || null;
-    const chipsOf = (b) => Array.from(b.mir.querySelectorAll(".me-chip"));
-    const hit = (b, x, y) => {
-      const cs = chipsOf(b);
-      for (let k = 0; k < cs.length; k++) for (const r of cs[k].getClientRects()) {
-        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { k, r };
-      }
-      return null;
-    };
-    const atCaret = (b) => {
-      const ta = b.ta;
-      if (ta.selectionStart !== ta.selectionEnd) return -1;
-      const p = ta.selectionStart, list2 = o.tokens(ta.value);
-      let k = list2.findIndex((x) => p > x.at && p < x.end);
-      if (k < 0) k = list2.findIndex((x) => p === x.end);
-      if (k < 0) k = list2.findIndex((x) => p === x.at);
-      return k;
-    };
-    const cancel = () => {
-      clearTimeout(restT);
-      restT = 0;
-    };
-    const close = (quiet) => {
-      if (bub) {
-        const el = bub;
-        bub = null;
-        dismissNode(el);
-      }
-      on = null;
-      if (told && !quiet) {
-        told = false;
-        if (o.onClose) o.onClose();
-      }
-    };
-    const open = (b, k, r, viaKey) => {
-      const tok = o.tokens(b.ta.value)[k];
-      if (!tok || !r) return;
-      if (o.keepsFocus && o.keepsFocus()) return;
-      close(true);
-      const m = TOK_NAME.exec(tok.inner), name = m ? m[1] : tok.inner;
-      bub = document.createElement("div");
-      bub.className = "bub bub-ask e-tok";
-      bub.setAttribute("role", "tooltip");
-      bub.innerHTML = tokenBubbleHtml(tokenLines(tok.inner, b.l, o.own(name), o.what(name), tokenDeskSource()), b.l);
-      document.body.appendChild(bub);
-      const at = placeBubble(bub, { left: r.left, top: r.top, width: r.width, height: r.height }, { prefer: "below" });
-      if (at.side === "below" || at.side === "above") tokFit(bub, b.ta.getBoundingClientRect(), r.left + r.width / 2);
-      on = { b, k };
-      if (!told) {
-        told = true;
-        if (o.onOpen) o.onOpen();
-      }
-      if (viaKey) sayLive(bub.textContent);
-    };
-    const onMove = (e) => {
-      const b = boxOf(e.target);
-      if (!b) return;
-      const h = hit(b, e.clientX, e.clientY);
-      if (on && h && on.b === b && on.k === h.k) return;
-      close(!!h);
-      cancel();
-      if (!h) return;
-      const x = e.clientX, y = e.clientY;
-      restT = setTimeout(() => {
-        restT = 0;
-        if (dead || !b.ta.isConnected) return;
-        const a = hit(b, x, y);
-        if (a && a.k === h.k) open(b, a.k, a.r, false);
-      }, TOK_REST_MS);
-    };
-    const shut = () => {
-      cancel();
-      close();
-    };
-    const onKey = (e) => {
-      const b = e.key === "F1" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey ? boxOf(e.target) : null;
-      if (b) {
-        e.preventDefault();
-        cancel();
-        const k = atCaret(b);
-        if (k < 0) {
-          close();
-          return;
-        }
-        if (on && on.b === b && on.k === k) return;
-        const c = chipsOf(b)[k];
-        open(b, k, c && c.getClientRects()[0], true);
-        return;
-      }
-      cancel();
-      if (!bub) {
-        close();
-        return;
-      }
-      close();
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    function down() {
-      if (dead) return;
-      dead = true;
-      cancel();
-      if (bub) {
-        const el = bub;
-        bub = null;
-        el.remove();
-      }
-      on = null;
-      boxes.forEach((b) => {
-        b.ta.removeEventListener("mousemove", onMove);
-        b.ta.removeEventListener("mouseleave", shut);
-        b.ta.removeEventListener("input", shut);
-      });
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("scroll", shut, true);
-      document.removeEventListener("pointerdown", shut, true);
-      removeEventListener("blur", shut);
-    }
-    boxes.forEach((b) => {
-      b.ta.addEventListener("mousemove", onMove);
-      b.ta.addEventListener("mouseleave", shut);
-      b.ta.addEventListener("input", shut);
-    });
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("scroll", shut, true);
-    document.addEventListener("pointerdown", shut, true);
-    addEventListener("blur", shut);
-    return { down };
-  }
-
-  // src/modules/card-margin.js
-  var MARGIN_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "SCENARIO_INSTRUMENTAL", "ACTION", "SCENARIO_NOMINATIVE"];
-  var MARGIN_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE", "DAYPART"];
-  var MARGIN_KEPT = ["PAX"];
-  var MARGIN_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
-  var MARGIN_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
-  var MARGIN_PAUSE_MS = 1e3;
-  function marginKnown(vars) {
-    const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
-    return { bare: new Set(MARGIN_BARE.concat(MARGIN_KEPT, own)), args: new Set(MARGIN_ARGS.concat(MARGIN_KEPT, own)), own: new Set(own) };
-  }
-  function marginTokens(text, known) {
-    const out = [], s = String(text == null ? "" : text);
-    s.replace(MARGIN_TOKEN, (raw, inner, at) => {
-      if (s.charAt(at - 1) === "{" && s.charAt(at + raw.length) === "}") return raw;
-      const m = MARGIN_NAME.exec(inner);
-      const ok = !!m && (m[2] == null ? known.bare.has(m[1]) : known.args.has(m[1]));
-      out.push({ at, end: at + raw.length, raw, inner, known: ok });
-      return raw;
-    });
-    return out;
-  }
-  function marginDist(a, b) {
-    const d = [];
-    for (let i = 0; i <= a.length; i++) d.push([i]);
-    for (let j = 1; j <= b.length; j++) d[0][j] = j;
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-    }
-    return d[a.length][b.length];
-  }
-  function marginNear(inner, known) {
-    const m = /^([^:]*)(:[^]*)?$/.exec(String(inner == null ? "" : inner));
-    const name = m[1].toUpperCase(), rest = m[2] || "";
-    if (!name) return "";
-    const hits = Array.from(rest ? known.args : known.bare).filter((k) => {
-      if (k === "GENDER" || MARGIN_KEPT.indexOf(k) > -1) return false;
-      const limit = k.length <= 2 || name.length <= 2 ? 0 : Math.max(k.length, name.length) >= 6 ? 2 : 1;
-      return marginDist(name, k) <= limit;
-    });
-    return hits.length === 1 ? "{" + hits[0] + rest + "}" : "";
-  }
-  function marginNorm(s) {
-    return String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim();
-  }
-  function marginCount(text, raw) {
-    return String(text == null ? "" : text).split(raw).length - 1;
-  }
-  function marginFindings(o) {
-    const known = o.known, text = String(o.text == null ? "" : o.text), sil = o.silenced || {};
-    const theirs = new Set(marginTokens(o.base || "", known).map((x) => x.raw));
-    const out = [], nth = {};
-    marginTokens(text, known).forEach((x) => {
-      if (x.known || theirs.has(x.raw)) return;
-      if (sil.fields && sil.fields[x.raw] === marginCount(text, x.raw)) return;
-      nth[x.raw] = (nth[x.raw] || 0) + 1;
-      out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: marginNear(x.inner, known) });
-    });
-    if (o.base != null && marginNorm(text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
-      const now = marginNorm(x.text);
-      if (!marginNorm(x.base) || now !== marginNorm(x.base)) return;
-      if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now) return;
-      out.push({ kind: "lang", l: x.l });
-    });
-    return out;
-  }
-  function marginReplace(text, f, sug) {
-    const s = String(text == null ? "" : text);
-    return s.slice(0, f.at) + sug + s.slice(f.end);
-  }
-  function marginHtml(text, known, bad) {
-    const s = String(text == null ? "" : text);
-    let out = "", i = 0;
-    marginTokens(s, known).forEach((x) => {
-      out += esc(s.slice(i, x.at));
-      if (x.known) out += '<span class="me-chip"><span class="me-br">{</span>' + esc(x.inner) + '<span class="me-br">}</span></span>';
-      else if (bad && bad.has(x.at)) out += '<span class="me-bad" data-at="' + x.at + '">' + esc(x.raw) + "</span>";
-      else out += esc(x.raw);
-      i = x.end;
-    });
-    out += esc(s.slice(i));
-    if (!s || s.charAt(s.length - 1) === "\n") out += String.fromCharCode(8203);
-    return out;
-  }
-  function marginWhat(name, known) {
-    if (known && known.own.has(name)) return t("filled by this catalog");
-    switch (name) {
-      case "GREET":
-        return t("the greeting for the time of day");
-      case "PAX":
-      case "NAME_VOCATIVE":
-      case "NAME_GENITIVE":
-        return t("the customer's name");
-      case "NAME_NOMINATIVE":
-        return t("the customer's first name, as written");
-      case "NAME":
-        return t("the customer's full name");
-      case "AGENT":
-        return t("the name customers see");
-      case "INIT":
-        return t("the initials of the name customers see");
-      case "ROLE":
-        return t("who is on the chat");
-      case "SCENARIO_INSTRUMENTAL":
-        return t("the chosen scenario in the instrumental");
-      case "ACTION":
-        return t("what was done, for internal comments");
-      case "SCENARIO_NOMINATIVE":
-        return t("the chosen scenario in the nominative");
-      case "DAYPART":
-        return t("words chosen by the time of day");
-      case "GENDER":
-        return t("words chosen by the customer's gender");
-    }
-    return "";
-  }
-  function marginSugName(sug) {
-    const m = /^\{([A-Z][A-Z0-9_]*)/.exec(String(sug || ""));
-    return m ? m[1] : "";
-  }
-  function marginTab(l) {
-    return '"' + langEndonym(l) + '"';
-  }
-  function marginHeading(f, known) {
-    if (f.kind === "lang") return t("{TAB} still has the earlier text").replace("{TAB}", () => marginTab(f.l));
-    if (f.sug) return t("Perhaps {SUGGESTED}, {WHAT}?").replace(/\{SUGGESTED\}|\{WHAT\}/g, (k) => k === "{WHAT}" ? marginWhat(marginSugName(f.sug), known) : f.sug);
-    return t("{TOKEN} goes out exactly as typed").replace("{TOKEN}", () => f.raw);
-  }
-  function marginLine(f) {
-    if (f.kind === "lang") return t("Copied in that language, the reply goes out as it was before this edit.");
-    if (f.sug) return t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.").replace("{TOKEN}", () => f.raw);
-    return t("This catalog fills no variable by that name.");
-  }
-  function marginCode(words, tok, val) {
-    return esc(words).split(tok).join("<code>" + esc(val) + "</code>");
-  }
-  function marginBubbleHtml(f, at, all, known) {
-    let head, line, acts = "";
-    if (f.kind === "lang") {
-      head = esc(t("{TAB} still has the earlier text")).split("{TAB}").join(esc(marginTab(f.l)));
-      line = esc(marginLine(f));
-      acts = '<button type="button" class="btn primary" data-act="open">' + esc(t("Open {TAB}").replace("{TAB}", () => marginTab(f.l))) + "</button>";
-    } else if (f.sug) {
-      head = esc(t("Perhaps {SUGGESTED}, {WHAT}?")).replace(
-        /\{SUGGESTED\}|\{WHAT\}/g,
-        (k) => k === "{WHAT}" ? esc(marginWhat(marginSugName(f.sug), known)) : "<code>" + esc(f.sug) + "</code>"
-      );
-      line = marginCode(t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all."), "{TOKEN}", f.raw);
-      acts = '<button type="button" class="btn primary" data-act="fix">' + esc(t("Change it to {SUGGESTED}").replace("{SUGGESTED}", () => f.sug)) + "</button>";
-    } else {
-      head = marginCode(t("{TOKEN} goes out exactly as typed"), "{TOKEN}", f.raw);
-      line = esc(marginLine(f));
-    }
-    acts += '<button type="button" class="btn" data-act="leave">' + esc(t("Leave it as it is")) + "</button>";
-    const html = "<h3>" + head + "</h3><p>" + line + '</p><div class="tour-actions">' + acts + '<span class="e-margin-at">' + esc(t("{AT} of {ALL} · F8: next").replace("{AT}", at).replace("{ALL}", all)) + "</span></div>";
-    return uiLang() === "pl" ? plBindHtml(html) : html;
-  }
-  function marginSay(words) {
-    sayLive(words);
-  }
-  var marginSame = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === "lang" ? a.l === b.l : a.raw === b.raw && a.nth === b.nth);
-  var MG = null;
-  function marginDown() {
-    if (MG) {
-      const m = MG;
-      MG = null;
-      m.down();
-    }
-  }
-  function wireCardMargin(base) {
-    marginDown();
-    const boxes = CONTENT_LANGS.map((l) => {
-      const ta = document.getElementById(langFieldId("me", "body", l)), mir = ta && ta.nextElementSibling;
-      if (!ta || !mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
-      return { l, ta, mir, base: base ? String(base[cardFieldKey("body", l)] == null ? "" : base[cardFieldKey("body", l)]) : null };
-    }).filter(Boolean);
-    if (!boxes.length) return;
-    const known = marginKnown(catalogVariables());
-    const sil = { fields: {}, langs: {} };
-    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
-    let tokUp = false, held2 = null;
-    const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
-    const findings = (b) => marginFindings({
-      text: b.ta.value,
-      base: b.base,
-      known,
-      silenced: sil,
-      others: b.base == null ? [] : boxes.filter((o) => o !== b).map((o) => ({ l: o.l, text: o.ta.value, base: o.base }))
-    });
-    const metrics = (b) => {
-      const cs = getComputedStyle(b.ta);
-      [
-        "fontFamily",
-        "fontSize",
-        "fontWeight",
-        "fontStyle",
-        "lineHeight",
-        "letterSpacing",
-        "wordSpacing",
-        "tabSize",
-        "textIndent",
-        "textTransform",
-        "paddingTop",
-        "paddingRight",
-        "paddingLeft",
-        "paddingBottom",
-        "borderTopWidth",
-        "borderRightWidth",
-        "borderBottomWidth",
-        "borderLeftWidth"
-      ].forEach((k) => {
-        b.mir.style[k] = cs[k];
-      });
-    };
-    const paint = (b, fl) => {
-      const bad = new Set((fl || findings(b)).filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.at));
-      b.mir.innerHTML = marginHtml(b.ta.value, known, bad);
-      b.ta.classList.toggle("me-chipped", !!b.ta.value);
-      b.mir.scrollTop = b.ta.scrollTop;
-    };
-    const describe = (b, fl) => {
-      const f = cur && box === b && fl.find((x) => marginSame(x, cur)) || fl[0];
-      if (f) b.ta.setAttribute("aria-description", t("Finding: {HEADING}").replace("{HEADING}", () => marginHeading(f, known)));
-      else b.ta.removeAttribute("aria-description");
-    };
-    const tabFor = (b, l) => {
-      const pane = b.ta.closest(".lang-pane"), strip = pane && pane.parentNode && pane.parentNode.querySelector(".lang-tabs");
-      return strip ? strip.querySelector('button[data-l="' + l + '"]') : null;
-    };
-    const unmarkTabs = () => {
-      if (modalCard) modalCard.querySelectorAll(".lang-tabs .me-stale").forEach((x) => x.classList.remove("me-stale"));
-    };
-    const place2 = () => {
-      if (!bub || !box) return;
-      if (!box.ta.isConnected) {
-        down();
-        return;
-      }
-      const r = box.ta.getBoundingClientRect();
-      let target = { left: r.left + 24, width: 0, top: r.top, height: r.height }, prefer = "below";
-      if (cur && cur.kind === "lang") {
-        const tab = tabFor(box, cur.l), tr = tab && tab.getBoundingClientRect();
-        if (tr && tr.width) {
-          target = { left: tr.left, width: tr.width, top: tr.top, height: Math.max(tr.height, r.bottom - tr.top) };
-          prefer = "above";
-        }
-      } else if (cur) {
-        const sp = box.mir.querySelector('.me-bad[data-at="' + cur.at + '"]'), sr = sp && sp.getClientRects()[0];
-        if (sr) {
-          const x = Math.max(r.left, Math.min(r.right, sr.left));
-          target.left = x;
-          target.width = Math.max(0, Math.min(sr.width, r.right - x));
-        }
-      }
-      const res = r.width && r.height ? placeBubble(bub, target, { prefer }) : { side: "none" };
-      bub.style.visibility = res.side === "none" ? "hidden" : "";
-    };
-    const hide = () => {
-      if (bub) {
-        const b = bub;
-        bub = null;
-        dismissNode(b);
-      }
-      cur = null;
-      folded = false;
-      away = false;
-      unmarkTabs();
-    };
-    const show2 = (b, fl, i, viaKey) => {
-      if (tokUp && !viaKey) {
-        held2 = () => pause(b);
-        return;
-      }
-      const f = fl[i], was = bub && !folded && bub.style.visibility !== "hidden" ? bub.getBoundingClientRect() : null;
-      if (!bub) {
-        bub = document.createElement("div");
-        bub.className = "bub bub-ask e-margin";
-        bub.addEventListener("click", onAct);
-        bub.addEventListener("keydown", onBubKey);
-        bub.innerHTML = marginBubbleHtml(f, i + 1, fl.length, known);
-        document.body.appendChild(bub);
-      } else bub.innerHTML = marginBubbleHtml(f, i + 1, fl.length, known);
-      box = b;
-      cur = f;
-      folded = false;
-      away = false;
-      unmarkTabs();
-      if (f.kind === "lang") {
-        const tab = tabFor(b, f.l);
-        if (tab) tab.classList.add("me-stale");
-      }
-      paint(b, fl);
-      place2();
-      if (was && !mgReduceMotion() && bub.animate) {
-        const now = bub.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
-        if (dx || dy) bub.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: M_MS.travel, easing: E_SPRING });
-      }
-      describe(b, fl);
-      const head = marginHeading(f, known);
-      marginSay(viaKey ? t("Finding {AT} of {ALL}: {HEADING}").replace("{AT}", i + 1).replace("{ALL}", fl.length).replace("{HEADING}", () => head) : head + (/[.?!]$/.test(head) ? " " : ". ") + marginLine(f));
-    };
-    const fold = (words) => {
-      const fl = findings(box);
-      spoken = new Set(fl.filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.raw));
-      if (!fl.length) {
-        hide();
-        paint(box, fl);
-        describe(box, fl);
-        marginSay(t("Every finding is answered."));
-        return;
-      }
-      folded = true;
-      cur = null;
-      unmarkTabs();
-      bub.innerHTML = '<p class="e-margin-said">' + esc(words.replace("{N}", fl.length)) + "</p>";
-      paint(box, fl);
-      place2();
-      describe(box, fl);
-      marginSay(bub.textContent);
-    };
-    const pause = (b) => {
-      if (dead || active() !== b) return;
-      const fl = findings(b);
-      spoken = new Set(fl.filter((f) => f.kind === "field").map((f) => f.raw));
-      paint(b, fl);
-      describe(b, fl);
-      if (!fl.length) {
-        if (bub && !folded) hide();
-        return;
-      }
-      const i = bub && !folded && box === b && cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
-      if (i > -1) {
-        cur = fl[i];
-        bub.innerHTML = marginBubbleHtml(cur, i + 1, fl.length, known);
-        place2();
-        return;
-      }
-      show2(b, fl, 0, false);
-    };
-    const onInput = (e) => {
-      const b = boxes.find((x) => x.ta === e.target);
-      if (!b) return;
-      const fl = findings(b);
-      paint(b, fl);
-      if (acting) return;
-      if (bub && folded) hide();
-      else if (bub && box === b) {
-        const i = cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
-        if (i < 0) hide();
-        else {
-          cur = fl[i];
-          place2();
-        }
-      }
-      clearTimeout(pauseT);
-      pauseT = setTimeout(() => pause(b), MARGIN_PAUSE_MS);
-    };
-    const onScroll = (e) => {
-      const b = boxes.find((x) => x.ta === e.target);
-      if (b) b.mir.scrollTop = b.ta.scrollTop;
-      place2();
-    };
-    const onKey = (e) => {
-      if (e.key !== "F8" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-      const b = active();
-      if (!b) return;
-      e.preventDefault();
-      clearTimeout(pauseT);
-      const fl = findings(b);
-      if (!fl.length) {
-        if (bub) hide();
-        describe(b, fl);
-        return;
-      }
-      spoken = new Set(fl.filter((f) => f.kind === "field").map((f) => f.raw));
-      const at = bub && !folded && box === b && cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
-      show2(b, fl, at < 0 ? 0 : (at + 1) % fl.length, true);
-    };
-    const onAway = (e) => {
-      if (!bub) return;
-      if (e && e.target && e.target.nodeType && (bub.contains(e.target) || box && box.ta === e.target)) return;
-      hide();
-      away = true;
-    };
-    const onCaret = (e) => {
-      if (!away || bub || acting) return;
-      const b = boxes.find((x) => x.ta === e.target);
-      if (!b || !b.ta.isConnected) return;
-      const fl = findings(b), p = b.ta.selectionStart;
-      const i = b.ta.selectionStart !== b.ta.selectionEnd ? -1 : fl.findIndex((f) => f.kind === "field" && p >= f.at && p <= f.end);
-      if (i > -1) show2(b, fl, i, false);
-    };
-    const onCaretKey = (e) => {
-      if (/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e);
-    };
-    const onFocus = (e) => {
-      setTimeout(() => onCaret(e), 0);
-    };
-    const onBubKey = (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      const b = box;
-      hide();
-      if (b && b.ta.isConnected) b.ta.focus({ preventScroll: true });
-    };
-    function onAct(e) {
-      const btn = e.target.closest && e.target.closest("button[data-act]");
-      if (!btn || !cur || !box) return;
-      const f = cur, b = box, act = btn.getAttribute("data-act");
-      if (act === "fix") {
-        const ta = b.ta, s0 = ta.selectionStart, s1 = ta.selectionEnd, d = f.sug.length - (f.end - f.at);
-        const moved = (p) => p >= f.end ? p + d : p > f.at ? f.at + f.sug.length : p;
-        const want = marginReplace(ta.value, f, f.sug);
-        acting = true;
-        try {
-          ta.focus({ preventScroll: true });
-          ta.setSelectionRange(f.at, f.end);
-          try {
-            document.execCommand("insertText", false, f.sug);
-          } catch (x) {
-          }
-          if (ta.value !== want) {
-            ta.value = want;
-            ta.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          ta.setSelectionRange(moved(s0), moved(s1));
-        } finally {
-          acting = false;
-        }
-        fold(t("Changed to {SUGGESTED}. Still to answer: {N}. F8: next").replace("{SUGGESTED}", () => f.sug));
-      } else if (act === "leave") {
-        if (f.kind === "field") sil.fields[f.raw] = marginCount(b.ta.value, f.raw);
-        else {
-          const o = boxes.find((x) => x.l === f.l);
-          sil.langs[f.l] = marginNorm(o ? o.ta.value : "");
-        }
-        fold(t("Left as it is. Still to answer: {N}. F8: next"));
-        b.ta.focus({ preventScroll: true });
-      } else if (act === "open") {
-        const tab = tabFor(b, f.l), o = boxes.find((x) => x.l === f.l);
-        hide();
-        if (tab) tab.click();
-        if (o) o.ta.focus({ preventScroll: true });
-      }
-    }
-    const onTabs = (e) => {
-      if (!e.target.closest || !e.target.closest(".lang-tabs button[data-l]")) return;
-      clearTimeout(pauseT);
-      hide();
-    };
-    const onResize = () => {
-      boxes.forEach((b) => {
-        if (b.ta.offsetWidth) metrics(b);
-      });
-      place2();
-    };
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
-    const mo = typeof MutationObserver === "function" && modalCard ? new MutationObserver(() => {
-      if (!modalCard.contains(boxes[0].ta)) down();
-    }) : null;
-    function down() {
-      if (dead) return;
-      dead = true;
-      if (MG && MG.down === down) MG = null;
-      clearTimeout(pauseT);
-      tok.down();
-      if (bub) {
-        const b = bub;
-        bub = null;
-        b.remove();
-      }
-      unmarkTabs();
-      boxes.forEach((b) => {
-        b.ta.removeEventListener("input", onInput);
-        b.ta.removeEventListener("scroll", onScroll);
-        b.ta.removeEventListener("click", onCaret);
-        b.ta.removeEventListener("keyup", onCaretKey);
-        b.ta.removeEventListener("focus", onFocus);
-      });
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onAway, true);
-      removeEventListener("blur", onAway);
-      removeEventListener("resize", onResize);
-      if (modalCard) {
-        modalCard.removeEventListener("click", onTabs);
-        modalCard.removeEventListener("scroll", place2, true);
-      }
-      if (ro) ro.disconnect();
-      if (mo) mo.disconnect();
-    }
-    boxes.forEach((b) => {
-      b.ta.addEventListener("input", onInput);
-      b.ta.addEventListener("scroll", onScroll);
-      b.ta.addEventListener("click", onCaret);
-      b.ta.addEventListener("keyup", onCaretKey);
-      b.ta.addEventListener("focus", onFocus);
-      if (ro) ro.observe(b.ta);
-      if (b.ta.offsetWidth) metrics(b);
-      paint(b);
-    });
-    const tok = wireTokenBubble({
-      boxes,
-      own: (n) => known.own.has(n),
-      what: (n) => marginWhat(n, known),
-      tokens: (text) => marginTokens(text, known).filter((x) => x.known),
-      keepsFocus: () => !!bub && bub.contains(document.activeElement),
-      onOpen: () => {
-        tokUp = true;
-        if (bub) bub.classList.add("e-held");
-      },
-      /* plant:margin-held-token */
-      onClose: () => {
-        tokUp = false;
-        if (bub) bub.classList.remove("e-held");
-        const h = held2;
-        held2 = null;
-        if (h && !dead) h();
-      }
-    });
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onAway, true);
-    addEventListener("blur", onAway);
-    addEventListener("resize", onResize);
-    if (modalCard) {
-      modalCard.addEventListener("click", onTabs);
-      modalCard.addEventListener("scroll", place2, true);
-    }
-    if (mo) mo.observe(modalCard, { childList: true });
-    MG = { down };
-  }
-
-  // src/modules/card-editor.js
   function cardCatPickHtml(selected) {
     const sel = String(selected || "");
     const chips = Object.keys(CATS).sort((a, b) => catSortIdx(a) - catSortIdx(b)).map((k) => {
@@ -40333,7 +40380,7 @@ What is typed here stays in this browser.`;
   }
   function meRefuseMarker(at) {
     meFocusField("body", at.l);
-    toastRefusal(t("placeholder: The line {LINE} marks a step or an alternative, so a reply with one text cannot hold it.").replace("{LINE}", () => at.line));
+    if (!marginShowMark(at.l)) toastRefusal(marginMarkWords(at.line));
   }
   function meFocusCat() {
     const box = $("#meCatPick");
@@ -40548,7 +40595,10 @@ What is typed here stays in this browser.`;
         seqEl.disabled = true;
       } else seqEl.disabled = false;
     }
-    if ($("#meAlt")) $("#meAlt").onchange = syncMeSeqEnabled;
+    if ($("#meAlt")) $("#meAlt").onchange = () => {
+      syncMeSeqEnabled();
+      marginAgain();
+    };
     syncMeSeqEnabled();
     (function syncMeFoldSummaries() {
       const mePrimary = CONTENT_LANGS[0];
@@ -40676,7 +40726,7 @@ What is typed here stays in this browser.`;
         land: meFocusCat
       });
       if (edReportMissing(need)) return;
-      const marked = alt ? null : CONTENT_LANGS.map((l) => ({ l, line: v2BracketLines(text[cardFieldKey("body", l)], true)[0] })).find((x) => x.line);
+      const marked = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text[cardFieldKey("body", l)]) })).find((x) => x.line);
       if (marked) {
         meRefuseMarker(marked);
         return;
@@ -41676,7 +41726,7 @@ What is typed here stays in this browser.`;
       if (m && m.alt) langs.forEach((l) => v2BracketLines(m[cardFieldKey("body", l)], false).forEach((s) => found.push({ title: m[cardFieldKey("t", langs[0])] || "", line: s })));
     });
     if (!found.length) return "";
-    return '<p class="ec-note ec-bracket">' + esc(t('placeholder: In the reply "{TITLE}", the line {LINE} is in brackets but does not mark a step or an alternative, so it is shown as text.').replace("{TITLE}", () => found[0].title).replace("{LINE}", () => found[0].line)) + (found.length > 1 ? " " + esc(t("placeholder: Other such lines: {N}.").replace("{N}", String(found.length - 1))) : "") + "</p>";
+    return '<p class="ec-note ec-bracket">' + esc(t("In the reply “{TITLE}”, the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.").replace("{TITLE}", () => found[0].title).replace("{LINE}", () => found[0].line)) + (found.length > 1 ? " " + esc(t("Other such lines: {N}.").replace("{N}", String(found.length - 1))) : "") + "</p>";
   }
   function offerEditionHtml(name) {
     if (name.r == null) return name.e ? " · " + esc(name.e) : "";

@@ -738,9 +738,9 @@ function bracketNoteHtml(c){
     if(m && m.alt) langs.forEach(l=>v2BracketLines(m[cardFieldKey("body",l)],false).forEach(s=>found.push({title:m[cardFieldKey("t",langs[0])]||"", line:s}))); /* plant:bracket-note */
   });
   if(!found.length) return "";
-  return '<p class="ec-note ec-bracket">'+esc(t("placeholder: In the reply \"{TITLE}\", the line {LINE} is in brackets but does not mark a step or an alternative, so it is shown as text.")
+  return '<p class="ec-note ec-bracket">'+esc(t("In the reply “{TITLE}”, the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.")
       .replace("{TITLE}",()=>found[0].title).replace("{LINE}",()=>found[0].line))
-    +(found.length>1 ? ' '+esc(t("placeholder: Other such lines: {N}.").replace("{N}",String(found.length-1))) : '')+'</p>';
+    +(found.length>1 ? ' '+esc(t("Other such lines: {N}.").replace("{N}",String(found.length-1))) : '')+'</p>';
 }
 /* The edition beside the offered catalog's name: its rev, and the dated edition after it in the bubble's own dim, smaller
    type (.ec-ed); a catalog with no rev shows its dated edition plainly; one with neither, nothing. */

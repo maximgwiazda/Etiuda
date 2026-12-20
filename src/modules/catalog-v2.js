@@ -382,6 +382,9 @@ function v2BracketLines(text,marks){
   return v2Str(text).split("\n").map(s=>s.trim())
     .filter(s=>s.length>2 && s.charAt(0)==="[" && s.charAt(s.length-1)==="]" && V2_MARKER_RE.test(s)===!!marks); /* plant:only-markers-mark */
 }
+/* The marker line a reply of one text holds, "" where none: such a reply is a catalog file no desk opens, so whatever writes a
+   reply's words into the desk's own layer asks this first. */
+function v2PlainMarker(alt,text){ return alt ? "" : (v2BracketLines(text,true)[0]||""); } /* plant:plain-marker */
 /* Markers are dividers, so a block count is a marker count and the shape is read off the first
    one. The primary language is the yardstick; a language the card does not carry is not
    compared, because an absent translation falls back to the primary rather than being wrong. */
@@ -902,4 +905,4 @@ function catalogToV2(c,opts){
   return out;
 }
 
-export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2BracketLines, v2Problems, v2RetiredTokens, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };
+export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2BracketLines, v2PlainMarker, v2Problems, v2RetiredTokens, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };

@@ -3,7 +3,7 @@ import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBa
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { v2BracketLines } from "./catalog-v2.js";
+import { v2PlainMarker } from "./catalog-v2.js";
 import { closeModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
@@ -29,7 +29,7 @@ import { render } from "./render.js";
 import { uid, slugCat } from "./ids.js";
 import { cats, shown, catOrder, cards, cardCounts } from "./app-state.js";
 import { hooks } from "./hooks.js";
-import { wireCardMargin } from "./card-margin.js";
+import { wireCardMargin, marginMarkWords, marginShowMark, marginAgain } from "./card-margin.js";
 
 /** The card editor's variant. Two differences from the intent picker, both because a card is
  *  not an intent: it lists EVERY category including supporting ones, since a card genuinely
@@ -270,7 +270,7 @@ function meKeysSummary(m){
 function meFocusField(field,l){ langFocus(meFieldId(field,l),l); }
 function meRefuseMarker(at){
   meFocusField("body",at.l);
-  toastRefusal(t("placeholder: The line {LINE} marks a step or an alternative, so a reply with one text cannot hold it.").replace("{LINE}",()=>at.line));
+  if(!marginShowMark(at.l)) toastRefusal(marginMarkWords(at.line));   // a window with no room for the bubble still says it
 }
 /* THE SAME LANDING AS A MISSING FIELD, for the one required thing that is not a field: open
    the fold hiding it, then mark it until a chip is chosen. */
@@ -483,7 +483,7 @@ function openCardEditor(id, presetCat, fromManage){
     if(!altEl.checked){ seqEl.checked=false; seqEl.disabled=true; }
     else seqEl.disabled=false;
   }
-  if($("#meAlt")) $("#meAlt").onchange=syncMeSeqEnabled;
+  if($("#meAlt")) $("#meAlt").onchange=()=>{ syncMeSeqEnabled(); marginAgain(); };
   syncMeSeqEnabled();
   /* A summary that goes stale is worse than none: type a note, fold the section, and it would
      still read "none". Recomputed from the live fields on every edit. */
@@ -606,7 +606,7 @@ function openCardEditor(id, presetCat, fromManage){
     if(edReportMissing(need)) return;
     /* A marker in a reply of one text is a catalog file no desk opens, so it is not saved; one left by a label once the alternatives
        are unticked is the same. */
-    const marked=alt ? null : CONTENT_LANGS.map(l=>({l:l, line:v2BracketLines(text[cardFieldKey("body",l)],true)[0]})).find(x=>x.line); /* plant:plain-no-marker */
+    const marked=CONTENT_LANGS.map(l=>({l:l, line:v2PlainMarker(alt,text[cardFieldKey("body",l)])})).find(x=>x.line); /* plant:plain-no-marker */
     if(marked){ meRefuseMarker(marked); return; }
     // Linking is enough: categoriesForIntent() unions this card's category onto each intent.
     const intentsStored=storeIntentIds(intentIds);

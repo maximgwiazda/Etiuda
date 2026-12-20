@@ -13,6 +13,8 @@ import { hangBubble } from "./bubble.js";
 import { esc } from "./esc.js";
 import { t, langName } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
+import { v2PlainMarker } from "./catalog-v2.js";
+import { marginMarkWords } from "./card-margin.js";
 
 /* On the 24 grid with the Edit pencil beside it, so the pair matches: the lines stroked at the set's weight, the sparkle filled in the
    accent tone as the pencil's tip is, with no stroke. */
@@ -59,8 +61,8 @@ function rewordChipHtml(r){
   return '<div class="rw-chip"><span class="rw-badge">'+esc(chip)+'</span><span class="rw-unsaved" title="'
     +esc(t("Shown until Etiuda Desk is next opened, unless you approve it."))+'">'+esc(t("Not saved."))+'</span></div>';
 }
-function rewordAnswersHtml(){
-  return '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="'+esc(t("Keep these words as your own edit of the reply"))+'">'
+function rewordAnswersHtml(r){
+  return (r && r.no ? '<p class="rw-no" role="alert">'+esc(marginMarkWords(r.no))+'</p>' : '')+'<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="'+esc(t("Keep these words as your own edit of the reply"))+'">'
     +esc(t("Approve"))+'</button><button type="button" class="btn" data-rw="revert" title="'+esc(t("Show the reply as it was"))+'">'
     +esc(t("Revert"))+'</button></div>';
 }
@@ -179,6 +181,9 @@ function rewordPress(id,act,how,say){
    place, a catalog card as an override against its base), then saved and drawn as any edit is, the "mod" mark with it. */
 function approveReword(id){
   const r=REWORDED.get(id), m=findCard(id);
+  const line=r && m ? v2PlainMarker(m.alt,r.text) : "";
+  /* Refused as the editor's Save refuses it: the paraphrase stays, with the line named beside it, until Revert or another takes its place. */
+  if(line && rewordShown(m)===r){ rewordKeep(id, Object.assign({}, r, {no:line})); hooks.rebuildCards(); return false; }
   REWORDED.delete(id);
   const key=r ? cardFieldKey("body",r.L) : "";
   if(!r || !m || !key || cardText(m,"body",r.L)!==r.from){ hooks.rebuildCards(); return false; }

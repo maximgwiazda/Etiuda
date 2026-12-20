@@ -15,8 +15,8 @@
  *   deleted-scenario         a supplied scenario deleted here leaves every conversation that held it, fills nothing and is offered to
  *                            no reply, and its Undo gives it back to each; links a save draws no box for are kept; a deleted reply
  *                            is not copied again
- *   plain-marker             Save refuses a marker line typed into a reply of one text and names it, and takes the same reply with
- *                            an ordinary line in brackets
+ *   plain-marker             Save refuses a marker line typed into a reply of one text and names it beside the text until the line is
+ *                            gone, and takes the same reply with an ordinary line in brackets; a paraphrase approved is judged alike
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -40,7 +40,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 21;
+const EXPECTED = 23;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -309,26 +309,49 @@ async function markerTyped(file) {
   return scene(goneLab, file, async page => page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const id = cards.find(c => !c.alt).id;
+    const beside = () => [...document.querySelectorAll(".bub.e-margin:not(.e-gone)")].filter(b => b.style.visibility !== "hidden").map(b => b.textContent).join("|");
     const save = async words => {
       openCardEditor(id); await wait(300);
       const body = document.getElementById("me_body_" + CONTENT_LANGS[0]);
       body.value = words; body.dispatchEvent(new Event("input", { bubbles: true }));
       document.getElementById("meSave").click(); await wait(400);
-      return { stored: (pack.overrides[id] || {}).en || null, typed: body.value, said: document.getElementById("toast").textContent };
+      return { stored: (pack.overrides[id] || {}).en || null, typed: body.value, said: beside() };
     };
     const marker = await save("One.\n[step]\nTwo.");
+    const box = document.getElementById("me_body_" + CONTENT_LANGS[0]), type = v => { box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); };
+    type("One more.\n[step]\nTwo."); await wait(60);
+    marker.stays = beside();
+    type("One more.\nTwo."); await wait(60);
+    marker.gone = beside();
     edMarkClean(); closeModal(); await wait(300);
     return { marker, text: await save("One.\n[Order number]\nTwo.") };
   }));
 }
-const markerHeld = r => r.marker.stored === null && r.marker.typed === "One.\n[step]\nTwo." && r.marker.said.includes("[step]") && r.text.stored === "One.\n[Order number]\nTwo.";
+const markerHeld = r => r.marker.stored === null && r.marker.typed === "One.\n[step]\nTwo." && r.marker.said.includes("[step]") && r.marker.stays.includes("[step]") && !r.marker.gone.includes("[step]") && r.text.stored === "One.\n[Order number]\nTwo.";
+/* A paraphrase that brings a marker line into a reply of one text, approved, and then the same one without it. */
+async function markerApproved(file) {
+  return scene(goneLab, file, async page => page.evaluate(() => {
+    const c = cards.find(x => !x.alt), L = cardLang(c), from = cardText(c, "body", L);
+    const approve = words => {
+      rewordKeep(c.id, { L, from, text: words, act: "shorter", at: eLayer() }); rebuildCards(); approveReword(c.id);
+      const card = document.querySelector('#list .card[data-id="' + c.id + '"]');
+      return { stored: (pack.overrides[c.id] || {})[cardFieldKey("body", L)] || null, kept: !!REWORDED.get(c.id), said: (card.querySelector(".rw-no") || {}).textContent || "" };
+    };
+    return { marker: approve("One.\n[alt: Short]\nTwo."), text: approve("One.\nTwo.") };
+  }));
+}
+const approvedHeld = r => r.marker.stored === null && r.marker.kept && r.marker.said.includes("[alt: Short]") && r.text.stored === "One.\nTwo." && !r.text.kept && !r.text.said;
 
 async function main() {
   {
     const r = await markerTyped("etiuda.html");
     check(markerHeld(r), "plain-marker a marker line in a reply of one text is not saved and is named, its typing kept, and an ordinary line in brackets is saved", r);
-    await pagePlant(goneLab, "const marked = alt ? null : ", "const marked = true ? null : ",
+    await pagePlant(goneLab, "v2PlainMarker(alt, text[", "v2PlainMarker(true, text[",
       markerTyped, r => !markerHeld(r), "p plain-marker taken as typed (card-editor.js meSave) turns it red");
+    const a = await markerApproved("etiuda.html");
+    check(approvedHeld(a), "plain-marker a paraphrase holding a marker line, approved for a reply of one text, is not stored and stays with the line named; without the line it is stored", a);
+    await pagePlant(goneLab, "v2PlainMarker(m.alt, r.text)", "\"\"",
+      markerApproved, r => !approvedHeld(r), "p plain-marker a paraphrase approved unread (card-reword.js approveReword) turns it red");
   }
   {
     const r = await scenarioGone("etiuda.html");

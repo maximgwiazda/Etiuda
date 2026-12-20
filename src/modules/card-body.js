@@ -111,7 +111,7 @@ function cardBodyHtml(m,i,ctx){
       cardH+='<div class="miss">'+esc(t("No {LANG} version for this reply").replace("{LANG}",_L.toUpperCase()))
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
-    if(rw) cardH+=rewordAnswersHtml();
+    if(rw) cardH+=rewordAnswersHtml(rw);
     // In-card chips only when the side rail is off - otherwise the left panel is the list.
     const sws=(lang==="pl"?(m.swpl||m.sw):(m.sw||m.swpl));
     if(sws && !railActive()) cardH+=swapStripHtml(sws);
