@@ -13410,6 +13410,9 @@ function storeFolderLeft(dir) { return !folderAnswers(dir) || storeFolderShared(
 
 /* What the page keeps of the catalog loaded beside the catalog itself: the one it took or refused, and the file it came from. */
 const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogFileAt"];
+/* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
+   seated, so they are whoever wrote them's and follow no sync. */
+function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds)$/.test(k)); }
 /* `begun` is called once the state files are copied and before anything moves; `owner` is the account whose content it is. {folder, kept}:
    the dated folder, or "" where nothing was set aside; `kept` where a set-aside failed and what could not be put back is still in that
    folder. The catalog files are the person's own folder's, a team's mirror never, and stay where others reach that folder. */
@@ -13451,6 +13454,7 @@ function storeSetAside(begun, owner) {
     if (hasKey("eCatalog")) clear.eCatalog = null; /* plant:aside-catalog */
     if (hasKey("eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
     for (const k of CATALOG_USE_KEYS) if (hasKey(k)) clear[k] = null; /* plant:aside-catalog-taken */
+    for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */
     /* Marked before the keys go, so a stop between the two leaves a copy that brings back nothing the desk does not already hold. */
     storeOwnerKeep(aside, { who: owner, at: at, keys: true }); /* plant:aside-keys-mark */
     if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error("desk.json could not be updated"); /* plant:answer-aside-clear */
@@ -13567,7 +13571,7 @@ function storeBackKeys(desk, gone, legacy, at) {
     else if (has(now, "k:" + key) || has(add, "k:" + key)) whole = false; /* one of the two is no layer's text: they are not put together */
     else patch[key] = L.layerText(Object.assign({}, now, add), key); /* plant:back-layer */
   }
-  for (const key of big.map(keyOf).concat(["eCatalog", "eKeptCatalogs"])) {
+  for (const key of big.map(keyOf).concat(["eCatalog", "eKeptCatalogs"], storeFlagKeys(keys))) {
     if (typeof keys[key] !== "string") continue;
     if (!has(deskKeys, key)) patch[key] = keys[key]; /* plant:back-catalog */
     else if (deskKeys[key] !== keys[key]) whole = false;

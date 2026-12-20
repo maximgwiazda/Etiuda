@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 342;
+const EXPECTED = 344;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3510,6 +3510,20 @@ async function tabsUnopenedScene(src) {
   const sy = s.shell.T.get().storeSyncing; if (sy) sy.stop();
   return { ok: none === "" && stays && cards === "a1" && back === "Ann" && gone, detail: brief({ none, stays, cards, back, gone }) };
 }
+/* (fl1) FLAGS TO THE LEAD ARE THE PERSON'S: a desk's file names who is seated, so one left here would go out under the next one's name
+   with the words of its writer. They and their answers go aside, over a catalog and loose, and come back. */
+async function flagsAsideScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const mine = { "eab12~Flags": JSON.stringify([{ card: "c1", lang: "en", seen: "0", r: "1", note: "A's words" }]), eFlags: "[]", "eab12~FlagEnds": JSON.stringify({ c2: { outcome: "kept", at: 1 } }) };
+  const flags = () => JSON.stringify(Object.entries(keysOf(UD)).filter(([k]) => /Flag(s|Ends)$/.test(k)).sort());
+  T.patchDesk(JSON.stringify(Object.assign({ ePack: packText("a1") }, mine)));
+  const was = flags(), A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  await seatOf(T, w, B, UD);
+  const inB = flags();
+  await seatOf(T, w, A, UD);
+  const inA = flags();
+  return { ok: was.indexOf("A's words") >= 0 && inB === "[]" && inA === was && asidesOf(UD).length === 1, detail: brief({ inB, back: inA === was, folders: asidesOf(UD).length }) };
+}
 /* (ow3) THE PAGE STARTS AGAIN AT THE WORD THAT ANOTHER ACCOUNT IS SEATED, so the desk is that account's by then: whatever the shell still has
    to ask, the folder's consent in the browser above all, each word of a working seat finds the last account's content gone and this
    one's back. */
@@ -4140,6 +4154,7 @@ const LEGS = [
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
   ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
+  ["fl1", flagsAsideScene, "A's flags to the lead and their answers are off the desk once B is seated, and back when A is"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
   ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
@@ -4353,6 +4368,7 @@ const PLANTS = [
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
   ["ct1", swap("    storeTabsAside(aside); /* plant:tabs-aside */", "    /* plant:tabs-aside */"), "the open conversations not set aside"],
   ["ct2", swap("files.indexOf(n) < 0 && !halfMark(n)))", "files.indexOf(n) < 0 && !halfMark(n) && n !== \"tabs.json\"))"), "a set removed with its conversations not handed back"],
+  ["fl1", swap("    for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */", "    /* plant:aside-flags */"), "the last person's flags left to go out under the next one's name"],
   ["mk1", swap("    && !(st.held.released === true) /* plant:kept-released */", "    /* plant:kept-released */"), "a managed computer locked to an account the service ended"],
   ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
