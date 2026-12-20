@@ -1,8 +1,8 @@
 import { splitPartsRaw } from "./card-model.js";
-import { cardFieldKey } from "./card-fields.js";
-import { cardOrderTouched, cardOrderIsBase, cardOrderIdx } from "./card-order.js";
+import { cardFieldKey, cardStorageKeys } from "./card-fields.js";
+import { cardOrderIsBase, cardOrderIdx } from "./card-order.js";
 import { ALWAYS_CATS } from "./cat-roles.js";
-import { storedCatalog, storeCatalog, catalogStoreRefusal, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
+import { storedCatalog, storeCatalog, catalogStoreRefusal, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog, E_CATALOG_KEY } from "./catalog.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { agentName } from "./agent.js";
 import { catalogToV2, v2SignedBytes, v2CatKey } from "./catalog-v2.js";
@@ -12,24 +12,23 @@ import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
 import { FACTS, normWhoList } from "./stock.js";
-import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, ssGet, ssSet, ssDel, nsGet, nsSet, nsDel, LAYER_KEYS, layerNsOf, eLayer, eLayers, lyGet, lySet, lyDel, eDeskHome, eHomeless, eDeskHolds } from "./storage.js";
+import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, nsGet, nsSet, nsDel, layerNsOf, eLayer, eLayers, lyGet, lySet, eDeskHome, eHomeless, eDeskHolds } from "./storage.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { esc } from "./esc.js";
 import { newCatalogId } from "./ids.js";
-import { TAB_KEY, tabSaveTimer, saveTabSession, tabs } from "./tabs.js";
 import { t, catalogCountsLine, toast, toastRefusal } from "./ui-lang.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { originOf } from "./dom.js";
-import { BASE_CATS, BASE_M, pack, whoOptions, savePack, flushStats, retiredCards } from "./pack.js";
+import { BASE_CATS, BASE_M, pack, whoOptions, flushStats, retiredCards } from "./pack.js";
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
 import { intentIdAt, intentIdxFromId } from "./intent-id.js";
 import { rebuildCards } from "./rebuild.js";
 import { cards } from "./app-state.js";
-import { carryCardLayer } from "./card-carry.js";
 import { hooks } from "./hooks.js";
-import { flagFileList, flagHolds, settleFlags } from "./card-flag.js";
+import { flagFileList, flagHolds } from "./card-flag.js";
+import { carryCatalogState } from "./catalog-scope.js";
 import { edCatalogTaken, modalFront } from "./dialog.js";
 import { recordCatalogTrust } from "./catalog-trust.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
@@ -55,6 +54,15 @@ function intentsExport(keep){
     if(keep.some(i=>a[i])) out[intentFieldKey(f,l)]=keep.map(i=>a[i]||"");
   }));
   return out;
+}
+/* ONE REPLY'S LANGUAGES MAY HOLD DIFFERENT NUMBERS OF STEPS on this desk, and a file must not: each language a file holds has as many
+   blocks as the next, or no desk opens it. The shorter one is written out with empty blocks, bare markers a reader drops again. */
+function evenSteps(o,codes){
+  if(!o.alt) return o;
+  const keys=codes.map(l=>cardFieldKey("body",l)).filter(k=>k && String(o[k]||"").trim());
+  const n=k=>splitPartsRaw(o[k]).length, most=Math.max(0,...keys.map(n));
+  keys.forEach(k=>{ const short=most-n(k); if(short) o[k]=o[k].trim()+("\n\n"+(o.seq?"[step]":"[alt]")).repeat(short); }); /* plant:export-even-steps */
+  return o;
 }
 /* `asIs` reads the cards as they stand, for a caller that must not redraw the list. */
 function currentCatalog(opts){
@@ -112,7 +120,7 @@ function currentCatalog(opts){
       .filter(i=>i>=0 && remap[i]!=null)
       .map(i=>remap[i]);
     if(idx.length) o.intents=idx; else delete o.intents;
-    return o;
+    return evenSteps(o,CONTENT_LANGS);
   });
   const out={
     format:1,
@@ -234,32 +242,51 @@ function catalogFileName(){
 }
 /** Write the file. Where it lands is the person's call in the host's save dialog, and where there is no host nothing
  *  is written. `build` makes the text, and runs only once the choice is made; `from` is the catalog it was made from,
- *  which the host seals it for where that came sealed. Resolves to {name, sealed}, or null where nothing was saved. */
+ *  which the host seals it for where that came sealed. Resolves to {name, sealed, back}, `back` its text read again from the
+ *  disk, or null where nothing was saved. */
 function saveCatalogFile(name, build, from){
   if(!eHasCatalogSaver()) return Promise.resolve(null);
   return eSaveCatalogFile(t("Export"),name,t("Catalog files"),build,from).then(r=>{
     if(r && !r.ok) toastRefusal((r.sealed ? t("{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.")
       : t("{FILE} could not be saved.")).split("{FILE}").join(r.name));
-    return (r && r.ok) ? {name:r.name, sealed:r.sealed} : null;
+    return (r && r.ok) ? {name:r.name, sealed:r.sealed, back:r.back} : null;
   });
+}
+/* WHETHER A SAVED FILE, READ AGAIN FROM THE DISK BY THE READER AN IMPORT USES, HOLDS WHAT `c` EXPORTED: every reply's words in every
+   language, the scenarios and the quick facts. Spacing and the bare dividers a reader drops are no words. */
+function exportHolds(c,text){
+  let back=null;
+  try{ back=parseCatalogFile(String(text||"")); }catch(e){ return false; }
+  const words=v=>String(v==null?"":v).replace(/^[ \t]*\[(?:step|alt)\][ \t]*$/gm,"").replace(/\s+/g," ").trim();
+  const same=(was,now)=>!words(was) || words(was)===words(now);
+  const by=new Map(back.cards.map(m=>[String(m.id),m])), keys=cardStorageKeys().concat("k");
+  return c.cards.every(m=>{ const b=by.get(String(m.id)); return !!b && keys.every(k=>same(m[k],b[k])); })
+    && Object.keys(c.intents||{}).every(k=>(c.intents[k]||[]).every((v,i)=>same(v,((back.intents||{})[k]||[])[i])))
+    && same(c.facts,back.facts);
+}
+function exportFellShort(file){
+  toastRefusal(t("{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.").split("{FILE}").join(file));
 }
 /* NOTHING STANDS BETWEEN THE BUTTON AND THE SAVE DIALOG. What is written is the .ec document itself,
    the shape every reader parses as it stands. Resolves to the saved file's name, or null where
-   nothing was saved. */
+   nothing was saved or the file is not seen to hold every reply. Loading a catalog erases the empty desk's replies on that word, so
+   the mark that they are exported is taken with the text: one edited while the file was written is not in it. */
 function exportCatalog(){
   if(!(cards||[]).length){ toast("Export is ready once the catalog holds a reply."); return Promise.resolve(null); }
-  let c=null;
+  let c=null, mark="", macros=0;
   const build=()=>{
-    c=currentCatalog();
+    c=currentCatalog(); mark=looseMark();
+    macros=catalogMacroCount({langs:c.langs, cards:cards});   // before the empty blocks a shorter language is filled with
     return JSON.stringify(catalogToV2(c),null,1)+"\n";
   };
   const origin=storedCatalog(), from=(origin&&!origin.loose&&origin.id)?{id:origin.id,sha:origin.pin}:null;
   return saveCatalogFile(catalogFileStem(catalogNameOfFile(catalogFileName()))+".ec", build, from).then(saved=>{
     if(!saved || !c) return null;                    // cancelled in the Save dialog
-    if(!catalogLoaded()) lySet("Exported",looseMark());
+    if(!exportHolds(c,saved.back)){ exportFellShort(saved.name); return null; } /* plant:export-read-back */
+    if(!catalogLoaded()) lySet("Exported",mark);
     toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
-      c.cards.length, catalogMacroCount(c), 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}",
-      c.cards.length, catalogMacroCount(c), 0, 0)).replace("{FILE}",saved.name));
+      c.cards.length, macros, 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}",
+      c.cards.length, macros, 0, 0)).replace("{FILE}",saved.name));
     return saved.name;
   });
 }
@@ -269,6 +296,7 @@ function exportCatalogCopy(c, text, file){
   const p=c ? pinned(c) : null, from=(c && c.id && p && p.pin) ? {id:String(c.id), sha:String(p.pin)} : null;
   return saveCatalogFile(catalogFileStem(catalogNameOfFile(file))+".ec", ()=>String(text||""), from).then(saved=>{
     if(!saved) return null;
+    if(c && !exportHolds(c,saved.back)){ exportFellShort(saved.name); return null; }
     const n=((c && c.cards) || []).length, m=c ? catalogMacroCount(c) : 0;
     toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}", n, m, 0, 0)
       : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}", n, m, 0, 0)).replace("{FILE}",saved.name));
@@ -509,7 +537,7 @@ function askLoose(go){
   hangBubble(el, from, {leave:()=>close()});
   const close=()=>dismissNode(el);
   el.querySelector("#eLooseLoad").onclick=()=>{ close(); go(); };
-  el.querySelector("#eLooseExport").onclick=()=>{ close(); exportCatalog().then(saved=>{ if(saved) go(); }); };
+  el.querySelector("#eLooseExport").onclick=()=>{ close(); exportCatalog().then(saved=>{ if(saved){ if(looseUnexported()) askLoose(go); else go(); } }); };
   el.addEventListener("keydown",e=>{
     if(e.key!=="Escape") return;
     e.preventDefault(); e.stopPropagation(); close();
@@ -543,49 +571,10 @@ function takeCatalog(c,opts){
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);
   if(!storeCatalog(kept)) return false;
-  /* Ended flags leave the layer before the restart asks for the file, so the next write omits them. */
-  try{ settleFlags(c, catalogDocOf(c)); }catch(e){}
+  /* The yes is remembered once the catalog is in: one given and then let go at the question over loose replies is no yes. */
+  if(opts && opts.sig) lsSet(E_CATALOG_KEY,opts.sig); /* plant:accepted-once-in */
   tellTaken(c);
-  if(same){
-    if (tabSaveTimer || (tabs && tabs.length)) {
-      clearTimeout(tabSaveTimer);
-      saveTabSession();
-    }
-    const alive=carryCardLayer(c);
-    pack.baseCards=null;
-    pack.hidden=(pack.hidden||[]).filter(id=>alive.has(id));
-    pack.favourites=(pack.favourites||[]).filter(id=>alive.has(id));
-    pack.cardOrder=(pack.cardOrder||[]).filter(id=>alive.has(id));
-    cardOrderTouched();
-    savePack();
-    const mapIntent = oldIdx => {
-      const id = intentIdAt(oldIdx);
-      if (!id) return -1;
-      if (id.startsWith("t:")) {
-        const tag = id.slice(2);
-        return (c && Array.isArray(c.intentIds)) ? c.intentIds.indexOf(tag) : -1;
-      }
-      const custom = pack.intentCustom || [];
-      const ix = custom.findIndex(x => x && (x.id === id || ("ui:" + oldIdx) === id));
-      if (ix >= 0) {
-        const baseN = (c && Array.isArray(c.intentIds)) ? c.intentIds.length
-          : ((c && c.intents && c.intents[intentFieldKey("clause", CONTENT_LANGS[0])]) || []).length;
-        return baseN + ix;
-      }
-      return -1;
-    };
-    let tabSession = null;
-    try { tabSession = JSON.parse(ssGet(TAB_KEY) || "null"); } catch (e) {}
-    if (tabSession && Array.isArray(tabSession.tabs)) {
-      tabSession.tabs.forEach(tb => {
-        if (Array.isArray(tb.path)) tb.path = tb.path.filter(id => alive.has(id));
-        if (Array.isArray(tb.log)) tb.log = tb.log.filter(e => e && alive.has(e.id));
-        if (tb.entrySel && !alive.has(tb.entrySel.id)) tb.entrySel = null;
-        if (Array.isArray(tb.intentIdxs)) tb.intentIdxs = tb.intentIdxs.map(mapIntent).filter(i => i >= 0);
-      });
-      ssSet(TAB_KEY, JSON.stringify(tabSession));
-    }
-  } else if(loose) LAYER_KEYS.forEach(n=>lyDel(n));
+  carryCatalogState(c,same,loose);
   nsDel("CatalogNo");
   /* Set here, because EVERY route to a catalog passes
      through this function - an import, a Library row, accepting a handed file. Loading
@@ -611,11 +600,6 @@ function takeCatalog(c,opts){
     nsSet("CatalogFrom",String((opts&&(opts.from||opts.file))||""));
     recordCatalogTrust(c);
   }catch(e){}
-  /* A CATALOG ARRIVES ON A CLEAN DESK. Selected intents are stored by INDEX, so an index
-     points at whatever intent now sits there: all per-tab state goes, updates included.
-     What the agent owns is not per-tab and is untouched. */
-  clearTimeout(tabSaveTimer);
-  if (!same) ssDel(TAB_KEY);
   edCatalogTaken(same);
   hooks.restartDesk();
   /* A marked file just opened shows the bubble. Boot reads the stored copy and never comes through here. */
@@ -1110,6 +1094,7 @@ function buildLayerOwnDoc(ns, p, isLoose, activeCat, baseById, ownId){
     });
   }
 
+  runtime.cards=cardsOut.map(c=>evenSteps(Object.assign({},c),codes));
   const outDoc=catalogToV2(runtime, { id:ownId, rev:1 });
   let keepOnlyOwn=false;
   keepOnlyOwn=true; /* plant:way-out-no-meta */

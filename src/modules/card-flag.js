@@ -3,7 +3,7 @@
    and it carries no moment and no order but card id then r. An outcome stays beside the layer,
    with the moment it was learned, and never enters the file. Where the file would not reach a
    lead, no flag is made. */
-import { lyGet, lySet, lyDel } from "./storage.js";
+import { eLayer, lsGet, lsSet, lsDel } from "./storage.js";
 import { cardLang, findCard } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { v2Canonical, v2Mark } from "./catalog-v2.js";
@@ -60,28 +60,35 @@ function flagRandomBytes(){
   crypto.getRandomValues(b); /* plant:flag-random */
   return b;
 }
-function readList(name){
+/* `ns` is the layer read or written, the one in view where none is named. */
+function readList(name,ns){
   try{
-    const v=JSON.parse(lyGet(name)||"null");
+    const v=JSON.parse(lsGet((ns||eLayer())+name)||"null");
     return v;
   }catch(e){ return null; }
 }
-function readFlags(){
-  const v=readList(LAYER_FLAGS);
+function readFlags(ns){
+  const v=readList(LAYER_FLAGS,ns);
   return Array.isArray(v) ? v.filter(x=>x&&typeof x==="object"&&typeof x.card==="string") : [];
 }
-function writeFlags(list){
-  if(!list.length){ lyDel(LAYER_FLAGS); return true; }
-  return lySet(LAYER_FLAGS,JSON.stringify(list),true)!==false; /* plant:flag-layer */
+/* A delete answers nothing, so the last flag's going is written as an empty list first: the caller hears whether it landed. */
+function writeFlags(list,ns){
+  if(!list.length){
+    const k=(ns||eLayer())+LAYER_FLAGS;
+    if(lsGet(k)!=null && lsSet(k,"[]",true)===false) return false;
+    lsDel(k);
+    return true;
+  }
+  return lsSet((ns||eLayer())+LAYER_FLAGS,JSON.stringify(list),true)!==false; /* plant:flag-layer */
 }
-function readEnds(){
-  const v=readList(LAYER_ENDS);
+function readEnds(ns){
+  const v=readList(LAYER_ENDS,ns);
   return (v&&typeof v==="object"&&!Array.isArray(v)) ? v : {};
 }
-function writeEnds(map){
+function writeEnds(map,ns){
   const keys=Object.keys(map);
-  if(!keys.length){ lyDel(LAYER_ENDS); return; }
-  lySet(LAYER_ENDS,JSON.stringify(map),true);
+  if(!keys.length){ lsDel((ns||eLayer())+LAYER_ENDS); return; }
+  lsSet((ns||eLayer())+LAYER_ENDS,JSON.stringify(map),true);
 }
 /* The words a person reads on the card in one language, in the file's own shape: title, body and
    note, the body marked as an export marks an alt or a step, an empty field left out. seen is the
@@ -135,7 +142,7 @@ function flagCard(cardId){
   const code=cardLang(card); /* plant:flag-shown-lang */
   const rec={card:id, lang:code, seen:flagWordsHash(card,code), r:flagHex(flagRandomBytes())};
   list.push(rec);
-  writeFlags(list);
+  if(!writeFlags(list)) return {refused:"not-written"};
   const ends=readEnds();
   if(ends[id]){ delete ends[id]; writeEnds(ends); }
   tell();
@@ -148,7 +155,7 @@ function flagNote(cardId,text){
   if(!rec) return null;
   if(text==null||text===""){
     delete rec.note;
-    writeFlags(list);
+    if(!writeFlags(list)) return {refused:"not-written"};
     tell();
     return copyFlag(rec);
   }
@@ -156,7 +163,7 @@ function flagNote(cardId,text){
   if(s.length>NOTE_CAP) return {refused:"too-long"}; /* plant:flag-note-cap */
   if(CONTROL.test(s)) return {refused:"control"}; /* plant:flag-note-control */
   rec.note=s;
-  writeFlags(list);
+  if(!writeFlags(list)) return {refused:"not-written"};
   tell();
   return copyFlag(rec);
 }
@@ -165,7 +172,7 @@ function unflagCard(cardId){
   const list=readFlags();
   const next=list.filter(f=>f.card!==id);
   if(next.length===list.length) return false;
-  writeFlags(next);
+  if(!writeFlags(next)) return false;
   tell();
   return true;
 }
@@ -213,15 +220,16 @@ function answeredMap(list){
 }
 /* An edition has landed. A flag ends when that edition's words in its language no longer hash to
    seen, when the card is gone, or when answered names its f. The moment is kept only the first
-   time, and a later edition of the same words does not move it. */
-function settleFlags(catalog,doc){
-  const list=readFlags();
+   time, and a later edition of the same words does not move it. `ns` is the layer of the catalog that landed: flags made on another
+   catalog are that one's, and wait for it. */
+function settleFlags(catalog,doc,ns){
+  const list=readFlags(ns);
   if(!list.length) return false;
   const cards=(catalog&&Array.isArray(catalog.cards))?catalog.cards:[];
   const byId={};
   cards.forEach(m=>{ if(m&&m.id!=null) byId[String(m.id)]=m; });
   const answered=answeredMap(doc&&doc.answered);
-  const ends=readEnds();
+  const ends=readEnds(ns);
   let moved=false;
   const keep=[];
   list.forEach(rec=>{
@@ -235,8 +243,8 @@ function settleFlags(catalog,doc){
     if(!ends[rec.card]) ends[rec.card]={outcome:outcome, at:Date.now()};
   });
   if(!moved) return false;
-  writeFlags(keep);
-  writeEnds(ends);
+  writeFlags(keep,ns);
+  writeEnds(ends,ns);
   return true;
 }
 

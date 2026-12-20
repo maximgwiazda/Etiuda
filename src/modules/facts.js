@@ -1,5 +1,5 @@
 import { FACTS, FACTS_BUILT_IN } from "./stock.js";
-import { lsGet, lsSet } from "./storage.js";
+import { lsGet, lsSet, eLayer } from "./storage.js";
 import { offerUndo, t, toast } from "./ui-lang.js";
 import { pack, savePack } from "./pack.js";
 import { esc } from "./esc.js";
@@ -29,6 +29,7 @@ function factsIsCustom(){
   return !!(pack && typeof pack.facts==="string" && pack.facts!==defaultFacts());
 }
 function renderFacts(){
+  leaveFactsEdit();
   const el=$("#facts");
   if(!el) return;
   const s=getFactsText();
@@ -63,8 +64,23 @@ function setFactsEditMode(on){
 }
 /* AN INTERRUPTED EDIT IS KEPT, NOT DROPPED. Cancel and Esc SAY discard, and the draft
    goes; closing the panel does not mean it, so the text is kept in memory and the panel
-   reopens straight into edit. Nothing touches storage - Save remains the only commit. */
-let factsDraft=null;
+   reopens straight into edit. Nothing touches storage - Save remains the only commit.
+   A DRAFT IS ITS CATALOG'S: kept by the layer it was typed over, so it is there when that catalog is in use again and is never
+   saved into another. `factsTyped` is the layer and the words the open edit began from. */
+const factsDrafts=new Map();
+let factsTyped=null;
+function keepFactsDraft(text){
+  const at=factsTyped ? factsTyped.at : eLayer(), was=factsTyped ? factsTyped.was : getFactsText();
+  if(text!=null && text!==was) factsDrafts.set(at,text); else factsDrafts.delete(at);
+}
+/* An edit left standing over a catalog that is no longer the one in use: interrupted, its words kept for the one they were typed over. */
+function leaveFactsEdit(){
+  const panel=$("#factsPanel"), ta=$("#factsEdit");
+  if(!factsTyped || factsTyped.at===eLayer() || !panel || !panel.classList.contains("editing")) return; /* plant:facts-draft-layer */
+  keepFactsDraft(ta ? ta.value : null);
+  factsTyped=null;
+  setFactsEditMode(false);
+}
 function exitFactsEdit(save,discard){
   const panel=$("#factsPanel");
   if(!panel||!panel.classList.contains("editing")) return;
@@ -75,15 +91,15 @@ function exitFactsEdit(save,discard){
     else pack.facts=next;
     savePack();
     renderFacts();
-    factsDraft=null;
+    factsDrafts.delete(eLayer());
     toast(factsIsCustom()?"Quick facts saved":"Quick facts match built-in default");
   }else if(discard){
-    factsDraft=null;
+    factsDrafts.delete(eLayer());
   }else{
     // Interrupted: remember it only if it actually differs from what is stored.
-    const cur=ta?ta.value:null;
-    factsDraft=(cur!=null && cur!==getFactsText()) ? cur : null;
+    keepFactsDraft(ta?ta.value:null);
   }
+  factsTyped=null;
   setFactsEditMode(false);
 }
 /* Esc during an edit is the editor's Cancel wherever it is pressed from; false when no edit
@@ -98,7 +114,8 @@ function enterFactsEdit(){
   const ta=$("#factsEdit");
   if(!ta) return;
   // A draft only exists when a previous edit was interrupted rather than cancelled.
-  ta.value=(factsDraft!=null) ? factsDraft : getFactsText();
+  factsTyped={at:eLayer(), was:getFactsText()};
+  ta.value=factsDrafts.has(eLayer()) ? factsDrafts.get(eLayer()) : getFactsText();
   setFactsEditMode(true);
   try{ ta.focus(); ta.setSelectionRange(0,0); }catch(_){ try{ ta.focus(); }catch(__){} }
 }
@@ -134,7 +151,7 @@ function wireFactsEditor(){
     const was=pack.facts;
     pack.facts=null;
     savePack();
-    factsDraft=null;
+    factsDrafts.delete(eLayer());
     if(ta) ta.value=defaultFacts();
     renderFacts();
     setFactsEditMode(false);
@@ -229,7 +246,7 @@ function openFactsPanel(){
   b.setAttribute("aria-expanded","true");
   /* An edit that was interrupted rather than cancelled resumes where it stopped, so a stray
      click costs a reopen instead of the text. See exitFactsEdit. */
-  if(typeof factsDraft!=="undefined" && factsDraft!=null){
+  if(factsDrafts.has(eLayer())){
     enterFactsEdit();
   }
 }

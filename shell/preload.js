@@ -204,7 +204,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   onCatalogNewer: (fn) => ipcRenderer.on("etiuda:catalog-newer",
     (_e, v) => fn(v && typeof v === "object" ? { name: String(v.name || ""), version: String(v.version || "") } : null)),
   /* Export's dialog, then the write to what was chosen: {name} or null for a dialog closed, then
-     {name, ok, sealed} once written or refused. `from` is the catalog the export was made from, {id, sha}. */
+     {name, ok, sealed, back} once written or refused, `back` the text read again from the disk. `from` is the catalog the export was made from, {id, sha}. */
   chooseCatalogSave: (title, name, label) => ipcRenderer.invoke("etiuda:choose-catalog-save",
     String(title || ""), String(name || ""), String(label || "")),
   writeCatalogSave: (text, from) => ipcRenderer.invoke("etiuda:write-catalog-save", String(text || ""),

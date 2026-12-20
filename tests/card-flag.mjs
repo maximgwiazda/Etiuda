@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 87;
+const EXPECTED = 88;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -319,7 +319,7 @@ async function runPlants() {
   const nl = Ctrl.flagNote("c-a", "a\nb");
   check(!!nl && nl.note === "a\nb", "plant:flag-note-control a newline is kept");
 
-  const Layer = await loadFlag("plant:flag-layer", (l) => l.replace("return lySet(LAYER_FLAGS,JSON.stringify(list),true)!==false;", "return true;"));
+  const Layer = await loadFlag("plant:flag-layer", (l) => l.replace("return lsSet((ns||eLayer())+LAYER_FLAGS,JSON.stringify(list),true)!==false;", "return true;"));
   St0.setLayer("elayer~");
   const ghost = Layer.flagCard("c-a");
   check(!!(ghost && ghost.r) && St0.lyGet("Flags") == null, "plant:flag-layer the flag is not written to the layer");
@@ -544,6 +544,12 @@ try {
   check(F.settleFlags({ cards: [changedCard] }, null) === false && F.cardFlag("c-b").at === at1, "a second look does not move the moment");
   F.flagSeen("c-b");
   check(F.cardFlag("c-b") === null, "once the agent has seen the outcome, it goes");
+
+  /* Another catalog arriving is judged in its own layer, so flags made on this one wait for it. */
+  F.flagCard("c-b");
+  check(F.settleFlags({ cards: [] }, null, "eother~") === false && F.cardFlag("c-b").state === "sent" && F.settleFlags({ cards: [] }, null, ST.eLayer()) === true,
+    "another catalog landing ends no flag of the catalog in use, and this one's own edition still does");
+  F.flagSeen("c-b");
 
   F.flagCard("c-b");
   const polish = Object.assign({}, cardB, { pl: "Inna tresc." });

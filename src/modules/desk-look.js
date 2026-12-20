@@ -11,7 +11,8 @@ import { leadKeyText } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { t, toast, toastRefusal, uiLang } from "./ui-lang.js";
 import { CATS, catalogLangs } from "./content-model.js";
-import { v2CatKey } from "./catalog-v2.js";
+import { v2CatKey, v2PlainMarker } from "./catalog-v2.js";
+import { marginMarkWords } from "./card-margin.js";
 import { catIconSvg } from "./cat-identity.js";
 import { BASE_M } from "./pack.js";
 import { catOrder, setCatOrder, cats, setCats } from "./app-state.js";
@@ -85,7 +86,11 @@ function deskToggle(it,hers){
   const base=baseCard(it.id), now=deskCardNow(it.id), h=cardIn(hers,it.id);
   if(!base || !now || !h || it.kind!=="changed") return false;
   if(!pack.overrides) pack.overrides={};
-  const on=!deskTaken(it,hers), was=pack.overrides[it.id], held=lookEdits.get(it.id);
+  const on=!deskTaken(it,hers);
+  // Her words come without her reply's shape, so a labelled alternative of hers has no place in a reply of one text here.
+  const line=on ? it.fields.filter(f=>f.field==="body").map(f=>v2PlainMarker(now.alt,h[f.key])).find(Boolean) : "";
+  if(line){ toastRefusal(marginMarkWords(line)); return false; }
+  const was=pack.overrides[it.id], held=lookEdits.get(it.id);
   if(on && (!held || held.after!==JSON.stringify(was||null))) lookEdits.set(it.id, {before:was ? JSON.parse(JSON.stringify(was)) : null, after:""});
   const set=from=>{ const moved={}; it.fields.forEach(f=>{ moved[f.key]=deskText(from[f.key]); }); return overrideAgainstBase(base,Object.assign(now,moved)); };
   // A take, or a giving back with no edit to return to, is the agent's edit; the edit given back keeps its own date.

@@ -10,10 +10,12 @@ import { wireTokenBubble } from "./token-bubble.js";
 import { esc } from "./esc.js";
 import { sayLive } from "./tabs.js";
 import { modalCard } from "./dom.js";
+import { v2PlainMarker } from "./catalog-v2.js";
 
 /* THE CARD EDITOR'S MARGIN: in the Macro box the fields read as chips, and the two things a desk can check
    alone are said beside the words, a field this catalog does not fill and one language edited while the
-   other was not. It speaks after a pause in typing, never takes focus, and F8 walks its findings. */
+   other was not, and so is the marker line a reply of one text cannot be saved with. It speaks after a pause
+   in typing, never takes focus, and F8 walks its findings. */
 
 /* THE FIELDS fill() WRITES (intent-text.js), bare and with words of their own; a catalog's variables join
    both. tests/module-calls.mjs 1007mg1 reads fill() as text and holds these and MARGIN_KEPT equal to it. */
@@ -69,6 +71,17 @@ function marginNear(inner,known){
 }
 function marginNorm(s){ return String(s==null?"":s).replace(/\r\n?/g,"\n").trim(); }
 function marginCount(text,raw){ return String(text==null?"":text).split(raw).length-1; }
+/* The marker lines of a reply of one text. They stand first and have no Leave it as it is: Save refuses them. */
+function marginMarks(text){
+  const out=[]; let at=0;
+  String(text==null?"":text).split("\n").forEach(l=>{
+    const raw=v2PlainMarker(false,l);
+    if(raw) out.push({kind:"mark", at:at, end:at+l.length, raw:raw, nth:out.length+1});
+    at+=l.length+1;
+  });
+  return out;
+}
+function marginMarkWords(line){ return t("The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.").replace("{LINE}",()=>line); }
 /* The findings of one Macro box, in reading order and then the other languages. A field the catalog's own
    card already carries is the lead's and not this desk's. A language finding needs the catalog's card:
    this box changed against it, and another box still holds its words, which are not empty.
@@ -77,7 +90,7 @@ function marginCount(text,raw){ return String(text==null?"":text).split(raw).len
 function marginFindings(o){
   const known=o.known, text=String(o.text==null?"":o.text), sil=o.silenced||{};
   const theirs=new Set(marginTokens(o.base||"",known).map(x=>x.raw));
-  const out=[], nth={};
+  const out=o.plain ? marginMarks(text) : [], nth={};
   marginTokens(text,known).forEach(x=>{
     if(x.known || theirs.has(x.raw)) return;
     if(sil.fields && sil.fields[x.raw]===marginCount(text,x.raw)) return;
@@ -137,11 +150,13 @@ function marginSugName(sug){ const m=/^\{([A-Z][A-Z0-9_]*)/.exec(String(sug||"")
 // A tab is named by its label, quoted: a Polish sentence cannot take "Polski" capitalised mid-way.
 function marginTab(l){ return '"'+langEndonym(l)+'"'; }
 function marginHeading(f,known){
+  if(f.kind==="mark") return marginMarkWords(f.raw);
   if(f.kind==="lang") return t("{TAB} still has the earlier text").replace("{TAB}",()=>marginTab(f.l));
   if(f.sug) return t("Perhaps {SUGGESTED}, {WHAT}?").replace(/\{SUGGESTED\}|\{WHAT\}/g,k=>k==="{WHAT}" ? marginWhat(marginSugName(f.sug),known) : f.sug);
   return t("{TOKEN} goes out exactly as typed").replace("{TOKEN}",()=>f.raw);
 }
 function marginLine(f){
+  if(f.kind==="mark") return "";
   if(f.kind==="lang") return t("Copied in that language, the reply goes out as it was before this edit.");
   if(f.sug) return t("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.")
     .replace("{TOKEN}",()=>f.raw);
@@ -150,8 +165,9 @@ function marginLine(f){
 // esc() first and the tokens after, so a token's braces and the code tag survive as written.
 function marginCode(words,tok,val){ return esc(words).split(tok).join("<code>"+esc(val)+"</code>"); }
 function marginBubbleHtml(f,at,all,known){
-  let head, line, acts="";
-  if(f.kind==="lang"){
+  let head="", line, acts="";
+  if(f.kind==="mark") line=esc(marginMarkWords(f.raw));
+  else if(f.kind==="lang"){
     head=esc(t("{TAB} still has the earlier text")).split("{TAB}").join(esc(marginTab(f.l)));
     line=esc(marginLine(f));
     acts='<button type="button" class="btn primary" data-act="open">'
@@ -166,14 +182,14 @@ function marginBubbleHtml(f,at,all,known){
     head=marginCode(t("{TOKEN} goes out exactly as typed"),"{TOKEN}",f.raw);
     line=esc(marginLine(f));
   }
-  acts+='<button type="button" class="btn" data-act="leave">'+esc(t("Leave it as it is"))+'</button>';
-  const html='<h3>'+head+'</h3><p>'+line+'</p><div class="tour-actions">'+acts
+  if(f.kind!=="mark") acts+='<button type="button" class="btn" data-act="leave">'+esc(t("Leave it as it is"))+'</button>';
+  const html=(head ? '<h3>'+head+'</h3>' : '')+'<p>'+line+'</p><div class="tour-actions">'+acts
     +'<span class="e-margin-at">'+esc(t("{AT} of {ALL} · F8: next").replace("{AT}",at).replace("{ALL}",all))+'</span></div>';
   return uiLang()==="pl" ? plBindHtml(html) : html;
 }
 function marginSay(words){ sayLive(words); }
-// The same finding across edits: a language by its tab, a field by its words and which of them it is.
-const marginSame=(a,b)=>!!a && !!b && a.kind===b.kind && (a.kind==="lang" ? a.l===b.l : a.raw===b.raw && a.nth===b.nth);
+// The same finding across edits: a language by its tab, a marker line by its place among them, a field by its words and which of them it is.
+const marginSame=(a,b)=>!!a && !!b && a.kind===b.kind && (a.kind==="lang" ? a.l===b.l : a.nth===b.nth && (a.kind==="mark" || a.raw===b.raw));
 
 let MG=null;
 function marginDown(){ if(MG){ const m=MG; MG=null; m.down(); } }
@@ -194,7 +210,8 @@ function wireCardMargin(base){
      both come back when it closes. A key always closes it first, so F8 is never held. */
   let tokUp=false, held=null;
   const active=()=>boxes.find(b=>b.ta.closest && b.ta.closest(".lang-pane.on"))||null;
-  const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil,
+  const plain=()=>{ const a=document.getElementById("meAlt"); return !!a && !a.checked; };
+  const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil, plain:plain(),
     others:b.base==null ? [] : boxes.filter(o=>o!==b).map(o=>({l:o.l, text:o.ta.value, base:o.base}))});
   const metrics=b=>{
     const cs=getComputedStyle(b.ta);
@@ -341,7 +358,7 @@ function wireCardMargin(base){
     const b=boxes.find(x=>x.ta===e.target);
     if(!b || !b.ta.isConnected) return;
     const fl=findings(b), p=b.ta.selectionStart;
-    const i=b.ta.selectionStart!==b.ta.selectionEnd ? -1 : fl.findIndex(f=>f.kind==="field" && p>=f.at && p<=f.end);
+    const i=b.ta.selectionStart!==b.ta.selectionEnd ? -1 : fl.findIndex(f=>f.kind!=="lang" && p>=f.at && p<=f.end);
     if(i>-1) show(b,fl,i,false); /* plant:margin-caret-back */
   };
   const onCaretKey=e=>{ if(/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e); };
@@ -437,8 +454,19 @@ function wireCardMargin(base){
   addEventListener("resize",onResize);
   if(modalCard){ modalCard.addEventListener("click",onTabs); modalCard.addEventListener("scroll",place,true); }
   if(mo) mo.observe(modalCard,{childList:true});
-  MG={down:down};
+  /* What a refused Save asks: the marker line of that language's box, said beside it until the line is gone. Answers whether it is in view. */
+  const mark=l=>{
+    const b=boxes.find(x=>x.l===l), fl=b ? findings(b) : [];
+    if(!fl.length || fl[0].kind!=="mark") return false;
+    clearTimeout(pauseT);
+    show(b,fl,0,true);
+    return bub.style.visibility!=="hidden";
+  };
+  MG={down:down, mark:mark, again:()=>{ const b=active(); if(b && !mark(b.l)) pause(b); }};
 }
+function marginShowMark(l){ return !!MG && MG.mark(l); }
+// Alternatives ticked or unticked: whether a marker line is a finding has changed under the words.
+function marginAgain(){ if(MG) MG.again(); }
 
 export {
   MARGIN_BARE,
@@ -454,5 +482,8 @@ export {
   marginBubbleHtml,
   marginSame,
   marginSay,
+  marginMarkWords,
+  marginShowMark,
+  marginAgain,
   wireCardMargin
 };

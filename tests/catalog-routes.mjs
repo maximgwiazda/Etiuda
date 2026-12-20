@@ -868,7 +868,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   globalThis.window.E_HOST = {
     chooseCatalogSave: async () => ({ name: "Host.ec" }),
     writeCatalogSave: async (text, from) => { handed.push(from === undefined ? "undefined" : from);
-      return { name: "Host.ec", ok: !!JSON.parse(text).cards.length, sealed: !!from }; } };
+      return { name: "Host.ec", ok: !!JSON.parse(text).cards.length, sealed: !!from, back: text }; } };
   const viaHost = async stored => {
     const cat = CT.parseCatalogFile(JSON.stringify(doc()));
     if (stored) ST.lsSet(CT.E_CATALOG_STORE, JSON.stringify(Object.assign(cat, { pin: PIN })), true); else ST.lsDel(CT.E_CATALOG_STORE);
