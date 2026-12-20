@@ -311,7 +311,7 @@ function accountCardHtml(v, you){
     /* Linux with no keyring: the sign-in holds for this run and each renewal asks again (shell/main.js keyringAbsent). */
     if(v.noKeyring) h+='<p class="sgn-cap" data-signin-unkept>'+esc(t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it."))+'</p>'; /* plant:account-unkept */
     const tabsLine=keeps ? "" : signoutTabsWords();
-    if(tabsLine) h+='<p class="sgn-cap" data-signout-tabs>'+esc(tabsLine)+'</p>';
+    if(tabsLine) h+='<p class="sgn-cap sgn-under" data-signout-tabs>'+esc(tabsLine)+'</p>';
     if(you) h+='<div class="sgn-you">'+you+'</div>';
     return h+'</div>';
   }

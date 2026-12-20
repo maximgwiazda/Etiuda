@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 346;
+const EXPECTED = 348;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -282,7 +282,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs"];
+  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -3516,6 +3516,7 @@ async function tabsUnopenedScene(src) {
 async function tabsLimitScene(src) {
   const DAY = 24 * 60 * 60 * 1000, out = {};
   for (const [how, time] of [["29", () => Date.now() - 29 * DAY], ["30", () => Date.now() - 30 * DAY], ["unread", () => "soon"], ["ahead", () => Date.now() + DAY]]) {
+    const removed = () => { const e = pageEvent(); s.shell.ipc.on["etiuda:tabs-removed"](e); return e.returnValue; };
     const s = await tabsToB(src, false), dir = path.dirname(s.at[0] || s.UD), file = path.join(dir, "tabs-at.json"), T = s.shell.T;
     fs.writeFileSync(file, JSON.stringify({ format: 1, at: time() }));
     pageStart(s.shell); /* a load of B's page: the removal waits for nobody's return */
@@ -3524,15 +3525,49 @@ async function tabsLimitScene(src) {
     pageTabs(s.shell, "");
     const e = pageEvent();
     s.shell.ipc.on["etiuda:host"](e);
-    const pax = (/"pax":"([^"]*)"/.exec(String((e.returnValue.session || {}).eSessionTabs || "")) || ["", ""])[1], told = Math.abs(Date.now() - (e.returnValue.tabsRemoved || 0)) < 60000;
+    const pax = (/"pax":"([^"]*)"/.exec(String((e.returnValue.session || {}).eSessionTabs || "")) || ["", ""])[1], told = Math.abs(Date.now() - removed()) < 60000;
     if (told) s.shell.ipc.on["etiuda:tabs-removed-seen"](pageEvent());
     s.shell.ipc.on["etiuda:host"](e);
     const sy = T.get().storeSyncing; if (sy) sy.stop();
-    const got = { left, pax, cards: cardsOf(s.UD), told, again: !!e.returnValue.tabsRemoved, gone: !fs.existsSync(dir), anew };
+    const got = { left, pax, cards: cardsOf(s.UD), told, again: removed() > 0, gone: !fs.existsSync(dir), anew };
     const stays = how !== "30";
     out[how] = Object.assign({ ok: left === stays && pax === (stays ? "Ann" : "") && got.cards === "a1" && told === !stays && !got.again && got.gone && (how === "29" || how === "30" || anew) }, got);
   }
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+/* (ct4) A SIGN-IN THAT ENDS SEALS THE OPEN CONVERSATIONS THERE AND THEN, and the 30 days run from it: a close that seals nothing loses none,
+   the same person has what the page holds and no copy beside it, another person's set-aside takes the one copy with its count, the close
+   question does not name them, and the 30th day takes them from the page as well. */
+async function tabsLeftScene(src) {
+  const DAY = 24 * 60 * 60 * 1000, r = await renewScene(src), w = r.world, UD = r.shell.UD, copy = path.join(UD, TABS_NAME), note = path.join(UD, "tabs-at.json");
+  const atOf = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")).at; } catch { return 0; } }, sealed = () => fs.existsSync(copy) && fs.readFileSync(copy).indexOf("Ann") < 0;
+  const closed = async sh => { const s = sh.T.get().storeSyncing, c = s && s.channel(); if (s) s.stop(); if (c) await c.stop(); return boot(src, { ud: UD, world: w, lab: labOf() }); };
+  r.shell.T.patchDesk(JSON.stringify({ ePack: packText("a1"), eQuitOnClose: "1" }));
+  const A = { held: r.shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null }, out = {};
+  pageStart(r.shell); pageTabs(r.shell, "Ann");
+  r.shell.T.signinOutNow();
+  out.left = sealed() && Math.abs(Date.now() - atOf(note)) < 60000;
+  const asked = [], win = { isDestroyed: () => false, close() {}, webContents: { id: 1, send: (ch, how) => { if (ch === "etiuda:ask-close") asked.push(how); } } };
+  r.shell.T.closeHeld(win, { preventDefault() {} }); clearTimeout(win.etiudaCloseWait);
+  out.asked = asked.join() === "close-sealed";
+  const two = await closed(r.shell);
+  out.shut = pageStart(two).pax === "Ann" && sealed();
+  await seatOf(two.T, w, A, UD);
+  pageStart(two);
+  pageTabs(two, "Ann, later");
+  out.same = pageStart(two).pax === "Ann, later" && !fs.existsSync(copy) && !fs.existsSync(note);
+  two.T.signinOutNow();
+  const then = Date.now() - 10 * DAY;
+  if (fs.existsSync(note)) fs.writeFileSync(note, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(note, "utf8")), { at: then })));
+  await seatOf(two.T, w, B, UD);
+  const forB = pageForAnother(two), sets = tabsWaiting(UD);
+  out.other = forB === "" && sets.length === 1 && !fs.existsSync(copy) && !fs.existsSync(note) && atOf(path.join(UD, "Previous account", sets[0], "tabs-at.json")) === then;
+  pageTabs(two, "Bea");
+  two.T.signinOutNow();
+  if (fs.existsSync(note)) fs.writeFileSync(note, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(note, "utf8")), { at: Date.now() - 30 * DAY })));
+  out.month = fs.existsSync(copy) && pageStart(two).pax === "" && !fs.existsSync(copy);
+  const s = two.T.get().storeSyncing; if (s) s.stop();
+  return { ok: Object.values(out).every(Boolean), detail: brief(Object.assign(out, { how: asked.join() })) };
 }
 /* (fl1) FLAGS TO THE LEAD ARE THE PERSON'S: a desk's file names who is seated, so one left here would go out under the next one's name
    with the words of its writer. They and their answers go aside, over a catalog and loose, and come back. */
@@ -4179,6 +4214,7 @@ const LEGS = [
   ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
   ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
+  ["ct4", tabsLeftScene, "a sign-in that ends seals the open conversations at once: a close loses none, the same person has the page's own, another's set-aside takes the one copy and its count, the close question leaves them out, and the 30th day takes them from the page"],
   ["fl1", flagsAsideScene, "A's flags to the lead and their answers are off the desk once B is seated, and back when A is"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
@@ -4391,9 +4427,10 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
-  ["ct1", swap("    storeTabsAside(aside); /* plant:tabs-aside */", "    /* plant:tabs-aside */"), "the open conversations not set aside"],
+  ["ct1", swap("    storeTabsAside(aside, owner); /* plant:tabs-aside */", "    /* plant:tabs-aside */"), "the open conversations not set aside"],
   ["ct2", swap("files.indexOf(n) < 0 && !halfMark(n)))", "files.indexOf(n) < 0 && !halfMark(n) && !/^tabs/.test(n)))"), "a set removed with its conversations not handed back"],
   ["ct3", swap("const STORE_TABS_DAYS = 30;", "const STORE_TABS_DAYS = 31;"), "conversations set aside kept past their 30 days"],
+  ["ct4", swap("if (writeSavedTabs() !== true) return; /* plant:tabs-left */", "return; /* plant:tabs-left */"), "the open conversations not sealed as the sign-in ends"],
   ["fl1", swap("    for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */", "    /* plant:aside-flags */"), "the last person's flags left to go out under the next one's name"],
   ["mk1", swap("    && !(st.held.released === true) /* plant:kept-released */", "    /* plant:kept-released */"), "a managed computer locked to an account the service ended"],
   ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],

@@ -231,6 +231,7 @@ function whenDoorLowers(fn){
 function tellFirstSigninClosed(){
   const w=firstSigninWaits; firstSigninWaits=[];
   w.forEach(fn=>fn());
+  tabsRemovedSay();
 }
 function firstSigninOpenNow(){ return !!firstSigninOpen; }
 function firstSigninMarkHtml(){
@@ -1526,18 +1527,24 @@ function syncSay(s){
   const h=eHost();
   try{ if(h && typeof h.storeSaid==="function") h.storeSaid(); }catch(e){ /* the shell has gone */ } /* plant:sync-said-told */
 }
-/* Conversations of this account's that were set aside too long and removed: said once, until dismissed. */
-function tabsRemovedSay(h){
-  if(!(h.tabsRemoved>0)) return;
-  setTimeout(()=>whenDoorLowers(()=>syncNoticeBubble("eTabsRemoved",
-    named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."),"{DATE}",syncDate(h.tabsRemoved)), "",
-    ()=>$("#signinBtn"), false, ()=>{ try{ h.tabsRemovedSeen(); }catch(e){ /* the shell has gone */ } })),1400);
+/* Conversations of this account's that were kept too long and removed: said each time the desk opens to it, until dismissed. */
+function tabsRemovedSay(){
+  const h=signinHost();
+  if(!h || typeof h.tabsRemoved!=="function") return;
+  setTimeout(()=>{
+    let at=0;
+    try{ at=h.tabsRemoved(); }catch(e){ /* the shell has gone */ }
+    if(!(at>0) || doorHolds()) return;
+    syncNoticeBubble("eTabsRemoved",
+      named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."),"{DATE}",syncDate(at)), "",
+      ()=>$("#signinBtn"), false, ()=>{ try{ h.tabsRemovedSeen(); }catch(e){ /* the shell has gone */ } });
+  },1400);
 }
 /* What a Sign out means for the open conversations, or "" where the shell does not say. */
 function signoutTabsWords(){
   const h=signinHost();
-  return !h || typeof h.tabsSealed!=="boolean" ? "" : h.tabsSealed ? t("Open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.")
-    : t("This computer cannot encrypt open conversations, so signing out removes them.");
+  return !h || typeof h.tabsSealed!=="boolean" ? "" : h.tabsSealed ? t("After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.")
+    : t("This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.");
 }
 /* The row's conflict line was painted where the person sees it: the shell stops counting the versions kept so far; they stay kept. */
 function syncOpened(){
@@ -1584,7 +1591,7 @@ function wireSignin(){
   }, true);
   paintSigninButton();
   syncSay(syncNow());
-  tabsRemovedSay(h);
+  if(!doorHolds()) tabsRemovedSay();
   syncInviteAsk();
 }
 

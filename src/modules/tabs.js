@@ -814,10 +814,11 @@ function closeAllTabs(){
   toast("All tabs closed");
   activeHeard();
 }
-/* Every conversation and screen tab put down, with nothing offered back: the page's next start finds one blank tab. The closed ones
-   Ctrl+Shift+T keeps go with the page. */
-function dropConversations(){
-  closeAllScreenTabs();
+/* Every conversation put down, the closed ones Ctrl+Shift+T keeps too, with nothing offered back: one blank tab stands. The screen tabs go
+   with them unless `screensStay`, since an open editor can hold other work. */
+function dropConversations(screensStay){
+  if(screensStay!==true) closeAllScreenTabs();
+  closedTabs.length=0;
   tabs=[blankTab()];
   applyTab(tabs[0]);
   clearTimeout(tabSaveTimer);
@@ -832,9 +833,10 @@ let askQuitting=false;
 function askClose(answer, how){
   snapshotActiveTab();
   /* The X names the conversations in progress. A quit the shell has sealed them for ("quit-sealed") names only the editors holding
-     unsaved changes, which the saved session does not hold; one it could not seal ("quit") names both. */
+     unsaved changes, which the saved session does not hold; one it could not seal ("quit") names both. "close-sealed": the sign-in has
+     ended and the shell keeps them sealed for whoever left. */
   const quit=how==="quit"||how==="quit-sealed";
-  const n=how==="quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
+  const n=how==="quit-sealed"||how==="close-sealed" ? 0 : tabs.filter(tabHasWork).length;
   const m=quit && typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
   askQuitting=quit;
   if(!n && !m){ if(quit) saveTabSession(); answer("none"); return; }
