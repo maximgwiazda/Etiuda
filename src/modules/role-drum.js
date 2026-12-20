@@ -24,7 +24,7 @@ function syncRoleDrum(){
   const d=$("#roleDrum"); if(!d) return;
   const opts=roleOpts();
   let i=opts.indexOf(roleSel.value); if(i<0) i=0;
-  const lab=v=>v===""?t("class"):v;
+  const lab=v=>v===""?t("role"):v;
   const n=opts.length;
   d.querySelector(".rd-prev").textContent=lab(opts[(i-1+n)%n]);
   const c=d.querySelector(".rd-cur");

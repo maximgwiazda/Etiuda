@@ -241,7 +241,7 @@ async function ntr4() {
   body.classList.remove("role-waits");
   roleEl.value = "Anna"; went = 0;
   AG.withAgentName("Regards, {AGENT}, {ROLE}", () => { went++; }, null, card);
-  check(none.who === "" && none.held === "" && none.drum === "class"
+  check(none.who === "" && none.held === "" && none.drum === "role"
       && refused.went === 0 && /needs a role, and none is chosen yet/.test(refused.toast)
       && wheel.went === 0 && wheel.out && /wheel/.test(wheel.toast) && went === 1,
     "ntr4 with several roles and none ever chosen, a new tab has none, the drum shows its empty notch, a reply naming the role is not copied and says why, the wheel's first appearance says its own line, and with a role held the copy goes on",
