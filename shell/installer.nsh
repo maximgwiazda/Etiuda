@@ -2702,9 +2702,9 @@ Var UninstallerFrom
     SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
   FunctionEnd
   # THE DEFAULT CATALOG FOLDER, by the desk's own Reset (shell/desk-reset.cjs planReset): from Documents\Etiuda\catalogs only the files
-  # Reset takes (ownedName: etiuda-ring.json, etiuda-team.json and *.ec), a link among them removed as itself, never a folder; only
-  # where no desk file names a catalog folder or a team and neither Etiuda nor catalogs is a link. desks\ stays whole: Reset takes this
-  # desk's own folders there by a hash of its keys, which this cannot read. Each folder goes once empty. Only the shipped desk's: a
+  # Reset takes (ownedName: etiuda-ring.json, etiuda-team.json and *.ec of a stem of at most 120, sync.cjs CATALOG_RE), a link among them
+  # removed as itself, never a folder; only where no desk file names a catalog folder or a team and neither Etiuda nor catalogs is a
+  # link. desks\ stays whole: Reset takes this desk's own folders there by a hash of its keys, which this cannot read. Each folder goes once empty. Only the shipped desk's: a
   # test build shares the folder with it.
   !if "${APP_ID}" == "app.etiuda.desktop"
   Function un.ClearDeskDocs
@@ -2734,6 +2734,7 @@ Var UninstallerFrom
       StrCmp $R2 "etiuda-team.json" unDocsOwned
       StrLen $R1 $R2
       IntCmp $R1 3 unDocsNext unDocsNext
+      IntCmp $R1 123 0 0 unDocsNext
       StrCpy $R1 $R2 "" -3
       StrCmp $R1 ".ec" unDocsOwned unDocsNext
     unDocsOwned:

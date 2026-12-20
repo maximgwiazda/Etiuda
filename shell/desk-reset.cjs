@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { CATALOG_RE } = require(path.join(__dirname, "sync", "sync.cjs"));
 
 /* Reset keeps these two. A ticked uninstall removes them; the lists differ on purpose. */
 const LICENCE_FILES = ["etiuda-license.js", "etiuda-revoked.json"];
@@ -84,10 +85,12 @@ function samePath(a, b) {
   return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 
+/* A catalog file is one whose name the sync, the set-aside and Reset's warning count (sync.cjs CATALOG_RE): one they pass over was
+   neither carried nor warned about, so Reset leaves it. */
 function ownedName(name) {
   const n = String(name || "").toLowerCase();
   if (OWNED.indexOf(n) >= 0) return true;
-  return n.length > 3 && n.endsWith(".ec");
+  return CATALOG_RE.test(n);
 }
 
 function lstatOf(p) {

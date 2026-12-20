@@ -1800,10 +1800,12 @@ check(!leftLogHolds(NSH.replace("      FileWrite $R7 \"step: $R0 could not be re
    named by a hash of each desk's key; the folders once empty; never where a desk file names a folder or a team (un.DeskFolderChosen's
    stand-in answers), never through a link; a survivor named. Held beside planReset, the desk's own Reset, on real folders. */
 const DOCS = "$DOCUMENTS\\Etiuda", CATS = DOCS + "\\catalogs";
+/* A name no catalog rule counts (shell/sync/sync.cjs CATALOG_RE: a stem of at most 120): nothing carried or warned about it, so neither takes it. */
+const LONG_EC = "L".repeat(121) + ".ec";
 const docsTree = () => ({
   dirs: new Set([DOCS, CATS, CATS + "\\Sub", CATS + "\\Folder.ec", DOCS + "\\desks", DOCS + "\\desks\\k-1", "Y"]),
   files: new Map([[CATS + "\\Team.ec", F(1)], [CATS + "\\etiuda-ring.json", F(1)], [CATS + "\\ETIUDA-TEAM.JSON", F(1)], [CATS + "\\notes.txt", F(1)],
-    [CATS + "\\.ec", F(1)], [CATS + "\\Sub\\Inner.ec", F(1)], [DOCS + "\\desks\\k-1\\Own.ec", F(1)], ["Y\\Chosen.ec", F(1)]]),
+    [CATS + "\\.ec", F(1)], [CATS + "\\" + LONG_EC, F(1)], [CATS + "\\Sub\\Inner.ec", F(1)], [DOCS + "\\desks\\k-1\\Own.ec", F(1)], ["Y\\Chosen.ec", F(1)]]),
   links: new Map([[CATS + "\\Linked.ec", "Y"]]) });
 const docsRun = (nsh, fsys, chosen) => tryOr(() => replay(nsh, "un.ClearDeskDocs", fsys, {}, [], { fns: ["un.ClearDeskDocs"],
   stubs: { "un.etiudaRemoveTree": removeTreeStub, "un.etiudaLeftLog": leftStub, "un.DeskFolderChosen": st => st.push(chosen ? "1" : "0") } }), null);
@@ -1811,7 +1813,7 @@ const OWNED_GONE = [CATS + "\\Team.ec", CATS + "\\etiuda-ring.json", CATS + "\\E
 const docsHold = nsh => {
   const r1 = docsRun(nsh, docsTree(), false);
   const takes = !!r1 && OWNED_GONE.every(p => !has(r1, p)) && r1.stack.length === 0 && !(r1.fsys.left || []).length;
-  const stays = !!r1 && [CATS + "\\notes.txt", CATS + "\\.ec", CATS + "\\Sub\\Inner.ec", CATS + "\\Folder.ec", DOCS + "\\desks\\k-1\\Own.ec", "Y\\Chosen.ec"]
+  const stays = !!r1 && [CATS + "\\notes.txt", CATS + "\\.ec", CATS + "\\" + LONG_EC, CATS + "\\Sub\\Inner.ec", CATS + "\\Folder.ec", DOCS + "\\desks\\k-1\\Own.ec", "Y\\Chosen.ec"]
     .every(p => has(r1, p));
   const bare = { dirs: new Set([DOCS, CATS]), files: new Map([[CATS + "\\Team.ec", F(1)]]), links: new Map() };
   const r2 = docsRun(nsh, bare, false);
@@ -1851,7 +1853,7 @@ check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15
   const mk = p => { fs.mkdirSync(p, { recursive: true }); return p; };
   const user = mk(path.join(base, "user")), top = mk(path.join(base, "Docs", "Etiuda")), def = mk(path.join(top, "catalogs")), other = mk(path.join(base, "Other"));
   mk(path.join(def, "Sub")); mk(path.join(def, "Folder.ec")); mk(path.join(top, "desks", "k-1"));
-  for (const f of ["Team.ec", "etiuda-ring.json", "ETIUDA-TEAM.JSON", "notes.txt", ".ec", "Sub\\Inner.ec"]) fs.writeFileSync(path.join(def, f), "x");
+  for (const f of ["Team.ec", "etiuda-ring.json", "ETIUDA-TEAM.JSON", "notes.txt", ".ec", LONG_EC, "Sub\\Inner.ec"]) fs.writeFileSync(path.join(def, f), "x");
   fs.writeFileSync(path.join(top, "desks", "k-1", "Own.ec"), "x");
   const plan = setting => DR.planReset({ userData: user, catalogSetting: setting, defaultCatalog: def, defaultDeskRoot: top });
   const under = p => (p.ok ? p.remove : []).filter(r => r.startsWith(top + path.sep)).map(r => path.relative(def, r).toUpperCase()).sort();
