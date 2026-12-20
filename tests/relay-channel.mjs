@@ -2065,7 +2065,7 @@ if (deskOn()) try {
       const oldLeads = await leadsOf();
       const oldPage = await pageHtml(oldLeads);
       const oldSentence = "Newest revision Quay two, published 1 March 2026. Team message: " + dayStamp(oldT);
-      const oldPl = "Najnowsza wersja Quay two, opublikowana 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT);
+      const oldPl = "Najnowsze wydanie Quay two, opublikowane 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT);
       const noteRel = "desks/" + me.id + "/note.ec";
       const note = "Desk Nine still writes while the team's news is old.\n";
       put(mirror, noteRel, note);
@@ -2090,7 +2090,7 @@ if (deskOn()) try {
       const freshLead = teamLead(freshLeads);
       const enFresh = freshPage.en.indexOf("Newest revision Quay three, published 2 March 2026. Team message: ") >= 0
         && (freshPage.en.indexOf("Team message: just now") >= 0 || freshPage.en.indexOf("Team message: 1 min ago") >= 0);
-      const plFresh = freshPage.pl.indexOf("Najnowsza wersja Quay three, opublikowana 2 March 2026. Wiadomość zespołu: ") >= 0
+      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0
         && (freshPage.pl.indexOf("Wiadomość zespołu: przed chwilą") >= 0 || freshPage.pl.indexOf("Wiadomość zespołu: 1 min temu") >= 0);
       check(freshLanded && freshNews && freshNews.shown === true && freshNews.blocked === false
         && freshNews.edition === "Quay three" && freshNews.published === "2 March 2026"
@@ -2360,7 +2360,7 @@ if (deskOn()) try {
           "962t4b the note names the catalog in use's edition and counts only the team's other catalogs with a newer edition: another newer "
           + counted(two) + ", only the one in use newer " + counted(ownNewer) + ", two others newer of three " + counted(three));
         const both = await pageOf([quayAt(false), pebbleAt(false)], quayAt(false));
-        const bothPl = both.pl.indexOf("Najnowsza wersja Quay three, opublikowana 2 March 2026. Wiadomość zespołu: ") >= 0;
+        const bothPl = both.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0;
         check(headSaid(both) && counted(both) === "none" && bothPl && both.en.indexOf(" newer edition") < 0,
           "962t4c once both catalogs are loaded the note says nothing of the other, and still names the edition: count " + counted(both)
           + ", sentence " + headSaid(both) + ", polish " + bothPl);
