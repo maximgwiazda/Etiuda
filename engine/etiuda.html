@@ -29706,7 +29706,13 @@ What is typed here stays in this browser.`;
     const base = baseCard(it.id), now = deskCardNow(it.id), h = cardIn(hers, it.id);
     if (!base || !now || !h || it.kind !== "changed") return false;
     if (!pack.overrides) pack.overrides = {};
-    const on = !deskTaken(it, hers), was = pack.overrides[it.id], held2 = lookEdits.get(it.id);
+    const on = !deskTaken(it, hers);
+    const line = on ? it.fields.filter((f) => f.field === "body").map((f) => v2PlainMarker(now.alt, h[f.key])).find(Boolean) : "";
+    if (line) {
+      toastRefusal(marginMarkWords(line));
+      return false;
+    }
+    const was = pack.overrides[it.id], held2 = lookEdits.get(it.id);
     if (on && (!held2 || held2.after !== JSON.stringify(was || null))) lookEdits.set(it.id, { before: was ? JSON.parse(JSON.stringify(was)) : null, after: "" });
     const set = (from) => {
       const moved = {};
