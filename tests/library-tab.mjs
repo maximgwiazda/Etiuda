@@ -1068,10 +1068,10 @@ await checkAsync("L34 with the switch off and the ledger kept, the clear's row, 
 
 /* THE RESET'S WARNING, on the signed-in path and the signed-out one: the sync words with sync carrying the changes, the old line without. */
 const RESET_WARN = {
-  en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
+  en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
     off: "This cannot be undone. Joining the team again needs a new invitation from its team leader.",
     ledger: "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader." },
-  pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami zostają zachowane i wrócą po ponownym zalogowaniu z włączoną synchronizacją. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami zostają zachowane, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wrócą, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     ledger: "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Wszystko, czego w niej nie ma, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
 };

@@ -625,13 +625,13 @@ function resetAsk(cls, html, first, stay){
 /* What the question says of what comes back, and what it says instead once a Confirm found something not synced: RESET_WAITS by the shell's
    answer, "some" known to wait or "unknown" where it cannot tell. */
 const RESET_WARNS={
-  on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
+  on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
   off:"This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.",
   "":"This cannot be undone. Joining the team again needs a new invitation from its team leader."
 };
 const RESET_WAITS={
-  some:"Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
-  unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
+  some:"Some changes could not be synced and will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
+  unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
 };
 /* Nothing reset: another account's work could not be put aside first. */
 const RESET_OTHERS="Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
