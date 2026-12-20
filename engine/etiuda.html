@@ -18961,7 +18961,7 @@ What is typed here stays in this browser.`;
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
     if (list2.length >= FLAG_CAP) return { refused: "full" };
-    const code = String(lang || "en");
+    const code = cardLang(card);
     const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
     writeFlags(list2);
