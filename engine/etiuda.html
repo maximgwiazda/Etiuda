@@ -34847,6 +34847,13 @@ What is typed here stays in this browser.`;
     else clearTourFocus();
   }
   var tourNameWas = false;
+  var tourMarkWas = null;
+  function tourMarkPutBack() {
+    const was = tourMarkWas;
+    tourMarkWas = null;
+    if (!was || !list || !list.querySelector('.card[data-id="' + cssEsc(was.id) + '"] .txt[data-v="' + was.vi + '"]')) return;
+    setEntrySel(was.id, was.vi, { scroll: false, smooth: false });
+  }
   function tourResumeAt() {
     const id = lsGet(TOUR_AT);
     if (!id) return -1;
@@ -34888,6 +34895,7 @@ What is typed here stays in this browser.`;
       ssDel(TOUR_AT);
       return;
     }
+    if (!tourRunning) tourMarkWas = entrySel ? { id: entrySel.id, vi: entrySel.vi } : null;
     tourRunning = true;
     tourReturnId = "";
     tourIdx = i;
@@ -35026,6 +35034,7 @@ What is typed here stays in this browser.`;
     }
     if (!completed) toast("The tour waits in the Menu, under Show tour…");
     focusFirstEntryOnOpen();
+    if (typeof tourMarkPutBack === "function") tourMarkPutBack();
     const later = tourAfter;
     tourAfter = [];
     later.forEach((fn) => {
