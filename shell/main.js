@@ -13604,15 +13604,15 @@ function storeAsideRetire(dir) {
   } catch (e) { console.error("etiuda: " + dir + ", brought back in full, could not be removed - " + e.message); }
 }
 
-/* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated and the service offers it a store: at that account's
-   first look what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back
+/* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated, an act of this computer alone, whether or not the
+   service offers a store or sync is on: at that account's sign-in what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back
    in its place (storeBringBack), and the page is told once (storeAsideSay, "start"). store.json's `who` names whose content the desk holds
    throughout, so a stop or a failure at any step leaves each part in one place, under its owner's name; the desk stays held (`ask`) and the
    next look goes on. "kept" where a set-aside failed and something stays in its folder. True where the desk now starts from this account. */
 let storeStarting = false, storeAsideSay = "";
 async function storeStartNow() {
   const who = storeWho(signinState().held);
-  if (storeStarting || !who || !storeOffered()) return false; /* plant:start-offer */
+  if (storeStarting || !who) return false; /* plant:start-no-offer */
   if (!storeHeld() && !storeMine()) return false;
   for (const a of storeAsides(who, true)) if (!a.kept) storeAsideRetire(a.dir); /* plant:retire-again */
   if (!storeHeld()) try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); return false; } /* plant:turn-again */

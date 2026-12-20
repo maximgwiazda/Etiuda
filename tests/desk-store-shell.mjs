@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 335;
+const EXPECTED = 336;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -2214,30 +2214,48 @@ async function pictureRefusedKindsScene(src) {
   return { ok, detail: brief({ out, own, both }) };
 }
 
-/* (n1) WITHOUT THE OFFER THE SHELL'S OWN HANDLERS REFUSE: the account question's answer and the switch are refused by the shell itself,
-   whatever the page can reach: Start from my account sets nothing aside (the catalog where it was, no Set aside folder, desk.json as it
-   was), and This computer turns nothing off (store.json unchanged). */
+/* (n1) WITHOUT THE OFFER the switch is refused by the shell itself, whatever the page can reach: This computer turns nothing off
+   (store.json unchanged). */
 async function noOfferHandlersScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  const dir = T.storeSyncFolder();
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "kept.ec"), "KEPT\n");
-  T.patchDesk(JSON.stringify({ eTheme: "dark" }));
-  /* The same account, its offer gone: the switch refused by the shell. */
+  const r = await renewScene(src), T = r.shell.T, UD = r.shell.UD;
   T.signinState().held.storeOffer = false;
-  const storeA = fs.readFileSync(path.join(UD, "store.json"), "utf8");
+  const before = fs.readFileSync(path.join(UD, "store.json"), "utf8");
   await T.storeSetNow("here");
-  const storeSame = fs.readFileSync(path.join(UD, "store.json"), "utf8") === storeA;
-  const heldA = T.signinState().held;
-  T.signinOutNow();
-  seatAnother(T, w, heldA);
-  T.signinState().held.storeOffer = false;
-  const deskBefore = fs.readFileSync(path.join(UD, "desk.json"), "utf8");
-  const ans = await startOf(T, UD);
-  const aside = fs.existsSync(path.join(UD, "Previous account"));
-  const kept = fs.existsSync(path.join(dir, "kept.ec")), deskSame = fs.readFileSync(path.join(UD, "desk.json"), "utf8") === deskBefore;
-  const ok = !!ans && ans.ok === false && !aside && kept && deskSame && storeSame;
-  return { ok, detail: brief({ answer: ans && ans.ok, aside, kept, deskSame, storeSame }) };
+  const same = fs.readFileSync(path.join(UD, "store.json"), "utf8") === before;
+  return { ok: same, detail: brief({ storeSame: same }) };
+}
+/* (n4) WHOSE WORK THE DESK HOLDS HANGS ON NO OFFER: the service giving no store, A's cards, catalog and catalog files go aside when B signs
+   in and are back when A does, each before the page hears of the sign-in; no folder is asked of the provider, no store of the service or
+   the relay, and the row is not shown. A's own switch off, a store offered, the same moves are made; B's sync is then B's own. */
+async function noOfferAsideScene(src) {
+  const out = {};
+  for (const how of ["microsoft", "google", "off"]) {
+    const provider = how === "off" ? "microsoft" : how, r = await signinFlow(src, { provider, noOffer: how !== "off", quiet: true, store: how === "off" ? { off: true } : undefined });
+    const T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), told = [], rows = [];
+    fs.mkdirSync(dir, { recursive: true });
+    const alpha = ecText("alpha", "A's");
+    fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+    T.patchDesk(JSON.stringify({ ePack: packText("a1"), eCatalog: alpha }));
+    const now = () => [cardsOf(UD), keysOf(UD).eCatalog === alpha ? "catalog" : "", fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join()].join("/");
+    const look = () => { const v = T.storeView(); rows.push(v.shown ? "shown" : "", v.say || ""); };
+    T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, v) => { if (ch === "etiuda:signin" && v.signedIn && v.works) told.push(now()); if (ch === "etiuda:store") look(); } } });
+    const press = async sub => {
+      T.signinOutNow();
+      const from = told.length;
+      r.mode.sub = sub;
+      await pressAgain(r, provider);
+      look();
+      return Array.from(new Set(told.slice(from).concat(now()))).join(" ");
+    };
+    const b = await press("sub-of-another-person");
+    T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+    const a = await press(SUB), bBack = await press("sub-of-another-person");
+    const asked = { pages: r.b.urls.length, folder: w.forms.concat(r.b.urls.map(u => new URL(u).search)).filter(x => /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(decodeURIComponent(x))).length,
+      stores: w.graph.length + w.drive.calls.length + w.relay.length + w.service.filter(x => { try { return !!JSON.parse(x).rt; } catch { return false; } }).length };
+    const said = Array.from(new Set(rows)).join("");
+    out[how] = { ok: b === "//" && a === "a1/catalog/alpha.ec" && bBack === "b1//" && (how === "off" || (asked.pages === 4 && asked.folder === 0 && asked.stores === 0 && said === "")), b, a, bBack, asked, said };
+  }
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
 
 /* (n0b) THE CLOSED DESK ASKS WHAT abc58e9f ASKED: with no store offered, each provider's first sign-in and its renewal send, in order,
@@ -4061,7 +4079,8 @@ const LEGS = [
   /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
   ["picg", pictureRefusedKindsScene, "any refusal of a request that asked User.Read, the organisation's, an administrator's pending approval (AADSTS90094, 90095), the person's own Cancel (AADSTS65004), the scope itself, interaction required and an unnamed code, is asked once more without it and seats the person with the initial, remembered; the person's own cancel (access_denied with no consent code) shows no second prompt and is remembered nowhere; a second request refused too ends the sign-in with its own reason, never a third"],
   ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
-  ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
+  ["n1", noOfferHandlersScene, "without the offer the shell refuses the switch itself: store.json unchanged"],
+  ["n4", noOfferAsideScene, "no store offered, or sync off: one person's cards, catalog and catalog files are aside before the next is told signed in and back before they are, no folder or store asked of anyone and no row shown"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
   /* z10, before the relay's list: "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the folder's list the computer that look enrolled" */
@@ -4250,7 +4269,7 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
-  ["n1", swap(" || !storeOffered()) return false; /* plant:start-offer */", ") return false; /* plant:start-offer */"), "the set-aside run without the offer, so a desk the service gives no store has its content taken aside"],
+  ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
   ["pic", swap("  const picture = !access && !noPicture && p.id === \"microsoft\" ? \" User.Read\" : \"\"; /* plant:picture-scope */", "  const picture = \"\"; /* plant:picture-scope */"), "Microsoft's first request asks no User.Read, so Graph's photo is never asked"],
   ["pic", swap("  return k && who && k.who === who && k.provider === held.provider ? k.url : \"\"; /* plant:picture-who */", "  return k ? k.url : \"\"; /* plant:picture-who */"), "another account seated shown the last one's picture"],
