@@ -8887,7 +8887,12 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
   const owed = resetLeaveOwed();
   if (owed) {
-    try { resetLeaveAdd(owed); } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
+    try {
+      resetLeaveAdd(owed);
+      /* A Reset that then stops short keeps this computer's key, and it enrols again under it. Its sync is stopped first: a cycle ending before
+         the leave reaches the relay would send the place and let the note go. */
+      if (owed.store) { storeSyncStop(); storeAway((storeLocal() || storeLeaveKeys()).rt, "left"); }
+    } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
   const userData = app.getPath("userData");
@@ -12797,7 +12802,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
    the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Previous account; `apart` the catalog
    folder this account found holding another's catalogs, which its sync neither reads nor writes (storeApart); `left` when what came back to this
-   account was set aside (storeFileSaved); `turn` the catalog folder this account starts with, until the desk has turned to it (storeFolderTurn). */
+   account was set aside (storeFileSaved); `away` the store whose list this computer left or was taken off (storeAway); `turn` the catalog folder this account starts with, until the desk has turned to it (storeFolderTurn). */
 const STORE_FILE = "store.json";
 const STORE_ASIDE_RE = /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}(?: \(\d{1,6}\))?$/;
 function storeFileRead(text) {
@@ -12814,12 +12819,13 @@ function storeFileRead(text) {
     ended: ok && d.ended === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "",
     apart: ok && typeof d.apart === "string" ? d.apart.slice(0, 4000) : "", left: ok && Number.isSafeInteger(d.left) && d.left > 0 ? d.left : 0,
+    away: ok && typeof d.away === "string" && /^[0-9a-f]{32}:(left|owed)$/.test(d.away) ? d.away : "",
     turn: ok && typeof d.turn === "string" && path.isAbsolute(d.turn) ? d.turn.slice(0, 4000) : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
     s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.ended === true ? { ended: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
-    s.aside ? { aside: s.aside } : {}, s.apart ? { apart: s.apart } : {}, s.left > 0 ? { left: s.left } : {}, s.turn ? { turn: s.turn } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
+    s.aside ? { aside: s.aside } : {}, s.apart ? { apart: s.apart } : {}, s.left > 0 ? { left: s.left } : {}, s.turn ? { turn: s.turn } : {}, s.away ? { away: s.away } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
    takes it, a file kept before `who` existed losing its keys, leave and owed end. An account seated that is not the one last seated holds
@@ -13263,8 +13269,28 @@ function storeLeaveOwe(keys) {
   const s = storeState();
   storeLeaveHere = keys || null;
   s.leave = "";
+  if (keys) s.away = StoreLib().storeTag(keys.rt) + ":left";
   if (keys && sealsForReal(safeStorage, process.platform)) { try { s.leave = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { s.leave = ""; } }
   storeSave();
+}
+/* THIS COMPUTER IS OFF STORE `rt`'S LIST, left or taken off, and the relay no longer serves what it sent: "<store tag>:left" from before it can
+   enrol again, "owed" while its whole place goes once more, and gone once the relay has it all (sync.cjs placeAgain). */
+function storeAway(rt, word) {
+  const s = storeState(), next = word ? StoreLib().storeTag(rt) + ":" + word : "";
+  if ((s.away || "") !== next) { s.away = next; storeSave(); }
+}
+function storeAwayNow(rt) {
+  const [tag, word] = (storeState().away || "").split(":");
+  return word && rt && tag === StoreLib().storeTag(rt) ? word : "";
+}
+/* Asked to enrol with the person's On, or a policy's: first as every look asks, since On passes over a removal this desk has not heard of. */
+async function storeEnrolHere(keys, cert, me, on, ours) {
+  if (on === true && storeAwayNow(keys.rt) !== "left") {
+    const r = await storeRelayEnrol(keys, cert, me, false), off = r.why === "capped" || r.why === "taken-off";
+    if (!ours() || (!r.ok && !off)) return r.ok ? { ok: false, why: "relay" } : r;
+    if (off) storeAway(keys.rt, "left");
+  }
+  return storeRelayEnrol(keys, cert, me, on);
 }
 function storeLeaveNow(cert) {
   if (!storeOffered()) return Promise.resolve(false);
@@ -13607,7 +13633,7 @@ function storeAsideState(dir) {
   try { return storeFileRead(fs.readFileSync(path.join(dir, STORE_FILE), "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; return storeFileRead(""); }
 }
 /* The account's own choices and what it owes, as it left them: the store's keys, its refusals and its full room are read anew at the look. */
-const STORE_OWN_FIELDS = ["off", "owed", "marked", "markWhy", "ended", "told", "until", "made", "listed", "said"];
+const STORE_OWN_FIELDS = ["away", "off", "owed", "marked", "markWhy", "ended", "told", "until", "made", "listed", "said"];
 function storeBackOne(a) {
   const s = storeState(), raw = path.resolve(rawCatalogFolder()), at = Math.min(a.at, Date.now());
   const desk = storeAsideDesk(a.dir), store = path.join(a.dir, "store");
@@ -13916,7 +13942,7 @@ async function storeStartNow() {
       } /* plant:start-fresh */
       s.who = who; s.last = who; s.ask = who;
       s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:start-keys */
-      s.removed = ""; s.listed = ""; s.marked = ""; s.markWhy = ""; s.ended = false;
+      s.removed = ""; s.away = ""; s.listed = ""; s.marked = ""; s.markWhy = ""; s.ended = false;
       s.until = 0; delete s.off; s.said = ""; delete s.told; s.full = false; s.left = 0;
       s.apart = left && turn !== raw ? raw : ""; s.turn = turn !== raw ? turn : "";
       if (chosen) for (const k of STORE_OWN_FIELDS) s[k] = chosen[k]; /* plant:back-choices */
@@ -14102,7 +14128,7 @@ async function storeLookRun(p, held, me, pol) {
       return got && got.why === "signin" && !fresh ? { why: "unreached" } : got; /* plant:grant-signin-again */
     },
     relay: { create: async (k, g) => (ours() ? storeRelayCreate(k, g) : { ok: false, why: "relay" }), renew: async (k, g) => (ours() ? storeRelayRenew(k, g) : { ok: false, why: "relay" }),
-      enrol: async (keys, cert, on) => (ours() ? storeRelayEnrol(keys, cert, me, on) : { ok: false, why: "relay" }) }, /* plant:store-look-steps */
+      enrol: async (keys, cert, on) => (ours() ? storeEnrolHere(keys, cert, me, on, ours) : { ok: false, why: "relay" }) }, /* plant:store-look-steps */
     me: { id: me.id, pub: me.key, desk: me.id }, url: STORE_RELAY, rand: n => crypto.randomBytes(n), fresh: storeFresh, made: storeState().made, removed: storeState().removed || "", listed: storeState().listed || "",
     heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */
   let look = await L.storeLook(io);
@@ -14119,6 +14145,7 @@ async function storeLookRun(p, held, me, pol) {
   if (made !== storeState().made) { storeState().made = made; storeSave(); }
   /* Taken off by the relay ("<store tag>:<why>"), kept until a look is on, which only the person's own On brings (store.cjs storeLook). */
   const removed = look.state === "paused" && typeof look.removed === "string" ? look.removed : look.state === "on" ? "" : storeState().removed || "";
+  if (look.keys && removed.indexOf(StoreLib().storeTag(look.keys.rt) + ":") === 0) storeAway(look.keys.rt, "left");
   if (removed !== (storeState().removed || "")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */
   /* The relay's list revision last taken, so a list behind it is not taken (store.cjs storeLook). */
   if (look.state === "on" && typeof look.listed === "string" && look.listed !== storeState().listed) { storeState().listed = look.listed; storeSave(); }
@@ -14145,7 +14172,7 @@ function storeSyncOf() {
     channel: opts => C.createChannel(Object.assign(opts, { write: writeReplacing, request: relayRequest, connect: relayConnect,
       room: storeRoom, /* plant:store-room */
       /* The relay took this computer off: the channel stops (what it holds stays), and one look says why; it enrols again only at On. */
-      onRemoved: () => { storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */
+      onRemoved: () => { if (storeSyncing) storeAway(storeSyncing.state().rt, "left"); storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */
       seatRenew: () => storeTurn(), say: line => console.log("etiuda: the store's sync: " + line) })),
     io: mirror => C.diskIO(mirror, writeReplacing),
     load: () => { try { return JSON.parse(fs.readFileSync(storeSyncDir(STORE_SYNC_FILE), "utf8")); } catch { return null; } },
@@ -14156,7 +14183,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    aside: s => storeSyncAside(s),
+    aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway,
     restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
