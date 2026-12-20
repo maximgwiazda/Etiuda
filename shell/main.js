@@ -6889,6 +6889,8 @@ function teamHandedWaits(team) {
   const j = teamJoin, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", roster = teamRoster[team];
   return !!j && j.team === team && j.handed === true && !(roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) >= 0);
 }
+/* Its channel goes on fetching for it until the request is refused; what it has stays readable until the person cancels. */
+function teamReadsOn(team) { return teamHandedWaits(team) && teamJoin.refused !== true; } /* plant:refused-reads-none */
 /* A pinned team this desk has not been taken off: leadsView's `removed`, turned round. */
 function teamPinStands(team) {
   const me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", roster = teamRoster[team];
@@ -7035,7 +7037,7 @@ function relayRun() {
     },
     keyFor: e => teamKeyAt(team, e),
     sealEpoch: () => newestEpoch(team) || null,
-    reads: () => teamHandedWaits(team), /* plant:handed-reads */
+    reads: () => teamReadsOn(team), /* plant:handed-reads */
     invite: () => {
       /* A join at the team's standing door knocks with this desk's certificate. */
       const door = signinDoorInvite(team, want.rt); /* plant:door-invite */

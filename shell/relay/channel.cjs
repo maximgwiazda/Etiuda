@@ -3634,8 +3634,10 @@ function createChannel(opts) {
     if (session && session.by === "invite" && invitedNow()) {
       const w = await withdrawOwed(); /* plant:e4-withdraw-send */
       if (w) return w;
+      /* The answer comes before the reading, so a list that keeps failing never hides a refusal, after which nothing more is fetched. */
+      const a = await pullAnswer(); /* plant:wait-answer-first */
       /* A desk whose sign-in was handed the team's key reads on while its request waits, where the relay lists to it; refused, it waits. */
-      if (readsWaiting()) {
+      if (session && readsWaiting()) {
         waitReading = true;
         try {
           const c = await catchUp(); /* plant:wait-reads */
@@ -3643,7 +3645,7 @@ function createChannel(opts) {
           if (c.ok) await retryPending();
         } finally { waitReading = false; }
       }
-      return pullAnswer();
+      return a;
     }
     if (prog.suspect()) {
       const fresh = await copyIsNew();

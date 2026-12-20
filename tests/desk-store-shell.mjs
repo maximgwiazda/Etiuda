@@ -261,7 +261,7 @@ function worldOf(o) {
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
   "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
-  "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "deskRoster", "rawCatalogFolder"];
+  "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -2260,12 +2260,17 @@ async function handedScene(src) {
   doc.sig.value = crypto.sign(null, Buffer.from(T.signedBytesOf(doc)), leadKeys.get(d.team)).toString("hex");
   fs.writeFileSync(path.join(mirror, "guide.ec"), JSON.stringify(T.sealCatalog(key, d.team, 3, JSON.stringify(doc)), null, 1) + "\n");
   const view = T.joinView();
+  /* Refused, its channel fetches nothing more, and the catalog it has stays. */
+  const readsOn = T.teamReadsOn(d.team), shown = () => T.catalogFolder() === mirror && /Lamp Shop/.test(String(T.readCatalog())), had = shown();
+  T.get().teamJoin.refused = true;
+  const refused = { reads: T.teamReadsOn(d.team), stays: shown() };
+  delete T.get().teamJoin.refused;
   const forms = [key.toString("hex"), key.toString("base64"), key.toString("base64url"), key.toString("latin1")], holds = b => { const t = (Buffer.isBuffer(b) ? b : Buffer.from(String(b), "utf8")).toString("latin1"); return forms.some(f => t.indexOf(f) >= 0); };
   const inFiles = filesUnder(r.shell.UD).filter(f => holds(fs.readFileSync(f))).map(f => path.basename(f)), inSaid = r.shell.said.filter(holds).length, sent = w.service.concat(w.relay, w.keyBodies).filter(holds).length;
   const saved = /"teamKeys"/.test(fs.readFileSync(path.join(r.shell.UD, "desk.json"), "utf8")), inState = holds(JSON.stringify(T.signinState())) || holds(JSON.stringify(T.signinView()));
   await channelStop(T);
-  const ok = !!x.join && x.join.own && x.join.handed && x.join.door && x.kept && before === null && !!view.opens && view.opens.team === d.team && !!view.join && inFiles.length === 0 && inSaid === 0 && sent === 0 && saved && !inState;
-  return { ok, detail: brief({ join: x.join, kept: x.kept, opens: !!view.opens, waits: !!view.join, inFiles, inSaid, sent, saved, inState }) };
+  const ok = !!x.join && x.join.own && x.join.handed && x.join.door && x.kept && before === null && !!view.opens && view.opens.team === d.team && !!view.join && readsOn && had && !refused.reads && refused.stays && inFiles.length === 0 && inSaid === 0 && sent === 0 && saved && !inState;
+  return { ok, detail: brief({ join: x.join, kept: x.kept, opens: !!view.opens, waits: !!view.join, readsOn, had, refused, inFiles, inSaid, sent, saved, inState }) };
 }
 async function handedPickScene(src) {
   const x = await handedRun(src, "two");
