@@ -1839,53 +1839,6 @@ try {
   } catch (e) { d6NeverWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6Never, "D6-never-hide Stay hides an ordinary close, and the installer, the session ending, a refusal and a quit do not (" + d6NeverWhy + ")");
 
-  let d6Quit = false, d6QuitWhy = "", stayOk = false, closeOk = false;
-  try {
-    if (typeof mainTest.trayQuit !== "function") d6QuitWhy = "no trayQuit";
-    else {
-      const w = winFor();
-      const sm = new Map();
-      sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-tray", pax: "Tray Person", intentBox: "Tray draft" }], activeTabId: "t-tray" }));
-      mainTest.sessionHeld.set(w.webContents.id, sm);
-      const q0 = appQuits;
-      const asks = () => madeWins.reduce((n, win) => n + (win.sent || []).filter(ch => ch === "etiuda:ask-close").length, 0);
-      const asks0 = asks();
-      const sealed = mainTest.trayQuit() === true;
-      const tf = mainTest.tabsFile();
-      const raw = fs.existsSync(tf) ? fs.readFileSync(tf) : Buffer.alloc(0);
-      const text = raw.toString("utf8");
-      const sealedOk = sealed && appQuits === q0 + 1 && asks() === asks0 && text.indexOf("Tray draft") < 0 && text.indexOf("Tray Person") < 0 && raw.length > 0;
-      try { fs.unlinkSync(tf); } catch { /* none */ }
-      /* A failed seal asks through the desk window's own close, held; Confirm ends the program, Cancel leaves it all as it was. */
-      mainTest.setQuitting(false);
-      const dw = mainTest.deskWindow();
-      /* an earlier leg drove this window's close and left it let go */
-      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.webContents.etiudaLost = null; dw.etiudaSessionEnd = false; dw.etiudaInstallerClose = false; dw.etiudaRefusalClose = false;
-      dw.close = function () {
-        this.closes++;
-        const ev = closeEv();
-        (this.listeners.close || []).forEach(fn => fn(ev));
-        if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
-      };
-      const askedOf = () => (dw.sentEvents || []).filter(x => x.ch === "etiuda:ask-close");
-      for (const answer of ["stay", "close"]) {
-        sealOk = false;
-        const q1 = appQuits, a1 = askedOf().length;
-        const asked = mainTest.trayQuit() === false && askedOf().length === a1 + 1 && askedOf()[a1].args[0] === "quit" && appQuits === q1;
-        sealOk = true;
-        mainTest.closeAnswered(dw, "asked");
-        mainTest.closeAnswered(dw, answer);
-        const after = answer === "stay" ? appQuits === q1 && dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked : appQuits === q1 + 1;
-        (answer === "stay" ? (v) => { stayOk = v; } : (v) => { closeOk = v; })(asked && after);
-        mainTest.setQuitting(false);
-      }
-      mainTest.sessionHeld.delete(w.webContents.id);
-      d6Quit = sealedOk && stayOk && closeOk;
-      if (!d6Quit) d6QuitWhy = JSON.stringify({ sealedOk: sealedOk, stayOk: stayOk, closeOk: closeOk, quits: appQuits - q0, bytes: raw.length });
-    }
-  } catch (e) { d6QuitWhy = String(e && e.message || e).split("\n")[0]; sealOk = true; mainTest.setQuitting(false); }
-  check(d6Quit, "D6-quit-tabs Quit from the tray seals the open tabs and quits, and where the seal fails it asks as a close does, Cancel leaving everything as it was and Confirm ending the program (" + d6QuitWhy + ")");
-
   let d6Update = false, d6UpdateWhy = "";
   try {
     if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(false);
@@ -1912,68 +1865,95 @@ try {
   } catch (e) { d6UpdateWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6Update, "D6-update-close an installer close of a window that had hidden still ends the process (" + d6UpdateWhy + ")");
 
-  /* The Menu's Quit Etiuda Desk goes down the window's own close, so it asks as the X does, and unlike the X it ignores the tray
-     setting: nothing hides, whichever way that setting stands, and the person's "stay" leaves the X as it was. */
-  let d6MenuQuit = false, d6MenuQuitWhy = "";
-  const wasFrom = RecWin.fromWebContents;
-  try {
-    const shape = {};
-    for (const quitOnClose of [false, true]) {
-      if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(quitOnClose);
-      const w = winFor();
-      w.hides = 0;
-      w.hide = () => { w.hides++; };
-      const heard = {};
-      w.on = (k, fn) => { heard[k] = fn; };
-      mainTest.wireHold(w, () => {});
-      w.close = function () {
-        this.closes++;
-        const ev = closeEv();
-        (heard.close || noop)(ev);
-        this.lastPrevented = ev.prevented;
-        if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
-      };
-      RecWin.fromWebContents = () => w;
-      const press = act => onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), act);
-      const q0 = appQuits;
-      press("quit");
-      const asked = w.sent.filter(ch => ch === "etiuda:ask-close").length;
-      mainTest.closeAnswered(w, "asked");
-      mainTest.closeAnswered(w, "stay");
-      const stayed = [appQuits - q0, w.hides, w.etiudaCloseAsking === false].join("/");
-      press("close");
-      const xAfterStay = quitOnClose ? appQuits - q0 : w.hides; /* off: the X asks and quits nothing yet; on: it hides */
-      mainTest.closeAnswered(w, "stay");
-      w.hides = 0;
-      press("quit");
-      mainTest.closeAnswered(w, "asked");
-      mainTest.closeAnswered(w, "close");
-      const gone = [appQuits - q0, w.hides].join("/");
-      shape[quitOnClose ? "off" : "on"] = [asked, stayed, xAfterStay, gone, w.sentArgs.join(",")].join("|");
-    }
-    const bare = winFor();
-    bare.hides = 0; bare.hide = () => { bare.hides++; };
-    const heardB = {};
-    bare.on = (k, fn) => { heardB[k] = fn; };
-    mainTest.wireHold(bare, () => {});
-    bare.close = function () {
+  /* THE QUIT, from the tray's own item and from the Menu's, is one function. It seals the open conversations first. Sealed (or nothing to
+     seal), the window's held close asks the page only about editors holding unsaved text: "none" ends the program with the window never
+     shown, "asked" shows it, Cancel leaves everything as it was and Confirm ends it. Unsealed, the window is shown and the question
+     names the conversations too. The tray setting, on or off, changes none of it, and the X after it is as the setting says. */
+  const quitTrace = async (via, quitOnClose) => {
+    if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(quitOnClose);
+    const dw = mainTest.deskWindow();
+    dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+    dw.webContents.etiudaLost = null; dw.etiudaSessionEnd = false; dw.etiudaInstallerClose = false; dw.etiudaRefusalClose = false;
+    dw.sentEvents = []; dw.sent = []; dw.shows = 0; dw.hides = 0;
+    dw.show = () => { dw.shows++; }; dw.hide = () => { dw.hides++; };
+    dw.close = function () {
       this.closes++;
       const ev = closeEv();
-      (heardB.close || noop)(ev);
+      (this.listeners.close || []).forEach(fn => fn(ev));
       if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
     };
-    RecWin.fromWebContents = () => bare;
-    if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(false);
-    const q1 = appQuits;
-    onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), "quit");
-    mainTest.closeAnswered(bare, "none");
-    const none = [appQuits - q1, bare.hides].join("/");
-    d6MenuQuit = shape.on === "1|0/0/true|1|1/0|etiuda:ask-close:quit,etiuda:ask-close:quit"
-      && shape.off === "1|0/0/true|0|1/0|etiuda:ask-close:quit,etiuda:ask-close:close,etiuda:ask-close:quit" && none === "1/0";
-    if (!d6MenuQuit) d6MenuQuitWhy = JSON.stringify({ shape: shape, none: none });
-  } catch (e) { d6MenuQuitWhy = String(e && e.message || e).split("\n")[0]; }
-  finally { RecWin.fromWebContents = wasFrom; mainTest.setQuitting(false); }
-  check(d6MenuQuit, "D6-menu-quit the Menu's Quit asks as a close does, with the tray setting on or off hides nothing and quits when the page answers none or close, and stay leaves the quit unmade and the X as the setting says (" + d6MenuQuitWhy + ")");
+    const from = RecWin.fromWebContents;
+    RecWin.fromWebContents = () => dw;
+    const asked = () => dw.sentEvents.filter(x => x.ch === "etiuda:ask-close");
+    const word = () => { const a = asked(); return a.length ? a[a.length - 1].args[0] : "none"; };
+    const trigger = () => (via === "menu" ? onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), "quit") : mainTest.trayQuit());
+    const sm = new Map();
+    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-q", pax: "Quit Person", intentBox: "Quit draft" }], activeTabId: "t-q" }));
+    const holder = winFor();
+    mainTest.sessionHeld.set(holder.webContents.id, sm);
+    const q = () => appQuits;
+    const out = {};
+    try {
+      /* a page with no editor holding changes */
+      let q0 = q();
+      trigger();
+      const w1 = word(), before = q() - q0;
+      mainTest.closeAnswered(dw, "none");
+      const back = mainTest.readSavedTabs();
+      out.s1 = [w1, before, q() - q0, dw.shows, dw.hides, back.indexOf("Quit Person") >= 0].join("|");
+      /* a page with an editor holding changes: asked, Cancel, then Confirm */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+      dw.sentEvents = []; dw.shows = 0;
+      q0 = q();
+      trigger();
+      mainTest.closeAnswered(dw, "asked");
+      const shown = dw.shows;
+      mainTest.closeAnswered(dw, "stay");
+      const afterStay = [q() - q0, dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked && !dw.etiudaQuitSealed].join("/");
+      trigger();
+      mainTest.closeAnswered(dw, "asked");
+      mainTest.closeAnswered(dw, "close");
+      out.s2 = [word(), shown, afterStay, q() - q0].join("|");
+      /* conversations that could not be sealed: the window comes back and the question names them too */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+      dw.sentEvents = []; dw.shows = 0;
+      q0 = q(); sealOk = false;
+      const ret = trigger();
+      sealOk = true;
+      const w3 = word(), shows3 = dw.shows;
+      mainTest.closeAnswered(dw, "asked");
+      mainTest.closeAnswered(dw, "stay");
+      const stayQ = q() - q0;
+      sealOk = false; trigger(); sealOk = true;
+      mainTest.closeAnswered(dw, "asked");
+      mainTest.closeAnswered(dw, "close");
+      out.s3 = [w3, via === "tray" ? ret : "-", shows3, stayQ, q() - q0].join("|");
+      /* the X after all this is as the setting says */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; mainTest.setQuitting(false);
+      dw.sentEvents = []; dw.hides = 0;
+      const ev = closeEv();
+      (dw.listeners.close || []).forEach(fn => fn(ev));
+      out.x = !quitOnClose ? [dw.hides, asked().length].join("/") : [dw.hides, word()].join("/");
+    } finally {
+      RecWin.fromWebContents = from;
+      mainTest.sessionHeld.delete(holder.webContents.id);
+      mainTest.setQuitting(false);
+      try { fs.unlinkSync(mainTest.tabsFile()); } catch { /* none */ }
+    }
+    return out;
+  };
+  for (const via of ["tray", "menu"]) {
+    let why = "", ok = false;
+    try {
+      const on = await quitTrace(via, false), off = await quitTrace(via, true);
+      const same = k => on[k] === off[k];
+      ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true|1" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
+        && same("s1") && same("s2") && same("s3") && on.x === "1/0" && off.x === "0/close";
+      if (!ok) why = JSON.stringify({ on, off });
+    } catch (e) { why = String(e && e.message || e).split("\n")[0]; }
+    check(ok, (via === "tray" ? "D6-quit-tabs the tray's Quit" : "D6-menu-quit the Menu's Quit") + " seals the open conversations and asks only about editors holding changes (none: ends with the window never shown; asked: shown, Cancel leaves all as it was, Confirm ends it); unsealed it shows the window and asks, naming the conversations too; the tray setting on or off changes none of it and the X is as the setting says (" + why + ")");
+  }
+
 
   let d6Login = false, d6LoginWhy = "";
   try {

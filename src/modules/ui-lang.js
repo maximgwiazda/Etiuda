@@ -1017,6 +1017,8 @@ UI_STRINGS.pl={
   "Quit ##button":"Zakończ",
   "A conversation in progress will be lost.":"Trwająca rozmowa zostanie utracona.",
   "Conversations in progress will be lost: {N}.":"Trwające rozmowy zostaną utracone: {N}.",
+  "[[WORD: Unsaved changes in an editor will be lost.]]":"[[WORD: Polish of: Unsaved changes in an editor will be lost.]]",
+  "[[WORD: Unsaved changes in editors will be lost: {N}.]]":"[[WORD: Polish of: Unsaved changes in editors will be lost: {N}.]]",
   "Ends Etiuda Desk completely, not to the tray":"Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika",
   "no text yet":"jeszcze bez tekstu",
   "Copy the report: counts and environment only, never your content":"Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",

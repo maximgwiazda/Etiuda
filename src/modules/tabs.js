@@ -821,14 +821,22 @@ function closeAllTabs(){
    was asked, and a standing Undo waits hidden until it is answered. */
 function askClose(answer, how){
   snapshotActiveTab();
-  const n=tabs.filter(tabHasWork).length;
-  if(!n){ answer("none"); return; }
+  /* The X names the conversations in progress. A quit the shell has sealed them for ("quit-sealed") names only the editors holding
+     unsaved changes, which the saved session does not hold; one it could not seal ("quit") names both. */
+  const quit=how==="quit"||how==="quit-sealed";
+  const n=how==="quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
+  const m=quit && typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
+  if(!n && !m){ answer("none"); return; }
   answer("asked");
-  const quit=how==="quit";
+  const body=()=>(n ? '<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
+      : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>' : "")
+    +(m ? '<p>'+esc(m===1 ? t("[[WORD: Unsaved changes in an editor will be lost.]]")
+      : t("[[WORD: Unsaved changes in editors will be lost: {N}.]]").replace("{N}",String(m)))+'</p>' : "");
   const up=document.getElementById("eCloseAsk");
   /* A question already up keeps its one bubble and takes the words of whichever asked last. */
   if(up){
     up.querySelector("#eCloseAskT").textContent=t(quit?"Quit Etiuda Desk?":"Close Etiuda Desk?");
+    up.querySelector("#eCloseAskBody").innerHTML=body();
     up.querySelector("#eCloseGo").textContent=t(quit?"Quit ##button":"Confirm");
     return;
   }
@@ -841,8 +849,7 @@ function askClose(answer, how){
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eCloseAskT");
   el.innerHTML='<h3 id="eCloseAskT">'+esc(t(quit?"Quit Etiuda Desk?":"Close Etiuda Desk?"))+'</h3>'
-    +'<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
-      : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>'
+    +'<div id="eCloseAskBody">'+body()+'</div>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t(quit?"Quit ##button":"Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eCloseStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);

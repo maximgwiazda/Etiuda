@@ -7441,7 +7441,8 @@ What is typed here stays in this browser.`;
     "currentCatalog",
     "storedCatalog",
     "saveOwnWork",
-    "betweenConversations"
+    "betweenConversations",
+    "unsavedEditors"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
   function wireHooks(map) {
@@ -9586,6 +9587,8 @@ What is typed here stays in this browser.`;
     "Quit ##button": "Zakończ",
     "A conversation in progress will be lost.": "Trwająca rozmowa zostanie utracona.",
     "Conversations in progress will be lost: {N}.": "Trwające rozmowy zostaną utracone: {N}.",
+    "[[WORD: Unsaved changes in an editor will be lost.]]": "[[WORD: Polish of: Unsaved changes in an editor will be lost.]]",
+    "[[WORD: Unsaved changes in editors will be lost: {N}.]]": "[[WORD: Polish of: Unsaved changes in editors will be lost: {N}.]]",
     "Ends Etiuda Desk completely, not to the tray": "Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika",
     "no text yet": "jeszcze bez tekstu",
     "Copy the report: counts and environment only, never your content": "Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
@@ -15761,16 +15764,19 @@ What is typed here stays in this browser.`;
   }
   function askClose(answer, how) {
     snapshotActiveTab();
-    const n = tabs.filter(tabHasWork).length;
-    if (!n) {
+    const quit = how === "quit" || how === "quit-sealed";
+    const n = how === "quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
+    const m = quit && typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
+    if (!n && !m) {
       answer("none");
       return;
     }
     answer("asked");
-    const quit = how === "quit";
+    const body = () => (n ? "<p>" + esc(n === 1 ? t("A conversation in progress will be lost.") : t("Conversations in progress will be lost: {N}.").replace("{N}", String(n))) + "</p>" : "") + (m ? "<p>" + esc(m === 1 ? t("[[WORD: Unsaved changes in an editor will be lost.]]") : t("[[WORD: Unsaved changes in editors will be lost: {N}.]]").replace("{N}", String(m))) + "</p>" : "");
     const up = document.getElementById("eCloseAsk");
     if (up) {
       up.querySelector("#eCloseAskT").textContent = t(quit ? "Quit Etiuda Desk?" : "Close Etiuda Desk?");
+      up.querySelector("#eCloseAskBody").innerHTML = body();
       up.querySelector("#eCloseGo").textContent = t(quit ? "Quit ##button" : "Confirm");
       return;
     }
@@ -15782,7 +15788,7 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "alertdialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eCloseAskT");
-    el.innerHTML = '<h3 id="eCloseAskT">' + esc(t(quit ? "Quit Etiuda Desk?" : "Close Etiuda Desk?")) + "</h3><p>" + esc(n === 1 ? t("A conversation in progress will be lost.") : t("Conversations in progress will be lost: {N}.").replace("{N}", String(n))) + '</p><div class="tour-actions"><button type="button" class="btn" id="eCloseGo">' + esc(t(quit ? "Quit ##button" : "Confirm")) + '</button><button type="button" class="btn primary" id="eCloseStay">' + esc(t("Cancel")) + "</button></div>";
+    el.innerHTML = '<h3 id="eCloseAskT">' + esc(t(quit ? "Quit Etiuda Desk?" : "Close Etiuda Desk?")) + '</h3><div id="eCloseAskBody">' + body() + '</div><div class="tour-actions"><button type="button" class="btn" id="eCloseGo">' + esc(t(quit ? "Quit ##button" : "Confirm")) + '</button><button type="button" class="btn primary" id="eCloseStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("winClose"));
     const done = (a) => {
@@ -22817,6 +22823,7 @@ What is typed here stays in this browser.`;
     edCanSave: () => edCanSave,
     edCatalogTaken: () => edCatalogTaken,
     edDirty: () => edDirty,
+    edDirtyWins: () => edDirtyWins,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
     edKeys: () => edKeys,
@@ -49411,7 +49418,8 @@ What is typed here stays in this browser.`;
       takeSyncedDesk,
       runShortcut,
       saveOwnWork,
-      betweenConversations
+      betweenConversations,
+      unsavedEditors: () => edDirtyWins().length
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();

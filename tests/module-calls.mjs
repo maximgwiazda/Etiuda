@@ -6028,6 +6028,32 @@ const CARD_B = {
           "Close Etiuda Desk?/Confirm|Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit|Zamknąć Etiudę Desk?/Potwierdź|Zakończyć Etiudę Desk?/Zakończ|1/Quit Etiuda Desk?/Quit|1/Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit"));
     }
 
+    /* 1012c4: what the question names follows what will happen. The X names conversations in progress alone. Quit after the shell has sealed
+       them names editors holding unsaved changes alone, and asks nothing where there are none; Quit that could not seal names both. */
+    {
+      const HK = (await import(MOD("hooks.js"))).hooks;
+      const askHow = how => T.askClose(a => answers.push(a), how);
+      const paras = () => (asking()[0] ? [...asking()[0].innerHTML.matchAll(/<p>([^<]*)<\/p>/g)].map(m => m[1]).join(" // ") : "-");
+      const dismiss = () => { const n = asking()[0]; if (n) (n.btns["#eCloseStay"].onclick || (() => {}))(); };
+      const run = (work, editors, how) => {
+        start(work ? [["dp-a", "Anna"]] : [["dp-a", ""]], "dp-a");
+        HK.unsavedEditors = () => editors;
+        answers.length = 0;
+        askHow(how);
+        const r = answers.join("+") + ":" + paras();
+        dismiss();
+        return r;
+      };
+      const r = [run(true, 2, "close"), run(false, 2, "close"), run(true, 0, "quit-sealed"), run(false, 0, "quit-sealed"), run(false, 2, "quit-sealed"),
+        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit")];
+      delete HK.unsavedEditors;
+      const W1 = "[[WORD: Unsaved changes in an editor will be lost.]]", WN = "[[WORD: Unsaved changes in editors will be lost: {N}.]]".replace("{N}", "2");
+      check("tabs.js", "1012c4 the X names conversations alone, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both",
+        () => eq(r.join("|"),
+          ["asked:A conversation in progress will be lost.", "none:-", "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
+            "asked:A conversation in progress will be lost. // " + W1, "none:-"].join("|")));
+    }
+
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
     const HO = await import(MOD("host.js"));
     const hostWas = globalThis.window.E_HOST, heardAsk = [], toShell = [];
