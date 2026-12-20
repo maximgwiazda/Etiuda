@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 204 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 213 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1208,7 +1208,55 @@ try {
         + J({ before, up, after }));
     } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
 
-    const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.indexOf("function caretPaste("), pEnd = PASTE_SRC.indexOf("\n}\n", pAt);
+    /* cr14, cr15: A REWORDED TEXT PUT BY ENTER KEEPS THE SAME RULES. Its one timer, the wait before the selection is read again, is
+       held here by its length, so a second opening and its copy come inside it on any machine. */
+    if (WIN) {
+      const SEL15 = "hi we look in to it", OUT15 = "Hi, we are looking into it.", RW15 = SH.pickClipText(OUT15, process.platform);
+      const overWith = async (id, sel) => { caret.sel = sel; await over(id); caret.sel = null; };
+      caret.hold = [];
+      await shut(); await over("4242");
+      s0 = since();
+      await copyOf("c-lamp");
+      await overWith("5252", SEL15);
+      SH.__rw.result(OUT15);
+      caret.sel = SEL15;
+      const putLate = pickerPage.E_PICK.put();
+      await tick(60);
+      const before14 = did(s0);
+      const release14 = caret.hold.splice(0);
+      caret.hold = null;
+      release14.forEach(fn => fn());
+      const got14 = await putLate, after14 = did(s0);
+      check(before14.written === 1 && J(before14.pasted) === J(["4242"]) && got14 === true && after14.written === 2 && clip[clip.length - 1] === RW15
+        && J(after14.pasted) === J(["4242", "5252"]),
+        "cr14 a reworded text put while the last paste is still out leaves the clipboard alone until that paste has answered: " + J({ before: before14, got: got14, after: after14 }));
+
+      await shut(); await overWith("4242", SEL15);
+      await tick(5);
+      SH.__rw.result(OUT15);
+      s0 = since();
+      const timerWas = globalThis.setTimeout, timers = [];
+      globalThis.setTimeout = (fn, ms, ...a) => (ms === 150 ? (timers.push(fn), 0) : timerWas(fn, ms, ...a));
+      const putOut = pickerPage.E_PICK.put();
+      await tick(5);
+      globalThis.setTimeout = timerWas;
+      const waits = timers.length;
+      await over("5252");
+      caret.sel = SEL15;
+      const next = copyOf("c-lamp");
+      await tick(60);
+      const before15 = did(s0), clip15 = clip[clip.length - 1];
+      timers.forEach(fn => fn());
+      const got15 = await putOut;
+      const next15 = await next, after15 = did(s0);
+      check(waits === 1 && before15.written === 1 && clip15 === RW15 && got15 === false && next15 === true && after15.written === 2
+        && J(after15.pasted) === J(["5252"]) && /lamp/.test(clip[clip.length - 1]),
+        "cr15 a copy from a second opening inside a put's own wait writes nothing until the put has finished, and the put then pastes nothing over the newer opening: "
+        + J({ waits, before: before15, put: got15, copy: next15, after: after15 }));
+      caret.sel = null;
+    } else { check(true, "cr14 not Windows: no helper, so no paste to wait for"); check(true, "cr15 not Windows: a put there has no wait of its own"); }
+
+    const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.search(/function (holdPasted|caretPaste)\(/), pEnd = PASTE_SRC.indexOf("\n}\n", PASTE_SRC.indexOf("function caretPaste("));
     const freed = await new Function("caretTool", "execFile", "CARET_PASTE_MS", "CARET_FREE_MS", "let pickPasted = null;\n" + PASTE_SRC.slice(pAt, pEnd + 2)
       + "\ncaretPaste('1', () => {});\nreturn pickPasted && Promise.race([pickPasted.then(() => 'free'), new Promise(go => setTimeout(() => go('held'), 1000))]);")(
       () => "caret.exe", () => {}, 1, 20);
@@ -1558,9 +1606,9 @@ try {
       const runPut = async src => {
         const ran = [];
         const fn = new Function("e", "fromPicker", "pickerWorks", "pickReworded", "pickClipText", "pickSelectedNow", "pickTarget", "clipboard", "hidePicker",
-          "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", src);
+          "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", "pickPress", "pickStands", "pickCopyOut", "pickPasted", "holdPasted", "CARET_SELECTION_MS", "CARET_FREE_MS", src);
         const got = await fn({}, () => true, () => true, RW_OUT, t => t, RW_SEL, "4242", { writeText: () => ran.push("write") }, () => ran.push("hide"),
-          p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"));
+          p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"), 1, () => true, 0, Promise.resolve(), () => () => {}, 1, 1);
         return { got, ran };
       };
       const lines = body.split("\n").filter(l => l.indexOf("plant:reword-put-same") >= 0);
@@ -1851,7 +1899,7 @@ try {
     }
   }
 
-  /* cr1 to cr3, cr7 to cr9: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
+  /* cr1 to cr3, cr7 to cr9, cr16 to cr20: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
      answers only when a check lets it, in the order it was asked, so a press or a keystroke can come before the answer. Every
      call is listed as it leaves the page. */
   let seenRun = null;
@@ -1860,19 +1908,20 @@ try {
     seenRun = () => {
       const L = {}, calls = [], out = [], E = {};
       let onOpen = null;
-      ["q", "who", "rows", "lang"].forEach(n => { E[n] = { value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0,
-        focus() { E.focused = n; }, setAttribute() {}, querySelectorAll: () => [], addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }; });
-      const ask = line => { calls.push(line); return new Promise(done => out.push({ line, done })); };
+      ["q", "who", "rows", "lang"].forEach(n => { E[n] = { value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0, attrs: {},
+        focus() { E.focused = n; }, setAttribute(k, v) { this.attrs[k] = String(v); }, querySelectorAll: () => [], addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }; });
+      const ask = line => { calls.push(line); return new Promise((done, fail) => out.push({ line, done, fail })); };
       const D = { getElementById: id => E[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
       new Function("window", "document", script)({ E_PICK: { who: name => ask("who " + name), tab: id => ask("tab " + id), lang: () => ask("lang"), find: qy => ask("find " + qy),
-        takeSuggest: id => ask("take " + id), rowsOf: id => ask("rows " + id), copy: w => { calls.push("copy " + w); }, close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
+        takeSuggest: id => ask("take " + id), rowsOf: id => ask("rows " + id), copy: w => ask("copy " + w), close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
       return { E, calls,
         open: o => { onOpen(J5(Object.assign({ rows: pRows, words: {}, chords: { tabNext: [{ ctrl: true, code: "Tab", key: "Tab" }] }, lang: "en", langs: 2, who: "Anna", name: "Anna" }, o || {}))); calls.length = 0; },
         key: (el, k, mods) => L[el + ":keydown"](Object.assign({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} }, mods || {})),
         click: i => L["rows:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
         lang: () => L["lang:click"](),
         type: (el, text) => { E[el].value = text; if (L[el + ":input"]) L[el + ":input"](); },
-        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; } };
+        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; },
+        fail: async line => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].fail(new Error("refused")); await tick(2); return true; } };
     };
     const CTRL = { ctrlKey: true };
     /* The same calls, put to the desk's own page in the order they left: what the copy would be. */
@@ -1912,14 +1961,7 @@ try {
     c3.open();
     c3.E.who.value = "Marek";
     c3.lang();
-    const c4 = seenRun();
-    c4.open();
-    c4.E.who.value = "Marek";
-    c4.key("who", "Tab", CTRL);
-    c4.key("q", "Enter");
-    check(J5(c3.calls) === J5(["who Marek", "lang"]) && J5(c4.calls) === J5(["who Marek", "tab tabNext", 'copy {"id":"a","vi":0}']),
-      "cr3 the language button sends a name typed first too, and a copy pressed straight after a change of conversation reaches the desk after the change: "
-      + J5({ lang: c3.calls, tab: c4.calls }));
+    check(J5(c3.calls) === J5(["who Marek", "lang"]), "cr3 the language button sends a name typed first too: " + J5(c3.calls));
 
     /* A desk's answer for one customer: its index holds each reply as that customer would read it. */
     const deskFor = (name, over) => {
@@ -1955,6 +1997,72 @@ try {
     await c9.answer("tab tabNext", deskFor("Anna"));
     check(c9first === "Anna" && c9then === "Celina" && face(c9).name === "Dora",
       "cr9 of two changes the last alone is shown, and an answer from before an opening does not land in it: " + J5([c9first, c9then, face(c9).name]));
+
+    /* cr16 to cr20: NO CHOICE IS TAKEN WHILE THE ROWS SHOWN ARE ONES THE DESK HAS LEFT. */
+    const copiesOf = c => c.calls.filter(x => x.indexOf("copy ") === 0).map(x => JSON.parse(x.slice(5)).id).join();
+    const everyWay = c => { c.key("q", "Enter"); c.key("q", "Enter", { shiftKey: true }); c.key("q", "1", { code: "Digit1", ctrlKey: true }); c.click(1); };
+    const busy = c => c.E.rows.attrs["aria-busy"] === "true";
+    const rowsOfB = { rows: [R("new-1"), R("new-2")] };
+    const c16 = seenRun();
+    c16.open(); c16.key("q", "Tab", CTRL); everyWay(c16);
+    const c16out = [copiesOf(c16), busy(c16)];
+    await c16.answer("tab tabNext", Object.assign({ who: "Bella", name: "Bella" }, rowsOfB));
+    const c16back = busy(c16);
+    c16.key("q", "Enter");
+    const c16l = seenRun();
+    c16l.open(); c16l.lang(); everyWay(c16l);
+    const c16lang = copiesOf(c16l);
+    const dimRule = (/#rows\[aria-busy=true\]\{([^}]*)\}/.exec(doc) || [])[1] || "";
+    check(J5(c16out) === J5(["", true]) && c16back === false && copiesOf(c16) === "new-1" && c16lang === ""
+      && /opacity:\.\d+;transition:opacity [^;]* 120ms/.test(dimRule) && /prefers-reduced-motion:reduce\)\{[^\n]*#rows\[aria-busy=true\]\{transition-duration:0s\}/.test(doc),
+      "cr16 Enter, Shift+Enter, Ctrl+1 and a click between a change of conversation or language and its answer copy nothing, the list busy and dimmed after a moment; then Enter copies the new row: "
+      + J5({ out: c16out, back: c16back, copied: copiesOf(c16), lang: c16lang, rule: dimRule }));
+
+    const c17 = seenRun();
+    c17.open(SELB); c17.key("q", "1", { code: "Digit1", altKey: true }); everyWay(c17); c17.key("q", "1", { code: "Digit1", altKey: true });
+    const c17out = [copiesOf(c17), c17.calls.filter(x => x.indexOf("take ") === 0).length];
+    await c17.answer("take t:lamp", Object.assign({ picked: ["t:lamp"] }, rowsOfB));
+    c17.key("q", "Enter");
+    check(J5(c17out) === J5(["", 1]) && copiesOf(c17) === "new-1", "cr17 and the same after a suggestion is taken, which is not taken twice either: " + J5({ out: c17out, copied: copiesOf(c17) }));
+
+    const c18 = seenRun();
+    c18.open(); c18.click(0); c18.click(1);
+    const c18one = copiesOf(c18);
+    await c18.answer('copy {"id":"a","vi":0}', false);
+    c18.click(1);
+    const c18two = copiesOf(c18);
+    const freed = [];
+    for (const how of ["empty", "refused"]) {
+      const end = (c, line) => how === "empty" ? c.answer(line, null) : c.fail(line);
+      const t = seenRun(); t.open(); t.key("q", "Tab", CTRL); const tBusy = busy(t); await end(t, "tab tabNext");
+      t.type("q", "b"); await t.answer("find b", rowsOfB); t.key("q", "Enter");
+      const s = seenRun(); s.open(SELB); s.key("q", "1", { code: "Digit1", altKey: true }); const sBusy = busy(s); await end(s, "take t:lamp"); s.click(1);
+      const p = seenRun(); p.open(); p.click(0); const pBusy = busy(p); await end(p, 'copy {"id":"a","vi":0}'); p.click(1);
+      freed.push([tBusy, sBusy, pBusy, copiesOf(t), copiesOf(s), copiesOf(p)].join(" "));
+    }
+    check(c18one === "a" && c18two === "a,b" && freed.every(f => f === "true true true new-1 b a,b"),
+      "cr18 another row pressed while a copy is out is not copied, and once that copy comes back with nothing the next press is; an empty answer and a refused one free the window alike: " + J5({ c18one, c18two, freed }));
+
+    const c19 = seenRun();
+    c19.open(); c19.key("q", "Tab", CTRL); c19.open();
+    const c19open = busy(c19);
+    c19.key("q", "Tab", CTRL);
+    await c19.answer("tab tabNext", Object.assign({ who: "Old", name: "Old" }, rowsOfB));
+    c19.key("q", "Enter");
+    const c19old = [busy(c19), copiesOf(c19), c19.E.who.value];
+    await c19.answer("tab tabNext", Object.assign({ who: "Bella", name: "Bella" }, rowsOfB));
+    c19.key("q", "Enter");
+    check(c19open === false && J5(c19old) === J5([true, "", "Anna"]) && copiesOf(c19) === "new-1",
+      "cr19 an opening clears the wait, and an answer from before it ends no wait begun since: " + J5({ open: c19open, old: c19old, then: copiesOf(c19) }));
+
+    const c20 = seenRun();
+    c20.open(); c20.key("who", "Tab", CTRL);
+    const c20shut = c20.E.who.readOnly;
+    await c20.answer("tab tabNext", Object.assign({ who: "Bella", name: "Bella" }, rowsOfB));
+    const c20free = c20.E.who.readOnly;
+    c20.E.who.value = "Marek"; c20.key("who", "Enter"); const c20name = busy(c20); c20.key("q", "Enter");
+    check(c20shut === true && c20free === false && c20name === false && J5(c20.calls.slice(1)) === J5(["who Marek", 'copy {"id":"new-1","vi":0}']),
+      "cr20 the name field takes no typing while the conversation changes and is free at its answer; a name, Enter and Enter still copy at once: " + J5({ shut: c20shut, free: c20free, calls: c20.calls }));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the
@@ -2368,7 +2476,7 @@ try {
   const writes = shellCode.match(/clipboard\s*\.\s*write\w*\s*\(/g) || [];
   /* Three places: the desk's own copy, the reword's result the shell itself kept (pickReworded), and Copy the path on a
      catalog's row, which writes the path of a file in the catalog folder. */
-  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget;pickReworded="";clipboard\.writeText\(text\);hidePicker\(true\);/.test(shellCode);
+  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget;const press=pickPress;if\(!pickStands\(press\)\|\|pickCopyOut===press\)return false;pickReworded="";pickCopyOut=press;return pickPasted\.then\(\(\)=>\{if\(!pickStands\(press\)\)return false;clipboard\.writeText\(text\);/.test(shellCode);
   const pathSite = /const file=path\.join\(catalogFolder\(\),base\);[^]*?else clipboard\.writeText\(file\);/.test(shellCode);
   check(writes.length === 3 && /clipboard\.writeText\(pickClipText\(v\.text,\s*process\.platform\)\)/.test(shellCode) && putSite && pathSite
     && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 3,
@@ -2642,7 +2750,7 @@ try {
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
   const pasteAfterWrite = /clipboard\.writeText\(pickClipText\(v\.text,process\.platform\)\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
-  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,showPickNote\);else showPickNote\(false\);/.test(shellCode);
+  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\);else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
     "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's: "
     + pasteNames + " mention(s) of caretPaste, " + (pasteAfterWrite ? "after the write" : "NOT after the write"));
@@ -3338,6 +3446,49 @@ try {
   check(openOne7 && openOne7.langs === 1 && badgeHiddenOne === true && langAnsOne && langAnsOne.langs === 1 && langBeforeOne === "en" && langAfterOne === "en",
     "7t with a one-language catalog the badge is hidden and op \"lang\" changes nothing: "
     + JSON.stringify([badgeHiddenOne, langBeforeOne, langAfterOne]));
+
+  /* cr21: the repeat row is filled as every other row is, after a name and after a language. */
+  deskOf([{ id: "c-par", c: "orders", t: "Parcel", en: "Parcel for {NAME} leaves today.", pl: "Dla {NAME} paczka rusza dzisiaj." }]);
+  pickAnswer("who", { name: "Anna Nowak" });
+  pickAnswer("copy", { id: "c-par", vi: 0 });
+  els7.q.value = "";
+  open7(JSON.stringify(pickAnswer("open")));
+  const againRow = () => (/<span class="x">([^<]*)/.exec(els7.rows.innerHTML.split("</li>").find(li => li.indexOf('title="The reply copied last"') > -1) || "") || [])[1] || "none";
+  const again21 = [againRow()];
+  els7.who.value = "Marek Lis"; pg["who:blur"]();
+  await tick(5);
+  again21.push(againRow());
+  els7.who.value = "Ewa Lis"; pg["who:blur"](); els7.q.value = "p"; pg["q:input"]();
+  await tick(5);
+  els7.q.value = ""; pg["q:input"]();
+  again21.push(againRow());
+  pg["lang:click"]();
+  await tick(5);
+  again21.push(againRow());
+  LS.cancelLangTail();
+  AS.putLang("en");
+  pickAnswer("who", { name: "Anna Nowak" });
+  check(JSON.stringify(again21) === JSON.stringify(["Parcel for Anna Nowak leaves today.", "Parcel for Marek Lis leaves today.", "Parcel for Ewa Lis leaves today.", "Dla Ewa Lis paczka rusza dzisiaj."]),
+    "cr21 the repeat row takes a name sent, typed over since or not, and is still there in the new language after a change of language: " + JSON.stringify(again21));
+
+  /* cr22: the line of keys names the language Shift+Enter would copy in the conversation in front. */
+  TB.tabs.splice(0, TB.tabs.length);
+  ST.ssSet(TB.TAB_KEY, "null");
+  TB.initTabs();
+  TB.addTab();
+  AS.putLang("pl");
+  TB.scheduleTabSave();
+  open7(JSON.stringify(pickAnswer("open")));
+  const keyed = () => [els7.lang.textContent, (/Shift\+Enter<\/kbd>:? ?([A-Z]+)/.exec(els7.keys.innerHTML) || [])[1]].join(">");
+  const keyed0 = keyed(), uiWas = HK.hooks.applyLangUI;
+  HK.hooks.applyLangUI = (l, mode) => { if (mode !== "tail") AS.putLang(l); };
+  key7("Tab", "Tab", { ctrlKey: true });
+  await tick(5);
+  const keyed1 = keyed();
+  HK.hooks.applyLangUI = uiWas;
+  LS.cancelLangTail();
+  AS.putLang("en");
+  check(keyed0 === "PL>EN" && keyed1 === "EN>PL", "cr22 after Ctrl+Tab to a conversation in the other language, the Shift+Enter line names the language that conversation's copy would be in: " + JSON.stringify([keyed0, keyed1]));
 
   els7.q.value = "/";
   key7("/", "Slash");
