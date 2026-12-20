@@ -56,6 +56,8 @@ const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.
 const urlOf = name => "file:///" + path.join(lab, name).replace(/\\/g, "/");
 let browser = null;
 
+const KEYRING_PL = "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. "
+  + "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
 const SAID_EN = "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.";
 const ON = { shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "" };
 
