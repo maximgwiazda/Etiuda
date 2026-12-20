@@ -1,8 +1,8 @@
 /* PRIVACY SENDS: what the licence's privacy clause promises, held against what leaves the computer or sits at the relay.
  * node tests/privacy-sends.mjs
  * Three legs, each with a green control beside it: the relay's stored values after a seated hello (P2); the key of a person's synced
- * files, which the licence service may keep and the servers that carry the files never see: the shell sends it to no route of ours but the
- * one it is kept through (P3); and what the AI connection test sends while AI use is off (P4). A leg is red exactly where the product breaks the clause. P3's plants put a key into what a copy
+ * files, which stands in that person's own cloud folder and is in nothing the shell sends our servers (P3); and what the AI connection
+ * test sends while AI use is off (P4). A leg is red exactly where the product breaks the clause. P3's plants put a key into what a copy
  * of the shell's text sends, skipped under ETIUDA_PLANTS=off. No window, no network, no product file is written. */
 import fs from "node:fs";
 import os from "node:os";
@@ -132,9 +132,7 @@ async function relayLeg() {
     "p2m a member's hello on a team holding a raw lead person row leaves it hashed, the lead's own hash (" + member.status + ", found after: " + (afterMember.join("; ") || "none") + ")");
 }
 
-/* ---- P3: the key of a person's synced files. The clause says the licence service keeps it, encrypted, and that the servers that carry the
-   files see identifiers and times alone: so it may go to the service's own route for keys, and to no other route of ours ---- */
-const KEYS_ROUTE = /\/licence\/v1\/store\/keys$/;
+/* ---- P3: the key of a person's synced files: in the person's own cloud folder, and in nothing our servers are sent ---- */
 async function folderLeg() {
   const L = require(path.join(ROOT, "shell", "sync", "store.cjs"));
   /* A stand-in for the provider's service: it keeps the file the folder writes and records every body sent. No request goes out. */
@@ -198,15 +196,15 @@ async function folderLeg() {
   /* Whether any body holds the content key or the lead key's seed. */
   const holds = (sent, secret) => sent.some(t => t.includes(secret));
   const HEX64 = /^[0-9a-f]{64}$/, routeOf = r => (/store\/grant$/.test(r.url) ? "store/grant" : r.url.replace(/^.*\//, ""));
-  /* What our servers were sent that holds either key, by route, the route that keeps them aside. */
-  const leaks = r => r.sent.filter(x => !KEYS_ROUTE.test(x.url) && (holds([x.text], r.keys.k) || holds([x.text], r.keys.s))).map(routeOf);
+  /* What our servers were sent that holds either key, by route. */
+  const leaks = r => r.sent.filter(x => holds([x.text], r.keys.k) || holds([x.text], r.keys.s)).map(routeOf);
   const ROUTES = "store/grant,teams,enrol,store/grant,grant,enrol"; /* the service's grant, then the relay's making or renewal and the enrolment */
   for (const kind of ["microsoft", "google"]) {
     const r = await twoLooks(kind), k = r.keys.k, sd = r.keys.s, routes = r.sent.map(routeOf).join(",");
     const stands = HEX64.test(String(k)) && HEX64.test(String(sd)) && r.looks.every(l => l.state === "on" && l.keys.k === k) && routes === ROUTES;
     check(stands, "p3c-" + kind + " two computers come on over one folder through the shell's own senders (" + r.looks.map(l => l.state + (l.why ? "/" + l.why : "")).join(", ") + "; sent " + routes + ")");
-    check(stands && holds(r.folder, k), "p3-" + kind + " control: the looks made the key that opens the person's synced files, and the scan finds it where they wrote it, the " + kind + " folder");
-    check(stands && leaks(r).length === 0, "p3v-" + kind + " the servers that carry the files are sent neither that key nor the seed beside it, and the licence service only where it keeps them (" + (stands ? leaks(r).join(",") || "none" : "the looks did not stand") + ")");
+    check(stands && holds(r.folder, k), "p3-" + kind + " the key that opens the person's synced files is kept in that person's own " + kind + " folder");
+    check(stands && leaks(r).length === 0, "p3v-" + kind + " nothing our servers are sent holds that key or the seed beside it (" + (stands ? leaks(r).join(",") || "none" : "the looks did not stand") + ")");
   }
   /* Plants: a key put in what the relay is sent, at each of its three routes, turns p3v red. */
   for (const [at, from, to] of [
