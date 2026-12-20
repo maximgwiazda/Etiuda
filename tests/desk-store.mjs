@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-plants-"));
-const EXPECTED = 73;
+const EXPECTED = 74;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -191,20 +191,20 @@ async function main() {
   }
   /* C1r: two of the person's computers, neither holding keys, look at the same instant: one row is made and both end on it, the relay holds
      one store, one grant says it replaces, and nothing is ended; also where the one that lost is not signed in afresh, which is kept to
-     "browser" and never to a store of its own, and joins once it signs in. */
+     "browser" and never to a store of its own, the keys it made for nothing not kept as its own, and joins once it signs in. */
   async function raceScene(stale) {
     const w = worldOf(), a = computer(w, "a"), b = computer(w, "b");
     if (stale) b.signedIn = false;
-    const [la, lb0] = await Promise.all([a.look(), b.look()]);
+    const [la, lb0] = await Promise.all([a.look(), b.look()]), dropped = b.sealed.keys === null;
     b.signedIn = true;
     /* The one that lost may meet the store before its maker has made it at the relay: it waits (paused) and joins at its next look. */
     const lb = lb0.state === "on" ? lb0 : await b.look();
     const teams = [...w.R.stores.values()].filter(st => st.get("team")).length;
     const replaces = w.serviceSent.filter(t => { const j = JSON.parse(t); return j.extra && j.extra.replace === true; }).length;
     const openA = la.state === "on" ? await opens(w.R, la.keys.rt, a.me, la.store) : "off", openB = lb.state === "on" ? await opens(w.R, lb.keys.rt, b.me, lb.store) : "off";
-    const ok = (!stale || (lb0.state === "paused" && lb0.why === "browser")) && la.state === "on" && lb.state === "on" && la.keys.rt === lb.keys.rt && w.f.row().rev === 1 && teams === 1 && replaces === 1 && w.serviceSent.notices.length === 0
+    const ok = (!stale || (lb0.state === "paused" && lb0.why === "browser" && dropped)) && la.state === "on" && lb.state === "on" && la.keys.rt === lb.keys.rt && w.f.row().rev === 1 && teams === 1 && replaces === 1 && w.serviceSent.notices.length === 0
       && openA === "open" && openB === "open" && (lb0.state === "on" || lb0.state === "paused");
-    return { ok, detail: brief({ a: la.state, bFirst: lb0.state + "/" + (lb0.why || ""), b: lb.state, oneStore: !!la.keys && !!lb.keys && la.keys.rt === lb.keys.rt, teams, replaces, ended: w.serviceSent.notices, openA, openB }) };
+    return { ok, detail: brief({ a: la.state, bFirst: lb0.state + "/" + (lb0.why || ""), dropped, b: lb.state, oneStore: !!la.keys && !!lb.keys && la.keys.rt === lb.keys.rt, teams, replaces, ended: w.serviceSent.notices, openA, openB }) };
   }
   /* C1m: b meets a's row before a has made its store at the relay, whose renewal then answers that it holds no such store: b asks to make that
      same store and adopts it, never one of its own in its place. */
@@ -230,7 +230,7 @@ async function main() {
     return { ok, detail: brief({ serviceBodies: w.serviceSent.length, relayBodies: w.relaySent.length, leaks: leaks.length, sealedHas }) };
   }
   /* K1: KEPT BACK IS NOT "NO ROW": a computer whose sign-in is older than the hour and that holds no keys stops at "browser", makes nothing and
-     is never tried again by itself; one holding that row's keys goes on with its own; one holding another store's keys stops too. A sign-in
+     is never tried again by itself; one holding that row's keys goes on with its own; one holding another store's keys stops too, at "replaced". A sign-in
      brings the keys to each. The same for a row the service cannot open ("unavailable") or cannot name: nothing is made. */
   async function sealedScene() {
     const w = worldOf(), a = computer(w, "a"), b = computer(w, "b"), c = computer(w, "c");
@@ -250,7 +250,7 @@ async function main() {
       const l = await d.look({ keeper: k });
       odd.push(l.state + "/" + l.why + "/" + made.length);
     }
-    const ok = la2.state === "on" && la2.keys.rt === rt && [lb, lc].every(l => l.state === "paused" && l.why === "browser") && still && ST.lookAgainIn(lb, 0) === 0 && row.line === "refused" && row.why === "browser"
+    const ok = la2.state === "on" && la2.keys.rt === rt && lb.state === "paused" && lb.why === "browser" && lc.state === "paused" && lc.why === "replaced" && still && ST.lookAgainIn(lb, 0) === 0 && row.line === "refused" && row.why === "browser"
       && lb2.state === "on" && lb2.keys.rt === rt && lc2.state === "on" && lc2.keys.rt === rt && torn.state === "paused" && torn.why === "unreached" && d.sealed.keys === null && odd.every(x => x === "paused/browser/0");
     return { ok, detail: brief({ own: la2.state, none: lb.state + "/" + lb.why, others: lc.state + "/" + lc.why, still, row: row.line + "/" + row.why, after: [lb2.state, lc2.state], torn: torn.state + "/" + torn.why, odd }) };
   }
@@ -376,6 +376,22 @@ async function main() {
     const ok = la.state === "on" && lb.state === "on" && end.ok === true && lb2.state === "ended" && lc.state === "ended" && !lc.keys && kept === mark
       && la2.state === "on" && la2.made === true && !!fresh && fresh.rt !== la.keys.rt && fresh.rt === la2.keys.rt;
     return { ok, detail: brief({ end, b: lb2.state, newOne: lc.state, markKept: kept === mark, fresh: la2.state, made: la2.made, newStore: !!fresh && !!la.keys && fresh.rt !== la.keys.rt }) };
+  }
+
+  /* RK1: the keys replaced elsewhere, the row naming another store than the one this computer's keys open, held back for want of a sign-in in the
+     browser: it waits for that sign-in, its keys kept and nothing written, and is not turned off; the sign-in brings the new keys. */
+  async function replacedScene() {
+    const w = worldOf(), a = computer(w, "a"), b = computer(w, "b");
+    const la = await a.look(), lb = await b.look();
+    const next = Object.assign({}, w.f.row().keys, { k: crypto.randomBytes(32).toString("hex"), s: crypto.randomBytes(32).toString("hex"), rt: crypto.randomBytes(16).toString("hex") });
+    const put = await a.keeper().replace(next, w.f.row().rev), mark = JSON.stringify(w.f.row());
+    b.signedIn = false;
+    const held = await b.look(), same = JSON.stringify(w.f.row()) === mark, line = ST.storeRow({ provider: "microsoft", pol: { on: true, held: false }, look: held, until: T0 + DAY, now: T0, conflicts: 0 });
+    b.signedIn = true;
+    const after = await b.look({ relay: Object.assign({}, relayIo(w.R, w.relaySent, b.me), { renew: async k => ({ ok: !!w.R.stores.get(k.rt), why: "not-enrolled" }) }) });
+    const ok = la.state === "on" && lb.state === "on" && put.ok === true && held.state === "paused" && held.why === "replaced" && same && line.line === "refused" && line.why === "replaced" && line.on === true
+      && after.state === "on" && after.keys.rt === next.rt;
+    return { ok, detail: brief({ put: put.ok, held: held.state + "/" + held.why, same, line: line.line + "/" + line.why, after: after.state + "/" + (after.why || ""), newStore: !!after.keys && after.keys.rt === next.rt }) };
   }
 
   /* L1: this computer leaves by its own signed call to the relay alone, the row neither read nor written: refused, it is not done; taken,
@@ -852,6 +868,7 @@ async function main() {
     ["M1", madeOutageScene, "a store made while the licence service was out is still granted as a replacement and made at the relay at the next look, its maker naming it"],
     ["C4", deletedScene, "the row gone while a computer holds K and S is made again, the same store; with none holding them the next sign-in makes a new store and asks the service for it"],
     ["C6", policyScene, "a managed computer with PersonalStore unset does not sync; on or company it does, held; elsewhere sync is on unless the person turned it off"],
+    ["RK1", replacedScene, "the keys replaced elsewhere and held back here: the row waits for a sign-in in the browser, said as replaced keys, never as turned off, and the sign-in brings the new store"],
     ["E1", endedScene, "turned off everywhere: a computer holding K and S reads the row ended, answers ended and writes nothing back; turned on there since, a new store is made over it"],
     ["C10", pausedScene, "a lapsed store certificate says nothing before three days, then Paused since its lapse; nothing beside a sign-in refusal or once renewed"],
   ];

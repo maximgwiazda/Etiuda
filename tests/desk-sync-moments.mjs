@@ -219,11 +219,16 @@ async function trueLines(pageName) {
   return bad;
 }
 
+/* What the row says where the copy's keys were replaced on another computer. */
+const REPLACED = {
+  en: "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.",
+  pl: "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
+};
 /* m6, answering what differed: each line that waits for a sign-in in the browser, its button, and one press. */
 async function againRow(pageName) {
   const bad = [];
-  for (const [lang, theme, label] of [["en", "light", "Sign in again"], ["pl", "dark", "Zaloguj się ponownie"]]) for (const part of [{ line: "refused" }, { line: "marking", on: false }]) {
-    const page = await boot({ page: pageName, lang, theme, view: Object.assign({}, ON, part, { why: "browser" }) });
+  for (const [lang, theme, label] of [["en", "light", "Sign in again"], ["pl", "dark", "Zaloguj się ponownie"]]) for (const part of [{ line: "refused" }, { line: "marking", on: false }, { line: "refused", why: "replaced" }]) {
+    const page = await boot({ page: pageName, lang, theme, view: Object.assign({}, ON, { why: "browser" }, part) });
     try {
       const read = () => page.evaluate(() => {
         const b = document.querySelector('#setBody [data-row="sync"] [data-e-open="signin"]');
@@ -238,7 +243,7 @@ async function againRow(pageName) {
       await page.evaluate(v => { window.__st.view = v; openSettings("account"); }, Object.assign({}, ON, part, { why: part.line === "marking" ? "unreached" : "relay" }));
       await sleep(150);
       const other = await read();
-      if (shown.label !== label || shown.provider !== "microsoft" || shown.sets.length || !reason || pressed.sets.join() !== "signin:microsoft" || other.label) bad.push({ lang, part, shown, reason, pressed, other });
+      if (shown.label !== label || shown.provider !== "microsoft" || shown.sets.length || !reason || (part.why && reason !== REPLACED[lang]) || pressed.sets.join() !== "signin:microsoft" || other.label) bad.push({ lang, part, shown, reason, pressed, other });
     } finally { await page.close(); }
   }
   return bad;

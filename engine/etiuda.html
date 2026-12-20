@@ -10335,6 +10335,7 @@ What is typed here stays in this browser.`;
     "your {PROVIDER} account is not signed in here or could not be reached": "konto {PROVIDER} nie jest tu zalogowane albo jest nieosiągalne",
     "placeholder: Off on this computer, but not yet everywhere: ending it needs a new sign-in in the browser.": "placeholder: Wyłączona na tym komputerze, ale jeszcze nie wszędzie: zakończenie wymaga ponownego zalogowania się w przeglądarce.",
     "placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer.": "placeholder: Synchronizacja czeka na ponowne zalogowanie się w przeglądarce, które przekaże temu komputerowi klucz do zsynchronizowanej kopii.",
+    "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.": "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
     "Edited on two computers. The newer change is active and the earlier version is kept.": "Zmieniono na dwóch komputerach. Obowiązuje nowsza zmiana, a wcześniejszą zachowano.",
     "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.": "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie.",
     "Not available on this account: {REASON}. Everything works on this computer as before.": "Niedostępna na tym koncie: {REASON}. Na tym komputerze wszystko działa jak dotąd.",
@@ -10466,7 +10467,8 @@ What is typed here stays in this browser.`;
     "Updates for this team are paused. Notify the team leader.": "Aktualizacje tego zespołu są wstrzymane. Należy powiadomić lidera zespołu.",
     "Notify the team leader.": "Należy powiadomić lidera zespołu.",
     "Updates for this team are paused because its signature cannot be trusted. Notify the team leader.": "Aktualizacje tego zespołu są wstrzymane, ponieważ jego podpis budzi wątpliwości. Należy powiadomić lidera zespołu.",
-    "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next.": "Gdy to stanowisko było wyłączone, zespół przeszedł pod nowy klucz, a jego klucze zabezpieczono od nowa, więc stanowisko nie otworzy tego, co przychodzi teraz.",
+    "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog.": "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu.",
+    "Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.": "Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnie otrzymane wydanie.",
     "Next replies": "Kolejne odpowiedzi",
     "Commits the firm": "Zobowiązuje firmę",
     "Does not commit the firm": "Nie zobowiązuje firmy",
@@ -25760,13 +25762,16 @@ What is typed here stays in this browser.`;
     if (!l) return;
     eNotice(
       "eTeamStranded",
-      t("While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next."),
-      t("A new invitation from the team leader is required to rejoin."),
+      t("The team's keys were replaced while this computer was away, so it can no longer open the team's catalog."),
+      t("Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received."),
       () => {
         strandedDismissed.add(want);
         if (strandedUp === want) strandedUp = "";
         joinAsk("stranded-seen", want);
-      }
+      },
+      { label: t("Sign in again"), run: () => {
+        if (joinGate && typeof joinGate.signIn === "function") joinGate.signIn();
+      } }
     );
   }
   var relayGoneUp = "";
@@ -35406,6 +35411,11 @@ What is typed here stays in this browser.`;
       return r;
     });
   }
+  function signinAgain() {
+    const v = signinNow();
+    if (v && v.signedIn) signinStart(v.signedIn, "account");
+    else if (typeof hooks.openSettings === "function") hooks.openSettings("account");
+  }
   function signinStart(id, here) {
     signinChoosing = false;
     signinTried = String(id || "");
@@ -35533,7 +35543,7 @@ What is typed here stays in this browser.`;
     return named(t("your {PROVIDER} account is not signed in here or could not be reached"), "{PROVIDER}", SIGNIN_NAMES[provider] || "Microsoft");
   }
   function syncWantsSignin(s) {
-    return !!s && (s.line === "refused" || s.line === "marking") && s.why === "browser";
+    return !!s && ((s.line === "refused" || s.line === "marking") && s.why === "browser" || s.line === "refused" && s.why === "replaced");
   }
   function syncUnavailable(why, alone) {
     if (why === "keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.") + " " + t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.");
@@ -35585,6 +35595,7 @@ What is typed here stays in this browser.`;
     if (s.line === "unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
     if (s.line === "signin-refused") return t("Sync paused while sign-in is refused.");
     if (s.line === "refused" && s.why === "browser") return t("placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer.");
+    if (s.line === "refused" && s.why === "replaced") return t("The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.");
     if (s.line === "again" || s.line === "spent" || s.line === "refused") return syncPassing(s);
     if (s.line === "lapsed") return t("Sync paused while offline. Resumes when connected.");
     if (s.line === "paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."), "{DATE}", syncDate(s.since));
@@ -50130,7 +50141,7 @@ What is typed here stays in this browser.`;
     paintCatNow();
     paintCatPrivate();
     eOfferCatalogAtBoot();
-    wireTeamJoin({ holds: doorHolds, whenOpen: whenDoorLowers });
+    wireTeamJoin({ holds: doorHolds, whenOpen: whenDoorLowers, signIn: signinAgain });
     wireCardShare();
     syncRoleWheel();
     maybeStartTour();

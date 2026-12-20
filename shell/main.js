@@ -11861,18 +11861,21 @@ function signinDoorJoin(n) {
   catalogFolderChanged(); /* plant:door-join-folder-changed */
   return joinView();
 }
-/* THE KEY A SIGN-IN HANDED (signinTeamKeyOf), kept sealed in the desk's envelope as every team key is, and only for a team this desk is not on:
-   a computer on the team has its keys from the relay, and a team the person left here waits for their press at its door. Where that team's is the
+/* THE KEY A SIGN-IN HANDED (signinTeamKeyOf), kept sealed in the desk's envelope as every team key is. A computer on the team has its keys from
+   the relay and takes one only where it was left behind, or a newer one than it holds, which is no join: its channel reads the list again
+   (behindOpens). A team the person left here waits for their press at its door. Where that team's is the
    one door offered, the desk joins at it by itself; with several the person picks. True where it joined. */
 function teamKeyTake(k) {
   if (!k || !branchSealable()) return false;
   if (deskKeys === undefined) deskKeys = readDesk();
   const waits = !!teamJoin && teamJoin.team === k.team;
-  if (!waits && teamPins[k.team] && teamPinStands(k.team)) return false; /* plant:team-key-member */
+  const on = !waits && !!teamPins[k.team] && teamPinStands(k.team);
+  if (on && !strandedShown(k.team) && !(k.epoch > newestEpoch(k.team))) return false; /* plant:team-key-member */
   if (!waits && teamLeft[k.team]) return false; /* plant:team-key-left */
   if (k.epoch < (teamEpochSeen[k.team] || 0)) return false;
   try { teamKeys[k.team] = Object.assign({}, teamKeys[k.team], { [k.epoch]: safeStorage.encryptString(k.key.toString("base64")).toString("base64") }); }
   catch { return false; }
+  if (on) { ecFactsRead.clear(); teamStamp = ""; persistDeskEnvelope(); relaySoon(); sendJoin(theWindow); return false; } /* plant:team-key-on */
   teamHanded.add(k.team);
   /* A request already open for it: Cancel still finds the team as the desk had it. */
   if (waits) {
@@ -13101,7 +13104,7 @@ function storeLocal() {
 }
 function storeKeep(keys) {
   if (!sealsForReal(safeStorage, process.platform)) return;
-  try { storeState().keys = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); }
+  try { storeState().keys = keys ? safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64") : ""; }
   catch { return; /* not kept here: the licence service holds them */ }
   storeSave();
 }

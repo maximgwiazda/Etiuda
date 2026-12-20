@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 526; /* 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 528; /* 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -1583,7 +1583,7 @@ if (deskOn()) try {
   const SRC = shellText(APP);
   const EXPOSE = ["sealCatalog", "wrapTeamKey", "readCatalog", "catalogFolder", "relayRun", "relayHere", "heedTeam", "relayProbe", "relayProbeNext",
     "readSpanText", "spanDocument", "spanGenuine", "pinnedLead", "createWindow",
-    "signedSha", "catalogDocIn", "noteHanded", "writeInUse", "inUseCatalogId", "pickEdition", "catalogRead"];
+    "signedSha", "catalogDocIn", "noteHanded", "writeInUse", "inUseCatalogId", "pickEdition", "catalogRead", "teamKeyTake"];
   const noop = () => {};
   const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
   /* Chromium with no proxy configured answers DIRECT, so a desk's socket goes straight to the relay: proxy-net treats a lookup
@@ -4136,7 +4136,8 @@ if (deskOn()) try {
   }
   /* 939q and 939r, E1 on the lead box: the ways out of being left behind, each from
      939l's scene once the desk is left. "recopy" (939r): the lead puts up one copy for the desk at the place the box the desk holds names, as
-     a program holding that box and the new key could; the desk's two files reach the lead's mirror, opened. */
+     a program holding that box and the new key could; the desk's two files reach the lead's mirror, opened. "key" (939s): the new key comes
+     with the person's sign-in alone (teamKeyTake), the lead doing nothing. */
   async function strandedWayOut(tag, way, app, ceiling) {
     const out = { synced: false, moved: 0, before: "", taken: "", recopy: 0, arrived: false, said: 0, epoch: null, pin: "", row: "" };
     const s = await relayDeskScene(tag, app);
@@ -4150,7 +4151,9 @@ if (deskOn()) try {
       const rowOf = v => ((v && v.leads) || []).find(r => r.team === s.team) || null;
       const row0 = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
       out.before = row0 && row0.stranded ? "left behind" : "not left behind";
-      {
+      const asked = deskTransport.log.length;
+      if (way === "key") s.Dk.api.teamKeyTake({ team: s.team, epoch: 2, key: a.key2 });
+      else {
         const copy = C.deskCopyOf(agreeWith(a.oldBox)(s.me.box), { rt: s.rt, teamId: s.team, leadKeyId: NEXT.keyId, leadBox: a.oldBox.pub,
           deskId: s.me.id, deskBox: s.me.box });
         /* Sealed as the channel seals a copy (sealOut): no place in the seal, the copy's place on the blob. */
@@ -4162,6 +4165,9 @@ if (deskOn()) try {
       const arrived = () => read(s.sMirror, a.own + "away.json") !== null && read(s.sMirror, a.own + "back.json") !== null;
       await until(async () => { await s.pump(); return arrived(); }, ceiling || 30000);
       out.arrived = arrived();
+      const now = deskNow(s, NEXT, "");
+      out.edition = now.edition;
+      out.askedLead = deskTransport.log.slice(asked).filter(l => /\/(door|invites?)\b/.test(l)).length + (s.Dk.envelope().teamJoin ? 1 : 0);
       out.said = s.Dk.said.filter(l => l.indexOf(C.STRANDED_SAID || "the line is not exported") >= 0).length;
       try { out.epoch = JSON.parse(read(s.mirror, C.TEAM_NAME)).epoch; } catch { out.epoch = null; }
       const p = (s.Dk.envelope().teamPins || {})[s.team];
@@ -4693,6 +4699,15 @@ if (deskOn()) try {
       check(freed(r.x) && r.x.recopy === 200,
         "939r a desk left behind whose copy the lead puts up again at the place its box names lands the new key's team file, follows it, puts"
         + " its own files up and loses the row's notice: " + wText(r.x) + (r.err ? ", " + r.err : ""));
+      const sk = await run(strandedWayOut, "939s-key", "key");
+      check(freed(sk.x) && sk.x.recopy === 0 && sk.x.edition === "re-signed rev 2" && sk.x.askedLead === 0,
+        "939s a desk off for both the handover and the key change, handed the new key with its person's sign-in, reads the list again, follows the"
+        + " new lead and opens the catalog, nothing asked of the lead: " + wText(sk.x) + ", edition " + sk.x.edition + ", asked the lead " + sk.x.askedLead + (sk.err ? ", " + sk.err : ""));
+      const s2 = await liftApp("plant:behind-relist", async app => {
+        const x = await strandedWayOut("939t", "key", app, 8000);
+        return left(x) && x.before === "left behind" && x.pin === "the old lead" && x.row === "{\"seen\":false}";
+      });
+      check(s2.turned && s2.back, "939t lifting plant:behind-relist leaves it behind with the key in hand, the lead's file never asked for again, and the product file is never written: " + s2.detail);
       const x2 = await liftApp("plant:stranded-out-recopy", async app => {
         const x = await strandedWayOut("939x", "recopy", app, 8000);
         return left(x) && x.before === "left behind" && x.recopy === 200 && !x.arrived && x.row === "{\"seen\":false}";

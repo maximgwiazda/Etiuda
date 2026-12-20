@@ -324,8 +324,8 @@ function syncForkNotice(){
     joinAsk("fork-seen", team);
   });
 }
-/* Left behind by a handover to a key with a box of its own and the key change after it, as the shell keeps it. The
-   copywriter's words, the first sentence the notice's lead. */
+/* Left behind by a handover to a key with a box of its own and the key change after it, as the shell keeps it; a sign-in in the
+   browser brings the key. The copywriter's words, the first sentence the notice's lead. */
 let strandedUp="";
 const strandedDismissed=new Set();
 function syncStrandedNotice(){
@@ -336,12 +336,12 @@ function syncStrandedNotice(){
   if(up) dropNotice(up);
   strandedUp=want;
   if(!l) return;
-  eNotice("eTeamStranded", t("While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next."),
-    t("A new invitation from the team leader is required to rejoin."), ()=>{
+  eNotice("eTeamStranded", t("The team's keys were replaced while this computer was away, so it can no longer open the team's catalog."),
+    t("Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received."), ()=>{
       strandedDismissed.add(want);
       if(strandedUp===want) strandedUp="";
       joinAsk("stranded-seen", want);
-    });
+    }, {label:t("Sign in again"), run:()=>{ if(joinGate && typeof joinGate.signIn==="function") joinGate.signIn(); }});
 }
 /* The relay told this desk it is no longer on the team. The notice says so, and only for that: a roster that has
    dropped the desk already has its own sentence, and this one must not promise that the catalog opens by itself,

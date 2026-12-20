@@ -158,7 +158,7 @@ async function storeLook(io) {
   let local = over ? null : io.local();
   if (local && local.kind && local.kind !== kind) local = null; /* plant:local-kind */
   if (gone && lead) return { state: "paused", why: "gone", keys: read.keys || undefined }; /* plant:lead-never-replaced */
-  let row = read, made = false;
+  let row = read, made = false, lost = false;
   if (over || (!read.rt && !read.sealed)) {
     /* No live row, or one whose store is gone, which alone is replaced. The keys this computer holds already become it, so no other starts afresh; with none, new ones do, sealed here before
        they are asked for: an answer lost, or a row written and then kept back, still finds them here. Over a row that stands they are
@@ -175,12 +175,17 @@ async function storeLook(io) {
       row = await io.keeper.read();
       if (!row.ok) return { state: "paused", why: row.why };
       if (row.ended || (!row.rt && !row.sealed)) return { state: "paused", why: "unreached" };
+      /* Keys made here that lost the race opened nothing, so they are not kept as this computer's. */
+      lost = made && !gone && row.rt !== mine.rt;
+      if (lost) io.keep(null); /* plant:lost-keys-dropped */
       made = made && row.rt === mine.rt;
     } else return Object.assign({ state: "paused", why: put.why }, gone && !made ? {} : { keys: mine, made });
-    local = mine;
+    local = lost ? null : mine;
   }
   const held = !!local && local.rt === row.rt, keys = row.keys || (held ? local : null); /* plant:own-copy-same-row */
-  if (!keys) return { state: "paused", why: "browser" }; /* plant:sealed-asks */
+  /* The row names another store than this computer's keys open: they were replaced elsewhere, which is no turning off. */
+  const moved = !!local && !!row.rt && local.rt !== row.rt;
+  if (!keys) return { state: "paused", why: moved ? "replaced" : "browser" }; /* plant:sealed-asks */
   /* A store this computer made whose grant or making at the relay did not finish (io.made, the relay team id the last look answered as made)
      is still its own to make: the next look says it replaces and makes it. */
   made = made || (!!io.made && keys.rt === io.made); /* plant:made-named */
@@ -279,7 +284,7 @@ function pausedLine(cert, now, signinRefused) {
    Answers {shown, line, on, held, why, since, say, at}: line "org-off" where policy keeps sync off, "off" where the person turned it off,
    "unavailable" where this computer keeps no key (its `why`: "keyring", or "" where it seals nothing for real), "noseat", "anew", "first" and "checking" (a look
    running), "signin-refused", "again" and "spent" (a passing failure, `why` its reason), "refused" (`why` "signin", "store", "stale",
-   "browser", the person's own sign-in being what brings the keys, or "relay"),
+   "browser", the person's own sign-in being what brings the keys, "replaced", the same for keys replaced on another computer, or "relay"),
    "paused" after PAUSE_SAY_MS, "lapsed" before it, "unconnected" (no look yet in this run, none had sync on here before), "resuming" (the same, one had), "full", "conflict" (a version kept aside),
    else "on", the first that holds in that order. Nothing of a key, a store or a token. Pure. */
 function storeRow(o) {
@@ -305,7 +310,7 @@ function storeRow(o) {
   if (passing) return Object.assign(base, Number(o.again) > 0 ? { line: "again", why: String(look.why), at: Number(o.again) } : { line: "spent", why: String(look.why) }); /* plant:row-passing */
   /* Refused by the licence service ("signin", "store") or the relay (its own reason, told only as "relay"): looked at again by the daily
      renewal, Check now, a sign-in or the switch, never by the short tries. */
-  if (look && look.state === "paused") return Object.assign(base, { line: "refused", why: look.why === "signin" || look.why === "store" || look.why === "stale" || look.why === "browser" ? look.why : "relay" }); /* plant:row-refused */
+  if (look && look.state === "paused") return Object.assign(base, { line: "refused", why: look.why === "signin" || look.why === "store" || look.why === "stale" || look.why === "browser" || look.why === "replaced" ? look.why : "relay" }); /* plant:row-refused */
   /* A pause and the room full say changes are not reaching the store, so each is said over a conflict, which says nothing is lost. */
   /* An end of 0 is no certificate, never a date. */
   const p = Number(o.until) > 0 ? pausedLine({ until: o.until }, o.now, o.signinRefused) : null; /* plant:row-no-date */

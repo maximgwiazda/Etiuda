@@ -107,8 +107,8 @@ const FORK_SAID = {
 };
 const FORKS_MAX = 64, FORKS_TO_MAX = 16;
 /* A desk left behind by a handover to a key with a box of its own and the key change after it: what it says once, the
-   copywriter's words. */
-const STRANDED_SAID = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. A new invitation from the team leader is required to rejoin.";
+   copywriter's words. Its mirror keeps the last files it opened. */
+const STRANDED_SAID = "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog. Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.";
 /* The most keys a batch's invitation places are tried under for a desk's own copy (copiesByWriter). */
 const COPY_WRITERS_MAX = 8;
 /* The page shows this while a relay request waits. After the one upload the channel says the same line, once, where an
@@ -769,6 +769,16 @@ function createProgram(opts) {
       return true;
     }
     return false;
+  }
+  /* A key this desk was left behind for (noteBehind), held now from elsewhere, a sign-in's: the files met without it were passed over, the
+     new lead's handover among them, so the list is read again from the start, once. */
+  function behindOpens() {
+    const top = typeof o.sealEpoch === "function" ? o.sealEpoch() : null, held = e => !!(typeof o.keyFor === "function" && o.keyFor(e));
+    const due = Object.keys(st.behind).filter(w => { const a = st.behind[w].above; return a > 0 && (held(a) || (isCount(top) && top > a && held(top))); });
+    if (!due.length) return;
+    for (const w of due) st.behind[w].above = 0;
+    st.relistFrom = 1; /* plant:behind-relist */
+    persist();
   }
   function unstrand() {
     st.stranded = null;
@@ -2267,7 +2277,7 @@ function createProgram(opts) {
     state: () => st,
     /* The latest fork this desk has seen, {kind, from, to} by key ids, or null. */
     fork: () => (st.fork ? { kind: st.fork.kind, from: st.fork.from, to: st.fork.to.slice() } : null),
-    judgeBehind,
+    judgeBehind, behindOpens,
     /* Left behind (judgeBehind): the epoch it holds, the one it cannot open, and whether the agent dismissed the notice. */
     stranded: () => (st.stranded ? { epoch: st.stranded.epoch, above: st.stranded.above, seen: st.stranded.seen } : null),
     strandedSeen() { if (st.stranded && !st.stranded.seen) { st.stranded.seen = true; persist(); } },
@@ -2516,7 +2526,7 @@ function createChannel(opts) {
     const text = JSON.stringify(s);
     if (typeof o.write === "function") o.write(stateFile, text); else writeWhole(stateFile, text);
   };
-  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e) });
+  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e), sealEpoch: () => (typeof o.sealEpoch === "function" ? o.sealEpoch() : null) });
   const base = String(o.url || "").replace(/\/+$/, "") + "/t/" + o.rt + "/";
   const pollMs = Number.isFinite(o.pollMs) ? o.pollMs : POLL_MS;
   const seatRenewMs = Number.isSafeInteger(o.seatRenewMs) && o.seatRenewMs > 0 ? o.seatRenewMs : SEAT_RENEW_MS;
@@ -2949,6 +2959,7 @@ function createChannel(opts) {
     const kept = new Map(), listed = new Map();
     let keptBytes = 0;
     if (session && session.by === "key") prog.letIn(); /* plant:wait-relist */
+    prog.behindOpens();
     prog.relist();
     for (let round = 0; round < 1000; round++) {
       const st = prog.state();

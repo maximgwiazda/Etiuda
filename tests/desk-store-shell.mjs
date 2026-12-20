@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 342;
+const EXPECTED = 345;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -2228,7 +2228,7 @@ async function pressAgain(r, provider) {
   if (look) await look;
 }
 /* (hk) A TEAM'S KEY HANDED WITH A SIGN-IN. `how`: "one" the door it is for the one offered; "two" another door beside it; "left" a team the
-   person left here; "member" a team this desk is on; "unsigned" a key for no door of the answer's. */
+   person left here; "member" a team this desk is on and holds that key of, "older" one it holds an older key of; "unsigned" a key for no door of the answer's. */
 const leadKeys = new Map(); /* a door's team id -> its lead's private key */
 const doorOf = n => { const k = crypto.generateKeyPairSync("ed25519"), x = crypto.generateKeyPairSync("x25519"), lead = rawPub(k.publicKey);
   leadKeys.set("t-" + String(n).repeat(16), k.privateKey);
@@ -2237,10 +2237,10 @@ const channelStop = async T => { const c = T.get().relayChannel; if (c) await c.
 async function handedRun(src, how) {
   const d = doorOf(1), other = doorOf(2), key = crypto.randomBytes(32), world = {};
   const r = await signinFlow(src, { world }), T = r.shell.T, w = r.world, at = T.get();
-  if (how === "member" || how === "left") {
+  if (how === "member" || how === "older" || how === "left") {
     w.doors = null; w.teamKey = null;
     if (how === "left") at.teamLeft[d.team] = new Date().toISOString();
-    else { at.teamPins[d.team] = { keyId: d.keyId, public: d.lead }; at.teamKeys[d.team] = { 2: "" }; }
+    else { at.teamPins[d.team] = { keyId: d.keyId, public: d.lead }; at.teamKeys[d.team] = { [how === "older" ? 2 : 3]: "" }; }
   }
   w.doors = how === "two" ? [d, other] : how === "unsigned" ? [other] : [d];
   w.teamKey = { team: d.team, epoch: 3, key: key.toString("hex") };
@@ -2278,6 +2278,58 @@ async function handedNotScene(src, how) {
   await channelStop(x.T);
   const ok = !x.join && !x.kept && (how !== "renewal" || x.renewed === "renewed");
   return { ok, detail: brief({ how, join: x.join, kept: x.kept, renewed: x.renewed }) };
+}
+/* (hk7) A desk on the team holding an older key keeps the newer one its sign-in was handed, and joins nothing: it is on the team already. */
+async function handedOlderScene(src) {
+  const x = await handedRun(src, "older");
+  await channelStop(x.T);
+  return { ok: !x.join && x.kept, detail: brief({ join: x.join, kept: x.kept }) };
+}
+/* (rk) THE COPY'S KEYS REPLACED FROM ANOTHER COMPUTER while this desk holds changes it never sent: the row names a new store and the old one is
+   ended, the service ends this desk's sign-in, and nothing reads as sync turned off. The sign-in in the browser brings the new keys and the
+   changes go to the new store, where the person's other computer has them; none goes to the old one. */
+async function replacedKeysScene(src) {
+  const r = await signinFlow(src, { provider: "microsoft", quiet: true }), T = r.shell.T, w = r.world, dir = T.storeSyncFolder();
+  const MINE = "{\"kind\":\"etiuda-catalog\",\"format\":2,\"id\":\"mine\"}\n", first = T.storeView().line, rt1 = JSON.parse(w.file).rt;
+  T.patchDesk(JSON.stringify({ eTheme: "light" }));
+  await roundOf(T); await roundOf(T);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "mine.ec"), MINE);
+  await roundOf(T);
+  w.relayDown = false;
+  const rt2 = crypto.randomBytes(16).toString("hex"), now = Date.now(), hex = () => crypto.randomBytes(32).toString("hex");
+  w.file = JSON.stringify({ kind: "etiuda-store-key", format: 1, k: hex(), s: hex(), rt: rt2, url: "https://etiuda.dev/relay/v1" });
+  w.rev++;
+  const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: rt1, mark: MARK, issued: now, via: K.delegationFor(now, { fields: { may: ["licence", "relay-grant"] } }), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+  n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
+  w.R.clock.now = now;
+  const ended = (await W.fetch(new Request("https://relay.test/relay/v1/t/" + rt1 + "/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ notice: n }), duplex: "half" }), w.R.env)).status;
+  const from = w.relayAt.length, off = () => T.storeState().off === true, at = () => T.storeView().line + "/" + T.storeView().why;
+  /* Signed in still, its sign-in in the browser older than the hour. */
+  w.stale = true;
+  await T.storeTurn(); await roundOf(T);
+  const held = at(), heldOff = off();
+  w.seatRefused = "signin";
+  await T.signinRenewNow(); await T.storeTurn(); await roundOf(T);
+  const out = at(), outOff = off(), seated = !!T.signinState().held.cert, kept = fs.existsSync(path.join(dir, "mine.ec")) && keysOf(r.shell.UD).eTheme === "dark";
+  w.seatRefused = ""; w.stale = false;
+  await pressAgain(r, "microsoft");
+  await T.storeTurn(); await roundOf(T); await roundOf(T);
+  const back = T.storeView().line;
+  const two = boot(src, { world: w, held: true, lab: labOf() });
+  two.T.branchIdentity(true);
+  await two.T.signinRenewNow(); await two.T.storeTurn();
+  await T.storeTurn(); await roundOf(T);
+  await two.T.storeTurn(); await roundOf(two.T); await roundOf(two.T);
+  const file = (() => { try { return fs.readFileSync(path.join(two.T.storeSyncFolder(), "mine.ec"), "utf8"); } catch { return null; } })();
+  const after = w.relayAt.slice(from), toOld = after.filter(x => x.indexOf("PUT ") === 0 && x.indexOf("/t/" + rt1 + "/") >= 0).length, toNew = after.filter(x => x.indexOf("PUT ") === 0 && x.indexOf("/t/" + rt2 + "/") >= 0).length;
+  for (const x of [T, two.T]) { const s = x.get().storeSyncing; if (s) s.stop(); clearTimeout(x.get().storeSyncTimer); }
+  const here = fs.existsSync(path.join(dir, "mine.ec")) && keysOf(r.shell.UD).eTheme === "dark";
+  const ok = first === "on" && ended === 200 && held === "refused/replaced" && !heldOff && !outOff && !seated && kept && back === "on" && here && JSON.parse(w.file).rt === rt2
+    && toOld === 0 && toNew > 0 && file === MINE && keysOf(two.UD).eTheme === "dark";
+  return { ok, detail: brief({ first, ended, held, heldOff, out, outOff, seated, kept, back, here, sameRow: JSON.parse(w.file).rt === rt2, toOld, toNew, other: { theme: keysOf(two.UD).eTheme, file: file === MINE } }) };
 }
 /* (t1) AN OUTAGE AT store/keys IS NOT AN ANSWER: a read answered 503 or 429, or not at all, makes no store, forgets no key and reads as a
    passing failure with a try set; once the service answers, the same store is on. A computer with no keys of its own waits alike. */
@@ -4434,7 +4486,9 @@ const LEGS = [
   ["hk1", handedScene, "a sign-in in the browser handed the key of the one team it offers joins at that team's door by itself and opens the team's catalog while the request waits; the key is in the desk's envelope sealed, and in no other file, the sign-in's state, a line or a request"],
   ["hk2", handedPickScene, "two teams offered and one's key handed: the key kept, nothing joined, the pick the person's"],
   ["hk3", s => handedNotScene(s, "renewal"), "a quiet renewal's answer takes no team key and joins nothing"],
-  ["hk4", s => handedNotScene(s, "member"), "a desk on the team takes none: its keys come from the relay"],
+  ["hk4", s => handedNotScene(s, "member"), "a desk on the team that holds the key takes none: its keys come from the relay"],
+  ["hk7", handedOlderScene, "a desk on the team holding an older key keeps the newer one, and that is no join"],
+  ["rk", replacedKeysScene, "the copy's keys replaced from another computer while this desk holds changes it never sent: it waits for a sign-in, never off, and after it the changes reach the new store and the person's other computer, none the old store"],
   ["hk5", s => handedNotScene(s, "left"), "a team the person left on this computer is not joined again by a sign-in"],
   ["hk6", s => handedNotScene(s, "unsigned"), "a key for a team whose door the answer does not name is not taken"],
   ["t1", outageScene, "the licence service answering store/keys 503 or 429, or not at all, refuses nothing: the look says unreached and is tried again, keys kept or not, and the store is on once it answers, the same row"],
@@ -4571,7 +4625,9 @@ const PLANTS = [
   ["hk1", swap("  if (joins) signinDoorJoin(at[0].n); /* plant:team-key-join */\n", ""), "the key kept and the desk left to press its door"],
   ["hk1", swap("        teamKeyTake(ans.teamKey); /* plant:team-key-signin */\n", "        teamKeyTake(ans.teamKey); signinState().handed = ans.teamKey && ans.teamKey.key.toString(\"hex\"); signinSave(); /* plant:team-key-signin */\n"), "the key left in the sign-in's state"],
   ["hk2", swap("const joins = at.length === 1 && held.doors[at[0].n].team === k.team; /* plant:team-key-one */", "const joins = at.length > 0; /* plant:team-key-one */"), "one of several teams joined for the person"],
-  ["hk4", swap("  if (!waits && teamPins[k.team] && teamPinStands(k.team)) return false; /* plant:team-key-member */\n", ""), "a desk on the team takes a key from its sign-in"],
+  ["hk4", swap("  if (on && !strandedShown(k.team) && !(k.epoch > newestEpoch(k.team))) return false; /* plant:team-key-member */\n", ""), "a desk on the team takes a key from its sign-in"],
+  ["hk7", swap("  const on = !waits && !!teamPins[k.team] && teamPinStands(k.team);\n  if (on && !strandedShown(k.team) && !(k.epoch > newestEpoch(k.team))) return false; /* plant:team-key-member */\n",
+    "  const on = !waits && !!teamPins[k.team] && teamPinStands(k.team);\n  if (on) return false;\n"), "the newer key thrown away as the desk is on the team"],
   ["hk5", swap("  if (!waits && teamLeft[k.team]) return false; /* plant:team-key-left */\n", ""), "a sign-in undoes the person's own Leave"],
   ["hk6", swap("return doors.some(d => d.team === v.team) ? {", "return true ? {"), "a key for a team of no door taken"],
   ["t1", swap("    return storeKeysPost(me.key, body);", "    return storeKeysPost(me.key, body).then(a => (a.status === 503 || a.status === 429 ? { status: 403, bytes: Buffer.from(\"{\\\"ok\\\":false,\\\"reason\\\":\\\"store\\\"}\") } : a));"), "an outage at the service read as its refusal"],

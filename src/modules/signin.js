@@ -1285,6 +1285,12 @@ function signinJoinYes(n){
 }
 /* A provider's button, anywhere: the preload has already named the trusted click; the shell runs the rest. The answer opens the
    header's panel only for a press made there: one made in Account (`here` "account") is answered in Account alone. */
+/* The account's own sign-in again, in the browser; where no account is known here, Settings' Account. */
+function signinAgain(){
+  const v=signinNow();
+  if(v && v.signedIn) signinStart(v.signedIn, "account");
+  else if(typeof hooks.openSettings==="function") hooks.openSettings("account");
+}
 function signinStart(id, here){
   signinChoosing=false;
   signinTried=String(id||"");
@@ -1365,7 +1371,7 @@ function syncMarkWords(why, provider){
   return named(t("your {PROVIDER} account is not signed in here or could not be reached"),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
 }
 /* Whether the account's keys wait for a sign-in in the browser on this computer: the row's own button asks for it. */
-function syncWantsSignin(s){ return !!s && (s.line==="refused" || s.line==="marking") && s.why==="browser"; }
+function syncWantsSignin(s){ return !!s && ((s.line==="refused" || s.line==="marking") && s.why==="browser" || s.line==="refused" && s.why==="replaced"); } /* plant:sync-replaced */
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
 function syncUnavailable(why, alone){
   if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available."); /* plant:sync-keyring */
@@ -1426,6 +1432,7 @@ function syncLine(s, provider){
   if(s.line==="unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
   if(s.line==="signin-refused") return t("Sync paused while sign-in is refused.");
   if(s.line==="refused" && s.why==="browser") return t("placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer."); /* plant:sync-browser */
+  if(s.line==="refused" && s.why==="replaced") return t("The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.");
   if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s);
   /* A lapse with no reason known. */
   if(s.line==="lapsed") return t("Sync paused while offline. Resumes when connected.");
@@ -1641,6 +1648,7 @@ export {
   signinNoSeat,
   signinTold,
   signinStart,
+  signinAgain,
   signinShown,
   signinWhen,
   syncClearKind,
