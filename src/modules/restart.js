@@ -12,7 +12,8 @@ import { forgetRowNaturals } from "./shed.js";
 import { eForgetRecency } from "./recency.js";
 import { forgetLookEdits } from "./desk-look.js";
 import { rearmTrustRecheck } from "./catalog-trust.js";
-import { lsGet, eLayer, eDeskFlush, LAYER_KEYS } from "./storage.js";
+import { lsGet, eLayer, eDeskHandOver, LAYER_KEYS } from "./storage.js";
+import { DESK_OWNER_KEY } from "./desk-owner.js";
 import { uiLang, translateChrome, t } from "./ui-lang.js";
 import { statusEvent } from "./status-text.js";
 import { applyBootCatalog } from "./catalog-boot.js";
@@ -94,11 +95,11 @@ function restartDesk(){
 }
 
 /* ANOTHER ACCOUNT TAKES THE DESK (signin.js deskChangedHands): the page starts again whole, so nothing the last person left open or
-   typed, in an editor, a bubble or a conversation, is in front of this one or can be called back. What is saved is the shell's to set
-   aside, so it is handed over first. */
+   typed, in an editor, a bubble or a conversation, is in front of this one or can be called back. The shell has set the last person's work
+   aside by now, so nothing this page still holds of it is written to the desk. */
 function startForAnother(){
   try{ dropConversations(); }catch(e){} /* plant:another-drops-conversations */
-  eDeskFlush();
+  eDeskHandOver(DESK_OWNER_KEY); /* plant:handed-over-silent */
   location.reload();
 }
 

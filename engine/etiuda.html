@@ -7347,6 +7347,8 @@ What is typed here stays in this browser.`;
     eDeskFile: () => eDeskFile,
     eDeskFileShown: () => eDeskFileShown,
     eDeskFlush: () => eDeskFlush,
+    eDeskHandOver: () => eDeskHandOver,
+    eDeskHolds: () => eDeskHolds,
     eDeskHome: () => eDeskHome,
     eDeskNewer: () => eDeskNewer,
     eDeskRefused: () => eDeskRefused,
@@ -7614,7 +7616,25 @@ What is typed here stays in this browser.`;
     if (eDeskDue || pending || eUnsaved) deskSave();
   }
   function eDeskFlush() {
+    eDeskLate.forEach((l) => {
+      if (l.send) l.send();
+    });
     if (E_DESK) deskFlush();
+  }
+  var eDeskLate = [];
+  function eDeskHolds(send, drop) {
+    eDeskLate.push({ send, drop });
+  }
+  function eDeskHandOver(own) {
+    eDeskLate.forEach((l) => l.drop());
+    [...eDeskOwed].forEach((k) => {
+      if (k !== own) eDeskOwed.delete(k);
+    });
+    [...eDeskCarried.keys()].forEach((k) => {
+      if (k !== own) eDeskCarried.delete(k);
+    });
+    if (E_DESK) deskFlush();
+    eWiping = eHandedOver = true;
   }
   function deskArm() {
     if (eDeskArmed) return;
@@ -7748,6 +7768,7 @@ What is typed here stays in this browser.`;
     }
   }
   var eWiping = false;
+  var eHandedOver = false;
   function eResetClear() {
     eWiping = true;
     if (!E_DESK) return false;
@@ -7790,6 +7811,7 @@ What is typed here stays in this browser.`;
     return ok;
   }
   function lsDel(k) {
+    if (eHandedOver) return;
     if (E_DESK && E_DESK.unread) {
       noteSave(false, k);
       return;
@@ -12011,7 +12033,8 @@ What is typed here stays in this browser.`;
     return ok;
   }
   function takePack() {
-    flushStats();
+    if (lyGet("Pack") == null) dropStats();
+    else flushStats();
     loadPack();
     ePackEpoch++;
   }
@@ -12030,6 +12053,11 @@ What is typed here stays in this browser.`;
       addEventListener("beforeunload", flushStats);
     }
   }
+  function dropStats() {
+    clearTimeout(eStatsT);
+    eStatsT = 0;
+  }
+  eDeskHolds(flushStats, dropStats);
   function flushStats() {
     if (!eStatsT) return false;
     clearTimeout(eStatsT);
@@ -36211,6 +36239,7 @@ What is typed here stays in this browser.`;
     });
     return branchBusy;
   }
+  eDeskHolds(null, () => clearTimeout(branchTimer));
   function scheduleDeskBranch() {
     if (!eHasBranch()) return;
     clearTimeout(branchTimer);
@@ -48588,7 +48617,7 @@ What is typed here stays in this browser.`;
       dropConversations();
     } catch (e) {
     }
-    eDeskFlush();
+    eDeskHandOver(DESK_OWNER_KEY);
     location.reload();
   }
   function takeSyncedDesk(keys) {

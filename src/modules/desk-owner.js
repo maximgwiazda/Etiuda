@@ -25,6 +25,7 @@ function deskOwnerTake(by, salt){
 }
 
 export {
+  DESK_OWNER_KEY,
   deskOwnerKept,
   deskOwnerTake
 };

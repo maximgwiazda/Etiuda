@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 78;
+const EXPECTED = 83;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -204,7 +204,7 @@ async function workingDesk(browser, url, open) {
   } else if (open === "menu") {
     await page.click("#list .card .txt", { button: "right" });
     await page.waitForSelector("body > .menu.e-ctx", { visible: true, timeout: 10000 });
-  } else {
+  } else if (open) {
     await page.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click());
     await page.waitForSelector("#modalCard textarea", { visible: true, timeout: 10000 });
     await page.focus("#modalCard textarea");
@@ -393,18 +393,86 @@ async function signedOutStart(url) {
   }, DOOR_VIEW());
   await page.evaluateOnNewDocument(() => {
     window.__frames = [];
-    const look = () => {
-      if (document.body) window.__frames.push((document.body.classList.contains("e-first-signin") ? "door" : "desk")
+    /* Read as each frame is about to be painted, after its own scripts: a resize is told between the layout and the paint. */
+    const probe = document.createElement("div"), is = c => document.body.classList.contains(c);
+    probe.style.cssText = "position:fixed;left:0;top:0;height:0;width:1px;visibility:hidden";
+    new ResizeObserver(() => {
+      if (document.body && !(is("e-launch") && !is("e-first-signin"))) window.__frames.push((is("e-first-signin") ? "door" : "desk")
         + (document.querySelector("#list .card") ? " cards" : "") + (/Ann/.test((document.getElementById("tabsBar") || {}).textContent || "") ? " conversation" : ""));
-      requestAnimationFrame(look);
+    }).observe(probe);
+    const turn = () => {
+      if (!probe.isConnected && document.body) document.body.append(probe);
+      probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
+      requestAnimationFrame(turn);
     };
-    requestAnimationFrame(look);
+    requestAnimationFrame(turn);
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.body.classList.contains("e-first-signin") && window.__frames[window.__frames.length - 1].startsWith("door"), { timeout: 20000 });
+  await page.waitForFunction(() => document.body.classList.contains("e-first-signin") && (window.__frames[window.__frames.length - 1] || "").startsWith("door"), { timeout: 20000 });
   const frames = await page.evaluate(() => [...new Set(window.__frames)]);
   await ctx.close();
   return { frames, clean: !frames.some(f => f.startsWith("desk ")) && frames.includes("door cards conversation") };
+}
+/* A copy counted and not yet written when the desk stops or goes to another account. `desk` is the file's keys; each patch is kept with the
+   load that sent it. Before the word of a sign-in the shell takes the last person's keys off the desk and tells the page: `gone`. */
+async function countPending(url, how) {
+  const { ctx, page } = await workingDesk(browser, url, "");
+  await page.evaluateOnNewDocument(() => {
+    const desk = JSON.parse(sessionStorage.getItem("desk") || "null");
+    if (!desk) return;
+    const load = String(performance.timeOrigin);
+    window.__load = load;
+    const put = text => {
+      const p = JSON.parse(text), d = JSON.parse(sessionStorage.getItem("desk"));
+      for (const k of Object.keys(p)) if (p[k] === null) delete d[k]; else d[k] = p[k];
+      sessionStorage.setItem("desk", JSON.stringify(d));
+      sessionStorage.setItem("log", JSON.stringify(JSON.parse(sessionStorage.getItem("log") || "[]").concat({ load, p })));
+      return true;
+    };
+    Object.assign(window.E_HOST, { deskRead: () => sessionStorage.getItem("desk"), deskSave: () => true, deskPatch: (text, sync) => sync ? put(text) : Promise.resolve(put(text)),
+      onDeskSynced: fn => { window.__synced = fn; }, branchIdentity: async () => ({ id: "i", key: "k", box: "b" }),
+      writeBranch: async (...a) => { sessionStorage.setItem("branch", (sessionStorage.getItem("branch") || "") + load + " "); return { ok: true }; } });
+  });
+  await page.evaluate(() => {
+    const d = {};
+    for (let i = 0; i < localStorage.length; i++) d[localStorage.key(i)] = localStorage.getItem(localStorage.key(i));
+    sessionStorage.setItem("desk", JSON.stringify(d));
+  });
+  const stands = () => page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch"), { timeout: 20000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await stands();
+  await page.evaluate(() => document.querySelector('#list .card [data-act="fav"]').click());
+  await sleep(1700);
+  const r = await page.evaluate((how, out, back) => {
+    const desk = () => JSON.parse(sessionStorage.getItem("desk")), counts = () => JSON.stringify(Object.entries(desk()).filter(([k]) => /(^e|~)(Stats|Days)$/.test(k)));
+    const was = counts();
+    document.querySelector("#list .card .txt").click();
+    const held = counts() === was;
+    if (how === "stop") { window.__say(out, ["signin"]); return { held, sent: counts() !== was }; }
+    document.querySelector('#list .card [data-act="fav"]').click();
+    const gone = {};
+    for (const k of Object.keys(desk())) if (/(^e|~)(Pack|CatOrder|IntentOrder)$/.test(k) || (how === "catalog" && /^eCatalog/.test(k))) gone[k] = null;
+    const d = desk();
+    for (const k of Object.keys(gone)) delete d[k];
+    sessionStorage.setItem("desk", JSON.stringify(d)); sessionStorage.setItem("log", "[]"); sessionStorage.removeItem("branch");
+    localStorage.setItem("eAccountAddress", "second@example.invalid");
+    window.__synced(JSON.stringify(Object.assign({ eAccountAddress: "second@example.invalid" }, gone)), 1);
+    window.__say(back, ["signin"]);
+    /* Until the page has gone its timers still run. */
+    const at = performance.now(); while (performance.now() - at < 1700);
+    return { held, gone: Object.keys(gone).length, load: window.__load, was };
+  }, how, DOOR_VIEW(), SEATED_VIEW());
+  if (how !== "stop") {
+    await page.waitForFunction(load => window.__load && window.__load !== load, { timeout: 20000 }, r.load);
+    await sleep(300);
+    Object.assign(r, await page.evaluate((load, was) => {
+      const log = JSON.parse(sessionStorage.getItem("log")).filter(x => x.load === load);
+      return { wrote: [...new Set(log.flatMap(x => Object.keys(x.p)))].filter(k => k !== "eDeskOwner"), owner: log.some(x => x.p.eDeskOwner), branch: (sessionStorage.getItem("branch") || "").includes(load) };
+    }, r.load, r.was));
+    delete r.load; delete r.was;
+  }
+  await ctx.close();
+  return Object.assign(r, { clean: r.held && (how === "stop" ? r.sent : r.gone > 0 && r.owner && !r.branch && !r.wrote.some(k => /(Pack|Stats|Days)$/.test(k))) });
 }
 async function signsBackIn(page) {
   await page.evaluate(v => window.__say(v, ["store", "signin"]), SEATED_VIEW());
@@ -970,6 +1038,14 @@ try {
     check(r.clean === true, "fs8a a signed-out start under reduced motion draws the sign-in screen with the desk's first frame, never the last person's work (" + JSON.stringify(r) + ")");
   }
 
+  for (const [how, label] of [
+    ["stop", "fs8b a copy counted just before the desk stops is on the desk before the sign-in screen rises"],
+    ["cards", "fs8c a copy counted and not yet written when another account takes the desk is written nowhere, nor is anything else of the last person's"],
+    ["catalog", "fs8d nor where the last person's catalog goes with them"]]) {
+    const r = await countPending(ENGINE_URL, how).catch(e => ({ threw: e.message }));
+    check(r.clean === true, label + " (" + JSON.stringify(r) + ")");
+  }
+
   /* Whether the next person finds something of the last one's on a page built without one tagged line. */
   const personRed = async (lab, mod, tag, how) => {
     const at = path.join(lab, tag + ".html");
@@ -1133,6 +1209,18 @@ try {
       if (await buildLiftedHtml("src/modules/on-open.js", "door-at-still", at) < 0) return false;
       const r = await signedOutStart("file:///" + at.replace(/\\/g, "/"));
       if (process.env.FS_SAY) console.log("       door-at-still: " + JSON.stringify(r));
+      return !r.clean;
+    }],
+    ["fs4y lifting plant:stop-counts-first leaves a copy counted just before a stop off the desk", "stop-counts-first", async lab => {
+      const at = path.join(lab, "stop-counts-first.html");
+      if (await buildLiftedHtml("src/modules/storage.js", "stop-counts-first", at) < 0) return false;
+      return !(await countPending("file:///" + at.replace(/\\/g, "/"), "stop")).clean;
+    }],
+    ["fs4z lifting plant:handed-over-silent writes the last person's work to the next one's desk", "handed-over-silent", async lab => {
+      const at = path.join(lab, "handed-over-silent.html");
+      if (await buildLiftedHtml("src/modules/restart.js", "handed-over-silent", at) < 0) return false;
+      const r = await countPending("file:///" + at.replace(/\\/g, "/"), "cards");
+      if (process.env.FS_SAY) console.log("       handed-over-silent: " + JSON.stringify(r));
       return !r.clean;
     }]
   ];
