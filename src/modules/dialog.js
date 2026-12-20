@@ -1365,6 +1365,8 @@ function closeAllDialogs(){
   if(!kept.length) return;
   offerUndo("Moved on without saving the changes", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
 }
+/* How many editors hold unsaved changes, for the question a quit asks. */
+function edUnsaved(){ return edDirtyWins().length; }
 function edDirtyWins(){
   const out=[];
   edWins.forEach(r=>{
@@ -1413,7 +1415,7 @@ function tabTargetIn(card, back){
    and the export's name, which stands over everything, the shared dialog included. The last one
    appended is the one on top. */
 function openCover(){
-  const all=document.querySelectorAll("body > .modal:not(#modal):not(.e-gone)");
+  const all=document.querySelectorAll("body > .modal:not(#modal):not(.e-gone):not(.e-under-door)");
   return all.length ? all[all.length-1] : null;
 }
 
@@ -1424,5 +1426,5 @@ export {
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edMarkClean, edDirty, edDirtyWins, edStepLang,
+  edNavHtml, edWireNav, edMarkClean, edDirty, edUnsaved, edStepLang,
 };

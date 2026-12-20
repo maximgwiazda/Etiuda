@@ -3479,9 +3479,9 @@ function markLab(o) {
        over a view flag the lab owns; the screen's drawing is a stand-in, since what is asked is when the desk's boot
        waits, speaks and takes focus around it. */
     const sg = read("signin.js");
-    ["let firstSigninPending=", "function firstSigninStands(", "function onFirstSigninClosed(", "function tellFirstSigninClosed(",
+    ["let firstSigninPending=", "function firstSigninStands(", "function firstSigninKeys(", "function onFirstSigninClosed(", "function tellFirstSigninClosed(",
       "function deskWorks(", "function firstSigninDue(", "function openFirstSignin(", "function closeFirstSignin(",
-      "function bootFirstSignin(", "function signinChanged("]
+      "function bootFirstSignin(", "function landDoor(", "function raiseDoor(", "const DOOR_LEAVES=", "function doorCover(", "function signinChanged("]
       .forEach(m => slices.push(extractDecl(sg, m)));
     sb.signinHasView = true;
     sb.signinV = { works: !o.signin.due };
@@ -3491,6 +3491,9 @@ function markLab(o) {
     sb.signinShown = () => false; sb.paintSigninPanel = () => {}; sb.signinOpen = false;
     sb.signinCall = () => {}; sb.$ = () => null;
     sb.signinLeftSay = () => {}; /* the left-team line is drawn outside what this lab asks */
+    /* a question over the screen, a recording and whose desk it was are tests/desk-first-signin.mjs's */
+    sb.doorAsk = () => null; sb.doorKeys = () => {}; sb.doorWatch = () => {}; sb.doorWatching = null; sb.scCaptureId = "";
+    sb.deskLeaving = false; sb.deskChangedHands = () => false; sb.hooks = {};
   }
   require("vm").runInNewContext(mark + "\n" + slices.join("\n") + "\n", sb);
   const timersTo = t => {
