@@ -33995,9 +33995,10 @@ What is typed here stays in this browser.`;
       if (firstSigninStands()) onFirstSigninClosed(focusEmptyLoadOnOpen);
       else focusEmptyLoadOnOpen();
     });
-    lastGreet = greeting();
+    const dayKey = () => dayPart() + "|" + greeting();
+    lastGreet = dayKey();
     setInterval(() => {
-      const g = greeting();
+      const g = dayKey();
       if (g !== lastGreet) {
         lastGreet = g;
         render();
