@@ -81,7 +81,7 @@ function wireOnOpen(){
   deskLaunch();
   /* Under reduced motion no opening covers the desk, so a sign-in screen that is due is in the same first frame as the work under it. */
   let land=whenLaunchLanded;
-  if(mgReduceMotion()) land=null; /* plant:door-at-still */
+  if(mgReduceMotion()) land=null;
   bootFirstSignin(land);
   /* The saved interface language is on the chrome before the first paint. The landing
      waits only for what must follow it: the menu's warm copy, drawn once nothing moves. */

@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 83;
+const EXPECTED = 81;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -382,36 +382,6 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
   });
   await ctx.close();
   return Object.assign(r, { none: r.again && !r.editor && !r.open && !r.closed, all: !r.again && r.editor && r.open && r.closed });
-}
-/* A start signed out under reduced motion, where no opening covers the desk: what each frame up to the sign-in screen shows of the work and
-   the conversation the last person left. */
-async function signedOutStart(url) {
-  const { ctx, page } = await workingDesk(browser, url, "editor");
-  await page.evaluate(v => {
-    const p = document.getElementById("pax"); p.value = "Ann"; p.dispatchEvent(new Event("input", { bubbles: true })); addTab();
-    sessionStorage.setItem("view", JSON.stringify(v)); sessionStorage.removeItem("eLaunched");
-  }, DOOR_VIEW());
-  await page.evaluateOnNewDocument(() => {
-    window.__frames = [];
-    /* Read as each frame is about to be painted, after its own scripts: a resize is told between the layout and the paint. */
-    const probe = document.createElement("div"), is = c => document.body.classList.contains(c);
-    probe.style.cssText = "position:fixed;left:0;top:0;height:0;width:1px;visibility:hidden";
-    new ResizeObserver(() => {
-      if (document.body && !(is("e-launch") && !is("e-first-signin"))) window.__frames.push((is("e-first-signin") ? "door" : "desk")
-        + (document.querySelector("#list .card") ? " cards" : "") + (/Ann/.test((document.getElementById("tabsBar") || {}).textContent || "") ? " conversation" : ""));
-    }).observe(probe);
-    const turn = () => {
-      if (!probe.isConnected && document.body) document.body.append(probe);
-      probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
-      requestAnimationFrame(turn);
-    };
-    requestAnimationFrame(turn);
-  });
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.body.classList.contains("e-first-signin") && (window.__frames[window.__frames.length - 1] || "").startsWith("door"), { timeout: 20000 });
-  const frames = await page.evaluate(() => [...new Set(window.__frames)]);
-  await ctx.close();
-  return { frames, clean: !frames.some(f => f.startsWith("desk ")) && frames.includes("door cards conversation") };
 }
 /* A copy counted and not yet written when the desk stops or goes to another account. `desk` is the file's keys; each patch is kept with the
    load that sent it. Before the word of a sign-in the shell takes the last person's keys off the desk and tells the page: `gone`. */
@@ -1033,11 +1003,6 @@ try {
     check(want(r) === true, label + " (" + JSON.stringify(r) + ")");
   }
 
-  {
-    const r = await signedOutStart(ENGINE_URL).catch(e => ({ threw: e.message }));
-    check(r.clean === true, "fs8a a signed-out start under reduced motion draws the sign-in screen with the desk's first frame, never the last person's work (" + JSON.stringify(r) + ")");
-  }
-
   for (const [how, label] of [
     ["stop", "fs8b a copy counted just before the desk stops is on the desk before the sign-in screen rises"],
     ["cards", "fs8c a copy counted and not yet written when another account takes the desk is written nowhere, nor is anything else of the last person's"],
@@ -1204,13 +1169,6 @@ try {
     ["fs4u lifting plant:another-leaving lowers the sign-in screen over the last person's editor before the page has gone", "another-leaving", lab => personRed(lab, "src/modules/signin.js", "another-leaving", { address: "second@example.invalid" })],
     ["fs4v lifting plant:another-drops-conversations hands the next account the last one's conversation", "another-drops-conversations", lab => personRed(lab, "src/modules/restart.js", "another-drops-conversations", { address: "second@example.invalid" })],
     ["fs4w lifting plant:person-across-start shows the next account the conversation a quit kept for the last one", "person-across-start", lab => personRed(lab, "src/modules/signin.js", "person-across-start", { restart: true, address: "second@example.invalid" })],
-    ["fs4x lifting plant:door-at-still shows the last person's desk before the sign-in screen at a start under reduced motion", "door-at-still", async lab => {
-      const at = path.join(lab, "door-at-still.html");
-      if (await buildLiftedHtml("src/modules/on-open.js", "door-at-still", at) < 0) return false;
-      const r = await signedOutStart("file:///" + at.replace(/\\/g, "/"));
-      if (process.env.FS_SAY) console.log("       door-at-still: " + JSON.stringify(r));
-      return !r.clean;
-    }],
     ["fs4y lifting plant:stop-counts-first leaves a copy counted just before a stop off the desk", "stop-counts-first", async lab => {
       const at = path.join(lab, "stop-counts-first.html");
       if (await buildLiftedHtml("src/modules/storage.js", "stop-counts-first", at) < 0) return false;

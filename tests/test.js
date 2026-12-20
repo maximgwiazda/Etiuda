@@ -3479,7 +3479,7 @@ function markLab(o) {
        over a view flag the lab owns; the screen's drawing is a stand-in, since what is asked is when the desk's boot
        waits, speaks and takes focus around it. */
     const sg = read("signin.js");
-    ["let firstSigninPending=", "function firstSigninStands(", "function onFirstSigninClosed(", "function tellFirstSigninClosed(",
+    ["let firstSigninPending=", "function firstSigninStands(", "function firstSigninKeys(", "function onFirstSigninClosed(", "function tellFirstSigninClosed(",
       "function deskWorks(", "function firstSigninDue(", "function openFirstSignin(", "function closeFirstSignin(",
       "function bootFirstSignin(", "function landDoor(", "function raiseDoor(", "const DOOR_LEAVES=", "function doorCover(", "function signinChanged("]
       .forEach(m => slices.push(extractDecl(sg, m)));
