@@ -27,6 +27,9 @@
  *       100, 125 and 150 per cent and at 110 and 137.5, where the band's foot falls between two pixels: in the frames
  *       the compositor made, in device pixels, no row of the band changes and the mark's centre and size hold to the
  *       end, with a catalog loaded and with none, and the header row's box never changes in layout
+ *   o16 the name's second word stands at 72 per cent of the ink and its first at the whole of it, on the band and in
+ *       About, light and dark: that tone from the first frame of the opening to the last, the two words never moving
+ *       against one another, and the name as wide as the same words set as one run, to the 1/64 px the browser lays a run out in
  *
  * Exit code is the number of failed checks.
  */
@@ -479,6 +482,66 @@ async function holdRun(browser, decoder, scale, theme, catalog) {
   if (worst.place > HOLD_PLACE) why.push("the mark moves by " + worst.place.toFixed(2) + " px");
   if (worst.size > HOLD_SIZE) why.push("the mark's size changes by " + (100 * worst.size).toFixed(1) + " per cent");
   return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
+}
+
+/* THE NAME IN TWO TONES. The strip prices the name's width (shed.js), so the split may cost it no more than the unit a run is laid out in:
+   it is held to a twin of itself with its words set as one run. The ratios are printed, not judged: a name is a logotype. */
+const QUIET = 0.72;
+async function nameRun(browser, theme) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.evaluateOnNewDocument(theme => {
+    try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eFirstSigninSeen", "eNameAsked"]) localStorage.setItem(k, "1"); localStorage.setItem("eTheme", theme); } catch (e) {}
+    window.E_HOST = { platform: "win32" };
+    window.__name = [];
+    const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+    /* a colour as red, green, blue and its alpha, whatever form the computed style writes it in */
+    window.__rgba = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 2.55) / 100]; };
+    window.__words = name => {
+      const part = name && name.querySelector(".name-quiet");
+      if (!part) return null;
+      const a = name.getBoundingClientRect(), b = part.getBoundingClientRect(), twin = name.cloneNode(true);
+      return { text: name.textContent, quiet: part.textContent, lead: window.__rgba(getComputedStyle(name).color), tone: window.__rgba(getComputedStyle(part).color),
+        at: (b.left - a.left).toFixed(3) + " " + (b.top - a.top).toFixed(3), w: a.width, twin: twin };
+    };
+    const tick = () => {
+      requestAnimationFrame(tick);
+      const w = window.__words(document.querySelector(".brand-long"));
+      if (w) window.__name.push(JSON.stringify([w.lead, w.tone, w.at]));
+    };
+    requestAnimationFrame(tick);
+  }, theme);
+  await seatPage(page);
+  await page.goto("file://" + ENGINE_HTML);
+  await waitLaunchGone(page);
+  await page.evaluate(() => openSettings("about"));
+  await page.waitForSelector(".about-name", { timeout: 10000 });
+  const seen = await page.evaluate(() => {
+    const one = sel => {
+      const name = document.querySelector(sel), w = window.__words(name);
+      if (!w) return null;
+      const twin = w.twin;
+      const q = twin.querySelector(".name-quiet"), up = q.parentNode; q.replaceWith(q.textContent); up.normalize(); twin.style.position = "absolute"; twin.style.visibility = "hidden"; twin.style.width = "max-content";
+      name.parentNode.appendChild(twin);
+      const tw = twin.getBoundingClientRect().width; twin.remove();
+      return Object.assign(w, { twin: tw });
+    };
+    const bg = getComputedStyle(document.querySelector(".row"), "::before").backgroundColor;
+    return { band: one(".brand-long"), about: one(".about-name"), bandBg: window.__rgba(bg), frames: window.__name.length, kinds: new Set(window.__name).size };
+  });
+  await page.close();
+  const why = [], over = (c, bg) => c.slice(0, 3).map((v, i) => v * c[3] + bg[i] * (1 - c[3]));
+  for (const k of ["band", "about"]) {
+    const w = seen[k];
+    if (!w) { why.push("no second word on the " + k); continue; }
+    if (w.text !== "Etiuda Desk" || w.quiet !== "Desk") why.push(k + ": the words read " + w.text + " / " + w.quiet);
+    if (w.lead[3] !== 1 || Math.abs(w.tone[3] - QUIET) > 0.01 || w.tone.slice(0, 3).some((v, i) => Math.abs(v - w.lead[i]) > 2)) why.push(k + ": the ink " + w.lead + " and the tone " + w.tone);
+    if (Math.abs(w.w - w.twin) > 1 / 64) why.push(k + ": " + w.w + " px wide against " + w.twin + " as one run");
+  }
+  if (seen.frames < 60 || seen.kinds !== 1) why.push("the tone or the words' place takes " + seen.kinds + " values over " + seen.frames + " frames");
+  if (why.length) return { why };
+  return { why, said: "band " + seen.band.w.toFixed(3) + " px, About " + seen.about.w.toFixed(3) + " px, one tone over " + seen.frames + " frames, on the band "
+    + contrastRatio(seen.band.lead, seen.bandBg).toFixed(2) + " and " + contrastRatio(over(seen.band.tone, seen.bandBg), seen.bandBg).toFixed(2) + " to 1" };
 }
 
 async function run() {
@@ -1023,6 +1086,21 @@ async function run() {
     }
   } finally {
     await browser.close();
+  }
+
+  /* -------------------------------------------------------------------------
+   * o16: the name in two tones
+   * ------------------------------------------------------------------------- */
+  {
+    const own = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--no-sandbox", "--disable-gpu"] });
+    try {
+      const seen = [];
+      for (const theme of ["light", "dark"]) seen.push([theme, await nameRun(own, theme)]);
+      check(seen.every(([, r]) => !r.why.length), "o16 the name's second word stands at " + 100 * QUIET + " per cent of the ink from the first frame, at no cost in width ("
+        + seen.map(([k, r]) => k + ": " + (r.why.length ? r.why.join("; ") : r.said)).join("; ") + ")");
+    } finally {
+      await own.close();
+    }
   }
 
   /* -------------------------------------------------------------------------

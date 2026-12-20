@@ -74,7 +74,7 @@ function aboutPageHtml(up){
   const see=up && up.offer ? '<button type="button" class="btn about-see" id="setUpdateSee" data-e-open="update" title="'+esc(t("Opens the page of this release"))+'">'
     +esc(t("See what's new"))+'</button>' : "";
   return '<div class="about-in" data-i18n-skip>'
-    +'<div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">'+TILE_MARK+'</span><span class="about-name">Etiuda Desk</span></div>'
+    +'<div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">'+TILE_MARK+'</span><span class="about-name">Etiuda <span class="name-quiet">Desk</span></span></div>'
     +'<div class="about-ver"><span class="about-num">'+esc(E_VERSION)+'</span><span class="about-cap">'+cap+'</span>'+see+'</div>'
     +'<p class="about-h" role="heading" aria-level="3">'+esc(t("New in this version"))+'</p>'
     +'<ul class="about-new">'+ABOUT_NEW.map(aboutItemHtml).join("")+'</ul>'
