@@ -480,7 +480,6 @@ UI_STRINGS.pl={
   "Where the desk keeps its memory, and its own state.":"Gdzie stanowisko przechowuje swoją pamięć i własny stan.",
   "Layout and scenario panel":"Układ i panel sytuacji",
   "How the window is laid out, and the scenario panel.":"Układ okna i panel sytuacji.",
-  "What you have made your own on this desk.":"Własne zmiany na tym stanowisku.",
   "Content":"Zawartość",
   "Category":"Kategoria",
   "Parent category":"Kategoria nadrzędna",
