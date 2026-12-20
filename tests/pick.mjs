@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 211 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 212 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3446,6 +3446,30 @@ try {
   check(openOne7 && openOne7.langs === 1 && badgeHiddenOne === true && langAnsOne && langAnsOne.langs === 1 && langBeforeOne === "en" && langAfterOne === "en",
     "7t with a one-language catalog the badge is hidden and op \"lang\" changes nothing: "
     + JSON.stringify([badgeHiddenOne, langBeforeOne, langAfterOne]));
+
+  /* cr21: the repeat row is filled as every other row is, after a name and after a language. */
+  deskOf([{ id: "c-par", c: "orders", t: "Parcel", en: "Parcel for {NAME} leaves today.", pl: "Dla {NAME} paczka rusza dzisiaj." }]);
+  pickAnswer("who", { name: "Anna Nowak" });
+  pickAnswer("copy", { id: "c-par", vi: 0 });
+  els7.q.value = "";
+  open7(JSON.stringify(pickAnswer("open")));
+  const againRow = () => (/<span class="x">([^<]*)/.exec(els7.rows.innerHTML.split("</li>").find(li => li.indexOf('title="The reply copied last"') > -1) || "") || [])[1] || "none";
+  const again21 = [againRow()];
+  els7.who.value = "Marek Lis"; pg["who:blur"]();
+  await tick(5);
+  again21.push(againRow());
+  els7.who.value = "Ewa Lis"; pg["who:blur"](); els7.q.value = "p"; pg["q:input"]();
+  await tick(5);
+  els7.q.value = ""; pg["q:input"]();
+  again21.push(againRow());
+  pg["lang:click"]();
+  await tick(5);
+  again21.push(againRow());
+  LS.cancelLangTail();
+  AS.putLang("en");
+  pickAnswer("who", { name: "Anna Nowak" });
+  check(JSON.stringify(again21) === JSON.stringify(["Parcel for Anna Nowak leaves today.", "Parcel for Marek Lis leaves today.", "Parcel for Ewa Lis leaves today.", "Dla Ewa Lis paczka rusza dzisiaj."]),
+    "cr21 the repeat row takes a name sent, typed over since or not, and is still there in the new language after a change of language: " + JSON.stringify(again21));
 
   els7.q.value = "/";
   key7("/", "Slash");

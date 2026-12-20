@@ -460,6 +460,7 @@ function pickPage() {
       const found = Array.isArray(o.rows) ? o.rows : [];
       takeIndex(o, false);
       if (!Array.isArray(o.rest) && !String(was || "").trim()) { restRows = found.slice(); restSaid = o.count || ""; }
+      if ("last" in o) last = o.last || null;
       paintLang(o);
       heldName(o.name, name);
       if (mine !== asked) {

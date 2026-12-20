@@ -457,12 +457,12 @@ function answerPick(op,argText){
   }
   if(op==="who"){
     const paxVal=pickDeskPax(String(a.name==null?"":a.name));
-    return withIndex(Object.assign({who:activeTabName(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
+    return withIndex(Object.assign({who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
   }
   if(op==="lang"){
     runShortcut("langToggle");
     const paxVal=pickDeskPax();
-    return withIndex(Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
+    return withIndex(Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
   }
   if(op==="tour"){ try{ tourPickGo(String(a.go||"")); }catch(e){} return {ok:1}; }
   if(op==="find") return pickFound(a.q);
