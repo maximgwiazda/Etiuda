@@ -561,6 +561,27 @@ function f4facts() {
     + brief({ brought, facts: pack.facts, ids }));
 }
 
+/* (f10) DELETING THE LOADED CATALOG puts it down, and every open conversation goes with it: the question says how many, in the words the
+   window's close uses. A catalog not loaded takes no conversation, and none working says nothing. askDeleteCatalog runs over a page model. */
+function f10(how) {
+  const offer = textOf("src/modules/catalog-offer.js"), tabsSrc = textOf("src/modules/tabs.js");
+  const imports = (/import \{([^}]*)\} from "\.\/tabs\.js";/.exec(offer) || [, ""])[1].split(",").map(x => x.trim());
+  check(["tabs", "snapshotActiveTab", "tabHasWork"].every(n => imports.includes(n)), "f10 catalog-offer.js imports what its question counts the conversations by: " + brief({ imports }));
+  const made = [];
+  const node = () => ({ innerHTML: "", className: "", id: "", setAttribute() {}, addEventListener() {}, remove() {}, querySelector: () => ({ focus() {}, onclick: null }) });
+  const doc = { getElementById: () => null, createElement: () => { const n = node(); made.push(n); return n; }, body: { appendChild() {} } };
+  const tabs = how.working.map(w => ({ pax: w ? "a reply in progress" : "" }));
+  const row = { classList: { contains: c => c === "is-loaded" && how.loaded }, querySelector: () => ({ hasAttribute: () => false }) };
+  const run = new Function("document", "ecRowOf", "binWords", "esc", "t", "hangBubble", "dismissNode", "deleteCatalogFile", "tabs", "snapshotActiveTab",
+    extractDecl(tabsSrc, "function tabHasWork(") + "\n" + extractDecl(offer, "function askDeleteCatalog(") + "\nreturn askDeleteCatalog;")(
+    doc, () => row, () => ({ goes: "The file goes to the Recycle Bin.", first: "It is ejected first, and the file goes to the Recycle Bin." }), s => String(s), s => s,
+    () => {}, () => {}, () => {}, tabs, () => {});
+  run("shop.ec", true);
+  const text = (made[0] ? made[0].innerHTML.match(/<p>[^<]*<\/p>/g) || [] : []).map(p => p.replace(/<\/?p>/g, ""));
+  const lost = text.filter(x => /will be lost/.test(x));
+  check(JSON.stringify(lost) === JSON.stringify(how.say), "f10 deleting " + how.what + " says " + (how.say.length ? how.say[0] : "nothing of conversations") + ": " + brief({ text }));
+}
+
 /* (f5) A RESET THAT CANNOT DISARM: the pass completes but the pending marker will not unlink that once. Today the pass answers done,
    the marker stays, and the next start runs the whole reset again over the desk made since. Stop the reset, the same. */
 function f5(how) {
@@ -616,7 +637,11 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 facts", f4facts], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 facts", f4facts], ["f10 one", () => f10({ what: "the loaded catalog with one conversation working", loaded: true, working: [true, false], say: ["A conversation in progress will be lost."] })],
+  ["f10 two", () => f10({ what: "the loaded catalog with two conversations working", loaded: true, working: [true, true], say: ["Conversations in progress will be lost: 2."] })],
+  ["f10 none", () => f10({ what: "the loaded catalog with no conversation working", loaded: true, working: [false, false], say: [] })],
+  ["f10 other", () => f10({ what: "a catalog that is not loaded", loaded: false, working: [true, true], say: [] })],
+  ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")], ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)],
   ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
@@ -640,6 +665,7 @@ const PLANTS = [
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
   ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
   ["f4 facts", "src/modules/local-memory.js", swap("  if(now==null) return held; /* plant:bring-back-null */\n", ""), "Bring back lets a field a later save wrote as none stand over the held text"],
+  ["f10 one", "src/modules/catalog-offer.js", swap("  if(loaded){ snapshotActiveTab(); lost=tabs.filter(tabHasWork).length; } /* plant:delete-says-lost */", "  /* plant:delete-says-lost */"), "the question silent about the conversations the deletion ends"],
   ["f5", "shell/desk-reset.cjs", swap("  if ((doc && doc.done === true) || lstatOf(doneFile(user, markerKey(bytes, doc)))) { /* plant:reset-done-read */", "  if (false) { /* plant:reset-done-read */"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
   ["R1", "shell/sync/sync.cjs", swap("    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */", "    if (e.h === null) continue; /* plant:restored-removal */"), "a removal the store holds is left as the backup had the item, so the removed card comes back on both computers"],
   ["R1b", "shell/sync/sync.cjs", swap("    if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */", "    if (e.h === null) continue; /* plant:restored-removal */"), "the edit the removal dropped is left as the backup had it, so f9 reads it as another computer's edit and the card comes back, edited, on both"],
