@@ -41121,8 +41121,9 @@ What is typed here stays in this browser.`;
     }
     return out;
   }
+  var tabsAside = /* @__PURE__ */ new Map();
   function clearedHeld() {
-    return !!clearedHold;
+    return !!clearedHold || tabsAside.has(eLayer());
   }
   function clearLocalMemory() {
     const from = originOf(document.getElementById("mgWipe"), () => document.getElementById("mgBring"));
@@ -41209,9 +41210,10 @@ What is typed here stays in this browser.`;
     }
   }
   function bringBackCleared() {
-    const was = clearedHold;
-    if (!was) return false;
+    const was = clearedHold, here = eLayer(), aside = tabsAside.get(here);
+    if (!was && !aside) return false;
     clearedHold = null;
+    tabsAside.delete(here);
     try {
       hooks.flushPillState();
     } catch (e) {
@@ -41222,9 +41224,12 @@ What is typed here stays in this browser.`;
       saveTabSession();
     } catch (e) {
     }
-    const held2 = was.at === eLayer() ? heldWithIds(was.tabs, was.intentIds) : null;
-    const into = { keys: {}, tabs: tabsInto(held2, ssGet(TAB_KEY)) };
-    Object.keys(was.keys).forEach((k) => {
+    if (was && was.at !== here && was.tabs != null && !tabsAside.has(was.at)) tabsAside.set(was.at, { tabs: was.tabs, intentIds: was.intentIds });
+    let tabs2 = ssGet(TAB_KEY);
+    if (aside) tabs2 = tabsInto(heldWithIds(aside.tabs, aside.intentIds), tabs2);
+    const held2 = was && was.at === here ? heldWithIds(was.tabs, was.intentIds) : null;
+    const into = { keys: {}, tabs: tabsInto(held2, tabs2) };
+    if (was) Object.keys(was.keys).forEach((k) => {
       into.keys[k] = heldInto(k, was.keys[k], lsGet(k));
     });
     putBack(into);

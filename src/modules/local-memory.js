@@ -80,7 +80,10 @@ function heldIntentIds(tabsText){
   }catch(e){}
   return out;
 }
-function clearedHeld(){ return !!clearedHold; }
+/* Conversations held at a clear and brought back while another catalog was in use, by the layer they were held over: offered again,
+   and given back, only once that catalog is in use. */
+const tabsAside=new Map();
+function clearedHeld(){ return !!clearedHold || tabsAside.has(eLayer()); }
 /* THE CLEAR ITSELF, at once once asked, and its Undo puts every key back. */
 function clearLocalMemory(){
   const from=originOf(document.getElementById("mgWipe"), ()=>document.getElementById("mgBring"));
@@ -143,16 +146,20 @@ function heldWithIds(held,ids){
   }catch(e){ return held; }
 }
 function bringBackCleared(){
-  const was=clearedHold;
-  if(!was) return false;
+  const was=clearedHold, here=eLayer(), aside=tabsAside.get(here);
+  if(!was && !aside) return false;
   clearedHold=null;
+  tabsAside.delete(here);
   try{ hooks.flushPillState(); }catch(e){}
   flushStats();
   clearTimeout(tabSaveTimer);
   try{ saveTabSession(); }catch(e){}
-  const held=was.at===eLayer() ? heldWithIds(was.tabs,was.intentIds) : null;
-  const into={keys:{}, tabs:tabsInto(held,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */
-  Object.keys(was.keys).forEach(k=>{ into.keys[k]=heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */
+  if(was && was.at!==here && was.tabs!=null && !tabsAside.has(was.at)) tabsAside.set(was.at,{tabs:was.tabs, intentIds:was.intentIds});
+  let tabs=ssGet(TAB_KEY);
+  if(aside) tabs=tabsInto(heldWithIds(aside.tabs,aside.intentIds),tabs);
+  const held=was && was.at===here ? heldWithIds(was.tabs,was.intentIds) : null;
+  const into={keys:{}, tabs:tabsInto(held,tabs)}; /* plant:bring-back-tabs */
+  if(was) Object.keys(was.keys).forEach(k=>{ into.keys[k]=heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */
   putBack(into);
   return true;
 }

@@ -733,7 +733,7 @@ function ejectUndoTests() {
   const src = fs.readFileSync(path.join(E.ROOT, "src", "modules", "local-memory.js"), "utf8");
   const loose = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-file.js"), "utf8"), "const LOOSE_FIELDS=");
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(",
-    "function keepKeys(", "function putBack(", "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(",
+    "function keepKeys(", "function putBack(", "let clearedHold=", "const tabsAside=", "function clearedHeld(", "function clearLocalMemory(",
     "function heldIntentIds(", "function mergeById(", "function heldInto(", "function tabsInto(", "function heldWithIds(", "function bringBackCleared(",
     "function ejectKeys(", "function ejectCatalog(", "function putCatalogDown(", "function undoEject("];
   const OWN_PACK = JSON.stringify({ overrides: { c1: { t: "mine" } }, custom: [{ id: "u1" }], favourites: ["c1"], hidden: ["c2"],
