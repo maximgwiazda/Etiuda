@@ -2264,17 +2264,52 @@ FunctionEnd
 !macroend
 
 !macro customUnInit
+  # The folder this uninstaller was started from: un.onInit's SetOutPath took it from $INSTDIR, as the restart from the temp folder hands
+  # it over (_?=), and initMultiUser has since put the running account's own folder in $INSTDIR. Before any SetOutPath here.
+  StrCpy $UninstallerFrom $OUTDIR
   StrCpy $RemoveMyData "0"
   # --delete-app-data asks for what the box asks: the data step clears as if it were ticked (customUnInstall), and the page is not shown.
+  # Only the switch whole, between spaces and outside quotes: GetOptions would take "--delete-app-data=false" and any longer name for it.
   Push $R0
   Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
   ${GetParameters} $R0
-  ClearErrors
-  ${GetOptions} $R0 "--delete-app-data" $R1
-  ${IfNot} ${Errors}
+  StrCpy $R2 " "
+  StrCpy $R3 ""
+  unFlagScan:
+    StrCmp $R0 "" unFlagDone
+    StrCpy $R1 $R0 1
+    StrCmp $R1 '"' unFlagQuote
+    StrCmp $R3 "in" unFlagNext
+    StrCmp $R2 " " unFlagHere
+    StrCmp $R2 "$\t" unFlagHere unFlagNext
+  unFlagHere:
+    StrCpy $R4 $R0 17
+    StrCmp $R4 "--delete-app-data" 0 unFlagNext
+    StrCpy $R4 $R0 1 17
+    StrCmp $R4 "" unFlagSet
+    StrCmp $R4 " " unFlagSet
+    StrCmp $R4 "$\t" unFlagSet unFlagNext
+  unFlagQuote:
+    StrCmp $R3 "in" unFlagClose
+    StrCpy $R3 "in"
+    Goto unFlagNext
+  unFlagClose:
+    StrCpy $R3 ""
+  unFlagNext:
+    StrCpy $R2 $R1
+    StrCpy $R0 $R0 "" 1
+    Goto unFlagScan
+  unFlagSet:
     StrCpy $RemoveMyData "1"
-  ${EndIf}
+    Goto unFlagDone
+  unFlagDone:
   ClearErrors
+  Pop $R4
+  Pop $R3
+  Pop $R2
   Pop $R1
   Pop $R0
   ${IfNot} ${Silent}
@@ -2317,6 +2352,7 @@ Var etiudaFinishText
 Var RemoveMyData
 Var RemoveDataBox
 !define ETIUDA_OWN_DELETE_APP_DATA
+Var UninstallerFrom
 !ifndef ETIUDA_FAIL_LOG
   !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
@@ -2815,17 +2851,32 @@ Var RemoveDataBox
     Exch $R1
   FunctionEnd
   !endif
-  # A PER-USER COPY'S DATA IS ITS OWN ACCOUNT'S: where $INSTDIR does not lie under the running account's profile (another account's
-  # per-user copy, uninstalled from an administrator's session), the data step clears nothing and names it. The step's "1" or "0"
-  # pushed; the same, or "0", on the stack after.
+  # A PER-USER COPY'S DATA IS ITS OWN ACCOUNT'S: where the folder this uninstaller was started from ($UninstallerFrom) is not the one the
+  # running account's own registration names (another account's copy, or no registration), the data step clears nothing and names it.
+  # Never $INSTDIR, which the template fills from that same registration. The step's "1" or "0" pushed; the same, or "0", on the stack after.
   Function un.etiudaOwnInstall
     Exch $R0
     Push $R1
     Push $R2
     StrCmp $R0 "1" 0 unOwnDone
-    StrLen $R1 "$PROFILE\"
-    StrCpy $R2 $INSTDIR $R1
-    StrCmp $R2 "$PROFILE\" unOwnDone
+    ReadRegStr $R1 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ClearErrors
+    StrCpy $R2 $UninstallerFrom
+    unOwnTrimKept:
+      StrCpy $R0 $R1 1 -1
+      StrCmp $R0 "\" 0 unOwnTrimFrom
+      StrCpy $R1 $R1 -1
+      Goto unOwnTrimKept
+    unOwnTrimFrom:
+      StrCpy $R0 $R2 1 -1
+      StrCmp $R0 "\" 0 unOwnCompare
+      StrCpy $R2 $R2 -1
+      Goto unOwnTrimFrom
+    unOwnCompare:
+    StrCpy $R0 "1"
+    StrCmp $R1 "" unOwnNot
+    StrCmp $R1 $R2 unOwnDone
+    unOwnNot:
     StrCpy $R0 "0"
     Push "the data of the Windows account this copy was installed for"
     Call un.etiudaLeftLog
