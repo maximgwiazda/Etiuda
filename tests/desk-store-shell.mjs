@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 336;
+const EXPECTED = 338;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -100,7 +100,7 @@ function worldOf(o) {
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
     const raw = init && init.body !== undefined && init.body !== null ? Buffer.from(init.body) : null, body = raw ? raw.toString("utf8") : "";
-    if (u === "https://login.microsoftonline.com/common/oauth2/v2.0/token") {
+    if (/^https:\/\/login\.microsoftonline\.com\/(common|organizations)\/oauth2\/v2\.0\/token$/.test(u)) { /* a managed computer asks work accounts alone */
       w.forms.push(body);
       /* A code the browser stand-in was given: its ID token carries that request's nonce, and the folder's token only for a code of the folder's own request. */
       const form = new URLSearchParams(body);
@@ -119,7 +119,7 @@ function worldOf(o) {
       if (opt.refuseFolder && /Files\.ReadWrite\.AppFolder/.test(new URLSearchParams(body).get("scope") || ""))
         return json(400, { error: "invalid_grant", error_description: "AADSTS65001: The user or administrator has not consented to use the application." });
       const now = Date.now();
-      return json(200, { token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: SUB, preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }),
+      return json(200, { token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: w.refreshSub || SUB, preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }),
         refresh_token: "rt-next", access_token: w.access, expires_in: 3600 });
     }
     if (u === "https://oauth2.googleapis.com/token") {
@@ -3370,6 +3370,38 @@ async function sharedComputerScene(src) {
   return { ok, detail: brief({ forB, forA, calls, folders: asidesOf(UD).length }) };
 }
 
+/* (mk) A MANAGED COMPUTER NOBODY SHARES keeps its account through a lapse, a licence ended and a service not reached: another account is
+   refused, its work untouched. Once the service has ended the account's sign-in, freed, without a role or removed, another account
+   signs in, also after the first has signed in again to no seat; the first one's work goes aside and comes back with it. */
+async function managedEndedScene(src) {
+  const out = {}, two = "sub-of-another-person";
+  for (const reason of ["signin", "no-role", "removed"]) {
+    const r = await signinFlow(src, { quiet: true, store: { off: true }, policyText: regText({ Managed: "1" }) });
+    const T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    const now = () => cardsOf(UD) + "/" + fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join();
+    const press = async sub => { r.mode.sub = sub; await pressAgain(r, "microsoft"); return T.signinView().said + " " + now(); };
+    const ends = async why => { w.seatRefused = why; await T.signinRenewNow(); w.seatRefused = ""; };
+    const kept = [];
+    const held = T.signinState().held, until = held.cert.until;
+    held.cert.until = 1; kept.push(await press(two)); T.signinState().held.cert.until = until;
+    await ends("none"); kept.push(await press(two));
+    w.serviceDown = true; await T.signinRenewNow(); w.serviceDown = false; kept.push(await press(two));
+    await ends(reason);
+    const free = T.signinView().managed.keeps === false;
+    w.seatRefused = "none"; await press(SUB); w.seatRefused = "";
+    const b = await press(two);
+    T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+    const again = await press(SUB);
+    w.refreshSub = two; await ends(reason);
+    const a = await press(SUB);
+    out[reason] = { ok: kept.every(x => x === "signin-other a1/alpha.ec") && free && b === "signin-done /" && again === "signin-other b1/" && a === "signin-done a1/alpha.ec", kept, free, b, again, a };
+  }
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+
 /* (ow) WHOSE DESK IT IS, the page's own key eDeskOwner, stays with the computer: the page judges the next account by it (src/modules/
    signin.js deskChangedHands), so a set-aside neither clears it nor brings an earlier one back, whether the desk holds one or not, and no
    tell names it. */
@@ -4059,6 +4091,7 @@ const LEGS = [
   ["sa5", waitingFilesScene, "each account reads the folder it chose, whatever the other chose since; catalogs whose folder does not answer wait, never read as removed, and are back once it does"],
   ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
+  ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
   ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
   ["ow3", startBeforeToldScene, "another account's seat is told once the desk is its own, though the folder's consent is still out in the browser"],
@@ -4269,6 +4302,7 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
+  ["mk1", swap("    && !(st.held.released === true) /* plant:kept-released */", "    /* plant:kept-released */"), "a managed computer locked to an account the service ended"],
   ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
   ["pic", swap("  const picture = !access && !noPicture && p.id === \"microsoft\" ? \" User.Read\" : \"\"; /* plant:picture-scope */", "  const picture = \"\"; /* plant:picture-scope */"), "Microsoft's first request asks no User.Read, so Graph's photo is never asked"],
