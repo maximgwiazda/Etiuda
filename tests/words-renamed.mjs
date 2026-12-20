@@ -14,6 +14,8 @@
  *       scripts (dialogs, notifications, the tray, the sign-in pages, refusal reasons), the installer's
  *       strings, the policy templates, the licence and notice texts, and the sample catalog's notes
  *   wr6 every SHELL_ALLOW entry is still such a string with an old noun in it
+ *   wr7 every refusal sentence of shell/relay/blob.cjs that carries an old noun has an entry, under its reason code, in the
+ *       table the channel prints from (SAID_HERE), no entry carries one, and every entry names a reason of blob.cjs
  *
  * A one-word token (the channel kind "relay"), a hyphenated name, a path and a URL are code and pass.
  * A placeholder's code name ({CARDS}, {N}) is not read: it is replaced before anything is shown. {INTENT} is
@@ -31,6 +33,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, "engine", "etiuda.html");
@@ -248,6 +251,19 @@ const shellStale = SHELL_ALLOW.filter(([s]) => !shellShown.some(x => x.s === s &
   .concat(SHELL_ALLOW_PREFIX.filter(([pre, file]) => !shellShown.some(x => x.s.startsWith(pre) && x.at.startsWith(file + ":") && OLD.test(unjoined(x.s)))).map(([pre]) => [pre]));
 check(shellStale.length === 0, "wr6 every shell allowlist entry still names a shown string that carries an old noun: "
   + (shellStale.length ? shellStale.map(([s]) => JSON.stringify(s.slice(0, 80))).join(", ") : SHELL_ALLOW.length + SHELL_ALLOW_PREFIX.length + " of " + (SHELL_ALLOW.length + SHELL_ALLOW_PREFIX.length)));
+
+/* The Worker's refusal sentences stay as they are; what the desk prints goes through channel.cjs' table. */
+const nodeRequire = createRequire(import.meta.url);
+const REASONS = nodeRequire(path.join(ROOT, "shell", "relay", "blob.cjs")).REASONS;
+const SAID_HERE = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs")).SAID_HERE || {};
+const worded = Object.keys(REASONS).filter(k => OLD.test(REASONS[k]));
+const uncovered = worded.filter(k => typeof SAID_HERE[k] !== "string");
+const holding = Object.keys(SAID_HERE).filter(k => OLD.test(SAID_HERE[k]));
+const orphan = Object.keys(SAID_HERE).filter(k => !Object.prototype.hasOwnProperty.call(REASONS, k));
+check(worded.length > 0 && uncovered.length === 0 && holding.length === 0 && orphan.length === 0,
+  "wr7 every refusal sentence with an old noun has a printed form that has none: " + worded.length + " sentence(s), "
+  + (uncovered.length ? "no entry for " + uncovered.join(", ") + "; " : "") + (holding.length ? "still holding it: " + holding.join(", ") + "; " : "")
+  + (orphan.length ? "no such reason: " + orphan.join(", ") + "; " : "") + Object.keys(SAID_HERE).length + " entries");
 
 process.stdout.write("#counts checks=" + asserted + " failures=" + failed + " shown=" + shown.size + " allowed=" + ALLOW.length
   + " shellShown=" + shellShown.length + " shellAllowed=" + SHELL_ALLOW.length + "\n");

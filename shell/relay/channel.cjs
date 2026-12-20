@@ -176,6 +176,22 @@ const pageEnds = (list, from) => !list.some(e => table(e) && Number.isSafeIntege
 const R = B.refusal;
 const isCount = v => Number.isSafeInteger(v) && v >= 1;
 const has = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
+/* What this program prints for a refusal whose sentence names the relay, by reason code. Only what is printed or shown goes
+   through saidOf; a returned `said`, a stored record and a comparison keep B.REASONS' own sentence. */
+const SAID_HERE = Object.freeze({
+  "no-hello": "The server serves a team only after a signed hello.",
+  "blob-size": "That file is larger than the server accepts.",
+  "recipient-full": "That desk already has as many items waiting as the server holds.",
+  "team-size": "The team has reached the space the server keeps.",
+  "team-count": "This signing key already holds as many teams as the server allows.",
+  "rate": "That many uploads in a minute is more than the server accepts.",
+  "missing": "The server has no such file.",
+  "bad-grant": "That team needs a valid grant, so the server did not make it.",
+  "team-lapsed": "This team's licence is waiting for its renewal, so that was not done.",
+  "revoked": "That grant was signed by a revoked key, so the server did not take it.",
+  "seat-lapsed": "This desk's seat needs a current certificate, so the server did not open a session.",
+});
+const saidOf = (reason, said) => (has(SAID_HERE, reason) ? SAID_HERE[reason] : said);
 const table = v => !!v && typeof v === "object" && !Array.isArray(v);
 const sha256 = b => crypto.createHash("sha256").update(b).digest("hex");
 const branchIdOf = pub => "k-" + sha256(Buffer.from(pub, "hex")).slice(0, 16);
@@ -689,7 +705,7 @@ function createProgram(opts) {
   function isLeadKey(keyId) {
     return chainLeads().some(l => l.keyId === keyId);
   }
-  const persist = () => { try { save(st); } catch (e) { say("the server's record could not be kept - " + (e && e.message)); } };
+  const persist = () => { try { save(st); } catch (e) { say("this computer's record of which team files it has received and sent could not be saved - " + (e && e.message)); } };
   const revKey = t => ({ teamId: pin.teamId, leadKeyId: pin.lead.keyId, epoch: t.epoch, rev: t.rev });
   function leadTrust(desks, leads) {
     const t = { lead: { keyId: pin.lead.keyId, public: pin.lead.public }, desks: desks || [] };
@@ -700,7 +716,7 @@ function createProgram(opts) {
     t.leads = list; /* plant:chain-trust */
     return t;
   }
-  const dropSaid = (what, r) => { say(what + ": " + r.said); return r; };
+  const dropSaid = (what, r) => { say(what + ": " + saidOf(r.reason, r.said)); return r; };
 
   function setPin(p) {
     pin = pinOf(p);
@@ -2122,14 +2138,14 @@ function createProgram(opts) {
     if (waits) {
       if (waiting.get(key) !== r.reason) {
         waiting.set(key, r.reason);
-        say((op.invite ? "a copy of " + op.rel + " for one desk or invitation" : op.rel) + " waits, and goes once this lifts: " + r.said);
+        say((op.invite ? "a copy of " + op.rel + " for one desk or invitation" : op.rel) + " waits, and goes once this lifts: " + saidOf(r.reason, r.said));
       }
       return true;
     }
     waiting.delete(key);
     if (op.sha) st.refused[pathKey(op.rel)] = { sha: op.sha, why: r.reason };
     persist();
-    say(op.rel + " was not sent: " + r.said);
+    say(op.rel + " was not sent: " + saidOf(r.reason, r.said));
     return false;
   }
 
@@ -2919,7 +2935,7 @@ function createChannel(opts) {
         if (own) continue; /* plant:own-skip */
         if (prog.relisted(e.seq, m.id)) continue; /* plant:relist-known */
         if (!Number.isSafeInteger(m.size) || m.size < 0 || !HEX32.test(String(m.id))) { sayOnce("a file the server listed was left out: " + B.REASONS["bad-signature"]); continue; }
-        if (m.size > B.BLOB_MAX) { say("a file from " + m.writer + " was left out: " + B.REASONS["blob-size"]); continue; } /* plant:in-size-listed */
+        if (m.size > B.BLOB_MAX) { say("a file from " + m.writer + " was left out: " + saidOf("blob-size", B.REASONS["blob-size"])); continue; } /* plant:in-size-listed */
         if (!whole && prog.holdListed(e.seq, m)) { listed.set(m.id, m); continue; } /* plant:later-listed */
         const got = await authed("GET", "b/" + m.id);
         /* Not served for a reason that can pass (see gone): what came before it is applied and the next cycle asks from it.
@@ -3621,7 +3637,7 @@ function createChannel(opts) {
             backoff = Math.min(backoff * 2, RETRY_MAX_MS);
           } else {
             backoff = RETRY_MIN_MS;
-            if (r && !r.ok && r.reason) sayOnce("the server: " + r.said);
+            if (r && !r.ok && r.reason) sayOnce("the server: " + saidOf(r.reason, r.said));
           }
         } catch (e) {
           session = null;
@@ -3738,7 +3754,7 @@ function createChannel(opts) {
 }
 
 module.exports = {
-  HEAD_AHEAD_MS, headEditions,
+  HEAD_AHEAD_MS, headEditions, SAID_HERE,
   TEAM_NAME, ECHO_MS, BRANCH_PREFIX, HEAD_PREFIX, DESK_COPY_INFO, ANSWER_INFO, ANSWER_NAME, INVITE_UPLOAD_MAX,
   SESSION_KEEP_MS, REMOVED_KEEP_MS, REMOVED_CLOCK_AHEAD_MS, WAITING_SAID, FORK_SAID, STRANDED_SAID, LAPSE_STATES, RELAY_CHALLENGE_MS,
   lapseKept, lapseStep,

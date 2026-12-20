@@ -6841,7 +6841,7 @@ function relayRun() {
   }
   const team = want.team, mirror = relayMirrorOf(want.rt);
   try { fs.mkdirSync(mirror, { recursive: true }); }
-  catch (e) { teamSay("the server's mirror " + mirror + " could not be made - " + e.message); relayAt = ""; return null; }
+  catch (e) { teamSay("the folder for the team's files on this computer, " + mirror + ", could not be made - " + e.message); relayAt = ""; return null; }
   relayChannel = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
     rt: want.rt, url: want.url, mirror: mirror, stateFile: mirror + ".json", write: writeReplacing,
     pin: () => { const now = pinFor(want) || pin; return { teamId: team, rt: want.rt, lead: { keyId: now.keyId, public: now.public } }; },
