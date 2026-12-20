@@ -37895,7 +37895,7 @@ What is typed here stays in this browser.`;
     const canDelete = !(cardCounts[k] || 0);
     const isCustomCat = !!(pack.customCats && pack.customCats[k]) && !BASE_CATS[k];
     const primary = CONTENT_LANGS[0] || "en";
-    const orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
+    let orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
     const origFor = (l) => l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
     const ownIc = (pack.catIcons || {})[k], ownCol = (pack.catColors || {})[k];
     let iconKey = ownIc && ownIc === catIconKey(k) ? ownIc : "", slot = hueIsOffered(ownCol) ? ownCol | 0 : null, always = isAlwaysCat(k);
@@ -38013,6 +38013,7 @@ What is typed here stays in this browser.`;
       if (nm && nm !== orig) {
         pack.catLabels[k] = nm;
         if (pack.customCats && pack.customCats[k]) pack.customCats[k] = nm;
+        orig = nm;
       }
       CONTENT_LANGS.slice(1).forEach((l) => {
         const bag = catPackKey(l, primary), base = catCatalogLabel(l, k), v = nameVal(l);
