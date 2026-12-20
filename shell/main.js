@@ -13670,8 +13670,10 @@ function storeFolderTurn() {
 /* Whether a set-aside leaves the catalog folder as it is: others reach it, or it does not answer. */
 function storeFolderLeft(dir) { return !folderAnswers(dir) || storeFolderShared(dir); }
 
-/* What the page keeps of the catalog loaded beside the catalog itself: the one it took or refused, and the file it came from. */
-const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogFileAt"];
+/* What the page keeps of the catalog loaded beside the catalog itself: the one it took or refused, the file it came from and the name it
+   was opened by, the sample's and the desk's marks, and its signature's standing. The page names the same set (local-memory.js catalogKeep). */
+const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogFileAt", "eCatalogFrom", "eSample", "eDeskMark",
+  "eCatalogTrust", "eCatalogSigner", "eCatalogSignerPub", "eCatalogLed"];
 /* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
    seated, so they are whoever wrote them's and follow no sync. */
 function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds)$/.test(k)); }

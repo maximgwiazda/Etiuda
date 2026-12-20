@@ -2923,7 +2923,7 @@ async function leftFolderScene(src) {
     const fsWrap = how === "cloud" ? null : fsReal => new Proxy(fsReal, { get(t, k) { if (k === "realpathSync") return real; const v = t[k]; return typeof v === "function" ? v.bind(t) : v; } });
     const r = await renewScene(src, { boot: Object.assign({ ud }, fsWrap ? { fsWrap } : {}) }), T = r.shell.T, w = r.world, alpha = ecText("alpha", "everyone's"), bobs = ecText("bob", "B's own");
     fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
-    const taken = { eCatalog: alpha, eCatalogOk: "alpha's mark", eCatalogFile: "alpha.ec" };
+    const taken = { eCatalog: alpha, eCatalogOk: "alpha's mark", eCatalogFile: "alpha.ec", eCatalogFrom: "alpha.ec" };
     T.patchDesk(JSON.stringify(taken));
     T.recordRecentCatalog(path.join(dir, "alpha.ec"));
     await roundOf(T);
@@ -2950,9 +2950,11 @@ async function leftFolderScene(src) {
     const forB = Object.assign(now(), { started: b.ok, alpha: readIf(path.join(dir, "alpha.ec")) === alpha, aside: !!b.folder && fs.existsSync(path.join(b.folder, "alpha.ec")),
       reachedBs: fs.existsSync(path.join(T2.storeSyncFolder(), "alpha.ec")), editSynced: cardsOf(two.UD) });
     fs.writeFileSync(path.join(dir, "later.ec"), ecText("later", "put there by anyone"));
+    /* The name of the file B opened its own catalog from goes aside with B, and A's comes back. */
+    T.patchDesk(JSON.stringify({ eCatalogFrom: "bob.ec" }));
     await seatOf(T, w, A, ud);
     await roundOf(T);
-    const forA = now();
+    const forA = Object.assign(now(), { from: keysOf(ud).eCatalogFrom || "" });
     await seatOf(T, w, B, ud);
     await roundOf(T);
     const bAgain = Object.assign(now(), { cards: cardsOf(ud), folders: asidesOf(ud).length });
@@ -2963,7 +2965,7 @@ async function leftFolderScene(src) {
     for (const x of [T, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
     const bs = x => x.lists === "bob.ec" && x.shipped && x.reads === path.relative(ud, own) && x.ledger === "f:bob.ec" && x.recents === "" && x.kept === 0 && x.taken === 0;
     const ok = forB.started && forB.there === "alpha.ec" && forB.alpha && !forB.aside && !forB.reachedBs && forB.editSynced === "b1" && bs(forB)
-      && forA.there === "alpha.ec,later.ec" && forA.lists === "alpha.ec,later.ec" && forA.reads === path.relative(ud, dir) && forA.ledger === "f:alpha.ec,f:later.ec" && forA.recents === "alpha.ec" && forA.kept === 1 && forA.taken === 3
+      && forA.there === "alpha.ec,later.ec" && forA.lists === "alpha.ec,later.ec" && forA.reads === path.relative(ud, dir) && forA.ledger === "f:alpha.ec,f:later.ec" && forA.recents === "alpha.ec" && forA.kept === 1 && forA.taken === 4 && forA.from === "alpha.ec"
       && bs(bAgain) && bAgain.cards === "b1" && bAgain.there === "alpha.ec,later.ec" && bAgain.folders === 1 && setting === (how === "default" ? "" : dir);
     return { ok, forB, forA, bAgain, setting: !!setting };
   };
