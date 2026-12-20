@@ -26,7 +26,7 @@ function patchCard(el,it){
   // className is assigned WHOLE: a class put on a card from outside the render dies at the next pick,
   // all but the deck's own, which the same render reads again: see deckCarry.
   el.className="card"+(it.hidden?" is-hidden":"")+(it.folded?" is-folded":"")+(it.rw?" rw-on":"")+(it.hit?" intent-hit":"")
-    +(it.catHit?" cat-hit":"")+(it.dragging?" dragging":"")+deckCarry(el);
+    +(it.catHit?" cat-hit":"")+(it.own?" in-own":"")+(it.dragging?" dragging":"")+deckCarry(el);
   el.setAttribute("title",it.dragTip);
   el.setAttribute("data-i",it.i);
   el.setAttribute("data-rank",it.band);
@@ -75,7 +75,7 @@ function rebuildCardInPlace(id,near){
   const renderKey=String(uiLang())+"|"+lang;   // render()'s, which says what it leaves out
   const b=cardBodyHtml(m, +el.getAttribute("data-i")||0,
     {hit:cardHitsSelectedIntent(m), catHit:cardHitsAlwaysCat(m), fav:isFavourite(m.id),
-     band:displayBandKey(m), other:nextContentLang(lang),
+     band:displayBandKey(m), own:el.classList.contains("in-own"), other:nextContentLang(lang),
      dragTip:t(intentIdxs.length
        ? "Drag header to reorder within the same highlight group"
        : "Drag header to reorder within the same highlight group; same category only")});
