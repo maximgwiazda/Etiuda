@@ -1041,10 +1041,15 @@ function review23Leg(mod) {
 /* ONE PERSON'S RESET AND ANOTHER'S WORK. B resets a desk folder holding A's set-aside work and B's, a set naming nobody, one whose mark throws
    and a link, and both accounts' catalog versions, the loose ones A's. Each case answers what is left of it. */
 const WHO_A = "a".repeat(32), WHO_B = "b".repeat(32);
+const B_PLACE = "k-" + "b".repeat(16);
 function workDesk(lab, name) {
   const user = path.join(lab, name), at = (...p) => path.join(user, "Previous account", ...p), hist = (...p) => path.join(user, "catalog-history", ...p);
-  write(path.join(user, "desk.json"), "{}");
+  write(path.join(user, "desk.json"), JSON.stringify({ owner: WHO_B, place: B_PLACE }));
   write(path.join(user, "store.json"), "{}");
+  /* Each account's own key with its teams, and the files those teams keep: A's where the first key's are, B's in its own place. */
+  write(at("desk-" + WHO_A + ".json"), "A's"); write(at("desk-" + WHO_A + ".k-" + "1".repeat(16) + ".json"), "A's"); write(at("desk-" + WHO_B + ".json"), "B's");
+  for (const n of [["relay", "rt-a.json"], ["relay", "rt-a", "team.json"], ["answers-kept", "one.json"], ["stats-seal.json"]]) write(path.join(user, ...n), "A's");
+  for (const n of [["rt-b.json"], ["rt-b", "team.json"], ["stats-seal.json"]]) write(path.join(user, "relay", B_PLACE, ...n), "B's");
   write(at("2026-01-01 10.00", "owner.json"), WHO_A); write(at("2026-01-01 10.00", "store", "sync.json"), "A's"); write(at("2026-01-01 10.00", "a.ec"), "A's");
   write(at("2026-01-02 10.00", "owner.json"), WHO_B); write(at("2026-01-02 10.00", "store", "sync.json"), "B's"); write(at("2026-01-02 10.00", "z.ec"), "B's");
   write(at("2026-01-03 10.00", "n.ec"), "nobody's"); write(at("2026-01-04 10.00", "owner.json"), "throws");
@@ -1054,8 +1059,9 @@ function workDesk(lab, name) {
 const ownerIn = dir => { const t = fs.readFileSync(path.join(dir, "owner.json"), "utf8"); if (t === "throws") throw new Error("unreadable"); return t; };
 const leftOf = user => { const out = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.push(path.relative(user, p).split(path.sep).join("/")); } }; walk(user); return out.sort(); };
 const A_WORK = ["Previous account/2026-01-01 10.00/a.ec", "Previous account/2026-01-01 10.00/owner.json", "Previous account/2026-01-01 10.00/store/sync.json", "Previous account/2026-01-03 10.00/n.ec", "Previous account/2026-01-04 10.00/owner.json",
-  "catalog-history/" + WHO_A + "/index.json", "catalog-history/index.json", "catalog-history/scoped.json"];
-const B_WORK = ["Previous account/2026-01-02 10.00/owner.json", "Previous account/2026-01-02 10.00/store/sync.json", "Previous account/2026-01-02 10.00/z.ec", "catalog-history/" + WHO_B + "/index.json"];
+  "catalog-history/" + WHO_A + "/index.json", "catalog-history/index.json", "catalog-history/scoped.json",
+  "Previous account/desk-" + WHO_A + ".json", "Previous account/desk-" + WHO_A + ".k-" + "1".repeat(16) + ".json", "relay/rt-a.json", "relay/rt-a/team.json", "answers-kept/one.json", "stats-seal.json"];
+const B_WORK = ["Previous account/desk-" + WHO_B + ".json", "relay/" + B_PLACE + "/rt-b.json", "relay/" + B_PLACE + "/rt-b/team.json", "relay/" + B_PLACE + "/stats-seal.json", "Previous account/2026-01-02 10.00/owner.json", "Previous account/2026-01-02 10.00/store/sync.json", "Previous account/2026-01-02 10.00/z.ec", "catalog-history/" + WHO_B + "/index.json"];
 function workCases(M, lab, name) {
   const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b.slice().sort());
   const honour = user => M.honourPendingReset({ userData: user, holdsLock: true, ownerOf: ownerIn });
@@ -1098,6 +1104,7 @@ function workCases(M, lab, name) {
   out.nobody = honour(user).ok === true && same(leftOf(user), A_WORK.concat(B_WORK));
   user = workDesk(lab, name + "-one");
   fs.rmSync(path.join(user, "catalog-history"), { recursive: true }); for (const n of ["1", "3", "4"]) fs.rmSync(path.join(user, "Previous account", "2026-01-0" + n + " 10.00"), { recursive: true });
+  for (const n of fs.readdirSync(path.join(user, "Previous account")).filter(n => n.startsWith("desk-" + WHO_A))) fs.rmSync(path.join(user, "Previous account", n));
   const others = M.keepsOthers({ userData: user, who: WHO_B, ownerOf: ownerIn });
   stage(user, WHO_B);
   out.alone = others === false && honour(user).ok === true && leftOf(user).length === 0 && !fs.existsSync(path.join(user, "Previous account"));
@@ -1110,7 +1117,7 @@ function workLeg(mod) {
     let r = {};
     try { r = workCases(mod, lab, "now"); } catch (e) { r = { threw: String(e && e.message) }; }
     check(r.whole === true && r.nobody === true && r.alone === true && r.others === true, "4w1 a Reset keeps another account's set-aside work and catalog versions and whatever names no owner or"
-      + " cannot be read, takes the resetting person's own, and with nobody known keeps them all: " + JSON.stringify(r));
+      + " cannot be read, takes the resetting person's own, each one's key with its teams' files among them, and with nobody known keeps them all: " + JSON.stringify(r));
     check(r.steps > 0 && r.stops === r.steps && r.failed === true, "4w2 stopped at any removal, or failing and tried again at a later start, the Reset ends with the same kept and the same gone");
     const tags = [["plant:reset-keep-others", "    if (!isDir(at)) { stays.push(at); return; }", r2 => !r2.whole, "another's set-aside work removed"],
       ["plant:reset-keep-versions", "      const mine = true;", r2 => !r2.whole, "another's versions removed"],

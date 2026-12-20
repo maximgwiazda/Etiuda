@@ -3249,7 +3249,8 @@ const SWITCH_STANDS = ["ipcMain", "fromEngine", "LINK_CLICK_MS", "signinState", 
   "signinSeat", "signinSeatAccess", "storeTokenTake", "storeEndAgain", "storeLeaveNow", "storeStartSeated", "signinFolderAfter", "storeTurn", "signinLanding", "signinSave",
   "signinKeep", "signinKept", "signinSame", "signinSettle", "harnessLaunch", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "pinnedLead",
   "unlinkOwn", "path", "catalogFolder", "SEAT_NAME", "storeForget", "signoutAsk", "signinCertEarly", "signinRevokedHas", "signinCertOk", "folderAnswers",
-  "fs", "writeReplacing", "seatFileText", "console", "signinRenewHeld", "signinRevokedNext", "signinClaims", "signinPinOk"];
+  "fs", "writeReplacing", "seatFileText", "console", "signinRenewHeld", "signinRevokedNext", "signinClaims", "signinPinOk",
+  "deskTurnFor", "storeWhoOf", "deskSetTurn", "deskOwned", "resetLeaveClaim", "resetLeaveAdd"];
 const SUB_B = "s-2";
 function switchStand(s, o) {
   const opt = o || {};
@@ -3278,6 +3279,8 @@ function switchStand(s, o) {
     fs: { existsSync: () => false, mkdirSync: () => {} }, writeReplacing: f => { st.writes.push(String(f)); }, seatFileText: s.seatFileText, console: { error() {} },
     signinRenewHeld: async (io, p, key, held) => { st.order.push("renewal"); if (st.renewGate) await st.renewGate; return { held, said: "renewed" }; },
     signinRevokedNext: S.signinRevokedNext, signinClaims: s.signinClaims, signinPinOk: s.signinPinOk,
+    /* Each account's own key is tests/desk-store-shell.mjs's: here every account signs in under the one key. */
+    deskTurnFor: () => null, storeWhoOf: () => "", deskSetTurn: async () => true, deskOwned: () => {}, resetLeaveClaim: async () => null, resetLeaveAdd: () => {},
   });
   return st;
 }
@@ -3522,7 +3525,7 @@ CASES.switchShared = () => {
   const switchOut = tryDeclText("async function signinSwitchOut(");
   const shape = /^function signinOutNow\(\) \{\n  if \(signinBusy\) return signinView\(\);\n  const s = signinState\(\), me = signinIdentity\(false\);\n  if \([^\n]*\) return signinView\(\); \/\* plant:out-managed \*\/\n  signinLeave\(s, me\);\n  signinSaid = "";\n  signinSave\(\);\n  tellSignin\(\);\n  return signinView\(\);\n\}$/.test(outNow);
   const calls = press.match(/signinLeave\([^)]*\)/g) || [], take = press.indexOf("signinTake(");
-  const once = calls.length === 2 && calls.every(c => c === "signinLeave(st, me, true)") && press.lastIndexOf("signinLeave(") < take
+  const once = calls.length === 2 && calls.join() === "signinLeave(st, me, true),signinLeave(st, was, true)" /* `was`: the key the account left held its place under */ && press.lastIndexOf("signinLeave(") < take
     && /if \(out === true\) \{ signinLeave/.test(press) && /if \(other && out === null && /.test(press);
   return shape && once && leave.indexOf("signinOutWanted(s, me)") > 0 && switchOut.indexOf("signinOutWanted(s, me)") > 0 && leave.indexOf("signinOutSend(") > 0
     && leave.indexOf("storeForget()") > 0 && leave.indexOf("s.held = null;") > 0;
@@ -4305,6 +4308,8 @@ function landStand(sec, swap, serve, loopQ) {
     /* The store off and its look after a seat counted, never run: tests/desk-store-shell.mjs holds them. */
     storeOn: () => false, storeTokenTake: () => {}, storeTurn: () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeLeaveNow: () => Promise.resolve(true), storeStartSeated: () => Promise.resolve(false),
     storeEndAgain: () => Promise.resolve(false), signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
+    /* One key for every account: tests/desk-store-shell.mjs holds each account's own. */
+    deskTurnFor: () => null, storeWhoOf: () => "", deskSetTurn: async () => true, deskOwned: () => {}, resetLeaveClaim: async () => null, resetLeaveAdd: () => {},
   };
   const names = Object.keys(vals);
   const body = "let signinClick = null, signinBusy = null, signinSaid = \"\", signinOutFlight = null;\n" + text + "\nreturn { view: signinView };";
@@ -7179,9 +7184,12 @@ const outside = outsideNames(MAIN);
    certificate and write the request there (ds11d), and for Buy to carry the sign-in code to the order page (tests/desk-buy.mjs), none
    of which gates anything; and to hand a team's relay its seat on a licence that follows Entra, which the relay judges and nothing
    on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11).
-   The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2). */
+   The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2).
+   And whose the desk's key is (deskOwnerNow to deskKeyHeld, with the channel and the seat's mark let go as the sets change): which account is
+   signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4). */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow",
-  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState"];
+  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState",
+  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));
@@ -7593,7 +7601,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp208", ["    if (out === false) got = { ok: false, reason: \"signin-switch-unmade\" }; /* plant:switch-unanswered */\n", ""], "switchUnanswered");
   await plantWire("dsp209", ["  signinOutFlight = flight; /* plant:switch-out-in-flight */", "  s.out = me.key; signinOutFlight = flight;"], "switchUnanswered");
   await plantWire("dsp211", ["  const ok = await flight; /* plant:switch-out-await */", "  s.out = me.key;\n  const ok = await flight;\n  if (!ok && s.out === me.key) delete s.out;"], "switchOutWindow");
-  await plantWire("dsp210", ["      if (other && out === null && (ans.ok || ans.reason !== \"unreached\")) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */", "      if (other && out === null) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */"], "switchUnanswered");
+  await plantWire("dsp210", ["      if (other && out === null && (ans.ok || ans.reason !== \"unreached\")) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */", "      if (other && out === null) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */"], "switchUnanswered");
   await plantWire("dsp99g", ["{ cancelJoin(); sendJoin(theWindow); } /* plant:signout-door */", "{ }"], "signoutDoorJoin");
   await plant("dsp99h", ["    outOwed: !signedIn && o.outOwed === true, /* plant:out-owed-view */", "    outOwed: false,"], "outOwedView");
   /* The seat's signature (ds22): each check of the chain, and the file's reading of it. */

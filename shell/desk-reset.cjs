@@ -23,6 +23,10 @@ const LOCK_FILES = ["lockfile", "SingletonLock", "SingletonCookie", "SingletonSo
 const OWNED = ["etiuda-ring.json", "etiuda-team.json"];
 /* Where the desk keeps more than one account's work: what it set aside, a dated folder each, and the catalogs' earlier versions, a
    folder named for each account with scoped.json beside, naming whose the loose ones are (shell/main.js storeSetAside, historyDir). */
+/* An account's own key with its teams, beside those folders, and where the first key's teams keep their files (shell/main.js deskSetKeep,
+   deskTeamFile): relay/ itself and these, a later key's in relay/<place>/. */
+const DESK_SET_RE = /^desk-([0-9a-f]{32})(?:\.[0-9a-z-]+)?\.json$/, RELAY_DIR = "relay", PLACE_RE = /^k-[0-9a-f]{16}$/;
+const FIRST_FILES = ["stats-seal.json", "stats-named.json", "answers-kept"];
 const ASIDE_DIR = "Previous account", HISTORY_DIR = "catalog-history", HISTORY_SCOPE = "scoped.json";
 const WHO_RE = /^[0-9a-f]{32}$/;
 /* What says whose a set-aside folder is, removed last, so a stop partway leaves the rest still known as its owner's. */
@@ -134,9 +138,9 @@ function deskFacts(user) {
       const pub = b && b.sign ? String(b.sign.pub) : "";
       if (/^[0-9a-f]{64}$/.test(pub)) ids.push("k-" + crypto.createHash("sha256").update(Buffer.from(pub, "hex")).digest("hex").slice(0, 16));
     });
-    return { setting: setting, ids: ids };
+    return { setting: setting, ids: ids, place: PLACE_RE.test(String(doc.place)) ? doc.place : "" };
   }
-  return { setting: "", ids: [] };
+  return { setting: "", ids: [], place: null };
 }
 
 const whoOf = v => (WHO_RE.test(String(v || "")) ? String(v) : "");
@@ -157,7 +161,8 @@ function splitWork(user, who, ownerOf) {
     if (stays.length === was) own.push(dir);
   };
   inside(path.join(user, ASIDE_DIR), (dir, names) => names.forEach(name => {
-    const at = path.join(dir, name);
+    const at = path.join(dir, name), set = DESK_SET_RE.exec(name);
+    if (who && set && set[1] === who && !isDir(at)) { own.push(at); return; } /* plant:reset-own-key */
     if (!who || !isDir(at) || owner(at) !== who) { stays.push(at); return; } /* plant:reset-keep-others */
     namesOf(at).forEach(n => { if (OWNER_FILES.indexOf(n) < 0) own.push(path.join(at, n)); }); /* plant:reset-owner-last */
     own.push(at);
@@ -175,6 +180,16 @@ function splitWork(user, who, ownerOf) {
     if (names.indexOf(HISTORY_SCOPE) >= 0) (loose ? stays : own).push(scope);
   });
   return { own: own, stays: stays };
+}
+/* The files the keys' teams keep, split the same way where a key of another account's is kept here; `place` is where the resetting one's
+   are, null where no desk file says, which keeps them all, and `ids` its keys. */
+function splitTeams(user, place, ids, stays) {
+  const own = [], kept = [], dir = path.join(user, RELAY_DIR);
+  if (!stays.some(p => /^desk-.*\.json$/.test(path.basename(p)))) return { own: own, stays: kept };
+  const sort = (p, at) => { if (lstatOf(p)) (place !== null && (at === place || ids.indexOf(at) >= 0) ? own : kept).push(p); }; /* plant:reset-keep-teams */
+  FIRST_FILES.forEach(n => sort(path.join(user, n), ""));
+  if (isDir(dir)) namesOf(dir).forEach(n => sort(path.join(dir, n), PLACE_RE.test(n) ? n : ""));
+  return { own: own, stays: kept };
 }
 /* Whether work that is not `who`'s lies here and would stay through a Reset. */
 function keepsOthers(opts) {
@@ -219,6 +234,11 @@ function planReset(opts) {
   const seen = new Set();
   const work = splitWork(user, whoOf(o.who), typeof o.ownerOf === "function" ? o.ownerOf : () => "");
   work.stays.forEach(p => { const abs = remember(seen, p); if (abs) keep.push(abs); });
+  const teams = splitTeams(user, whoOf(o.who) && typeof o.place === "string" ? o.place : null, ids, work.stays), relay = path.join(user, RELAY_DIR);
+  teams.stays.forEach(p => { const abs = remember(seen, p); if (abs) keep.push(abs); });
+  if (teams.stays.some(p => samePath(path.dirname(p), relay))) remember(seen, relay);
+  /* Before desk.json, which says whose they are. */
+  teams.own.forEach(p => { const abs = remember(seen, p); if (abs) remove.push(abs); });
   work.own.forEach(p => { const abs = remember(seen, p); if (abs) remove.push(abs); });
   namesOf(user).forEach(name => {
     if (samePath(name, ASIDE_DIR) || samePath(name, HISTORY_DIR)) return;
@@ -497,7 +517,7 @@ function honourPendingReset(opts) {
   const planOpts = {
     userData: user,
     defaultCatalog: own, defaultDeskRoot: ownTop, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
-    deskIds: facts.ids, who: whoOf(doc.who), apart: doc.apart === true, ownerOf: opts.ownerOf
+    deskIds: facts.ids, place: facts.place, who: whoOf(doc.who), apart: doc.apart === true, ownerOf: opts.ownerOf
   };
   let done;
   if (Array.isArray(doc.owed) && doc.owed.length) {
