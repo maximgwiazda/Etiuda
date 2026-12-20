@@ -426,6 +426,13 @@ async function launch(plan) {
       yes: texts(b, "#ecYes")[0] || "", no: texts(b, "#ecNo")[0] || "" }
       : { shown: false, trust: [], files: [], warn: [], signer: [], roster: [], holds: [], yes: "", no: "" };
   };
+  const TABS = await import(MOD("tabs.js"));
+  const readNote = () => {
+    const n = doc.getElementById("eLeadNote"), at = doc.getElementById("catNow");
+    return { up: !!n, revs: n ? n.querySelectorAll(".eln-rev").map(x => x.children.map(y => y.textContent)) : [],
+      button: n ? texts(n, "button").join("|") : "", dot: !!at && !!at.querySelector(".cn-dot"), label: (at && at.getAttribute("aria-label")) || "",
+      focus: !!n && n.contains(doc.activeElement) };
+  };
   const readLibrary = () => {
     const box = doc.getElementById("mgCatList");
     return box ? box.querySelectorAll(".ec-row").map(r => {
@@ -505,6 +512,12 @@ async function launch(plan) {
     // The same, with the shell's note that the desk that wrote the file is off the team's roster.
     watchoff: file => { const text = fs.readFileSync(path.join(LAB, file), "utf8");
       (rendererOn["etiuda:catalog-file"] || []).forEach(fn => fn({}, text, path.basename(file), path.join(LAB, "catalogs"), false, "", false, "off-roster")); },
+    // The team leader's note as it stands on the page, and the dot it folds into.
+    readnote: () => { (obs.read.notes = obs.read.notes || []).push(readNote()); },
+    closenote: () => { doc.getElementById("eLeadNote").querySelectorAll("button").pop().click(); },
+    // A conversation with a customer's name in it, started and ended, as the tabs hold one.
+    talk: () => { busy = true; TABS.tabs.push({ id: "talk", pax: "Anna" }); },
+    hush: () => { busy = false; TABS.tabs.splice(TABS.tabs.findIndex(x => x.id === "talk"), 1); },
     // The conversation in progress ends: the desk is between conversations from here on.
     free: () => { busy = false; },
     // The held catalog no longer the team leader's, as a settled answer leaves it, with the revision still waiting.
@@ -742,6 +755,7 @@ async function launch(plan) {
   }
   if (obs.reloaded) await settle(+plan.linger || 50);
   obs.askedAtEnd = standing();
+  obs.noteAtEnd = readNote();
   obs.heldAtEnd = TR.heldCatalogTrust();
   obs.fileAtEnd = ST.nsGet("CatalogFile") || ""; obs.fromAtEnd = ST.nsGet("CatalogFrom") || "";
   obs.pinAtEnd = (() => { try { return JSON.parse(ST.lsGet("eCatalog") || "{}").pin || ""; } catch { return ""; } })();
@@ -767,7 +781,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 144 + 6 + 11 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 1); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on; 1150gp and 1150hp with plants on */
+  const EXPECTED = 144 + 6 + 14 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 1); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82n, and 82p1 to 82p8 with plants on; 1150gp and 1150hp with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2411,7 +2425,8 @@ async function parent() {
       if (next) fs.writeFileSync(path.join(lab, next[0]), typeof next[1] === "string" ? next[1] : JSON.stringify(next[1]), "utf8");
       return { lab: lab, setup: [took, setup] };
     };
-    const ed2Signed = () => ["catalogs/lamp.ec", sign(ed2())];
+    const plain2 = () => { const d = ed2(); delete d.notes; return d; };
+    const ed2Signed = () => ["catalogs/lamp.ec", sign(plain2())];
     const errs82 = (...os) => os.flatMap(o => o.errors || []).slice(0, 2);
     const t82 = teamEdition(ed2Signed());
     const A82 = run(t82.lab, ["desk", "boot", "settle", "wait:2600"], false, BAND);
@@ -2528,6 +2543,55 @@ async function parent() {
     check(R82.reloaded !== true && R82.offersMade <= 1 && !errs82(...r82.setup, R82).length,
       "82i a desk whose team leader was replaced loads nothing of the old leader's revision and asks about it once at most: "
       + JSON.stringify({ started: R82.reloaded, made: R82.offersMade, shown: (R82.offers[0] || {}).shown, title: (R82.offers[0] || {}).title, errors: errs82(...r82.setup, R82) }));
+    /* 82l: THE LEADER'S NOTE for a revision that loaded by itself stands under the catalog's name until it is closed, over a restart
+       too, and once; 82m: it folds into the dot under a conversation; 82n: several unread stand in one bubble, newest first. */
+    const TITLE82 = n => "Rev " + n + " loaded from the team leader", LABEL82 = "Note from the team leader";
+    const NOTE2 = "Two replies are new.\nUse the new greeting.", COUNTS82 = "1 changed, 1 new, 1 retired";
+    const noted = (rev, date, en) => { const d = ed2(); d.rev = rev; d.date = date; if (en) d.notes = { en: en }; else delete d.notes; return d; };
+    const put82 = (t, doc) => fs.writeFileSync(path.join(t.lab, "catalogs", "lamp.ec"), JSON.stringify(sign(doc)), "utf8");
+    const notesOf = o => (o.read && o.read.notes) || [];
+    const START82 = ["desk", "boot", "settle", "wait:2600"];
+    const SEC2 = [TITLE82("2 (2026-09-20)"), COUNTS82, LABEL82, NOTE2];
+    const l82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
+    const N1 = run(l82n.lab, START82, false, BAND);
+    const N2 = run(l82n.lab, START82.concat(["readnote", "closenote", "readnote", "wait:2600", "readnote"]), false, BAND);
+    const N3 = run(l82n.lab, START82.concat(["readnote"]), false, BAND);
+    const n1 = N1.noteAtEnd || {}, n2 = notesOf(N2), n3 = notesOf(N3);
+    check(N1.reloaded === true && n1.up === true && same(n1.revs, [SEC2]) && n1.button === "Close" && !n1.focus && !n1.dot && toldCount82(N1) === 0
+      && n2.length === 3 && n2[0].up === true && same(n2[0].revs, [SEC2]) && !n2[1].up && !n2[1].dot && !n2[2].up && n3.length === 1 && !n3[0].up && !n3[0].dot
+      && !errs82(...l82n.setup, N1, N2, N3).length,
+      "82l a revision that loaded by itself with a note shows it under the catalog's name, its line, its counts and the note's own lines, takes no focus, stands again after a restart, and once closed never comes back: "
+      + JSON.stringify({ first: n1, toasts: toldCount82(N1), next: n2.map(x => x.up), last: n3.map(x => x.up), errors: errs82(...l82n.setup, N1, N2, N3) }));
+    const f82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
+    const F1 = run(f82n.lab, START82.concat(["readnote", "reopen", "settle"]), false, Object.assign({ busy: true, linger: 2600 }, BAND));
+    const F2 = run(f82n.lab, START82.concat(["readnote", "talk", "wait:2600", "readnote", "reopen", "wait:2600", "readnote", "hush", "wait:2600", "readnote", "talk", "wait:2600", "readnote", "hush", "wait:2600", "readnote"]), false, BAND);
+    const fa = F1.noteAtEnd || {}, f2 = notesOf(F2);
+    check(F1.reloaded === true && (notesOf(F1)[0] || {}).label === LEAD_DOT82 && !fa.up && fa.dot === true && fa.label === LABEL82 && toldCount82(F1) === 1
+      && same(f2.map(x => [x.up, x.dot]), [[true, false], [false, true], [true, false], [true, false], [false, true], [true, false]])
+      && f2[1].label === LABEL82 && !errs82(...f82n.setup, F1, F2).length,
+      "82m a note loaded for by a press under a conversation waits in the dot, the waiting revision before it; a conversation started folds it into the dot, a press opens it there, and the next gap opens it again: "
+      + JSON.stringify({ pressed: fa, toasts: toldCount82(F1), then: f2.map(x => [x.up, x.dot]), errors: errs82(...f82n.setup, F1, F2) }));
+    /* Rev 2 is seen waiting and never loaded, rev 3 takes its place; then rev 4 without a note, and rev 5 with one. */
+    const s82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
+    const S1 = run(s82n.lab, START82, false, Object.assign({ busy: true }, BAND));
+    put82(s82n, noted(3, "2026-09-21", "Third."));
+    const S2 = run(s82n.lab, START82, false, BAND);
+    put82(s82n, noted(4, "2026-09-22", ""));
+    const S3 = run(s82n.lab, START82, false, BAND);
+    put82(s82n, noted(5, "2026-09-23", "Fifth."));
+    const S4 = run(s82n.lab, START82, false, BAND);
+    const S5 = run(s82n.lab, START82.concat(["readnote", "closenote", "wait:2600", "readnote"]), false, BAND);
+    /* Rev 3 opened on purpose after rev 5's note was closed: rev 5 loads by itself again, and its note with it. */
+    fs.writeFileSync(path.join(s82n.lab, "lamp-3.ec"), JSON.stringify(sign(noted(3, "2026-09-21", "Third."))), "utf8");
+    const S6 = run(s82n.lab, ["desk", "wire", "click:lamp-3.ec", "settle", "offer", "yes", "settle"], false, BAND);
+    const S7 = run(s82n.lab, START82, false, BAND);
+    const heads = o => ((o.noteAtEnd || {}).revs || []).map(x => [x[0], x[x.length - 1]]);
+    const R2 = ["rev 2 (2026-09-20)", NOTE2], R3 = [TITLE82("3 (2026-09-21)"), "Third."], R5 = [TITLE82("5 (2026-09-23)"), "Fifth."];
+    check(S1.reloaded !== true && !(S1.noteAtEnd || {}).up && same(heads(S2), [R3, R2]) && same(heads(S3), [R3, R2]) && /^Rev 4 \(2026-09-22\) loaded from the team leader/.test(S3.toast || "")
+      && same(heads(S4), [R5, R3, R2]) && same(notesOf(S5).map(x => x.up), [true, false])
+      && S6.heldRev === 3 && S7.heldRev === 5 && same(heads(S7), [R5]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
+      "82n the notes nobody closed stand in one bubble, newest first, with that of a revision seen here and passed over; a revision without a note says its line; Close closes them all, and an older revision opened on purpose brings the notes after it back: "
+      + JSON.stringify({ waiting: S1.reloaded, second: heads(S2), third: heads(S3), said: S3.toast, fourth: heads(S4), closed: notesOf(S5).map(x => x.up), older: S6.heldRev, again: [S7.heldRev, heads(S7)], errors: errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7) }));
     if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p8 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press, plant:gap-held and plant:lead-still-due (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());
