@@ -1,5 +1,5 @@
 import { cardLang, parts } from "./card-model.js";
-import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
+import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
@@ -7,7 +7,7 @@ import { formatPaxName, paxFirstName } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
-import { primaryCatKeys } from "./card-intent.js";
+import { primaryCatKeys, normalizeCardIntents } from "./card-intent.js";
 import { intentIdAt, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
 import { pax, roleSel } from "./dom.js";
 import { agentName, agentParts } from "./agent.js";
@@ -484,11 +484,13 @@ let eIntentKw=null;                    // idx -> Set of rare keywords; dropped b
 function dropIntentKeywords(){ eIntentKw=null; }
 function intentKeywords(){
   if(eIntentKw) return eIntentKw;
-  const per=new Map(), reach=new Map();
+  const per=new Map(), reach=new Map(), at=new Map();
+  for(let i=0;i<intentCount();i++) at.set(intentIdAt(i),i);
   (cards||[]).forEach(m=>{
     if(!m || m._hidden || !m.k) return;   // a hidden card lends no vocabulary, as in macro search
     const ws=splitWords(foldDiacritics(String(m.k).toLowerCase()));
-    (m.intents||[]).forEach(i=>{
+    /* A link is a position or a stored id; the rows below are read by position. */
+    normalizeCardIntents(m).map(id=>at.get(id)).filter(i=>i!=null).forEach(i=>{
       let set=per.get(i); if(!set){ set=new Set(); per.set(i,set); }
       ws.forEach(w=>set.add(w));
     });

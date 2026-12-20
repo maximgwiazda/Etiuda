@@ -125,7 +125,7 @@ function pickPage() {
   if (!P || !q || !box) return;
   const split = document.getElementById("sp");
   const who = document.getElementById("who"), count = document.getElementById("count"), keys = document.getElementById("keys"), langBtn = document.getElementById("lang");
-  let rows = [], last = null, words = {}, chords = {}, at = 0, asked = 0, said = "", sent = null, closing = false;
+  let rows = [], last = null, words = {}, chords = {}, at = 0, asked = 0, said = "", note = "", sent = null, closing = false;
   let suggest = [], sgAt = -1, picked = [];
   /* THE WORDS SELECTED on the screen stand in the box as given, and the box counts as at rest while they do: the strip of
      what the shell suggests for them shows, and the rows are the resting list. Typing over them
@@ -823,7 +823,8 @@ function pickPage() {
     cutMarks();
     /* The count gives way where the foot is short, fading at its right and gone under 40 px; the key hints always stand whole. */
     if (count) {
-      count.textContent = all.length ? said : "";
+      count.textContent = note || (all.length ? said : "");
+      if (keys && keys.style) keys.style.display = note ? "none" : ""; /* the sentence takes the foot whole */
       const clipped = count.scrollWidth > count.clientWidth + 1;
       if (count.classList) count.classList.toggle("cut", clipped);
       if (count.style) count.style.visibility = clipped && count.clientWidth < 40 ? "hidden" : ""; /* plant:pick-count-gone */
@@ -840,10 +841,15 @@ function pickPage() {
   };
   const take = (r, other) => {
     if (!r || waiting) return;
+    note = "";
     const what = r.again ? { last: true } : r.of ? { id: r.id, vi: r.vi, of: r.of } : { id: r.id, vi: r.vi };
     sendName();
     const done = waitFor();
-    Promise.resolve(P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what))).then(done, done);
+    /* A copy the desk will not make says why in the foot's count line, which the next opening or keystroke in the box takes back. */
+    Promise.resolve(P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what))).then(a => {
+      done();
+      if (a && typeof a.say === "string") { note = a.say; paint(); }
+    }, done);
   };
   /* The keys as they work, under the list: each line holds {KEY} where its key is drawn. */
   const legend = () => {
@@ -917,6 +923,7 @@ function pickPage() {
     }
     rows = Array.isArray(o.rows) ? o.rows : [];
     said = o.count || "";
+    note = "";
     takeIndex(o, true);
     if (!Array.isArray(o.rest)) { restRows = rows.slice(); restSaid = said; }
     last = o.last || null;
@@ -994,6 +1001,7 @@ function pickPage() {
     P.ready(paintTour(o.tour));
   });
   q.addEventListener("input", () => {
+    note = "";
     rwShut();
     if (rwOn !== null || rwSaid) { rwN++; rwOn = null; rwOut = ""; rwSaid = ""; paintRw(); }
     if (chosen && q.value !== chosen) { chosen = ""; paintSel(); }
@@ -1027,6 +1035,7 @@ function pickPage() {
     });
   });
   q.addEventListener("keydown", e => {
+    if (e.key !== "Shift" && e.key !== "Control" && e.key !== "Alt") note = "";
     const tabId = matchTab(e);
     if (tabId) { onTabKey(e, tabId); return; }
     const all = list();

@@ -392,7 +392,7 @@ function openInboxBubble(){
       deferredIds.delete(cur.id);
       if(!inboxItems.length) close(); else renderItem();
     };
-    if(keepBtn) keepBtn.onclick=async ()=>{
+    const keepIt=async ()=>{
       busy(true);
       if(whyEl){ whyEl.hidden=true; whyEl.textContent=""; }
       /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
@@ -413,10 +413,15 @@ function openInboxBubble(){
       }
       const catalogNow=hooks.currentCatalog({asIs:true});
       const v2Cur=catalogToV2(catalogNow);
+      /* A link is read against the file it is in, which here holds this card alone: it is checked after, against the recipient's own cards. */
+      const here=new Set((v2Cur.cards||[]).map(x=>x.id));
+      const sentNext=Array.isArray(res.card.next) ? res.card.next : [];
+      const carried=sentNext.filter(e=>e && typeof e.to==="string" && here.has(e.to) && e.to!==res.card.id);
+      const plain=Object.assign({}, res.card); delete plain.next;
       const parsed=catalogFromV2({
         format: V2_FORMAT, kind: V2_KIND,
         id: catalogId || v2Cur.id || "etiuda-catalog", rev: 1,
-        langs: v2Cur.langs, tags: v2Cur.tags, cards: [res.card]
+        langs: v2Cur.langs, tags: v2Cur.tags, cards: [plain]
       });
       const kept=parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
       if(!kept){
@@ -433,16 +438,33 @@ function openInboxBubble(){
       });
       delete entry._base;
       delete entry._overridden;
+      if(carried.length) entry.next=JSON.parse(JSON.stringify(carried)); else delete entry.next;
       if(!Array.isArray(pack.custom)) pack.custom=[];
       pack.custom.push(entry);
-      savePack([entry.id]);
-      hooks.rebuildCards();
-      await hooks.writeDeskBranch();
-      await shareKeptNote(cur.from, cur.card && cur.card.id);
-      await shareDropItem(cur.id);
+      /* A refused write keeps nothing: the reply stays in the inbox, which is its only copy. */
+      if(savePack([entry.id])===false){
+        pack.custom=pack.custom.filter(x=>x!==entry);
+        busy(false);
+        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
+        return;
+      }
+      /* From here it is kept: a fault in what follows is not the person's to be told, and the reply leaves the list. */
+      try{
+        hooks.rebuildCards();
+        await hooks.writeDeskBranch();
+        await shareKeptNote(cur.from, cur.card && cur.card.id);
+      }catch(_){}
+      try{ await shareDropItem(cur.id); }catch(_){}
       inboxItems=inboxItems.filter(x=>x.id!==cur.id);
       deferredIds.delete(cur.id);
       if(!inboxItems.length) close(); else renderItem();
+    };
+    if(keepBtn) keepBtn.onclick=async ()=>{
+      try{ await keepIt(); }
+      catch(_){
+        busy(false);
+        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
+      }
     };
   };
 

@@ -1209,13 +1209,13 @@ function offerPin(c){
   try{ return "sha256:"+sha256Hex(v2SignedBytes(doc)); }
   catch(e){ return (c && typeof c.pin==="string") ? c.pin : ""; }
 }
-/* Whether the listing still holds the edition an offer names: that file's name, or the same id and the same pin
-   under another name. A colleague's file and a built-in file do not count. */
+/* Whether the listing still holds the edition an offer names: that file's name holding the same bytes, or the same id
+   and the same pin under another name. A colleague's file and a built-in file do not count. */
 function listingHolds(c, file, files){
   const name=String(file||""), id=String(c&&c.id||""), pin=offerPin(c);
   return (files||[]).some(f=>{
     if(!f || f.desk || f.builtIn) return false;
-    if(name && f.name===name) return true;
+    if(name && f.name===name && (!pin || !f.sha || f.sha===pin)) return true; /* plant:listing-pin */
     return !!(id && pin && String(f.id||"")===id && f.sha===pin);
   });
 }

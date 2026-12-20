@@ -10,11 +10,12 @@ import { t, toast } from "./ui-lang.js";
 import { railActive, railWanted, scheduleRailGeometry, syncRailLayout } from "./rail-panel.js";
 import { scrollPageTop } from "./page-scroll.js";
 import { list, $ } from "./dom.js";
+import { cssEsc } from "./css-esc.js";
 import { whenLaunchLanded } from "./launch-mark.js";
 import { setEntrySel } from "./mark.js";
 import { syncLayoutPrefs, pillsWanted, schedulePillsCollapse } from "./pills-box.js";
 import { closeSettingsMenu, openSettingsMenu } from "./header-menus.js";
-import { wholeThingEmpty } from "./app-state.js";
+import { entrySel, wholeThingEmpty } from "./app-state.js";
 import { placeBubble } from "./bubble.js";
 import { eHost, eCatalogFolderShort, eCatalogFiles, eFolderCatalogPick, eOnFolderPick, noteCatalogFolderHold, eHotkey, eHotkeyLabel, eOpenPicker } from "./host.js";
 import { hooks } from "./hooks.js";
@@ -883,6 +884,13 @@ function showTourStep(i){
 }
 // Whether the name had an answer when this tour began, which emptying the first step's field keeps.
 let tourNameWas=false;
+/* The reply marked when the tour began, which its steps move to the first one, given back as the tour ends. */
+let tourMarkWas=null;
+function tourMarkPutBack(){
+  const was=tourMarkWas; tourMarkWas=null;
+  if(!was || !list || !list.querySelector('.card[data-id="'+cssEsc(was.id)+'"] .txt[data-v="'+was.vi+'"]')) return;
+  setEntrySel(was.id, was.vi, {scroll:false, smooth:false});
+}
 /** From the Menu, or by itself (`auto`): a first run, or a reload in the middle of one, which
  *  finds whatever the person had open still open, and leaves it so. */
 /** Persistent index where a manually opened tour resumes, or -1 if none kept. */
@@ -926,6 +934,7 @@ function startTour(from,auto){
   const L=TOUR_STEPS.findIndex(x=>x.id==="load");
   if(i>L && stepOn(L)) i=L;
   if(i<0){ ssDel(TOUR_AT); return; }
+  if(!tourRunning) tourMarkWas=entrySel ? {id:entrySel.id, vi:entrySel.vi} : null;
   tourRunning=true;
   tourReturnId="";
   tourIdx=i;
@@ -1029,6 +1038,7 @@ function endTour(completed){
   if(els.root){ els.root.classList.remove("behind"); els.root.classList.remove("away"); }
   if(!completed) toast("The tour waits in the Menu, under Show tour…");
   focusFirstEntryOnOpen();
+  if(typeof tourMarkPutBack==="function") tourMarkPutBack();
   const later=tourAfter; tourAfter=[];
   later.forEach(fn=>{ try{ fn(); }catch(_){} });
 }

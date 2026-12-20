@@ -58,7 +58,7 @@ function openCategoryEditor(k,fromPill){
   /* Each language's name as WRITTEN, never CATS[k] - that is whichever one the current interface
      language resolved to, and filling an editor from it is how a rename eats the other name. */
   const primary=CONTENT_LANGS[0]||"en";
-  const orig=(pack.catLabels && pack.catLabels[k]) || BASE_CATS[k] || (pack.customCats&&pack.customCats[k]) || k;
+  let orig=(pack.catLabels && pack.catLabels[k]) || BASE_CATS[k] || (pack.customCats&&pack.customCats[k]) || k;
   const origFor=l=>l===primary ? orig
     : ((pack[catPackKey(l,primary)] && pack[catPackKey(l,primary)][k]) || catCatalogLabel(l,k));
   /* AUTOMATIC IS NO PICK OF THIS DESK'S OWN: "" for the icon and null for the colour, so the category shows what the
@@ -211,6 +211,7 @@ function openCategoryEditor(k,fromPill){
     if(nm && nm!==orig){
       pack.catLabels[k]=nm;
       if(pack.customCats && pack.customCats[k]) pack.customCats[k]=nm;
+      orig=nm;   // a later Save in this window compares with what is kept now, so a rename back is saved too
     }
     /* Emptying a secondary box REMOVES its name rather than storing "", which is what makes the
        field reversible: there is no other control for "actually, no separate name". Stored only

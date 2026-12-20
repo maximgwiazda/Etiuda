@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 32;
+const EXPECTED = 33;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -191,6 +191,27 @@ try {
   const clickAsked = asking();
   delete els["#list"]; Dom.grabDom();
   check(clicked === WHERE && !clickAsked, "1c and so does a click on the block: " + JSON.stringify({ clicked, asking: clickAsked }));
+  /* 1c2: the block a click lands on is the one shown. While a language switch is still being drawn, the toggle already names the
+     new language and the block on screen is the old one: the copy is what the block shows. */
+  const CM = await import(MOD("content-model.js"));
+  const keepCards = AS.cards.slice(), keepLangs = CM.CONTENT_LANGS.slice();
+  CM.setContentLangs(["en", "pl"]);
+  AS.setCards([{ id: "c-both", c: "orders", t: "Both", en: "English words.", pl: "Polish words." }]);
+  AS.putLang("pl");
+  const clickShown = shownIn => {
+    const l2 = new El("div", { id: "list" });
+    const b2 = l2.appendChild(new Hit("div", { class: "card", "data-id": "c-both" })).appendChild(new Hit("p", { class: "txt", "data-v": "0", "data-l": shownIn }));
+    els["#list"] = l2; Dom.grabDom(); LP.wireListPointer();
+    let got = null;
+    navigator.clipboard = { writeText: t => { got = t; return { then() {} }; } };
+    fire(b2, "click", { button: 0 });
+    navigator.clipboard = null;
+    delete els["#list"]; Dom.grabDom();
+    return got;
+  };
+  const midSwitch = [clickShown("en"), clickShown("pl")].join("|");
+  AS.putLang("en"); CM.setContentLangs(keepLangs); AS.setCards(keepCards.map(c => Object.assign({}, c)));
+  check(midSwitch === "English words.|Polish words.", "1c2 a click copies the language its block shows, also while the language toggle already names the other: " + midSwitch);
   const picked = PICK.answerPick("copy", JSON.stringify({ id: "c-where", vi: 0 }));
   check(!!picked && picked.text === WHERE && !("need" in picked),
     "1d the picker is answered with the text itself, never with anything to fill: " + JSON.stringify(picked));
