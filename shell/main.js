@@ -1703,6 +1703,7 @@ function deskEnvelopeBody(keysText) {
   return '{"kind":"' + DESK_KIND + '","schema":' + DESK_SCHEMA
     + ',"app":' + JSON.stringify(app.getVersion())
     + ',"saved":' + JSON.stringify(new Date().toISOString())
+    + (deskOwner ? ',"owner":' + JSON.stringify(deskOwner) : "") + (deskPlace ? ',"place":' + JSON.stringify(deskPlace) : "")
     + (theDeskId ? ',"desk":' + JSON.stringify(theDeskId) : "")
     + (deskBranch ? ',"branch":' + JSON.stringify(deskBranch) : "")
     + (deskBranchOld.length ? ',"branchOld":' + JSON.stringify(deskBranchOld) : "")
@@ -2038,7 +2039,7 @@ function statsSealKey(seal) { return seal.box + "\n" + seal.keyId; }
    the last answer was sealed to, until it names a box of its own. Said once. */
 function statsLastSeal() {
   if (statsSealedTo === null) {
-    try { statsSealedTo = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "stats-seal.json"), "utf8")); } catch { statsSealedTo = {}; }
+    try { statsSealedTo = JSON.parse(fs.readFileSync(deskTeamFile("stats-seal.json"), "utf8")); } catch { statsSealedTo = {}; }
   }
   return statsSealedTo && typeof statsSealedTo === "object" ? statsSealedTo : {};
 }
@@ -2055,7 +2056,7 @@ function statsBoxKept(seal) {
 }
 function statsSealNote(seal) {
   statsSealedTo = { team: seal.team, keyId: seal.keyId, box: seal.box };
-  try { writeReplacing(path.join(app.getPath("userData"), "stats-seal.json"), JSON.stringify(statsSealedTo) + "\n"); }
+  try { writeReplacing(deskTeamFile("stats-seal.json"), JSON.stringify(statsSealedTo) + "\n"); }
   catch (e) { console.error("etiuda: the box statistics were sealed to could not be kept - " + e.message); }
 }
 /* Whether the statistics the page sent are about a private catalog: the one it names, or the catalog in use, either one. */
@@ -2188,14 +2189,14 @@ let statsNamedKept = null;
 function statsNamedNote(id) {
   if (statsNamedKept === id) return;
   statsNamedKept = id;
-  try { writeReplacing(path.join(app.getPath("userData"), "stats-named.json"), JSON.stringify({ id: id }) + "\n"); }
+  try { writeReplacing(deskTeamFile("stats-named.json"), JSON.stringify({ id: id }) + "\n"); }
   catch (e) { console.error("etiuda: the catalog the statistics named could not be kept - " + e.message); }
 }
 function statsNamedLast() {
   if (statsWroteNamed) return statsWroteNamed.id;
   if (statsNamedKept === null) {
     let v = null;
-    try { v = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "stats-named.json"), "utf8")); } catch { v = null; }
+    try { v = JSON.parse(fs.readFileSync(deskTeamFile("stats-named.json"), "utf8")); } catch { v = null; }
     statsNamedKept = v && typeof v.id === "string" ? v.id : "";
   }
   return statsNamedKept;
@@ -2810,6 +2811,10 @@ function rawPublic(key) { return key.export({ type: "spki", format: "der" }).sub
 function branchIdOf(pubHex) {
   return "k-" + crypto.createHash("sha256").update(Buffer.from(pubHex, "hex")).digest("hex").slice(0, 16);
 }
+function branchPairNew() {
+  const s = crypto.generateKeyPairSync("ed25519"), b = crypto.generateKeyPairSync("x25519");
+  return { sign: { pub: rawPublic(s.publicKey), priv: sealPrivate(s.privateKey) }, box: { pub: rawPublic(b.publicKey), priv: sealPrivate(b.privateKey) } };
+}
 /* {id, key, box} for the page, or null where no key can be kept safely. Where encryption is only
    unavailable nothing is made and nothing is replaced. A pair the envelope throws on is kept aside, never
    deleted; a pair kept aside that opens again comes back in its place, and only where none does is a new
@@ -2849,9 +2854,8 @@ function branchIdentity(make) {
     }
     try {
       if (deskBranch) { deskBranchOld = wasOld.concat([deskBranch]); deskBranch = null; }
-      const s = crypto.generateKeyPairSync("ed25519"), b = crypto.generateKeyPairSync("x25519");
-      deskBranch = { sign: { pub: rawPublic(s.publicKey), priv: sealPrivate(s.privateKey) },
-                     box: { pub: rawPublic(b.publicKey), priv: sealPrivate(b.privateKey) } };
+      deskBranch = branchPairNew();
+      if (!deskPlace && deskOthers().size) deskPlace = branchIdOf(deskBranch.sign.pub); /* the first key's files may still be another account's */
       saveDeskFile(JSON.stringify(deskKeys));
       deskWritten = true;
       if (was) console.log("etiuda: the desk's branch key could not be opened, so a new one was made; the old pair is kept aside");
@@ -2863,6 +2867,154 @@ function branchIdentity(make) {
     }
   }
   return { id: branchIdOf(deskBranch.sign.pub), key: deskBranch.sign.pub, box: deskBranch.box.pub };
+}
+/* ---- A KEY FOR EACH ACCOUNT ON THE COMPUTER --------------------------------------------------------------------------------
+   The desk's key and box, and all the envelope keeps for them (its teams' pins and keys, the request to join, the answers, the marks),
+   are the account's that signed in, `owner`; "" on a desk no account has taken. Another account's wait whole, sealed as they are here,
+   in Previous account/desk-<account>.json. The one write of desk.json that names an owner and holds that owner's set is the whole of the
+   change, and both sets are in files of their own before it: a stop leaves one set or the other, and no key is in no file.
+   The files a key's teams keep are in relay/<place>/, the first key's where they always were ("", deskTeamFile), so none is moved. */
+let deskOwner = "", deskPlace = "";
+let deskOthersKept = null;                     // the desk ids of this computer's other sets, read at the first ask
+let deskTurning = false;                       // a set is changing places: no team's channel starts meanwhile
+const DESK_SET_KIND = "etiuda-desk-set";
+/* What of the envelope is the computer's, or the work's that storeSetAside moves. All else, a field added later too, is the owner's. */
+const DESK_COMMON = ["kind", "schema", "app", "saved", "owner", "refused", "savedAt", "recentCatalogs", "keys"];
+const DESK_SET_RE = /^desk-(?:[0-9a-f]{32}|unowned)(?:\.[0-9a-z-]+)?\.json$/;
+function deskSetFile(who, as) { return path.join(app.getPath("userData"), "Previous account", "desk-" + who + (as ? "." + as : "") + ".json"); }
+/* The set in `file`: null where there is none, {} where it holds none this version reads. One that does not answer throws, so no second
+   key is ever made in place of a key that is only held by another program. */
+function deskSetRead(file) {
+  let d = null, text = "";
+  try { text = fs.readFileSync(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } /* plant:set-held */
+  try { d = JSON.parse(text); } catch { d = null; }
+  return d && d.kind === DESK_SET_KIND && d.format === 1 && d.set && typeof d.set === "object" && !Array.isArray(d.set) ? d.set : {};
+}
+const deskSetPub = set => (set && branchPairOk(set.branch) ? set.branch.sign.pub : "");
+/* `who`'s set written to its file. A copy of another key there steps aside under its own id, never written over. */
+function deskSetKeep(who, set) {
+  const file = deskSetFile(who), was = deskSetRead(file), pub = deskSetPub(was);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (was && pub !== deskSetPub(set)) renamePatiently(file, deskSetFile(who, pub ? branchIdOf(pub) : "unread-" + crypto.randomBytes(4).toString("hex"))); /* plant:set-never-over */
+  writeReplacing(file, JSON.stringify({ kind: DESK_SET_KIND, format: 1, who: who, set: set }) + "\n");
+  deskOthersKept = null;
+}
+/* Whose the key here is: the owner named, else the account signed in or the last one that was; "" where no account ever was. */
+function deskOwnerNow() { const s = storeState(); return deskOwner || storeWho(signinState().held) || s.last || s.who; }
+/* The set account `who` signs in under where the one here is another's: {who, owner, set, id, key, box, sign}, its own kept one, or a new
+   key in memory alone. Null where the key here is the account's, or is no account's yet and none waits for this one. */
+function deskTurnFor(who, as) {
+  const owner = as === undefined ? deskOwnerNow() : as;
+  if (!who || runDesk || owner === who) return null;
+  const kept = deskSetRead(deskSetFile(who));
+  if (!owner && !kept) return null; /* plant:first-keeps-key */
+  let set = kept, key = deskSetPub(kept) && openPrivate(kept.branch.box.priv) ? openPrivate(kept.branch.sign.priv) : null;
+  if (!key) {
+    const pair = branchPairNew();
+    set = Object.assign({ branch: pair, place: branchIdOf(pair.sign.pub) }, deskSetPub(kept) ? { branchOld: [kept.branch] } : {});
+    key = openPrivate(pair.sign.priv);
+  }
+  if (!key) throw new Error("a new key could not be sealed and opened again");
+  const b = set.branch;
+  return { who: who, owner: owner, set: set, id: branchIdOf(b.sign.pub), key: b.sign.pub, box: b.box.pub, sign: bytes => crypto.sign(null, bytes, key).toString("hex") };
+}
+/* The set here put in its owner's file and `turn`'s in its place, then read back as a start reads it. Throws with the desk as it was.
+   `newer`: the owner's own file is the later copy, the desk here a backup's. */
+function deskSetPut(turn, newer) {
+  if (deskKeys === undefined) deskKeys = readDesk();
+  const here = JSON.parse(deskEnvelopeBody("{}")), set = {}, next = {};
+  for (const k of Object.keys(here)) (DESK_COMMON.indexOf(k) < 0 ? set : next)[k] = here[k];
+  /* With no account's name on it only a key that has a team is worth its owner's return. */
+  const to = turn.owner || (Object.keys(teamPins).length || teamJoin ? "unowned" : "");
+  if (to && deskSetPub(set) && !(newer && deskSetPub(deskSetRead(deskSetFile(to))) === deskSetPub(set))) deskSetKeep(to, set); /* plant:set-aside-first */
+  deskSetKeep(turn.who, turn.set); /* plant:set-home-first */
+  keepUnkept();
+  rotateDesk();
+  writeReplacing(deskFile(), JSON.stringify(Object.assign(next, turn.set, { owner: turn.who, keys: deskKeys })));
+  deskSetForget();
+  deskKeys = readDesk();
+  deskWritten = true;
+}
+/* All this run holds for the set that left, so nothing of it is worked with, written or sent under the next one's key. */
+function deskSetForget() {
+  deskOwner = ""; deskPlace = ""; theDeskId = ""; deskOthersKept = null;
+  deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
+  branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
+  teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
+  teamLeft = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
+  for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
+  for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
+  teamRingAt = null; teamStamp = ""; teamJoin = null; teamMove = null; moveOwed = [];
+  joinSent = ""; joinDone = null; joinTold = false; relayCatalogOwed = ""; relayProbeMs = RELAY_PROBE_FIRST;
+  deskLibrary = []; libraryWritten = "[]"; loadedText = ""; inUseKept = null; inUseN = 0; catalogAskIds = []; heldInUse = null; heldAnswer = null; ejectOwed = null;
+  statsWithdrawn();
+  statsWroteNamed = null; statsSealedTo = null; statsNamedKept = null; statsLastWrite = 0; statsNoBoxSaid = ""; statsBoxKeptSaid = "";
+  ecFactsRead.clear(); signinWrote = "";
+}
+/* At a sign-in the service has taken: the channels of the set here ended, then the sets change places. False where they could not. */
+async function deskSetTurn(turn) {
+  deskTurning = true;
+  try {
+    const team = relayChannel, sync = storeSyncing && storeSyncing.channel();
+    relayChannel = null; relayAt = ""; relayAtPin = "";
+    if (team) { signinRelaySeatIo(null); await team.stop().catch(() => {}); } /* plant:set-channel-first */
+    storeSyncStop();
+    if (sync) await sync.stop().catch(() => {});
+    storeSyncing = null;
+    /* A sign out the earlier key still owes is sent under that key later, as one a Reset owes is. */
+    if (deskBranch && signinState().out === deskBranch.sign.pub) resetLeaveAdd({ desk: deskBranch.sign.pub, priv: deskBranch.sign.priv, out: true, store: "" }); /* plant:set-owed-out */
+    deskSetPut(turn);
+    return true;
+  } catch (e) {
+    console.error("etiuda: this account's own key could not take its place on the desk - " + e.message);
+    return false;
+  } finally { deskTurning = false; relaySoon(); }
+}
+/* The key here named the account's that has just signed in under it. */
+function deskOwned(who) {
+  if (!who || runDesk || !deskBranch || deskOwner) return;
+  deskOwner = who;
+  persistDeskEnvelope();
+}
+/* AT A START: where a stop fell between the sets' change and the sign-in's own file, or an older copy of the desk was opened, the set of
+   the account signed in comes back, and with nobody signed in the set of whoever's work is on the desk. */
+function deskSetSettle() {
+  if (deskKeys === undefined) deskKeys = readDesk();
+  const s = storeState(), held = storeWho(signinState().held), who = held || s.who || s.last;
+  if (!who || deskOwner === who) return;
+  const kept = deskSetPub(deskSetRead(deskSetFile(who)));
+  if (!deskOwner && (!kept || (deskBranch && kept === deskBranch.sign.pub))) { deskOwned(who); return; } /* plant:owner-at-start */
+  const turn = kept || held ? deskTurnFor(who, deskOwner) : null;
+  if (turn) deskSetPut(turn, true); /* plant:set-settle */
+}
+/* Whether the account signed in may be renewed under the key here: not under another's, whose change is asked for again instead. */
+function deskKeyHeld() {
+  const who = storeWho(signinState().held);
+  if (!deskOwner || !who || deskOwner === who) return true;
+  try { deskSetSettle(); } catch (e) { console.error("etiuda: this account's own key is not on the desk yet - " + e.message); }
+  return deskOwner === who;
+}
+/* The desk's key is one account's and the work on it still another's, whose set-aside has not finished: no team is worked for. */
+function deskApart() {
+  if (!deskOwner) return false;
+  const s = storeState(), work = s.who || s.last;
+  return !!work && work !== deskOwner; /* plant:set-apart */
+}
+/* Where the files a key's teams keep are: its place under relay/, or the desk's own folder for the first key. */
+function deskTeamFile(name) { return path.join(app.getPath("userData"), typeof deskPlace === "string" && deskPlace ? path.join("relay", deskPlace) : "", name); }
+/* This computer's other accounts' desk ids, whose files in a folder nobody else reaches are no colleague's. */
+function deskOthers() {
+  if (deskOthersKept) return deskOthersKept;
+  const out = new Set(), dir = path.join(app.getPath("userData"), "Previous account");
+  let names = [];
+  try { names = fs.readdirSync(dir).filter(n => DESK_SET_RE.test(n)); } catch { names = []; }
+  for (const n of names) {
+    let set = null;
+    try { set = deskSetRead(path.join(dir, n)); } catch { set = null; }
+    for (const b of set ? [set.branch].concat(Array.isArray(set.branchOld) ? set.branchOld : []) : []) if (branchPairOk(b)) out.add(branchIdOf(b.sign.pub));
+  }
+  return (deskOthersKept = out);
 }
 /* Whether the kept branch key cannot open on a non-persistent desktop kept by policy, checked once per key only when
    NonPersistent (and not waiting on policy) applies: never creates, replaces or writes a key, and never asks on ordinary desks. */
@@ -3998,7 +4150,7 @@ function answerPrivateNow(use) {
 /* THE TEXT OF AN ANSWER SEALED TO THE LEAD'S BOX, kept only while a move may need to resend it, never in the history: one per team this
    desk is on ("team-<id>", the answer it last gave there) and one per answer a move owes ("owed-<sha>"). The first goes when the team
    is left or the answer replaced, the second once written or its team left. */
-function answerKeepDir() { return path.join(app.getPath("userData"), "answers-kept"); }
+function answerKeepDir() { return deskTeamFile("answers-kept"); }
 function answerKeepFile(name) { return path.join(answerKeepDir(), String(name) + ".json"); }
 function answerKeepPut(name, text) {
   try {
@@ -6703,6 +6855,7 @@ function relayFollowsPin(team, pin) {
    heeded file names the relay and whose pin the rule above lets it follow. Else, `reading`, a team whose pin machine policy
    holds apart, followed only so its team file can arrive: what loads, lists, writes or shares asks relayWorks instead. */
 function relayHere() {
+  if (typeof deskApart === "function" && deskApart()) return null;
   const j = teamJoin, inv = j && j.invite && j.invite.relay;
   if (inv && (pinTrusted(j.team) || inv.withdrawing === true) && (teamPinFrom[j.team] === "invite" || inv.withdrawing === true) && inv.end !== "removed" && teamRelayGone[j.team] !== true)
     return { team: j.team, rt: inv.rt, url: inv.url, joining: true };
@@ -6722,6 +6875,7 @@ function relayWorks() {
 }
 /* A team this desk would follow, which the relay has refused. relayHere stays null until a fresh hello on it succeeds. */
 function relayFlagged() {
+  if (typeof deskApart === "function" && deskApart()) return null;
   const j = teamJoin, inv = j && j.invite && j.invite.relay;
   if (inv && (pinTrusted(j.team) || inv.withdrawing === true) && (teamPinFrom[j.team] === "invite" || inv.withdrawing === true) && inv.end !== "removed" && teamRelayGone[j.team] === true)
     return { team: j.team, rt: inv.rt, url: inv.url, joining: true };
@@ -6735,7 +6889,7 @@ function teamPinStands(team) {
   const removed = (newestEpoch(team) > 0 && !!me && !!roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) < 0) || teamRelayGone[team] === true;
   return !!teamPins[team] && !removed;
 }
-function relayMirrorOf(rt) { return path.join(app.getPath("userData"), "relay", rt); }
+function relayMirrorOf(rt) { return path.join(app.getPath("userData"), "relay", typeof deskPlace === "string" ? deskPlace : "", rt); } /* plant:mirror-place */
 
 function relayOpened(sealed) {
   try { return safeStorage.decryptString(Buffer.from(String(sealed), "base64")); } catch { return null; }
@@ -6802,6 +6956,7 @@ function relayProbeNext() { return relayProbeMs; }
 /* Starts, keeps or stops the channel layer to match relayHere, and says once for each team whose relay it will not follow. */
 function relayRun() {
   if (deskKeys === undefined) deskKeys = readDesk();
+  if (deskTurning) return null;
   doorLeavesOwed(); /* plant:door-leaves-start */
   for (const t of Object.keys(teamChannel)) {
     if (!pinTrusted(t) || relayFollowed(t) || relaySaidFor.has(t)) continue;
@@ -7462,6 +7617,8 @@ function readDesk() {
       catch (e) { console.error("etiuda: the restored desk's mark could not be kept - " + e.message); }
     }
     settleRefused(refused, unread, tried[0], doc);
+    deskOwner = doc && /^[0-9a-f]{32}$/.test(String(doc.owner)) ? doc.owner : "";
+    deskPlace = doc && /^k-[0-9a-f]{16}$/.test(String(doc.place)) ? doc.place : "";
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
     /* answered and held were the old request file's bookmarks. A desk that still has them opens;
        they are not read and the next write leaves them out. */
@@ -8580,7 +8737,10 @@ function deskRoster() {
   heedTeam();
   const kept = Object.keys(teamPins).filter(t => teamRoster[t] && pinTrusted(t)).map(t => teamRoster[t].desks);
   const me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
-  if (!Object.keys(teamPins).length) return () => true;
+  if (!Object.keys(teamPins).length) {
+    const others = typeof deskOthers === "function" && deskOthers().size && !storeFolderShared(catalogFolder()) ? deskOthers() : null;
+    return id => id === me || !others || !others.has(id); /* plant:others-no-colleague */
+  }
   return id => id === me || kept.some(ids => ids.indexOf(id) >= 0);
 }
 /* The note an asked desk file carries when its writer is not on that roster, and "" where the file is not a desk's or
@@ -10198,9 +10358,9 @@ function signinListen(httpMod, pageFor, ms, takes, landMs) {
     };
     /* Once per loopback, before the outcome lands (signinFolderAsk): the clean path's GET, held or still to come, answered 303 to `url`,
        and "/" open again for one GET `again` owns within `wait`. A promise of its query, as `caught` is, or null. */
-    const onward = (url, again, wait) => {
-      if (!clean || landed || sent) return null; /* plant:onward-once */
-      sent = true;
+    const onward = (url, again, wait, own) => {
+      if (!clean || landed || (sent && own !== true)) return null; /* plant:onward-once */
+      if (own !== true) sent = true; /* the sign-in's own second trip (signinOwnKey) leaves the step to the folder's */
       const c = new Promise((yes, no) => { caughtYes = yes; caughtNo = no; });
       c.catch(() => {});
       takes = again;
@@ -10270,7 +10430,7 @@ async function signinRun(io, p, deskKey, now, access) {
     let res = null;
     try { res = await io.tokenAsk(signinKnown(p.id).token, signinCodeForm(p, pending, back.code)); }
     catch (e) { signinTrace(io, p.id, "token", "signin-unreached", { detail: e && e.message }, hide); return { ok: false, reason: "signin-unreached" }; }
-    const got = signinTokens(res, p, pending.nonce, now(), undefined, access);
+    let got = signinTokens(res, p, pending.nonce, now(), undefined, access);
     const said = signinTraceSaid(res, hide);
     if (!got.ok) {
       if (said.status === 200 && !said.error && !said.detail) said.detail = signinTraceClaims(res, pending.nonce, now());
@@ -10278,13 +10438,44 @@ async function signinRun(io, p, deskKey, now, access) {
       return got;
     }
     signinTrace(io, p.id, "token", "ok", { status: said.status, detail: "refresh token " + (got.refreshToken ? "given" : "none") }, hide);
+    /* Which key this account signs in under is known only now that its token names it, and the token names the key it was asked for. */
+    let turn = null;
+    try { turn = typeof io.turnFor === "function" ? io.turnFor(got.sub) : null; }
+    catch (e) { signinTrace(io, p.id, "key", "signin-state", { detail: e && e.message }); return { ok: false, reason: "signin-state" }; } /* plant:turn-held */
+    if (turn) {
+      const own = await signinOwnKey(io, p, loop, turn.key, got, now, access, folder, io.pictureOff === true || dropped);
+      if (!own.ok) return own;
+      got = own.got; res = own.res; pending = own.pending;
+    }
     if (folder) signinFolderTake(io, res, p.id, now()); /* plant:folder-take-signin */
     const pictureToken = p.id === "microsoft" && !access && typeof signinPictureToken === "function" ? signinPictureToken(res) : "";
     return Object.assign({ ok: true, provider: p.id, idToken: got.idToken, refreshToken: got.refreshToken, sub: got.sub, seed: pending.seed },
-      access ? { accessToken: got.accessToken } : {}, pictureToken ? { pictureToken: pictureToken } : {}, dropped ? { pictureDropped: true } : {});
+      access ? { accessToken: got.accessToken } : {}, pictureToken ? { pictureToken: pictureToken } : {}, dropped ? { pictureDropped: true } : {}, turn ? { turn: turn } : {});
   } finally {
     loop.close();
   }
+}
+/* THE ACCOUNT'S OWN KEY: the same window sent on once more for a token made for `deskKey`, the account just chosen (`first`) named, so
+   nobody chooses twice. Nothing has gone to the service by then. Another account's answer ends the sign-in. {ok, got, res, pending}. */
+async function signinOwnKey(io, p, loop, deskKey, first, now, access, folder, noPicture) {
+  const no = reason => { signinTrace(io, p.id, "key", reason); return { ok: false, reason: reason }; };
+  const c = signinClaims(first.idToken) || {}, hint = [c.preferred_username, c.email].find(v => typeof v === "string" && v && v.length <= 256);
+  const pending = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, noPicture);
+  if (hint) pending.url = signinHinted(pending.url, hint);
+  const next = signinPageOk(pending.url) && typeof loop.onward === "function" ? loop.onward(pending.url, q => signinOurs(q, pending), SIGNIN_WAIT_MS, true) : null;
+  if (!next) return no("signin-state");
+  if (typeof io.sentOn === "function") io.sentOn(pending.url);
+  let query = "", res = null;
+  try { query = await next; } catch (e) { return no(e && e.closed ? "signin-cancelled" : "signin-timeout"); }
+  const back = signinBack(query, pending);
+  if (!back.ok) return no(back.reason);
+  try { res = await io.tokenAsk(signinKnown(p.id).token, signinCodeForm(p, pending, back.code)); } catch { return no("signin-unreached"); }
+  const got = signinTokens(res, p, pending.nonce, now(), undefined, access);
+  if (!got.ok) return no(got.reason);
+  if (!signinSame(got.sub, first.sub)) return no("signin-state"); /* plant:own-key-same */
+  signinTrace(io, p.id, "key", "ok");
+  /* A provider that gives its refresh token once gave it to the first request. */
+  return { ok: true, got: Object.assign(got, { refreshToken: got.refreshToken || first.refreshToken }), res: res, pending: pending };
 }
 /* Whether a sign-in request `pending` that asked User.Read was answered with a refusal that is not the person's own cancel (the
    organisation's, an administrator's pending approval, the consent page declined, an error with no name), which the sign-in asks again
@@ -12224,6 +12415,7 @@ function signinIo(run) {
     /* The page is told the provider's page before the browser is asked, so a browser that does not open (Linux resolves
        the system browser call all the same) leaves the person its link to paste. */
     openPage: url => { if (!signinPageOk(url)) return false; run.url = url; tellSignin(); return Promise.resolve(handOut(url)).then(() => true); }, /* plant:signin-open */
+    sentOn: url => { run.url = url; tellSignin(); },
     tokenAsk: (url, form) => signinRequest((u, init) => deskFetch(u, init), url, form),
     serviceAsk: (url, body) => signinServiceAsk((u, init) => deskFetch(u, init), url, body),
     sign: signinSign,
@@ -12331,7 +12523,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   /* With no keyring on Linux the sign-in goes ahead under the run's own key (signinIdentity), keeping nothing secret. */
   const absent = keyringAbsent(safeStorage, process.platform);
   if (!absent && !sealsForReal(safeStorage, process.platform)) { signinSaid = "signin-keyring"; tellSignin(); return signinView(); } /* plant:signin-keyring */
-  const me = signinIdentity(true);
+  const was = signinIdentity(true);
+  let me = was;
   if (!me) { signinSaid = "signin-none"; return signinView(); }
   /* The folder's token the run hands is kept only once this sign-in is taken, so a refused account's never stands for the seated one. */
   let folderGot = null;
@@ -12342,6 +12535,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   /* With no keyring the store cannot keep its keys, so the provider is asked for no folder. */
   if (absent) { Object.defineProperty(io, "store", { value: false }); io.folderFirst = false; delete run.landMs; } /* plant:keyring-no-folder */
   io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */
+  /* A managed computer's other account is refused below, so it is sent nowhere and makes no key. */
+  io.turnFor = sub => (managed && signinOtherHeld(st, sub) ? null : deskTurnFor(storeWhoOf(p.id, sub)));
   signinBusy = run;
   signinSaid = "";
   tellSignin();
@@ -12364,10 +12559,18 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
     /* One still owed and not in flight goes first too: after this sign-in's signin/desk it would free this account's place instead. */
     if (got.ok && !signinOutFlight && !st.held && !!me && st.out === me.key) await signinOutSend(st.out); /* plant:owed-before-signin */
     if (got.ok) {
+      /* From here the account's own key is the one asked for and signed with; it takes its place on the desk once the service has answered. */
+      const own = got.turn || null;
+      if (own) { me = own; io.sign = own.sign; }
+      const owedOut = await resetLeaveClaim(me.key);
       let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken, got.sub);
       let took = !!access;
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
-      if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */
+      if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */
+      const seated = ans.ok || ans.reason === "full";
+      if (!seated && owedOut) resetLeaveAdd(owedOut);
+      if (seated && own && !(await deskSetTurn(own))) ans = { ok: false, reason: "signin-state" }; /* plant:turn-after-answer */
+      else if (seated && !own) deskOwned(storeWhoOf(p.id, got.sub)); /* plant:owner-named */
       if (signinTake(p.id, got, ans, Date.now(), took) && folderGot) storeTokenTake(folderGot); /* plant:folder-take-after */
       if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
       signinFlush();
@@ -12535,6 +12738,13 @@ function storeCarried(rt) {
   const sync = storeSyncOf();
   return !!sync && sync.carried(rt);
 }
+/* The sign out still owed for `key`, taken off before that key signs in again, since sent after it would free the new place; null where none. */
+async function resetLeaveClaim(key) {
+  if (resetLeaveFlight) await resetLeaveFlight;
+  const list = resetLeaveRead(), mine = list.find(x => x.desk === key && x.out) || null;
+  if (mine) resetLeaveWrite(list.map(x => (x === mine ? Object.assign({}, x, { out: false }) : x))); /* plant:owed-out-claimed */
+  return mine;
+}
 /* What a reset owes, sent under the key it was owed for, each part taken off once it is taken. Resolves whether nothing is owed now. */
 let resetLeaveFlight = null;
 function resetLeaveAgain() {
@@ -12592,6 +12802,7 @@ async function signinRenewNow(o) {
   if (!held || signinBusy) return ""; /* plant:renew-no-token */
   /* Only while signed in: the service answers a desk signed out alike and ends nothing. */
   storeEndAgain().catch(() => false); /* plant:store-end-again */
+  if (typeof deskKeyHeld === "function" && !deskKeyHeld()) return ""; /* plant:renew-own-key */
   const p = signinOffered().find(x => x.id === held.provider), me = signinIdentity(false);
   if (!p || !me) return ""; /* plant:renew-offered */
   const pending = signinRenewHeld(signinIo({ loop: null }), p, me.key, held, Date.now);
@@ -12851,11 +13062,12 @@ function storeFileText(s) {
    names nobody, a Reset's, while what was set aside of its waits. `last` names the account last seated,
    `ask` the one whose start has not finished. Signed out, nothing is anyone's. */
 let storeWhoMemo = { sealed: "", who: "" };
+function storeWhoOf(provider, sub) { return crypto.createHash("sha256").update("etiuda-store-who\n" + provider + "\n" + sub, "utf8").digest("hex").slice(0, 32); }
 function storeWho(held) {
   if (!held || !held.sub) return "";
   if (storeWhoMemo.sealed === held.provider + ":" + held.sub) return storeWhoMemo.who;
   const sub = signinKept(safeStorage, held.sub);
-  const who = sub ? crypto.createHash("sha256").update("etiuda-store-who\n" + held.provider + "\n" + sub, "utf8").digest("hex").slice(0, 32) : "";
+  const who = sub ? storeWhoOf(held.provider, sub) : "";
   storeWhoMemo = { sealed: held.provider + ":" + held.sub, who: who };
   return who;
 }
@@ -13585,6 +13797,13 @@ const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogF
 /* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
    seated, so they are whoever wrote them's and follow no sync. */
 function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds)$/.test(k)); }
+/* desk.json's copy without the owner's set; one that does not parse is copied as it is. */
+function storeAsideWork(from, to) {
+  const text = fs.readFileSync(from, "utf8");
+  let d = null;
+  try { d = JSON.parse(text); } catch { d = null; }
+  fs.writeFileSync(to, d && typeof d === "object" ? JSON.stringify(Object.fromEntries(DESK_COMMON.filter(k => k !== "owner" && d[k] !== undefined).map(k => [k, d[k]]))) : text);
+}
 /* `begun` is called once the state files are copied and before anything moves; `owner` is the account whose content it is. {folder, kept}:
    the dated folder, or "" where nothing was set aside; `kept` where a set-aside failed and what could not be put back is still in that
    folder. The catalog files are the person's own folder's, a team's mirror never, and stay where others reach that folder. */
@@ -13595,9 +13814,13 @@ function storeSetAside(begun, owner) {
   try {
     aside = storeSetAsideDir();
     storeOwnerKeep(aside, { who: owner, at: at }); /* plant:aside-owner */
+    /* The key and teams here are already the next account's: the copy is of the work alone, and the floors that are theirs stay. */
+    const turned = !!deskOwner && deskOwner !== owner;
     for (const name of ["desk.json", STORE_FILE]) {
       const src = path.join(ud, name);
-      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(aside, name));
+      if (!fs.existsSync(src)) continue;
+      if (turned && name === "desk.json") storeAsideWork(src, path.join(aside, name)); /* plant:aside-work-alone */
+      else fs.copyFileSync(src, path.join(aside, name));
     }
     storeTabsAside(aside, owner); /* plant:tabs-aside */
     if (begun) begun();
@@ -13640,7 +13863,7 @@ function storeSetAside(begun, owner) {
     let floors = recentCatalogs.length > 0;
     releaseOpened(); /* plant:aside-opened */
     recentCatalogs = []; /* plant:aside-recents */
-    for (const id of Object.keys(catalogRevs)) {
+    for (const id of turned ? [] : Object.keys(catalogRevs)) {
       for (const pub of Object.keys(catalogRevs[id] || {})) if (!leads.has(pub)) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */
       if (!Object.keys(catalogRevs[id] || {}).length) delete catalogRevs[id];
     }
@@ -14020,7 +14243,10 @@ async function storeStartNow() {
     if (held) { s.ask = ""; storeSave(); } /* plant:start-who */
     if (set) storeAsideSay = "start";
     return !!set;
-  } finally { storeStarting = false; tellStore(); }
+  } finally {
+    storeStarting = false; tellStore();
+    if (deskOwner) { catalogFolderChanged(); sendJoin(theWindow); relaySoon(); } /* the team waited for the work to be this account's */ /* plant:start-team-again */
+  }
 }
 /* The same at the sign-in itself, before the page is told of it and before the folder is asked in the browser: the page starts again at
    that word and draws the desk it finds. A failure is taken up by the look. */
@@ -16373,6 +16599,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
      that is not there. */
   app.whenReady().then(() => {
     dropSessionStorage(); hardenSession(); applyThemeSource();
+    try { deskSetSettle(); } catch (e) { console.error("etiuda: the desk's key could not be settled - " + e.message); }
     try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
     storeTabsSweep();
     const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */

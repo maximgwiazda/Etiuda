@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 382;
+const EXPECTED = 386;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -284,8 +284,9 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld"];
-const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs"];
+  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
+  "deskSetSettle", "deskApart", "relayHere", "relayMirrorOf", "deskRoster", "rawCatalogFolder"];
+const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
 function boot(src, o) {
@@ -1863,7 +1864,7 @@ function browserOf(world, mode) {
     if (mode.refuseAll) return mode.refuseAll;
     if (mode.refusePicture && (q.get("scope") || "").split(" ").indexOf("User.Read") >= 0) return mode.refusePicture;
     const code = "code-" + (++codeN) + "-" + crypto.randomBytes(6).toString("hex");
-    world.codes[code] = { nonce: q.get("nonce"), folder: (folder || asks) && !mode.untick, sub: mode.sub, access: mode.access, noRefresh: mode.noRefresh,
+    world.codes[code] = { nonce: q.get("nonce"), folder: (folder || asks) && !mode.untick, sub: typeof mode.sub === "function" ? mode.sub() : mode.sub, access: mode.access, noRefresh: mode.noRefresh,
       picture: (q.get("scope") || "").split(" ").indexOf("User.Read") >= 0 };
     return "code=" + code;
   };
@@ -2976,7 +2977,7 @@ async function answerStartKeptScene(src) {
   return { ok, detail: brief({ cat, store, none }) };
 }
 /* ---- (sa) WHAT WAS SET ASIDE COMES BACK to its own account when it is seated here again ---- */
-const asidesOf = UD => { try { return fs.readdirSync(path.join(UD, "Previous account")).sort(); } catch { return []; } };
+const asidesOf = UD => { try { return fs.readdirSync(path.join(UD, "Previous account")).filter(n => !/^desk-.*\.json$/.test(n)).sort(); } catch { return []; } };
 const keysOf = UD => (JSON.parse(deskText(UD) || "{}").keys || {});
 const cardsOf = UD => { try { return (JSON.parse(keysOf(UD).ePack).custom || []).map(c => c.id).sort().join(); } catch { return ""; } };
 const packText = (...ids) => JSON.stringify({ custom: ids.map(id => ({ id, t: "Card " + id })) });
@@ -4121,6 +4122,128 @@ async function startBeforeToldScene(src) {
   return { ok, detail: brief({ b, a }) };
 }
 
+/* ONE COMPUTER, TWO ACCOUNTS, A KEY EACH. A's desk as a computer now in use holds it: a key with no owner named, a team let in to, its keys,
+   an answer waiting and a catalog. Each press is the shell's own handler over a real loopback. */
+const ACC_B = "sub-of-another-person", TEAM_A = "t-" + "a1".repeat(8), TEAM_B = "t-" + "b2".repeat(8), RT_A = "c3".repeat(16);
+const deskDoc = UD => { try { return JSON.parse(deskText(UD)); } catch { return {}; } };
+const keyFiles = UD => { const dir = path.join(UD, "Previous account"); return fs.existsSync(dir) ? fs.readdirSync(dir).filter(n => /^desk-/.test(n)).sort() : []; };
+function teamDesk() {
+  const ud = fs.mkdtempSync(path.join(WORK, "ud-")), lead = crypto.randomBytes(32).toString("hex");
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: {}, teamPins: { [TEAM_A]: { keyId: "lead-of-a", public: lead } },
+    teamKeys: { [TEAM_A]: { 1: Buffer.from("A's team key").toString("base64") } }, teamEpochSeen: { [TEAM_A]: 1 }, teamPinFrom: { [TEAM_A]: "invite" },
+    teamChannel: { [TEAM_A]: { kind: "relay", rt: RT_A, url: "https://etiuda.dev/relay/v1/" } }, answerKept: { ids: ["proposal-of-a"], lead: false } }));
+  return ud;
+}
+/* What the desk works with now: whose key, team, keys and answer, and what its files say. */
+function setNow(T, UD) {
+  const g = T.get(), d = deskDoc(UD), me = T.branchIdentity(false);
+  return { key: me ? me.key : "", teams: Object.keys(g.teamPins || {}).join(), keys: Object.keys(g.teamKeys || {}).join(), answer: g.answerKept ? g.answerKept.ids.join() : "",
+    onDisk: (d.branch ? d.branch.sign.pub : "") + " " + Object.keys(d.teamPins || {}).join(), here: T.relayHere && T.relayHere() ? T.relayHere().team : "" };
+}
+const wholeSet = (x, key, team, answer) => x.key === key && x.teams === team && x.keys === team && x.answer === answer && x.onDisk === key + " " + team;
+const seatsOf = w => w.service.map(b => { try { return JSON.parse(b); } catch { return {}; } }).filter(b => b.idToken || b.token || b.seed).map(b => b.desk);
+async function keyFlow(src) {
+  const r = await signinFlow(src, { quiet: true, ud: teamDesk(), store: { off: true } }), T = r.shell.T, UD = r.shell.UD, dir = T.rawCatalogFolder();
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const id = T.branchIdentity(false).id;
+  fs.mkdirSync(path.join(dir, "desks", id), { recursive: true });
+  fs.writeFileSync(path.join(dir, "desks", id, "waiting.ec"), "A's proposal");
+  const press = async sub => { r.mode.sub = sub; const from = r.b.urls.length; await pressAgain(r, "microsoft"); return { said: T.signinView().said, trips: r.b.urls.slice(from).map(u => new URL(u).searchParams) }; };
+  const files = () => fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join();
+  return { r, T, UD, dir, id, press, files, a: T.branchIdentity(false).key };
+}
+/* (ak) A signs out and B signs in: B's key is another, nothing of A's team, keys, answers, catalogs or proposals is B's, and the one thing that
+   went to the service went under B's key, after a second trip naming the account. A returns to all of it under A's own key. */
+async function ownKeyScene(src) {
+  const { r, T, UD, dir, id, press, files, a } = await keyFlow(src);
+  const first = setNow(T, UD), mirrorA = T.relayMirrorOf(RT_A);
+  T.signinOutNow();
+  const out = setNow(T, UD), b = await press(ACC_B), asB = setNow(T, UD), bFiles = files(), cards = cardsOf(UD);
+  const trip2 = b.trips[1], named = !!trip2 && trip2.get("login_hint") === "person@example.test" && !trip2.get("prompt") && b.trips[0].get("nonce") !== trip2.get("nonce");
+  const apart = T.relayMirrorOf(RT_A) !== mirrorA && T.deskRoster()(id) === false && T.deskApart() === false;
+  T.signinOutNow();
+  const back = await press(SUB), asA = setNow(T, UD), seats = seatsOf(r.world);
+  const waiting = fs.existsSync(path.join(dir, "desks", id, "waiting.ec"));
+  const ok = wholeSet(first, a, TEAM_A, "proposal-of-a") && first.here === TEAM_A && wholeSet(out, a, TEAM_A, "proposal-of-a")
+    && b.said === "signin-done" && b.trips.length === 2 && named && asB.key !== a && wholeSet(asB, asB.key, "", "") && asB.here === "" && bFiles === "" && cards === "" && apart
+    && back.said === "signin-done" && wholeSet(asA, a, TEAM_A, "proposal-of-a") && asA.here === TEAM_A && T.relayMirrorOf(RT_A) === mirrorA && files() === "alpha.ec" && cardsOf(UD) === "a1" && waiting
+    && seats.join() === [a, asB.key, a].join();
+  return { ok, detail: brief({ first, b: [b.said, b.trips.length, named], asB, bFiles, cards, apart, back: back.said, asA, files: files(), waiting, seats: seats.map(x => x.slice(0, 6)), a: a.slice(0, 6) }) };
+}
+/* (ak2) A, B, A, B, each straight over the other, each let in to a team: both teams stand, each under its own key, and the place each leaves
+   is freed under the key that held it. */
+async function ownKeysTwiceScene(src) {
+  const { r, T, UD, press, a } = await keyFlow(src);
+  const b1 = await press(ACC_B), b = T.branchIdentity(false).key, g = T.get();
+  if (b !== a) { g.teamPins[TEAM_B] = { keyId: "lead-of-b", public: crypto.randomBytes(32).toString("hex") }; g.teamKeys[TEAM_B] = { 1: Buffer.from("B's team key").toString("base64") }; T.persistDeskEnvelope(); }
+  const pinB = JSON.stringify(deskDoc(UD).teamPins);
+  const a1 = await press(SUB), asA = setNow(T, UD), b2 = await press(ACC_B), asB = setNow(T, UD), pinB2 = JSON.stringify(deskDoc(UD).teamPins);
+  await until(() => (r.world.signouts || []).length >= 3, 3000);
+  const outs = (r.world.signouts || []).map(x => JSON.parse(x).desk), seats = seatsOf(r.world);
+  const ok = [b1, a1, b2].every(x => x.said === "signin-done" && x.trips.length === 2) && a !== b && wholeSet(asA, a, TEAM_A, "proposal-of-a") && wholeSet(asB, b, TEAM_B, "") && pinB === pinB2
+    && seats.join() === [a, b, a, b].join() && outs.join() === [a, b, a].join() && keyFiles(UD).length === 2;
+  return { ok, detail: brief({ said: [b1.said, a1.said, b2.said], trips: [b1, a1, b2].map(x => x.trips.length), asA, asB, seats: seats.map(x => x.slice(0, 6)), outs: outs.map(x => x.slice(0, 6)), files: keyFiles(UD) }) };
+}
+/* (ak3) THE POWER GONE AT ANY WRITE of B's sign-in over A: nothing the shell writes after that point lands. The next start has one account's
+   key with that account's teams, never the two mixed, A's key and team are in a file whole, and A's next sign-in has all of it. */
+async function ownKeyCutScene(src) {
+  const bad = [];
+  let steps = 0, sides = { a: 0, b: 0 };
+  /* Each cut has a desk of its own, so several run side by side. */
+  const cutAt = async k => {
+    let n = 0, cut = false, armed = false;
+    const WRITES = ["writeFileSync", "renameSync", "copyFileSync", "unlinkSync", "mkdirSync", "rmSync", "rmdirSync", "writeSync", "appendFileSync"];
+    const fsWrap = real => new Proxy(real, { get: (o, key) => (WRITES.indexOf(key) < 0 ? o[key] : (...args) => {
+      if (armed && (cut || ++n === k)) { cut = true; throw Object.assign(new Error("cut"), { code: "EIO" }); }
+      return o[key](...args);
+    }) });
+    const ud = teamDesk(), w = worldOf({ refuseFolder: false }), mode = {}, b = browserOf(w, mode);
+    const s = boot(src, { world: w, ud, lab: labOf(), store: { off: true }, fsWrap, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 1); } });
+    const r = { shell: s, world: w, b, mode, e: { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined } };
+    await pressAgain(r, "microsoft");
+    const a = s.T.branchIdentity(false).key;
+    mode.sub = ACC_B;
+    armed = true;
+    await pressAgain(r, "microsoft").catch(() => {});
+    armed = false;
+    if (!cut) return false;
+    steps++;
+    /* A process cut off watches nothing more. */
+    const live = s.T.get().storeSyncing, ch = live && live.channel();
+    if (live) live.stop();
+    if (ch) await ch.stop().catch(() => {});
+    const next = boot(src, { world: w, ud, lab: labOf(), browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 1); } }), T = next.T;
+    if (T.deskSetSettle) T.deskSetSettle();
+    const now = setNow(T, ud), mineA = now.key === a;
+    const aside = keyFiles(ud).map(f => { try { return JSON.parse(fs.readFileSync(path.join(ud, "Previous account", f), "utf8")).set; } catch { return null; } });
+    const kept = mineA ? wholeSet(now, a, TEAM_A, "proposal-of-a") : aside.some(x => x && x.branch.sign.pub === a && x.teamPins[TEAM_A] && x.teamKeys[TEAM_A]);
+    const clean = mineA || (now.teams === "" && now.keys === "" && now.answer === "");
+    sides[mineA ? "a" : "b"]++;
+    mode.sub = SUB;
+    r.shell = next;
+    const heldA = !!T.signinState().held && T.signinView().signedIn && mineA;
+    if (!heldA) await pressAgain(r, "microsoft");
+    const then = setNow(T, ud);
+    if (!kept || !clean || !wholeSet(then, a, TEAM_A, "proposal-of-a")) bad.push(k + ": " + brief({ kept, clean, mineA, now, then, said: T.signinView().said }));
+    return true;
+  };
+  for (let k = 1, more = true; more && k < 400; k += 8) more = (await Promise.all(Array.from({ length: 8 }, (_, i) => cutAt(k + i)))).every(Boolean);
+  return { ok: steps > 5 && sides.a > 0 && sides.b > 0 && bad.length === 0, detail: brief({ steps, sides, bad: bad.length, first: bad[0] }) };
+}
+/* (ak4) THE SECOND TRIP ANSWERING ANOTHER ACCOUNT than the one chosen at the first: today's failed sentence, and nothing of the desk, the
+   sign-in or the sets changed, nothing sent to the service and no key kept. */
+async function ownKeyOtherScene(src) {
+  const { r, T, UD, press, a } = await keyFlow(src);
+  const read = n => { try { return fs.readFileSync(path.join(UD, n), "utf8"); } catch { return null; } };
+  const was = [read("desk.json"), read("signin.json"), read("store.json"), r.world.service.length, (r.world.signouts || []).length, keyFiles(UD).length].map(String), subs = [ACC_B, "sub-of-a-third"];
+  const x = await press(() => subs.shift() || SUB);
+  const now = [read("desk.json"), read("signin.json"), read("store.json"), r.world.service.length, (r.world.signouts || []).length, keyFiles(UD).length].map(String);
+  const same = was.map((v, i) => v === now[i]), held = !!T.signinState().held && T.signinState().held.cert && T.signinView().works === true;
+  return { ok: x.said === "signin-state" && x.trips.length === 2 && same.every(Boolean) && held && wholeSet(setNow(T, UD), a, TEAM_A, "proposal-of-a"), detail: brief({ said: x.said, trips: x.trips.length, same, held }) };
+}
+
 /* (ow4) A CATALOG FOLDER OTHERS REACH, holding A's catalogs: A signed out and B signed in, no word of B's seat, no listing sent and no list the
    page asks for names one of them, nor do the recents, though B's first look has not begun (the folder's consent still out in the browser). */
 async function othersFolderUnseenScene(src) {
@@ -4769,6 +4892,10 @@ const LEGS = [
   ["z6", signinHourScene, "a look more than an hour after the last sign-in renews it first and is granted, on; with the renewal unreached the refusal is tried again within minutes, the row not saying refused"],
   ["z11", signedOutScene, "a change on the desk arms the merge, a sign out clears it, and a change made signed out arms none and changes nothing of the sync state"],
   ["z4", tokenAccountScene, "a folder token asked for one account and answered with another seated is not kept for it, and a look whose token is answered after a sign out says nothing and arms no retry"],
+  ["ak", ownKeyScene, "a second account on the computer signs in under a key of its own, told to the service alone, with nothing of the first one's team, keys, answers, catalogs or proposals; the first returns to all of it under its own key"],
+  ["ak2", ownKeysTwiceScene, "two accounts taking turns straight over one another keep a key and a team each, and the place each leaves is freed under its own key"],
+  ["ak3", ownKeyCutScene, "cut off at any write of another account's sign-in, the next start holds one account's key with that account's teams, and the first one's is whole"],
+  ["ak4", ownKeyOtherScene, "the second trip answering another account changes nothing, sends the service nothing, and says the failed sign-in's sentence"],
   ["z2", takenFieldScene, "an edit another computer made, taken into a layer behind a page that owed a write of it, stands on both computers with the page's own change once that write lands, nothing kept; a field the person then removes here, the tell taken, is removed there; a key the shell cleared whole stays cleared under such a write, and the page told again takes it"],
 ];
 const results = {};
@@ -4820,7 +4947,7 @@ const PLANTS = [
   ["f3", swap("  delete extra.prompt; /* plant:folder-no-prompt */\n", ""), "the second step asks the account choice again"],
   ["f4", swap("if (res && res.status === 200) { signinFolderTake(io, res, p.id, now()); return \"\"; } /* plant:folder-quiet */", "if (false) { return \"\"; } /* plant:folder-quiet */"), "the quiet answer ignored, the window sent on regardless"],
   ["f5", swap("  if (folder && res.status !== 200) {\n    try {", "  if (folder && res.status !== 200) {\n    handOut(signinAuthorize(p, 1, deskKey, null, \"\", folder).url);\n    try {"), "a renewal opens the browser on a refusal"],
-  ["f6", swap("if (!clean || landed || sent) return null; /* plant:onward-once */", "if (!clean || landed) return null; /* plant:onward-once */"), "the loopback sends the window on more than once"],
+  ["f6", swap("if (!clean || landed || (sent && own !== true)) return null; /* plant:onward-once */", "if (!clean || landed) return null; /* plant:onward-once */"), "the loopback sends the window on more than once"],
   ["g1", swap("function storeUngiven() { return storeState().org === true ? \"consent\" : \"ungiven\"; }", "function storeUngiven() { return \"consent\"; }"), "a consent never given read as the organisation's, so no switch"],
   ["g1", swap("    await handOut(pending.url); /* plant:consent-open */", "    await handOut(pending.url); handOut(pending.url); /* plant:consent-open */"), "the switch opens the request twice"],
   ["gn", swap(" renew: async (k, g) => (ours() ? storeRelayRenew(k, g) : { ok: false, why: \"relay\" }),", ""), "the look hands the relay no renewal, so the store lapses from its making"],

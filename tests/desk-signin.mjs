@@ -3249,7 +3249,8 @@ const SWITCH_STANDS = ["ipcMain", "fromEngine", "LINK_CLICK_MS", "signinState", 
   "signinSeat", "signinSeatAccess", "storeTokenTake", "storeEndAgain", "storeLeaveNow", "storeStartSeated", "signinFolderAfter", "storeTurn", "signinLanding", "signinSave",
   "signinKeep", "signinKept", "signinSame", "signinSettle", "harnessLaunch", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "pinnedLead",
   "unlinkOwn", "path", "catalogFolder", "SEAT_NAME", "storeForget", "signoutAsk", "signinCertEarly", "signinRevokedHas", "signinCertOk", "folderAnswers",
-  "fs", "writeReplacing", "seatFileText", "console", "signinRenewHeld", "signinRevokedNext", "signinClaims", "signinPinOk"];
+  "fs", "writeReplacing", "seatFileText", "console", "signinRenewHeld", "signinRevokedNext", "signinClaims", "signinPinOk",
+  "deskTurnFor", "storeWhoOf", "deskSetTurn", "deskOwned", "resetLeaveClaim", "resetLeaveAdd"];
 const SUB_B = "s-2";
 function switchStand(s, o) {
   const opt = o || {};
@@ -3278,6 +3279,8 @@ function switchStand(s, o) {
     fs: { existsSync: () => false, mkdirSync: () => {} }, writeReplacing: f => { st.writes.push(String(f)); }, seatFileText: s.seatFileText, console: { error() {} },
     signinRenewHeld: async (io, p, key, held) => { st.order.push("renewal"); if (st.renewGate) await st.renewGate; return { held, said: "renewed" }; },
     signinRevokedNext: S.signinRevokedNext, signinClaims: s.signinClaims, signinPinOk: s.signinPinOk,
+    /* Each account's own key is tests/desk-store-shell.mjs's: here every account signs in under the one key. */
+    deskTurnFor: () => null, storeWhoOf: () => "", deskSetTurn: async () => true, deskOwned: () => {}, resetLeaveClaim: async () => null, resetLeaveAdd: () => {},
   });
   return st;
 }
@@ -7593,7 +7596,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp208", ["    if (out === false) got = { ok: false, reason: \"signin-switch-unmade\" }; /* plant:switch-unanswered */\n", ""], "switchUnanswered");
   await plantWire("dsp209", ["  signinOutFlight = flight; /* plant:switch-out-in-flight */", "  s.out = me.key; signinOutFlight = flight;"], "switchUnanswered");
   await plantWire("dsp211", ["  const ok = await flight; /* plant:switch-out-await */", "  s.out = me.key;\n  const ok = await flight;\n  if (!ok && s.out === me.key) delete s.out;"], "switchOutWindow");
-  await plantWire("dsp210", ["      if (other && out === null && (ans.ok || ans.reason !== \"unreached\")) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */", "      if (other && out === null) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */"], "switchUnanswered");
+  await plantWire("dsp210", ["      if (other && out === null && (ans.ok || ans.reason !== \"unreached\")) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */", "      if (other && out === null) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */"], "switchUnanswered");
   await plantWire("dsp99g", ["{ cancelJoin(); sendJoin(theWindow); } /* plant:signout-door */", "{ }"], "signoutDoorJoin");
   await plant("dsp99h", ["    outOwed: !signedIn && o.outOwed === true, /* plant:out-owed-view */", "    outOwed: false,"], "outOwedView");
   /* The seat's signature (ds22): each check of the chain, and the file's reading of it. */
