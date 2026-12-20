@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 326;
+const EXPECTED = 338;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -156,6 +156,7 @@ function worldOf(o) {
     if (u === STAGING + "signout/desk") {
       if (w.serviceDown) throw new TypeError("fetch failed");
       (w.signouts = w.signouts || []).push(body);
+      if (w.onSignout) w.onSignout();
       return json(200, { ok: true });
     }
     if (u === STAGING + "store/grant") {
@@ -282,7 +283,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog"];
+  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -300,7 +301,7 @@ function boot(src, o) {
   };
   const sealed = s => safeStorage.encryptString(s).toString("base64");
   const electron = {
-    app: { getPath: () => UD, setPath: noop, requestSingleInstanceLock: () => true, quit: noop, on: (ev, fn) => { (appOn[ev] = appOn[ev] || []).push(fn); }, getVersion: () => "0.0.0", getLocale: () => "en",
+    app: { getPath: k => (opt.docs && k === "documents" ? opt.docs : UD), setPath: noop, requestSingleInstanceLock: () => true, quit: noop, on: (ev, fn) => { (appOn[ev] = appOn[ev] || []).push(fn); }, getVersion: () => "0.0.0", getLocale: () => "en",
       getPreferredSystemLanguages: () => ["en"], whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop, hasSwitch: () => false },
       getLoginItemSettings: () => ({ openAtLogin: false, args: [], launchItems: [] }), setLoginItemSettings: noop, setAppUserModelId: noop,
       setJumpList: () => ({ result: "ok" }), getJumpListSettings: () => ({ minItems: 0 }) },
@@ -3352,6 +3353,148 @@ async function sharedComputerScene(src) {
   return { ok, detail: brief({ forB, forA, calls, folders: asidesOf(UD).length }) };
 }
 
+/* The page's own event, and the folders of one run's data: every file under it with its bytes, for a desk nothing may change. */
+const PAGE_EVENT = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } };
+const bytesUnder = UD => filesUnder(UD).sort().map(f => path.relative(UD, f) + ":" + crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex").slice(0, 12)).join("\n");
+/* The next start over the same data folder, then `x` signed in on it anew, as the service answers a desk with a new key. */
+async function startedFor(src, w, UD, x) {
+  const s = boot(src, { ud: UD, world: w, lab: labOf() }), T = s.T;
+  const fresh = { cards: cardsOf(UD), lists: T.listingRows().filter(r => !r.builtIn).map(r => r.name).join(), who: T.storeState().who || "", marker: fs.existsSync(path.join(UD, "reset-pending.json")) };
+  T.branchIdentity(true);
+  T.signinState().held = Object.assign({}, x.held, { cert: null }); w.file = x.file;
+  await T.signinRenewNow();
+  if (T.get().storeFlight) await T.get().storeFlight;
+  await idleOf(T);
+  return { T, shell: s, fresh };
+}
+/* (rs1) A'S WORK SET ASIDE AND B'S RESET, the sign-in gone from the desk while Reset waits on the service and its first pass stopped by a file
+   another program holds: A's folder, one naming nobody, one whose mark does not read and A's kept versions stay; B's own earlier folder and
+   versions go. The desk starts new and shows none of it; A signing in has all of it back, and what A never sent reaches A's other computer. */
+async function resetKeepsScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), root = path.join(UD, "Previous account"), hist = path.join(UD, "catalog-history");
+  fs.mkdirSync(dir, { recursive: true });
+  const put = (d, n, words) => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, n + ".ec"), ecText(n, words)); };
+  put(dir, "alpha", "first");
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const two = boot(src, { world: w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  await T.storeTurn(); await roundOf(T); await roundOf(T2); await roundOf(T2);
+  w.relayDown = true;
+  await tick();
+  const loaded = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "a-loaded", cards: [] });
+  put(dir, "alpha", "A's unsent edit"); put(dir, "unsent", "never sent");
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "a2"), eCatalog: loaded }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null }, whoA = whoOf(A.held.provider, SUB), whoB = whoOf(A.held.provider, "sub-of-another-person");
+  w.relayDown = false;
+  await seatOf(T, w, B, UD);
+  const aSet = asidesOf(UD)[0];
+  put(dir, "bob", "B's"); T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  const set = (name, owner) => { put(path.join(root, name), "kept", name); if (owner !== null) fs.writeFileSync(path.join(root, name, "owner.json"), owner); };
+  set("2020-01-02 10.00", JSON.stringify({ format: 1, kind: "etiuda-set-aside", who: whoB, at: 1577959200000, kept: true, back: true }));
+  set("2020-01-03 10.00", null); set("2020-01-04 10.00", "{not read");
+  for (const who of [whoA, whoB]) { fs.mkdirSync(path.join(hist, who), { recursive: true }); fs.writeFileSync(path.join(hist, who, "index.json"), "{\"versions\":\"" + who.slice(0, 4) + "\"}"); }
+  w.onSignout = () => { T.signinState().held = null; };
+  const ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT);
+  w.onSignout = null;
+  for (const x of [T]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+  clearTimeout(T.get().storeSyncTimer);
+  /* The first pass, stopped at store.json; B's sign-in is gone by then. */
+  const held = path.join(UD, "store.json"), fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "unlinkSync") return p => { if (path.resolve(String(p)) === held) throw Object.assign(new Error("EPERM"), { code: "EPERM", path: String(p) }); return t.unlinkSync(p); };
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v; } });
+  const stopped = boot(src, { ud: UD, world: w, lab: labOf(), fsWrap });
+  const half = { left: fs.existsSync(held), signin: fs.existsSync(path.join(UD, "signin.json")), marker: fs.existsSync(path.join(UD, "reset-pending.json")), aThere: fs.existsSync(path.join(root, aSet, "unsent.ec")) };
+  const again = stopped.ipc.handle["etiuda:reset-retry"](PAGE_EVENT);
+  const n = await startedFor(src, w, UD, A), N = n.T, nDir = N.storeSyncFolder();
+  const sets = asidesOf(UD), kept = { a: sets.indexOf(aSet) >= 0, b: sets.indexOf("2020-01-02 10.00") >= 0, none: readIf(path.join(root, "2020-01-03 10.00", "kept.ec")) !== null, unread: readIf(path.join(root, "2020-01-04 10.00", "owner.json")) === "{not read",
+    histA: fs.existsSync(path.join(hist, whoA, "index.json")), histB: fs.existsSync(path.join(hist, whoB)) };
+  const found = { alpha: readIf(path.join(nDir, "alpha.ec")) === ecText("alpha", "A's unsent edit"), unsent: readIf(path.join(nDir, "unsent.ec")) === ecText("unsent", "never sent"),
+    lists: N.listingRows().filter(x => !x.builtIn).map(x => x.name).sort().join(), cards: cardsOf(UD), loaded: keysOf(UD).eCatalog === loaded, line: N.storeView().line, desk: N.branchIdentity(false).id !== r.me.id };
+  await T2.storeTurn(); for (let i = 0; i < 3; i++) { await roundOf(N); await roundOf(T2); }
+  const there = { unsent: readIf(path.join(T2.storeSyncFolder(), "unsent.ec")) === ecText("unsent", "never sent"), cards: cardsOf(two.UD), bob: fs.existsSync(path.join(T2.storeSyncFolder(), "bob.ec")) };
+  for (const x of [N, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+  const ok = !!ans && ans.ok === true && half.left && !half.signin && half.marker && half.aThere && !!again && again.ok === true && n.fresh.cards === "" && n.fresh.lists === "" && n.fresh.who === "" && !n.fresh.marker
+    && !kept.a && !kept.b && kept.none && kept.unread && kept.histA && !kept.histB && found.alpha && found.unsent && found.lists === "alpha.ec,unsent.ec" && found.cards === "a1,a2" && found.loaded && found.line === "on" && found.desk
+    && there.unsent && there.cards === "a1,a2" && !there.bob;
+  return { ok, detail: brief({ ans, half, fresh: n.fresh, kept, found, there }) };
+}
+
+/* (rs2) SIGNED OUT, NOBODY IS RESETTING: the shell refuses, stages nothing and leaves every byte as it was, the sets included. */
+async function resetSignedOutScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  await seatOf(T, w, B, UD);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  await T.signinOutNow();
+  await tick();
+  clearTimeout(T.get().storeSyncTimer);
+  const was = bytesUnder(UD), ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT), now = bytesUnder(UD);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  const ok = !!ans && ans.ok === false && ans.reason === "signed-out" && was === now && cardsOf(UD) === "b1" && asidesOf(UD).length === 1;
+  return { ok, detail: brief({ ans, same: was === now, cards: cardsOf(UD), sets: asidesOf(UD).length }) };
+}
+
+/* (rs3) A DEFAULT FOLDER HOLDING ANOTHER ACCOUNT'S CATALOGS, which the desk has not yet turned from, is not B's to empty: B's Reset leaves it. */
+async function resetApartScene(src) {
+  const docs = fs.mkdtempSync(path.join(WORK, "docs-")), r = await renewScene(src, { boot: { docs } }), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+  const A = { held: T.signinState().held, file: w.file };
+  await seatOf(T, w, { held: anotherHeld(A.held), file: null }, UD);
+  const run = async apart => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+    T.storeState().apart = apart ? path.resolve(dir) : "";
+    return r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT);
+  };
+  const ans = await run(true);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  boot(src, { ud: UD, docs, world: w, lab: labOf() });
+  const out = { done: !fs.existsSync(path.join(UD, "reset-pending.json")) && !fs.existsSync(path.join(UD, "signin.json")), alpha: readIf(path.join(dir, "alpha.ec")) === ecText("alpha", "A's") };
+  /* THE CONTROL, the folder this account's own: the same Reset empties it. */
+  T.signinState().held = anotherHeld(A.held);
+  await run(false);
+  boot(src, { ud: UD, docs, world: w, lab: labOf() });
+  const control = !fs.existsSync(path.join(dir, "alpha.ec"));
+  return { ok: !!ans && ans.ok === true && out.done && out.alpha && control, detail: brief({ ans, out, control }) };
+}
+
+/* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
+   to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
+async function ownFolderScene(src) {
+  const ud = fs.mkdtempSync(path.join(WORK, "ud-")), own = path.join(ud, "catalogs"), chosen = path.join(ud, "chosen"), key = "eCatalogFolder";
+  for (const d of [own, chosen]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { [key]: own } }));
+  const r = await renewScene(src, { boot: { ud } }), T = r.shell.T, w = r.world, ecs = d => { try { return fs.readdirSync(d).filter(n => /\.ec$/.test(n)).sort().join(); } catch { return "none"; } };
+  fs.writeFileSync(path.join(own, "one.ec"), ecText("one", "A's"));
+  T.deskSetOwn(key, chosen);
+  await T.storeSetNow("here");
+  fs.writeFileSync(path.join(chosen, "two.ec"), ecText("two", "A's"));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  await seatOf(T, w, B, ud);
+  T.deskSetOwn(key, own);
+  const forB = { own: ecs(own), lists: T.listingRows().filter(x => !x.builtIn).map(x => x.name).join() };
+  fs.writeFileSync(path.join(own, "bob.ec"), ecText("bob", "B's"));
+  B.file = w.file;
+  await seatOf(T, w, A, ud);
+  const forA = { own: ecs(own), chosen: ecs(chosen), reads: path.relative(ud, T.catalogFolder()), one: readIf(path.join(own, "one.ec")) === ecText("one", "A's") };
+  await seatOf(T, w, B, ud);
+  const bAgain = { own: ecs(own), chosen: ecs(chosen), sets: asidesOf(ud).length };
+  const ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  const n = await startedFor(src, w, ud, A), after = { own: ecs(own), theirs: ecs(chosen), reads: path.relative(ud, n.T.catalogFolder()), off: n.T.storeState().off === true, line: n.T.storeView().line, fresh: n.fresh.lists, sets: asidesOf(ud).length };
+  const s2 = n.T.get().storeSyncing; if (s2) s2.stop();
+  const ok = forB.own === "" && forB.lists === "" && forA.own === "one.ec" && forA.chosen === "two.ec" && forA.reads === "chosen" && forA.one && bAgain.own === "bob.ec" && bAgain.sets === 1
+    && !!ans && ans.ok === true && after.own === "one.ec" && after.theirs === "two.ec" && after.reads === "chosen" && after.off && after.line === "off" && after.fresh === "" && after.sets === 0;
+  return { ok, detail: brief({ forB, forA, bAgain, ans, after }) };
+}
+
 /* (x6r) After a restart the button's channel opens the desk's folder when it is the only dated one under Set aside, or Set aside
    itself when more than one dated folder (including a hand-made one beside the desk's) exists; all removed, it answers gone; a name
    in store.json of another shape is ignored and opens nothing. (Moved from "opens the desk's" to "opens Set aside holding both",
@@ -3921,6 +4064,10 @@ const LEGS = [
   ["sa5", waitingFilesScene, "each account reads the folder it chose, whatever the other chose since; catalogs whose folder does not answer wait, never read as removed, and are back once it does"],
   ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
+  ["sa13", ownFolderScene, "catalogs an account left in the desk's own folder before it chose another go aside with it, show to nobody else and come back there, another's Reset in between included"],
+  ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
+  ["rs2", resetSignedOutScene, "signed out the shell refuses a Reset: nothing is staged and nothing changes"],
+  ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
@@ -4106,6 +4253,14 @@ const PLANTS = [
   ["sa6", swap("  if (!(auto && auto.name === name) && (name ||", "  if ((name ||"), "a name filled from the other account's sign-in brought back as this one's"],
   ["sa6", swap("    if (auto && auto.name === deskKeys.eAgent && hasKey(\"eAccountName\")) delete clear.eAgent; /* plant:aside-name-now */\n    else if", "    if"), "the name this account's sign-in just filled set aside with the earlier account's"],
   ["sa7", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "nothing set aside ever brought back"],
+  ["sa13", swap("    if (path.resolve(catDir) !== path.resolve(ownDir) && fs.existsSync(ownDir)) filesAside(ownDir, path.join(aside, STORE_OWN_DIR)); /* plant:aside-own-folder */\n", ""), "what an account left in the desk's own folder shown to the next one"],
+  ["sa13", swap("  filesBack(ownSet, storeAsideFiles(ownSet), path.resolve(ownDir)); /* plant:back-own-folder */\n", ""), "those catalogs not brought back"],
+  ["sa13", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "an account's own switch and folder not taken up on the desk a Reset left new"],
+  ["rs1", swap("    if (!who || !isDir(at) || owner(at) !== who) {", "    if (!isDir(at)) {"), "another's set-aside work removed by the Reset"],
+  ["rs1", swap("who: who, apart: storeApart()", "who: storeSeatedWho(), apart: storeApart()"), "whose Reset it is read after the sign-out it sends"],
+  ["rs1", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "A's sync taken up without its ledger, so its own unsent edit reads as a conflict"],
+  ["rs2", swap("  if (!signinState().held) return { ok: false, reason: \"signed-out\" }; /* plant:reset-signed-out */\n", ""), "a Reset taken with nobody signed in"],
+  ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
   ["x6p", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    if (fs.existsSync(sDir)) { fs.renameSync(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */"), "storeSetAside moves userData/store with a bare fs.renameSync"],

@@ -953,12 +953,102 @@ function review23Leg(mod) {
   }
 }
 
+/* ONE PERSON'S RESET AND ANOTHER'S WORK. B resets a desk folder holding A's set-aside work and B's, a set naming nobody, one whose mark throws
+   and a link, and both accounts' catalog versions, the loose ones A's. Each case answers what is left of it. */
+const WHO_A = "a".repeat(32), WHO_B = "b".repeat(32);
+function workDesk(lab, name) {
+  const user = path.join(lab, name), at = (...p) => path.join(user, "Previous account", ...p), hist = (...p) => path.join(user, "catalog-history", ...p);
+  write(path.join(user, "desk.json"), "{}");
+  write(path.join(user, "store.json"), "{}");
+  write(at("2026-01-01 10.00", "owner.json"), WHO_A); write(at("2026-01-01 10.00", "store", "sync.json"), "A's"); write(at("2026-01-01 10.00", "a.ec"), "A's");
+  write(at("2026-01-02 10.00", "owner.json"), WHO_B); write(at("2026-01-02 10.00", "store", "sync.json"), "B's"); write(at("2026-01-02 10.00", "z.ec"), "B's");
+  write(at("2026-01-03 10.00", "n.ec"), "nobody's"); write(at("2026-01-04 10.00", "owner.json"), "throws");
+  write(hist(WHO_A, "index.json"), "A's"); write(hist(WHO_B, "index.json"), "B's"); write(hist("index.json"), "A's, loose"); write(hist("scoped.json"), JSON.stringify({ format: 1, loose: WHO_A }));
+  return user;
+}
+const ownerIn = dir => { const t = fs.readFileSync(path.join(dir, "owner.json"), "utf8"); if (t === "throws") throw new Error("unreadable"); return t; };
+const leftOf = user => { const out = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.push(path.relative(user, p).split(path.sep).join("/")); } }; walk(user); return out.sort(); };
+const A_WORK = ["Previous account/2026-01-01 10.00/a.ec", "Previous account/2026-01-01 10.00/owner.json", "Previous account/2026-01-01 10.00/store/sync.json", "Previous account/2026-01-03 10.00/n.ec", "Previous account/2026-01-04 10.00/owner.json",
+  "catalog-history/" + WHO_A + "/index.json", "catalog-history/index.json", "catalog-history/scoped.json"];
+const B_WORK = ["Previous account/2026-01-02 10.00/owner.json", "Previous account/2026-01-02 10.00/store/sync.json", "Previous account/2026-01-02 10.00/z.ec", "catalog-history/" + WHO_B + "/index.json"];
+function workCases(M, lab, name) {
+  const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b.slice().sort());
+  const honour = user => M.honourPendingReset({ userData: user, holdsLock: true, ownerOf: ownerIn });
+  const stage = (user, who) => M.stageReset({ userData: user, who, ownerOf: ownerIn });
+  let user = workDesk(lab, name + "-whole");
+  stage(user, WHO_B);
+  out.whole = honour(user).ok === true && same(leftOf(user), A_WORK);
+  /* Stopped at each removal in turn, as a power cut stops it, the marker standing as it was staged, then started again. */
+  const nodeFs = require("node:fs"), real = nodeFs.unlinkSync, realDir = nodeFs.rmdirSync;
+  out.stops = 0; out.steps = 0; out.bad = "";
+  for (let k = 1, cut = true; cut && k < 100; k++) {
+    user = workDesk(lab, name + "-stop" + k);
+    stage(user, WHO_B);
+    const marker = path.join(user, M.MARKER_NAME), staged = fs.readFileSync(marker);
+    let n = 0;
+    cut = false;
+    const stop = fn => p => { if (cut || ++n === k) { cut = true; throw Object.assign(new Error("cut"), { code: "EIO", path: String(p) }); } return fn(p); };
+    nodeFs.unlinkSync = stop(real); nodeFs.rmdirSync = stop(realDir);
+    try { honour(user); } finally { nodeFs.unlinkSync = real; nodeFs.rmdirSync = realDir; }
+    if (!cut) break;
+    out.steps++;
+    for (const n2 of fs.readdirSync(user)) if (/^reset-/.test(n2)) real(path.join(user, n2));
+    fs.writeFileSync(marker, staged);
+    if (honour(user).ok === true && same(leftOf(user), A_WORK)) out.stops++; else out.bad = out.bad || k + ": " + leftOf(user).join();
+  }
+  /* A pass that could not finish, tried again at a later start: the sign-in is long gone and only the marker says whose Reset it is. */
+  user = workDesk(lab, name + "-failed");
+  stage(user, WHO_B);
+  const stuck = path.join(user, "desk.json");
+  nodeFs.unlinkSync = p => { if (path.resolve(String(p)) === stuck) throw Object.assign(new Error("EPERM"), { code: "EPERM", path: String(p) }); return real(p); };
+  let first = null;
+  try { first = honour(user); } finally { nodeFs.unlinkSync = real; }
+  let mark = {};
+  try { mark = JSON.parse(fs.readFileSync(path.join(user, M.MARKER_NAME), "utf8")); } catch (e) { mark = {}; }
+  M.retryPendingReset({ userData: user, holdsLock: true });
+  out.failed = !!first && first.notice === true && mark.who === WHO_B && honour(user).ok === true && same(leftOf(user), A_WORK);
+  /* Nobody known, or a marker that does not say: all of it stays. */
+  user = workDesk(lab, name + "-nobody");
+  stage(user, "");
+  out.nobody = honour(user).ok === true && same(leftOf(user), A_WORK.concat(B_WORK));
+  user = workDesk(lab, name + "-one");
+  fs.rmSync(path.join(user, "catalog-history"), { recursive: true }); for (const n of ["1", "3", "4"]) fs.rmSync(path.join(user, "Previous account", "2026-01-0" + n + " 10.00"), { recursive: true });
+  const others = M.keepsOthers({ userData: user, who: WHO_B, ownerOf: ownerIn });
+  stage(user, WHO_B);
+  out.alone = others === false && honour(user).ok === true && leftOf(user).length === 0 && !fs.existsSync(path.join(user, "Previous account"));
+  out.others = M.keepsOthers({ userData: workDesk(lab, name + "-asked"), who: WHO_B, ownerOf: ownerIn }) === true;
+  return out;
+}
+function workLeg(mod) {
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-reset-work-"));
+  try {
+    let r = {};
+    try { r = workCases(mod, lab, "now"); } catch (e) { r = { threw: String(e && e.message) }; }
+    check(r.whole === true && r.nobody === true && r.alone === true && r.others === true, "4w1 a Reset keeps another account's set-aside work and catalog versions and whatever names no owner or"
+      + " cannot be read, takes the resetting person's own, and with nobody known keeps them all: " + JSON.stringify(r));
+    check(r.steps > 0 && r.stops === r.steps && r.failed === true, "4w2 stopped at any removal, or failing and tried again at a later start, the Reset ends with the same kept and the same gone");
+    const tags = [["plant:reset-keep-others", "    if (!isDir(at)) { stays.push(at); return; }", r2 => !r2.whole, "another's set-aside work removed"],
+      ["plant:reset-keep-versions", "      const mine = true;", r2 => !r2.whole, "another's versions removed"],
+      ["plant:reset-owner-last", "", r2 => r2.whole && r2.stops < r2.steps, "the owner's mark removed before the rest, so a stop leaves the person's own as nobody's"],
+      ["plant:reset-who-kept", "", r2 => r2.whole && !r2.failed, "the failed pass's marker no longer saying whose Reset it is"]];
+    for (const [tag, line, red, what] of tags) {
+      if (!PLANTS) { skip("4w3 lifting " + tag + " (ETIUDA_PLANTS=off)"); continue; }
+      const L = liftedReset(lab, tag, line);
+      let r2 = null;
+      try { r2 = L ? workCases(L, lab, tag.slice(6)) : null; } catch (e) { r2 = { threw: String(e && e.message) }; }
+      check(!!r2 && !r2.threw && red(r2), "4w3 lifting " + tag + ", " + what + ": " + JSON.stringify(r2));
+    }
+  } finally { fs.rmSync(lab, { recursive: true, force: true }); }
+}
+
 /* 4r23d (review 23, finding 5): the shell's reset press, run in the real shell/main.js under a stand-in electron over a
    lab folder. The single-instance lock is let go only at will-quit, after before-quit has ended, so a new start cannot take
    it and honour the marker while this process still flushes; the relaunch and the quit are asked at once. */
 async function lockHeldLeg(src, lab, name) {
   const ud = path.join(lab, name, "user"), docs = path.join(lab, name, "Documents");
   write(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }));
+  /* A person signed in: signed out the shell refuses. */
+  write(path.join(ud, "signin.json"), JSON.stringify({ format: 2, held: { provider: "microsoft", sub: "x", refresh: "x", seed: "1".repeat(64) } }));
   fs.mkdirSync(docs, { recursive: true });
   const events = [], appOn = {}, handle = {};
   const noop = () => {};
@@ -1193,6 +1283,7 @@ function desksBesideLeg(mod) {
 await uiLeg();
 shellLeg(mod);
 desksBesideLeg(mod);
+workLeg(mod);
 await leaveLeg(mod);
 await unfinishedLeg(mod);
 review23Leg(mod);
