@@ -178,9 +178,14 @@ const parse = c => (sh ? sh.api.signinAgentNameFromClaims(c) : null);
     "an1d one word only is used whole with no initial invented", [r1, r2]);
 }
 {
+  /* Only the short form reaches a customer: a display name that cannot be split safely fills no reply name, so the first signed copy
+     asks for it, and a name the desk filled for an earlier account does not stand in for this one. */
   const r = parse({ name: "W\u00f3jcik, Tomasz" });
-  check(!!r && r.name === "W\u00f3jcik, Tomasz" && r.form === "whole",
-    "an1e Surname, First display name is kept whole rather than guessing a split", r);
+  const s = sh ? loadShell(null, { desk: { eAgent: "Marek Z.", eAgentAuto: JSON.stringify({ name: "Marek Z.", form: "initial" }) } }) : null;
+  const took = s ? s.api.signinNameTake(jwt({ name: "W\u00f3jcik, Tomasz" })) : true;
+  const d = s ? s.api.getDesk() : {};
+  check(r === null && took === false && !d.eAgent && !d.eAgentAuto && d.eAccountName === "W\u00f3jcik, Tomasz",
+    "an1e Surname, First display name fills no reply name and leaves none from an earlier account", { r, took, d });
 }
 {
   const r1 = parse({ name: "Klara Brzezi\u0144ska (Support)" });
@@ -189,7 +194,7 @@ const parse = c => (sh ? sh.api.signinAgentNameFromClaims(c) : null);
   const r4 = parse({ given_name: "Piotr", family_name: "D\u0105b (External)" });
   check(!!r1 && r1.name === "Klara B." && r1.form === "initial"
     && !!r2 && r2.name === "Cezary K." && r2.form === "initial"
-    && !!r3 && r3.name === "W\u00f3jcik, Tomasz" && r3.form === "whole"
+    && r3 === null
     && !!r4 && r4.name === "Piotr D." && r4.form === "initial",
     "an1f bracketed or parenthesised suffixes are not taken as a surname", [r1, r2, r3, r4]);
 }
@@ -479,7 +484,7 @@ try {
 
   /* an3d: PL whole-name bubble */
   {
-    const who = "W\u00f3jcik, Tomasz";
+    const who = "Borys";
     const { ctx, page } = await launchDeskPage(browser, {
       desk: { eUiLang: "pl", eAgent: who, eAgentAuto: JSON.stringify({ name: who, form: "whole" }) }
     });
@@ -634,9 +639,9 @@ try {
       return !r || r.form !== "whole";
     }],
     ["an4f plant agent-name-comma turns comma handling red", () => {
-      const p = loadShell(["if (s.indexOf(\",\") >= 0) return { name: s, form: \"whole\" }; /* plant:agent-name-comma */", ""], {});
+      const p = loadShell(["if (s.indexOf(\",\") >= 0) return null; /* plant:agent-name-comma */", ""], {});
       const r = p.api.signinAgentNameFromClaims({ name: "W\u00f3jcik, Tomasz" });
-      return !r || r.form !== "whole";
+      return r !== null;
     }],
     ["an4g plant agent-name-claims turns given/family claim priority red", () => {
       const p = loadShell(["if (given && family) { /* plant:agent-name-claims */", "if (false) {"], {});

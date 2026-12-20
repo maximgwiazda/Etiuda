@@ -10040,8 +10040,9 @@ function signinClaims(jwt) {
   } catch { return null; }
 }
 /* The agent's default name from an ID token's claims: given_name and family_name where both arrive, else the display name;
-   bracketed/parenthesised suffixes stripped; scripts without spaces and comma-separated names taken whole rather than guessing a split;
-   diacritic kept on the family initial. Returns { name, form: "initial" | "whole" } or null where empty. */
+   bracketed/parenthesised suffixes stripped; scripts without spaces taken whole rather than guessing a split; diacritic kept on the
+   family initial. Returns { name, form: "initial" | "whole" }, or null where empty or comma-separated ("Surname, Forename"), which
+   cannot be shortened safely and must not reach a customer whole, so the first signed copy asks for the name. */
 const SIGNIN_NOSPACE_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
 function signinAgentNameFirstLetter(s) {
   const n = String(s || "").normalize("NFC").trim();
@@ -10079,7 +10080,7 @@ function signinAgentNameFromClaims(claims) {
   const s = display || given || family;
   if (!s) return null;
   if (SIGNIN_NOSPACE_SCRIPT.test(s)) return { name: s, form: "whole" }; /* plant:agent-name-nospace */
-  if (s.indexOf(",") >= 0) return { name: s, form: "whole" }; /* plant:agent-name-comma */
+  if (s.indexOf(",") >= 0) return null; /* plant:agent-name-comma */
   const words = s.split(" ").filter(Boolean);
   if (words.length < 2) return { name: s, form: "whole" };
   const init = signinAgentNameFirstLetter(words[words.length - 1]);
@@ -12915,6 +12916,11 @@ function signinNameTake(idToken) {
   if (account && deskKeys.eAccountName !== account) patch.eAccountName = account; /* plant:account-name-take */
   if (address && deskKeys.eAccountAddress !== address) patch.eAccountAddress = address; /* plant:account-address-take */
   let filled = false;
+  /* A name the account carries that cannot be shortened: a name the desk filled earlier, another account's included, does not stand in for it. */
+  if (account && !picked && signinCanFillAgentName(deskKeys) && (deskKeys.eAgent || deskKeys.eAgentAuto)) {
+    patch.eAgent = null;
+    patch.eAgentAuto = null;
+  }
   if (picked && picked.name && signinCanFillAgentName(deskKeys)) {
     const auto = JSON.stringify({ name: picked.name, form: picked.form });
     if (!(deskKeys.eAgent === picked.name && deskKeys.eAgentAuto === auto)) {
