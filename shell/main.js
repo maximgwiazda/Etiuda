@@ -6792,7 +6792,7 @@ function relayRun() {
   for (const t of Object.keys(teamChannel)) {
     if (!pinTrusted(t) || relayFollowed(t) || relaySaidFor.has(t)) continue;
     relaySaidFor.add(t);
-    teamSay("team " + t + " names a relay at " + teamChannel[t].url + ", and its lead was pinned by no invitation, machine policy or"
+    teamSay("team " + t + " names a server at " + new URL(teamChannel[t].url).host + ", and its lead was pinned by no invitation, machine policy or"
       + " answered request, so this desk does not follow that address and keeps its folder");
   }
   const open = relayHere();
@@ -6835,13 +6835,13 @@ function relayRun() {
   relayAtPin = pin ? pin.public : "";
   if (!at) return null;
   if (!deskBranch) {
-    teamSay("this desk keeps no key of its own, so it cannot reach the relay of team " + want.team);
+    teamSay("this desk keeps no key of its own, so it cannot reach the server of team " + want.team);
     relayAt = "";
     return null;
   }
   const team = want.team, mirror = relayMirrorOf(want.rt);
   try { fs.mkdirSync(mirror, { recursive: true }); }
-  catch (e) { teamSay("the relay's mirror " + mirror + " could not be made - " + e.message); relayAt = ""; return null; }
+  catch (e) { teamSay("the server's mirror " + mirror + " could not be made - " + e.message); relayAt = ""; return null; }
   relayChannel = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
     rt: want.rt, url: want.url, mirror: mirror, stateFile: mirror + ".json", write: writeReplacing,
     pin: () => { const now = pinFor(want) || pin; return { teamId: team, rt: want.rt, lead: { keyId: now.keyId, public: now.public } }; },
@@ -6968,7 +6968,7 @@ function relayRun() {
       }
     },
     request: relayRequest, connect: relayConnect,
-    say: line => teamSay("relay of team " + team + ": " + line),
+    say: line => teamSay("team " + team + ": " + line),
   }));
   relayChannel.start();
   return relayChannel;

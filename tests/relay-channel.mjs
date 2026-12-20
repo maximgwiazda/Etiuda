@@ -1550,7 +1550,7 @@ if (partOn("p947")) {
       d.ch.start(); await d.ch.idle();
       await settle(d);
       const asked = failed ? d.fetched.get(failed) : 0;
-      check(!!failed && asked === 1 && landed(d).split(",").length === 2 && d.said.every(l => l.indexOf("The relay answered") < 0),
+      check(!!failed && asked === 1 && landed(d).split(",").length === 2 && d.said.every(l => l.indexOf("The server answered") < 0),
         "947c a blob the relay says is gone (404) is let go and the catch-up goes on past it: fetched " + asked + " time(s), the mirror holds " + landed(d));
       await d.ch.stop();
     }
@@ -6870,7 +6870,7 @@ async function floorPastBound(mod) {
     desk.ch.kick();
     await desk.ch.idle();
     out.ownAfter = desk.prog.state().own;
-    out.saidBound = desk.said.some(l => l.indexOf("the relay named a counter floor beyond what this desk accepts, so it was not taken") >= 0);
+    out.saidBound = desk.said.some(l => l.indexOf("the server named a counter floor beyond what this desk accepts, so it was not taken") >= 0);
     out.refused = !desk.prog.state().sent["owed.ec"] && desk.said.some(l => l.indexOf(B.REASONS["replay-counter"]) >= 0);
   } finally {
     try { await desk.ch.stop(); } catch { /* already stopped */ }
@@ -9537,7 +9537,7 @@ if (partOn("p961h")) {
     }
     try {
       const a = await heard({ thenList: revText([K.DELEGATE.pub]) });
-      const aSaid = a.said.some(l => l === "the relay: " + REVOKED_SAID);
+      const aSaid = a.said.some(l => l === "the server: " + REVOKED_SAID);
       check(a.made === 200 && a.hello === 403 && a.helloError === "revoked" && aSaid && B.REASONS.revoked === REVOKED_SAID,
         "981a a desk whose team's grant was signed by a revoked service key is told that, at hello: made " + a.made
         + ", hello " + a.hello + " " + a.helloError + ", said " + JSON.stringify(a.said));
