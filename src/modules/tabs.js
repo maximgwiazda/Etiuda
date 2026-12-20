@@ -109,8 +109,10 @@ const TAB_LOG_MAX=200;
 function tabLogEntry(e){
   return !!e && typeof e.id==="string" && !!e.id && Number.isFinite(e.at) && typeof e.l==="string" && Number.isInteger(e.b) && e.b>=0;
 }
+/* `how.tab` names the conversation the copy was made in; without it, the tab in front. */
 function tabPathStep(id, how){
-  const tb=tabs.find(x=>x.id===activeTabId), at=String(id==null?"":id);
+  const tabId=how && how.tab!=null ? how.tab : activeTabId;
+  const tb=tabs.find(x=>x.id===tabId), at=String(id==null?"":id);
   if(!tb||!at) return null;
   endPaxConversation(tb);
   const path=Array.isArray(tb.path) ? tb.path : [], prev=path.length ? path[path.length-1] : null;
@@ -433,7 +435,9 @@ function loadTabSession(){
       // from before tabs carried a language falls back to the restored last-used one rather than being forced to English.
       // plant:tab-lang-keep (the line below)
       lang:tabLangCode(t.lang)||lang,
-      intentIdxs:Array.isArray(t.intentIdxs)?t.intentIdxs.filter(intentOk):[],
+      // A tab given back by Bring back names its scenarios by id (local-memory.js heldWithIds); the id is read once and not kept.
+      intentIdxs:(Array.isArray(t.intentIds)?t.intentIds.map(intentIdxOfId):Array.isArray(t.intentIdxs)?t.intentIdxs:[]).filter(intentOk),
+      intentIds:undefined,
       cats:Array.isArray(t.cats)?t.cats.filter(catOk):[],
       path:Array.isArray(t.path)?t.path.filter(x=>typeof x==="string"&&x).slice(-TAB_PATH_MAX):[],
       log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-TAB_LOG_MAX):[],

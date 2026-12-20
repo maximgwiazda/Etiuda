@@ -303,8 +303,8 @@ function pickAsk(id,vi,other,of){
   withAgentName(ps[vi],()=>{
     const text=underSuggestion(of,()=>fill(ps[vi],m,0,l));
     if(text==null) return;
-    copy(text, copiedToastMsg(m,l,vi,ps.length), cardCommits(m), ()=>{
-      bumpUseCount(m.id,l,vi);
+    copy(text, copiedToastMsg(m,l,vi,ps.length), cardCommits(m), tab=>{
+      bumpUseCount(m.id,l,vi,tab);
       eNoteRecent(m.id,vi);
     });
   },null,m);

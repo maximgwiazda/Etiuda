@@ -573,6 +573,41 @@ const eq = (got, want) => got === want ? true
             return still && B.eSaveTrouble() === null ? true : JSON.stringify([still, B.eSaveTrouble()]); });
   delete window.localStorage; delete globalThis.localStorage;
 
+  /* A SAVE SAYS SAVED ONCE THE DISK HAS IT: a desk that takes patches answers later, so whatever announces a save waits on
+     eWhenStored, which answers false at the host's refusal and true only once every key the save wrote has landed. */
+  {
+    const answers = [];
+    window.E_HOST = { deskFile: "C:/lab/desk.json", deskRead: () => "{}", deskSave: () => true,
+                      deskPatch: () => new Promise(res => answers.push(res)) };
+    const P = await import(MOD("storage.js") + "?patch");
+    delete window.E_HOST;
+    const said = [];
+    const tick = () => new Promise(r => setTimeout(r, 5));
+    await check("storage.js", "2c a save is told stored only when the host's answer lands, and refused when it refuses", async () => {
+      if (typeof P.eWhenStored !== "function") return "no eWhenStored";
+      P.lsSet("eGateLate", "1");
+      P.eWhenStored(true, ok => said.push("first:" + ok));
+      const before = said.join();
+      await tick();
+      answers.shift()(false);
+      await tick();
+      const refused = said.join();
+      P.lsSet("eGateLate", "2");
+      P.eWhenStored(true, ok => said.push("second:" + ok));
+      await tick();
+      while (answers.length) answers.shift()(true);
+      await tick();
+      P.eWhenStored(false, ok => said.push("third:" + ok));
+      return eq([before, refused, said.join()].join("|"), "|first:false|first:false,second:true,third:false");
+    });
+    const fsW = await import("node:fs");
+    check("card-editor.js", "2c the reply editor's and Quick facts' Save say saved from eWhenStored's answer alone",
+      () => eq(["card-editor.js", "facts.js"].map(f => {
+        const s = fsW.readFileSync(join(MODDIR, f), "utf8");
+        return (s.match(/eWhenStored\(stored, ok=>\{ if\(ok\) toast\(/g) || []).length + "/" + (s.match(/toast\([^)]*(Reply saved|Quick facts saved)/g) || []).length;
+      }).join(","), "1/1,1/1"));
+  }
+
   /* The report is sent to whoever helps, so the desk path it shows carries no account name. */
   window.E_HOST = { deskFile: "C:\\Users\\Anna\\AppData\\Roaming\\etiuda\\desk.json", home: "c:\\users\\anna",
                     deskRead: () => "{}", deskSave: () => true };
@@ -583,6 +618,49 @@ const eq = (got, want) => got === want ? true
   check("storage.js", "21a THE CONTROL: a path outside the home folder, and a sibling account whose name begins with it, are shown whole",
     () => eq(H.eHomeless("D:\\desks\\desk.json", "C:\\Users\\Ann") + "|" + H.eHomeless("C:\\Users\\Anna\\desk.json", "C:\\Users\\Ann"),
              "D:\\desks\\desk.json|C:\\Users\\Anna\\desk.json"));
+}
+
+/* ------------------------------------------------------------------ facts.js, what a quit counts. A Quick facts edit typed and left
+   by a click outside the panel is kept as a draft in the page alone, so the window's close counts it among the unsaved editors, as it
+   counts one typed in the open panel; an edit typed back to the saved words, and one cancelled, is none. */
+{
+  const FA = await import(MOD("facts.js"));
+  const hadDoc = globalThis.document;
+  const node = id => {
+    const set = new Set();
+    return { id, hidden: false, value: "", style: {}, innerHTML: "", onclick: null, focus() {}, setSelectionRange() {}, setAttribute() {},
+      addEventListener() {}, removeEventListener() {},
+      classList: { contains: c => set.has(c), toggle: (c, on) => { if (on) set.add(c); else set.delete(c); }, add: c => set.add(c), remove: c => set.delete(c) } };
+  };
+  const byId = {};
+  ["factsPanel", "factsEdit", "factsEditBtn", "factsSaveBtn", "factsCancelBtn", "factsResetBtn", "factsBtn"].forEach(id => { byId["#" + id] = node(id); });
+  globalThis.document = { querySelector: s => byId[s] || null, getElementById: id => byId["#" + id] || null, querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {} };
+  const ev = { stopPropagation() {} };
+  await check("facts.js", "6a an interrupted Quick facts draft is counted for the quit's question, as an open edit is, and none once typed back or cancelled",
+    async () => {
+      if (typeof FA.factsUnsaved !== "function") return "no factsUnsaved";
+      const ta = byId["#factsEdit"], seen = [];
+      FA.wireFactsEditor();
+      byId["#factsEditBtn"].onclick(ev);
+      const was = ta.value;
+      seen.push(FA.factsUnsaved());
+      ta.value = was + " and a line more";
+      seen.push(FA.factsUnsaved());
+      FA.closeFactsPanel();
+      seen.push(FA.factsUnsaved());
+      byId["#factsEditBtn"].onclick(ev);
+      const resumed = ta.value === was + " and a line more";
+      ta.value = was;
+      seen.push(FA.factsUnsaved());
+      byId["#factsCancelBtn"].onclick(ev);
+      seen.push(FA.factsUnsaved());
+      return eq(seen.join(",") + "|" + resumed, "0,1,1,0,0|true");
+    });
+  if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+  const mainSrc = (await import("node:fs")).readFileSync(join(MODDIR, "..", "main.js"), "utf8");
+  check("facts.js", "6a the window's close question counts the Quick facts drafts with the editors",
+    () => eq(/unsavedEditors: \(\)=>dialog\.edUnsaved\(\)\+facts\.factsUnsaved\(\),/.test(mainSrc), true));
 }
 
 /* ------------------------------------------------------------------ desk-stats.js */
@@ -3249,7 +3327,7 @@ const CARD_B = {
   check("list-pointer.js", "814O every copy route of a card hands the toast the card's stamp",
     () => eq(["list-pointer.js", "copy-entry.js", "pick.js"].map(f => {
       const s = src(f);
-      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m), ()=>{").length - 1);
+      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m), tab=>{").length - 1);
     }).join(","), "list-pointer.js:1/1,copy-entry.js:2/2,pick.js:1/1"));
   check("card-body.js", "814P the stamp follows a reply's title before its badges, and a patched card files its badges after the stamp",
     () => {

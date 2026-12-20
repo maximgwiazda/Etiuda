@@ -488,8 +488,8 @@ function wireListPointer(){
     txtEl.classList.add("just-picked");
     txtEl.addEventListener("pointerleave", ()=>txtEl.classList.remove("just-picked"), {once:true});
     withAgentName(ps[vi],()=>{
-      copy(fill(ps[vi],m,0,cl), manualToastMsg(m, cl, vi, ps.length), cardCommits(m), ()=>{
-        bumpUseCount(mid, cl, vi);
+      copy(fill(ps[vi],m,0,cl), manualToastMsg(m, cl, vi, ps.length), cardCommits(m), tab=>{
+        bumpUseCount(mid, cl, vi, tab);
         eCopyFeedback(mid, vi, txtEl);
       });
     },txtEl,m);
@@ -532,12 +532,12 @@ function manualToastMsg(m, l, vi, total){
    nothing else can: which phrases earn their place - a count on the Manage rows - and
    how often the tool is actually used, the honest denominator for any time-saved
    estimate. Reset clears it with everything else. The tab's path says which card it followed. */
-function bumpUseCount(id, lang, vi){
+function bumpUseCount(id, lang, vi, tab){
   if(!id) return;
   bumpUse(pack, id);
   bumpLang(pack, lang);
   bumpCardLang(pack, id, lang);
-  const prev=tabPathStep(id, {l:lang, b:vi});
+  const prev=tabPathStep(id, {l:lang, b:vi, tab:tab});
   if(prev) bumpPair(pack, prev, id);
   saveStats();
   // Every copy passes here, so this is where a loaded edition's mark is used up.

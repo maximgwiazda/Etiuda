@@ -9,7 +9,7 @@ import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
-import { lySet } from "./storage.js";
+import { lySet, eWhenStored } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { screenOn } from "./screen-tabs.js";
 import { t, counted, toast, toastRefusal } from "./ui-lang.js";
@@ -645,8 +645,9 @@ function openCardEditor(id, presetCat, fromManage){
     if(!isNew) edMarkClean();
     const reopen=isNew ? edReopenHere() : null;   // bound to this window now, since another may come forward before paint
     afterPaint(()=>{
-      savePack([savedId]); rebuildCards();
-      toast(isNew?"Reply added":"Reply saved");
+      const stored=savePack([savedId]); rebuildCards();
+      // Said once the disk has it; a refusal raises the lasting notice instead.
+      eWhenStored(stored, ok=>{ if(ok) toast(isNew?"Reply added":"Reply saved"); });
       if(reopen) reopen(()=>openCardEditor(savedId,null,fromManage));
       else refreshDialogChrome();   // the title may have changed, and Reset may have woken
     });

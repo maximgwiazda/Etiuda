@@ -6,7 +6,8 @@ import { dismissNode } from "./motion.js";
 import { hangBubble } from "./bubble.js";
 import { originOf } from "./dom.js";
 import { flushStats } from "./pack.js";
-import { E_NS, LAYER_KEYS, eDeskFileShown, eLayers, lsDel, lsGet, lsSet, nsKey, ssDel, ssGet, ssSet } from "./storage.js";
+import { E_NS, LAYER_KEYS, eDeskFileShown, eLayer, eLayers, lsDel, lsGet, lsSet, nsKey, ssDel, ssGet, ssSet } from "./storage.js";
+import { intentIdAt } from "./intent-id.js";
 import { TAB_KEY, saveTabSession, tabSaveTimer } from "./tabs.js";
 import { offerUndo, t, toastRefusal } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
@@ -68,9 +69,21 @@ function putBack(was){
 }
 /* THE CLEARED LAYER STAYS ON THIS PAGE until it is brought back or the page closes. The toast's
    Undo is the short way; this hold is what the Library row keeps, and a later act does not drop
-   it. Nothing here is written, so a restart forgets it. */
+   it. Nothing here is written, so a restart forgets it. It names the layer it was cleared over, and
+   each held conversation's scenarios by id, read while those positions still meant them. */
 let clearedHold=null;
-function clearedHeld(){ return !!clearedHold; }
+function heldIntentIds(tabsText){
+  const out={};
+  try{
+    const s=JSON.parse(tabsText);
+    (s && Array.isArray(s.tabs) ? s.tabs : []).forEach(tb=>{ if(tb && tb.id && Array.isArray(tb.intentIdxs)) out[tb.id]=tb.intentIdxs.map(intentIdAt); });
+  }catch(e){}
+  return out;
+}
+/* Conversations held at a clear and brought back while another catalog was in use, by the layer they were held over: offered again,
+   and given back, only once that catalog is in use. */
+const tabsAside=new Map();
+function clearedHeld(){ return !!clearedHold || tabsAside.has(eLayer()); }
 /* THE CLEAR ITSELF, at once once asked, and its Undo puts every key back. */
 function clearLocalMemory(){
   const from=originOf(document.getElementById("mgWipe"), ()=>document.getElementById("mgBring"));
@@ -80,11 +93,12 @@ function clearLocalMemory(){
   const keys=[];
   spaces.forEach(ns=>LAYER_KEYS.forEach(n=>{ if(keep.layer.indexOf(n)<0 && lsGet(ns+n)!=null) keys.push(ns+n); }));
   const was=keepKeys(keys);
+  const hold=Object.assign({at:eLayer(), intentIds:heldIntentIds(was.tabs)}, was);
   keys.forEach(k=>{ const half=/Pack$/.test(k) ? packKept(was.keys[k],keep.pack) : null; if(half!=null) lsSet(k,half); else lsDel(k); });
-  if(!clearedHold) clearedHold=was;
+  if(!clearedHold) clearedHold=hold;
   edCatalogTaken(false);
   hooks.restartDesk();
-  offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", ()=>{ if(clearedHold===was) clearedHold=null; putBack(was); }, null, from);
+  offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", ()=>{ if(clearedHold===hold) clearedHold=null; putBack(was); }, null, from);
 }
 /* BRING BACK PUTS THE HELD LAYER INTO WHAT STANDS NOW, BY ID: a card, entry or member made since the clear stays beside what comes
    back, and where both hold the same id the one made since stands. A list keeps the held order, then what is new. A field a later save wrote as none does not stand over the held text. */
@@ -110,7 +124,8 @@ function heldInto(key,held,now){
   Object.keys(n).forEach(f=>{ out[f]=f in h ? mergeById(h[f],n[f]) : n[f]; });
   return JSON.stringify(out);
 }
-/* The tabs open now stay as they are, the one in front included; a tab saved at the clear and not open now is added after them. */
+/* The tabs open now stay as they are, the one in front included; a tab saved at the clear and not open now is added after them.
+   Only over the catalog the clear was made over: another's tabs are its own, and its scenarios at the same positions are others. */
 function tabsInto(held,now){
   if(held==null || now==null) return held==null ? now : held;
   let h, n;
@@ -120,16 +135,31 @@ function tabsInto(held,now){
   back.forEach(x=>{ if(order.indexOf(x.id)<0) order.push(x.id); });
   return JSON.stringify(Object.assign({},n,{tabs:n.tabs.concat(back), order:order}));
 }
+/* Each held tab carries its scenarios by id, which the restore reads in place of the positions (tabs.js loadTabSession). */
+function heldWithIds(held,ids){
+  if(held==null || !ids) return held;
+  try{
+    const h=JSON.parse(held);
+    if(!h || !Array.isArray(h.tabs)) return held;
+    h.tabs.forEach(x=>{ if(x && Array.isArray(ids[x.id])) x.intentIds=ids[x.id]; });
+    return JSON.stringify(h);
+  }catch(e){ return held; }
+}
 function bringBackCleared(){
-  const was=clearedHold;
-  if(!was) return false;
+  const was=clearedHold, here=eLayer(), aside=tabsAside.get(here);
+  if(!was && !aside) return false;
   clearedHold=null;
+  tabsAside.delete(here);
   try{ hooks.flushPillState(); }catch(e){}
   flushStats();
   clearTimeout(tabSaveTimer);
   try{ saveTabSession(); }catch(e){}
-  const into={keys:{}, tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */
-  Object.keys(was.keys).forEach(k=>{ into.keys[k]=heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */
+  if(was && was.at!==here && was.tabs!=null && !tabsAside.has(was.at)) tabsAside.set(was.at,{tabs:was.tabs, intentIds:was.intentIds});
+  let tabs=ssGet(TAB_KEY);
+  if(aside) tabs=tabsInto(heldWithIds(aside.tabs,aside.intentIds),tabs);
+  const held=was && was.at===here ? heldWithIds(was.tabs,was.intentIds) : null;
+  const into={keys:{}, tabs:tabsInto(held,tabs)}; /* plant:bring-back-tabs */
+  if(was) Object.keys(was.keys).forEach(k=>{ into.keys[k]=heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */
   putBack(into);
   return true;
 }

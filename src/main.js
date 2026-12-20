@@ -294,7 +294,7 @@ function boot(){
     runShortcut: runShortcut.runShortcut,
     saveOwnWork: catalogFile.saveOwnWork,
     betweenConversations: tabs.betweenConversations,
-    unsavedEditors: dialog.edUnsaved,
+    unsavedEditors: ()=>dialog.edUnsaved()+facts.factsUnsaved(),
   });
   /* The language this window last showed, which seeds the first tab; a first run starts in the
      interface's own, which follows the system. syncLangSeg clamps it to what the catalog speaks. */

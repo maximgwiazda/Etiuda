@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 88;
+const EXPECTED = 89;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -557,6 +557,19 @@ try {
   const retired = Object.assign({}, cardB, { retired: 1 });
   check(F.settleFlags({ cards: [retired] }, null) === false && F.cardFlag("c-b").state === "sent", "a card still in the edition, retired, is not gone");
   check(F.settleFlags({ cards: [] }, null) === true && F.cardFlag("c-b").outcome === "gone", "a card gone from the edition ends gone");
+  F.flagSeen("c-b");
+
+  /* The outcome is written before the flag goes: where it cannot be written, the flag stays and the next edition settles it. */
+  F.flagCard("c-b");
+  const realSet = store.setItem;
+  store.setItem = (k, v) => { if (String(k).endsWith("FlagEnds")) throw new Error("full"); realSet(k, v); };
+  F.settleFlags({ cards: [] }, null);
+  store.setItem = realSet;
+  const keptFlag = F.cardFlag("c-b");
+  const retried = F.settleFlags({ cards: [] }, null);
+  const settledLater = F.cardFlag("c-b");
+  check(keptFlag && keptFlag.state === "sent" && retried === true && settledLater && settledLater.outcome === "gone",
+    "an outcome that could not be written leaves its flag, and the next settlement ends it", JSON.stringify({ keptFlag, retried, settledLater }));
   F.flagSeen("c-b");
 
   F.flagCard("c-a"); F.flagCard("c-c");

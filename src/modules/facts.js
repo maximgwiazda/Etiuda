@@ -1,5 +1,5 @@
 import { FACTS, FACTS_BUILT_IN } from "./stock.js";
-import { lsGet, lsSet, eLayer } from "./storage.js";
+import { lsGet, lsSet, eLayer, eWhenStored } from "./storage.js";
 import { offerUndo, t, toast } from "./ui-lang.js";
 import { pack, savePack } from "./pack.js";
 import { esc } from "./esc.js";
@@ -73,6 +73,16 @@ function keepFactsDraft(text){
   const at=factsTyped ? factsTyped.at : eLayer(), was=factsTyped ? factsTyped.was : getFactsText();
   if(text!=null && text!==was) factsDrafts.set(at,text); else factsDrafts.delete(at);
 }
+/* How many catalogs' Quick facts the page holds typed and unsaved, open or interrupted, for the question the window's close asks: a draft
+   lives in the page alone. The open edit speaks for its own catalog's draft. */
+function factsUnsaved(){
+  const at=new Set(factsDrafts.keys()), panel=$("#factsPanel"), ta=$("#factsEdit");
+  if(factsTyped && panel && panel.classList.contains("editing") && ta){
+    at.delete(factsTyped.at);
+    if(ta.value!==factsTyped.was) at.add(factsTyped.at);
+  }
+  return at.size;
+}
 /* An edit left standing over a catalog that is no longer the one in use: interrupted, its words kept for the one they were typed over. */
 function leaveFactsEdit(){
   const panel=$("#factsPanel"), ta=$("#factsEdit");
@@ -89,10 +99,12 @@ function exitFactsEdit(save,discard){
     const next=ta?ta.value:getFactsText();
     if(next===defaultFacts()) pack.facts=null;
     else pack.facts=next;
-    savePack();
+    const stored=savePack();
     renderFacts();
     factsDrafts.delete(eLayer());
-    toast(factsIsCustom()?"Quick facts saved":"Quick facts match built-in default");
+    // Said once the disk has it; a refusal raises the lasting notice instead.
+    const custom=factsIsCustom();
+    eWhenStored(stored, ok=>{ if(ok) toast(custom?"Quick facts saved":"Quick facts match built-in default"); });
   }else if(discard){
     factsDrafts.delete(eLayer());
   }else{
@@ -274,6 +286,7 @@ export {
   factsPanelOpen,
   cancelFactsEdit,
   closeFactsPanel,
+  factsUnsaved,
   toggleFactsPanel,
   renderFacts,
   wireFactsCopy,
