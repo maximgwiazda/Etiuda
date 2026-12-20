@@ -10134,7 +10134,8 @@ What is typed here stays in this browser.`;
     "Own licence, paid until {ENDS}": "Własna licencja, opłacona do {ENDS}",
     "Team's licence, until {ENDS}": "Licencja zespołu, do {ENDS}",
     "Trial, until {DATE}": "Okres próbny, do {DATE}",
-    "Computers": "Komputery",
+    "Computers with Desk": "Komputery z Etiudą Desk",
+    "A fourth computer takes the place of the one unused longest.": "Czwarty komputer zajmuje miejsce tego, który najdłużej nie był używany.",
     "{N} of {OF}": "{N} z {OF}",
     "Up to three": "Najwyżej trzy",
     "{TEAM}, led by {LEAD}": "{TEAM}, prowadzi {LEAD}",
@@ -44379,12 +44380,12 @@ What is typed here stays in this browser.`;
   function onoff(name, on, tipOn, tipOff, fixed) {
     return seg2(name, [{ v: "off", t: t("Off"), tip: tipOff }, { v: "on", t: t("On"), tip: tipOn }], on ? "on" : "off", fixed);
   }
-  function row(key, icon, title, hint, ctl, off) {
-    return { key, icon, title, hint: hint || "", ctl, off: !!off };
+  function row(key, icon, title, hint, ctl, off, tip) {
+    return { key, icon, title, hint: hint || "", ctl, off: !!off, tip: tip || "" };
   }
   function rowHtml(r) {
     if (r.html != null) return r.html;
-    return '<div class="set-row' + (r.off ? " team-off" : "") + '" data-row="' + esc(r.key) + '"' + (r.off ? teamOffTitle() : "") + ">" + sxIcon(r.icon) + '<div class="set-label">' + (r.dot ? '<span class="door-seat-dot" aria-hidden="true"></span>' : "") + esc(r.title) + (r.hintHtml != null ? "<small>" + r.hintHtml + "</small>" : r.hint ? "<small>" + esc(r.hint) + "</small>" : "") + '</div><div class="set-ctl">' + r.ctl + "</div></div>";
+    return '<div class="set-row' + (r.off ? " team-off" : "") + '" data-row="' + esc(r.key) + '"' + (r.off ? teamOffTitle() : r.tip ? ' title="' + esc(r.tip) + '"' : "") + ">" + sxIcon(r.icon) + '<div class="set-label">' + (r.dot ? '<span class="door-seat-dot" aria-hidden="true"></span>' : "") + esc(r.title) + (r.hintHtml != null ? "<small>" + r.hintHtml + "</small>" : r.hint ? "<small>" + esc(r.hint) + "</small>" : "") + '</div><div class="set-ctl">' + r.ctl + "</div></div>";
   }
   function rowWords(r) {
     if (r.html != null) return String(r.html).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -44527,7 +44528,7 @@ What is typed here stays in this browser.`;
   }
   function accountComputersTile(v) {
     const c = v.computers;
-    return row("computers", "computers", t("Computers"), "", '<span class="sgn-val">' + esc(c ? acctFill(acctFill(t("{N} of {OF}"), "{N}", String(c.held)), "{OF}", String(c.of)) : t("Up to three")) + "</span>");
+    return row("computers", "computers", t("Computers with Desk"), "", '<span class="sgn-val">' + esc(c ? acctFill(acctFill(t("{N} of {OF}"), "{N}", String(c.held)), "{OF}", String(c.of)) : t("Up to three")) + "</span>", false, t("A fourth computer takes the place of the one unused longest."));
   }
   function accountTeamTile(v, p) {
     const val = (x) => '<span class="sgn-val">' + esc(x) + "</span>";

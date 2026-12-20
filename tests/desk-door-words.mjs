@@ -228,7 +228,7 @@ const DZ = {
     buy: "Buy a licence",
     gives: "Etiuda Desk on this computer",
     trial: d => `Trial, until ${d}`, team: e => `Team's licence, until ${e}`, own: e => `Own licence, paid until ${e}`,
-    comps: "Computers", count: (n, of) => `${n} of ${of}`, upTo: "Up to three",
+    comps: "Computers with Desk", compsTip: "A fourth computer takes the place of the one unused longest.", count: (n, of) => `${n} of ${of}`, upTo: "Up to three",
     onTeam: `${TEAM_NAME}, led by ${LEAD}`,
     managedGives: "Your organisation gave this account its licence and decides who uses Etiuda on this computer."
   },
@@ -259,7 +259,7 @@ const DZ = {
     buy: "Kup licencję",
     gives: "Etiuda Desk na tym komputerze",
     trial: d => `Okres próbny, do ${d}`, team: e => `Licencja zespołu, do ${e}`, own: e => `Własna licencja, opłacona do ${e}`,
-    comps: "Komputery", count: (n, of) => `${n} z ${of}`, upTo: "Najwyżej trzy",
+    comps: "Komputery z Etiudą Desk", compsTip: "Czwarty komputer zajmuje miejsce tego, który najdłużej nie był używany.", count: (n, of) => `${n} z ${of}`, upTo: "Najwyżej trzy",
     onTeam: `${TEAM_NAME}, prowadzi ${LEAD}`,
     managedGives: "Licencję przydzieliła temu kontu organizacja i to ona decyduje, kto korzysta z Etiudy na tym komputerze."
   }
@@ -720,13 +720,16 @@ for (const lang of ["en", "pl"]) {
 for (const lang of ["en", "pl"]) {
   CASES["computers_" + lang] = (set = SET) => {
     const d = DZ[lang];
-    const ctl = (h, key) => { const m = h.match(new RegExp('<div class="set-row" data-row="' + key + '">[\\s\\S]*?<div class="set-ctl">([\\s\\S]*?)</div></div>')); return m ? textOf(m[1]) : null; };
+    const ctl = (h, key) => { const m = h.match(new RegExp('<div class="set-row"[^>]*? data-row="' + key + '"[^>]*>[\\s\\S]*?<div class="set-ctl">([\\s\\S]*?)</div></div>')); return m ? textOf(m[1]) : null; };
+    /* The tile names the programme it counts, and its hover says what a fourth computer does. */
+    const tile = h => { const m = h.match(/<div class="set-row"[^>]*? data-row="computers"[^>]*>[\s\S]*?<div class="set-label">([\s\S]*?)<\/div>/); const a = h.match(/<div class="set-row"[^>]*? data-row="computers"[^>]*? title="([^"]*)"/); return m ? [textOf(m[1]), a ? textOf(a[1]) : null] : null; };
     const counted = acctHtml(set, VIEWS.working("own", { computers: { held: 2, of: 3 } }), lang);
     const bare = acctHtml(set, VIEWS.working("own"), lang);
     const odd = acctHtml(set, VIEWS.working("own", { computers: { held: 4, of: 3 } }), lang);
     const mgd = acctHtml(set, VIEWS.working("org", { managed: { on: true, provider: "microsoft", personal: false, shared: true }, licenceManaged: true, offered: ["microsoft"] }), lang);
     const seat = mgd.match(/<div class="set-row" data-row="seat">([\s\S]*?)<div class="set-ctl">/);
-    return ctl(counted, "computers") === d.count(2, 3) && ctl(bare, "computers") === d.upTo && ctl(odd, "computers") === d.upTo
+    const named = [counted, bare, odd, mgd].every(h => { const t = tile(h); return !!t && t[0] === d.comps && t[1] === d.compsTip; });
+    return named && ctl(counted, "computers") === d.count(2, 3) && ctl(bare, "computers") === d.upTo && ctl(odd, "computers") === d.upTo
       && !!seat && textOf(seat[1]).includes(d.managedGives) && ctl(mgd, "computers") === d.upTo
       && !mgd.includes('data-signin-act="another"') && mgd.includes('data-signin-act="out"') && !/data-e-open="buy"/.test(mgd)
       && counted.includes('data-signin-act="another"');

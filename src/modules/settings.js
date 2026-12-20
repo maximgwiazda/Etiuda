@@ -243,10 +243,10 @@ function onoff(name,on,tipOn,tipOff,fixed){
    reads a row's title and hint, or the words of its markup. */
 /* `off` marks a row that only works on a team, drawn greyed and inert on a desk with none: the row keeps its box and its stored
    value, and its title says why. */
-function row(key,icon,title,hint,ctl,off){ return {key, icon, title, hint:hint||"", ctl, off:!!off}; }
+function row(key,icon,title,hint,ctl,off,tip){ return {key, icon, title, hint:hint||"", ctl, off:!!off, tip:tip||""}; }
 function rowHtml(r){
   if(r.html!=null) return r.html;
-  return '<div class="set-row'+(r.off?' team-off':'')+'" data-row="'+esc(r.key)+'"'+(r.off?teamOffTitle():'')+'>'+sxIcon(r.icon)+'<div class="set-label">'
+  return '<div class="set-row'+(r.off?' team-off':'')+'" data-row="'+esc(r.key)+'"'+(r.off?teamOffTitle():r.tip?' title="'+esc(r.tip)+'"':'')+'>'+sxIcon(r.icon)+'<div class="set-label">'
     +(r.dot?'<span class="door-seat-dot" aria-hidden="true"></span>':'')+esc(r.title)
     +(r.hintHtml!=null?'<small>'+r.hintHtml+'</small>':r.hint?'<small>'+esc(r.hint)+'</small>':'')+'</div><div class="set-ctl">'+r.ctl+'</div></div>';
 }
@@ -395,7 +395,7 @@ function accountGivesTile(v, ds){
 }
 function accountComputersTile(v){
   const c=v.computers;
-  return row("computers","computers",t("Computers"),"",'<span class="sgn-val">'+esc(c ? acctFill(acctFill(t("{N} of {OF}"),"{N}",String(c.held)),"{OF}",String(c.of)) : t("Up to three"))+'</span>'); /* plant:computers-tile */
+  return row("computers","computers",t("Computers with Desk"),"",'<span class="sgn-val">'+esc(c ? acctFill(acctFill(t("{N} of {OF}"),"{N}",String(c.held)),"{OF}",String(c.of)) : t("Up to three"))+'</span>',false,t("A fourth computer takes the place of the one unused longest.")); /* plant:computers-tile */
 }
 function accountTeamTile(v, p){
   const val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
