@@ -12484,7 +12484,7 @@ function resetLeaveOwed() {
    it stays on the relay's list, so the person signing in again, on this computer or another, finds the copy. */
 function storeCarried(rt) {
   const sync = storeSyncOf();
-  return !sync || sync.state().rt !== rt || sync.carried();
+  return !!sync && sync.carried(rt);
 }
 /* What a reset owes, sent under the key it was owed for, each part taken off once it is taken. Resolves whether nothing is owed now. */
 let resetLeaveFlight = null;
@@ -13296,7 +13296,7 @@ function tellStore() {
   if (win && !win.isDestroyed()) win.webContents.send("etiuda:store", true);
 }
 /* THE SWITCH: "on" turns sync on here and looks at once; "here" turns it off on this computer, which forgets the store's keys and
-   its last look; "everywhere" also ends the store at the licence service, which deletes the relay's copy, and leaves the ended mark
+   its last look, and leaves the store's list only where another computer holds all it synced (storeCarried); "everywhere" also ends the store at the licence service, which deletes the relay's copy, and leaves the ended mark
    in the person's folder, so no other computer writes the key back. Policy that holds the switch refuses all three. */
 let storeSwitchNo = 0;
 async function storeSetNow(what) {
@@ -13319,7 +13319,8 @@ async function storeSetNow(what) {
     storeTurn();
     return storeView();
   }
-  const keys = what === "everywhere" ? storeLocal() : null, leaving = what === "here" ? storeLocal() : null;
+  const keys = what === "everywhere" ? storeLocal() : null, mine = what === "here" ? storeLocal() : null;
+  const leaving = mine && storeCarried(mine.rt) ? mine : null; /* plant:off-copy-kept */
   const cert = storeNow && storeNow.store ? storeNow.store : null;
   if (leaving) storeLeaveOwe(leaving);
   s.off = true;
@@ -13354,6 +13355,7 @@ async function storeOffOvertaken(what, at, ended, left) {
   const me = branchIdentity(false);
   if (!me || !o.keys.devices.some(d => d.pub === me.key)) return false;
   if (left && left.rt === o.keys.rt && o.keys.rev <= left.rev) return false; /* the list Off already left */
+  if (!storeCarried(o.keys.rt)) return false;
   storeLeaveOwe(o.keys);
   return storeLeaveNow(o.store);
 }

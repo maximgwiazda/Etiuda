@@ -788,12 +788,15 @@ function createStoreSync(o) {
     return true;
   }
   /* Whether another computer on the list holds all this one's place does, each item as it stands there or later. A computer that leaves the
-     list is read by none after, so until then what it synced last is in no one else's reach. */
-  function carried() {
-    const b = state.rt ? o.io(mirrorOf(state.rt)).read(syncRel(o.me.id)) : null;
-    if (!b) return true;
-    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(o.io(mirrorOf(state.rt)), state.rt).list;
-    return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i]))));
+     list is read by none after, so until then what it synced last is in no one else's reach. A place that does not read cannot be told, so it
+     is not carried; only a store this computer never synced to holds nothing of it. */
+  function carried(rt) {
+    const io = o.io(mirrorOf(rt)), b = io.read(syncRel(o.me.id));
+    if (!b) return state.rt !== rt && !fs.existsSync(mirrorOf(rt));
+    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(io, rt).list;
+    /* Its content there to be read: a setting's value, a catalog's bytes in some listed computer's place; a removal has none. */
+    const whole = (i, e) => e.h === null || (i.startsWith("f:") ? list.some(q => { const f = io.read(fileRel(q.by, i)); return !!f && sha(f.toString("utf8")) === e.h; }) : typeof e.v === "string");
+    return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i])) && whole(i, t.items[i])));
   }
   /* The person has opened the notice of the versions kept: each kept now is marked so, and only the desk counts it; the copies stay. */
   function opened() {
