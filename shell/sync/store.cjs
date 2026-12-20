@@ -175,9 +175,12 @@ function freshKeys(rand, url) {
 const canonKey = key => JSON.stringify({ desk: key.desk, id: key.id, pub: key.pub });
 const enrolBytes = (rt, t, key, on) => Buffer.from("etiuda-relay-store-enrol\n" + rt + "\n" + t + "\n" + canonKey(key) + (on === true ? "\non" : ""), "utf8");
 const leaveBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId, "utf8");
+/* The word that the relay holds this computer's whole place, by its own key (relay/core.cjs wholeBytes). */
+const wholeBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-whole\n" + rt + "\n" + t + "\n" + keyId, "utf8");
 const HEX128 = /^[0-9a-f]{128}$/;
 /* The roster this computer judges blobs by: the entries of the relay's list whose enrolment S signed, so the relay alone adds no writer
-   (and none it could add reads anything, the blobs being sealed under K, which only the folder holds). Each {id, pub, desk}. */
+   (and none it could add reads anything, the blobs being sealed under K, which only the folder holds). Each {id, pub, desk}, with `back`,
+   the relay's own unsigned mark, while that computer has not said its whole place is there. */
 function storeRoster(keys, list) {
   const sPub = crypto.createPublicKey({ key: Buffer.concat([SPKI, Buffer.from(pubOf(keys.s), "hex")]), format: "der", type: "spki" });
   const out = [], seen = new Set();
@@ -188,7 +191,7 @@ function storeRoster(keys, list) {
     try { signed = crypto.verify(null, enrolBytes(keys.rt, e.t, e, e.on === true), sPub, Buffer.from(e.sig, "hex")); /* plant:roster-signed */ } catch { signed = false; }
     if (!signed) continue;
     seen.add(e.id);
-    out.push({ id: e.id, pub: e.pub, desk: e.desk });
+    out.push(Object.assign({ id: e.id, pub: e.pub, desk: e.desk }, e.back === true ? { back: true } : {}));
   }
   return out;
 }
@@ -401,4 +404,4 @@ function firstSay(told, look) {
 }
 
 module.exports = { KEY_FILE, KEY_KIND, FILE_MAX, GRAPH, DRIVE, DRIVE_UPLOAD, PAUSE_SAY_MS, LOOK_AGAIN_MS, lookAgainIn, graphFolder, driveFolder, folderFor, keyText, keyRead,
-  freshKeys, pubOf, enrolBytes, leaveBytes, storeRoster, storeTag, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };
+  freshKeys, pubOf, enrolBytes, leaveBytes, wholeBytes, storeRoster, storeTag, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };

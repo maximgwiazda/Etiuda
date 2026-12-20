@@ -13073,7 +13073,7 @@ async function storeRelayPost(url, body) {
     let j = null;
     try { j = JSON.parse(res.bytes.toString("utf8")); } catch { j = null; }
     if (res.status === 200) return { ok: true, json: j };
-    return { ok: false, why: j && typeof j.error === "string" ? j.error.slice(0, 40) : "relay" };
+    return { ok: false, why: j && typeof j.error === "string" ? j.error.slice(0, 40) : "relay", status: res.status };
   } catch { return { ok: false, why: "relay" }; }
 }
 async function storeRelayCreate(keys, grant) {
@@ -13097,6 +13097,15 @@ async function storeRelayEnrol(keys, cert, me, on) {
   if (!r.ok) return r;
   const j = r.json && typeof r.json === "object" ? r.json : {};
   return Array.isArray(j.keys) ? { ok: true, rev: j.rev, keys: j.keys } : { ok: false, why: "relay" };
+}
+/* This desk's word that the relay holds its whole place, {ok, rev}; a relay without the route (404) has nothing to be told. */
+async function storeRelayWhole(keys, me) {
+  const at = storeRelayAt(keys);
+  if (!at) return { ok: false, why: "relay" };
+  const t = Date.now(), sig = String(signinSign(StoreLib().wholeBytes(keys.rt, t, me.id)) || "");
+  if (!/^[0-9a-f]{128}$/.test(sig)) return { ok: false, why: "relay" };
+  const r = await storeRelayPost(at + "/t/" + keys.rt + "/whole", { key: me.id, pub: me.key, t, sig });
+  return r.ok ? { ok: true, rev: r.json && r.json.rev } : r.status === 404 ? { ok: true } : r; /* plant:whole-older */
 }
 /* This desk leaves by itself, signed by its own key alone. */
 async function storeRelayLeave(keys, me, sign) {
@@ -13274,7 +13283,8 @@ function storeLeaveOwe(keys) {
   storeSave();
 }
 /* THIS COMPUTER IS OFF STORE `rt`'S LIST, left or taken off, and the relay no longer serves what it sent: "<store tag>:left" from before it can
-   enrol again, "owed" while its whole place goes once more, and gone once the relay has it all (sync.cjs placeAgain). */
+   enrol again, "owed" while its whole place goes, as a computer just added sends it, and gone once the relay has it all and was told so
+   (sync.cjs placeAgain). */
 function storeAway(rt, word) {
   const s = storeState(), next = word ? StoreLib().storeTag(rt) + ":" + word : "";
   if ((s.away || "") !== next) { s.away = next; storeSave(); }
@@ -14183,7 +14193,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway,
+    aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway, whole: keys => storeRelayWhole(keys, me),
     restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */

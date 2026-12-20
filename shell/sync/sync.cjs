@@ -686,16 +686,21 @@ function createStoreSync(o) {
     const mine = "desks/" + o.me.id + "/c/";
     for (const rel of io.list()) if (rel.startsWith(mine) && !has(own, rel)) io.remove(rel);
   }
+  /* The channel's own record of what the relay took from here, null where it does not read. */
+  function tookOf(rt) {
+    let took = null;
+    if (ch && at === rt) took = ch.program.state().sent;
+    else try { took = JSON.parse(fs.readFileSync(mirrorOf(rt) + ".json", "utf8")).sent; } catch (e) { if (e.code !== "ENOENT") return null; }
+    return plain(took) ? took : {};
+  }
   /* The files of this computer's place whose bytes the relay has not taken, by the channel's own record of what it took, a removal it has
      not heard among them; null where that cannot be told: no store yet, the desk's items unread, or the place unread. Asks nobody. */
   function unsent() {
     if (!state.rt || !merge()) return null;
     const rt = state.rt, io = o.io(mirrorOf(rt)), mine = "desks/" + o.me.id + "/", names = io.list();
     if (Array.isArray(names.unread) && names.unread.length) return null;
-    let took = null;
-    if (ch && at === rt) took = ch.program.state().sent;
-    else try { took = JSON.parse(fs.readFileSync(mirrorOf(rt) + ".json", "utf8")).sent; } catch (e) { if (e.code !== "ENOENT") return null; }
-    if (!plain(took)) took = {};
+    const took = tookOf(rt);
+    if (!took) return null;
     const all = away(rt) === "left", here = names.filter(rel => rel.startsWith(mine)), out = here.filter(rel => {
       if (all) return true;
       const was = has(took, rel) ? took[rel] : null, b = io.read(rel);
@@ -724,8 +729,27 @@ function createStoreSync(o) {
     if (old) old.stop().catch(() => {}); /* plant:outbox-kept */
   }
   /* A COMPUTER BACK ON THE LIST IT LEFT, OR WAS TAKEN OFF, OWES ITS WHOLE PLACE: the relay let its files go with it. o.away(rt) says "left"
-     until each file its record shows sent is owed again, then "owed" until the relay has them all; o.awayKept(rt, word) keeps the word. */
+     until each file its record shows sent is owed again, then "owed" until the relay has them all and has been told so; o.awayKept(rt, word)
+     keeps the word. A computer just added owes the same word, its entry marked `back` alike. */
   const away = rt => (typeof o.away === "function" ? o.away(rt) : "");
+  const marked = rt => !!keysNow && keysNow.rt === rt && keysNow.devices.some(d => d.id === o.me.id && d.back === true);
+  /* This computer's entry marked and no word kept: nothing sent before means it is new; anything sent was let go with an earlier place. A
+     list read before the word was taken still shows the mark and says nothing. */
+  let saying = false, said = { rt: "", rev: -1 };
+  function placeOwed(rt) {
+    if (typeof o.awayKept !== "function" || !marked(rt) || away(rt) || (said.rt === rt && keysNow.rev <= said.rev)) return;
+    const took = tookOf(rt), mine = "desks/" + o.me.id + "/";
+    o.awayKept(rt, took && !Object.keys(took).some(rel => rel.startsWith(mine) && !took[rel].del) ? "owed" : "left"); /* plant:new-owes */
+  }
+  /* Each catalog this computer's own sync file names has its bytes in its place: one held back, missing here or too large to travel has not. */
+  function placeFull(rt) {
+    const io = o.io(mirrorOf(rt)), b = io.read(syncRel(o.me.id)), own = b ? syncRead(b.toString("utf8"), o.me.id) : null;
+    return !!own && Object.keys(own.items).every(i => {
+      if (!i.startsWith("f:") || own.items[i].h === null) return true;
+      const f = io.read(fileRel(o.me.id, i));
+      return !!f && sha(f.toString("utf8")) === own.items[i].h;
+    });
+  }
   /* After a cycle that reached the relay and the merge of what it brought, so what goes again is what this computer holds now. */
   function placeAgain(rt) {
     const due = away(rt);
@@ -738,15 +762,29 @@ function createStoreSync(o) {
       ch.kick();
     } else if (due === "owed") {
       const left = unsent();
-      if (left && !left.length) placeWhole(rt);
+      if (!left || left.length) return;
+      if (!marked(rt) || typeof o.whole !== "function") o.awayKept(rt, "");
+      else if (placeFull(rt)) placeWhole(rt); /* plant:whole-full */
     }
   }
-  /* The relay has taken this computer's whole place, catalogs included. */
-  function placeWhole(rt) { o.awayKept(rt, ""); }
+  /* The relay has taken this computer's whole place, catalogs included, and is told so (o.whole). Not answered, the word stays owed and goes
+     after a later cycle; a relay without the route is done. */
+  function placeWhole(rt) {
+    if (saying) return;
+    saying = true;
+    const mine = ch;
+    Promise.resolve().then(() => o.whole(keysNow)).catch(() => null).then(r => {
+      saying = false;
+      if (!r || !r.ok || ch !== mine || at !== rt || away(rt) !== "owed") return;
+      if (Number.isSafeInteger(r.rev)) said = { rt, rev: r.rev };
+      o.awayKept(rt, "");
+    });
+  }
   /* A look's answer: on starts or keeps the channel for its store, with the certificate it carries; anything else stops it. */
   function turn(look) {
     if (!look || look.state !== "on" || !look.keys || !look.store) { stop(); return; }
     keysNow = look.keys; certNow = look.store;
+    placeOwed(look.keys.rt);
     const fresh = state.rt !== look.keys.rt;
     /* A store adopted after the person ended the last one: its ledger is set aside, dated and kept, and the new store starts as a joining one,
        so a Clear made while it stood ended is no removal published into the new store. Kept as it was where it cannot be set aside. What it
