@@ -85,7 +85,7 @@ const hostWith = (list, copy) => {
       return Promise.resolve({ ok: true, replaced: was ? was.sha : "" });
     },
     chooseCatalogSave: (title, name) => { window.__asked.push("choose " + name); return Promise.resolve({ name: "chosen.ec" }); },
-    writeCatalogSave: (text, from) => { window.__asked.push("write " + text.length + (from ? " from " + from.id : "")); window.__written = text; return Promise.resolve({ name: "chosen.ec", ok: true }); },
+    writeCatalogSave: (text, from) => { window.__asked.push("write " + text.length + (from ? " from " + from.id : "")); window.__written = text; return Promise.resolve({ name: "chosen.ec", ok: true, back: text }); },
   };
 };
 

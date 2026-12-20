@@ -8880,8 +8880,7 @@ What is typed here stays in this browser.`;
     "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.": "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
     "This computer did not open the catalog folder just now. Clicking the link again tries again.": "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik.",
     "{FILE} could not be saved.": "Nie udało się zapisać pliku {FILE}.",
-    "placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.": "placeholder: Zapisano {FILE}, ale po ponownym odczycie brakuje w nim odpowiedzi, więc niczego nie wczytano, a odpowiedzi zostają tutaj.",
-    /* words: placeholder */
+    "{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.": "Plik {FILE} zapisano, ale nie ma w nim wszystkich odpowiedzi. Nadal są na tym stanowisku, więc należy wyeksportować je ponownie.",
     "Add a reply to {CAT}": "Dodaj odpowiedź do kategorii {CAT}",
     "Clear search text": "Wyczyść tekst wyszukiwania",
     "not linked to your scenario": "niepowiązane z wybraną sytuacją",
@@ -36787,36 +36786,39 @@ What is typed here stays in this browser.`;
       return !!b && keys.every((k) => same(m[k], b[k]));
     }) && Object.keys(c.intents || {}).every((k) => (c.intents[k] || []).every((v, i) => same(v, ((back.intents || {})[k] || [])[i]))) && same(c.facts, back.facts);
   }
+  function exportFellShort(file) {
+    toastRefusal(t("{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.").split("{FILE}").join(file));
+  }
   function exportCatalog() {
     if (!(cards || []).length) {
       toast("Export is ready once the catalog holds a reply.");
       return Promise.resolve(null);
     }
-    let c = null;
+    let c = null, mark = "", macros = 0;
     const build = () => {
       c = currentCatalog();
+      mark = looseMark();
+      macros = catalogMacroCount({ langs: c.langs, cards });
       return JSON.stringify(catalogToV2(c), null, 1) + "\n";
     };
     const origin = storedCatalog(), from = origin && !origin.loose && origin.id ? { id: origin.id, sha: origin.pin } : null;
     return saveCatalogFile(catalogFileStem(catalogNameOfFile(catalogFileName())) + ".ec", build, from).then((saved) => {
       if (!saved || !c) return null;
-      if (!catalogLoaded()) {
-        if (!exportHolds(c, saved.back)) {
-          toastRefusal(t("placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.").split("{FILE}").join(saved.name));
-          return null;
-        }
-        lySet("Exported", looseMark());
+      if (!exportHolds(c, saved.back)) {
+        exportFellShort(saved.name);
+        return null;
       }
+      if (!catalogLoaded()) lySet("Exported", mark);
       toast((saved.sealed ? catalogCountsLine(
         "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
         c.cards.length,
-        catalogMacroCount(c),
+        macros,
         0,
         0
       ) : catalogCountsLine(
         "Exported {FILE} with {MACROS} in {CARDS}",
         c.cards.length,
-        catalogMacroCount(c),
+        macros,
         0,
         0
       )).replace("{FILE}", saved.name));
@@ -36827,6 +36829,10 @@ What is typed here stays in this browser.`;
     const p = c ? pinned(c) : null, from = c && c.id && p && p.pin ? { id: String(c.id), sha: String(p.pin) } : null;
     return saveCatalogFile(catalogFileStem(catalogNameOfFile(file)) + ".ec", () => String(text || ""), from).then((saved) => {
       if (!saved) return null;
+      if (c && !exportHolds(c, saved.back)) {
+        exportFellShort(saved.name);
+        return null;
+      }
       const n = (c && c.cards || []).length, m = c ? catalogMacroCount(c) : 0;
       toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}", n, m, 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}", n, m, 0, 0)).replace("{FILE}", saved.name));
       return saved.name;
@@ -37150,7 +37156,10 @@ What is typed here stays in this browser.`;
     el.querySelector("#eLooseExport").onclick = () => {
       close();
       exportCatalog().then((saved) => {
-        if (saved) go();
+        if (saved) {
+          if (looseUnexported()) askLoose(go);
+          else go();
+        }
       });
     };
     el.addEventListener("keydown", (e) => {

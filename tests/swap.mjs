@@ -644,6 +644,23 @@ try {
     const short = await looseExport(undefined, UNEVEN, { back: JSON.stringify(A) });
     check(unreadHeld(short), "9c nor does one that opens without those replies in it: " + JSON.stringify(short));
   } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  const loadedExport = async (at, own) => {
+    const q = await page(at);
+    await inPlace(q, load, fileArg(A));
+    await q.evaluate(own => { own.forEach(m => pack.custom.push(Object.assign({}, m, { c: cards[0].c }))); savePack(); rebuildCards(); }, own);
+    await CH.onPage(q, { saveAs: "Mine.ec" });
+    const r = await q.evaluate(async own => {
+      const name = await exportCatalog();
+      return { name, written: window.__catalogHost.saved.length, said: document.getElementById("toast").textContent, here: own.every(m => cards.some(x => x.id === m.id && x.en === m.en)) };
+    }, own);
+    await q.close();
+    return r;
+  };
+  const loadedHeld = r => r.written === 1 && r.name === null && !/Exported/.test(r.said) && /not every reply/.test(r.said) && r.here;
+  try {
+    const r = await loadedExport(undefined, UNREAD), good = await loadedExport(undefined, UNEVEN);
+    check(loadedHeld(r) && good.name === "Mine.ec" && /^Exported Mine\.ec/.test(good.said), "9e with a catalog loaded an exported file that does not open again is not answered as exported, and one that does is: " + JSON.stringify([r, good]));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
   const yesLetGo = async at => {
     const q = await page(at);
     // The Library row's Load of a file in the catalog folder, which the host reads.
@@ -679,7 +696,7 @@ try {
     ["7c the open edit left standing over the next catalog (facts.js)", "if (!factsTyped || factsTyped.at === eLayer()", "if (true || factsTyped.at === eLayer()", async u => !heldA(await ownToA(u)).draft],
     ["7d flags judged in the layer in view (catalog-scope.js)", "settleFlags(c, catalogDocOf(c), layerNsOf(c));", "settleFlags(c, catalogDocOf(c));", async u => !heldA(await ownToA(u)).flags],
     ["9a a shorter language exported without its empty blocks (catalog-file.js)", "if (!o.alt) return o;", "return o;", async u => !unevenHeld(await looseExport(u, UNEVEN))],
-    ["9b and 9c the file's word taken unread (catalog-file.js)", "if (!exportHolds(c, saved.back))", "if (false)", async u => !unreadHeld(await looseExport(u, UNREAD)) && !unreadHeld(await looseExport(u, UNEVEN, { back: JSON.stringify(A) }))],
+    ["9b, 9c and 9e the file's word taken unread (catalog-file.js)", "if (!exportHolds(c, saved.back))", "if (false)", async u => !unreadHeld(await looseExport(u, UNREAD)) && !unreadHeld(await looseExport(u, UNEVEN, { back: JSON.stringify(A) })) && !loadedHeld(await loadedExport(u, UNREAD))],
     ["9d the yes remembered before the catalog is in (catalog-file.js)", "if (looseUnexported()) {", "lsSet(E_CATALOG_KEY, String(opts && opts.sig)); if (looseUnexported()) {", async u => !yesHeld(await yesLetGo(u))],
     ["7e every catalog's closed conversations offered (tabs.js)", "e.at === eLayer()", "true", async u => !heldA(await ownToA(u)).closed],
   ]) {

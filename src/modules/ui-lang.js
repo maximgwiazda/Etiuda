@@ -283,7 +283,7 @@ UI_STRINGS.pl={
   "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.":"W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
   "This computer did not open the catalog folder just now. Clicking the link again tries again.":"Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik.",
   "{FILE} could not be saved.":"Nie udało się zapisać pliku {FILE}.",
-  "placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.":"placeholder: Zapisano {FILE}, ale po ponownym odczycie brakuje w nim odpowiedzi, więc niczego nie wczytano, a odpowiedzi zostają tutaj.", /* words: placeholder */
+  "{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.":"Plik {FILE} zapisano, ale nie ma w nim wszystkich odpowiedzi. Nadal są na tym stanowisku, więc należy wyeksportować je ponownie.",
   "Add a reply to {CAT}":"Dodaj odpowiedź do kategorii {CAT}",
   "Clear search text":"Wyczyść tekst wyszukiwania",
   "not linked to your scenario":"niepowiązane z wybraną sytuacją",

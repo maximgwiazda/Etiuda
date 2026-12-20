@@ -264,30 +264,29 @@ function exportHolds(c,text){
     && Object.keys(c.intents||{}).every(k=>(c.intents[k]||[]).every((v,i)=>same(v,((back.intents||{})[k]||[])[i])))
     && same(c.facts,back.facts);
 }
+function exportFellShort(file){
+  toastRefusal(t("{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.").split("{FILE}").join(file));
+}
 /* NOTHING STANDS BETWEEN THE BUTTON AND THE SAVE DIALOG. What is written is the .ec document itself,
    the shape every reader parses as it stands. Resolves to the saved file's name, or null where
-   nothing was saved. The empty desk's replies count as exported only once the file is seen to hold them: loading a catalog
-   erases them on that word. */
+   nothing was saved or the file is not seen to hold every reply. Loading a catalog erases the empty desk's replies on that word, so
+   the mark that they are exported is taken with the text: one edited while the file was written is not in it. */
 function exportCatalog(){
   if(!(cards||[]).length){ toast("Export is ready once the catalog holds a reply."); return Promise.resolve(null); }
-  let c=null;
+  let c=null, mark="", macros=0;
   const build=()=>{
-    c=currentCatalog();
+    c=currentCatalog(); mark=looseMark();
+    macros=catalogMacroCount({langs:c.langs, cards:cards});   // before the empty blocks a shorter language is filled with
     return JSON.stringify(catalogToV2(c),null,1)+"\n";
   };
   const origin=storedCatalog(), from=(origin&&!origin.loose&&origin.id)?{id:origin.id,sha:origin.pin}:null;
   return saveCatalogFile(catalogFileStem(catalogNameOfFile(catalogFileName()))+".ec", build, from).then(saved=>{
     if(!saved || !c) return null;                    // cancelled in the Save dialog
-    if(!catalogLoaded()){
-      if(!exportHolds(c,saved.back)){ /* plant:export-read-back */
-        toastRefusal(t("placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.").split("{FILE}").join(saved.name));
-        return null;
-      }
-      lySet("Exported",looseMark());
-    }
+    if(!exportHolds(c,saved.back)){ exportFellShort(saved.name); return null; } /* plant:export-read-back */
+    if(!catalogLoaded()) lySet("Exported",mark);
     toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
-      c.cards.length, catalogMacroCount(c), 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}",
-      c.cards.length, catalogMacroCount(c), 0, 0)).replace("{FILE}",saved.name));
+      c.cards.length, macros, 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}",
+      c.cards.length, macros, 0, 0)).replace("{FILE}",saved.name));
     return saved.name;
   });
 }
@@ -297,6 +296,7 @@ function exportCatalogCopy(c, text, file){
   const p=c ? pinned(c) : null, from=(c && c.id && p && p.pin) ? {id:String(c.id), sha:String(p.pin)} : null;
   return saveCatalogFile(catalogFileStem(catalogNameOfFile(file))+".ec", ()=>String(text||""), from).then(saved=>{
     if(!saved) return null;
+    if(c && !exportHolds(c,saved.back)){ exportFellShort(saved.name); return null; }
     const n=((c && c.cards) || []).length, m=c ? catalogMacroCount(c) : 0;
     toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}", n, m, 0, 0)
       : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}", n, m, 0, 0)).replace("{FILE}",saved.name));
@@ -536,7 +536,7 @@ function askLoose(go){
   hangBubble(el, from, {leave:()=>close()});
   const close=()=>dismissNode(el);
   el.querySelector("#eLooseLoad").onclick=()=>{ close(); go(); };
-  el.querySelector("#eLooseExport").onclick=()=>{ close(); exportCatalog().then(saved=>{ if(saved) go(); }); };
+  el.querySelector("#eLooseExport").onclick=()=>{ close(); exportCatalog().then(saved=>{ if(saved){ if(looseUnexported()) askLoose(go); else go(); } }); };
   el.addEventListener("keydown",e=>{
     if(e.key!=="Escape") return;
     e.preventDefault(); e.stopPropagation(); close();
