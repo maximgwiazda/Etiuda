@@ -1426,7 +1426,14 @@ function createCore(deps) {
         store.put("gone:" + id, Object.assign({}, was || {}, { at: clock(), ord }, team.store ? { by: b.by.pub } : {}));
         store.del("dev:" + id);
       }
-      for (const [id, v] of next) { store.put("dev:" + id, v); store.del("gone:" + id); }
+      for (const [id, v] of next) {
+        let who = undefined;
+        who = (store.get("dev:" + id) || {}).who; /* plant:key-person-listed */
+        if (!who) who = (store.get("gone:" + id) || {}).who; /* plant:key-person-back */
+        if (!who) who = askedBy(id, v.pub); /* plant:key-person-asked */
+        store.put("dev:" + id, who ? Object.assign({}, v, { who }) : v);
+        store.del("gone:" + id);
+      }
       /* A key taken off gives back what it held: its blobs leave the team's counts at once, are listed and fetched by the lead
          alone (an addressed one by its addressee alone) for REMOVED_KEEP_MS of time the team can read, and are deleted at the first list or upload after it. No tombstone
          is kept, so the key put back starts its chains again. */
@@ -1864,6 +1871,8 @@ function createCore(deps) {
     let seat = { ok: true };
     seat = storeOnly ? storeGate(team, b.seat, b.pub) : seatGate(b.seat, b.pub); /* plant:seat-session */
     if (!seat.ok) return seat;
+    const whose = keysPerson(team, b.key, b.seat);
+    if (!whose.ok) return whose;
     /* A store's computer is marked seen at its hello, once a day (seenToday). */
     let seen = null;
     seen = storeOnly ? seenToday(b.key) : null; /* plant:store-seen */
@@ -1871,7 +1880,7 @@ function createCore(deps) {
     const asked = storeOnly ? null : boundInvite(b.key);
     let tell = null;
     tell = asked && asked.inv.told !== true ? () => store.put("inv:" + asked.id, Object.assign({}, store.get("inv:" + asked.id), { told: true })) : null; /* plant:admit-told */
-    const notes = [seat.note, seen, tell].filter(Boolean);
+    const notes = [seat.note, whose.note, seen, tell].filter(Boolean);
     const note = notes.length ? () => { for (const n of notes) n(); } : null;
     return issue(b.challenge, seated(Object.assign({ key: b.key, inv: null }, keyPerson(team, b.seat, seat)), seat), note);
   }
@@ -1881,6 +1890,32 @@ function createCore(deps) {
     const back = Object.assign({}, held.inv, { withdrawn: true });
     store.atomic(() => { store.del("dev:" + b.key); store.put("inv:" + held.id, back); }); /* plant:admit-off-list */
     return resumeBound(b, { id: held.id, inv: back });
+  }
+  /* The person and the licence of the door request a key is enrolled on, as `who` keeps them; undefined where it holds none. */
+  function askedBy(id, pub) {
+    const held = boundInvite(id), inv = held ? held.inv : null;
+    if (!inv || inv.door !== true || inv.withdrawn === true || inv.pub !== pub || !is(HEX32, inv.person) || !is(HEX32, inv.licence)) return undefined;
+    return { licence: inv.licence, person: inv.person };
+  }
+  /* AN ENROLLED KEY ANSWERS ONLY TO ITS OWN PERSON. THE FIRST CERTIFICATE SETS WHOSE A KEY IS, AND ON ONE LICENCE NO LATER ONE CHANGES IT:
+     the door request's that the key was admitted on (askedBy), else the first of the team's own licence to open a session on it. It is
+     kept on the key's row as `who`, {licence, person}, the person as personMark's keyed hash, and the removal's row keeps it, so a key
+     put back is still its first person's. Another person's certificate is refused other-person and writes nothing. A pseudonym is per
+     licence, so a mark of another licence is not compared and the next certificate replaces it. `cert` is one the seat's gate let
+     through; a store (held to its person by storeGate) and a team that holds no licence mark nothing. */
+  function keysPerson(team, id, cert) {
+    const lic = teamLicence(), none = { ok: true, note: null };
+    if (team.store || lic === null || !plain(cert) || cert.licence !== lic || !is(HEX64, cert.person)) return none;
+    const held = (store.get("dev:" + id) || {}).who, person = personMark(team, cert.person);
+    let known = plain(held);
+    known = plain(held) && held.licence === lic; /* plant:key-person-licence */
+    let other = false;
+    other = known && held.person !== person; /* plant:key-other-person */
+    if (other) return no("other-person");
+    if (known) return none;
+    let note = null;
+    note = () => store.put("dev:" + id, Object.assign({}, store.get("dev:" + id), { who: { licence: lic, person } })); /* plant:key-person-kept */
+    return { ok: true, note };
   }
   /* AN ENROLLED KEY'S HELLOS COUNT AGAINST ITS PERSON, as a door person's do: the person a certificate the gate judged names, as the door
      keeps it (personMark), so one person's desks and door keys share one CHALLENGE_SHARE of the team's challenges. */
@@ -1960,7 +1995,11 @@ function createCore(deps) {
       if (lapsedFirst) return lapsedFirst;
       let seat = { ok: true };
       seat = seatGate(b.door, b.pub); /* plant:seat-door */
-      return seat.ok ? issue(b.challenge, seated({ key: b.key, inv: null }, seat), seat.note) : seat;
+      if (!seat.ok) return seat;
+      let whose = { ok: true, note: null };
+      whose = keysPerson(team, b.key, b.door); /* plant:key-person-door */
+      if (!whose.ok) return whose;
+      return issue(b.challenge, seated({ key: b.key, inv: null }, seat), () => { for (const n of [seat.note, whose.note]) if (n) n(); });
     }
     if (store.get("gone:" + b.key)) return no("removed"); /* plant:door-removed */
     /* A key whose door request the lead dropped is answered as a stranger is for the rate window after the drop. */
@@ -2010,7 +2049,7 @@ function createCore(deps) {
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
       store.put("ord", ord);
-      const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, at: now, ord };
+      const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, licence: b.door.licence, at: now, ord };
       if (addr && !moved) row.addr = addr;
       if (moved) row.move = true; /* plant:door-move-row */
       store.put("inv:" + id, row);

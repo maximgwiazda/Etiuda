@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 355; /* a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 364; /* a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2834,6 +2834,71 @@ async function main() {
   }
   await leg("s37f", moveCapScene, "a move's requests are counted apart from the door's: an ordinary knock opens beside a door's worth of move requests, a move knock opens under the moves' cap, sized for a team of two hundred and more, and is refused door-full past it; one person's fourth move request is refused as the door refuses a fourth of theirs");
   await leg("s37b", teamEndShapeScene,"a team-end notice of the relay's kind, team, time and delegation holds; one carrying keys or a code, for another team, stale or forged is refused by name");
+  /* AN ENROLLED KEY ANSWERS ONLY TO ITS OWN PERSON, ordinary and Entra: a hello with no certificate marks nothing, the first person's marks
+     the key under a keyed hash, and another person's on that key, at its hello and at the door, is refused other-person with the store
+     unchanged and the first person's session still reading. The first person goes on with a renewed certificate and past the lead's next list,
+     the other opens a key of their own. No later certificate makes a key another's: a key taken off and put back on the list is still its
+     first person's, and one the door admitted is its request's person's from the list that enrols it, before any hello of its own. */
+  const keyTeamOf = async kind => {
+    const w = kind === "entra" ? await team({ seats: true }) : await licensedOf();
+    w.grantOf = (pub, t, lic) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+    return w;
+  };
+  const whoOf = (w, name) => (storeOf(w).get("dev:" + w.desks[name].keyId) || {}).who;
+  const keyAs = (w, name, person, lic) => session(w, w.desks[name], certFor(w.desks[name].pub, lic || w.licence, w.R.clock.now, DAY, { person }));
+  async function keyPersonScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await keyTeamOf(kind), P = hex(32), Q = hex(32), a = w.desks.a;
+      const door = await setDoor(w, [w.licence]);
+      const bare = await session(w, a), unmarked = whoOf(w, "a") === undefined;
+      const first = await keyAs(w, "a", P), mark = whoOf(w, "a"), before = dumpOf(w);
+      const keyed = !!mark && mark.licence === w.licence && /^[0-9a-f]{32}$/.test(String(mark.person)) && before.indexOf(P) < 0;
+      const other = await keyAs(w, "a", Q);
+      const knock = await knockWith(w, a, certFor(a.pub, w.licence, w.R.clock.now, DAY, { person: Q }));
+      const unchanged = dumpOf(w) === before;
+      const reads = opened(first) ? (await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/since/0", { token: first.json.session })).status : 0;
+      w.R.clock.now += MIN;
+      const renewed = await keyAs(w, "a", P);
+      const list = await devicesOf(w, ["a", "b", "c"]);
+      const otherAfterList = await keyAs(w, "a", Q), goesOn = await keyAs(w, "a", P), ownKey = await keyAs(w, "b", Q);
+      const off = await devicesOf(w, ["b"]), back = await devicesOf(w, ["a", "b", "c"]);
+      const otherAfterBack = await keyAs(w, "a", Q), stillFirst = JSON.stringify(whoOf(w, "a")) === JSON.stringify(mark), backAgain = await keyAs(w, "a", P);
+      w.desks.k = Object.assign(keyPair(true), { place: "k-" + hex(8) });
+      const asked = await knockWith(w, w.desks.k, certFor(w.desks.k.pub, w.licence, w.R.clock.now, DAY, { person: P }));
+      const admitted = await devicesOf(w, ["a", "b", "c", "k"]), otherFirst = await keyAs(w, "k", Q), ownFirst = await keyAs(w, "k", P);
+      out[kind] = { bare: said(bare), unmarked, first: said(first), keyed, other: said(other), atTheDoor: said(knock), unchanged, reads, renewed: said(renewed), list: said(list),
+        otherAfterList: said(otherAfterList), goesOn: said(goesOn), othersOwnKey: said(ownKey), off: said(off), back: said(back), otherAfterBack: said(otherAfterBack), stillFirst, backAgain: said(backAgain),
+        asked: said(asked), admitted: said(admitted), otherFirstAtNewKey: said(otherFirst), ownFirst: said(ownFirst) };
+      okOf.push(door.status === 200 && refused(bare, "seat-lapsed") && unmarked && opened(first) && keyed && refused(other, "other-person") && refused(knock, "other-person") && unchanged
+        && reads === 200 && opened(renewed) && list.status === 200 && refused(otherAfterList, "other-person") && opened(goesOn) && opened(ownKey)
+        && off.status === 200 && back.status === 200 && refused(otherAfterBack, "other-person") && stillFirst && opened(backAgain)
+        && opened(asked) && admitted.status === 200 && refused(otherFirst, "other-person") && opened(ownFirst));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  /* The mark outlasts a handover, the team's secret staying; a grant of another licence leaves it behind, since every pseudonym is another
+     there: the same person's first certificate on the new licence passes and marks the key afresh, and another person's is refused again. */
+  async function keyPersonMovesScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await keyTeamOf(kind), L = w.licence, L2 = hex(16), P = hex(32), Q = hex(32), P2 = hex(32), Q2 = hex(32), k2 = keyPair(false);
+      const first = await keyAs(w, "a", P);
+      w.R.clock.now += MIN;
+      const handed = await handWith(w, w.lead, k2, certFor(k2.pub, L, w.R.clock.now, DAY, { lead: true }), w.grantOf(k2.pub, w.R.clock.now, L));
+      const otherHanded = await keyAs(w, "a", Q), sameHanded = await keyAs(w, "a", P);
+      w.R.clock.now += MIN;
+      const moved = await renew(w, w.grantOf(k2.pub, w.R.clock.now, L2)), licenceNow = teamLicenceOf(w) === L2;
+      const sameMoved = await keyAs(w, "a", P2, L2), mark = whoOf(w, "a"), otherMoved = await keyAs(w, "a", Q2, L2), again = await keyAs(w, "a", P2, L2);
+      out[kind] = { first: said(first), handed: said(handed), otherHanded: said(otherHanded), sameHanded: said(sameHanded), moved: said(moved), licenceNow, sameMoved: said(sameMoved),
+        markedAfresh: !!mark && mark.licence === L2, otherMoved: said(otherMoved), again: said(again) };
+      okOf.push(opened(first) && handed.status === 200 && refused(otherHanded, "other-person") && opened(sameHanded) && moved.status === 200 && licenceNow && opened(sameMoved)
+        && !!mark && mark.licence === L2 && refused(otherMoved, "other-person") && opened(again));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s38a", keyPersonScene, "an enrolled key, ordinary and Entra, is marked by the first person's certificate and by no bare hello; another person's is refused other-person at the hello and the door, nothing changed and the first person's session reading, before and after the lead's next list and a removal put back; a key the door admitted is its request's person's before its first hello");
+  await leg("s38b", keyPersonMovesScene, "a key's person passes and another is refused after a handover; after the team's licence changes the same person's new pseudonym passes and marks the key afresh, and another is refused");
 
   /* ---- the plants: each guard lifted in a copy of relay/core.cjs turns its named leg red, and the product file is never written ---- */
   const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy", "moveWhy"];
@@ -3062,6 +3127,13 @@ async function main() {
     ["door-move-apart", "s37f", moveCapScene, "a move's requests are counted with the door's own"],
     ["door-move-live", "s37f", moveCapScene, "a move's requests have no cap"],
     ["door-move-person", "s37f", moveCapScene, "one person's move requests have no cap"],
+    ["key-other-person", "s38a", keyPersonScene, "another person's certificate opens an enrolled key"],
+    ["key-person-kept", "s38a", keyPersonScene, "an enrolled key keeps no person, so every person's certificate opens it"],
+    ["key-person-door", "s38a", keyPersonScene, "another person's certificate opens an enrolled key at the door"],
+    ["key-person-listed", "s38a", keyPersonScene, "the lead's next list clears the key's person"],
+    ["key-person-back", "s38a", keyPersonScene, "a key taken off and put back takes the next person's mark"],
+    ["key-person-asked", "s38a", keyPersonScene, "a key the door admitted takes the mark of whoever says hello first"],
+    ["key-person-licence", "s38b", keyPersonMovesScene, "a mark of an earlier licence shuts out the key's own person"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
@@ -3703,7 +3775,7 @@ async function main() {
       await doorOf(w, [kind.startsWith("stranger") ? hex(16) : w.licence]);
       const old = certFor(d.pub, w.licence, now - 7 * DAY + 1, 7 * DAY);
       const seat = kind === "race" ? { cert: old } : kind === "revoked" ? { cert: certFor(d.pub, w.licence, now, 7 * DAY, { signer: r.signer, via: r.via }) }
-        : { cert: certFor(d.pub, w.licence, now, 7 * DAY) };
+        : { cert: certFor(d.pub, w.licence, now - MIN, 7 * DAY) };
       seat.renew = kind === "stranger-same" ? () => seat.cert : () => certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY);
       if (kind === "revoked") w.R.env.REVOKED = revokedText([r.svc.pub]);
       let crossed = false;
