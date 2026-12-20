@@ -13121,15 +13121,13 @@ async function storeRelayWhole(keys, me) {
   const r = await storeRelayPost(at + "/t/" + keys.rt + "/whole", { key: me.id, pub: me.key, t, sig });
   return r.ok ? { ok: true, rev: r.json && r.json.rev } : r.status === 404 ? { ok: true } : r; /* plant:whole-older */
 }
-/* This desk leaves by itself, signed by its own key alone, naming the list revision it was decided on where the keys carry one (leaveRev). A
-   relay that does not know the revision refuses its signature, and is asked again without. */
+/* This desk leaves by itself, signed by its own key alone, naming the list revision it was decided on where the keys carry one (leaveRev). */
 async function storeRelayLeave(keys, me, sign) {
   const at = storeRelayAt(keys);
   if (!at) return { ok: false, why: "relay" };
   const rev = keys.leaveRev, t = Date.now(), sig = String((sign || signinSign)(StoreLib().leaveBytes(keys.rt, t, me.id, rev)) || "");
   if (!/^[0-9a-f]{128}$/.test(sig)) return { ok: false, why: "relay" };
   const r = await storeRelayPost(at + "/t/" + keys.rt + "/leave", Object.assign({ key: me.id, pub: me.key, t, sig }, rev === undefined ? {} : { rev }));
-  if (rev !== undefined && r.why === "bad-signature") return storeRelayLeave(Object.assign({}, keys, { leaveRev: undefined }), me, sign); /* plant:leave-older */
   return r.ok ? { ok: true } : r;
 }
 /* A look's answer kept: the state, the store certificate where it is on, the reason; the reason sayOnce would say kept in store.json. */
