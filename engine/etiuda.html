@@ -17255,11 +17255,12 @@ What is typed here stays in this browser.`;
   }
   function intentKeywords() {
     if (eIntentKw) return eIntentKw;
-    const per = /* @__PURE__ */ new Map(), reach = /* @__PURE__ */ new Map();
+    const per = /* @__PURE__ */ new Map(), reach = /* @__PURE__ */ new Map(), at = /* @__PURE__ */ new Map();
+    for (let i = 0; i < intentCount(); i++) at.set(intentIdAt(i), i);
     (cards || []).forEach((m) => {
       if (!m || m._hidden || !m.k) return;
       const ws = splitWords(foldDiacritics(String(m.k).toLowerCase()));
-      (m.intents || []).forEach((i) => {
+      normalizeCardIntents(m).map((id) => at.get(id)).filter((i) => i != null).forEach((i) => {
         let set = per.get(i);
         if (!set) {
           set = /* @__PURE__ */ new Set();
