@@ -483,6 +483,12 @@ function honourPendingReset(opts) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
+  /* Another account's desk since an unfinished pass: the Reset ends there, and nothing of that account's goes. */
+  const now = deskWho(user);
+  if (whoOf(doc.who) && now && now !== whoOf(doc.who)) {
+    retireMarker(marker, user, bytes);
+    return { pending: false, changed: false };
+  }
   let own = "";
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
   let ownTop = "";
@@ -511,6 +517,11 @@ function honourPendingReset(opts) {
     return { pending: true, ok: true, changed: true };
   }
   return rememberOwed(user, doc, done);
+}
+
+/* Whose desk store.json names now, or "". It goes last in a pass, so while a Reset is unfinished it still names the person resetting. */
+function deskWho(user) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(user, "store.json"), "utf8")); return whoOf(s.who) || whoOf(s.last); } catch (e) { return ""; }
 }
 
 function noticePaths(blocked) {

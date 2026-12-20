@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 364;
+const EXPECTED = 365;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3486,6 +3486,35 @@ async function resetOthersScene(src) {
   return { ok: no.ok === false && no.reason === "others" && same && went.ok === true && marker() && kept, detail: brief({ no, same, went, kept }) };
 }
 
+/* (rs9) B'S RESET UNFINISHED, the desk's own file held by another program, and A signed in since: Try again takes nothing of A's. */
+async function resetRetryScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), desk = path.join(UD, "desk.json"), alpha = ecText("alpha", "A's");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const A = { held: T.signinState().held, file: w.file };
+  await seatOf(T, w, { held: anotherHeld(A.held), file: null }, UD);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  const ans = await pressReset(r.shell), s = T.get().storeSyncing;
+  if (s) s.stop();
+  clearTimeout(T.get().storeSyncTimer);
+  const fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "unlinkSync") return p => { if (path.resolve(String(p)) === desk) throw Object.assign(new Error("EPERM"), { code: "EPERM", path: String(p) }); return t.unlinkSync(p); };
+    const v = t[k];
+    return typeof v === "function" ? v.bind(t) : v;
+  } });
+  boot(src, { ud: UD, world: w, lab: labOf(), fsWrap });
+  const half = fs.existsSync(desk) && fs.existsSync(path.join(UD, "reset-pending.json"));
+  const n = await startedFor(src, w, UD, A), has = () => cardsOf(UD) + "/" + (readIf(path.join(dir, "alpha.ec")) === alpha), before = has();
+  const again = n.shell.ipc.handle["etiuda:reset-retry"](PAGE_EVENT), y = n.T.get().storeSyncing;
+  if (y) y.stop();
+  clearTimeout(n.T.get().storeSyncTimer);
+  boot(src, { ud: UD, world: w, lab: labOf() });
+  const after = has(), marker = fs.existsSync(path.join(UD, "reset-pending.json"));
+  return { ok: ans.ok === true && half && before === "a1/true" && after === "a1/true" && !marker, detail: brief({ ans: ans.ok, half, before, again: again && again.ok, after, marker }) };
+}
+
 /* (rs2) SIGNED OUT, NOBODY IS RESETTING: the shell refuses, stages nothing and leaves every byte as it was, the sets included. */
 async function resetSignedOutScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
@@ -4463,6 +4492,7 @@ const LEGS = [
   ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
   ["rs2", resetSignedOutScene, "signed out the shell refuses a Reset: nothing is staged and nothing changes"],
   ["rs8", resetOthersScene, "another account's work still in place, its set-aside failing, is no Reset's to take: refused with a reason of its own, everything as it was; once it can be put aside the Reset does so and goes on"],
+  ["rs9", resetRetryScene, "a Reset left unfinished and tried again once another account's work is on the desk takes nothing of it"],
   ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
   ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
