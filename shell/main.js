@@ -8912,6 +8912,8 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
   }
+  /* Nothing reset: the sync this Reset stopped starts again at once. */
+  else if (keys) storeTurn(); /* plant:reset-unstaged */
   return staged;
 });
 ipcMain.handle("etiuda:reset-retry", (e) => {
