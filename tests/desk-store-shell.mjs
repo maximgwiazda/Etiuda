@@ -3455,6 +3455,7 @@ async function quitBetweenScene(src) {
   await three.T.storeTurn();
   const bStart = { signed: !!three.T.signinState().held, owner: ownerOf(UD), cards: cardsOf(UD), folders: asidesOf(UD).length };
   await seatOf(three.T, w, A, UD);
+  pageForAnother(three); /* A's folder goes once the page's next load has taken A's conversations from it */
   const inA = { owner: ownerOf(UD), cards: cardsOf(UD), files: fs.readdirSync(dir).join(), waits: asidesOf(UD).map(n => storeOwnerOf(path.join(root, n))).join() === whoOf(A.held.provider, "sub-of-another-person") };
   const s = three.T.get().storeSyncing; if (s) s.stop();
   const ok = forB.pax === "Ann" && forB.owner === "A" && inB.owner === "A" && inB.cards === "" && inB.files === "" && inB.asideCards && inB.asideFile
