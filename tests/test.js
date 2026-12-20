@@ -2703,9 +2703,9 @@ function copyNoticeTests() {
     const doc = { createElement: () => ta, body: { appendChild() {} }, execCommand: exec };
     const nav = write ? { clipboard: { writeText: () => ({ then: (ok, no) => (write === "ok" ? ok() : no()) }) } } : {};
     const copy = new Function("navigator", "window", "document", "toast", "TOAST_HAND_MS",
-      "setRailMarkUsed", "setSemiKind", "hooks", "eHost", "t", decls + "\nreturn copy;")(
+      "setRailMarkUsed", "setSemiKind", "hooks", "eHost", "t", "getActiveTabId", decls + "\nreturn copy;")(
       nav, { isSecureContext: secure }, doc, m => said.push(m), 5000,
-      () => {}, () => {}, { railDecorate() {} }, () => !!host, s => s);
+      () => {}, () => {}, { railDecorate() {} }, () => !!host, s => s, () => "t-1");
     copy("text", SAID);
     return said;
   };
