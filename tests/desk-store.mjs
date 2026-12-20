@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-plants-"));
-const EXPECTED = 71;
+const EXPECTED = 73;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -205,6 +205,19 @@ async function main() {
     const ok = (!stale || (lb0.state === "paused" && lb0.why === "browser")) && la.state === "on" && lb.state === "on" && la.keys.rt === lb.keys.rt && w.f.row().rev === 1 && teams === 1 && replaces === 1 && w.serviceSent.notices.length === 0
       && openA === "open" && openB === "open" && (lb0.state === "on" || lb0.state === "paused");
     return { ok, detail: brief({ a: la.state, bFirst: lb0.state + "/" + (lb0.why || ""), b: lb.state, oneStore: !!la.keys && !!lb.keys && la.keys.rt === lb.keys.rt, teams, replaces, ended: w.serviceSent.notices, openA, openB }) };
+  }
+  /* C1m: b meets a's row before a has made its store at the relay, whose renewal then answers that it holds no such store: b asks to make that
+     same store and adopts it, never one of its own in its place. */
+  async function makingScene() {
+    const w = worldOf(), a = computer(w, "a"), b = computer(w, "b"), ra = relayIo(w.R, w.relaySent, a.me), rb = relayIo(w.R, w.relaySent, b.me);
+    let lb = null;
+    const la = await a.look({ relay: Object.assign({}, ra, { create: async (keys, grant) => {
+      lb = await b.look({ relay: Object.assign({}, rb, { renew: async k => ({ ok: !!w.R.stores.get(k.rt), why: "not-enrolled" }) }) });
+      return ra.create(keys, grant);
+    } }) });
+    const teams = [...w.R.stores.values()].filter(st => st.get("team")).length;
+    const ok = la.state === "on" && !!lb && lb.state === "on" && lb.made === false && la.keys.rt === lb.keys.rt && w.f.row().rt === la.keys.rt && w.f.row().rev === 1 && teams === 1 && w.serviceSent.notices.length === 0;
+    return { ok, detail: brief({ a: la.state, b: lb && lb.state, sameStore: !!lb && !!lb.keys && !!la.keys && lb.keys.rt === la.keys.rt, rev: w.f.row().rev, teams, ended: w.serviceSent.notices.length }) };
   }
   /* C2: K and S go to store/keys and this computer's sealing alone: neither the store grant nor the relay was sent either. */
   async function keysStayScene() {
@@ -832,6 +845,7 @@ async function main() {
     ["K2", beforeScene, "keys from before become the row as they are, with no sign-in, and a second computer holding them goes on; keys of one kind never become another kind's row"],
     ["K3", leadScene, "a leader's copy is never ended, replaced or said to replace from here: ended it answers ended, gone it is paused as gone, the row as it was"],
     ["K4", replaceAsksScene, "a store gone under a live row is replaced only with a fresh sign-in: without one it stops at browser, the row and this computer's copy as they were"],
+    ["C1m", makingScene, "a computer that meets the row before its maker has made the store at the relay makes that same store and adopts it: one store, one row, none ended"],
     ["C2", keysStayScene, "K and S reach store/keys and each computer's own sealing alone: no store grant and nothing sent to the relay holds either"],
     ["C3", unreachedScene, "store/keys unreached, down, throttled or refusing pauses the look with its reason, makes nothing and throws nothing, only the passing ones tried again; what the desk says of itself is said once"],
     ["M1", madeOutageScene, "a store made while the licence service was out is still granted as a replacement and made at the relay at the next look, its maker naming it"],
@@ -879,7 +893,8 @@ async function main() {
     ["made", "C1", lift("made"), "the first computer makes the row but not the store at the relay"],
     ["a copy to the service", "C2", swap("{ replace: made && !lead });", "{ replace: made && !lead, s: keys.s });"), "S rides beside the grant's request"],
     ["sealed-is-a-row", "K1", swap("sealed: !ended && !mine && (!!rt || a.j.sealed === true || a.j.rev > 0) }; /* plant:sealed-is-a-row */", "sealed: false }; /* plant:sealed-is-a-row */"), "keys kept back with no row named read as no row, so a store is asked for"],
-    ["own-copy-same-row", "K1", swap("local.rt === row.rt ? local", "true ? local"), "this computer's copy of another store taken for the row's"],
+    ["store-first-made", "C1m", lift("store-first-made"), "a store about to be made by another computer taken for one the relay dropped, and replaced"],
+    ["own-copy-same-row", "K1", swap("const held = !!local && local.rt === row.rt,", "const held = !!local,"), "this computer's copy of another store taken for the row's"],
     ["local-kind", "K2", lift("local-kind"), "the person's own keys made the organisation's row"],
     ["row-from-own", "K2", swap("const mine = local || Object", "const mine = Object"), "keys from before left aside, so a new store is made"],
     ["lead-never-replaced", "K3", lift("lead-never-replaced"), "a leader's store the relay holds no more is replaced by a new one"],

@@ -179,7 +179,7 @@ async function storeLook(io) {
     } else return Object.assign({ state: "paused", why: put.why }, gone && !made ? {} : { keys: mine, made });
     local = mine;
   }
-  const keys = row.keys || (local && local.rt === row.rt ? local : null); /* plant:own-copy-same-row */
+  const held = !!local && local.rt === row.rt, keys = row.keys || (held ? local : null); /* plant:own-copy-same-row */
   if (!keys) return { state: "paused", why: "browser" }; /* plant:sealed-asks */
   /* A store this computer made whose grant or making at the relay did not finish (io.made, the relay team id the last look answered as made)
      is still its own to make: the next look says it replaces and makes it. */
@@ -208,6 +208,9 @@ async function storeLook(io) {
   else if (typeof io.relay.renew === "function") {
     let r = null;
     r = await Promise.resolve(io.relay.renew(keys, got.grant)).catch(() => null); /* plant:store-renew */
+    /* Keys first met at this look: their store may only be about to be made by the computer that wrote them, so this one asks to make that same
+       store, which the relay refuses for one the service ended. */
+    if (r && r.ok === false && r.why === "not-enrolled" && !held) r = await Promise.resolve(io.relay.create(keys, got.grant)).then(c => (c && c.ok ? c : r), () => r); /* plant:store-first-made */
     /* Swept while every computer was away, or a seat regained after the sweep: a fresh store, once, which this computer's sync fills. */
     if (r && r.ok === false && r.why === "not-enrolled" && !io.gone) return storeLook(Object.assign({}, io, { gone: keys.rt })); /* plant:store-remake */
   }
