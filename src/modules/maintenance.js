@@ -582,8 +582,7 @@ const mtLede=()=>({
   engine:t("What runs Etiuda Desk here, and what the screen offers it."),
   catalog:t("The catalog in use, and the file it came from."),
   storage:t("Where the desk keeps its memory, and its own state."),
-  layout:t("How the window is laid out, and the scenario panel."),
-  state:t("What you have made your own on this desk.")
+  layout:t("How the window is laid out, and the scenario panel.")
 });
 function mtNavHtml(){
   return mtPages().map(p=>{

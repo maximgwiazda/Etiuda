@@ -1032,9 +1032,9 @@ try {
   PK.pack.catLabelsPl = Object.assign({}, PK.pack.catLabelsPl, { [kCat]: "Otwieracze nowe" });
   await settle();
   const fPl = parFile();
-  check(!CF.catalogEdited() && holdsNow() && !!fPl && labelOf(fPl, kCat).label.pl === "Otwieracze nowe" && verifies(fPl)
+  check(CF.catalogEdited() && holdsNow() && !!fPl && labelOf(fPl, kCat).label.pl === "Otwieracze nowe" && verifies(fPl)
       && labelOf(await exportNow(), kCat).label.pl === "Otwieracze nowe",
-    "78f a rename of a category in Polish alone gives a file, which Export agrees with, though the watermark's test (catalogEdited) reads false (file " + !!fPl + ", label "
+    "78f a rename of a category in Polish alone gives a file, which Export agrees with, and catalogEdited reads true (file " + !!fPl + ", label "
     + JSON.stringify(fPl && labelOf(fPl, kCat).label)  + ")");
   PK.pack.catLabelsPl = {};
   await settle();
@@ -1044,8 +1044,8 @@ try {
   PK.pack.catIcons = { [kCat]: pickIcon };
   await settle();
   const fIc = parFile();
-  check(!CF.catalogEdited() && !!fIc && labelOf(fIc, kCat).icon === pickIcon && baseIcon !== pickIcon && verifies(fIc),
-    "78g an icon change alone gives a file (" + baseIcon + " to " + pickIcon + ", file " + !!fIc + ")");
+  check(CF.catalogEdited() && !!fIc && labelOf(fIc, kCat).icon === pickIcon && baseIcon !== pickIcon && verifies(fIc),
+    "78g an icon change alone gives a file and catalogEdited reads true (" + baseIcon + " to " + pickIcon + ", file " + !!fIc + ")");
   PK.pack.catIcons = {};
   await settle();
 
@@ -1054,8 +1054,8 @@ try {
   PK.pack.catColors = { [kCat]: pickHue };
   await settle();
   const fCo = parFile();
-  check(!CF.catalogEdited() && !!fCo && labelOf(fCo, kCat).hue === pickHue && baseHue !== pickHue && verifies(fCo),
-    "78h a colour change alone gives a file (" + baseHue + " to " + pickHue + ", file " + !!fCo + ")");
+  check(CF.catalogEdited() && !!fCo && labelOf(fCo, kCat).hue === pickHue && baseHue !== pickHue && verifies(fCo),
+    "78h a colour change alone gives a file and catalogEdited reads true (" + baseHue + " to " + pickHue + ", file " + !!fCo + ")");
   PK.pack.catColors = {};
   await settle();
 
@@ -1127,9 +1127,9 @@ try {
   PK.pack["catLabels:uk"] = { [kCat]: "Third shelf renamed" };
   await settle();
   const fUk = thirdFile();
-  check(!CF.catalogEdited() && holdsNow() && !!fUk && labelOf(fUk, kCat).label.uk === "Third shelf renamed" && verifies(fUk)
+  check(CF.catalogEdited() && holdsNow() && !!fUk && labelOf(fUk, kCat).label.uk === "Third shelf renamed" && verifies(fUk)
       && labelOf(await exportNow(), kCat).label.uk === "Third shelf renamed",
-    "78l a rename of a category in a third language alone gives a file, which Export agrees with, though the watermark's test (catalogEdited) reads false (file " + !!fUk + ", label "
+    "78l a rename of a category in a third language alone gives a file, which Export agrees with, and catalogEdited reads true (file " + !!fUk + ", label "
     + JSON.stringify(fUk && labelOf(fUk, kCat).label) + ")");
   delete PK.pack["catLabels:uk"];
   await settle();

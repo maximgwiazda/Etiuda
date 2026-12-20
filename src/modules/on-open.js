@@ -1,6 +1,6 @@
 /* What boot does once the screen exists: the chrome in the saved interface language, the
    cursor on the first copyable block, and a greeting that cannot go stale. */
-import { greeting } from "./greeting.js";
+import { dayPart, greeting } from "./greeting.js";
 import { listEntryEls } from "./entry-walk.js";
 import { render } from "./render.js";
 import { setEntrySel } from "./mark.js";
@@ -102,10 +102,12 @@ function wireOnOpen(){
     firstSigninKeys();
     onFirstSigninClosed(focusEmptyLoadOnOpen);
   });
-  // A shift crosses 12:00 or 18:00 with the page still open - re-render on the boundary
-  // so the greeting never goes stale mid-session.
-  lastGreet=greeting();
-  setInterval(()=>{ const g=greeting(); if(g!==lastGreet){ lastGreet=g; render(); } }, 30000);
+  // A shift crosses a part of the day with the page still open - re-render on the boundary so the greeting
+  // and a {DAYPART} never go stale mid-session. The part of the day is kept beside the greeting, which
+  // Polish says alike for morning and afternoon.
+  const dayKey=()=>dayPart()+"|"+greeting();
+  lastGreet=dayKey();
+  setInterval(()=>{ const g=dayKey(); if(g!==lastGreet){ lastGreet=g; render(); } }, 30000);
 }
 
 export {

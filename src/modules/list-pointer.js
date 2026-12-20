@@ -3,6 +3,7 @@ import { cardCommits, cardLang, cardTitle, findCard, parts } from "./card-model.
 import { moveCardOrder } from "./card-order.js";
 import { isCollapsed, toggleCollapsed, isCardFolded, toggleCardFold } from "./collapse.js";
 import { intentPickedLine, fill } from "./intent-text.js";
+import { CONTENT_LANGS } from "./content-model.js";
 import { mgReduceMotion, E_EASE, CARD_MOVE_MAX, M_MS } from "./motion.js";
 import { pack, savePack, saveStats } from "./pack.js";
 import { bumpCardLang, bumpLang, bumpPair, bumpUse } from "./desk-stats.js";
@@ -477,7 +478,7 @@ function wireListPointer(){
     if(!m) return;
     /* WHAT IS SHOWN IS WHAT IS COPIED. Asking the toggle here copied the other language's
        text off a pinned card, which reads correctly on screen and lands wrong in the chat. */
-    const cl=cardLang(m);
+    const cl=blockLang(txtEl, m);
     const ps=parts(m,cl), vi=+txtEl.dataset.v;
     if(!ps.length||vi<0||vi>=ps.length) return;
     setEntrySel(mid, vi); // focus this block only - never rebuild the list under the cursor
@@ -501,6 +502,16 @@ function copiedToastMsg(m, lang, vi, total){
   const where=m&&m.seq ? code+" "+t("step")+" "+(vi+1)+"/"+total
                        : code+(total>1 ? " "+(vi+1)+"/"+total : "");
   return (cardCommits(m) ? t("A commitment, ready to paste: {TITLE}, {WHAT}") : t("Ready to paste: {TITLE}, {WHAT}")).replace("{WHAT}",where).replace("{TITLE}",cardTitle(m));
+}
+/* The language a drawn block shows, which a language switch changes ahead of the list: the block says, else the card's own reading. */
+function blockLang(el, m){
+  const l=el && el.dataset && el.dataset.l;
+  return l && CONTENT_LANGS.indexOf(l)>-1 ? l : cardLang(m);
+}
+/* A block the language copied has no text for is copied as nothing, never as another block, and the notice names which. */
+function missingBlockMsg(m, lang, vi){
+  return (m&&m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied."))
+    .replace("{N}",String((vi|0)+1)).replace("{LANG}",String(lang||"").toUpperCase());
 }
 function manualToastMsg(m, l, vi, total){
   if(nsGet("PickerHint") !== "1"){
@@ -534,7 +545,9 @@ export {
   bumpUseCount,
   cardDrag,
   copiedToastMsg,
+  blockLang,
   manualToastMsg,
+  missingBlockMsg,
   wireListPointer,
   animateFoldAll
 };

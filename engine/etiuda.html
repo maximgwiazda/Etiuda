@@ -9078,7 +9078,6 @@ What is typed here stays in this browser.`;
     "Where the desk keeps its memory, and its own state.": "Gdzie stanowisko przechowuje swoją pamięć i własny stan.",
     "Layout and scenario panel": "Układ i panel sytuacji",
     "How the window is laid out, and the scenario panel.": "Układ okna i panel sytuacji.",
-    "What you have made your own on this desk.": "Własne zmiany na tym stanowisku.",
     "Content": "Zawartość",
     "Category": "Kategoria",
     "Parent category": "Kategoria nadrzędna",
@@ -9322,6 +9321,8 @@ What is typed here stays in this browser.`;
     "is now a supporting category": "jest teraz kategorią wspierającą",
     "is an ordinary category": "jest zwykłą kategorią",
     "No {LANG} version for this reply": "Ta odpowiedź nie ma jeszcze wersji {LANG}",
+    "Step {N} has no {LANG} text, so nothing was copied.": "Krok {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
+    "Alternative {N} has no {LANG} text, so nothing was copied.": "Wariant {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
     "switch to {LANG} to use it": "przełącz na {LANG}, aby jej użyć",
     "Scenario: {NAME}": "Sytuacja: {NAME}",
     "Scenarios: {NAMES}": "Sytuacje: {NAMES}",
@@ -11588,7 +11589,7 @@ What is typed here stays in this browser.`;
     return k;
   }
   var STATS_RECENT = /* @__PURE__ */ new WeakMap();
-  function statsRecentUse(pack2, today, windowDays) {
+  function statsRecentUse(pack2, today, windowDays, fresh) {
     const out = /* @__PURE__ */ new Map();
     if (!pack2 || typeof pack2 !== "object") return out;
     const day = STATS_YMD.test(String(today || "")) ? String(today) : statsYmd();
@@ -11598,7 +11599,7 @@ What is typed here stays in this browser.`;
       held2 = { day, byW: /* @__PURE__ */ new Map() };
       STATS_RECENT.set(pack2, held2);
     }
-    if (held2.byW.has(w)) return held2.byW.get(w);
+    if (!fresh && held2.byW.has(w)) return held2.byW.get(w);
     const days = pack2.days && typeof pack2.days === "object" && !Array.isArray(pack2.days) ? pack2.days : {};
     const ids = Array.isArray(pack2.dayIds) ? pack2.dayIds : [];
     const from = statsDayBefore(day, w - 1);
@@ -11609,7 +11610,7 @@ What is typed here stays in this browser.`;
         if (id != null && n > 0) out.set(String(id), (out.get(String(id)) || 0) + n);
       });
     });
-    held2.byW.set(w, out);
+    if (!fresh) held2.byW.set(w, out);
     return out;
   }
   var STATS_PAIR_DAYS = 28;
@@ -15831,7 +15832,7 @@ What is typed here stays in this browser.`;
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
     const n = how === "quit-sealed" || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
-    const m = quit && typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
+    const m = typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
     askQuitting = quit;
     if (!n && !m) {
       if (quit) saveTabSession();
@@ -17304,11 +17305,12 @@ What is typed here stays in this browser.`;
   }
   function intentKeywords() {
     if (eIntentKw) return eIntentKw;
-    const per = /* @__PURE__ */ new Map(), reach = /* @__PURE__ */ new Map();
+    const per = /* @__PURE__ */ new Map(), reach = /* @__PURE__ */ new Map(), at = /* @__PURE__ */ new Map();
+    for (let i = 0; i < intentCount(); i++) at.set(intentIdAt(i), i);
     (cards || []).forEach((m) => {
       if (!m || m._hidden || !m.k) return;
       const ws = splitWords(foldDiacritics(String(m.k).toLowerCase()));
-      (m.intents || []).forEach((i) => {
+      normalizeCardIntents(m).map((id) => at.get(id)).filter((i) => i != null).forEach((i) => {
         let set = per.get(i);
         if (!set) {
           set = /* @__PURE__ */ new Set();
@@ -19011,7 +19013,7 @@ What is typed here stays in this browser.`;
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
     if (list2.length >= FLAG_CAP) return { refused: "full" };
-    const code = String(lang || "en");
+    const code = cardLang(card);
     const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
     writeFlags(list2);
@@ -21626,7 +21628,7 @@ What is typed here stays in this browser.`;
         if (!inboxItems.length) close();
         else renderItem();
       };
-      if (keepBtn) keepBtn.onclick = async () => {
+      const keepIt = async () => {
         busy(true);
         if (whyEl) {
           whyEl.hidden = true;
@@ -21655,6 +21657,11 @@ What is typed here stays in this browser.`;
         }
         const catalogNow = hooks.currentCatalog({ asIs: true });
         const v2Cur = catalogToV2(catalogNow);
+        const here = new Set((v2Cur.cards || []).map((x) => x.id));
+        const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
+        const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
+        const plain = Object.assign({}, res.card);
+        delete plain.next;
         const parsed = catalogFromV2({
           format: V2_FORMAT,
           kind: V2_KIND,
@@ -21662,7 +21669,7 @@ What is typed here stays in this browser.`;
           rev: 1,
           langs: v2Cur.langs,
           tags: v2Cur.tags,
-          cards: [res.card]
+          cards: [plain]
         });
         const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
         if (!kept) {
@@ -21682,17 +21689,44 @@ What is typed here stays in this browser.`;
         });
         delete entry._base;
         delete entry._overridden;
+        if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
+        else delete entry.next;
         if (!Array.isArray(pack.custom)) pack.custom = [];
         pack.custom.push(entry);
-        savePack([entry.id]);
-        hooks.rebuildCards();
-        await hooks.writeDeskBranch();
-        await shareKeptNote(cur.from, cur.card && cur.card.id);
-        await shareDropItem(cur.id);
+        if (savePack([entry.id]) === false) {
+          pack.custom = pack.custom.filter((x) => x !== entry);
+          busy(false);
+          if (whyEl) {
+            whyEl.textContent = t("This reply could not be kept just now.");
+            whyEl.hidden = false;
+          }
+          return;
+        }
+        try {
+          hooks.rebuildCards();
+          await hooks.writeDeskBranch();
+          await shareKeptNote(cur.from, cur.card && cur.card.id);
+        } catch (_) {
+        }
+        try {
+          await shareDropItem(cur.id);
+        } catch (_) {
+        }
         inboxItems = inboxItems.filter((x) => x.id !== cur.id);
         deferredIds.delete(cur.id);
         if (!inboxItems.length) close();
         else renderItem();
+      };
+      if (keepBtn) keepBtn.onclick = async () => {
+        try {
+          await keepIt();
+        } catch (_) {
+          busy(false);
+          if (whyEl) {
+            whyEl.textContent = t("This reply could not be kept just now.");
+            whyEl.hidden = false;
+          }
+        }
       };
     };
     closeShareIn = close;
@@ -25504,10 +25538,12 @@ What is typed here stays in this browser.`;
   var list_pointer_exports = {};
   __export(list_pointer_exports, {
     animateFoldAll: () => animateFoldAll,
+    blockLang: () => blockLang,
     bumpUseCount: () => bumpUseCount,
     cardDrag: () => cardDrag,
     copiedToastMsg: () => copiedToastMsg,
     manualToastMsg: () => manualToastMsg,
+    missingBlockMsg: () => missingBlockMsg,
     wireListPointer: () => wireListPointer
   });
 
@@ -29152,7 +29188,7 @@ What is typed here stays in this browser.`;
       const mid = card.dataset.id;
       const m = findCard(mid) || shown[+card.dataset.i];
       if (!m) return;
-      const cl2 = cardLang(m);
+      const cl2 = blockLang(txtEl, m);
       const ps = parts(m, cl2), vi = +txtEl.dataset.v;
       if (!ps.length || vi < 0 || vi >= ps.length) return;
       setEntrySel(mid, vi);
@@ -29168,6 +29204,13 @@ What is typed here stays in this browser.`;
     const code = String(lang2 || "").toUpperCase();
     const where = m && m.seq ? code + " " + t("step") + " " + (vi + 1) + "/" + total : code + (total > 1 ? " " + (vi + 1) + "/" + total : "");
     return (cardCommits(m) ? t("A commitment, ready to paste: {TITLE}, {WHAT}") : t("Ready to paste: {TITLE}, {WHAT}")).replace("{WHAT}", where).replace("{TITLE}", cardTitle(m));
+  }
+  function blockLang(el, m) {
+    const l = el && el.dataset && el.dataset.l;
+    return l && CONTENT_LANGS.indexOf(l) > -1 ? l : cardLang(m);
+  }
+  function missingBlockMsg(m, lang2, vi) {
+    return (m && m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied.")).replace("{N}", String((vi | 0) + 1)).replace("{LANG}", String(lang2 || "").toUpperCase());
   }
   function manualToastMsg(m, l, vi, total) {
     if (nsGet("PickerHint") !== "1") {
@@ -29230,7 +29273,7 @@ What is typed here stays in this browser.`;
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
-        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + esc(tag) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
+        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + esc(tag) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
       }).join("");
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
@@ -34167,9 +34210,10 @@ What is typed here stays in this browser.`;
       firstSigninKeys();
       onFirstSigninClosed(focusEmptyLoadOnOpen);
     });
-    lastGreet = greeting();
+    const dayKey = () => dayPart() + "|" + greeting();
+    lastGreet = dayKey();
     setInterval(() => {
-      const g = greeting();
+      const g = dayKey();
       if (g !== lastGreet) {
         lastGreet = g;
         render();
@@ -35018,6 +35062,13 @@ What is typed here stays in this browser.`;
     else clearTourFocus();
   }
   var tourNameWas = false;
+  var tourMarkWas = null;
+  function tourMarkPutBack() {
+    const was = tourMarkWas;
+    tourMarkWas = null;
+    if (!was || !list || !list.querySelector('.card[data-id="' + cssEsc(was.id) + '"] .txt[data-v="' + was.vi + '"]')) return;
+    setEntrySel(was.id, was.vi, { scroll: false, smooth: false });
+  }
   function tourResumeAt() {
     const id = lsGet(TOUR_AT);
     if (!id) return -1;
@@ -35059,6 +35110,7 @@ What is typed here stays in this browser.`;
       ssDel(TOUR_AT);
       return;
     }
+    if (!tourRunning) tourMarkWas = entrySel ? { id: entrySel.id, vi: entrySel.vi } : null;
     tourRunning = true;
     tourReturnId = "";
     tourIdx = i;
@@ -35197,6 +35249,7 @@ What is typed here stays in this browser.`;
     }
     if (!completed) toast("The tour waits in the Menu, under Show tour…");
     focusFirstEntryOnOpen();
+    if (typeof tourMarkPutBack === "function") tourMarkPutBack();
     const later = tourAfter;
     tourAfter = [];
     later.forEach((fn) => {
@@ -36525,17 +36578,12 @@ What is typed here stays in this browser.`;
     return keptWrite(all);
   }
   function sampleUntouched() {
-    const p = pack || {};
-    const noKeys = (o) => !o || Object.keys(o).length === 0;
-    const noItems = (a) => !Array.isArray(a) || a.length === 0;
-    return noKeys(p.overrides) && noItems(p.custom) && noItems(p.removed) && noItems(p.removedCats) && noItems(p.intentRemoved) && noKeys(p.catLabels) && noKeys(p.customCats) && noKeys(p.catRoles) && noKeys(p.intentOverrides) && noItems(p.intentCustom) && p.facts == null && p.who == null && /* Order is content, so a reordered sample is no longer the sample as shipped.
-       Reversible by construction: drag it back and this returns to true. */
-    cardOrderIsBase();
+    return !deskPackHolds();
   }
   function catalogEdited() {
-    return !sampleUntouched();
+    return deskPackHolds();
   }
-  function deskBranchHolds() {
+  function deskPackHolds() {
     const p = pack || {};
     const bare = (bag, k, read) => {
       const m = p[bag];
@@ -36563,11 +36611,14 @@ What is typed here stays in this browser.`;
       return Array.isArray(v) ? v.length > 0 : !!v && typeof v === "object" && Object.keys(v).length > 0;
     })) return true;
     const primary = CONTENT_LANGS[0] || "en";
-    if (CONTENT_LANGS.slice(1).some((l) => {
+    return CONTENT_LANGS.slice(1).some((l) => {
       const bag = catPackKey(l, primary);
       if (LOOSE_FIELDS.indexOf(bag) >= 0) return false;
       return differs(bag, (k) => catCatalogLabel(l, k));
-    })) return true;
+    });
+  }
+  function deskBranchHolds() {
+    if (deskPackHolds()) return true;
     return flagHolds();
   }
   function syncSampleMark() {
@@ -37718,8 +37769,7 @@ What is typed here stays in this browser.`;
     engine: t("What runs Etiuda Desk here, and what the screen offers it."),
     catalog: t("The catalog in use, and the file it came from."),
     storage: t("Where the desk keeps its memory, and its own state."),
-    layout: t("How the window is laid out, and the scenario panel."),
-    state: t("What you have made your own on this desk.")
+    layout: t("How the window is laid out, and the scenario panel.")
   });
   function mtNavHtml() {
     return mtPages().map((p) => {
@@ -38149,7 +38199,7 @@ What is typed here stays in this browser.`;
     const canDelete = !(cardCounts[k] || 0);
     const isCustomCat = !!(pack.customCats && pack.customCats[k]) && !BASE_CATS[k];
     const primary = CONTENT_LANGS[0] || "en";
-    const orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
+    let orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
     const origFor = (l) => l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
     const ownIc = (pack.catIcons || {})[k], ownCol = (pack.catColors || {})[k];
     let iconKey = ownIc && ownIc === catIconKey(k) ? ownIc : "", slot = hueIsOffered(ownCol) ? ownCol | 0 : null, always = isAlwaysCat(k);
@@ -38267,6 +38317,7 @@ What is typed here stays in this browser.`;
       if (nm && nm !== orig) {
         pack.catLabels[k] = nm;
         if (pack.customCats && pack.customCats[k]) pack.customCats[k] = nm;
+        orig = nm;
       }
       CONTENT_LANGS.slice(1).forEach((l) => {
         const bag = catPackKey(l, primary), base = catCatalogLabel(l, k), v = nameVal(l);
@@ -41837,7 +41888,7 @@ What is typed here stays in this browser.`;
     const name = String(file || ""), id = String(c && c.id || ""), pin = offerPin(c);
     return (files || []).some((f) => {
       if (!f || f.desk || f.builtIn) return false;
-      if (name && f.name === name) return true;
+      if (name && f.name === name && (!pin || !f.sha || f.sha === pin)) return true;
       return !!(id && pin && String(f.id || "") === id && f.sha === pin);
     });
   }
@@ -42937,7 +42988,7 @@ What is typed here stays in this browser.`;
     });
   }
   function mgCatTree() {
-    mgSent30Map = statsRecentUse(pack, void 0, 30);
+    mgSent30Map = statsRecentUse(pack, void 0, 30, true);
     let maxCardSent = 0;
     (cards || []).forEach((m) => {
       if (m) {
@@ -46359,14 +46410,20 @@ What is typed here stays in this browser.`;
     if (!entrySel) return false;
     const m = findCard(entrySel.id) || shown.find((x) => x && x.id === entrySel.id);
     if (!m) return false;
-    const shown_l = cardLang(m);
+    const selEl = document.querySelector("#list .txt.sel");
+    const card = selEl && typeof selEl.closest === "function" ? selEl.closest(".card[data-id]") : null;
+    const shown_l = card && card.dataset.id === m.id ? blockLang(selEl, m) : cardLang(m);
     const l = otherLang ? nextContentLang(shown_l) : shown_l;
     const ps = parts(m, l);
     if (!ps.length) {
       toast(t("No {LANG} version for this reply").replace("{LANG}", l.toUpperCase()));
       return true;
     }
-    const vi = Math.max(0, Math.min(ps.length - 1, entrySel.vi | 0));
+    const vi = Math.max(0, entrySel.vi | 0);
+    if (vi >= ps.length) {
+      toast(missingBlockMsg(m, l, vi));
+      return true;
+    }
     const id = entrySel.id;
     withAgentName(ps[vi], () => {
       copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
@@ -46383,7 +46440,11 @@ What is typed here stays in this browser.`;
       toast(t("No {LANG} version for this reply").replace("{LANG}", l.toUpperCase()));
       return true;
     }
-    const k = Math.max(0, Math.min(ps.length - 1, vi | 0));
+    const k = Math.max(0, vi | 0);
+    if (k >= ps.length) {
+      toast(missingBlockMsg(m, l, k));
+      return true;
+    }
     withAgentName(ps[k], () => {
       copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
       bumpUseCount(m.id, l, k);
@@ -49291,7 +49352,7 @@ What is typed here stays in this browser.`;
     if (!m) return null;
     const { l, ps } = pickBlocks(m, other);
     vi = vi | 0;
-    if (other && ps.length) vi = Math.min(vi, ps.length - 1);
+    if (vi >= 0 && ps.length && vi >= ps.length) return { say: missingBlockMsg(m, l, vi) };
     if (vi < 0 || vi >= ps.length) return null;
     if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
     let text = null;

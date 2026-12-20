@@ -2449,6 +2449,9 @@ function deskMarkTests() {
     cards: [{ id: "c-hello" }],
     pack: {},
     cardOrderIsBase: () => true,
+    LOOSE_FIELDS: JSON.parse(/const LOOSE_FIELDS=(\[[^\]]*\])/.exec(fileSrc)[1]),
+    CATS: {},
+    CONTENT_LANGS: ["en"],
     scheduleDeskBranch: () => {},
     catalogLoaded: () => false,
     storeCatalog: () => true,
@@ -2492,6 +2495,7 @@ function deskMarkTests() {
          "function placeDeskMark(", "function showDeskMark(", "function dropDeskMark(", "function deskMarkSentence("]
         .map(sliceFn).filter(Boolean).join("\n") + "\n"
       + extractDecl(fileSrc, "function deskMarkOf(") + "\n"
+      + extractDecl(fileSrc, "function deskPackHolds(") + "\n"
       + extractDecl(fileSrc, "function sampleUntouched(") + "\n"
       + extractDecl(fileSrc, "function takeCatalog(") + "\n"
       + extractDecl(fileSrc, "function syncSampleMark(") + "\n"
@@ -3467,7 +3471,7 @@ function markLab(o) {
     joinStands: () => false, heedJoin: () => {},
     startTour: () => log.push(["tour", Math.round(clock)]),
     applyUiLang: () => log.push(["repaint", Math.round(clock)]),
-    focusFirstEntryOnOpen: () => {}, focusEmptyLoadOnOpen: () => focuses.push(Math.round(clock)), greeting: () => "", render: () => {},
+    focusFirstEntryOnOpen: () => {}, focusEmptyLoadOnOpen: () => focuses.push(Math.round(clock)), greeting: () => "", dayPart: () => 0, render: () => {},
     warmMenu: () => warms.push(Math.round(clock)),
     /* a desk past the first-opening sign-in: no screen to show, so nothing waits on it */
     bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn()
@@ -3817,7 +3821,7 @@ function launchLab(o) {
     sb.afterShown = fn => fn();
     sb.focusFirstEntryOnOpen = () => {};
     sb.focusEmptyLoadOnOpen = () => {};
-    sb.greeting = () => "";
+    sb.greeting = () => ""; sb.dayPart = () => 0;
     sb.render = () => {};
     sb.warmMenu = () => {};
     sb.bootFirstSignin = () => {}; sb.firstSigninStands = () => false; sb.onFirstSigninClosed = fn => fn(); /* no first sign-in to show */
@@ -4331,7 +4335,7 @@ function launchFollowsTests() {
     doc.querySelectorAll = s => (s === '[role="dialog"]' && o.shownDialog ? [{ getClientRects: () => [{}] }] : []);
     const sb = { document: doc, requestAnimationFrame: fn => frames.push(fn), setTimeout: () => 0, setInterval: () => 0,
       ssGet: () => "1", ssSet: () => {}, mgReduceMotion: () => false, markCovered: () => false, fifthPhase: () => 0,
-      afterShown: fn => fn(), greeting: () => "", render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
+      afterShown: fn => fn(), greeting: () => "", dayPart: () => 0, render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
       bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn(), /* no first sign-in to show */
       launchMark: () => ({}), setEntrySel: () => {}, dialogStanding: () => !!o.dialog,
       listEntryEls: () => (o.cards ? [{ dataset: { v: "0" }, closest: () => ({ dataset: { id: "c1" } }) }] : []),

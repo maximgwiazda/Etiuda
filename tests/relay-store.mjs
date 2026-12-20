@@ -445,17 +445,16 @@ async function main() {
     const reread = (await enrolOf(w, "b")).json, third = await leaveOf(w, "b", { rev: reread.rev });
     w.R.clock.now += MIN;
     const back = await enrolOf(w, "b"), bare = await leaveOf(w, "b");
-    const moved = second.status === 409 && !!second.json && second.json.error === "list-moved" && second.json.rev === rev + 1;
+    const moved = second.status === 409 && !!second.json && second.json.error === "list-moved" && second.json.rev === rev + 1 && second.json.said === B.REASONS["list-moved"] && /^The account's list of synced computers /.test(second.json.said);
     const ok = up.r.status === 200 && rev === revB && [shifted, shaped, unsigned].every(r => refused(r, "bad-signature")) && held && first.status === 200 && moved && bStays && twice.status === 200
       && reread.rev === rev + 1 && third.status === 200 && back.status === 200 && bare.status === 200 && !on(b);
     return { ok, detail: brief({ rev, shifted: said(shifted), shaped: said(shaped), unsigned: said(unsigned), held, first: said(first), second: said(second), told: second.json && second.json.rev, bStays,
       twice: said(twice), reread: reread.rev, third: said(third), bare: said(bare) }) };
   }
-  /* A computer put back on the list after it was taken off is marked back in the list every computer reads, until it says by its own key that
-     the relay holds its whole place. The mark stands through its later enrolments, setting and clearing it each move the list, and a leave
+  /* A computer newly on the list, new to the store or put back after it was taken off, is marked back in the list every computer reads, until
+     it says by its own key that the relay holds its whole place. The mark stands through its later enrolments, setting and clearing it each move the list, and a leave
      decided on the list before is refused. Another key's word, one over a leave's bytes, one signed before the return, and one from a
-     computer not listed clear nothing; a repeat is done and moves nothing. A computer new to the list is never marked; one an older desk's
-     own list puts back is. */
+     computer not listed clear nothing; a repeat is done and moves nothing. One an older desk's own list puts there is marked too. */
   async function backScene() {
     const w = await storeTeam(), a = w.desks.a, b = w.desks.b, later = () => { w.R.clock.now += MIN; };
     const read = async () => { later(); const j = (await enrolOf(w, "a")).json; return { rev: j.rev, back: j.keys.filter(k => k.back === true).map(k => k.id).join() }; };
@@ -463,6 +462,8 @@ async function main() {
     await enrolOf(w, "b");
     newDesk(w, "n");
     await enrolOf(w, "n");
+    const first = await read(), everyone = ["a", "b", "n"].map(n => w.desks[n].keyId).sort().join(), firstAll = first.back.split(",").sort().join() === everyone;
+    for (const n of ["a", "b", "n"]) await wholeOf(w, n);
     const start = await read();
     await leaveOf(w, "b");
     const off = await read(), notListed = await wholeOf(w, "b");
@@ -481,10 +482,10 @@ async function main() {
     later();
     await devicesOf(w, listOf(w, ["a", "b"]), { by: b });
     const older = await read();
-    const ok = start.back === "" && off.back === "" && refused(notListed, "removed") && own === true && marked.back === b.keyId && marked.rev === off.rev + 1 && through.back === b.keyId
+    const ok = firstAll && start.back === "" && start.rev === first.rev + 3 && off.back === "" && refused(notListed, "removed") && own === true && marked.back === b.keyId && marked.rev === off.rev + 1 && through.back === b.keyId
       && refused(forged, "bad-signature") && refused(asLeave, "bad-signature") && said(before) === "nonce-stale" && still.back === b.keyId && still.rev === decided
       && whole.status === 200 && whole.json.rev === decided + 1 && clear.back === "" && clear.rev === decided + 1 && twice.status === 200 && after.rev === decided + 1 && said(late) === "list-moved" && older.back === b.keyId;
-    return { ok, detail: brief({ start: start.back, notListed: said(notListed), own, revs: [off.rev, marked.rev, still.rev, clear.rev, after.rev], through: through.back === b.keyId, forged: said(forged), asLeave: said(asLeave),
+    return { ok, detail: brief({ firstAll, start: start.back, notListed: said(notListed), own, revs: [off.rev, marked.rev, still.rev, clear.rev, after.rev], through: through.back === b.keyId, forged: said(forged), asLeave: said(asLeave),
       before: said(before), whole: said(whole), cleared: clear.back === "", twice: said(twice), late: said(late), olderWayMarked: older.back === b.keyId }) };
   }
   /* An older desk's whole list adds nobody but its poster: a list naming x, posted by a, does not enrol x; and leaving itself out takes the
@@ -702,7 +703,7 @@ async function main() {
     ["st6c", seenScene, "a computer's seen day is kept under day:, never seen:, written at its hello only when the day changes"],
     ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello, an enrolment signed before its leave changes nothing, and it enrols itself again"],
     ["st6f", leaveRevScene, "two leaves decided on one list revision: the first is taken, the second is refused list-moved with the present revision, stays listed with its files, and leaves once it has read the list again; a repeat of a leave taken is done, a revision unsigned or out of shape is refused, and a leave naming none is taken"],
-    ["st6g", backScene, "a computer put back on the list is marked back in the list every computer reads, through its later enrolments, until its own key says the relay holds its whole place; another key's word, a leave's bytes, one signed before the return and one from a computer not listed clear nothing; setting and clearing each move the list, and a repeat moves nothing"],
+    ["st6g", backScene, "a computer newly on the list, new to the store or put back, is marked back in the list every computer reads, through its later enrolments, until its own key says the relay holds its whole place; another key's word, a leave's bytes, one signed before the return and one from a computer not listed clear nothing; setting and clearing each move the list, and a repeat moves nothing"],
     ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok; the poster enrolling itself afterwards gains S's entry signature and moves the list"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
@@ -783,7 +784,7 @@ async function main() {
     ["core", "store-seen", "st6c", "a hello marks no day"],
     ["core", "leave-sig", "st6d", "another key's leave takes a computer off"],
     ["core", "leave-rev", "st6f", "a leave decided on a list that has moved since is taken"],
-    ["core", "store-back", "st6g", "a computer put back is on the list as if it had never left"],
+    ["core", "store-back", "st6g", "a computer newly on the list counts as whole before it says so"],
     ["core", "whole-sig", "st6g", "another key's word clears the mark"],
     ["core", "whole-after-enrol", "st6g", "a word signed before the return clears the mark"],
     ["core", "whole-moves", "st6g", "clearing the mark leaves the list's revision where it was"],

@@ -13,7 +13,7 @@ import { cardInActiveCats } from "./card-counts.js";
 import { cardHitsSelectedIntent, cardIntentLinks, relevanceRank } from "./card-intent.js";
 import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts } from "./card-model.js";
 import { fill, intentFieldAt, intentNavName } from "./intent-text.js";
-import { bumpUseCount, copiedToastMsg } from "./list-pointer.js";
+import { bumpUseCount, copiedToastMsg, missingBlockMsg } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
 import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
@@ -280,7 +280,7 @@ function pickCopy(id,vi,other,of){
   if(!m) return null;
   const {l,ps}=pickBlocks(m,other);
   vi=vi|0;
-  if(other && ps.length) vi=Math.min(vi,ps.length-1);
+  if(vi>=0 && ps.length && vi>=ps.length) return {say:missingBlockMsg(m,l,vi)};
   if(vi<0 || vi>=ps.length) return null;
   if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
   let text=null;

@@ -19,7 +19,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 38;
+const EXPECTED = 44;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -596,6 +596,56 @@ try {
       "1013ur (" + lang + ") Keep on a reply writing a former spelling keeps nothing and says one line: Decline it and ask its sender, by name where the item names them", said);
   }
 
+  /* 4c. A shared reply with next links: Keep carries the ones the recipient's catalog has and drops the rest; a Keep that fails leaves
+     the buttons usable and says the one line. */
+  const nextInbox = () => [{ id: "a".repeat(32), from: "k-1111111111111111", fromName: "Ewa Nowak", team: "t-0123456789abcdef", note: "",
+    card: { id: "u:shared-nx", shelf: FIRST_SHELF, bodyShape: "plain", title: { en: "Linked" }, body: { en: "Body." },
+      next: [{ to: FIRST_ID }, { to: "u:not-here" }] } }];
+  const keepNext = async (pageUrl, inbox) => {
+    const p = await boot(pageUrl, { onTeam: true, inbox });
+    try {
+      await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
+      await p.click('.e-share-in-bub [data-share-in="keep"]');
+      await sleep(250);
+      return await p.evaluate(() => {
+        const c = (pack.custom || []).find((x) => x && x.id === "u:shared-nx-kept");
+        return { kept: !!c, next: c && Array.isArray(c.next) ? c.next.map((e) => e.to) : null,
+          off: [...document.querySelectorAll('.e-share-in-bub [data-share-in]')].map((b) => b.disabled),
+          why: (document.querySelector(".e-share-in-why") || {}).textContent || "" };
+      });
+    } finally { await closePage(p); }
+  };
+  const nextKept = await keepNext(url, nextInbox());
+  check(nextKept.kept && JSON.stringify(nextKept.next) === JSON.stringify([FIRST_ID]),
+    "1013nx Keep on a reply with next links keeps it with the links its recipient's catalog has and drops the rest", nextKept);
+  const noBody = nextInbox(); noBody[0].card.body = { en: "" };
+  const nextFailed = await keepNext(url, noBody);
+  check(!nextFailed.kept && nextFailed.off.length === 3 && nextFailed.off.every((x) => x === false) && nextFailed.why === "This reply could not be kept just now.",
+    "1013nf a Keep the page cannot make leaves Later, Decline and Keep usable and says the one line", nextFailed);
+
+  /* 4d. A Keep whose save is refused keeps nothing: the reply stays in the inbox, is not in the desk's replies, and Keep is usable again. */
+  const keepRefusedWrite = async (pageUrl) => {
+    const p = await boot(pageUrl, { onTeam: true, inbox: nextInbox() });
+    try {
+      await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
+      await p.evaluate(() => {
+        const real = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) { if (/Pack/.test(String(k))) throw new Error("full"); return real.apply(this, arguments); };
+      });
+      await p.click('.e-share-in-bub [data-share-in="keep"]');
+      await sleep(300);
+      return await p.evaluate(() => ({
+        inReplies: (pack.custom || []).some((x) => x && x.id === "u:shared-nx-kept"),
+        stillAsked: !!document.querySelector(".e-share-in-bub"),
+        dropped: window.__calls.some((c) => c.op === "share-drop"),
+        off: [...document.querySelectorAll('.e-share-in-bub [data-share-in]')].map((b) => b.disabled),
+        why: (document.querySelector(".e-share-in-why") || {}).textContent || "" }));
+    } finally { await closePage(p); }
+  };
+  const refusedKeep = await keepRefusedWrite(url);
+  check(!refusedKeep.inReplies && refusedKeep.stillAsked && !refusedKeep.dropped && refusedKeep.off.every((x) => x === false) && refusedKeep.why === "This reply could not be kept just now.",
+    "1013ks a Keep whose write is refused leaves the reply in the inbox and out of the desk's replies, says the one line and leaves the buttons usable", refusedKeep);
+
   /* 5. Plants on the page's deciding lines (inline on scratch copy of built page, never touching src/) */
   if (PLANTS_OFF) {
     skip("1013up1 lifting plant:share-verdict-first adds card when verdict refuses");
@@ -604,6 +654,9 @@ try {
     skip("1013kp1 lifting the several-keepers count shows one name");
     skip("1013kp2 moving the receipt before the write sends it with nothing written");
     skip("1013urp lifting plant:share-keep-refusal keeps a reply writing a former spelling");
+    skip("1013nxp lifting the carried-links filter keeps a link to a reply the recipient lacks");
+    skip("1013nfp lifting the failed-keep catch leaves the buttons disabled");
+    skip("1013ksp lifting the save check keeps and drops a reply whose write was refused");
   } else {
     const plant = (tag, re, rep) => {
       const m = RAW.match(re);
@@ -679,6 +732,17 @@ try {
     const ur = plant("keep-refusal", /sharedReplyRefusal\(cur\.card, cur\.fromName\)/, "\"\"");
     const redUr = ur ? await keepRefused(ur, "en", 1) : null;
     check(!!ur && !!redUr && redUr[0].why === "" && redUr[0].kept > 0, "1013urp lifting plant:share-keep-refusal keeps a reply writing a former spelling", { located: !!ur, redUr });
+
+    const nxp = plant("carried-links", /const carried = sentNext\.filter\([^;]*\);/, "const carried = sentNext;");
+    const redNx = nxp ? await keepNext(nxp, nextInbox()) : null;
+    check(!!nxp && !!redNx && JSON.stringify(redNx.next) !== JSON.stringify([FIRST_ID]), "1013nxp lifting the carried-links filter keeps a link to a reply the recipient lacks", { located: !!nxp, redNx });
+    const nfp = plant("failed-keep", /await keepIt\(\);\s*\} catch \(_\) \{/, "await keepIt(); } catch (_) { throw _;");
+    const ksp = plant("save-checked", /if \(savePack\(\[entry\.id\]\) === false\) \{/, "if (false) {");
+    const redKs = ksp ? await keepRefusedWrite(ksp) : null;
+    check(!!ksp && !!redKs && (redKs.inReplies || redKs.dropped), "1013ksp lifting the save check keeps and drops a reply whose write was refused", { located: !!ksp, redKs });
+    const noBodyP = nextInbox(); noBodyP[0].card.body = { en: "" };
+    const redNf = nfp ? await keepNext(nfp, noBodyP) : null;
+    check(!!nfp && !!redNf && redNf.off.some((x) => x === true), "1013nfp lifting the failed-keep catch leaves the buttons disabled", { located: !!nfp, redNf });
   }
 } finally {
   if (browser) await Promise.race([browser.close().catch(() => {}), sleep(5000)]);
