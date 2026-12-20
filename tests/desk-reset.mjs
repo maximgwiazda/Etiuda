@@ -474,7 +474,8 @@ function shellLeg(mod) {
       linked = true;
     } catch (e) { linked = false; }
 
-    /* The Library's reading of the folder (shell/main.js ecFilesIn), by the same rule: it lists no file Reset leaves. */
+    /* The Library's reading of the folder (shell/main.js ecFilesIn) lists every catalog file there, one Reset leaves included, so
+       no work is hidden. */
     let listed = null;
     try {
       const mainSrc = shellText(ROOT), head = "\nfunction ecFilesIn(", part = fileOf(mainSrc, head), at = part.indexOf(head);
@@ -494,10 +495,10 @@ function shellLeg(mod) {
       && mod.wouldStartNew(user) === true,
       "4d4 the stand-in loses the desk, the tabs and the window, keeps both licence files byte for byte, and would start as a first run");
     check(gone(path.join(docs, "shop.ec")) && gone(path.join(docs, "etiuda-team.json")) && gone(path.join(docs, "etiuda-ring.json"))
-      && fs.existsSync(path.join(docs, longName)) && JSON.stringify(listed) === JSON.stringify(["shop.ec"])
+      && fs.existsSync(path.join(docs, longName)) && JSON.stringify(listed) === JSON.stringify([longName, "shop.ec"].sort())
       && fs.readFileSync(path.join(docs, "notes.txt"), "utf8") === "leave me"
       && fs.readFileSync(path.join(docs, "keep", "photo.txt"), "utf8") === "leave me too",
-      "4d5 the desk's own catalog folder loses only its desk files, and keeps a file whose name counts as no catalog");
+      "4d5 the desk's own catalog folder loses only its desk files, and keeps a file whose name the sync does not carry, which the Library lists");
     const again = fs.mkdtempSync(path.join(lab, "user-chosen-"));
     write(path.join(again, "desk.json"), "{}");
     write(path.join(again, "etiuda-license.js"), licence);

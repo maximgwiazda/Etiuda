@@ -95,7 +95,7 @@ function notifyFirstClose(opts) {
   return notifyFirstCloseOf(opts);
 }
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
-/* One rule of which files are catalogs: the Library, the sync, the set-aside, Reset's warning and Reset's removal read the same. */
+/* Which catalog files are carried or copied: the sync, the set-aside, Reset's warning, Reset's removal and keepCatalogCopy read the same. */
 const { CATALOG_RE: CATALOG_NAME_RE } = require(path.join(__dirname, "sync", "sync.cjs"));
 const { honourPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
@@ -441,7 +441,8 @@ function ecFilesIn(dir) {
   if (!folderAnswers(dir)) return [];
   let names = [];
   try { names = fs.readdirSync(dir); } catch { return []; }
-  return names.filter(n => CATALOG_NAME_RE.test(n))
+  /* Every catalog file is listed, one the sync does not carry (CATALOG_NAME_RE) included: leaving it out would hide work. */
+  return names.filter(n => /\.ec$/i.test(n))
     .map(n => { const f = path.join(dir, n); try { return { f: f, mt: fs.statSync(f).mtimeMs }; } catch { return null; } })
     .filter(Boolean)
     .sort((a, b) => b.mt - a.mt || (a.f < b.f ? -1 : a.f > b.f ? 1 : 0))
