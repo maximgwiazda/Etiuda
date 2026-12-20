@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 194 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 196 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1389,7 +1389,13 @@ try {
     const wantOther = deskCopyOther("c-kettle", 0);
     const sentAt = desk.sent.length, clipAt = clip.length;
     const tookOther = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-kettle", vi: 0, other: 1 }));
-    const askedOther = desk.sent.slice(sentAt).filter(a => a[0] === "etiuda:pick-ask" && a[2] === "copy").map(a => a[3]);
+    const askedAt = desk.sent.length;
+    if (!pw.visible) { held.get("Control+Shift+Space")(); await until(() => pw.visible); }
+    await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-gone", vi: 0, of: "t:wick" }));
+    const carried = desk.sent.slice(askedAt).filter(a => a[0] === "etiuda:pick-ask" && a[2] === "copy").map(a => a[3]);
+    held.get("Control+Shift+Space")(); await until(() => !pw.visible);
+    check(carried.join() === JSON.stringify({ id: "c-gone", vi: 0, of: "t:wick" }), "cr5 the shell passes on the suggestion a copy was seen under: " + carried.join());
+    const askedOther = desk.sent.slice(sentAt, askedAt).filter(a => a[0] === "etiuda:pick-ask" && a[2] === "copy").map(a => a[3]);
     check(tookOther === true && clip.length === clipAt + 1 && clip[clip.length - 1] === SH.pickClipText(wantOther, process.platform)
       && /second language/.test(wantOther) && askedOther.join() === JSON.stringify({ id: "c-kettle", vi: 0, other: 1 }),
       "7l Shift+Enter in the picker puts the desk's own Shift+Enter copy on the clipboard, the shell asking the desk for the other"
@@ -1736,7 +1742,7 @@ try {
       + J4({ looked: on.looked, rows: shown(on), calls: on.calls }));
     on.key("ArrowDown"); on.key("Enter");
     await on.tick5();
-    check(J4(on.calls) === '["copy {\\"id\\":\\"t:post-2\\",\\"vi\\":0}"]',
+    check(J4(on.calls) === J4(['copy {"id":"t:post-2","vi":0,"of":"t:post"}']),
       "4r2 the arrow keys walk the rows as they walk the resting list, and Enter on one is the one copy a pick is, nothing else sent: " + J4(on.calls));
     const none = await rowsRun(script, { selected: SEL, suggest: [] });
     const noSel = await rowsRun(script, { suggest: SG });
@@ -2710,6 +2716,38 @@ try {
     { stop: true, rowsOf: id => pickAnswer("suggest-rows", { id: id }) });
   check(desk6run.opened.looked.join() === "t:wick" && /Linked reply/.test(desk6run.html()) && desk6run.calls.length === 0 && desk6() === before6,
     "6o3 the page over this desk draws the linked card's reply as its row, sends nothing, and the desk is as it was: " + desk6run.html().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 120));
+  /* cr4: THE REPLY SEEN UNDER A SUGGESTION IS THE REPLY COPIED. Nothing is chosen on the desk; the page draws the suggestion's rows
+     and Enter's own message, carried by the shell's handler, is put to the desk. Its one-line text is the excerpt that was shown,
+     the desk's chosen scenarios stand as they were, and the same row asked for with the agent's name missing carries the suggestion
+     through that question too. */
+  {
+    AS.setCards([{ id: "c-linked", c: "orders", t: "Linked reply", en: "This is about {SCENARIO_INSTRUMENTAL} today.", intents: ["t:wick"] },
+      { id: "c-signed", c: "orders", t: "Signed reply", en: "About {SCENARIO_INSTRUMENTAL}, {AGENT}", intents: ["t:wick"] }]);
+    const seen = await runSelPage(script, { selected: "where is my lamp", suggest: [{ id: "t:wick", name: "Wick" }] },
+      { stop: true, rowsOf: id => pickAnswer("suggest-rows", { id: id }) });
+    const shownRow = pickAnswer("suggest-rows", { id: "t:wick" }).rows.find(r => r.id === "c-linked") || {};
+    seen.key("Enter");
+    const sentCopy = JSON.parse((seen.calls[0] || "copy {}").slice(5));
+    const chosen0 = JSON.stringify(AS.intentIdxs);
+    const gotCopy = pickAnswer("copy", sentCopy);
+    const bare = pickAnswer("copy", { id: "c-linked", vi: 0 });
+    AS.setIntentIdxs([]);
+    ST.lsDel("eNameAsked"); ST.lsDel("eAgent");
+    const askBack = pickAnswer("copy", { id: "c-signed", vi: 0, of: "t:wick" });
+    ST.lsSet("eNameAsked", "1"); ST.lsSet("eAgent", "Kate");
+    let askedText = null;
+    navigator.clipboard = { writeText: t => { askedText = t; return { then() {} }; } };
+    pickAnswer("ask", askBack && askBack.ask);
+    navigator.clipboard = null;
+    const usedGone = uses("c-linked"), goneOf = pickAnswer("copy", { id: "c-linked", vi: 0, of: "t:nothing" });
+    check(shownRow.x === "This is about lantern today." && sentCopy.id === "c-linked" && !!gotCopy && gotCopy.text === shownRow.x
+      && bare.text !== shownRow.x && JSON.stringify(AS.intentIdxs) === chosen0 && chosen0 === "[]"
+      && JSON.stringify(askBack) === JSON.stringify({ ask: { id: "c-signed", vi: 0, of: "t:wick" } }) && askedText === "About lantern, Kate"
+      && goneOf === null && uses("c-linked") === usedGone,
+      "cr4 a reply seen under a suggestion is copied as it was seen, through the agent's-name question too, the desk's chosen scenarios left as they were, and one whose suggestion has gone copies and counts nothing: "
+      + JSON.stringify({ shown: shownRow.x, sent: sentCopy, copied: gotCopy && gotCopy.text, ask: askBack, asked: askedText, gone: goneOf }));
+  }
+  AS.setCards(bandedRow1.map(c => Object.assign({}, c)));
   const tookRow1 = pickAnswer("suggest-take", { id: "t:wick" });
   check(tookRow1 && tookRow1.rows && tookRow1.rows[0] && tookRow1.rows[0].id === "c-linked",
     "6o on a desk where an unlinked card has 5 copies and the linked one has 0, taking the suggestion puts the linked card at row 0: "

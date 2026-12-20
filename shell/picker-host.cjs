@@ -420,7 +420,8 @@ function pickPage() {
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       if (!Array.isArray(o.rows) || !o.rows.length) return;
-      rows = o.rows;
+      /* Each row names the suggestion it was drawn under, so its copy is filled as it was seen. */
+      rows = o.rows.map(r => Object.assign({}, r, { of: first }));
       said = o.count || "";
       rowsOf = first;
       at = 0;
@@ -808,7 +809,7 @@ function pickPage() {
   };
   const take = (r, other) => {
     if (!r) return;
-    const what = r.again ? { last: true } : { id: r.id, vi: r.vi };
+    const what = r.again ? { last: true } : r.of ? { id: r.id, vi: r.vi, of: r.of } : { id: r.id, vi: r.vi };
     sendName();
     P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what));
   };

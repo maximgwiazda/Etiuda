@@ -14813,6 +14813,7 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
   let pick = {};
   try { pick = JSON.parse(String(what || "")) || {}; } catch { pick = {}; }
   const arg = pick.last ? { last: true } : { id: String(pick.id || ""), vi: pick.vi | 0 };
+  if (!pick.last && pick.of) arg.of = String(pick.of).slice(0, 80);
   if (pick.other) arg.other = 1;
   return askDesk("copy", arg).then(v => {
     if (v && typeof v.text === "string") {
