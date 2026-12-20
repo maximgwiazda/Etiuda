@@ -8885,13 +8885,18 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   /* Nothing goes while something still waits to sync, until the person has read that it will be lost (`read`, after resetSend said so). */
   const waits = resetSyncOn() && !(read === true && !!who && resetRead === who) ? resetWaits() : "";
   if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
-  const owed = resetLeaveOwed();
+  /* The store is left first, its sync stopped before: a cycle ending before the leave reaches the relay would send the place and let the note
+     of it go. Where the list moves at each try nothing has been sent or removed yet, and nothing is. */
+  const keys = storeLocal() || storeLeaveKeys();
+  if (keys) storeSyncStop();
+  const left = keys ? await resetStoreLeave(keys) : null;
+  if (left && left.said === "moved") { storeTurn(); return { ok: false, reason: "list-moved" }; } /* plant:reset-list-moved */
+  const owed = resetLeaveOwed(left && left.said === "owed" ? left.keys : null);
   if (owed) {
     try {
       resetLeaveAdd(owed);
-      /* A Reset that then stops short keeps this computer's key, and it enrols again under it. Its sync is stopped first: a cycle ending before
-         the leave reaches the relay would send the place and let the note go. */
-      if (owed.store) { storeSyncStop(); storeAway((storeLocal() || storeLeaveKeys()).rt, "left"); }
+      /* A Reset that then stops short keeps this computer's key, and it enrols again under it. */
+      if (owed.store) storeAway(keys.rt, "left");
     } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
@@ -8907,6 +8912,8 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
   }
+  /* Nothing reset: the sync this Reset stopped starts again at once. */
+  else if (keys) storeTurn(); /* plant:reset-unstaged */
   return staged;
 });
 ipcMain.handle("etiuda:reset-retry", (e) => {
@@ -12484,10 +12491,9 @@ function signinOutAgain() {
   if (!me || me.key !== s.out) { delete s.out; signinSave(); return Promise.resolve(false); }
   return signinOutSend(s.out); /* plant:out-again */
 }
-/* RESET SIGNS OUT FIRST. The reset removes this desk's key, so what the key owes is settled before: where an account is held or a sign
-   out is owed, its signout/desk, and where a store's keys are held, the store's leave at its relay, unless the person's synced copy has no
-   other holder (storeCarried). What does not reach is kept in
-   RESET_LEAVE_NAME, which the reset keeps, with the old key still sealed, and sent after the reset (resetLeaveAgain). */
+/* RESET SIGNS OUT FIRST. The reset removes this desk's key, so what the key owes is settled before: where a store's keys
+   are held, the store's leave at its relay, unless the person's synced copy has no other holder (resetStoreLeave), then where an account is
+   held or a sign out is owed, its signout/desk. What does not reach is kept in RESET_LEAVE_NAME, which the reset keeps, with the old key still sealed, and sent after the reset (resetLeaveAgain). */
 const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8;
 function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
 /* The keys owed for, {desk, priv, out, store} each, a later reset's beside an earlier's still owed. */
@@ -12505,14 +12511,22 @@ function resetLeaveWrite(list) {
   writeReplacing(resetLeaveFile(), JSON.stringify({ kind: RESET_LEAVE_KIND, format: 1, owed: owed }));
 }
 function resetLeaveAdd(x) { resetLeaveWrite(resetLeaveRead().filter(y => y.desk !== x.desk).concat([x]).slice(-RESET_LEAVE_MAX)); }
-/* What the reset owes for this desk's key, written before the reset is staged; null where it owes nothing. */
-function resetLeaveOwed() {
+/* The store left before anything else of the reset, RESET_LEAVE_WAIT_MS at most, as storeLeaveJudged answers it. */
+async function resetStoreLeave(keys) {
+  let live = true, timer = null;
+  const late = new Promise(r => { timer = setTimeout(() => { live = false; r(null); }, RESET_LEAVE_WAIT_MS); });
+  const said = await Promise.race([storeLeaveJudged(keys, storeNow && storeNow.store ? storeNow.store : null, () => live), late]);
+  clearTimeout(timer);
+  return said || storeLeaveLast(keys);
+}
+/* What the reset owes for this desk's key, `keys` the store whose leave is still owed, written before the reset is staged; null where it owes
+   nothing. */
+function resetLeaveOwed(keys) {
   const s = signinState(), me = branchIdentity(false);
   if (!me || !deskBranch || !deskBranch.sign || typeof deskBranch.sign.priv !== "string") return null;
   const out = signinOutWanted(s, me) || (!s.held && s.out === me.key);
-  const keys = storeLocal() || storeLeaveKeys();
   let store = "";
-  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */ try { store = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { store = ""; } }
+  if (keys) { try { store = safeStorage.encryptString(StoreLib().owedText(keys)).toString("base64"); } catch { store = ""; } }
   return out || store ? { desk: me.key, priv: deskBranch.sign.priv, out: out, store: store } : null;
 }
 /* Whether this computer may leave store `rt` with nothing lost: another computer holds all it synced there (sync.cjs carried). Where none does
@@ -12543,8 +12557,8 @@ async function resetLeaveSend() {
     if (x.out) d.out = (await signoutAsk({ sign: sign, serviceAsk: signinIo({ loop: null }).serviceAsk }, x.desk, Date.now)) === true;
     if (x.store) {
       let keys = null;
-      try { keys = StoreLib().keyRead(String(safeStorage.decryptString(Buffer.from(x.store, "base64")))); } catch { keys = null; }
-      d.store = !keys || (await StoreLib().storeLeave({ keys, relay: { leave: k => storeRelayLeave(k, { id: branchIdOf(x.desk), key: x.desk }, sign) } })).ok === true;
+      try { keys = StoreLib().owedRead(String(safeStorage.decryptString(Buffer.from(x.store, "base64")))); } catch { keys = null; }
+      d.store = !keys || (await StoreLib().storeLeave({ keys, relay: { leave: k => storeRelayLeave(k, { id: branchIdOf(x.desk), key: x.desk }, sign) } })).done === true;
     }
   }
   /* Read again before writing: a reset may have added its own meanwhile. */
@@ -13076,7 +13090,7 @@ async function storeRelayPost(url, body) {
     let j = null;
     try { j = JSON.parse(res.bytes.toString("utf8")); } catch { j = null; }
     if (res.status === 200) return { ok: true, json: j };
-    return { ok: false, why: j && typeof j.error === "string" ? j.error.slice(0, 40) : "relay" };
+    return { ok: false, why: j && typeof j.error === "string" ? j.error.slice(0, 40) : "relay", status: res.status };
   } catch { return { ok: false, why: "relay" }; }
 }
 async function storeRelayCreate(keys, grant) {
@@ -13101,13 +13115,22 @@ async function storeRelayEnrol(keys, cert, me, on) {
   const j = r.json && typeof r.json === "object" ? r.json : {};
   return Array.isArray(j.keys) ? { ok: true, rev: j.rev, keys: j.keys } : { ok: false, why: "relay" };
 }
-/* This desk leaves by itself, signed by its own key alone. */
+/* This desk's word that the relay holds its whole place, {ok, rev}; a relay without the route (404) has nothing to be told. */
+async function storeRelayWhole(keys, me) {
+  const at = storeRelayAt(keys);
+  if (!at) return { ok: false, why: "relay" };
+  const t = Date.now(), sig = String(signinSign(StoreLib().wholeBytes(keys.rt, t, me.id)) || "");
+  if (!/^[0-9a-f]{128}$/.test(sig)) return { ok: false, why: "relay" };
+  const r = await storeRelayPost(at + "/t/" + keys.rt + "/whole", { key: me.id, pub: me.key, t, sig });
+  return r.ok ? { ok: true, rev: r.json && r.json.rev } : r.status === 404 ? { ok: true } : r; /* plant:whole-older */
+}
+/* This desk leaves by itself, signed by its own key alone, naming the list revision it was decided on where the keys carry one (leaveRev). */
 async function storeRelayLeave(keys, me, sign) {
   const at = storeRelayAt(keys);
   if (!at) return { ok: false, why: "relay" };
-  const t = Date.now(), sig = String((sign || signinSign)(StoreLib().leaveBytes(keys.rt, t, me.id)) || "");
+  const rev = keys.leaveRev, t = Date.now(), sig = String((sign || signinSign)(StoreLib().leaveBytes(keys.rt, t, me.id, rev)) || "");
   if (!/^[0-9a-f]{128}$/.test(sig)) return { ok: false, why: "relay" };
-  const r = await storeRelayPost(at + "/t/" + keys.rt + "/leave", { key: me.id, pub: me.key, t, sig });
+  const r = await storeRelayPost(at + "/t/" + keys.rt + "/leave", Object.assign({ key: me.id, pub: me.key, t, sig }, rev === undefined ? {} : { rev }));
   return r.ok ? { ok: true } : r;
 }
 /* A look's answer kept: the state, the store certificate where it is on, the reason; the reason sayOnce would say kept in store.json. */
@@ -13258,26 +13281,27 @@ async function storeEndEverywhere(keys) {
   if (mark) storeMarkOwe(keys.rt, mark); /* plant:store-mark-owe */
   return ended;
 }
-/* THIS COMPUTER LEAVES THE STORE when turned off here (store.cjs storeLeave), its keys kept sealed as `leave` until the relay lists it no
-   more: tried at once, and again after each seated sign-in or renewal; On here drops it, this computer enrolling again. Where nothing
+/* THIS COMPUTER LEAVES THE STORE when turned off here (storeLeaveJudged), its keys kept sealed as `leave` where the relay does not answer,
+   until it lists it no more or its list has moved: tried again after each seated sign-in or renewal; On here drops it, this computer enrolling again. Where nothing
    seals for real, in memory alone. */
 let storeLeaveHere = null, storeLeaveFlight = null;
 function storeLeaveKeys() {
   if (!storeMine()) return null;
   const v = storeState().leave;
   if (!v) return storeLeaveHere;
-  try { return StoreLib().keyRead(String(safeStorage.decryptString(Buffer.from(v, "base64")))); } catch { return null; }
+  try { return StoreLib().owedRead(String(safeStorage.decryptString(Buffer.from(v, "base64")))); } catch { return null; }
 }
 function storeLeaveOwe(keys) {
   const s = storeState();
   storeLeaveHere = keys || null;
   s.leave = "";
   if (keys) s.away = StoreLib().storeTag(keys.rt) + ":left";
-  if (keys && sealsForReal(safeStorage, process.platform)) { try { s.leave = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { s.leave = ""; } }
+  if (keys && sealsForReal(safeStorage, process.platform)) { try { s.leave = safeStorage.encryptString(StoreLib().owedText(keys)).toString("base64"); } catch { s.leave = ""; } }
   storeSave();
 }
 /* THIS COMPUTER IS OFF STORE `rt`'S LIST, left or taken off, and the relay no longer serves what it sent: "<store tag>:left" from before it can
-   enrol again, "owed" while its whole place goes once more, and gone once the relay has it all (sync.cjs placeAgain). */
+   enrol again, "owed" while its whole place goes, as a computer just added sends it, and gone once the relay has it all and was told so
+   (sync.cjs placeAgain). */
 function storeAway(rt, word) {
   const s = storeState(), next = word ? StoreLib().storeTag(rt) + ":" + word : "";
   if ((s.away || "") !== next) { s.away = next; storeSave(); }
@@ -13295,6 +13319,45 @@ async function storeEnrolHere(keys, cert, me, on, ours) {
   }
   return storeRelayEnrol(keys, cert, me, on);
 }
+/* A STORE IS LEFT ONLY ON THE LIST AS IT STANDS: enrolled again with no On, judged on the list the relay answers (sync.cjs carried), then left
+   naming that list's revision, read and judged again where it moved meanwhile. Answers {said}: "left"; "stays", no other computer holding
+   it all; "moved", the list moving at each try; or "owed", the relay not answering, with `keys` to send later. `live` stops it between steps. */
+const STORE_LEAVE_TRIES = 3;
+async function storeLeaveJudged(keys, cert, live) {
+  const me = branchIdentity(false), sync = storeSyncOf(), L = StoreLib(), was = storeState().away || "";
+  if (!me || !sync) return { said: "stays" };
+  if (!cert || (harnessLaunch() && !signinLabHeld())) return storeLeaveLast(keys);
+  for (let i = 0; i < STORE_LEAVE_TRIES; i++) {
+    const e = await storeRelayEnrol(keys, cert, me, false);
+    if (!live()) return { said: "stays" };
+    if (e.why === "capped" || e.why === "taken-off") { storeAway(keys.rt, "left"); return { said: "left", keys: keys }; }
+    if (!e.ok || !Number.isSafeInteger(e.rev)) return storeLeaveLast(keys);
+    if (!sync.carried(keys.rt, L.storeRoster(keys, e.keys))) return { said: "stays" }; /* plant:leave-judged */
+    const at = Object.assign({}, keys, { leaveRev: e.rev });
+    /* Noted before it is sent: an On while the answer is out sends the whole place again. */
+    storeAway(keys.rt, "left");
+    const r = await L.storeLeave({ keys: at, relay: { leave: k => storeRelayLeave(k, me) } });
+    if (r.ok) return { said: "left", keys: at };
+    if (r.why !== "list-moved") return { said: "owed", keys: at };
+    if (!live()) return { said: "stays" };
+    storeState().away = was; storeSave();
+  }
+  return { said: "moved" };
+}
+/* The relay not answering: judged on the last look's list, and owed naming that list, so one that has moved by the time it is sent keeps this
+   computer on it. A leave owed from before that names none is sent as it is. */
+function storeLeaveLast(keys) {
+  if (!storeCarried(keys.rt)) return { said: "stays" };
+  const [tag, rev] = (storeState().listed || "").split(":");
+  return { said: "owed", keys: storeLeaveKeys() || tag !== StoreLib().storeTag(keys.rt) ? keys : Object.assign({}, keys, { leaveRev: Number(rev) }) };
+}
+/* Sync turned off here: the store left as judged, or owed, while the switch and the account stand as they did. */
+async function storeLeaveOff(keys, cert) {
+  const at = storeSwitchNo, who = storeSeatedWho(), live = () => storeSwitchNo === at && !!who && storeSeatedWho() === who;
+  const r = await storeLeaveJudged(keys, cert, live);
+  if (r.said === "owed" && live()) storeLeaveOwe(r.keys);
+  return r;
+}
 function storeLeaveNow(cert) {
   if (!storeOffered()) return Promise.resolve(false);
   if (storeLeaveFlight) return storeLeaveFlight;
@@ -13309,7 +13372,7 @@ async function storeLeaveTry(cert) {
   const me = branchIdentity(false);
   if (!me) return false;
   const r = await StoreLib().storeLeave({ keys, relay: { leave: k => storeRelayLeave(k, me) } });
-  if (!r.ok) return false;
+  if (!r.done) return false;
   const now = storeLeaveKeys();
   if (now && now.rt === keys.rt) storeLeaveOwe(null);
   return true;
@@ -13376,9 +13439,7 @@ async function storeSetNow(what) {
     return storeView();
   }
   const keys = what === "everywhere" ? storeLocal() : null, mine = what === "here" ? storeLocal() : null;
-  const leaving = mine && storeCarried(mine.rt) ? mine : null; /* plant:off-copy-kept */
   const cert = storeNow && storeNow.store ? storeNow.store : null;
-  if (leaving) storeLeaveOwe(leaving);
   s.off = true;
   s.keys = "";
   s.until = 0;
@@ -13390,10 +13451,10 @@ async function storeSetNow(what) {
   storeAgainStop();
   storeSave();
   if (keys) await storeEndEverywhere(keys).catch(() => false);
-  if (leaving) await storeLeaveNow(cert); /* plant:store-leave */
+  const gone = mine ? await storeLeaveOff(mine, cert) : null; /* plant:store-leave */
   /* A look out: Off acts again on what that look read, made or enrolled this computer in once it ends (storeOvertaken), since a write of
      its may land after the leave or the end above read the folder. */
-  if (out) storeOffAfter = out.then(() => storeOffOvertaken(what, at, !!keys, leaving)).catch(() => false); /* plant:off-after-look */
+  if (out) storeOffAfter = out.then(() => storeOffOvertaken(what, at, !!keys, gone && gone.said === "left" ? gone.keys : null)).catch(() => false); /* plant:off-after-look */
   tellStore();
   return storeView();
 }
@@ -13410,10 +13471,8 @@ async function storeOffOvertaken(what, at, ended, left) {
   }
   const me = branchIdentity(false);
   if (!me || !o.keys.devices.some(d => d.pub === me.key)) return false;
-  if (left && left.rt === o.keys.rt && o.keys.rev <= left.rev) return false; /* the list Off already left */
-  if (!storeCarried(o.keys.rt)) return false;
-  storeLeaveOwe(o.keys);
-  return storeLeaveNow(o.store);
+  if (left && left.rt === o.keys.rt && o.keys.rev <= left.leaveRev) return false; /* the list Off already left */
+  return (await storeLeaveOff(o.keys, o.store)).said === "left";
 }
 ipcMain.on("etiuda:store-state", (e) => { e.returnValue = fromEngine(e) ? storeView() : null; });
 ipcMain.handle("etiuda:store-set", (e, what) => (fromEngine(e) ? storeSetNow(String(what || "")) : null));
@@ -14186,7 +14245,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway,
+    aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway, whole: keys => storeRelayWhole(keys, me),
     restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */

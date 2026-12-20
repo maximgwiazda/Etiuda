@@ -74,7 +74,7 @@ const signWith = (privateKey, bytes) => crypto.sign(null, bytes, privateKey).toS
 
 /* ---- the shell's own relay calls, sliced from shell/main.js (a copy's text where a plant changes it) and run over the stand-ins handed ---- */
 const SLICED = ["canonJson", "teamChannelOf", "signinDoorAddressOk", "relayRequest", "relayConnect", "relaySocket", "storeLeadSign", "storeCreateBytes",
-  "storeRelayAt", "storeRelayPost", "storeRelayCreate", "storeRelayRenew", "storeRelayEnrol", "storeRelayLeave"];
+  "storeRelayAt", "storeRelayPost", "storeRelayCreate", "storeRelayRenew", "storeRelayEnrol", "storeRelayWhole", "storeRelayLeave"];
 const CONSTS = ["STORE_PKCS8", "DOOR_RELAYS"];
 function sliceMain(whole) {
   const parts = [];
@@ -96,7 +96,7 @@ function sliceMain(whole) {
 }
 const STANDS = ["fetch", "net", "deskFetch", "WebSocket", "session", "proxyNet", "crypto", "Buffer", "StoreLib", "signinSign", "SIGNIN_DESK_PACKED", "Date", "storeAccess", "signinState"];
 function shellOf(text, stands) {
-  const fn = new Function(...STANDS, text + "\nreturn { signinDoorAddressOk, relayRequest, relayConnect, storeRelayAt, storeRelayCreate, storeRelayRenew, storeRelayEnrol, storeRelayLeave };");
+  const fn = new Function(...STANDS, text + "\nreturn { signinDoorAddressOk, relayRequest, relayConnect, storeRelayAt, storeRelayCreate, storeRelayRenew, storeRelayEnrol, storeRelayWhole, storeRelayLeave };");
   return fn(...STANDS.map(n => stands[n]));
 }
 
@@ -229,15 +229,17 @@ function deskOf(w, label, folder) {
     files: { [CANARY.catalogName]: JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "lanterns", cards: [{ id: "c1", t: { en: CANARY.catalogText + " " + CANARY.hostName } }] }) },
   };
   const CH = w.variant.CH;
-  const st = { made: "", removed: "", listed: "" }, sealed = { keys: null };
+  const st = { made: "", removed: "", listed: "", away: { rt: "", word: "" } }, sealed = { keys: null };
   const dir = path.join(w.root, label);
   let syncState = null, heldNow = [], removedTold = 0;
   const sync = SY.createStoreSync({
     me: { id: me.id, pub: me.pub, privateKey: me.privateKey }, mirrorRoot: dir,
     channel: opts => CH.createChannel(Object.assign(opts, { request: shell.relayRequest, connect: shell.relayConnect, clock: () => w.R.clock.now, watch: false, pollMs: 1e9,
-      onRemoved: () => { removedTold++; }, say: l => { if (process.env.WALK_SAY) console.log("   say " + label + ": " + l); } })),
+      onRemoved: () => { removedTold++; st.away = { rt: sync.state().rt, word: "left" }; }, say: l => { if (process.env.WALK_SAY) console.log("   say " + label + ": " + l); } })),
     io: m => CH.diskIO(m), load: () => syncState, save: s => { syncState = clone(s); },
     local: () => { heldNow = []; return SY.localItems(desk.keys, desk.files, heldNow); }, held: () => heldNow, pristine: () => [],
+    /* The note of a place still owed and the word that it is whole, as the shell hands them (storeAwayNow, storeAway, storeRelayWhole). */
+    away: rt => (st.away.rt === rt ? st.away.word : ""), awayKept: (rt, word) => { st.away = { rt, word }; }, whole: k => shell.storeRelayWhole(k, shellMe),
     apply: (patch, copies) => { for (const item of Object.keys(patch)) { const at = item.slice(2), box = item.startsWith("k:") ? desk.keys : desk.files; if (patch[item] === null) delete box[at]; else box[at] = patch[item]; } return []; },
     pubOf: ST.pubOf, canonBytes: CH.signedBytes, now: () => w.R.clock.now,
   });
@@ -456,7 +458,8 @@ function bodyWhy(w, t) {
     case "grant": return only(j, ["grant"], ["grant"]) && issuedGrant(j.grant) ? "" : "renew " + keysOf(j);
     case "enrol": return only(j, ["key", "t", "sig", "mine", "seat", "on"], ["key", "t", "sig", "mine", "seat"]) && only(j.key, ["id", "pub", "desk"], ["id", "pub", "desk"])
       && (j.on === undefined || j.on === true) && issuedCert(j.seat) ? "" : "enrol " + keysOf(j) + (j && j.seat && !issuedCert(j.seat) ? ", a certificate not as issued: " + keysOf(j.seat) : "");
-    case "leave": return only(j, ["key", "pub", "t", "sig"], ["key", "pub", "t", "sig"]) ? "" : "leave " + keysOf(j);
+    case "leave": return only(j, ["key", "pub", "t", "sig", "rev"], ["key", "pub", "t", "sig"]) ? "" : "leave " + keysOf(j);
+    case "whole": return only(j, ["key", "pub", "t", "sig"], ["key", "pub", "t", "sig"]) ? "" : "whole " + keysOf(j);
     case "hello": return plain(j) && !Object.keys(j).length ? "" : "hello " + keysOf(j);
     case "session": return only(j, ["challenge", "key", "pub", "sig", "seat", "withdraw"], ["challenge", "key", "pub", "sig"]) && (j.seat === undefined || issuedCert(j.seat))
       && (j.withdraw === undefined || j.withdraw === true) ? "" : "session " + keysOf(j);
@@ -476,6 +479,7 @@ function answerWhy(t) {
     case "grant": return only(j, ["ok", "lapse"], ["ok"]) && (j.lapse === undefined || only(j.lapse, LAPSE)) ? "" : "renew " + keysOf(j);
     case "enrol": return only(j, ["ok", "rev", "keys"], ["ok", "rev", "keys"]) && Array.isArray(j.keys) && j.keys.every(k => only(k, ["id", "pub", "desk", "t", "sig", "on", "back"], ["id", "pub", "desk"])) ? "" : "enrol " + keysOf(j);
     case "leave": return only(j, ["ok"], ["ok"]) ? "" : "leave " + keysOf(j);
+    case "whole": return only(j, ["ok", "rev"], ["ok", "rev"]) ? "" : "whole " + keysOf(j);
     case "hello": return only(j, ["challenge", "until"], ["challenge", "until"]) ? "" : "hello " + keysOf(j);
     case "session": return only(j, ["session", "until", "lapse", "invite", "made", "door"], ["session", "until"]) && (j.lapse === undefined || only(j.lapse, LAPSE)) ? "" : "session " + keysOf(j);
     case "since": { const lh = t.headers["etiuda-lapse"];
@@ -489,7 +493,7 @@ function answerWhy(t) {
 }
 const OUT_HEADERS = { "content-type": /^application\/(json|octet-stream)$/, authorization: /^Bearer [0-9a-f]{16,128}$/, "etiuda-blob": /^[A-Za-z0-9_-]+$/ };
 const IN_HEADERS = ["content-type", "cache-control", "etiuda-lapse", "etiuda-blob", "x-stand-in-socket"];
-const PATH_RE = /^\/relay\/v1\/(?:teams|t\/[0-9a-f]{32}\/(?:enrol|leave|grant|hello|session|socket|since\/\d{1,16}|b\/[0-9a-f]{32}))$/;
+const PATH_RE = /^\/relay\/v1\/(?:teams|t\/[0-9a-f]{32}\/(?:enrol|leave|whole|grant|hello|session|socket|since\/\d{1,16}|b\/[0-9a-f]{32}))$/;
 /* THE STORED ROWS, by kind: what the relay keeps of a person's store, field by field (an object's fields; a scalar's type), read from
    relay/core.cjs's writes; a kind not named here fails. `secret` is the relay's own, under which it keeps the person's mark as a keyed hash. */
 const ROWS = {
@@ -525,7 +529,7 @@ function assess(w) {
   const P = w.phases;
   /* routes: the desk asks exactly the routes a person's store uses, and nothing outside the relay's own table. */
   const seen = new Set(reqs.filter(t => t.route).map(t => t.route + (t.route === "b" ? " " + t.method : "")));
-  const want = ["teams", "grant", "enrol", "leave", "hello", "session", "socket", "since", "b GET", "b PUT"];
+  const want = ["teams", "grant", "enrol", "leave", "whole", "hello", "session", "socket", "since", "b GET", "b PUT"];
   const stray = reqs.filter(t => !t.route).map(t => t.method + " " + t.url);
   out.routes = { ok: want.every(r => seen.has(r)) && [...seen].every(r => want.indexOf(r) >= 0) && !stray.length,
     detail: "asked " + [...seen].sort().join(", ") + (stray.length ? "; outside the table " + stray.length : "") + "; not asked " + want.filter(r => !seen.has(r)).join(", ") };
