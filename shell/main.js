@@ -10887,8 +10887,9 @@ const signinInvitedWords = list => Array.isArray(list) && list.length ? { invite
 function signinOfferedView(view, list, now) {
   return view.map((v, i) => list[i] && list[i].offered ? Object.assign({}, v, { offered: true }, list[i].passed ? { passed: true } : {}, now >= list[i].until ? { ended: true } : {}) : v); /* plant:offered-view */
 }
+/* A team with no name of its own goes to the page with none, never as its id: the page draws the default from the lead. */
 function signinInvitedView(list) {
-  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
+  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
 }
 /* The lead a Join answered "waiting" waits on ("-" for a lead with no name), kept across an answer only while that answer still names an
    open request to them; the nameless one while the answer seats the person on no team, organisation or licence of their own. */

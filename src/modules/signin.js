@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, openTeamBubble, openInviteConfirm } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -998,14 +998,20 @@ function signinInviteJoinHtml(x){
   if(x.ended) return ""; /* plant:offered-no-join */
   return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
 }
+/* The team in a row's sentence: its own name, else the default from the lead who invites or accepted. A row naming no team has none, and one
+   passed on names the licence's owner as its lead, who gives the team no name. */
+function signinInvitedTeam(x){
+  const own=x.team && !isDefaultName(x.team, x.lead) ? x.team : "";
+  return own || (x.id && !x.passed ? teamSaid("", x.lead) : ""); /* plant:invited-default */
+}
 /* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. One passed to
    the licence's owner (`passed`) says its Join sends the request to the owner, whom it names, and no end: the press is what sends it. One on
    no team names none. Nothing stands in for a missing team. */
 function signinOfferedLine(x){
-  const day=x.until ? doorDay(x.until, Date.now()) : "";
-  if(x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",x.team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
+  const day=x.until ? doorDay(x.until, Date.now()) : "", team=signinInvitedTeam(x);
+  if(x.ended) return named(team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
   if(x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:offered-passed-line */
-  const line=x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",x.team)
+  const line=team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",team)
     : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
   return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
 }
@@ -1019,9 +1025,10 @@ function signinInviteHeading(rows){
 function signinInvitedLine(x){
   if(x.offered) return signinOfferedLine(x); /* plant:offered-line */
   /* An address not yet confirmed brings neither name: the nameless line. */
-  if(!x.lead && !x.team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
+  const team=signinInvitedTeam(x);
+  if(!x.lead && !team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
-  const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",teamSaid(x.team, x.lead)); /* plant:invite-nameless */
+  const line=!team ? named(t("{LEAD} invites this account."),"{LEAD}",x.lead) : named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",team); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
 /* `kind` the shell's refusal, "stale" where the service refused the request's time, or "full" where no desk seat is free, or "signin" where the desk's seat was freed; in each case the invitation stays for another Join. */
