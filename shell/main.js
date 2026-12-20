@@ -13956,10 +13956,15 @@ function storeTabsAside(dir, owner) {
     if (fs.existsSync(file)) storeTabsNoteKeep(dir, { at: Date.now() });
   } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
 }
-/* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. */
+/* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. The copy of whoever
+   left goes only once the folder holds it byte for byte; until then its note keeps it theirs, handed to nobody else. */
 function storeTabsTaken(dir) {
-  if (storeTabsNote(app.getPath("userData")).who) storeTabsForget();
-  if (pendingSavedTabs !== null || !fs.existsSync(path.join(dir, STORE_TABS_FILE))) return;
+  const copy = path.join(dir, STORE_TABS_FILE), left = storeTabsLeft();
+  let whole = false;
+  try { whole = !!left && fs.readFileSync(copy).equals(fs.readFileSync(tabsFile())); } catch { whole = false; }
+  if (storeTabsNote(app.getPath("userData")).who && (!left || whole)) storeTabsForget();
+  if (storeTabsLeft()) return;
+  if (pendingSavedTabs !== null || !fs.existsSync(copy)) return;
   try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
   pendingSavedTabs = "";
 }

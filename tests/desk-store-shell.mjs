@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 345;
+const EXPECTED = 346;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3801,6 +3801,29 @@ async function tabsLeftScene(src) {
   const qs = Q.get().storeSyncing; if (qs) qs.stop();
   return { ok: Object.values(out).every(Boolean), detail: brief(Object.assign(out, { how: asked.join() })) };
 }
+/* (ct5) THE COPY OF WHOEVER LEFT IS FORGOTTEN ONLY ONCE IT IS SET ASIDE WHOLE: A signs out with a conversation open, sealed there; B is
+   seated and the copy into A's folder fails, every other write succeeding. B is handed none of it, and A back finds the conversation. */
+async function tabsCopyFailScene(src) {
+  let fail = false;
+  const fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "copyFileSync") return (a, b) => { if (fail && /Previous account.*tabs\.json$/.test(String(b))) throw new Error("disk full"); return t.copyFileSync(a, b); };
+    const v = t[k];
+    return typeof v === "function" ? v.bind(t) : v;
+  } });
+  const r = await renewScene(src, { boot: { fsWrap } }), w = r.world, UD = r.shell.UD, T = r.shell.T;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  pageStart(r.shell); pageTabs(r.shell, "Ann");
+  T.signinOutNow();
+  fail = true;
+  await seatOf(T, w, B, UD);
+  fail = false;
+  const forB = pageForAnother(r.shell), kept = fs.existsSync(path.join(UD, TABS_NAME));
+  await seatOf(T, w, A, UD);
+  const forA = pageForAnother(r.shell);
+  const sy = T.get().storeSyncing; if (sy) sy.stop();
+  return { ok: forB === "" && kept && forA === "Ann", detail: brief({ forB, kept, forA }) };
+}
 /* (fl1) FLAGS TO THE LEAD ARE THE PERSON'S: a desk's file names who is seated, so one left here would go out under the next one's name
    with the words of its writer. They and their answers go aside, over a catalog and loose, and come back. */
 async function flagsAsideScene(src) {
@@ -4535,6 +4558,7 @@ const LEGS = [
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
   ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
   ["ct4", tabsLeftScene, "a sign-in that ends seals the open conversations at once: a close loses none, the same person has the page's own, another's set-aside takes the one copy and its count, the close question leaves them out, and the 30th day takes them from the page"],
+  ["ct5", tabsCopyFailScene, "the copy of a conversation left by A that cannot be set aside at B's sign-in stays where it was: B is handed none of it, and A back finds it"],
   ["fl1", flagsAsideScene, "A's flags to the lead and their answers are off the desk once B is seated, and back when A is"],
   ["sa13", ownFolderScene, "catalogs an account left in the desk's own folder before it chose another go aside with it, show to nobody else and come back there, another's Reset in between included"],
   ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
