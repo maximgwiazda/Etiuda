@@ -156,6 +156,15 @@ function keyRead(text) {
     || !HEX32.test(String(j.rt)) || typeof j.url !== "string" || !/^https:\/\/[a-z0-9.-]+\/[a-z0-9/-]*$/.test(j.url)) return null;
   return { k: j.k, s: j.s, rt: j.rt, url: j.url };
 }
+/* The keys of a leave still owed, as they are sealed: the key file's text, with `leaveRev` the list revision the leave was decided on. One
+   written without it names none. */
+function owedText(k) {
+  return Number.isSafeInteger(k.leaveRev) ? JSON.stringify(Object.assign(JSON.parse(keyText(k)), { leaveRev: k.leaveRev })) : keyText(k);
+}
+function owedRead(text) {
+  const k = keyRead(text), rev = k ? JSON.parse(text).leaveRev : undefined;
+  return k && Number.isSafeInteger(rev) && rev >= 0 ? Object.assign(k, { leaveRev: rev }) : k;
+}
 /* THE ENDED MARK: what "Turn off everywhere" leaves in the folder in the key's place, so a computer still holding the keys reads that
    the person ended the store rather than writing the key back. It names the store it ended and holds no key. */
 const ENDED_KIND = "etiuda-store-ended";
@@ -171,10 +180,11 @@ function freshKeys(rand, url) {
 
 /* ---- the relay's list of the person's computers ------------------------------------------------------------------------
    Each computer enrols only itself, S (the folder's) and its own key signing these bytes, the relay's own (relay/core.cjs enrolBytes),
-   with on where the person turned sync on here; and leaves only by itself, its own key signing leaveBytes. */
+   with on where the person turned sync on here; and leaves only by itself, its own key signing leaveBytes, with the list revision the leave
+   was decided on where it names one. */
 const canonKey = key => JSON.stringify({ desk: key.desk, id: key.id, pub: key.pub });
 const enrolBytes = (rt, t, key, on) => Buffer.from("etiuda-relay-store-enrol\n" + rt + "\n" + t + "\n" + canonKey(key) + (on === true ? "\non" : ""), "utf8");
-const leaveBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId, "utf8");
+const leaveBytes = (rt, t, keyId, rev) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId + (rev === undefined ? "" : "\nrev " + rev), "utf8");
 /* The word that the relay holds this computer's whole place, by its own key (relay/core.cjs wholeBytes). */
 const wholeBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-whole\n" + rt + "\n" + t + "\n" + keyId, "utf8");
 const HEX128 = /^[0-9a-f]{128}$/;
@@ -303,11 +313,11 @@ async function storeLook(io) {
 
 /* ---- this computer leaves the store (This computer): its own call to the relay, signed by its own key alone; the folder is neither read
    nor written. `io`: keys (this computer's last copy), relay.leave(keys). {ok: true} where the relay lists it no more or has no such
-   store; else {ok: false, why}. */
+   store; else {ok: false, why}. `done` where nothing is left to send: also a list moved since the leave was decided, on which this computer stays. */
 async function storeLeave(io) {
   let d = null;
   d = await io.relay.leave(io.keys); /* plant:leave-self */
-  return d && (d.ok || d.why === "not-enrolled") ? { ok: true } : { ok: false, why: (d && d.why) || "relay" };
+  return d && (d.ok || d.why === "not-enrolled") ? { ok: true, done: true } : { ok: false, why: (d && d.why) || "relay", done: !!d && d.why === "list-moved" };
 }
 
 /* ---- what the desk says, once: a reason it says the first time it meets it and not again until another, or sync, comes ---- */
@@ -403,5 +413,5 @@ function firstSay(told, look) {
   return { say: look.made === true ? "on" : "", told: true }; /* plant:first-say */
 }
 
-module.exports = { KEY_FILE, KEY_KIND, FILE_MAX, GRAPH, DRIVE, DRIVE_UPLOAD, PAUSE_SAY_MS, LOOK_AGAIN_MS, lookAgainIn, graphFolder, driveFolder, folderFor, keyText, keyRead,
+module.exports = { KEY_FILE, KEY_KIND, FILE_MAX, GRAPH, DRIVE, DRIVE_UPLOAD, PAUSE_SAY_MS, LOOK_AGAIN_MS, lookAgainIn, graphFolder, driveFolder, folderFor, keyText, keyRead, owedText, owedRead,
   freshKeys, pubOf, enrolBytes, leaveBytes, wholeBytes, storeRoster, storeTag, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };

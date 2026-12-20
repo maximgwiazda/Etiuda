@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 377;
+const EXPECTED = 378;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -184,7 +184,8 @@ function worldOf(o) {
       if (w.enrolGate && /\/enrol$/.test(u)) { const g = w.enrolGate; w.enrolGate = null; if (w.onEnrol) w.onEnrol(); await g; }
       w.relay.push(body);
       w.relayAt.push(method + " " + u);
-      if (w.relayDown) return json(503, { error: "unavailable" });
+      if (w.relayDown || (w.wholeDown && /\/whole$/.test(u))) return json(503, { error: "unavailable" });
+      if (w.onLeave && /\/leave$/.test(u)) w.onLeave();
       R.clock.now = Date.now();
       const res = await W.fetch(new Request("https://relay.test/relay/v1/" + u.slice("https://etiuda.dev/relay/v1/".length), { method, headers, body: raw && raw.length ? raw : undefined, duplex: "half" }), R.env);
       return new Response(Buffer.from(await res.arrayBuffer()), { status: res.status, headers: res.headers });
@@ -935,7 +936,7 @@ async function heldElsewhere(src, T, w) {
   if (two.get().storeFlight) await two.get().storeFlight;
   await T.storeTurn(); await roundOf(T);
   await two.storeTurn(); await roundOf(two); await roundOf(two);
-  await roundOf(T);
+  await T.storeTurn(); await roundOf(T);
   const s = two.get().storeSyncing; if (s) s.stop();
   clearTimeout(two.get().storeSyncTimer);
 }
@@ -3662,6 +3663,58 @@ async function comeBackScene(src) {
   return { ok: left === 1 && back === 2 && alone === 1 && has.cards && has.alpha, detail: brief({ left, back, alone, has }) };
 }
 
+/* (wl1) ONLY A COMPUTER THAT HAS SAID THE RELAY HOLDS ITS WHOLE PLACE IS COUNTED ON: A resets while B, put back on the list ("back") or just added
+   ("new"), holds everything and has not said so: A stays on the list with its files served, nothing lost. B having said it, A's next Reset leaves.
+   "held": B put back with a catalog its sync file names and its place lacks, which it does not say until the catalog is there. "moved": the list moving
+   at each leave, the Reset stops with nothing removed, no sign-out sent and the sync on again, and goes on once it stands. */
+async function wholeScene(src) {
+  const run = async how => {
+    const r = await renewScene(src), T = r.shell.T, w = r.world, rt = JSON.parse(w.file).rt, rows = w.R.stores.get(rt), all = [T];
+    const settled = async X => { if (X.get().storeFlight) await X.get().storeFlight; for (let i = 0; i < 3; i++) await roundOf(X); };
+    const look = async X => { await X.storeTurn(); await settled(X); };
+    fs.mkdirSync(T.storeSyncFolder(), { recursive: true });
+    fs.writeFileSync(path.join(T.storeSyncFolder(), "alpha.ec"), ecText("alpha", "synced"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await look(T);
+    if (how === "new") w.wholeDown = true;
+    const deskB = boot(src, { world: w, held: true, lab: labOf() }), B = deskB.T, idB = B.branchIdentity(true).id, marked = () => (rows.get("dev:" + idB) || {}).back === true;
+    all.push(B);
+    await B.signinRenewNow(); await settled(B);
+    await look(T); await look(B); await look(T);
+    const alphaB = path.join(B.storeSyncFolder(), "alpha.ec"), alphaText = readIf(alphaB);
+    if (how === "back" || how === "held") {
+      await B.storeSetNow("here");
+      w.wholeDown = how === "back";
+      if (how === "held") {
+        fs.writeFileSync(alphaB, String(alphaText).slice(0, -20));
+        const c = path.join(deskB.UD, "store", "mirror", rt, "desks", idB, "c");
+        for (const n of fs.readdirSync(c)) fs.unlinkSync(path.join(c, n));
+      }
+      await B.storeSetNow("on"); await settled(B);
+    }
+    await look(T);
+    const out = { marked: marked() }, idA = T.branchIdentity(false).id, files = () => rows.list("blob:").filter(([, m]) => m && m.writer === idA && !m.del).length;
+    if (how === "moved") w.onLeave = () => rows.put("listrev", rows.get("listrev") + 1);
+    const outs = () => (w.signouts || []).length, was = outs(), first = await pressReset(r.shell);
+    out.first = { ok: first.ok, reason: first.reason, listed: enrolled(w, rt), files: files() > 0, staged: fs.existsSync(path.join(r.shell.UD, "reset-pending.json")), sent: outs() - was };
+    if (T.get().storeFlight) await T.get().storeFlight;
+    out.first.on = !!T.get().storeSyncing && T.get().storeSyncing.running();
+    w.wholeDown = false; w.onLeave = null;
+    if (how === "held") fs.writeFileSync(alphaB, alphaText);
+    await look(B); await look(T);
+    out.said = !marked();
+    out.then = { ok: (await pressReset(r.shell)).ok, listed: enrolled(w, rt) };
+    for (const x of all) { const s = x.get().storeSyncing; if (s) s.stop(); clearTimeout(x.get().storeSyncTimer); }
+    const f = out.first;
+    out.ok = f.listed === 2 && f.files && out.said && out.then.ok === true && out.then.listed === 1
+      && (how === "moved" ? f.ok === false && f.reason === "list-moved" && !f.staged && f.sent === 0 && f.on : f.ok === true && out.marked);
+    return out;
+  };
+  const out = {};
+  for (const how of ["back", "new", "held", "moved"]) out[how] = await run(how);
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+
 /* (rs7) A PLACE THAT CANNOT BE READ IS NOT TAKEN AS HELD ELSEWHERE: another computer holding everything, this one's own place missing, or its
    sync state lost with it, keeps it on the list; so does a catalog the other names without holding its bytes. */
 async function offUnreadScene(src) {
@@ -4677,6 +4730,7 @@ const LEGS = [
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
+  ["wl1", wholeScene, "a Reset counts on another computer only once it has said the relay holds its whole place, one put back and one just added alike, and never with a catalog its place lacks; where the list moves at every try it stops with nothing removed"],
   ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
@@ -4738,8 +4792,8 @@ const PLANTS = [
   ["d4l", swap("  if (!res || res.status !== 400) return \"owed\"; /* plant:store-end-never */", "  if (!res || res.status >= 500) return \"owed\"; /* plant:store-end-never */"), "a 403 ends the retry as a 400 does"],
   ["d4l", swap("  signinFlush();\n  const s = signinState(), held = s.held;\n", "  signinFlush();\n  storeEndAgain().catch(() => false);\n  const s = signinState(), held = s.held;\n"), "posted while signed out, where the service ends nothing"],
   ["d4g", swap("  storeEndAgain().catch(() => false); /* plant:store-end-again */\n", ""), "the owed store/end is never posted again"],
-  ["d4h", swap("  if (leaving) await storeLeaveNow(cert); /* plant:store-leave */\n", ""), "This computer leaves nothing"],
-  ["d4h", swap("relay: { leave: k => storeRelayLeave(k, me) } });", "relay: { leave: async () => ({ ok: true }) } });"), "the leave never reaches the relay, and is taken as done"],
+  ["d4h", swap("  const gone = mine ? await storeLeaveOff(mine, cert) : null; /* plant:store-leave */\n", "  const gone = null;\n"), "This computer leaves nothing"],
+  ["d4h", swap("keys: at, relay: { leave: k => storeRelayLeave(k, me) } });", "keys: at, relay: { leave: async () => ({ ok: true }) } });"), "the leave never reaches the relay, and is taken as done"],
   ["rm1", swap("      onRemoved: () => { if (storeSyncing) storeAway(storeSyncing.state().rt, \"left\"); storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */\n", ""), "a removal neither stops the channel nor says why"],
   ["rm2", swap("    heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */", "    heldOn: false }; /* plant:store-held-on */"), "a held policy never stands for the person's On, so the computer stays off for good"],
   ["rm3", swap("  if (storeState().removed) { storeState().removed = \"\"; storeSave(); } /* plant:signout-removed */\n", ""), "a removal kept across a sign out"],
@@ -4829,7 +4883,10 @@ const PLANTS = [
   ["x1", swap("  await storeStartNow(); /* plant:start-auto */\n", ""), "another account seated keeps the earlier account's content on the desk, held"],
   ["x1", swap("  if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */", "  /* plant:store-view-aside */"), "the page is never told the content was set aside"],
   ["x6j", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    /* plant:aside-store-patient */"), "the earlier account's sync state left where it was, so its ledger and kept list reach the new account's store"],
-  ["rs10", swap("  if (keys) s.away = StoreLib().storeTag(keys.rt) + \":left\";\n", ""), "a computer that left the list forgets it did, so on its return the relay is sent nothing again"],
+  ["wl1", swap("L.storeRoster(keys, e.keys))) return", "L.storeRoster(keys, e.keys).map(d => ({ id: d.id, pub: d.pub, desk: d.desk })))) return"), "a computer not yet whole counted on"],
+  ["wl1", swap("whole: keys => storeRelayWhole(keys, me),", "whole: async () => ({ ok: false }),"), "a computer never saying it is whole, so no other ever leaves"],
+  ["wl1", swap("  if (left && left.said === \"moved\") { storeTurn(); return { ok: false, reason: \"list-moved\" }; } /* plant:reset-list-moved */\n", ""), "a Reset going on though this computer could not leave the list"],
+  ["rs10", swap("away: storeAwayNow, awayKept", "away: () => \"\", awayKept"), "a computer that left the list forgets it did, so on its return the relay is sent nothing again"],
   ["x3", swap("for (const k of STORE_OWN_FIELDS) s[k] = chosen[k]; /* plant:back-choices */", "; /* plant:back-choices */"), "the account back starts with its switch on, whatever it chose"],
   ["x6s", swap("  if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error(\"desk.json could not be updated\"); /* plant:answer-aside-clear */", "  /* plant:answer-aside-clear */"), "Start from my account does not clear synced desk keys before the new store syncs"],
   ["x6sn", swap("  storeSyncStop(); storeSyncing = null; /* plant:start-syncing */", "  storeSyncStop(); /* plant:start-syncing */"), "the set-aside keeps the old sync instance in memory"],
@@ -4878,14 +4935,14 @@ const PLANTS = [
   ["rs1", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "A's sync taken up without its ledger, so its own unsent edit reads as a conflict"],
   ["rs2", swap("  if (!signinState().held) return { ok: false, reason: \"signed-out\" }; /* plant:reset-signed-out */\n", ""), "a Reset taken with nobody signed in"],
   ["rs8", swap("  if (resetOthersHere()) return { ok: false, reason: \"others\" }; /* plant:reset-others-here */\n", ""), "a Reset taking another account's work still in place"],
-  ["rs5", swap("  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */", "  if (keys) { /* plant:reset-copy-kept */"), "the computer leaving the list with the only copy"],
-  ["rs5", swap("  return !!sync && sync.carried(rt);", "  return false;"), "a computer whose place another holds left on the list"],
+  ["rs5", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "the computer leaving the list with the only copy"],
+  ["rs5", swap("    if (!sync.carried(keys.rt, L.storeRoster(keys, e.keys))) return", "    if (true) return"), "a computer whose place another holds left on the list"],
   ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
   ["rs4", swap("  if (left === null || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
-  ["rs6", swap("  const leaving = mine && storeCarried(mine.rt) ? mine : null; /* plant:off-copy-kept */", "  const leaving = mine; /* plant:off-copy-kept */"), "sync turned off taking the only copy off the list"],
-  ["rs7", swap("  return !!sync && sync.carried(rt);", "  return !!sync && (!fs.existsSync(storeSyncDir('mirror', rt, 'desks', branchIdentity(false).id, STORE_SYNC_FILE)) || sync.carried(rt));"), "a place that is not there taken as one held elsewhere"],
+  ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],
+  ["rs7", swap("    if (!sync.carried(keys.rt, ", "    if (fs.existsSync(storeSyncDir('mirror', keys.rt, 'desks', me.id, STORE_SYNC_FILE)) && !sync.carried(keys.rt, "), "a place that is not there taken as one held elsewhere"],
   ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
   ["ow1", swap("if (L.follows(\"k:\" + k)) clear[k] = null;", "clear[k] = null;"), "every key of the desk cleared, whose it is with them"],
   ["ow1", swap("big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\"])", "big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"])"), "an earlier answer to whose desk it is brought back with the folder"],

@@ -49,6 +49,7 @@ const ASK = "Type RESET to confirm.";
 const OTHERS = "Work kept on this computer for other accounts stays.", SENDING = "Sending the latest changes\u2026";
 const SOME = "Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
 const UNKNOWN = "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const MOVED = "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
 const STAYS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
 const OFF = "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.";
 const GOES_OTHERS = () => GOES_SIGNED.replace(" This computer is", " " + OTHERS + " This computer is");
@@ -72,6 +73,7 @@ const UNFINISHED_PL = {
 const PL = {
   [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
+  [MOVED]: "Lista synchronizowanych komputerów tego konta właśnie się zmieniła, więc ten komputer nadal na niej jest i niczego nie usunięto. Wystarczy spróbować ponownie.",
   [STAYS]: "Niczego nie zresetowano: na tym komputerze nadal jest praca innego konta, a reset by ją teraz usunął. Etiuda Desk próbuje ją odłożyć przy każdym uruchomieniu, więc może pomóc ponowne uruchomienie programu i ponowny reset.",
   [SENDING]: "Wysyłanie najnowszych zmian…",
   [SOME]: "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
@@ -315,14 +317,15 @@ async function syncedLeg(doc, row) {
     }
     check(Object.values(offs).every(Boolean), "4s4 with sync off and a synced copy kept the line says what it does not hold is lost; with no copy it says only that this cannot be undone; nothing is sent: " + JSON.stringify(offs));
     const refused = {};
-    for (const reason of ["others", "refused", "signed-out"]) {
+    for (const reason of ["others", "list-moved", "refused", "signed-out"]) {
       q = open(view({ line: "off", on: false }), false);
       H.resetDesk = () => Promise.resolve({ ok: false, reason });
       press(q); await settle(); await settle();
       const at = doc.getElementById("mtResetWarn"), el = doc.getElementById("eResetAsk");
-      refused[reason] = !!el && el.textContent.indexOf(STAYS) >= 0 && at.textContent === STAYS && doc.getElementById("mtResetGo").disabled === true;
+      const say = reason === "list-moved" ? MOVED : STAYS;
+      refused[reason] = !!el && el.textContent.indexOf(say) >= 0 && at.textContent === say && doc.getElementById("mtResetGo").disabled === true;
     }
-    check(refused.others && !refused.refused && !refused["signed-out"], "4s5 a Reset refused for another account's work still in place says so where the warning stands, the word to be typed again; no other refusal says it: " + JSON.stringify(refused));
+    check(refused.others && refused["list-moved"] && !refused.refused && !refused["signed-out"], "4s5 a Reset refused for another account's work still in place, or for a list of computers that keeps moving, says so where the warning stands, the word to be typed again; no other refusal says it: " + JSON.stringify(refused));
   } finally { delete H.signinState; delete H.storeState; delete H.resetSend; delete H.resetKeeps; H.resetDesk = was.resetDesk; }
 }
 
@@ -1277,7 +1280,7 @@ async function leaveScene(main, M, swap) {
       signinSign: () => "",
     };
     const names = Object.keys(stand);
-    const run = new Function(...names, "let deskBranch = null;\n" + text + "\nreturn { set: b => { deskBranch = b; }, owed: () => resetLeaveOwed(), add: x => resetLeaveAdd(x), again: () => resetLeaveAgain(), read: () => resetLeaveRead() };")(...Object.values(stand));
+    const run = new Function(...names, "let deskBranch = null;\n" + text + "\nreturn { set: b => { deskBranch = b; }, owed: () => resetLeaveOwed(storeLocal()), add: x => resetLeaveAdd(x), again: () => resetLeaveAgain(), read: () => resetLeaveRead() };")(...Object.values(stand));
     run.set(w.branch);
     /* At the reset, offline: what the key owes is kept, sent nowhere. */
     const owed = run.owed();
@@ -1321,7 +1324,7 @@ async function leaveLeg(mod) {
   check(r.ok, "4e1 reset signs out first: offline, the key's signout/desk and the store's leave are kept through the reset and sent after it under the old key, the file then gone; online, both go at once; a desk holding nothing owes nothing: " + r.detail);
   const H = fileOf(main, "ipcMain.handle(\"etiuda:desk-reset\"");
   const at = H.indexOf("ipcMain.handle(\"etiuda:desk-reset\""), stage = H.indexOf("stageReset({", at), body = at >= 0 && stage > at ? H.slice(at, stage) : "";
-  check(/resetLeaveOwed\(\)/.test(body) && /resetLeaveAdd\(/.test(body) && /await Promise\.race\(\[resetLeaveAgain\(\)/.test(body) && /async function signinRenewNow\([^)]*\) \{[\s\S]{0,200}resetLeaveAgain\(\)/.test(main),
+  check(/resetLeaveOwed\(/.test(body) && /resetLeaveAdd\(/.test(body) && /await Promise\.race\(\[resetLeaveAgain\(\)/.test(body) && /async function signinRenewNow\([^)]*\) \{[\s\S]{0,200}resetLeaveAgain\(\)/.test(main),
     "4e2 the reset handler settles what the key owes before it stages the reset, and each renewal turn sends what a reset left owed");
   if (!PLANTS) { skip("4e3 plants on the reset's leave"); return; }
   const red = async (swap) => { try { return !(await leaveScene(main, mod, swap)).ok; } catch (e) { return !/plant anchor not in/.test(String(e && e.message)); } };
