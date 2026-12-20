@@ -193,6 +193,21 @@ function keyPair(branch, keyId) {
 const signHex = (key, bytes) => crypto.sign(null, bytes, key.privateKey).toString("hex");
 
 let C = null, B = null, S = null, W = null, core = null, K = null, teamMod = null;
+/* What the channel prints for each refusal whose own sentence names the relay: B.REASONS keeps that sentence, the log line does not. */
+const PRINTED = {
+  "no-hello": "The server serves a team only after a signed hello.",
+  "blob-size": "That file is larger than the server accepts.",
+  "recipient-full": "That desk already has as many items waiting as the server holds.",
+  "team-size": "The team has reached the space the server keeps.",
+  "team-count": "This signing key already holds as many teams as the server allows.",
+  "rate": "That many uploads in a minute is more than the server accepts.",
+  "missing": "The server has no such file.",
+  "bad-grant": "That team needs a valid grant, so the server did not make it.",
+  "team-lapsed": "This team's licence is waiting for its renewal, so that was not done.",
+  "revoked": "That grant was signed by a revoked key, so the server did not take it.",
+  "seat-lapsed": "This desk's seat needs a current certificate, so the server did not open a session.",
+};
+const printed = reason => (Object.prototype.hasOwnProperty.call(PRINTED, reason) ? PRINTED[reason] : B.REASONS[reason]);
 try {
   C = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs"));
   B = nodeRequire(path.join(ROOT, "shell", "relay", "blob.cjs"));
@@ -627,7 +642,7 @@ if (partOn("p940")) {
     store().put("blob:" + bigId, Object.assign({}, store().get("blob:" + bigId), { size: B.BLOB_MAX + 1 }));
     const bigFrom = desk2.t.log.length;
     await settle(desk2);
-    check(!desk2.t.log.slice(bigFrom).some(l => l.indexOf(bigId) >= 0) && desk2.said.some(l => l.indexOf(B.REASONS["blob-size"]) >= 0),
+    check(!desk2.t.log.slice(bigFrom).some(l => l.indexOf(bigId) >= 0) && desk2.said.some(l => l.indexOf(printed("blob-size")) >= 0),
       "940p a blob the relay lists at more than 50 MB is not fetched, and is said (E6)");
 
     /* The watch: on this platform recursive; one watch per folder where recursion is missing, a new folder watched too. */
@@ -1152,7 +1167,7 @@ if (partOn("p946")) {
     for (const reason of LIFTS) {
       const r = await cycles("f4-" + reason, [refusal(reason), refusal(reason), TAKEN], { cycles: 3 });
       lifted.push({ reason, ok: r.after[0].puts === 1 && !r.after[0].stopped && !r.after[1].stopped && r.sent && !r.owed && r.waits === 1
-        && r.said.some(l => l.indexOf(B.REASONS[reason]) >= 0), puts: r.puts, waits: r.waits, sent: r.sent, stopped: r.after[0].stopped });
+        && r.said.some(l => l.indexOf(printed(reason)) >= 0), puts: r.puts, waits: r.waits, sent: r.sent, stopped: r.after[0].stopped });
     }
     const odd = await cycles("f4-teapot", [{ status: 418, body: {} }, TAKEN]);
     lifted.push({ reason: "an answer this layer does not know", ok: !odd.after[0].stopped && odd.sent && odd.waits === 1, puts: odd.puts, waits: odd.waits,
@@ -1180,7 +1195,7 @@ if (partOn("p946")) {
       const r = await cycles("f4-stop-" + reason, [refusal(reason), TAKEN], { cycles: 2, restart: true });
       stops.push({ reason, ok: !r.after[0].stopped && r.after[0].puts === 1 && r.puts === 2 && r.sent && !r.owed
         && r.waits === 1 && !r.st.refused[FREL]
-        && r.said.some(l => l === FREL + " waits, and goes once this lifts: " + B.REASONS[reason]),
+        && r.said.some(l => l === FREL + " waits, and goes once this lifts: " + printed(reason)),
         puts: r.puts, stopped: r.after[0].stopped, sent: r.sent, waits: r.waits });
     }
     check(stops.every(s => s.ok),
@@ -1550,7 +1565,7 @@ if (partOn("p947")) {
       d.ch.start(); await d.ch.idle();
       await settle(d);
       const asked = failed ? d.fetched.get(failed) : 0;
-      check(!!failed && asked === 1 && landed(d).split(",").length === 2 && d.said.every(l => l.indexOf("The relay answered") < 0),
+      check(!!failed && asked === 1 && landed(d).split(",").length === 2 && d.said.every(l => l.indexOf("The server answered") < 0),
         "947c a blob the relay says is gone (404) is let go and the catch-up goes on past it: fetched " + asked + " time(s), the mirror holds " + landed(d));
       await d.ch.stop();
     }
@@ -6870,7 +6885,7 @@ async function floorPastBound(mod) {
     desk.ch.kick();
     await desk.ch.idle();
     out.ownAfter = desk.prog.state().own;
-    out.saidBound = desk.said.some(l => l.indexOf("the relay named a counter floor beyond what this desk accepts, so it was not taken") >= 0);
+    out.saidBound = desk.said.some(l => l.indexOf("the server named a counter floor beyond what this desk accepts, so it was not taken") >= 0);
     out.refused = !desk.prog.state().sent["owed.ec"] && desk.said.some(l => l.indexOf(B.REASONS["replay-counter"]) >= 0);
   } finally {
     try { await desk.ch.stop(); } catch { /* already stopped */ }
@@ -9537,22 +9552,22 @@ if (partOn("p961h")) {
     }
     try {
       const a = await heard({ thenList: revText([K.DELEGATE.pub]) });
-      const aSaid = a.said.some(l => l === "the relay: " + REVOKED_SAID);
+      const aSaid = a.said.some(l => l === "the server: " + printed("revoked"));
       check(a.made === 200 && a.hello === 403 && a.helloError === "revoked" && aSaid && B.REASONS.revoked === REVOKED_SAID,
         "981a a desk whose team's grant was signed by a revoked service key is told that, at hello: made " + a.made
         + ", hello " + a.hello + " " + a.helloError + ", said " + JSON.stringify(a.said));
       const b = await heard({});
-      check(b.made === 200 && b.hello === 200 && b.said.every(l => l.indexOf(REVOKED_SAID) < 0),
+      check(b.made === 200 && b.hello === 200 && b.said.every(l => l.indexOf(printed("revoked")) < 0),
         "981b the same delegated grant with no list set is taken, and the desk is not told of a revoked key: made " + b.made
         + ", hello " + b.hello + " " + b.helloError + ", said " + JSON.stringify(b.said));
       const bad = corrupt(revText([K.DELEGATE.pub]));
       const g = await heard({ list: bad });
       const gText = JSON.stringify(g);
-      check(g.made === 200 && g.hello === 200 && g.said.every(l => l.indexOf(REVOKED_SAID) < 0) && gText.indexOf(JSON.parse(bad).sig.value) < 0,
+      check(g.made === 200 && g.hello === 200 && g.said.every(l => l.indexOf(printed("revoked")) < 0) && gText.indexOf(JSON.parse(bad).sig.value) < 0,
         "981c a list with a bad signature is ignored: the desk still opens and nothing of the list is said: made " + g.made
         + ", hello " + g.hello + " " + g.helloError + ", said " + JSON.stringify(g.said));
       const h = await heard({ root: true, list: revText([K.ROOT.pub, K.DELEGATE.pub]) });
-      check(h.made === 200 && h.hello === 200 && h.said.every(l => l.indexOf(REVOKED_SAID) < 0),
+      check(h.made === 200 && h.hello === 200 && h.said.every(l => l.indexOf(printed("revoked")) < 0),
         "981d a root-signed grant is taken while the list is set, and the desk is not told of a revoked key: made " + h.made
         + ", hello " + h.hello + " " + h.helloError + ", said " + JSON.stringify(h.said));
     } catch (e) {

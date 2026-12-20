@@ -1,6 +1,7 @@
 /* THE OLD NOUNS STAY OUT OF WHAT A PERSON READS. A card is a reply and an intent is a scenario
- * ("odpowiedz" and "sytuacja" in Polish), so no shown string of the built engine or of the shell says
- * card, kart-/karc-, intent or intencj- unless ALLOW or SHELL_ALLOW names it with the reason it stays.
+ * ("odpowiedz" and "sytuacja" in Polish), and the relay is Etiuda's servers ("serwery"), so no shown
+ * string of the built engine or of the shell says card, kart-/karc-, intent, intencj-, relay or
+ * przekaźnik- unless ALLOW or SHELL_ALLOW names it with the reason it stays.
  *
  *     node tests/words-renamed.mjs [engine.html]
  *
@@ -13,7 +14,10 @@
  *       scripts (dialogs, notifications, the tray, the sign-in pages, refusal reasons), the installer's
  *       strings, the policy templates, the licence and notice texts, and the sample catalog's notes
  *   wr6 every SHELL_ALLOW entry is still such a string with an old noun in it
+ *   wr7 every refusal sentence of shell/relay/blob.cjs that carries an old noun has an entry, under its reason code, in the
+ *       table the channel prints from (SAID_HERE), no entry carries one, and every entry names a reason of blob.cjs
  *
+ * A one-word token (the channel kind "relay"), a hyphenated name, a path and a URL are code and pass.
  * A placeholder's code name ({CARDS}, {N}) is not read: it is replaced before anything is shown. {INTENT} is
  * read, so a string that shows the token's name where an agent reads it is caught. "karton" is a carton.
  *
@@ -29,11 +33,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, "engine", "etiuda.html");
 const SEP = "␟";
-const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|intencj[a-ząćęłńóśźż]*)\b/i;
+const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|intencj[a-ząćęłńóśźż]*|relays?|przeka[zź]ni[a-ząćęłńóśźż]*)\b/i;
 
 /* Each entry is a whole shown string (English key or Polish value) and why it keeps the word. */
 const ALLOW = [
@@ -49,7 +54,19 @@ const ALLOW = [
 const SIGNIN_TAB = "karta is the browser tab the sign-in page stands in, not a reply";
 const FORMAT_KEY = "a format check's key line, read by whoever builds the shared file, not an agent";
 const PAYMENT_CARD = "the sample shop's gift card";
+const WIRE = "the Worker's own reply text: relay-unit replays frozen previous-release records that hold it word for word, so it moves with a Worker deploy";
 const SHELL_ALLOW = [
+  ["The relay serves a team only after a signed hello.", WIRE],
+  ["That file is larger than the relay accepts.", WIRE],
+  ["That desk already has as many items waiting as the relay holds.", WIRE],
+  ["The team has reached the space the relay keeps.", WIRE],
+  ["This signing key already holds as many teams as the relay allows.", WIRE],
+  ["That many uploads in a minute is more than the relay accepts.", WIRE],
+  ["The relay has no such blob.", WIRE],
+  ["That team needs a valid grant, so the relay did not make it.", WIRE],
+  ["This team's relay is waiting for its renewal, so that was not done.", WIRE],
+  ["That grant was signed by a revoked key, so the relay did not take it.", WIRE],
+  ["This desk's seat needs a current certificate, so the relay did not open a session.", WIRE],
   ["Ten komputer ma już miejsce w licencji. Etiuda Desk sama przechodzi dalej; tę kartę można zamknąć.", SIGNIN_TAB],
   ["Etiuda Desk pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", SIGNIN_TAB],
   ["Etiuda Desk je dokończy i pokaże wynik. Tę kartę można zamknąć.", SIGNIN_TAB],
@@ -71,6 +88,9 @@ const SHELL_ALLOW = [
   ["The studio decides each expired card: send Asking the studio first, and Extended once it agrees.", PAYMENT_CARD],
   ["O każdej karcie po terminie decyduje pracownia: najpierw wariant Pytanie do pracowni, a po zgodzie Przedłużona.", PAYMENT_CARD],
 ];
+
+/* A prefix, with the file that carries it: an error thrown to the calling code, which names its module. */
+const SHELL_ALLOW_PREFIX = [["relay blob: ", "shell/relay/blob.cjs", "a TypeError for a caller's misuse, labelled by the module's own name"]];
 
 let failed = 0, asserted = 0;
 const check = (ok, what) => { asserted++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + what); };
@@ -110,7 +130,7 @@ if (tab) for (const [k, v] of tab) { shown.add(k.slice(k.lastIndexOf(SEP) + 1));
 const bare = s => s.replace(/\{(?!INTENT\})[A-Z_0-9]+(?::[^}]*)?\}/g, " ");
 const allowed = new Map(ALLOW);
 const hits = [...shown].filter(s => OLD.test(bare(s)) && !allowed.has(s));
-check(hits.length === 0, "wr2 no shown string of the page says card, kart-, karc-, intent or intencj- outside its allowlist: "
+check(hits.length === 0, "wr2 no shown string of the page says card, kart-, karc-, intent, intencj-, relay or przekaźnik- outside its allowlist: "
   + (hits.length ? hits.length + " do:\n      " + hits.map(s => JSON.stringify(s.slice(0, 140))).join("\n      ") : "none of " + shown.size));
 const stale = ALLOW.filter(([s]) => !shown.has(s) || !OLD.test(bare(s)));
 check(stale.length === 0, "wr3 every allowlist entry still names a shown string that carries an old noun: "
@@ -222,13 +242,28 @@ const rel = f => path.relative(ROOT, f).replace(/\\/g, "/");
   }
 })(path.join(ROOT, "shell"));
 const shellAllowed = new Map(SHELL_ALLOW);
-const shellHits = shellShown.filter(x => OLD.test(unjoined(x.s)) && !shellAllowed.has(x.s));
-check(shellShown.length > 1000 && shellHits.length === 0, "wr5 no shown string of the shell says card, kart-, karc-, intent or intencj- outside its allowlist: "
+const prefixed = x => SHELL_ALLOW_PREFIX.some(([pre, file]) => x.s.startsWith(pre) && x.at.startsWith(file + ":"));
+const shellHits = shellShown.filter(x => OLD.test(unjoined(x.s)) && !shellAllowed.has(x.s) && !prefixed(x));
+check(shellShown.length > 1000 && shellHits.length === 0, "wr5 no shown string of the shell says card, kart-, karc-, intent, intencj-, relay or przekaźnik- outside its allowlist: "
   + (shellHits.length ? shellHits.length + " do:\n      " + shellHits.map(x => x.at + " " + JSON.stringify(x.s.slice(0, 120))).join("\n      ")
     : "none of " + shellShown.length));
-const shellStale = SHELL_ALLOW.filter(([s]) => !shellShown.some(x => x.s === s && OLD.test(unjoined(s))));
+const shellStale = SHELL_ALLOW.filter(([s]) => !shellShown.some(x => x.s === s && OLD.test(unjoined(s))))
+  .concat(SHELL_ALLOW_PREFIX.filter(([pre, file]) => !shellShown.some(x => x.s.startsWith(pre) && x.at.startsWith(file + ":") && OLD.test(unjoined(x.s)))).map(([pre]) => [pre]));
 check(shellStale.length === 0, "wr6 every shell allowlist entry still names a shown string that carries an old noun: "
-  + (shellStale.length ? shellStale.map(([s]) => JSON.stringify(s.slice(0, 80))).join(", ") : SHELL_ALLOW.length + " of " + SHELL_ALLOW.length));
+  + (shellStale.length ? shellStale.map(([s]) => JSON.stringify(s.slice(0, 80))).join(", ") : SHELL_ALLOW.length + SHELL_ALLOW_PREFIX.length + " of " + (SHELL_ALLOW.length + SHELL_ALLOW_PREFIX.length)));
+
+/* The Worker's refusal sentences stay as they are; what the desk prints goes through channel.cjs' table. */
+const nodeRequire = createRequire(import.meta.url);
+const REASONS = nodeRequire(path.join(ROOT, "shell", "relay", "blob.cjs")).REASONS;
+const SAID_HERE = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs")).SAID_HERE || {};
+const worded = Object.keys(REASONS).filter(k => OLD.test(REASONS[k]));
+const uncovered = worded.filter(k => typeof SAID_HERE[k] !== "string");
+const holding = Object.keys(SAID_HERE).filter(k => OLD.test(SAID_HERE[k]));
+const orphan = Object.keys(SAID_HERE).filter(k => !Object.prototype.hasOwnProperty.call(REASONS, k));
+check(worded.length > 0 && uncovered.length === 0 && holding.length === 0 && orphan.length === 0,
+  "wr7 every refusal sentence with an old noun has a printed form that has none: " + worded.length + " sentence(s), "
+  + (uncovered.length ? "no entry for " + uncovered.join(", ") + "; " : "") + (holding.length ? "still holding it: " + holding.join(", ") + "; " : "")
+  + (orphan.length ? "no such reason: " + orphan.join(", ") + "; " : "") + Object.keys(SAID_HERE).length + " entries");
 
 process.stdout.write("#counts checks=" + asserted + " failures=" + failed + " shown=" + shown.size + " allowed=" + ALLOW.length
   + " shellShown=" + shellShown.length + " shellAllowed=" + SHELL_ALLOW.length + "\n");

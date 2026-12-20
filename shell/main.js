@@ -5403,7 +5403,7 @@ function writeJoin(doc, at) {
    marks, the line and paragraph separators with the embeddings and overrides, the word joiner, the invisible operators
    and the isolates, and the byte-order mark. None is read in a name, a keyId or a folder a confirm shows. */
 const INVITE_HIDDEN_RE = /[\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/;
-/* A FOLDER'S PLACE, beside the absolute path the writer saw (board 945, item 4). No desk code calls this family, placeKindOk to
+/* A FOLDER'S PLACE, beside the absolute path the writer saw. No desk code calls this family, placeKindOk to
    driveSeen: Studio's pin slices it (PLACE_DECLS), so it stays while the pin carries it. The kind and the path relative to a
    sync root come from the records Windows and the client keep, never from a folder's name: a directory that is merely called
    OneDrive is not a root. liveSyncIo is the only one of these that asks the machine; the rest are pure and take the records they are given. */
@@ -6638,11 +6638,11 @@ function forgetLead(team) {
   return joinView();
 }
 
-/* ---- the relay: the team folder as a mirror the channel layer keeps (board 900, relay slice 1, step 4) -----------------
+/* ---- the relay: the team folder as a mirror the channel layer keeps -----------------
    The desk follows a relay address only for a team whose lead was pinned by an invitation, machine policy or an answered
-   request (board 907): a wrapped key travels in a file anybody who can write the folder it is read from may sign, so a desk that
+   request: a wrapped key travels in a file anybody who can write the folder it is read from may sign, so a desk that
    pinned its lead by a file's own wrap is held to more. Its relay address is followed only when the lead-signed roster names this
-   desk and the address is the built-in relay (board 945 stage 3 (a), which widens 907 knowingly: whoever planted that first team
+   desk and the address is the built-in relay (which widens that rule knowingly: whoever planted that first team
    file can move such a desk to a built-in relay team they lead). */
 const BUILTIN_RELAY_URL = "https://etiuda.dev/relay/v1";
 /* A test service build's second built-in relay, fixed here as the first is and never read from a file or the environment. */
@@ -6792,7 +6792,7 @@ function relayRun() {
   for (const t of Object.keys(teamChannel)) {
     if (!pinTrusted(t) || relayFollowed(t) || relaySaidFor.has(t)) continue;
     relaySaidFor.add(t);
-    teamSay("team " + t + " names a relay at " + teamChannel[t].url + ", and its lead was pinned by no invitation, machine policy or"
+    teamSay("team " + t + " names a server at " + new URL(teamChannel[t].url).host + ", and its lead was pinned by no invitation, machine policy or"
       + " answered request, so this desk does not follow that address and keeps its folder");
   }
   const open = relayHere();
@@ -6835,13 +6835,13 @@ function relayRun() {
   relayAtPin = pin ? pin.public : "";
   if (!at) return null;
   if (!deskBranch) {
-    teamSay("this desk keeps no key of its own, so it cannot reach the relay of team " + want.team);
+    teamSay("this desk keeps no key of its own, so it cannot reach the server of team " + want.team);
     relayAt = "";
     return null;
   }
   const team = want.team, mirror = relayMirrorOf(want.rt);
   try { fs.mkdirSync(mirror, { recursive: true }); }
-  catch (e) { teamSay("the relay's mirror " + mirror + " could not be made - " + e.message); relayAt = ""; return null; }
+  catch (e) { teamSay("the folder for the team's files on this computer, " + mirror + ", could not be made - " + e.message); relayAt = ""; return null; }
   relayChannel = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
     rt: want.rt, url: want.url, mirror: mirror, stateFile: mirror + ".json", write: writeReplacing,
     pin: () => { const now = pinFor(want) || pin; return { teamId: team, rt: want.rt, lead: { keyId: now.keyId, public: now.public } }; },
@@ -6968,7 +6968,7 @@ function relayRun() {
       }
     },
     request: relayRequest, connect: relayConnect,
-    say: line => teamSay("relay of team " + team + ": " + line),
+    say: line => teamSay("team " + team + ": " + line),
   }));
   relayChannel.start();
   return relayChannel;

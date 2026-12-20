@@ -8391,25 +8391,25 @@ if (require.main === module) {
       ["caret", /no (other |background )?(helper|executable)|nothing else runs/i],
       ["caret", /programów pomocniczych|programu pomocniczego|nie uruchamia (żadnych )?innych programów/i],
     ];
-    const NAME = { en: [/\brelay\b/i, /\bsealed\b/i, /European Union/], pl: [/przekaźnik/i, /zapieczętowan/i, /Unii Europejskiej/] };
+    const NAME = { en: [/\bservers\b/i, /\bsealed\b/i, /European Union/], pl: [/serwery/i, /zapieczętowan/i, /Unii Europejskiej/] };
     const said = (text, lang) => DENY.filter(([f, re]) => facts[f] && re.test(text)).map(([f, re]) => f + " denied (" + text.match(re)[0] + ")")
-      .concat(facts.relay ? NAME[lang].filter(re => !re.test(text)).map(re => "the relay's " + re.source + " not named") : []);
+      .concat(facts.relay ? NAME[lang].filter(re => !re.test(text)).map(re => "the servers' " + re.source + " not named") : []);
     const bad = Object.keys(facts).filter(f => !facts[f]).map(f => "the code fact " + f + " is not where this check reads it");
     const pages = { en: fs.readFileSync(path.join(root, "shell", "license_en.txt"), "utf8"),
                     pl: fs.readFileSync(path.join(root, "shell", "license_pl.txt"), "utf8") };
     ["en", "pl"].forEach(l => said(pages[l], l).forEach(x => bad.push("license_" + l + ".txt: " + x)));
-    /* The control, on a clean sentence: it passes, and one planted denial in each language and the relay struck are each found. */
-    const CLEAN = { en: "Files pass through the relay sealed and are stored in the European Union.",
-                    pl: "Pliki przechodzą przez przekaźnik zapieczętowane i są przechowywane w Unii Europejskiej." };
+    /* The control, on a clean sentence: it passes, and one planted denial in each language and the servers struck are each found. */
+    const CLEAN = { en: "Files pass through our servers sealed and are stored in the European Union.",
+                    pl: "Pliki przechodzą przez nasze serwery zapieczętowane i są przechowywane w Unii Europejskiej." };
     const planted = [said(CLEAN.en, "en").length, said(CLEAN.pl, "pl").length,
                      said(CLEAN.en + " The program makes no network connection.", "en").length,
                      said(CLEAN.pl + " Program nie łączy się z siecią.", "pl").length,
-                     said(CLEAN.en.replace(/relay/gi, "service"), "en").length];
+                     said(CLEAN.en.replace(/servers/gi, "service"), "en").length];
     if (planted.join() !== "0,0,1,1,1") bad.push("the control reads " + planted.join() + ", not 0,0,1,1,1");
     bad.forEach(x => console.error("  ERROR: " + x));
     if (bad.length) hardFail++;
     else console.log("  both licence pages deny none of " + Object.keys(facts).join(", ")
-      + " and name the relay, its sealing and the EU; a planted denial in each language and the relay struck are each found");
+      + " and name the servers, their sealing and the EU; a planted denial in each language and the servers struck are each found");
   } catch (e) { hardFail++; console.error("  FAIL: " + e.message); }
 
   section("[3/5] stacking invariants");

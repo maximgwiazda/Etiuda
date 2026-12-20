@@ -306,7 +306,7 @@ function proxiedConnect(url, headers, on, o) {
     const list = parseProxyList(answer);
     if (gone) return closeOnce();
     if (!list.length) {
-      say("the relay's live connection was given no proxy answer in time, so the relay is asked every minute instead");
+      say("the server's live connection was given no proxy answer in time, so the server is asked every minute instead");
       return closeOnce();
     }
     /* The list in Chromium's order. A PROXY that cannot be reached gives way to the next entry, as Chromium's own fallback
@@ -324,33 +324,33 @@ function proxiedConnect(url, headers, on, o) {
       }
       if (hop.type !== "PROXY") {
         passedOver = true; /* plant:proxy-passed-over */
-        say("the relay's live connection does not go through a " + hop.type + " proxy, so it is passed over");
+        say("the server's live connection does not go through a " + hop.type + " proxy, so it is passed over");
         continue;
       }
       const at = proxyKey(hop.host, hop.port);
       try { sock = await tunnel(hop, { host: u.hostname, port }, opts.asker ? opts.asker.heldFor(hop.host, hop.port) : null, opts); first = hop; break; }
       catch (e) {
         const unreached = !!e && (e.code === "proxy-timeout" || (e.code === "proxy-refused" && e.status === undefined));
-        if (unreached) say("the proxy at " + at + " could not be reached for the relay's live connection, so the next one Chromium names is tried");
+        if (unreached) say("the proxy at " + at + " could not be reached for the server's live connection, so the next one Chromium names is tried");
         if (unreached) continue; /* plant:proxy-next-hop */
         if (e && e.code === "proxy-auth") {
           if (opts.asker && e.sent) opts.asker.refused(hop.host, hop.port);
           const basic = (e.schemes || []).includes("basic");
-          say(basic ? "the relay's live connection waits for a sign-in to the proxy at " + at + ", so the relay is asked every minute until then"
-            : "the proxy at " + at + " asks the relay's live connection for a sign-in it cannot give (" + (e.schemes || []).join(", ") + "), so the relay is asked every minute instead");
-        } else say("the proxy at " + at + " did not let the relay's live connection through, so the relay is asked every minute instead");
+          say(basic ? "the server's live connection waits for a sign-in to the proxy at " + at + ", so the server is asked every minute until then"
+            : "the proxy at " + at + " asks the server's live connection for a sign-in it cannot give (" + (e.schemes || []).join(", ") + "), so the server is asked every minute instead");
+        } else say("the proxy at " + at + " did not let the server's live connection through, so the server is asked every minute instead");
         return closeOnce();
       }
     }
     if (!sock) {
-      say("no proxy Chromium names for the relay's live connection could carry it, so the relay is asked every minute instead");
+      say("no proxy Chromium names for the server's live connection could carry it, so the server is asked every minute instead");
       return closeOnce();
     }
     if (gone) { sock.destroy(); return closeOnce(); }
     const secure = (opts.tlsConnect || (s => tls.connect({ socket: s, servername: u.hostname, ALPNProtocols: ["http/1.1"] })))(sock); /* plant:proxy-tls-verify */
     let shaken = false;
     secure.once("secureConnect", () => { shaken = true; });
-    secure.once("error", e => { if (!shaken) say("the relay's live connection through the proxy at " + proxyKey(first.host, first.port) + " was refused at its certificate check (" + String(e && e.code || "tls") + "), so the relay is asked every minute instead"); });
+    secure.once("error", e => { if (!shaken) say("the server's live connection through the proxy at " + proxyKey(first.host, first.port) + " was refused at its certificate check (" + String(e && e.code || "tls") + "), so the server is asked every minute instead"); });
     inner = webSocketOver(secure, url, headers, handlers);
   })().catch(() => closeOnce());
   return {

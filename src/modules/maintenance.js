@@ -310,8 +310,8 @@ function mtPiece(p){
   const time=p.fill && p.fill["{TIME}"]!=null ? String(p.fill["{TIME}"]) : "";
   if(p.en==="saved {TIME}") return t("saved {TIME}").split("{TIME}").join(time);
   if(p.en==="synced {TIME}") return t("synced {TIME}").split("{TIME}").join(time);
-  if(p.en==="relay reachable") return t("relay reachable");
-  if(p.en==="relay out of reach") return t("relay out of reach");
+  if(p.en==="servers reachable") return t("servers reachable");
+  if(p.en==="servers out of reach") return t("servers out of reach");
   return tc("maintenance", p.en);
 }
 function mtHealthSay(tile){
@@ -353,7 +353,7 @@ function mtTeamLine(leads){
   let warn=false;
   if(relay.length){
     const out=relay.every(l=>l.relayRemoved===true || (l.lapse && /^(unknown|lapsed|gone|ended)$/.test(String(l.lapse.step||""))));
-    parts.push({en: out ? "relay out of reach" : "relay reachable"});
+    parts.push({en: out ? "servers out of reach" : "servers reachable"});
     if(out) warn=true;
   }
   let newest=0;

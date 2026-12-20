@@ -122,7 +122,7 @@ Jeśli to ustawienie zasad zostanie włączone, stanowisko, którego klucza nie 
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, takie stanowisko zostaje zachowane, Etiuda Desk wyjaśnia, co się stało, a nowe stanowisko nie powstaje.</string>
       <string id="PersonalStore">Ustaw synchronizację między komputerami</string>
-      <string id="PersonalStore_Explain">To ustawienie zasad określa, czy Etiuda Desk synchronizuje własne katalogi, zmiany i ustawienia danej osoby przez nasz przekaźnik, zapieczętowane, z kluczem w folderze na jej własnym koncie Microsoft lub Google, tak by towarzyszyły jej na każdym komputerze, na którym się zaloguje („Synchronizacja między komputerami” w Ustawieniach Etiudy Desk).
+      <string id="PersonalStore_Explain">To ustawienie zasad określa, czy Etiuda Desk synchronizuje własne katalogi, zmiany i ustawienia danej osoby przez serwery Etiudy, zapieczętowane, z kluczem w folderze na jej własnym koncie Microsoft lub Google, tak by towarzyszyły jej na każdym komputerze, na którym się zaloguje („Synchronizacja między komputerami” w Ustawieniach Etiudy Desk).
 
 Jeśli to ustawienie zasad zostanie włączone, decyduje jego wartość, a osoba korzystająca z Etiudy Desk nie może jej zmienić: „off” wyłącza synchronizację; „on” ją włącza, z kluczem na własnym koncie tej osoby, a kopia pozostaje jej niezależnie od losów licencji; „company” włącza ją z kluczem w tym samym folderze, ale wiąże kopię z licencją organizacji, więc gdy osoba zostanie usunięta z licencji, synchronizacja od razu się kończy, a na komputerze nic nie zostaje utracone.
 
