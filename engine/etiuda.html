@@ -30378,7 +30378,7 @@ What is typed here stays in this browser.`;
       txtEl.classList.add("just-picked");
       txtEl.addEventListener("pointerleave", () => txtEl.classList.remove("just-picked"), { once: true });
       withAgentName(ps[vi], () => {
-        copy(fill(ps[vi], m), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), () => {
+        copy(fill(ps[vi], m, 0, cl2), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), () => {
           bumpUseCount(mid, cl2, vi);
           eCopyFeedback(mid, vi, txtEl);
         });
@@ -42246,6 +42246,11 @@ What is typed here stays in this browser.`;
     return !!w && !!held2 && heldLed() && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
   }
   var up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
+  var pickStanding = false;
+  function setPickStanding(on) {
+    pickStanding = !!on;
+    if (!pickStanding && gapNext) tryGap();
+  }
   function offerUp() {
     return up(document.getElementById("eCatalogOffer"));
   }
@@ -42253,7 +42258,7 @@ What is typed here stays in this browser.`;
     const tour = typeof hooks.tourActive === "function" && !!hooks.tourActive();
     const lanes = !!document.body && document.body.classList.contains("e-lanes");
     const asking = Array.from(document.querySelectorAll(".bub-ask")).some((n) => up(n) && n.getAttribute("role") !== "status");
-    if (doorHolds() || tour || lanes || asking || up(document.getElementById("eUndo"))) return false;
+    if (doorHolds() || tour || lanes || asking || pickStanding || up(document.getElementById("eUndo"))) return false;
     return typeof hooks.betweenConversations === "function" && !!hooks.betweenConversations();
   }
   function acceptOffer(c, sig2, src, ed) {
@@ -42807,6 +42812,7 @@ What is typed here stays in this browser.`;
       else statusProblem("newer", "");
     });
     eOnCatalogListing(onCatalogListing);
+    if (typeof h.onPickStanding === "function") h.onPickStanding(setPickStanding);
     h.onCatalogFile((text, name, where, asked, why, builtIn, notOnTeam, code) => {
       takeHostCatalogFile([text, name, where, asked, why, builtIn, notOnTeam, code]);
     });

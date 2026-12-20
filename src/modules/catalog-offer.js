@@ -1023,6 +1023,13 @@ function leadStillDue(w,held){
   return !!w && !!held && heldLed() && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
+/* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
+   it never showed. Its going down looks for the gap at once. */
+let pickStanding=false;
+function setPickStanding(on){
+  pickStanding=!!on;
+  if(!pickStanding && gapNext) tryGap();
+}
 function offerUp(){ return up(document.getElementById("eCatalogOffer")); }
 /* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
    conversations. No tabs to ask is no gap. */
@@ -1030,7 +1037,7 @@ function atGap(){
   const tour=typeof hooks.tourActive==="function" && !!hooks.tourActive();
   const lanes=!!document.body && document.body.classList.contains("e-lanes");
   const asking=Array.from(document.querySelectorAll(".bub-ask")).some(n=>up(n) && n.getAttribute("role")!=="status");
-  if(doorHolds() || tour || lanes || asking || up(document.getElementById("eUndo"))) return false; /* plant:gap-held */
+  if(doorHolds() || tour || lanes || asking || pickStanding || up(document.getElementById("eUndo"))) return false; /* plant:gap-held */
   return typeof hooks.betweenConversations==="function" && !!hooks.betweenConversations();
 }
 /* AN EDITION LOADED: its marks are written into the catalog's layer before the desk starts again, so the first
@@ -1529,6 +1536,7 @@ function wireHostCatalogWatch(){
   if(newer && newer.version) setTimeout(()=>{ whenDoorLowers(()=>{ try{ statusProblem("newer",eNeedsNewerLine(newer.version),"say"); }catch(e){} }); },cold?2800:1400);
   if(typeof h.onCatalogNewer==="function") h.onCatalogNewer(v=>{ if(v && v.version) whenDoorLowers(()=>statusProblem("newer",eNeedsNewerLine(v.version),"say")); else statusProblem("newer",""); });
   eOnCatalogListing(onCatalogListing);
+  if(typeof h.onPickStanding==="function") h.onPickStanding(setPickStanding);
   h.onCatalogFile((text,name,where,asked,why,builtIn,notOnTeam,code)=>{
     takeHostCatalogFile([text,name,where,asked,why,builtIn,notOnTeam,code]);
   });

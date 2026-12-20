@@ -458,6 +458,10 @@ function shellLeg(mod) {
     write(path.join(user, "etiuda-revoked.json"), revoked);
     write(path.join(user, "Local Storage", "leveldb", "x"), "chrome");
     write(path.join(docs, "shop.ec"), "catalog");
+    /* A name the sync, the set-aside and Reset's warning do not count as a catalog file (shell/sync/sync.cjs CATALOG_RE): Reset
+       leaves it, since nothing has carried or warned about it. */
+    const longName = "l".repeat(121) + ".ec";
+    write(path.join(docs, longName), "catalog with a long name");
     write(path.join(docs, "etiuda-ring.json"), "ring");
     write(path.join(docs, "etiuda-team.json"), "team");
     write(path.join(docs, "notes.txt"), "leave me");
@@ -470,6 +474,17 @@ function shellLeg(mod) {
       linked = true;
     } catch (e) { linked = false; }
 
+    /* The Library's reading of the folder (shell/main.js ecFilesIn) lists every catalog file there, one Reset leaves included, so
+       no work is hidden. */
+    let listed = null;
+    try {
+      const mainSrc = shellText(ROOT), head = "\nfunction ecFilesIn(", part = fileOf(mainSrc, head), at = part.indexOf(head);
+      const body = part.slice(at + 1, part.indexOf("\n}", at + 1) + 2);
+      const syncLib = require(path.join(ROOT, "shell", "sync", "sync.cjs"));
+      const ecFilesIn = new Function("fs", "path", "folderAnswers", "CATALOG_NAME_RE", body + "\nreturn ecFilesIn;")(fs, path, () => true, syncLib.CATALOG_RE);
+      listed = ecFilesIn(docs).map(f => path.basename(f)).sort();
+    } catch (e) { listed = String(e && e.message); }
+
     const opts = { userData: user, catalogSetting: "", defaultCatalog: docs };
     const done = mod.commitReset(opts);
     check(done.ok === true && gone(path.join(user, "desk.json")) && gone(path.join(user, "desk.bak1.json"))
@@ -480,9 +495,10 @@ function shellLeg(mod) {
       && mod.wouldStartNew(user) === true,
       "4d4 the stand-in loses the desk, the tabs and the window, keeps both licence files byte for byte, and would start as a first run");
     check(gone(path.join(docs, "shop.ec")) && gone(path.join(docs, "etiuda-team.json")) && gone(path.join(docs, "etiuda-ring.json"))
+      && fs.existsSync(path.join(docs, longName)) && JSON.stringify(listed) === JSON.stringify([longName, "shop.ec"].sort())
       && fs.readFileSync(path.join(docs, "notes.txt"), "utf8") === "leave me"
       && fs.readFileSync(path.join(docs, "keep", "photo.txt"), "utf8") === "leave me too",
-      "4d5 the desk's own catalog folder loses only its desk files");
+      "4d5 the desk's own catalog folder loses only its desk files, and keeps a file whose name the sync does not carry, which the Library lists");
     const again = fs.mkdtempSync(path.join(lab, "user-chosen-"));
     write(path.join(again, "desk.json"), "{}");
     write(path.join(again, "etiuda-license.js"), licence);

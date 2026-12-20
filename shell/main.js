@@ -95,6 +95,8 @@ function notifyFirstClose(opts) {
   return notifyFirstCloseOf(opts);
 }
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
+/* Which catalog files are carried or copied: the sync, the set-aside, Reset's warning, Reset's removal and keepCatalogCopy read the same. */
+const { CATALOG_RE: CATALOG_NAME_RE } = require(path.join(__dirname, "sync", "sync.cjs"));
 const { honourPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
 /* THE EMBEDDED MODEL, where the package carries it beside the asar; a copy of the shell without these files suggests by words. */
@@ -355,6 +357,7 @@ function keepCatalogCopy(file, pin) {
   const ext = path.extname(file), stem = path.basename(file, ext);
   for (let i = 1; i <= 99; i++) {
     const dest = path.join(dir, i === 1 ? stem + ext : stem + " (" + i + ")" + ext);
+    if (!CATALOG_NAME_RE.test(path.basename(dest))) return ""; /* a copy the Library would not count is not made */
     try { fs.writeFileSync(dest, bytes, { flag: "wx" }); return dest; }
     catch (e) {
       if (e.code === "EEXIST") continue;
@@ -438,6 +441,7 @@ function ecFilesIn(dir) {
   if (!folderAnswers(dir)) return [];
   let names = [];
   try { names = fs.readdirSync(dir); } catch { return []; }
+  /* Every catalog file is listed, one the sync does not carry (CATALOG_NAME_RE) included: leaving it out would hide work. */
   return names.filter(n => /\.ec$/i.test(n))
     .map(n => { const f = path.join(dir, n); try { return { f: f, mt: fs.statSync(f).mtimeMs }; } catch { return null; } })
     .filter(Boolean)
@@ -10040,8 +10044,9 @@ function signinClaims(jwt) {
   } catch { return null; }
 }
 /* The agent's default name from an ID token's claims: given_name and family_name where both arrive, else the display name;
-   bracketed/parenthesised suffixes stripped; scripts without spaces and comma-separated names taken whole rather than guessing a split;
-   diacritic kept on the family initial. Returns { name, form: "initial" | "whole" } or null where empty. */
+   bracketed/parenthesised suffixes stripped; scripts without spaces taken whole rather than guessing a split; diacritic kept on the
+   family initial. Returns { name, form: "initial" | "whole" }, or null where empty or comma-separated ("Surname, Forename"), which
+   cannot be shortened safely and must not reach a customer whole, so the first signed copy asks for the name. */
 const SIGNIN_NOSPACE_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
 function signinAgentNameFirstLetter(s) {
   const n = String(s || "").normalize("NFC").trim();
@@ -10079,7 +10084,7 @@ function signinAgentNameFromClaims(claims) {
   const s = display || given || family;
   if (!s) return null;
   if (SIGNIN_NOSPACE_SCRIPT.test(s)) return { name: s, form: "whole" }; /* plant:agent-name-nospace */
-  if (s.indexOf(",") >= 0) return { name: s, form: "whole" }; /* plant:agent-name-comma */
+  if (s.indexOf(",") >= 0) return null; /* plant:agent-name-comma */
   const words = s.split(" ").filter(Boolean);
   if (words.length < 2) return { name: s, form: "whole" };
   const init = signinAgentNameFirstLetter(words[words.length - 1]);
@@ -12924,6 +12929,11 @@ function signinNameTake(idToken) {
   if (account && deskKeys.eAccountName !== account) patch.eAccountName = account; /* plant:account-name-take */
   if (address && deskKeys.eAccountAddress !== address) patch.eAccountAddress = address; /* plant:account-address-take */
   let filled = false;
+  /* A name the account carries that cannot be shortened: a name the desk filled earlier, another account's included, does not stand in for it. */
+  if (account && !picked && signinCanFillAgentName(deskKeys) && (deskKeys.eAgent || deskKeys.eAgentAuto)) {
+    patch.eAgent = null;
+    patch.eAgentAuto = null;
+  }
   if (picked && picked.name && signinCanFillAgentName(deskKeys)) {
     const auto = JSON.stringify({ name: picked.name, form: picked.form });
     if (!(deskKeys.eAgent === picked.name && deskKeys.eAgentAuto === auto)) {
@@ -15165,7 +15175,9 @@ function ensurePicker() {
   win.webContents.on("will-navigate", e => e.preventDefault());
   countTouches(win.webContents, () => { pickTouches++; });
   win.on("blur", () => hidePicker(false));
-  win.on("closed", () => { if (pickWin === win) { pickWin = null; pickLoaded = null; } });
+  win.on("show", () => pickStandingTell(true));
+  win.on("hide", () => pickStandingTell(false));
+  win.on("closed", () => { pickStandingTell(false); if (pickWin === win) { pickWin = null; pickLoaded = null; } });
   pickLoaded = new Promise(done => win.webContents.once("did-finish-load", () => done(true)));
   win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(pickerDoc()));
   return pickLoaded;
@@ -15178,6 +15190,11 @@ function hidePicker(handBack) {
   if (handBack) pickWin.blur();
   pickWin.hide();
   if (pickTour) { const go = pickTourGo || "next"; pickTour = false; pickTourGo = ""; askDesk("tour", { go: go }); }
+}
+/* The desk's page told whether the picker stands: a copy from it names a reply by its id, so the page keeps the catalog its rows were made from. */
+function pickStandingTell(on) {
+  const win = theWindow;
+  if (win && !win.isDestroyed()) try { win.webContents.send("etiuda:pick-standing", on === true); } catch { /* the page has gone */ }
 }
 /* The desk's own window, forward and focused: where a reply needs the agent's name first, and where
    the hotkey lands while the page cannot answer. */
