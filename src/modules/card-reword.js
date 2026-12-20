@@ -7,7 +7,7 @@ import { cardFieldKey } from "./card-fields.js";
 import { VAR_TOKEN_RE } from "./variables.js";
 import { pack, savePack } from "./pack.js";
 import { hooks } from "./hooks.js";
-import { eHost } from "./host.js";
+import { eHost, eAsk } from "./host.js";
 import { hangBubble } from "./bubble.js";
 import { esc } from "./esc.js";
 import { t, langName } from "./ui-lang.js";
@@ -35,9 +35,7 @@ function rewordHostNow(){
    force, and then Settings draws no row), `on` whether the person has it on for themselves, on unless the shell says otherwise.
    Off, the shell names no host to the buttons, so they are absent, and it refuses a request however it is made. */
 function rewordState(){
-  const h=eHost();
-  let s=null;
-  try{ s=h && typeof h.aiState==="function" ? h.aiState() : null; }catch(e){ s=null; }
+  const s=eAsk("aiState");
   return { at:s && typeof s.rewordAt==="string" ? s.rewordAt : "", on:!s || s.rewordOn!==false };
 }
 function rewordSwitchSet(on){

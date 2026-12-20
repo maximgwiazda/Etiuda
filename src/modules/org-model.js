@@ -2,7 +2,7 @@
    that model ranks, and the sentences that change with it. The shell holds the fields, the key and the requests; the page
    is told whether the option is on and ready, the host, and each re-order's outcome, and shows nothing in a browser. */
 import { $ } from "./dom.js";
-import { eHost, eAiModel, eAiOn, eSearchOn } from "./host.js";
+import { eHost, eAsk, eAiModel, eAiOn, eSearchOn } from "./host.js";
 import { t } from "./ui-lang.js";
 
 function orgModelHost(){
@@ -11,10 +11,7 @@ function orgModelHost(){
 }
 /* The shell's answer as Settings draws it, or null where the host has none. Read afresh at each ask, since a save moves it. */
 function orgModel(){
-  const h=orgModelHost();
-  if(!h) return null;
-  let s=null;
-  try{ s=h.deskAiSettings(); }catch(e){ s=null; }
+  const s=eAsk("deskAiSettings");
   return s && typeof s==="object" ? s : null;
 }
 /* Whether the organisation's model ranks: the option on and everything a request needs in place. Anything else, the built-in
@@ -27,9 +24,7 @@ function orgRanks(st){
    code reads it, failing closed) and names the address one would go to (rewordAt). Anything else, including a state that says nothing of
    it, reads as off, so the sentences below never say less than what can be sent. Read afresh at each use. */
 function rewordSent(){
-  const h=eHost();
-  let s=null;
-  try{ s=h && typeof h.aiState==="function" ? h.aiState() : null; }catch(e){ s=null; }
+  const s=eAsk("aiState");
   return !!(s && s.rewordOn===true && typeof s.rewordAt==="string" && s.rewordAt!=="");
 }
 /* What leaves, in one sentence, while the organisation's model ranks: by the two switches and by the Rewording switch. The AI section's
