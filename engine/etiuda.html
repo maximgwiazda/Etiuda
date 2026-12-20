@@ -25470,6 +25470,7 @@ What is typed here stays in this browser.`;
   var list_pointer_exports = {};
   __export(list_pointer_exports, {
     animateFoldAll: () => animateFoldAll,
+    blockLang: () => blockLang,
     bumpUseCount: () => bumpUseCount,
     cardDrag: () => cardDrag,
     copiedToastMsg: () => copiedToastMsg,
@@ -29119,7 +29120,7 @@ What is typed here stays in this browser.`;
       const mid = card.dataset.id;
       const m = findCard(mid) || shown[+card.dataset.i];
       if (!m) return;
-      const cl2 = cardLang(m);
+      const cl2 = blockLang(txtEl, m);
       const ps = parts(m, cl2), vi = +txtEl.dataset.v;
       if (!ps.length || vi < 0 || vi >= ps.length) return;
       setEntrySel(mid, vi);
@@ -29135,6 +29136,10 @@ What is typed here stays in this browser.`;
     const code = String(lang2 || "").toUpperCase();
     const where = m && m.seq ? code + " " + t("step") + " " + (vi + 1) + "/" + total : code + (total > 1 ? " " + (vi + 1) + "/" + total : "");
     return (cardCommits(m) ? t("A commitment, ready to paste: {TITLE}, {WHAT}") : t("Ready to paste: {TITLE}, {WHAT}")).replace("{WHAT}", where).replace("{TITLE}", cardTitle(m));
+  }
+  function blockLang(el, m) {
+    const l = el && el.dataset && el.dataset.l;
+    return l && CONTENT_LANGS.indexOf(l) > -1 ? l : cardLang(m);
   }
   function missingBlockMsg(m, lang2, vi) {
     return (m && m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied.")).replace("{N}", String((vi | 0) + 1)).replace("{LANG}", String(lang2 || "").toUpperCase());
@@ -29200,7 +29205,7 @@ What is typed here stays in this browser.`;
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
-        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + esc(tag) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
+        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + esc(tag) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
       }).join("");
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
@@ -46102,7 +46107,9 @@ What is typed here stays in this browser.`;
     if (!entrySel) return false;
     const m = findCard(entrySel.id) || shown.find((x) => x && x.id === entrySel.id);
     if (!m) return false;
-    const shown_l = cardLang(m);
+    const selEl = document.querySelector("#list .txt.sel");
+    const card = selEl && typeof selEl.closest === "function" ? selEl.closest(".card[data-id]") : null;
+    const shown_l = card && card.dataset.id === m.id ? blockLang(selEl, m) : cardLang(m);
     const l = otherLang ? nextContentLang(shown_l) : shown_l;
     const ps = parts(m, l);
     if (!ps.length) {
