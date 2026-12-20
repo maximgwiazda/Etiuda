@@ -632,8 +632,10 @@ try {
   };
   const UNEVEN = [{ id: "u:uneven1", c: "gen", t: "Qown steps", tPl: "Qown kroki", en: "One.\n\nTwo.\n\nThree.", pl: "Raz.", alt: 1, seq: 1 },
     { id: "u:uneven2", c: "gen", t: "Qown ways", tPl: "Qown sposoby", en: "Only way.", pl: "Tak.\n\nAlbo tak.", alt: 1 }];
-  // A whole line in brackets is refused by the importer, so this reply's file is one no desk opens.
-  const UNREAD = [{ id: "u:unread", c: "gen", t: "Qown note", en: "Before.\n[Order number]\nAfter.", pl: "" }];
+  // A marker typed into a plain reply is refused by the importer, so this reply's file is one no desk opens.
+  const UNREAD = [{ id: "u:unread", c: "gen", t: "Qown note", en: "Before.\n[step]\nAfter.", pl: "" }];
+  const BRACKETS = [{ id: "u:br1", c: "gen", t: "Qown order", tPl: "Qown numer", en: "Before.\n[Order number]\nAfter.", pl: "Przed.\n[Numer]\nPo." },
+    { id: "u:br2", c: "gen", t: "Qown asks", en: "One.\n[Order number]\n\n[Order number]\nTwo.", pl: "", alt: 1, seq: 1 }];
   const unevenHeld = r => r.written === 1 && !r.why && r.inFile && r.loaded === "swap-alpha";
   const unreadHeld = r => r.written === 1 && r.loaded === null && r.here && r.marked === null;
   try {
@@ -643,6 +645,50 @@ try {
     check(unreadHeld(u) && !!u.why, "9b an exported file that does not open again loads nothing, and the replies stay, not counted as exported: " + JSON.stringify(u));
     const short = await looseExport(undefined, UNEVEN, { back: JSON.stringify(A) });
     check(unreadHeld(short), "9c nor does one that opens without those replies in it: " + JSON.stringify(short));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  /* Exported from the empty desk, read by the importer, loaded from that file, and looked at on the card. */
+  const bracketTrip = async at => {
+    const q = await page(at);
+    await q.evaluate(own => { own.forEach(m => pack.custom.push(m)); savePack(); rebuildCards(); }, BRACKETS);
+    await CH.onPage(q, { saveAs: "Mine.ec" });
+    const out = await q.evaluate(async () => { const name = await exportCatalog(); return { name, text: window.__catalogHost.saved[0] }; });
+    if (!out.name) { await q.close(); return { name: out.name }; }
+    await inPlace(q, load, [out.text, "Mine.ec"]);
+    const r = await q.evaluate(own => own.map(m => {
+      const c = cards.find(x => x.id === m.id) || {}, el = document.querySelector('#list .card[data-id="' + m.id + '"]');
+      return { same: c.en === m.en && (c.pl || "") === m.pl, shown: el ? el.innerText.split("\n").map(s => s.trim()).filter(s => s === "[Order number]").length : -1 };
+    }), BRACKETS);
+    const kept = await q.evaluate(() => pack.custom.length);
+    await q.close();
+    return { name: out.name, kept, r };
+  };
+  const bracketHeld = t => t.name === "Mine.ec" && t.kept === 0 && t.r.every(x => x.same) && t.r[0].shown === 1 && t.r[1].shown === 2;
+  try {
+    const t = await bracketTrip();
+    check(bracketHeld(t), "9f a line in brackets, in a plain reply and inside a step, is exported, read back as typed and shown as typed: " + JSON.stringify(t));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  /* The same file with a marker mistyped in a step and a line in brackets in a plain reply: named in the offer, once, and loaded all the same. */
+  const ASKED = JSON.parse(JSON.stringify(A)), [inStep, inPlain] = ASKED.cards;
+  delete ASKED.hash;
+  inStep.bodyShape = "steps"; inStep.title = { en: "Qasked steps" }; inStep.body = { en: "[step]\nOne.\n[stpe]\nTwo." };
+  inPlain.bodyShape = "plain"; inPlain.title = { en: "Qasked plain" }; inPlain.body = { en: "Before.\n[Order number]" };
+  const askedOffer = async at => {
+    const q = await page(at);
+    // Over a catalog in use: an empty desk takes a Library row's file without a question.
+    await inPlace(q, load, fileArg(C));
+    await q.evaluate(text => { window.E_HOST = Object.assign({}, window.E_HOST, { readCatalogFile: name => Promise.resolve({ name, text }) }); }, JSON.stringify(ASKED));
+    await q.evaluate(() => loadCatalogFromFolder("alpha.ec", 1));
+    await q.waitForFunction(() => !!document.getElementById("ecYes"), { timeout: 10000 });
+    const said = await q.evaluate(() => [...document.querySelectorAll("#eCatalogOffer .ec-bracket")].map(p => p.textContent).join("|"));
+    await inPlace(q, () => document.getElementById("ecYes").click());
+    const loaded = await q.evaluate(() => (storedCatalog() || {}).id || null);
+    await q.close();
+    return { said, loaded };
+  };
+  const askedHeld = r => r.said.includes("Qasked steps") && r.said.includes("[stpe]") && !/Qasked plain|Order number|Other such/.test(r.said) && r.loaded === "swap-alpha";
+  try {
+    const r = await askedOffer();
+    check(askedHeld(r), "9g a file whose reply of steps holds a line in brackets that is no marker names the reply and the line in its offer, says nothing of one in a plain reply, and loads: " + JSON.stringify(r));
   } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
   const loadedExport = async (at, own) => {
     const q = await page(at);
@@ -697,6 +743,8 @@ try {
     ["7d flags judged in the layer in view (catalog-scope.js)", "settleFlags(c, catalogDocOf(c), layerNsOf(c));", "settleFlags(c, catalogDocOf(c));", async u => !heldA(await ownToA(u)).flags],
     ["9a a shorter language exported without its empty blocks (catalog-file.js)", "if (!o.alt) return o;", "return o;", async u => !unevenHeld(await looseExport(u, UNEVEN))],
     ["9b, 9c and 9e the file's word taken unread (catalog-file.js)", "if (!exportHolds(c, saved.back))", "if (false)", async u => !unreadHeld(await looseExport(u, UNREAD)) && !unreadHeld(await looseExport(u, UNEVEN, { back: JSON.stringify(A) })) && !loadedHeld(await loadedExport(u, UNREAD))],
+    ["9f every line in brackets taken for a marker (catalog-v2.js)", "V2_MARKER_RE.test(s) === !!marks", "(V2_MARKER_RE.test(s) === !!marks || !!marks)", async u => !bracketHeld(await bracketTrip(u))],
+    ["9g no line in brackets named in the offer (catalog-offer.js)", "if (m && m.alt) langs.forEach(", "if (false) langs.forEach(", async u => !askedHeld(await askedOffer(u))],
     ["9d the yes remembered before the catalog is in (catalog-file.js)", "if (looseUnexported()) {", "lsSet(E_CATALOG_KEY, String(opts && opts.sig)); if (looseUnexported()) {", async u => !yesHeld(await yesLetGo(u))],
     ["7e every catalog's closed conversations offered (tabs.js)", "e.at === eLayer()", "true", async u => !heldA(await ownToA(u)).closed],
   ]) {

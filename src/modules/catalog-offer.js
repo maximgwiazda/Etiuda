@@ -24,13 +24,13 @@ import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
 import { cardFieldKey } from "./card-fields.js";
-import { CATS, CONTENT_LANGS } from "./content-model.js";
+import { CATS, CONTENT_LANGS, catalogLangs } from "./content-model.js";
 import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
 import { leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
-import { V2_SIG_VALID, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
+import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
@@ -730,6 +730,18 @@ function offerPlainly(wrap,lower){
   if(no) no.textContent=t("Keep current");
   if(yes) yes.textContent=t("Confirm");
 }
+/* A LINE IN BRACKETS THAT IS NO MARKER, in an arriving file's replies of steps or alternatives: it may be a marker mistyped, so the offer
+   names the first with its reply and counts the rest. It is text all the same, and the file loads. */
+function bracketNoteHtml(c){
+  const langs=catalogLangs(c), found=[];
+  (c.cards||[]).forEach(m=>{
+    if(m && m.alt) langs.forEach(l=>v2BracketLines(m[cardFieldKey("body",l)],false).forEach(s=>found.push({title:m[cardFieldKey("t",langs[0])]||"", line:s}))); /* plant:bracket-note */
+  });
+  if(!found.length) return "";
+  return '<p class="ec-note ec-bracket">'+esc(t("placeholder: In the reply \"{TITLE}\", the line {LINE} is in brackets but does not mark a step or an alternative, so it is shown as text.")
+      .replace("{TITLE}",()=>found[0].title).replace("{LINE}",()=>found[0].line))
+    +(found.length>1 ? ' '+esc(t("placeholder: Other such lines: {N}.").replace("{N}",String(found.length-1))) : '')+'</p>';
+}
 /* The edition beside the offered catalog's name: its rev, and the dated edition after it in the bubble's own dim, smaller
    type (.ec-ed); a catalog with no rev shows its dated edition plainly; one with neither, nothing. */
 function offerEditionHtml(name){
@@ -862,6 +874,7 @@ function eOfferCatalogDialog(c,src){
     +'<p class="ec-sub">'+src.foundHtml
     +(updating?' '+esc(t("Your own replies and edits are kept.")):'')+'</p>'
     +(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
+    +bracketNoteHtml(c)
     +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)))
     // Only a file nobody asked for, which may arrive mid-chat: the promise that the chat can go on.
     +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')

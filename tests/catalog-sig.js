@@ -49,7 +49,7 @@ function v2Fns() {
     "const V2_KNOWN_KEYS=",
     "function v2SigFold(", "function v2SignedBytes(", "function v2HexBytes(", "function v2SigState(",
     "function v2RingRead(", "const V2_TEAM_FORMAT=", "function v2TeamRead(", "function v2TeamSigState(",
-    "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2IsBracketLine(",
+    "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2BracketLines(",
     "const V2_GREET_PARTS=", "function v2BodyProblems(", "const V2_LANG_RE=", "function v2LangProblems(",
     "const V2_SHA_RE=", "function v2Missing(", "function v2FlagProblem(", "function v2NextProblems(",
     "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(", "function v2ScenarioForm(",

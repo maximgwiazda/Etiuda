@@ -8880,6 +8880,10 @@ What is typed here stays in this browser.`;
     "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.": "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
     "This computer did not open the catalog folder just now. Clicking the link again tries again.": "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik.",
     "{FILE} could not be saved.": "Nie udało się zapisać pliku {FILE}.",
+    'placeholder: In the reply "{TITLE}", the line {LINE} is in brackets but does not mark a step or an alternative, so it is shown as text.': "placeholder: W odpowiedzi „{TITLE}” wiersz {LINE} jest w nawiasach, ale nie oznacza kroku ani wariantu, więc jest widoczny jako tekst.",
+    /* words: placeholder */
+    "placeholder: Other such lines: {N}.": "placeholder: Inne takie wiersze: {N}.",
+    /* words: placeholder */
     "{FILE} was saved, but not every reply is in it. The replies are still on this desk, so export them again.": "Plik {FILE} zapisano, ale nie ma w nim wszystkich odpowiedzi. Nadal są na tym stanowisku, więc należy wyeksportować je ponownie.",
     "Add a reply to {CAT}": "Dodaj odpowiedź do kategorii {CAT}",
     "Clear search text": "Wyczyść tekst wyszukiwania",
@@ -12171,6 +12175,7 @@ What is typed here stays in this browser.`;
     catalogToV2: () => catalogToV2,
     isV2: () => isV2,
     v2AltLabel: () => v2AltLabel,
+    v2BracketLines: () => v2BracketLines,
     v2Canonical: () => v2Canonical,
     v2CatKey: () => v2CatKey,
     v2ChangedAt: () => v2ChangedAt,
@@ -12568,8 +12573,8 @@ What is typed here stays in this browser.`;
   var V2_ID_RE = /^[a-z0-9][a-z0-9-]{2,63}$/;
   var V2_SHAPES = { plain: 1, steps: 1, alts: 1 };
   var V2_MARKER_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
-  function v2IsBracketLine(s) {
-    return s.length > 1 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]";
+  function v2BracketLines(text, marks) {
+    return v2Str(text).split("\n").map((s) => s.trim()).filter((s) => s.length > 2 && s.charAt(0) === "[" && s.charAt(s.length - 1) === "]" && V2_MARKER_RE.test(s) === !!marks);
   }
   function v2BodyProblems(c, id, primary, out) {
     const shape = v2Str(c && c.bodyShape);
@@ -12578,15 +12583,14 @@ What is typed here stays in this browser.`;
       return;
     }
     const body = c && c.body || {};
-    const marksOf = (code) => v2Str(body[code]).split("\n").map((s) => s.trim()).filter((s) => v2IsBracketLine(s));
+    const marksOf = (code) => v2BracketLines(body[code], true);
     let base = null;
     Object.keys(body).forEach((code) => {
       const where = "card " + id + " (" + code + "): ";
       const marks = marksOf(code);
       marks.forEach((s) => {
         const m = V2_MARKER_RE.exec(s);
-        if (!m) out.push(where + s + " is a line in brackets that is not a marker");
-        else if (m[1] === "step" && m[2]) out.push(where + s + " labels a step, and only an alternative takes a label");
+        if (m[1] === "step" && m[2]) out.push(where + s + " labels a step, and only an alternative takes a label");
       });
       const first = v2Str(body[code]).split("\n").map((s) => s.trim()).filter((s) => s.length)[0] || "";
       const opens = V2_MARKER_RE.exec(first);
@@ -41570,6 +41574,14 @@ What is typed here stays in this browser.`;
     if (no) no.textContent = t("Keep current");
     if (yes) yes.textContent = t("Confirm");
   }
+  function bracketNoteHtml(c) {
+    const langs = catalogLangs(c), found = [];
+    (c.cards || []).forEach((m) => {
+      if (m && m.alt) langs.forEach((l) => v2BracketLines(m[cardFieldKey("body", l)], false).forEach((s) => found.push({ title: m[cardFieldKey("t", langs[0])] || "", line: s })));
+    });
+    if (!found.length) return "";
+    return '<p class="ec-note ec-bracket">' + esc(t('placeholder: In the reply "{TITLE}", the line {LINE} is in brackets but does not mark a step or an alternative, so it is shown as text.').replace("{TITLE}", () => found[0].title).replace("{LINE}", () => found[0].line)) + (found.length > 1 ? " " + esc(t("placeholder: Other such lines: {N}.").replace("{N}", String(found.length - 1))) : "") + "</p>";
+  }
   function offerEditionHtml(name) {
     if (name.r == null) return name.e ? " · " + esc(name.e) : "";
     return " · " + esc(t("rev {R}").split("{R}").join(String(name.r))) + (name.e ? ' <span class="ec-ed">' + esc(name.e) + "</span>" : "");
@@ -41641,7 +41653,7 @@ What is typed here stays in this browser.`;
       catalogMacroCount(c),
       i,
       k
-    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own replies and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c))) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older revision" : older ? "Load it anyway" : updating && !plain ? "Load the new revision" : "Confirm")) + "</button></div>";
+    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own replies and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + bracketNoteHtml(c) + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c))) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older revision" : older ? "Load it anyway" : updating && !plain ? "Load the new revision" : "Confirm")) + "</button></div>";
     cutLeaves();
     if (fresh) {
       edWaiting = { c, src };

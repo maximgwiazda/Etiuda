@@ -376,10 +376,12 @@ const V2_SHAPES={plain:1,steps:1,alts:1};
    this file by counting brackets, and an escaped closing bracket inside a class takes that
    count below zero, so the slice never terminates. */
 const V2_MARKER_RE=/^\[(step|alt)(:[^\x5d]*)?\]$/;
-/* A WHOLE LINE in brackets is an attempted marker, not prose: the format says a marker is an
-   entire line and that a customer-facing line reading exactly `[step]` does not occur, so a
-   bracketed line that is not one reads as a typo rather than as text. */
-function v2IsBracketLine(s){ return s.length>1 && s.charAt(0)==="[" && s.charAt(s.length-1)==="]"; }
+/* ONLY A LINE OF THAT SHAPE IS A MARKER. Any other line in brackets, [Order number] say, is the reply's own text, kept and shown as
+   typed. In a reply of steps or alternatives it may be a marker mistyped, so the offer and the lint name it there and nothing is refused. */
+function v2BracketLines(text,marks){
+  return v2Str(text).split("\n").map(s=>s.trim())
+    .filter(s=>s.length>2 && s.charAt(0)==="[" && s.charAt(s.length-1)==="]" && V2_MARKER_RE.test(s)===!!marks); /* plant:only-markers-mark */
+}
 /* Markers are dividers, so a block count is a marker count and the shape is read off the first
    one. The primary language is the yardstick; a language the card does not carry is not
    compared, because an absent translation falls back to the primary rather than being wrong. */
@@ -390,15 +392,14 @@ function v2BodyProblems(c,id,primary,out){
     return;
   }
   const body=(c&&c.body)||{};
-  const marksOf=code=>v2Str(body[code]).split("\n").map(s=>s.trim()).filter(s=>v2IsBracketLine(s));
+  const marksOf=code=>v2BracketLines(body[code],true);
   let base=null;
   Object.keys(body).forEach(code=>{
     const where="card "+id+" ("+code+"): ";
     const marks=marksOf(code);
     marks.forEach(s=>{
       const m=V2_MARKER_RE.exec(s);
-      if(!m) out.push(where+s+" is a line in brackets that is not a marker");
-      else if(m[1]==="step"&&m[2]) out.push(where+s+" labels a step, and only an alternative takes a label");
+      if(m[1]==="step"&&m[2]) out.push(where+s+" labels a step, and only an alternative takes a label");
     });
     const first=v2Str(body[code]).split("\n").map(s=>s.trim()).filter(s=>s.length)[0]||"";
     const opens=V2_MARKER_RE.exec(first);
@@ -901,4 +902,4 @@ function catalogToV2(c,opts){
   return out;
 }
 
-export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2Problems, v2RetiredTokens, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };
+export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2BracketLines, v2Problems, v2RetiredTokens, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };
