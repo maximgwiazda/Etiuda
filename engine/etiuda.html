@@ -15582,7 +15582,9 @@ What is typed here stays in this browser.`;
         // from before tabs carried a language falls back to the restored last-used one rather than being forced to English.
         // plant:tab-lang-keep (the line below)
         lang: tabLangCode(t2.lang) || lang,
-        intentIdxs: Array.isArray(t2.intentIdxs) ? t2.intentIdxs.filter(intentOk) : [],
+        // A tab given back by Bring back names its scenarios by id (local-memory.js heldWithIds); the id is read once and not kept.
+        intentIdxs: (Array.isArray(t2.intentIds) ? t2.intentIds.map(intentIdxOfId) : Array.isArray(t2.intentIdxs) ? t2.intentIdxs : []).filter(intentOk),
+        intentIds: void 0,
         cats: Array.isArray(t2.cats) ? t2.cats.filter(catOk) : [],
         path: Array.isArray(t2.path) ? t2.path.filter((x) => typeof x === "string" && x).slice(-TAB_PATH_MAX) : [],
         log: Array.isArray(t2.log) ? t2.log.filter(tabLogEntry).slice(-TAB_LOG_MAX) : [],
@@ -41099,6 +41101,17 @@ What is typed here stays in this browser.`;
     hooks.restartDesk();
   }
   var clearedHold = null;
+  function heldIntentIds(tabsText) {
+    const out = {};
+    try {
+      const s = JSON.parse(tabsText);
+      (s && Array.isArray(s.tabs) ? s.tabs : []).forEach((tb) => {
+        if (tb && tb.id && Array.isArray(tb.intentIdxs)) out[tb.id] = tb.intentIdxs.map(intentIdAt);
+      });
+    } catch (e) {
+    }
+    return out;
+  }
   function clearedHeld() {
     return !!clearedHold;
   }
@@ -41112,16 +41125,17 @@ What is typed here stays in this browser.`;
       if (keep.layer.indexOf(n) < 0 && lsGet(ns + n) != null) keys.push(ns + n);
     }));
     const was = keepKeys(keys);
+    const hold = Object.assign({ at: eLayer(), intentIds: heldIntentIds(was.tabs) }, was);
     keys.forEach((k) => {
       const half = /Pack$/.test(k) ? packKept(was.keys[k], keep.pack) : null;
       if (half != null) lsSet(k, half);
       else lsDel(k);
     });
-    if (!clearedHold) clearedHold = was;
+    if (!clearedHold) clearedHold = hold;
     edCatalogTaken(false);
     hooks.restartDesk();
     offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", () => {
-      if (clearedHold === was) clearedHold = null;
+      if (clearedHold === hold) clearedHold = null;
       putBack(was);
     }, null, from);
   }
@@ -41172,6 +41186,19 @@ What is typed here stays in this browser.`;
     });
     return JSON.stringify(Object.assign({}, n, { tabs: n.tabs.concat(back), order }));
   }
+  function heldWithIds(held2, ids) {
+    if (held2 == null || !ids) return held2;
+    try {
+      const h = JSON.parse(held2);
+      if (!h || !Array.isArray(h.tabs)) return held2;
+      h.tabs.forEach((x) => {
+        if (x && Array.isArray(ids[x.id])) x.intentIds = ids[x.id];
+      });
+      return JSON.stringify(h);
+    } catch (e) {
+      return held2;
+    }
+  }
   function bringBackCleared() {
     const was = clearedHold;
     if (!was) return false;
@@ -41186,7 +41213,8 @@ What is typed here stays in this browser.`;
       saveTabSession();
     } catch (e) {
     }
-    const into = { keys: {}, tabs: tabsInto(was.tabs, ssGet(TAB_KEY)) };
+    const held2 = was.at === eLayer() ? heldWithIds(was.tabs, was.intentIds) : null;
+    const into = { keys: {}, tabs: tabsInto(held2, ssGet(TAB_KEY)) };
     Object.keys(was.keys).forEach((k) => {
       into.keys[k] = heldInto(k, was.keys[k], lsGet(k));
     });

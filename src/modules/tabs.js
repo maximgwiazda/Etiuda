@@ -435,7 +435,9 @@ function loadTabSession(){
       // from before tabs carried a language falls back to the restored last-used one rather than being forced to English.
       // plant:tab-lang-keep (the line below)
       lang:tabLangCode(t.lang)||lang,
-      intentIdxs:Array.isArray(t.intentIdxs)?t.intentIdxs.filter(intentOk):[],
+      // A tab given back by Bring back names its scenarios by id (local-memory.js heldWithIds); the id is read once and not kept.
+      intentIdxs:(Array.isArray(t.intentIds)?t.intentIds.map(intentIdxOfId):Array.isArray(t.intentIdxs)?t.intentIdxs:[]).filter(intentOk),
+      intentIds:undefined,
       cats:Array.isArray(t.cats)?t.cats.filter(catOk):[],
       path:Array.isArray(t.path)?t.path.filter(x=>typeof x==="string"&&x).slice(-TAB_PATH_MAX):[],
       log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-TAB_LOG_MAX):[],

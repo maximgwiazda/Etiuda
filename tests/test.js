@@ -734,7 +734,7 @@ function ejectUndoTests() {
   const loose = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-file.js"), "utf8"), "const LOOSE_FIELDS=");
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(",
     "function keepKeys(", "function putBack(", "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(",
-    "function mergeById(", "function heldInto(", "function tabsInto(", "function bringBackCleared(",
+    "function heldIntentIds(", "function mergeById(", "function heldInto(", "function tabsInto(", "function heldWithIds(", "function bringBackCleared(",
     "function ejectKeys(", "function ejectCatalog(", "function putCatalogDown(", "function undoEject("];
   const OWN_PACK = JSON.stringify({ overrides: { c1: { t: "mine" } }, custom: [{ id: "u1" }], favourites: ["c1"], hidden: ["c2"],
     intentFavourites: ["i1"], intentHidden: ["i2"], searchMisses: 3, editBases: { c1: "b" }, cardOrder: ["c1"] });
@@ -749,7 +749,7 @@ function ejectUndoTests() {
       w.F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
         "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "lsKeys", "eLayers",
         "offerUndo", "toastRefusal", "catalogStoreRefusal", "eDeskFileShown", "location", "eHasBranch", "LAYER_KEYS", "edCatalogTaken",
-        "originOf", "syncClearKind", "document",
+        "originOf", "syncClearKind", "document", "eLayer", "intentIdAt",
         loose +"\n" + markers.map(m => extractDecl(src, m)).join("\n")
         + "\nreturn {ejectCatalog, clearLocalMemory, bringBackCleared: typeof bringBackCleared==='function' ? bringBackCleared : null};")(
         ns("Catalog"), ns("CatalogOk"), "e", ns, hooks, () => {}, () => {}, null, () => {},
@@ -759,7 +759,7 @@ function ejectUndoTests() {
         (said, fn) => { w.said = said; w.undo = fn; }, () => {}, () => "", () => "",
         { reload: () => { w.reloads++; } }, () => desk, JSON.parse(LAYER), same => { w.taken = (w.taken || []).concat(same); },
         /* where the Undo hangs is the page's (tests/desk-bubbles-origin.mjs); here, a page with no controls */
-        () => () => null, () => "", { getElementById: () => null });
+        () => () => null, () => "", { getElementById: () => null }, () => "eab12~", i => "t:s" + i);
     } catch (e) { w.F = null; w.err = e.message; }
     w.ls = { eCatalog: "{\"cards\":[1]}", eCatalogOk: "sig", eSample: "1", eCatalogNo: "no", eCatalogFile: "shop.ec",
              eCatalogFileAt: "1700", eCatalogTrust: "valid", eCatalogFrom: "shop.ec", "eab12~Pack": OWN_PACK, ePack: "[\"loose\"]",

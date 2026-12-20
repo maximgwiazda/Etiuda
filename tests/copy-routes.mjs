@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 34;
+const EXPECTED = 35;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -579,6 +579,28 @@ try {
       fabEl.remove(); delete els["#toast"]; HK.hooks.syncNextDock = hadSync;
       TB.tabs.splice(0, TB.tabs.length);
       globalThis.getComputedStyle = window.getComputedStyle = hadGCS;
+    }
+  }
+  /* 4a A conversation given back by Bring back names its scenarios by id, read while its own catalog was in view: the restore finds each by
+     that id in the scenarios now, drops one that is not there, and keeps no id once the positions are read. */
+  { const CM = await import(MOD("content-model.js")), II = await import(MOD("intent-id.js"));
+    const had = { en: CM.SW_STORE.en.slice(), ids: CM.SW_IDS.slice() };
+    try {
+      CM.SW_STORE.en.length = 0; CM.SW_STORE.en.push("first request", "second request");
+      CM.setIntentIds(["q-a", "q-b"]); II.snapshotBaseIntents();
+      TB.tabs.splice(0, TB.tabs.length);
+      ST.ssSet(TB.TAB_KEY, JSON.stringify({ v: 1, activeTabId: "t-1", tabs: [
+        { id: "t-1", pax: "", intentIdxs: [0], intentIds: ["t:q-b"] },
+        { id: "t-2", pax: "", intentIdxs: [1], intentIds: ["t:q-gone"] },
+        { id: "t-3", pax: "", intentIdxs: [0] }] }));
+      TB.initTabs();
+      const got = TB.tabs.map(x => x.id + ":" + (x.intentIdxs || []).join("+") + (x.intentIds === undefined ? "" : ":ids")).join(",");
+      check(got === "t-1:1,t-2:,t-3:0",
+        "4a a tab carrying its scenarios by id is restored by those ids, an id not here dropped, and the ids not kept; one without ids keeps its positions: " + got);
+    } finally {
+      CM.SW_STORE.en.length = 0; had.en.forEach(v => CM.SW_STORE.en.push(v));
+      CM.setIntentIds(had.ids); II.snapshotBaseIntents();
+      TB.tabs.splice(0, TB.tabs.length);
     }
   }
 } catch (e) {

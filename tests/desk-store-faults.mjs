@@ -512,22 +512,23 @@ function extractDecl(src, marker) {
   }
   throw new Error("extractDecl: unterminated declaration: " + marker);
 }
-function f4world(pack) {
+function f4world(pack, at) {
   const src = textOf("src/modules/local-memory.js");
   const LAYER = extractDecl(fs.readFileSync(path.join(ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=").replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(", "function keepKeys(", "function putBack(",
-    "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(", "function mergeById(", "function heldInto(", "function tabsInto(", "function bringBackCleared("];
-  const w = { ls: { "eab12~Pack": JSON.stringify(pack), eLayers: "[\"eab12~\"]" }, ss: {} };
+    "let clearedHold=", "function heldIntentIds(", "function clearedHeld(", "function clearLocalMemory(", "function mergeById(", "function heldInto(", "function tabsInto(",
+    "function heldWithIds(", "function bringBackCleared("];
+  const w = { ls: { "eab12~Pack": JSON.stringify(pack), eLayers: "[\"eab12~\"]" }, ss: {}, layer: "eab12~" };
   const session = ids => JSON.stringify({ v: 1, tabs: ids.map(id => ({ id, pax: "" })), activeTabId: ids[ids.length - 1], order: ids, screens: [] });
   w.ss.eSessionTabs = session(["t-a"]);
   const F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
     "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "eLayers", "offerUndo", "LAYER_KEYS", "edCatalogTaken",
-    "originOf", "syncClearKind", "document",
+    "originOf", "syncClearKind", "document", "eLayer", "intentIdAt",
     markers.map(m => extractDecl(src, m)).join("\n") + "\nreturn { clearLocalMemory, bringBackCleared };")(
     "eCatalog", "eCatalogOk", "e", k => "e" + k, { flushPillState() {}, restartDesk() {} }, () => {}, () => {}, null, () => {},
     k => (k in w.ss ? w.ss[k] : null), (k, v) => { w.ss[k] = String(v); }, k => { delete w.ss[k]; }, "eSessionTabs",
     k => (k in w.ls ? w.ls[k] : null), (k, v) => { w.ls[k] = String(v); return true; }, k => { delete w.ls[k]; }, () => ["eab12~"],
-    () => {}, JSON.parse(LAYER), () => {}, () => () => null, () => "", { getElementById: () => null });
+    () => {}, JSON.parse(LAYER), () => {}, () => () => null, () => "", { getElementById: () => null }, () => w.layer, i => "t:s" + i);
   return { w, F, session };
 }
 function f4() {
@@ -544,6 +545,27 @@ function f4() {
   check(brought === true && ids.join() === "u1,u2" && tabIds === "t-b,t-a" && front === "t-b",
     "f4 Bring back local changes after a card made and a tab opened since the clear keeps both beside the ones brought back, the tab in front staying in front: "
     + brief({ brought, ids, tabIds, front }));
+}
+
+/* (f4 scope) A CONVERSATION IS ITS CATALOG'S: cleared over one catalog and brought back over another, the conversations held at the clear
+   stay out of the other's tabs, whose scenarios at the same positions mean something else; brought back over its own, each held one
+   returns naming its scenarios by id. */
+function f4scope() {
+  const run = sameCatalog => {
+    const { w, F } = f4world({ custom: [{ id: "u1" }] });
+    w.ss.eSessionTabs = JSON.stringify({ v: 1, tabs: [{ id: "t-a", pax: "Anna", intentIdxs: [1] }], activeTabId: "t-a", order: ["t-a"], screens: [] });
+    F.clearLocalMemory();
+    if (!sameCatalog) w.layer = "ecd34~";
+    w.ss.eSessionTabs = JSON.stringify({ v: 1, tabs: [{ id: "t-b", pax: "" }], activeTabId: "t-b", order: ["t-b"], screens: [] });
+    F.bringBackCleared();
+    let tabs = null;
+    try { tabs = JSON.parse(w.ss.eSessionTabs); } catch { tabs = null; }
+    return tabs && Array.isArray(tabs.tabs) ? tabs.tabs.map(x => x.id + (x.intentIds ? "=" + x.intentIds.join("+") : "")).join() : "";
+  };
+  const other = run(false), own = run(true);
+  check(other === "t-b" && own === "t-b,t-a=t:s1",
+    "f4 Bring back over another catalog adds none of the conversations held at the clear; over its own it adds them, their scenarios named by id: "
+    + brief({ other, own }));
 }
 
 /* (f4 facts) Quick facts set, a clear, then a save of another reply: the save writes facts:null, and Bring back puts the held text back
@@ -651,7 +673,7 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 facts", f4facts], ["f10 one", () => f10({ what: "the loaded catalog with one conversation working", loaded: true, working: [true, false], say: ["A conversation in progress will be lost."] })],
+const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 scope", f4scope], ["f4 facts", f4facts], ["f10 one", () => f10({ what: "the loaded catalog with one conversation working", loaded: true, working: [true, false], say: ["A conversation in progress will be lost."] })],
   ["f10 two", () => f10({ what: "the loaded catalog with two conversations working", loaded: true, working: [true, true], say: ["Conversations in progress will be lost: 2."] })],
   ["f10 none", () => f10({ what: "the loaded catalog with no conversation working", loaded: true, working: [false, false], say: [] })],
   ["f10 other", () => f10({ what: "a catalog that is not loaded", loaded: false, working: [true, true], say: [] })], ["f11", f11],
@@ -677,7 +699,7 @@ const PLANTS = [
     "deskRefusedSeen.add(r.kept); return false; }); /* plant:refused-seen-one */"), "one dismissal marks every entry seen, the one not shown with it"],
   ["D2", "shell/main.js", swap("  try { fs.unlinkSync(storeSyncDir(\"restored.json\")); }", "  try { void 0; }"), "the restore's mark left once a merge has taken it"],
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
-  ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
+  ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(held,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
   ["f4 facts", "src/modules/local-memory.js", swap("  if(now==null) return held; /* plant:bring-back-null */\n", ""), "Bring back lets a field a later save wrote as none stand over the held text"],
   ["f10 one", "src/modules/catalog-offer.js", swap("  if(loaded){ snapshotActiveTab(); lost=tabs.filter(tabHasWork).length; } /* plant:delete-says-lost */", "  /* plant:delete-says-lost */"), "the question silent about the conversations the deletion ends"],
   ["f5", "shell/desk-reset.cjs", swap("  if ((doc && doc.done === true) || lstatOf(doneFile(user, markerKey(bytes, doc)))) { /* plant:reset-done-read */", "  if (false) { /* plant:reset-done-read */"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
