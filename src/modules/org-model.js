@@ -2,7 +2,7 @@
    that model ranks, and the sentences that change with it. The shell holds the fields, the key and the requests; the page
    is told whether the option is on and ready, the host, and each re-order's outcome, and shows nothing in a browser. */
 import { $ } from "./dom.js";
-import { eHost, eAiModel, eAiOn, eSearchOn } from "./host.js";
+import { eHost, eAsk, eAiModel, eAiOn, eSearchOn } from "./host.js";
 import { t } from "./ui-lang.js";
 
 function orgModelHost(){
@@ -11,10 +11,7 @@ function orgModelHost(){
 }
 /* The shell's answer as Settings draws it, or null where the host has none. Read afresh at each ask, since a save moves it. */
 function orgModel(){
-  const h=orgModelHost();
-  if(!h) return null;
-  let s=null;
-  try{ s=h.deskAiSettings(); }catch(e){ s=null; }
+  const s=eAsk("deskAiSettings");
   return s && typeof s==="object" ? s : null;
 }
 /* Whether the organisation's model ranks: the option on and everything a request needs in place. Anything else, the built-in
@@ -27,9 +24,7 @@ function orgRanks(st){
    code reads it, failing closed) and names the address one would go to (rewordAt). Anything else, including a state that says nothing of
    it, reads as off, so the sentences below never say less than what can be sent. Read afresh at each use. */
 function rewordSent(){
-  const h=eHost();
-  let s=null;
-  try{ s=h && typeof h.aiState==="function" ? h.aiState() : null; }catch(e){ s=null; }
+  const s=eAsk("aiState");
   return !!(s && s.rewordOn===true && typeof s.rewordAt==="string" && s.rewordAt!=="");
 }
 /* What leaves, in one sentence, while the organisation's model ranks: by the two switches and by the Rewording switch. The AI section's
@@ -40,8 +35,8 @@ function orgSaid(search, suggest){
     : suggest ? t("The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the replies being ranked.")
     : "";
   const rewords=rewordSent();
-  if(line) return rewords ? line+" "+t("At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.") : line;
-  return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.")
+  if(line) return rewords ? line+" "+t("At your press, the text to paraphrase, correct or translate and the instruction go there too.") : line;
+  return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the text to paraphrase, correct or translate and the instruction are sent to it, at your press.")
     : t("The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.");
 }
 /* The last re-order's outcome as the shell sent it on etiuda:ai-ranking. `slow` is the shell's: the median of the service's

@@ -17,7 +17,7 @@ import { pillsLocked, togglePillsLock, syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
+import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
@@ -773,7 +773,7 @@ function aiGroups(){
     /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
        elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
     row("aireword","ai",t("Paraphrasing and translation"),
-      t("Paraphrase on a reply and Your own words? in Quick replies send the reply's text or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
+      t("Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
       onoff("aireword", rw.on))
   ] : [])}]);
 }
@@ -784,7 +784,7 @@ function aiSearchOnLine(st){
 /* THE MODEL THAT RANKS SEARCH AND SUGGESTIONS, where the host can say: built-in, or the organisation's own service, whose
    fields open under the row. What machine policy set is shown as set and takes no change. The key is never drawn back. */
 function orgModelSentLine(st){
-  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
+  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to {HOST} and nowhere else. So are the text to paraphrase, correct or translate and the instruction, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
 }
 /* What becomes of the text selected for Quick replies, said beside the model it may go to, where the host holds the hotkey:
    while the organisation's model ranks the suggestions, it goes to that model at {HOST}. */
@@ -929,8 +929,20 @@ function notificationsGroups(){
     ]}
   ];
 }
-/* Every section in its order, each with the groups it holds now; a section without a row is left out. */
+/* ONE DRAW OF THE SCREEN, the rail and the page together: the sections are built once for both and the shell is asked each question
+   once (host.js eAskOnce). Nothing is kept past `fn`, so the next draw shows what the shell says then. */
+let sxDrawn=null;
+function settingsDraw(fn){
+  if(sxDrawn) return fn();
+  sxDrawn={secs:null};
+  try{ return eAskOnce(fn); }finally{ sxDrawn=null; }
+}
 function settingsSections(){
+  if(!sxDrawn) return settingsSectionsNow();
+  return sxDrawn.secs || (sxDrawn.secs=settingsSectionsNow()); /* plant:settings-one-build */
+}
+/* Every section in its order, each with the groups it holds now; a section without a row is left out. */
+function settingsSectionsNow(){
   const teamsG=teamsGroups();
   return [
     {id:"account", icon:"user", name:t("Account"), lede:t("The signed-in account and its licence."), groups:accountGroups()},
@@ -1084,6 +1096,9 @@ function renderSettings(host){
   wireSectionEscape();
   scStopCapture();
   if(hkListening) hotkeyListen(null,false);
+  settingsDraw(()=>drawSettings(host));
+}
+function drawSettings(host){
   host.innerHTML=settingsScreenHtml();
   const secs=host.querySelector("#sxSecs");
   if(secs) secs.onclick=e=>{
@@ -1095,6 +1110,7 @@ function renderSettings(host){
   if(lib) lib.onclick=()=>hooks.openManage();  /* plant:sx-library-open */
   paintSettings();
 }
+function paintNavAndPage(){ settingsDraw(()=>{ paintNav(); paintSettings(); }); }
 function paintNav(){
   const host=settingsHost(), secs=host && host.querySelector("#sxSecs");
   if(secs) secs.innerHTML=settingsNavHtml(navOn());
@@ -1105,7 +1121,7 @@ function showAll(){
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
-  paintNav(); paintSettings();
+  paintNavAndPage();
   const page=host && host.querySelector("#setBody");
   if(page) page.scrollTop=0;
   sxRefocus(host,fk,was?'[data-open="'+was+'"]':"");
@@ -1117,7 +1133,7 @@ function showSection(id){
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
-  paintNav(); paintSettings();
+  paintNavAndPage();
   const page=host && host.querySelector("#setBody");
   if(page) page.scrollTop=0;
   sxRefocus(host,fk,'#sxSecs [aria-current="page"]');
@@ -1186,7 +1202,8 @@ function syncAgentNameBubble(box){
     agentNoteObs.observe(sh,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
   }
 }
-function paintSettings(){
+function paintSettings(){ settingsDraw(paintPage); }
+function paintPage(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
   const whyWas=!!syncWhyShut;
@@ -1472,7 +1489,7 @@ registerScreen("settings", {
   find: {
     words: () => t("Search settings"),
     query: () => sxQuery,
-    set: q => { sxQuery=String(q||""); paintNav(); paintSettings(); },
+    set: q => { sxQuery=String(q||""); paintNavAndPage(); },
     forget: () => { sxQuery=""; }
   }
 });

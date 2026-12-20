@@ -819,12 +819,29 @@ function closeAllTabs(){
    goes back at once: "none" where nothing would be lost, else "asked", then the person's "close" or "stay". Cancel is
    the focused button, so Enter and Escape both keep the window. It hangs from the band's close button however the close
    was asked, and a standing Undo waits hidden until it is answered. */
-function askClose(answer){
+let askQuitting=false;
+function askClose(answer, how){
   snapshotActiveTab();
-  const n=tabs.filter(tabHasWork).length;
-  if(!n){ answer("none"); return; }
+  /* The X names the conversations in progress. A quit the shell has sealed them for ("quit-sealed") names only the editors holding
+     unsaved changes, which the saved session does not hold; one it could not seal ("quit") names both. */
+  const quit=how==="quit"||how==="quit-sealed";
+  const n=how==="quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
+  const m=quit && typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
+  askQuitting=quit;
+  if(!n && !m){ if(quit) saveTabSession(); answer("none"); return; }
   answer("asked");
-  if(document.getElementById("eCloseAsk")) return;
+  const body=()=>(n ? '<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
+      : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>' : "")
+    +(m ? '<p>'+esc(m===1 ? t("Unsaved changes in the open editor will be lost.")
+      : t("Unsaved changes in {N} editors will be lost.").replace("{N}",String(m)))+'</p>' : "");
+  const up=document.getElementById("eCloseAsk");
+  /* A question already up keeps its one bubble and takes the words of whichever asked last. */
+  if(up){
+    up.querySelector("#eCloseAskT").textContent=t(quit?"Quit Etiuda Desk?":"Close Etiuda Desk?");
+    up.querySelector("#eCloseAskBody").innerHTML=body();
+    up.querySelector("#eCloseGo").textContent=t(quit?"Quit ##button":"Confirm");
+    return;
+  }
   const undo=$("#eUndo");
   if(undo) undo.hidden=true;
   const el=document.createElement("div");
@@ -833,14 +850,17 @@ function askClose(answer){
   el.setAttribute("role","alertdialog");
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eCloseAskT");
-  el.innerHTML='<h3 id="eCloseAskT">'+esc(t("Close Etiuda Desk?"))+'</h3>'
-    +'<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
-      : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>'
-    +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t("Confirm"))+'</button>'
+  el.innerHTML='<h3 id="eCloseAskT">'+esc(t(quit?"Quit Etiuda Desk?":"Close Etiuda Desk?"))+'</h3>'
+    +'<div id="eCloseAskBody">'+body()+'</div>'
+    +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t(quit?"Quit ##button":"Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eCloseStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
   hangBubble(el, ()=>document.getElementById("winClose"));
-  const done=a=>{ dismissNode(el); if(undo && a==="stay") undo.hidden=false; answer(a); };
+  const done=a=>{
+    /* The shell seals the session again as it quits, so what the page holds is handed over first. */
+    if(a==="close" && askQuitting) saveTabSession();
+    dismissNode(el); if(undo && a==="stay") undo.hidden=false; answer(a);
+  };
   el.querySelector("#eCloseGo").onclick=()=>done("close");
   el.querySelector("#eCloseStay").onclick=()=>done("stay");
   el.addEventListener("keydown",e=>{
@@ -1888,6 +1908,8 @@ export {
   watchTabPath,
   TAB_KEY,
   tabs,
+  snapshotActiveTab,
+  tabHasWork,
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,

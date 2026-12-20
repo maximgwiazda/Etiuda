@@ -39,6 +39,7 @@ import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
+import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
 import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
@@ -642,6 +643,9 @@ function askDeleteCatalog(name,onButton){
   const was=document.getElementById("eDeleteAsk");
   if(was) was.remove();
   const loaded=row.classList.contains("is-loaded"), w=binWords();
+  /* Putting the loaded catalog down ends every open conversation, so the question counts them as the window's close does. */
+  let lost=0;
+  if(loaded){ snapshotActiveTab(); lost=tabs.filter(tabHasWork).length; } /* plant:delete-says-lost */
   const el=document.createElement("div");
   el.className="bub bub-ask e-undo e-clear-ask";
   el.id="eDeleteAsk";
@@ -650,6 +654,8 @@ function askDeleteCatalog(name,onButton){
   el.setAttribute("aria-labelledby","eDeleteAskT");
   el.innerHTML='<h3 id="eDeleteAskT">'+esc(t("Delete {FILE}?").split("{FILE}").join(name))+'</h3>'
     +'<p>'+esc(t(loaded?w.first:w.goes))+'</p>'
+    +(lost ? '<p>'+esc(lost===1 ? t("A conversation in progress will be lost.")
+      : t("Conversations in progress will be lost: {N}.").replace("{N}",String(lost)))+'</p>' : '')
     +(b.hasAttribute("data-ec-changes")?'<p>'+esc(t("The changes made to it on this desk are kept, and come back if the catalog is loaded again."))+'</p>':'')
     +'<div class="tour-actions"><button type="button" class="btn" id="eDeleteGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eDeleteStay">'+esc(t("Cancel"))+'</button></div>';

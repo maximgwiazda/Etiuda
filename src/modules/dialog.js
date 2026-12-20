@@ -1424,5 +1424,5 @@ export {
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edMarkClean, edDirty, edStepLang,
+  edNavHtml, edWireNav, edMarkClean, edDirty, edDirtyWins, edStepLang,
 };

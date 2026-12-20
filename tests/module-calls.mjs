@@ -5995,6 +5995,88 @@ const CARD_B = {
       () => eq([nothing, typedOnly, shown, stayFocused, back, answers.join(), asking().length].join("|"),
         "none/0|asked|1/alertdialog/Conversations in progress will be lost: 2./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
 
+    /* 1012c3: the question's words follow where it came from. The X, Alt+F4 and the taskbar keep Close Etiuda Desk? and Confirm; Quit
+       says Quit Etiuda Desk? and Quit; a question already up takes the words of whichever asked last, and stays one bubble. */
+    {
+      const askHow = how => T.askClose(a => answers.push(a), how);
+      const said = n => { const h = /<h3 id="eCloseAskT">([^<]*)<\/h3>/.exec(n.innerHTML), g = /id="eCloseGo">([^<]*)</.exec(n.innerHTML); return [(h || [])[1], (g || [])[1]].join("/"); };
+      const dismiss = () => { const n = asking()[0]; if (n) (n.btns["#eCloseStay"].onclick || (() => {}))(); };
+      start([["dp-a", "Anna"]], "dp-a");
+      answers.length = 0;
+      askHow("close"); const fromX = said(asking()[0]); dismiss();
+      askHow(); const fromNone = said(asking()[0]); dismiss();
+      askHow("quit"); const fromQuit = said(asking()[0]); dismiss();
+      UILANG_STORE.lsSet("eUiLang", "pl");
+      askHow("close"); const plX = said(asking()[0]); dismiss();
+      askHow("quit"); const plQuit = said(asking()[0]); dismiss();
+      UILANG_STORE.lsDel("eUiLang");
+      askHow("close"); askHow("quit");
+      const one = asking(), nowQuit = [one.length, (one[0].btns["#eCloseAskT"] || {}).textContent, (one[0].btns["#eCloseGo"] || {}).textContent].join("/");
+      askHow("close");
+      const backX = [asking().length, (one[0].btns["#eCloseAskT"] || {}).textContent, (one[0].btns["#eCloseGo"] || {}).textContent].join("/");
+      dismiss();
+      /* host.js hands the shell's word to the question */
+      const HO3 = await import(MOD("host.js"));
+      const hostWas3 = globalThis.window.E_HOST, heard3 = [];
+      globalThis.window.E_HOST = { onAskClose: fn => heard3.push(fn), closeAnswer: () => {} };
+      HO3.wireHost();
+      heard3.forEach(fn => fn("quit"));
+      const viaHost = said(asking()[0]); dismiss();
+      if (hostWas3 === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hostWas3;
+      check("tabs.js", "1012c3 the question says Close Etiuda Desk? and Confirm from the X, and Quit Etiuda Desk? and Quit from the Menu's Quit, in both languages; asked again with the other word it keeps one bubble and takes that word's",
+        () => eq([fromX, fromNone, fromQuit, plX, plQuit, nowQuit, backX, viaHost].join("|"),
+          "Close Etiuda Desk?/Confirm|Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit|Zamknąć Etiudę Desk?/Potwierdź|Zakończyć Etiudę Desk?/Zakończ|1/Quit Etiuda Desk?/Quit|1/Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit"));
+    }
+
+    /* 1012c4: what the question names follows what will happen. The X names conversations in progress alone. Quit after the shell has sealed
+       them names editors holding unsaved changes alone, and asks nothing where there are none; Quit that could not seal names both. */
+    {
+      const HK = (await import(MOD("hooks.js"))).hooks;
+      const askHow = how => T.askClose(a => answers.push(a), how);
+      const paras = () => (asking()[0] ? [...asking()[0].innerHTML.matchAll(/<p>([^<]*)<\/p>/g)].map(m => m[1]).join(" // ") : "-");
+      const dismiss = () => { const n = asking()[0]; if (n) (n.btns["#eCloseStay"].onclick || (() => {}))(); };
+      const run = (work, editors, how) => {
+        start(work ? [["dp-a", "Anna"]] : [["dp-a", ""]], "dp-a");
+        HK.unsavedEditors = () => editors;
+        answers.length = 0;
+        askHow(how);
+        const r = answers.join("+") + ":" + paras();
+        dismiss();
+        return r;
+      };
+      const r = [run(true, 2, "close"), run(false, 2, "close"), run(true, 0, "quit-sealed"), run(false, 0, "quit-sealed"), run(false, 2, "quit-sealed"),
+        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit")];
+      delete HK.unsavedEditors;
+      const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
+      check("tabs.js", "1012c4 the X names conversations alone, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both",
+        () => eq(r.join("|"),
+          ["asked:A conversation in progress will be lost.", "none:-", "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
+            "asked:A conversation in progress will be lost. // " + W1, "none:-"].join("|")));
+    }
+
+    /* 1012c5: for a quit the page hands the shell its session again before it answers "none" and before it answers "close", so the seal
+       the shell writes as it ends is no older than the screen. The X does not. */
+    {
+      const HK5 = (await import(MOD("hooks.js"))).hooks;
+      const KEY5 = "eSessionTabs";
+      const fresh5 = () => { const v = UILANG_STORE.ssGet(KEY5) || ""; return v !== "stale" && v.indexOf("dp-a") >= 0; };
+      const seen5 = [];
+      const ask5 = how => T.askClose(a => { if (a !== "asked") seen5.push(how + ":" + a + ":" + (fresh5() ? "fresh" : "stale")); }, how);
+      const go5 = () => { const n = asking()[0]; if (n) (n.btns["#eCloseGo"].onclick || (() => {}))(); };
+      start([["dp-a", "Anna"]], "dp-a");
+      HK5.unsavedEditors = () => 0;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("quit-sealed");
+      start([["dp-a", ""]], "dp-a");
+      HK5.unsavedEditors = () => 1;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("quit-sealed"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
+      start([["dp-a", "Anna"]], "dp-a");
+      HK5.unsavedEditors = () => 0;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("close"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
+      delete HK5.unsavedEditors;
+      check("tabs.js", "1012c5 a quit hands the shell the page's session again before it answers none and before it answers close; the X does not",
+        () => eq(seen5.join("|"), "quit-sealed:none:fresh|quit-sealed:close:fresh|close:close:stale"));
+    }
+
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
     const HO = await import(MOD("host.js"));
     const hostWas = globalThis.window.E_HOST, heardAsk = [], toShell = [];
@@ -6006,7 +6088,8 @@ const CARD_B = {
     check("host.js", "1012c2 the desktop host's question reaches the conversations, and their answer goes back to the shell",
       () => eq([heardAsk.length, toShell.join()].join("|"), "1|none"));
 
-    /* The Menu's Close Etiuda Desk: hidden without a window to close, shown and pressed under the desktop host. */
+    /* The Menu's Quit Etiuda Desk: hidden without a window to quit, shown and pressed under the desktop host, where it asks
+       the shell to quit (never to close, which the tray setting may turn into a hide). */
     const HM = await import(MOD("header-menus.js"));
     const menu = el({ hidden: true }), quit = el({ hidden: true }), sep = el({ hidden: true });
     Object.assign(byId, { "#settingsBtn": el(), "#settingsMenu": menu, "#moreBtn": el(), "#moreMenu": el({ hidden: true }),
@@ -6015,14 +6098,32 @@ const CARD_B = {
     delete globalThis.window.E_HOST;
     HM.wireHeaderMenus();
     const browser = [quit.hidden, sep.hidden].join("/");
-    let quitPressed = 0;
-    globalThis.window.E_HOST = { close() { quitPressed++; } };
+    let quitPressed = 0, closePressed = 0;
+    globalThis.window.E_HOST = { close() { closePressed++; }, quit() { quitPressed++; } };
     HM.wireHeaderMenus();
     const desk = [quit.hidden, sep.hidden].join("/");
     menu.hidden = false;
     menu.onclick({ target: { closest: () => ({ dataset: { act: "quit" } }) } });
-    check("header-menus.js", "1012m1 the Menu's Close Etiuda Desk is hidden in a browser, and under the desktop host it shows, closes the Menu and closes the window as the band's button does",
-      () => eq([browser, desk, menu.hidden, quitPressed].join("|"), "true/true|false/false|true|1"));
+    check("header-menus.js", "1012m1 the Menu's Quit Etiuda Desk is hidden in a browser, and under the desktop host it shows, closes the Menu and asks the shell to quit, never to close",
+      () => eq([browser, desk, menu.hidden, quitPressed, closePressed].join("|"), "true/true|false/false|true|1|0"));
+    const tplMenu = (await import("node:fs")).readFileSync(join(MODDIR, "..", "template.html"), "utf8");
+    const quitLabel = (/id="menuQuit"[^>]*>([^<]*)</.exec(tplMenu) || [])[1];
+    const UQ = await import(MOD("ui-lang.js"));
+    const hadQ = UILANG_STORE.lsGet("eUiLang");
+    UILANG_STORE.lsSet("eUiLang", "pl");
+    const quitPl = UQ.t("Quit Etiuda Desk");
+    if (hadQ == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", hadQ);
+    check("header-menus.js", "1012m2 the Menu item reads Quit Etiuda Desk in English and Zakończ Etiudę Desk in Polish, the tray's own words, and stands where Close Etiuda Desk stood",
+      () => eq([quitLabel, quitPl, /menu-sep" id="menuQuitSep"[^>]*><\/div>\s*<button[^>]*id="menuQuit"/.test(tplMenu)].join("|"), "Quit Etiuda Desk|Zakończ Etiudę Desk|true"));
+    const closeGlyphQ = (await import(MOD("sx-icons.js"))).sxIcon("close");
+    const hmSrcQ = (await import("node:fs")).readFileSync(join(MODDIR, "header-menus.js"), "utf8");
+    const quitTitle = (/id="menuQuit"[^>]*title="([^"]*)"/.exec(tplMenu) || [])[1];
+    UILANG_STORE.lsSet("eUiLang", "pl");
+    const quitTitlePl = UQ.t(quitTitle);
+    if (hadQ == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", hadQ);
+    check("header-menus.js", "1012m3 the Menu item's hover says it ends the program completely and does not go to the tray, in both languages, and carries the quit icon like the rows above it",
+      () => eq([quitTitle, quitTitlePl, /\bquit:"close"/.test(hmSrcQ), /<svg/.test(closeGlyphQ)].join("|"),
+        "Ends Etiuda Desk completely, not to the tray|Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika|true|true"));
 
     /* ---- context-menu.js: each object's rows, and what each row presses. Stand-ins that answer closest() for the
        selectors the menus ask, and keep every click dispatched at them. */

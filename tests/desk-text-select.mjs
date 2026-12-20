@@ -724,8 +724,8 @@ try {
     window.__open(JSON.stringify({ lang: "en", look: { theme: "light", still: true, glass: false }, selected: "hi sorry for late reply",
       editable: null, reword: { host: "ai.example.test" }, rows: [{ t: "Refund", g: "Orders", i: 0, n: 1, x: "We have started your refund", s: true }],
       count: "1 reply", words: { rwHead: "Your own words?", rwSpelling: "Fix spelling", rwShorter: "Shorter", rwFriendlier: "Friendlier",
-        rwFormal: "More formal", rwYou: "You selected",
-        rwAfter: "Sent to {ADDRESS}: only the words you selected. Read the result before you send it.", rwEnter: "Enter puts it in place of your selection",
+        rwFormal: "More formal", rwYou: "Original text",
+        rwAfter: "Sent to {ADDRESS}: only the text and the instruction. Read the result before you send it.", rwEnter: "Enter puts it in place of your selection",
         rwBack: "Back to the replies", rwWait: "Waiting for {ADDRESS}" } }));
   });
   await sleep(60);

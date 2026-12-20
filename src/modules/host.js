@@ -19,6 +19,25 @@ function eHost(){
   try{ return (typeof window!=="undefined" && window.E_HOST) || null; }catch(e){ return null; }
 }
 
+/* ONE DRAW ASKS THE SHELL EACH QUESTION ONCE: a question holds the page until the shell answers, so while `fn` runs its answer is
+   shared. Dropped as `fn` returns, so it never outlives the task that asked, and every later draw asks afresh. */
+let eAsked=null;
+function eAskOnce(fn){
+  if(eAsked) return fn();
+  eAsked=new Map();
+  try{ return fn(); }finally{ eAsked=null; }
+}
+/* The shell's answer to one of E_HOST's questions, or null where there is no such question or it failed. */
+function eAsk(name){
+  const h=eHost();
+  if(!h || typeof h[name]!=="function") return null;
+  if(eAsked && eAsked.has(name)) return eAsked.get(name);
+  let v=null;
+  try{ v=h[name](); }catch(e){ v=null; }
+  if(eAsked) eAsked.set(name,v);
+  return v;
+}
+
 /* WHERE CATALOGS COME FROM, in one place so the screens that say it cannot drift: a host reads
    every .ec in a folder of the desk's own, newest first. The KEY outranks what the host answered,
    because the host answered at boot and Settings may have moved the folder since. Empty string
@@ -496,21 +515,18 @@ const E_AI_OFF_KEY="eAiOff";
 function eAiOn(){ return lsGet(E_AI_OFF_KEY)!=="1"; }
 // Whether this desk carries the model at all: false in a browser, and where the package holds none.
 function eAiModel(){
-  const h=eHost();
-  if(!h || typeof h.aiState!=="function") return false;
-  try{ const st=h.aiState(); return !!(st && st.model); }catch(e){ return false; }
+  const st=eAsk("aiState");
+  return !!(st && st.model);
 }
 /* What the shell says of the model it carries (name, maker, licence, width, size, parameters, languages, date), or null where it says nothing. */
 function eAiFacts(){
-  const h=eHost();
-  if(!h || typeof h.aiState!=="function") return null;
-  try{ const st=h.aiState(); return st && st.facts && typeof st.facts==="object" ? st.facts : null; }catch(e){ return null; }
+  const st=eAsk("aiState");
+  return st && st.facts && typeof st.facts==="object" ? st.facts : null;
 }
 /* The shell says the model is installed but would not start or was refused (a file off its pin): it is there and does not work. */
 function eAiBroken(){
-  const h=eHost();
-  if(!h || typeof h.aiState!=="function") return false;
-  try{ const st=h.aiState(); return !!(st && st.broken===true); }catch(e){ return false; }
+  const st=eAsk("aiState");
+  return !!(st && st.broken===true);
 }
 function eTellAi(){
   const h=eHost();
@@ -582,10 +598,10 @@ function wireHost(){
   if(typeof h.onAccent==="function") h.onAccent(eSetAccent);
   /* The shell asks before the window closes; the conversations answer (tabs.js). */
   if(typeof h.onAskClose==="function" && typeof h.closeAnswer==="function")
-    h.onAskClose(()=>askClose(a=>{
+    h.onAskClose(how=>askClose(a=>{
       if(a==="none"||a==="close") sendStats(true);
       try{ h.closeAnswer(a); }catch(e){}
-    }));
+    }, how));
   /* The tray's Settings item. The same open the menu uses, registered on hooks at boot. */
   if(typeof h.onTrayGo==="function") h.onTrayGo(kind=>{
     if(kind==="settings"){ try{ hooks.openSettings(); }catch(e){} }
@@ -609,11 +625,8 @@ function wireHost(){
    notch as a browser's zoom does (a pinch arrives as the same wheel, in small deltas, so they add up to a notch), up for a wheel
    turned away. Null where no host answers: a browser has its own zoom. */
 function eSizeState(){
-  const h=eHost();
-  try{
-    const s=h && typeof h.sizeState==="function" ? h.sizeState() : null;
-    return s && Array.isArray(s.steps) && s.steps.length ? s : null;
-  }catch(e){ return null; }
+  const s=eAsk("sizeState");
+  return s && Array.isArray(s.steps) && s.steps.length ? s : null;
 }
 function eSizeSet(pct){
   const h=eHost();
@@ -720,6 +733,8 @@ export {
   eHotkeyLabel,
   E_AI_OFF_KEY,
   eAiOn,
+  eAsk,
+  eAskOnce,
   eAiModel,
   eAiFacts,
   eAiBroken,

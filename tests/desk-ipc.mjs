@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 175;
+const EXPECTED = 177;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -172,7 +172,7 @@ const mainTest = {};
 const desktopWas = process.env.XDG_CURRENT_DESKTOP;
 process.env.XDG_CURRENT_DESKTOP = "GNOME";
 /* What the test reads from main.js, appended to its source; a second boot over the same folders appends it again. */
-const MAIN_TAIL = "\n__test.tryHeldBranches = tryHeldBranches; __test.catalogChanged = catalogChanged; __test.sealsForReal = sealsForReal; __test.closeHeld = closeHeld; __test.closeAnswered = closeAnswered; __test.wireHold = wireHold; __test.closeFromRefusal = closeFromRefusal; __test.createWindow = createWindow; __test.CLOSE_WAIT_MS = CLOSE_WAIT_MS; if (typeof tabsFile === 'function') __test.tabsFile = tabsFile; if (typeof writeSavedTabs === 'function') __test.writeSavedTabs = writeSavedTabs; if (typeof readSavedTabs === 'function') __test.readSavedTabs = readSavedTabs; if (typeof sessionHeld !== 'undefined') __test.sessionHeld = sessionHeld; if (typeof handleUpdateClose === 'function') __test.handleUpdateClose = handleUpdateClose; __test.setQuitting = v => { quitting = !!v; }; __test.windowFile = windowFile; if (typeof setQuitOnClose === 'function') __test.setQuitOnClose = setQuitOnClose; if (typeof trayQuit === 'function') __test.trayQuit = trayQuit; if (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof onSecondInstance === 'function') __test.onSecondInstance = onSecondInstance; if (typeof launchHidden === 'function') __test.launchHidden = launchHidden; if (typeof syncJumpList === 'function') __test.syncJumpList = syncJumpList; if (typeof syncLoginItemPath === 'function') __test.syncLoginItemPath = syncLoginItemPath; if (typeof catalogFolder === 'function') __test.catalogFolder = catalogFolder; if (typeof offerFile === 'function') __test.offerFile = offerFile; if (typeof recordRecentCatalog === 'function') __test.recordRecentCatalog = recordRecentCatalog; if (typeof rebuildTrayMenu === 'function') __test.rebuildTrayMenu = rebuildTrayMenu; if (typeof dispatchColdStartArgs === 'function') __test.dispatchColdStartArgs = dispatchColdStartArgs; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon; if (typeof deskTray !== 'undefined') __test.resetTray = () => { deskTray = null; };";
+const MAIN_TAIL = "\n__test.tryHeldBranches = tryHeldBranches; __test.catalogChanged = catalogChanged; __test.sealsForReal = sealsForReal; __test.closeHeld = closeHeld; __test.closeAnswered = closeAnswered; __test.wireHold = wireHold; __test.closeFromRefusal = closeFromRefusal; __test.createWindow = createWindow; __test.CLOSE_WAIT_MS = CLOSE_WAIT_MS; if (typeof tabsFile === 'function') __test.tabsFile = tabsFile; if (typeof writeSavedTabs === 'function') __test.writeSavedTabs = writeSavedTabs; if (typeof readSavedTabs === 'function') __test.readSavedTabs = readSavedTabs; if (typeof sessionHeld !== 'undefined') __test.sessionHeld = sessionHeld; if (typeof handleUpdateClose === 'function') __test.handleUpdateClose = handleUpdateClose; __test.setQuitting = v => { quitting = !!v; }; __test.windowFile = windowFile; if (typeof setQuitOnClose === 'function') __test.setQuitOnClose = setQuitOnClose; if (typeof trayQuit === 'function') __test.trayQuit = trayQuit; if (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof onSecondInstance === 'function') __test.onSecondInstance = onSecondInstance; if (typeof launchHidden === 'function') __test.launchHidden = launchHidden; if (typeof syncJumpList === 'function') __test.syncJumpList = syncJumpList; if (typeof syncLoginItemPath === 'function') __test.syncLoginItemPath = syncLoginItemPath; if (typeof catalogFolder === 'function') __test.catalogFolder = catalogFolder; if (typeof offerFile === 'function') __test.offerFile = offerFile; if (typeof recordRecentCatalog === 'function') __test.recordRecentCatalog = recordRecentCatalog; if (typeof rebuildTrayMenu === 'function') __test.rebuildTrayMenu = rebuildTrayMenu; if (typeof dispatchColdStartArgs === 'function') __test.dispatchColdStartArgs = dispatchColdStartArgs; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon; if (typeof deskTray !== 'undefined') __test.resetTray = () => { deskTray = null; }; __test.deskWindow = deskWindow;";
 /* The shell's code, main.js and the parts it requires through the same stand-ins (tests/shell-code.cjs). */
 const SHELL_CODE = shellText(ROOT);
 seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
@@ -1461,7 +1461,7 @@ try {
   if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(true);
   const winFor = () => {
     const id = madeWins.length + 1;
-    const w = { sent: [], closes: 0, webContents: { id, send: ch => w.sent.push(ch), etiudaLost: null },
+    const w = { sent: [], sentArgs: [], closes: 0, webContents: { id, send: (ch, ...a) => { w.sent.push(ch); w.sentArgs.push([ch].concat(a).join(":")); }, etiudaLost: null },
       isDestroyed: () => false, close() { w.closes++; } };
     madeWins.push(w);
     return w;
@@ -1839,35 +1839,6 @@ try {
   } catch (e) { d6NeverWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6Never, "D6-never-hide Stay hides an ordinary close, and the installer, the session ending, a refusal and a quit do not (" + d6NeverWhy + ")");
 
-  let d6Quit = false, d6QuitWhy = "";
-  try {
-    if (typeof mainTest.trayQuit !== "function") d6QuitWhy = "no trayQuit";
-    else {
-      const w = winFor();
-      const sm = new Map();
-      sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-tray", pax: "Tray Person", intentBox: "Tray draft" }], activeTabId: "t-tray" }));
-      mainTest.sessionHeld.set(w.webContents.id, sm);
-      const q0 = appQuits;
-      const asks = () => madeWins.reduce((n, win) => n + (win.sent || []).filter(ch => ch === "etiuda:ask-close").length, 0);
-      const asks0 = asks();
-      const sealed = mainTest.trayQuit() === true;
-      const tf = mainTest.tabsFile();
-      const raw = fs.existsSync(tf) ? fs.readFileSync(tf) : Buffer.alloc(0);
-      const text = raw.toString("utf8");
-      const sealedOk = sealed && appQuits === q0 + 1 && asks() === asks0 && text.indexOf("Tray draft") < 0 && text.indexOf("Tray Person") < 0 && raw.length > 0;
-      try { fs.unlinkSync(tf); } catch { /* none */ }
-      sealOk = false;
-      const q1 = appQuits;
-      const asked = mainTest.trayQuit() === false && asks() === asks0 + 1 && appQuits === q1;
-      sealOk = true;
-      mainTest.setQuitting(false);
-      mainTest.sessionHeld.delete(w.webContents.id);
-      d6Quit = sealedOk && asked;
-      if (!d6Quit) d6QuitWhy = JSON.stringify({ sealedOk: sealedOk, asked: asked, quits: appQuits - q0, bytes: raw.length });
-    }
-  } catch (e) { d6QuitWhy = String(e && e.message || e).split("\n")[0]; sealOk = true; mainTest.setQuitting(false); }
-  check(d6Quit, "D6-quit-tabs Quit from the tray seals the open tabs and quits, and where the seal fails it asks and does not quit (" + d6QuitWhy + ")");
-
   let d6Update = false, d6UpdateWhy = "";
   try {
     if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(false);
@@ -1893,6 +1864,113 @@ try {
     if (!d6Update) d6UpdateWhy = JSON.stringify({ hid: hid, hides: w.hides, prevented: w.lastPrevented, quits: appQuits - q0, second: typeof mainTest.onSecondInstance });
   } catch (e) { d6UpdateWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6Update, "D6-update-close an installer close of a window that had hidden still ends the process (" + d6UpdateWhy + ")");
+
+  /* THE QUIT, from the tray's own item and from the Menu's, is one function. It seals the open conversations first. Sealed (or nothing to
+     seal), the window's held close asks the page only about editors holding unsaved text: "none" ends the program with the window never
+     shown, "asked" shows it, Cancel leaves everything as it was and Confirm ends it. Unsealed, the window is shown and the question
+     names the conversations too. The tray setting, on or off, changes none of it, and the X after it is as the setting says. */
+  const quitTrace = async (via, quitOnClose) => {
+    if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(quitOnClose);
+    const dw = mainTest.deskWindow();
+    dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+    dw.webContents.etiudaLost = null; dw.etiudaSessionEnd = false; dw.etiudaInstallerClose = false; dw.etiudaRefusalClose = false;
+    dw.sentEvents = []; dw.sent = []; dw.shows = 0; dw.hides = 0;
+    dw.show = () => { dw.shows++; }; dw.hide = () => { dw.hides++; };
+    dw.close = function () {
+      this.closes++;
+      const ev = closeEv();
+      (this.listeners.close || []).forEach(fn => fn(ev));
+      if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
+    };
+    const from = RecWin.fromWebContents;
+    RecWin.fromWebContents = () => dw;
+    const asked = () => dw.sentEvents.filter(x => x.ch === "etiuda:ask-close");
+    const word = () => { const a = asked(); return a.length ? a[a.length - 1].args[0] : "none"; };
+    const trigger = () => (via === "menu" ? onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), "quit") : mainTest.trayQuit());
+    const sm = new Map();
+    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-q", pax: "Quit Person", intentBox: "Quit draft" }], activeTabId: "t-q" }));
+    const holder = winFor();
+    mainTest.sessionHeld.set(holder.webContents.id, sm);
+    const q = () => appQuits;
+    const out = {};
+    try {
+      /* a page with no editor holding changes */
+      let q0 = q();
+      trigger();
+      const w1 = word(), before = q() - q0;
+      mainTest.closeAnswered(dw, "none");
+      const back = mainTest.readSavedTabs();
+      out.s1 = [w1, before, q() - q0, dw.shows, dw.hides, back.indexOf("Quit Person") >= 0].join("|");
+      /* a page with an editor holding changes: asked, Cancel, then Confirm */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+      dw.sentEvents = []; dw.shows = 0;
+      q0 = q();
+      trigger();
+      mainTest.closeAnswered(dw, "asked");
+      const shown = dw.shows;
+      mainTest.closeAnswered(dw, "stay");
+      const afterStay = [q() - q0, dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked && !dw.etiudaQuitSealed, fs.existsSync(mainTest.tabsFile()) ? "seal kept" : "seal gone"].join("/");
+      trigger();
+      mainTest.closeAnswered(dw, "asked");
+      /* the screen moves between the question and the answer: the seal written as the program ends is the later one */
+      const later = who => sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-q", pax: who, intentBox: who + " draft" }], activeTabId: "t-q" }));
+      later("Later Person");
+      mainTest.closeAnswered(dw, "close");
+      const readLater = mainTest.readSavedTabs();
+      out.s2 = [word(), shown, afterStay, q() - q0, readLater.indexOf("Later Person") >= 0 && readLater.indexOf("Quit Person") < 0 ? "later seal" : "older seal"].join("|");
+      /* where that second write fails, the first seal stands */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+      dw.sentEvents = [];
+      later("Quit Person");
+      trigger();
+      mainTest.closeAnswered(dw, "asked");
+      later("Later Person");
+      sealOk = false;
+      mainTest.closeAnswered(dw, "close");
+      sealOk = true;
+      mainTest.setQuitting(false);
+      const readFirst = mainTest.readSavedTabs();
+      out.s4 = readFirst.indexOf("Quit Person") >= 0 && readFirst.indexOf("Later Person") < 0 ? "first seal stands" : "first seal lost";
+      /* conversations that could not be sealed: the window comes back and the question names them too */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+      dw.sentEvents = []; dw.shows = 0;
+      q0 = q(); sealOk = false;
+      const ret = trigger();
+      sealOk = true;
+      const w3 = word(), shows3 = dw.shows;
+      mainTest.closeAnswered(dw, "asked");
+      mainTest.closeAnswered(dw, "stay");
+      const stayQ = q() - q0;
+      sealOk = false; trigger(); sealOk = true;
+      mainTest.closeAnswered(dw, "asked");
+      mainTest.closeAnswered(dw, "close");
+      out.s3 = [w3, via === "tray" ? ret : "-", shows3, stayQ, q() - q0].join("|");
+      /* the X after all this is as the setting says */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; mainTest.setQuitting(false);
+      dw.sentEvents = []; dw.hides = 0;
+      const ev = closeEv();
+      (dw.listeners.close || []).forEach(fn => fn(ev));
+      out.x = !quitOnClose ? [dw.hides, asked().length].join("/") : [dw.hides, word()].join("/");
+    } finally {
+      RecWin.fromWebContents = from;
+      mainTest.sessionHeld.delete(holder.webContents.id);
+      mainTest.setQuitting(false);
+      try { fs.unlinkSync(mainTest.tabsFile()); } catch { /* none */ }
+    }
+    return out;
+  };
+  for (const via of ["tray", "menu"]) {
+    let why = "", ok = false;
+    try {
+      const on = await quitTrace(via, false), off = await quitTrace(via, true);
+      const same = k => on[k] === off[k];
+      ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true/seal gone|1|later seal" && on.s4 === "first seal stands" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
+        && same("s1") && same("s2") && same("s3") && same("s4") && on.x === "1/0" && off.x === "0/close";
+      if (!ok) why = JSON.stringify({ on, off });
+    } catch (e) { why = String(e && e.message || e).split("\n")[0]; }
+    check(ok, (via === "tray" ? "D6-quit-tabs the tray's Quit" : "D6-menu-quit the Menu's Quit") + " seals the open conversations and asks only about editors holding changes (none: ends with the window never shown; asked: shown, Cancel leaves all as it was, Confirm ends it); unsealed it shows the window and asks, naming the conversations too; the tray setting on or off changes none of it and the X is as the setting says (" + why + ")");
+  }
+
 
   let d6Login = false, d6LoginWhy = "";
   try {
@@ -2734,6 +2812,21 @@ try {
   check(d7NoEdition, "D7-no-edition a catalog with no edition name raises no notification either (" + d7NoEditionWhy + ")");
   check(d7NonLead, "D7-non-lead a valid signature from a non-lead key shows no \"published\" toast (" + d7NonLeadWhy + ")");
 
+  /* A second close while the question is up is held again and asks again: a live page keeps its one bubble and the window stays; a page
+     that hung after asking says nothing, so the wait ends it and the window closes. */
+  const wl = winFor(), wh = winFor();
+  H(wl); mainTest.closeAnswered(wl, "asked");
+  const l2 = H(wl); mainTest.closeAnswered(wl, "asked");
+  await tick(1700);
+  const liveStays = [l2, wl.closes, wl.sent.length].join("/");
+  mainTest.closeAnswered(wl, "stay");
+  H(wh); mainTest.closeAnswered(wh, "asked");
+  const h2 = H(wh), hAsks = wh.sent.length;
+  await tick(1700);
+  const hungEnds = [h2, hAsks, wh.closes, H(wh)].join("/");
+  check(liveStays === "held!/0/2" && hungEnds === "held!/2/1/free",
+    "1012d6 a second close while the question is up is held and asks again: a live page's answer keeps the window and its one bubble, and a page that hung after asking is let go at the wait, its own close passing ("
+    + liveStays + " " + hungEnds + ")");
   const wb = winFor(), wc = winFor(), wd = winFor(), we = winFor();
   const b = [H(wb), H(wb)].join("/");
   H(wc); mainTest.closeAnswered(wc, "none");
@@ -2746,20 +2839,21 @@ try {
      window let go and prove nothing. */
   (appOn["before-quit"] || noop)();
   const quit = H(winFor());
-  check(b === "held!/free" && noneAtOnce === 1 && wd.closes === 1 && lost === "free" && quit === "free",
+  check(b === "held!/held!" && noneAtOnce === 1 && wd.closes === 1 && lost === "free" && quit === "free",
     "1012d2 never held: a second close while the page asks, a page with nothing in progress, a page silent past the wait, a page that is gone, and a quit ("
     + [b, noneAtOnce, wd.closes, lost, quit].join(" ") + ")");
   const heardOn = {}, wasOn = ipcRenderer.on, wasSend = ipcRenderer.send, answered = [];
   ipcRenderer.on = (ch, fn) => { heardOn[ch] = fn; };
   ipcRenderer.send = (ch, ...args) => { answered.push(ch + ":" + args.join()); };
   let askedHere = 0;
+  const askedHow = [];
   try {
-    REAL_HOST.onAskClose(() => { askedHere++; });
-    if (heardOn["etiuda:ask-close"]) heardOn["etiuda:ask-close"]({}, "ignored");
+    REAL_HOST.onAskClose((how) => { askedHere++; askedHow.push(how); });
+    if (heardOn["etiuda:ask-close"]) heardOn["etiuda:ask-close"]({}, "quit");
     REAL_HOST.closeAnswer("stay");
   } finally { ipcRenderer.on = wasOn; ipcRenderer.send = wasSend; }
-  check(askedHere === 1 && answered.join() === "etiuda:close-answer:stay" && typeof onHandlers["etiuda:close-answer"] === "function",
-    "1012d3 the preload hands the page the shell's question and sends its answer on the channel main listens to ("
+  check(askedHere === 1 && askedHow.join() === "quit" && answered.join() === "etiuda:close-answer:stay" && typeof onHandlers["etiuda:close-answer"] === "function",
+    "1012d3 the preload hands the page the shell's question, with the word that says where it came from, and sends its answer on the channel main listens to ("
     + askedHere + ", " + JSON.stringify(answered) + ")");
 
   /* 952g. THE CHOSEN THEME SURVIVES A RESTART. A page is copies of theme.js and its four neighbours in a folder of its own,

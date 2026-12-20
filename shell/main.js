@@ -1457,9 +1457,10 @@ ipcMain.on("etiuda:catalog", (e) => {
     e.returnValue = rosterNoteText(catalogJson) ? null : catalogJson;
     return;
   }
-  if (belowCatalogRev(catalogJson)) { e.returnValue = null; return; }
-  keepCatalogRev(catalogJson);
-  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom));
+  const seen = catalogSeen(catalogJson);
+  if (belowCatalogRev(catalogJson, seen)) { e.returnValue = null; return; }
+  keepCatalogRev(catalogJson, seen);
+  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom), seen.doc);
   e.returnValue = catalogJson;
 });
 /* WHAT THE AGENT OPENED ON PURPOSE, handed and not yet taken, by the signed hash the page pins a catalog by. Its mark, the
@@ -1586,10 +1587,11 @@ ipcMain.on("etiuda:catalog-refused", (e, name) => {
   engineRefused.set(catalogFrom, catalogMtime());
   if (openedWith === catalogFrom) openedWith = "";
   const next = readCatalog();
-  if (belowCatalogRev(next)) { e.returnValue = null; return; }
+  const seen = catalogSeen(next);
+  if (belowCatalogRev(next, seen)) { e.returnValue = null; return; }
   catalogJson = next;
-  keepCatalogRev(catalogJson);
-  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom));
+  keepCatalogRev(catalogJson, seen);
+  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom), seen.doc);
   e.returnValue = catalogJson ? { json: catalogJson, file: path.basename(catalogFrom), in: folderShown(catalogFrom),
                                   builtIn: isBuiltIn(catalogFrom), mtime: catalogMtime() } : null;
 });
@@ -2712,9 +2714,8 @@ const CATALOG_PUB_RE = /^[0-9a-f]{64}$/;
 function catalogDocIn(text) {
   try { const d = catalogPayload(text).data; return d && typeof d === "object" ? d : null; } catch { return null; }
 }
-function catalogMarkOf(json) {
+function catalogMarkOf(doc) {
   if (deskKeys === undefined) deskKeys = readDesk();
-  const doc = catalogDocIn(json);
   if (!doc || doc.kind !== "etiuda-catalog") return null;
   const id = typeof doc.id === "string" ? doc.id : "";
   const rev = +doc.rev;
@@ -2728,13 +2729,18 @@ function catalogRevSlot(id, pub) {
   const n = slot[pub];
   return Number.isInteger(n) ? n : 0;
 }
+/* One text on its way to the page, read once and its signature verified once: {doc, mark, pub}. Shared by the checks of one hand-over
+   in one task and kept nowhere, since the keys trusted here may change between two. */
+function catalogSeen(json) {
+  const doc = catalogDocIn(json), mark = catalogMarkOf(doc);
+  return { doc: doc, mark: mark, pub: mark ? catalogTrustedPub(doc) : "" };
+}
 /* A rev already held for this signing public is not replaced by a lower one. Equal is not a raise.
    Only the public catalogTrustedPub just verified is written, so one key's mark never moves another's.
    An unsigned file, whoever wrote it into the share, does not. */
-function keepCatalogRev(json) {
-  const x = catalogMarkOf(json);
+function keepCatalogRev(json, seen) {
+  const s = seen || catalogSeen(json), x = s.mark, pub = s.pub;
   if (!x) return;
-  const pub = catalogTrustedPub(catalogDocIn(json));
   if (!pub || !(x.rev > catalogRevSlot(x.id, pub))) return;
   if (!catalogRevs[x.id] || typeof catalogRevs[x.id] !== "object" || Array.isArray(catalogRevs[x.id])) catalogRevs[x.id] = {};
   catalogRevs[x.id][pub] = x.rev;
@@ -2742,11 +2748,9 @@ function keepCatalogRev(json) {
 }
 /* Below the rev already held for the key that signed this file. Another key's mark does not count,
    and a file that does not verify is not below any mark. */
-function belowCatalogRev(json) {
-  const x = catalogMarkOf(json);
-  if (!x) return false;
-  const pub = catalogTrustedPub(catalogDocIn(json));
-  if (!pub) return false;
+function belowCatalogRev(json, seen) {
+  const s = seen || catalogSeen(json), x = s.mark, pub = s.pub;
+  if (!x || !pub) return false;
   return x.rev < catalogRevSlot(x.id, pub);
 }
 const heldBranch = new Map();                  // stem -> the text a folder that did not answer is still owed
@@ -3242,8 +3246,8 @@ function sourceOfFile(file) {
   try { if (path.resolve(path.dirname(file)) === path.resolve(catalogFolder())) return "folder"; } catch { /* opened */ }
   return "opened";
 }
-function noteHanded(text, source) {
-  const doc = catalogDocIn(text);
+function noteHanded(text, source, read) {
+  const doc = read || catalogDocIn(text);
   if (!doc || doc.kind !== "etiuda-catalog") return;
   lineageOf(doc);
   let pin = "";
@@ -8131,8 +8135,8 @@ if (process.platform === "win32") {
   } catch (e) { console.error("etiuda: the accent watch could not be set - " + e.message); }
 }
 
-/* The three the band's own buttons ask for. One channel, one switch: a renderer that can name
-   an arbitrary method on the window is a wider door than three verbs need. */
+/* The three the band's own buttons ask for, and the Menu's quit. One channel, one switch: a renderer that can name
+   an arbitrary method on the window is a wider door than four verbs need. */
 ipcMain.on("etiuda:window", (e, act) => {
   if (!fromEngine(e)) return;
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -8140,6 +8144,7 @@ ipcMain.on("etiuda:window", (e, act) => {
   if (act === "minimize") win.minimize();
   else if (act === "maximize") { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
   else if (act === "close") win.close();
+  else if (act === "quit") trayQuit(); /* the tray's own Quit, the one way the program is quit from inside it */
 });
 
 /* CLOSING ASKS ONCE WHILE A CONVERSATION IS IN PROGRESS (desk-chrome-close-quits-forgets, 2026-10-12): the X, Alt+F4
@@ -8203,7 +8208,7 @@ function closeHeld(win, e) {
   let decision = "quit";
   try {
     decision = decideClose({
-      stayInTray: !readQuitOnClose(),
+      stayInTray: !readQuitOnClose() && !(win && win.etiudaQuitAsked),
       etiudaInstallerClose: !!(win && win.etiudaInstallerClose),
       sessionEnd: !!(win && win.etiudaSessionEnd),
       quitting: !!quitting,
@@ -8226,11 +8231,14 @@ function closeHeld(win, e) {
     return true;
   }
   if (win && (win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose)) return false;
-  if (win.etiudaCloseOk || win.etiudaCloseAsking || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
+  if (win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
   e.preventDefault();
+  /* A close while the question is up is held too: a live page answers "asked" again and keeps its one bubble, and a page
+     that hung after asking says nothing, so the wait ends it. */
+  if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
-  win.webContents.send("etiuda:ask-close");
+  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : "close");
   return true;
 }
 /* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
@@ -8253,14 +8261,33 @@ function closeFromRefusal(win) {
 }
 function closeNow(win) {
   clearTimeout(win.etiudaCloseWait);
+  win.etiudaCloseWait = null;
   try { flushHeldStats(); } catch { /* the last sealed answer stays */ }
   win.etiudaCloseOk = true;
+  /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. The seal is written again first,
+     for the screen may have moved since the question; where that write fails the first seal stands. */
+  if (win.etiudaQuitAsked) {
+    if (win.etiudaQuitSealed) {
+      try { if (writeSavedTabs(win) === "empty") fs.unlinkSync(tabsFile()); } catch { /* the first seal stands */ }
+    }
+    quitting = true; try { app.quit(); } catch { /* already leaving */ } return;
+  }
   if (!win.isDestroyed()) win.close();
 }
 function closeAnswered(win, a) {
   if (!win || !win.etiudaCloseAsking) return;
-  if (a === "asked") { clearTimeout(win.etiudaCloseWait); return; }
-  if (a === "stay") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseAsking = false; return; }
+  if (a === "asked") {
+    clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null;
+    if (win.etiudaQuitAsked) showDesk(win); /* a quit asks over a window that may be in the tray */
+    return;
+  }
+  if (a === "stay") {
+    clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false;
+    /* Cancel keeps the program, so the seal the quit wrote must not outlive it to bring conversations back at a later close. */
+    if (win.etiudaQuitSealed) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
+    win.etiudaQuitAsked = false; win.etiudaQuitSealed = false;
+    return;
+  }
   if (a === "none" || a === "close") closeNow(win);
 }
 ipcMain.on("etiuda:close-answer", (e, a) => {
@@ -15475,21 +15502,23 @@ function trayToastTrace(o) {
   }
   return { electron: { Notification: Stand, app: standApp }, end };
 }
-/* Quit from the tray seals open conversations the way an installer close does, then leaves without asking.
-   Where the seal fails, the window comes back and the page is asked, and the process stays. */
+/* Quit, from the tray and from the Menu, seals open conversations the way an installer close does, then closes the window as a quit
+   (no hide, whatever the tray setting): the held close asks the page, which names only what the seal did not keep, and none ends it
+   with the window never shown. Where the seal fails the window comes back first and the question names the conversations too. */
 function trayQuit() {
   const win = deskWindow();
   const saved = writeSavedTabs(win);
-  if (saved === false) {
-    showDesk(win);
-    try {
-      if (win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:ask-close");
-    } catch { /* the page is gone */ }
-    return false;
+  if (!win) {
+    if (saved === false) return false;
+    quitting = true;
+    try { app.quit(); } catch { /* already leaving */ }
+    return true;
   }
-  quitting = true;
-  try { app.quit(); } catch { /* already leaving */ }
-  return true;
+  win.etiudaQuitAsked = true;
+  win.etiudaQuitSealed = saved !== false;
+  if (saved === false) showDesk(win);
+  try { win.close(); } catch { /* the window is gone */ }
+  return saved !== false;
 }
 function repliesLabel(w) {
   return w.trayReplies;

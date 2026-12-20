@@ -20,9 +20,8 @@ import { openUpdatePage, syncUpdateOffer, updateLater, wireUpdateOffer } from ".
 import { syncOrgMark, wireOrgModel } from "./org-model.js";
 import { wireSignin } from "./signin.js";
 
-/* The glyph Settings already uses for the same idea. Quit has none: the set has no close mark,
-   and the delete mark is a different act. The picker takes expand, the nearest mark for a window
-   brought forward. */
+/* The glyph Settings already uses for the same idea. The picker takes expand, the nearest mark for a
+   window brought forward. */
 const MENU_ICON={
   manage:"cards",
   settings:"general",
@@ -31,7 +30,8 @@ const MENU_ICON={
   rail:"intents",
   pills:"tag",
   tour:"forward",
-  about:"about"
+  about:"about",
+  quit:"close"
 };
 function paintMenuIcons(){
   const menu=$("#settingsMenu");
@@ -65,8 +65,8 @@ function wireHeaderMenus(){
   wireUpdateOffer();
   wireOrgModel();
   wireSignin();
-  /* Close Etiuda stands in the Menu where there is a window to close, and closes it as the band's own button does. */
-  const host=eHost(), canClose=!!(host && typeof host.close==="function");
+  /* Quit Etiuda stands in the Menu where the shell can quit; it asks as a close does and never hides into the tray. */
+  const host=eHost(), canClose=!!(host && typeof host.quit==="function");
   ["#menuQuit","#menuQuitSep"].forEach(s=>{ const el=$(s); if(el) el.hidden=!canClose; });
   $("#settingsBtn").onclick=e=>{
     e.stopPropagation();
@@ -89,7 +89,7 @@ function wireHeaderMenus(){
     else if(act==="rail"){ toggleRail(); }
     else if(act==="pills"){ togglePills(); }
     else if(act==="picker"){ closeSettingsMenu(); eOpenPicker(); }
-    else if(act==="quit"){ closeSettingsMenu(); const h=eHost(); if(h && typeof h.close==="function") h.close(); }
+    else if(act==="quit"){ closeSettingsMenu(); const h=eHost(); if(h && typeof h.quit==="function") h.quit(); }
     else if(act==="update-see"){ closeSettingsMenu(); openUpdatePage(); }
     else if(act==="update-later"){ closeSettingsMenu(); updateLater(); }
   };
