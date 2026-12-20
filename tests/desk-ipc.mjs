@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 176;
+const EXPECTED = 177;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -2797,6 +2797,21 @@ try {
   check(d7NoEdition, "D7-no-edition a catalog with no edition name raises no notification either (" + d7NoEditionWhy + ")");
   check(d7NonLead, "D7-non-lead a valid signature from a non-lead key shows no \"published\" toast (" + d7NonLeadWhy + ")");
 
+  /* A second close while the question is up is held again and asks again: a live page keeps its one bubble and the window stays; a page
+     that hung after asking says nothing, so the wait ends it and the window closes. */
+  const wl = winFor(), wh = winFor();
+  H(wl); mainTest.closeAnswered(wl, "asked");
+  const l2 = H(wl); mainTest.closeAnswered(wl, "asked");
+  await tick(1700);
+  const liveStays = [l2, wl.closes, wl.sent.length].join("/");
+  mainTest.closeAnswered(wl, "stay");
+  H(wh); mainTest.closeAnswered(wh, "asked");
+  const h2 = H(wh), hAsks = wh.sent.length;
+  await tick(1700);
+  const hungEnds = [h2, hAsks, wh.closes, H(wh)].join("/");
+  check(liveStays === "held!/0/2" && hungEnds === "held!/2/1/free",
+    "1012d6 a second close while the question is up is held and asks again: a live page's answer keeps the window and its one bubble, and a page that hung after asking is let go at the wait, its own close passing ("
+    + liveStays + " " + hungEnds + ")");
   const wb = winFor(), wc = winFor(), wd = winFor(), we = winFor();
   const b = [H(wb), H(wb)].join("/");
   H(wc); mainTest.closeAnswered(wc, "none");
@@ -2809,7 +2824,7 @@ try {
      window let go and prove nothing. */
   (appOn["before-quit"] || noop)();
   const quit = H(winFor());
-  check(b === "held!/free" && noneAtOnce === 1 && wd.closes === 1 && lost === "free" && quit === "free",
+  check(b === "held!/held!" && noneAtOnce === 1 && wd.closes === 1 && lost === "free" && quit === "free",
     "1012d2 never held: a second close while the page asks, a page with nothing in progress, a page silent past the wait, a page that is gone, and a quit ("
     + [b, noneAtOnce, wd.closes, lost, quit].join(" ") + ")");
   const heardOn = {}, wasOn = ipcRenderer.on, wasSend = ipcRenderer.send, answered = [];

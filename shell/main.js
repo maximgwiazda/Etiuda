@@ -8227,8 +8227,11 @@ function closeHeld(win, e) {
     return true;
   }
   if (win && (win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose)) return false;
-  if (win.etiudaCloseOk || win.etiudaCloseAsking || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
+  if (win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
   e.preventDefault();
+  /* A close while the question is up is held too: a live page answers "asked" again and keeps its one bubble, and a page
+     that hung after asking says nothing, so the wait ends it. */
+  if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
   win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? "quit" : "close");
@@ -8254,14 +8257,15 @@ function closeFromRefusal(win) {
 }
 function closeNow(win) {
   clearTimeout(win.etiudaCloseWait);
+  win.etiudaCloseWait = null;
   try { flushHeldStats(); } catch { /* the last sealed answer stays */ }
   win.etiudaCloseOk = true;
   if (!win.isDestroyed()) win.close();
 }
 function closeAnswered(win, a) {
   if (!win || !win.etiudaCloseAsking) return;
-  if (a === "asked") { clearTimeout(win.etiudaCloseWait); return; }
-  if (a === "stay") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseAsking = false; win.etiudaQuitAsked = false; return; }
+  if (a === "asked") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; return; }
+  if (a === "stay") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false; win.etiudaQuitAsked = false; return; }
   if (a === "none" || a === "close") closeNow(win);
 }
 ipcMain.on("etiuda:close-answer", (e, a) => {
