@@ -2849,8 +2849,10 @@ try {
   if (!FOLDER_JOIN_RETIRED) await legTry("15bx", async () => {
     const left = (Dl.envelope().teamLeft || {})[TEAM] || "";
     const leftOk = !!left && Date.parse(left) >= leftWindow.from && Date.parse(left) <= leftWindow.to;
-    const day = lang => (left ? new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric" })
-      .format(new Date(left)) : "no day kept");
+    const day = lang => { if (!left) return "no day kept"; const d = new Date(left);
+      const months = lang === "pl" ? ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
+        : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return d.getDate() + " " + months[d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()); };
     const again = inviteBlob({ team: TEAM, folder: leaveYard, lead: lampLead, secret: newSecret() });
     const trustBefore = trustOf(Dl) + JSON.stringify(Dl.envelope().teamLeft || null), folderBefore = snapshot(leaveYard);
     const readL = await Dl.join("read", again);

@@ -8078,8 +8078,8 @@ What is typed here stays in this browser.`;
     catalogAwaitingLine: () => catalogAwaitingLine,
     catalogCountsLine: () => catalogCountsLine,
     counted: () => counted,
+    dateWords: () => dateWords,
     dismissStandingUndo: () => dismissStandingUndo,
-    fileStamp: () => fileStamp,
     hugDottedGround: () => hugDottedGround,
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
@@ -10496,7 +10496,6 @@ What is typed here stays in this browser.`;
     "After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.": "Po wylogowaniu otwarte rozmowy zostają na tym komputerze w postaci zaszyfrowanej przez 30 dni i wracają, jeśli to konto zaloguje się tu w tym czasie.",
     "This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.": "Ten komputer nie może zaszyfrować otwartych rozmów. Po wylogowaniu zostaną utracone, gdy Etiuda Desk zakończy działanie albo zaloguje się inne konto.",
     "Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed.": "Otwarte rozmowy pozostawione na tym komputerze usunięto {DATE}, ponieważ są przechowywane przez 30 dni. Niczego innego nie usunięto.",
-    "today, {TIME}": "dziś, {TIME}",
     "No seat is free on the organisation's licence just now.": "W licencji organizacji nie ma teraz wolnego miejsca.",
     // The copywriter's, the four lines below
     "The organisation's Etiuda licence gives a seat to each person its team leaders add.": "Licencja Etiudy tej organizacji daje miejsce każdej osobie dodanej przez jej liderów zespołów.",
@@ -10609,8 +10608,6 @@ What is typed here stays in this browser.`;
     "Now": "Teraz",
     "One reply, {AGO}": "Jedna odpowiedź, {AGO}",
     "{N} replies since {TIME}, the last {AGO}": "{N} odpowiedzi od {TIME}, ostatnia {AGO}",
-    "just now": "przed chwilą",
-    "{N} min ago": "{N} min temu",
     "at {TIME}": "o {TIME}",
     "then": "potem",
     "To choose from next: {N}.": "Dalej do wyboru: {N}.",
@@ -10924,11 +10921,23 @@ What is typed here stays in this browser.`;
   function catalogAwaitingLine(n, lang2) {
     return counted(n, "{N} reply awaiting {LANG}", "{N} replies awaiting {LANG}").split("{LANG}").join(String(lang2 || "").toUpperCase());
   }
-  function fileStamp(ms) {
-    const n = +ms || 0;
-    if (!n) return "";
-    const d = new Date(n), p = (v) => String(v).padStart(2, "0");
-    return p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  var DATE_FORMATS = {};
+  function dateWords(at, o) {
+    o = o || {};
+    const ms = at instanceof Date ? at.getTime() : typeof at === "string" ? Date.parse(at) : +at;
+    if (!ms || !Number.isFinite(ms)) return "";
+    const lang2 = (o.lang || uiLang()) === "pl" ? "pl" : "en", utc = o.utc === true, key = lang2 + (utc ? "u" : "");
+    const d = new Date(ms), now = new Date(o.now > 0 ? o.now : Date.now());
+    if (isNaN(d.getTime())) return "";
+    const f = DATE_FORMATS[key] || (DATE_FORMATS[key] = new Intl.DateTimeFormat(lang2 === "pl" ? "pl-PL" : "en-US", { day: "numeric", month: "short", timeZone: utc ? "UTC" : void 0 }));
+    const parts2 = f.formatToParts(d), part = (n) => (parts2.find((x) => x.type === n) || {}).value || "";
+    const year = utc ? d.getUTCFullYear() : d.getFullYear(), same = year === (utc ? now.getUTCFullYear() : now.getFullYear());
+    let out = part("day") + " " + part("month") + (same ? "" : " " + year);
+    if (o.time) {
+      const p = (v) => String(v).padStart(2, "0");
+      out += ", " + (utc ? p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) : p(d.getHours()) + ":" + p(d.getMinutes()));
+    }
+    return out;
   }
   var I18N_ATTRS = ["title", "aria-label", "placeholder"];
   var TW_SHOW_ELEMENT = 1;
@@ -11965,10 +11974,7 @@ What is typed here stays in this browser.`;
   }
   var saveNoticeSeen = false;
   var saveNoticeHeld = false;
-  var saveStamp = (ms) => {
-    const s = fileStamp(ms), now = fileStamp(Date.now());
-    return s.slice(0, 10) === now.slice(0, 10) ? s.slice(11) : s;
-  };
+  var saveStamp = (ms) => dateWords(ms, { time: true });
   var saveLine = (tr) => t("Changes since {TIME} are not saved.").split("{TIME}").join(saveStamp(tr.since));
   function syncSaveNotice() {
     if (typeof document === "undefined") return;
@@ -12004,7 +12010,7 @@ What is typed here stays in this browser.`;
     eNotice(
       "eDeskWarn",
       t("Etiuda Desk could not read its saved file."),
-      body.split("{FILE}").join(eHomeless(r.kept, eDeskHome())).split("{TIME}").join(fileStamp(Date.parse(r.restored) || 0)),
+      body.split("{FILE}").join(eHomeless(r.kept, eDeskHome())).split("{TIME}").join(dateWords(Date.parse(r.restored) || 0, { time: true })),
       () => eDeskRefusedSeen(shown2)
     );
   }
@@ -17790,7 +17796,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-20";
+  var E_BUILT = "2026-12-21";
 
   // src/modules/catalog.js
   var E_CATALOG_KEY = nsKey("CatalogOk");
@@ -18105,7 +18111,7 @@ What is typed here stays in this browser.`;
   }
   function catalogStamp(edition, mtime, rev) {
     const n = editionNameOf({ version: edition, rev });
-    return n.r != null || n.e ? editionLabel(n) : fileStamp(mtime);
+    return n.r != null || n.e ? editionLabel(n) : dateWords(mtime, { time: true });
   }
   function editionNameOf(c) {
     const l = catalogVersionLabel(c && c.version), n = /^v?([0-9][0-9.]*)$/.exec(l), e = l && !n ? l : "";
@@ -20192,13 +20198,7 @@ What is typed here stays in this browser.`;
     };
   }
   function leftDay(iso) {
-    const d = new Date(String(iso || "")), lang2 = uiLang();
-    if (isNaN(d.getTime())) return String(iso || "");
-    try {
-      return new Intl.DateTimeFormat(lang2 === "en" ? "en-GB" : lang2, { day: "numeric", month: "long", year: "numeric" }).format(d);
-    } catch (e) {
-      return String(iso).slice(0, 10);
-    }
+    return dateWords(String(iso || "")) || String(iso || "");
   }
   function joinParts() {
     if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
@@ -21459,8 +21459,7 @@ What is typed here stays in this browser.`;
     return mate && mate.name ? String(mate.name) : String(m.from.desk);
   }
   function shareDateText(iso) {
-    const d = iso ? new Date(iso) : /* @__PURE__ */ new Date();
-    return isNaN(d.getTime()) ? (/* @__PURE__ */ new Date()).toLocaleDateString() : d.toLocaleDateString();
+    return dateWords(iso ? String(iso) : Date.now()) || dateWords(Date.now());
   }
   function shareKeptOf(m) {
     const st = teamShareState();
@@ -32545,13 +32544,7 @@ What is typed here stays in this browser.`;
   ];
   function aboutDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
-    if (!m) return "";
-    const lang2 = uiLang();
-    try {
-      return new Intl.DateTimeFormat(lang2 === "en" ? "en-GB" : lang2, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(+m[1], m[2] - 1, +m[3]));
-    } catch (e) {
-      return m[0];
-    }
+    return m ? dateWords(Date.UTC(+m[1], m[2] - 1, +m[3]), { utc: true }) : "";
   }
   function aboutItemHtml(it) {
     const keyed = t(it.title).split("{KEY1}").join(formatActionChord("nextCopy1")).split("{KEY4}").join(formatActionChord("nextCopy4"));
@@ -33420,24 +33413,14 @@ What is typed here stays in this browser.`;
   function signinOwnTrialWords(v) {
     return [
       t("This account's own trial is running."),
-      named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", signinDay(v.trialUntil))
+      named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", dateWords(v.trialUntil))
     ];
   }
-  function signinDay(at) {
-    return new Date(at).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "short" });
-  }
   function doorDay(at, now) {
-    const d = new Date(at), lang2 = uiLang() === "pl" ? "pl-PL" : "en-GB";
-    const opt = { day: "numeric", month: "long" };
-    if (d.getFullYear() !== new Date(now > 0 ? now : Date.now()).getFullYear()) opt.year = "numeric";
-    return d.toLocaleDateString(lang2, opt);
+    return dateWords(at, { now });
   }
   function signinWhen(at) {
-    if (!at) return "";
-    const d = new Date(at), now = /* @__PURE__ */ new Date(), lang2 = uiLang() === "pl" ? "pl-PL" : "en-GB";
-    const time = d.toLocaleTimeString(lang2, { hour: "2-digit", minute: "2-digit" });
-    if (d.toDateString() === now.toDateString()) return t("today, {TIME}").split("{TIME}").join(time);
-    return d.toLocaleDateString(lang2, { day: "numeric", month: "short" }) + ", " + time;
+    return at ? dateWords(at, { time: true }) : "";
   }
   function signinTeam() {
     const l = teamLeads().find((x) => !x.removed);
@@ -34628,9 +34611,6 @@ What is typed here stays in this browser.`;
   function syncRemovedWords(why) {
     return why === "cap" ? t("This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.") : t("This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.");
   }
-  function syncDate(at) {
-    return new Date(at).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long" });
-  }
   function syncPassingWords(why, refused) {
     if (why === "stale") return t("this computer's clock is more than five minutes out");
     if (refused) return t("our service turned down this computer's last request");
@@ -34674,7 +34654,7 @@ What is typed here stays in this browser.`;
     if (s.line === "refused" && s.why === "replaced") return t("The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.");
     if (s.line === "again" || s.line === "spent" || s.line === "refused") return syncPassing(s);
     if (s.line === "lapsed") return t("Sync paused while offline. Resumes when connected.");
-    if (s.line === "paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."), "{DATE}", syncDate(s.since));
+    if (s.line === "paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."), "{DATE}", dateWords(s.since));
     if (s.line === "conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
     if (s.line === "full") return t("Sync is full, so new changes stay on this computer until something is removed.");
     if (s.line === "noseat") return t("Sync paused until this account holds a seat.");
@@ -34784,7 +34764,7 @@ What is typed here stays in this browser.`;
       if (!(at > 0) || doorHolds()) return;
       syncNoticeBubble(
         "eTabsRemoved",
-        named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."), "{DATE}", syncDate(at)),
+        named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."), "{DATE}", dateWords(at)),
         "",
         () => $2("#signinBtn"),
         false,
@@ -39222,7 +39202,7 @@ What is typed here stays in this browser.`;
   }
   function mtDeskBackup(refused) {
     const r = (refused || []).filter((x) => x && x.restore !== true)[0];
-    return r ? "restored" + (r.restored ? " from " + fileStamp(r.restored) : "") : "not needed";
+    return r ? "restored" + (r.restored ? " from " + dateWords(r.restored, { time: true }) : "") : "not needed";
   }
   function mtReadings() {
     const S = mtSafe, r = [];
@@ -39328,8 +39308,8 @@ What is typed here stays in this browser.`;
       const desk = S(() => eDeskFileShown()), trouble = eSaveTrouble();
       if (desk !== "-") row2("desk file", desk);
       else row2("localStorage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
-      row2("last saved", S(() => eLastSaved() ? fileStamp(eLastSaved()) : ""));
-      if (trouble) row2("not saved since", S(() => fileStamp(trouble.since)), true);
+      row2("last saved", S(() => eLastSaved() ? dateWords(eLastSaved(), { time: true }) : ""));
+      if (trouble) row2("not saved since", S(() => dateWords(trouble.since, { time: true })), true);
       row2("sessionStorage", ssBad ? "IN-MEMORY ONLY" : "OK", ssBad);
     }
     row2("local memory used", S(() => {
@@ -39347,7 +39327,7 @@ What is typed here stays in this browser.`;
     row2("this start", S(() => eHost() && eHost().recovering ? "after a crash" : "ordinary"));
     row2("last crash", S(() => {
       const l = themeTrace().filter((x) => x[1] === "lost").pop();
-      return l ? fileStamp(l[4] || l[0]) + ", " + l[2] + (l[3] != null ? " (" + l[3] + ")" : "") : "";
+      return l ? dateWords(l[4] || l[0], { time: true }) + ", " + l[2] + (l[3] != null ? " (" + l[3] + ")" : "") : "";
     }));
     row2("desk backup", S(() => mtDeskBackup(eDeskRefused())), mtDeskBackup(eDeskRefused()) !== "not needed");
     row2("statistics", S(() => {
@@ -39450,10 +39430,10 @@ What is typed here stays in this browser.`;
   function mtHealthSaving() {
     const trouble = eSaveTrouble();
     if (trouble) {
-      const stamp2 = fileStamp(trouble.since);
+      const stamp2 = dateWords(trouble.since, { time: true });
       return stamp2 ? { v: stamp2, warn: true } : { v: "-", warn: true };
     }
-    const stamp = eLastSaved() ? fileStamp(eLastSaved()) : "";
+    const stamp = eLastSaved() ? dateWords(eLastSaved(), { time: true }) : "";
     if (stamp) return { parts: [{ en: "saved {TIME}", fill: { "{TIME}": stamp } }] };
     if (E_LS_OK === false) return { v: "IN-MEMORY ONLY", warn: true };
     return { v: "-" };
@@ -39474,7 +39454,7 @@ What is typed here stays in this browser.`;
       const at = l.head && +l.head.t || 0;
       if (at > newest) newest = at;
     });
-    const stamp = newest ? fileStamp(newest) : "";
+    const stamp = newest ? dateWords(newest, { time: true }) : "";
     if (stamp) parts2.push({ en: "synced {TIME}", fill: { "{TIME}": stamp } });
     if (!parts2.length) return { v: "-", warn: false, parts: null, quiet: true };
     return { v: "", warn, parts: parts2 };
@@ -39489,7 +39469,7 @@ What is typed here stays in this browser.`;
   function mtHealthCrash() {
     const l = themeTrace().filter((x) => x[1] === "lost").pop();
     if (!l) return { quiet: true };
-    const when = fileStamp(l[4] || l[0]);
+    const when = dateWords(l[4] || l[0], { time: true });
     const why = l[2] != null ? String(l[2]) : "";
     const exit = l[3] != null ? " (" + l[3] + ")" : "";
     const text = [when, why].filter(Boolean).join(", ") + exit;
@@ -41717,7 +41697,7 @@ What is typed here stays in this browser.`;
     return split ? [stamp ? esc(stamp) : "", all.slice(stamp ? 1 : 0).join(" · ")] : all.join(" · ");
   }
   function ecEdnHtml(n, mtime) {
-    if (n.r == null) return esc(n.e || fileStamp(mtime));
+    if (n.r == null) return esc(n.e || dateWords(mtime, { time: true }));
     return esc(t("rev {R}")).split("{R}").join(esc(String(n.r)) + (n.e ? '<small class="ec-date"><span class="ec-par"> (</span>' + esc(n.e) + '<span class="ec-par">)</span></small>' : ""));
   }
   function loadedEdnHtml(fileHtml) {
@@ -42958,7 +42938,7 @@ What is typed here stays in this browser.`;
     const acts = historyActs(v);
     let putTitle = t("Use this version on this desk, in place of the catalog in use");
     if (historyPutRoute(v, eHost()) === "place") putTitle = t("Put this version back in the catalog folder, in place of the file there now");
-    return '<div class="eh-row' + (v.current ? " is-current" : "") + '" data-eh-row="' + key + '" tabindex="-1"><span class="ec-name"><b>' + esc(fileStamp(v.first)) + "</b>" + (meta ? '<small class="ec-meta">' + meta + "</small>" : "") + "</span>" + (v.current ? '<span class="eh-tag eh-cur">' + esc(t("Current")) + "</span>" : "") + (v.wrote && v.place !== "own" ? '<span class="eh-tag">' + esc(t("Saved on this desk")) + "</span>" : "") + (acts.indexOf("put") > -1 ? '<button type="button" class="btn" data-eh-put="' + key + '" title="' + esc(putTitle) + '">' + esc(t("Put back")) + "</button>" : "") + '<button type="button" class="btn" data-eh-open="' + key + '" title="' + esc(t("Open this copy")) + '">' + esc(t("Open")) + "</button></div>";
+    return '<div class="eh-row' + (v.current ? " is-current" : "") + '" data-eh-row="' + key + '" tabindex="-1"><span class="ec-name"><b>' + esc(dateWords(v.first, { time: true })) + "</b>" + (meta ? '<small class="ec-meta">' + meta + "</small>" : "") + "</span>" + (v.current ? '<span class="eh-tag eh-cur">' + esc(t("Current")) + "</span>" : "") + (v.wrote && v.place !== "own" ? '<span class="eh-tag">' + esc(t("Saved on this desk")) + "</span>" : "") + (acts.indexOf("put") > -1 ? '<button type="button" class="btn" data-eh-put="' + key + '" title="' + esc(putTitle) + '">' + esc(t("Put back")) + "</button>" : "") + '<button type="button" class="btn" data-eh-open="' + key + '" title="' + esc(t("Open this copy")) + '">' + esc(t("Open")) + "</button></div>";
   }
   function historyBodyHtml(groups) {
     if (!groups.length)
@@ -42989,7 +42969,7 @@ What is typed here stays in this browser.`;
         asked: true,
         direct: !offTeam,
         offTeam,
-        foundHtml: esc(t("{FILE} as it was on {WHEN}, kept on this desk.")).split("{FILE}").join("<code>" + esc(name) + "</code>").split("{WHEN}").join(esc(fileStamp(v.first))),
+        foundHtml: esc(t("{FILE} as it was on {WHEN}, kept on this desk.")).split("{FILE}").join("<code>" + esc(name) + "</code>").split("{WHEN}").join(esc(dateWords(v.first, { time: true }))),
         accept: (sig2) => {
           hooks.openManage(true);
           return activateCatalog(c, { sig: sig2, from: name });
@@ -43407,13 +43387,7 @@ What is typed here stays in this browser.`;
     return id.indexOf("t:") === 0 ? mgAt(tagChangedAt(id.slice(2))) : null;
   }
   function mgDay(ms) {
-    if (ms == null) return "";
-    const lang2 = uiLang();
-    try {
-      return new Intl.DateTimeFormat(lang2 === "en" ? "en-GB" : lang2, { day: "numeric", month: "short", year: "numeric" }).format(ms);
-    } catch (e) {
-      return new Date(ms).toISOString().slice(0, 10);
-    }
+    return ms == null ? "" : dateWords(ms);
   }
   function stripLeadingGreetingAndPax(s) {
     let str = String(s || "").trim();
@@ -45352,14 +45326,8 @@ What is typed here stays in this browser.`;
       hotkeyTry(box, accel, t("Saved {KEY}").replace("{KEY}", hotkeyLabel(accel)));
     });
   }
-  function headAgeWords(at) {
-    const min = Math.floor(Math.max(0, Date.now() - at) / 6e4);
-    if (min < 1) return t("just now");
-    if (min < 60) return t("{N} min ago").split("{N}").join(String(min));
-    return fileStamp(at);
-  }
   function teamHeadNote(h) {
-    const said2 = t("Newest revision {E}, published {WHEN}. Team message: {AGE}.").split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(headAgeWords(h.t));
+    const said2 = t("Newest revision {E}, published {WHEN}. Team message: {AGE}.").split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(dateWords(h.t, { time: true }));
     let others = (h.editions || []).filter((e) => e.catalog !== h.catalog);
     others = others.filter((e) => e.newer);
     if (!others.length) return said2;
@@ -45506,12 +45474,9 @@ What is typed here stays in this browser.`;
   function payName(p) {
     return PAY_NAMES[p] || "";
   }
-  function payDay(at) {
-    return new Date(at).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
-  }
   function buyPaysRow(v) {
     const p = v.buy.pays, who = payName(p.provider);
-    if (p.previousOwner) return row("buy", "forward", t("This account's licence"), t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(payDay(p.until)), "");
+    if (p.previousOwner) return row("buy", "forward", t("This account's licence"), t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(dateWords(p.until)), "");
     return p.portal ? row(
       "buy",
       "forward",
@@ -45530,7 +45495,7 @@ What is typed here stays in this browser.`;
   function payHeldRow(h) {
     const line = PAY_HELD_LINES[h.kind];
     if (!line) return null;
-    return row("payment", "forward", t("Payment"), t(line).split("{DATE}").join(payDay(h.at)).split("{PROVIDER}").join(payName(h.provider)), "");
+    return row("payment", "forward", t("Payment"), t(line).split("{DATE}").join(dateWords(h.at)).split("{PROVIDER}").join(payName(h.provider)), "");
   }
   function buyRow(v) {
     if (buyPays(v)) return buyPaysRow(v);
@@ -45998,8 +45963,8 @@ What is typed here stays in this browser.`;
     const org = orgRanks(st), f = org || !aiBuiltinWorks() ? null : eAiFacts();
     if (!org && !aiBuiltinWorks()) return st ? '<div class="ai-model ai-gone" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(t("The built-in model is not available on this computer.")) + "</div></div>" : "";
     if (!org && !f) return "";
-    const pl = uiLang() === "pl", host = String(st && st.host || "");
-    const lang2 = pl ? "pl-PL" : "en-GB", part = (k, v) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>";
+    const host = String(st && st.host || "");
+    const part = (k, v) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>";
     let name, small, by = "", state, facts;
     if (org) {
       name = String(st.model || "");
@@ -46009,7 +45974,7 @@ What is typed here stays in this browser.`;
     } else {
       const n = parseInt(f.parameters, 10), at = String(f.converted || "").split("-").map(Number);
       const params = t("{N} million").split("{N}").join(String(n || ""));
-      const when = at.length === 3 ? new Date(Date.UTC(at[0], at[1] - 1, at[2])).toLocaleDateString(lang2, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+      const when = at.length === 3 ? dateWords(Date.UTC(at[0], at[1] - 1, at[2]), { utc: true }) : "";
       name = String(f.name || "");
       small = t("{BITS}-bit, {PARAMS} parameters, built into Etiuda Desk").split("{BITS}").join(String(f.bits)).split("{PARAMS}").join(params);
       by = t("{MAKER}. Converted for Etiuda Desk on {DATE}.").split("{MAKER}").join(String(f.maker || "")).split("{DATE}").join(when);
@@ -47935,8 +47900,6 @@ What is typed here stays in this browser.`;
   var laneKey = "";
   var laneRO = null;
   var laneBuildT = 0;
-  var LANE_TICK_MS = 2e4;
-  var laneTick = 0;
   var laneRows = [];
   var laneFrom = null;
   var lanesEl = () => $("#lanes");
@@ -47990,16 +47953,6 @@ What is typed here stays in this browser.`;
       laneRows = [];
       laneFrom = null;
     }
-    clearInterval(laneTick);
-    laneTick = 0;
-    if (want) laneTick = setInterval(() => {
-      const s = lanesEl() && lanesEl().querySelector(".ln-since");
-      if (s) {
-        s.textContent = laneSince(laneState().log);
-        markCut(s);
-      }
-    }, LANE_TICK_MS);
-    if (laneTick && laneTick.unref) laneTick.unref();
     if (want && document.body.classList.contains("e-pills-retreat")) {
       requestAnimationFrame(() => {
         if (lanesOn) syncNextDock();
@@ -48040,11 +47993,10 @@ What is typed here stays in this browser.`;
     const d = new Date(ms);
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   };
-  function laneSince(log, now) {
+  function laneSince(log) {
     const n = (log || []).length;
     if (!n || !log.every((e) => Number.isFinite(e.at))) return "";
-    const last = log[n - 1].at, min = Math.floor(Math.max(0, (now || Date.now()) - last) / 6e4);
-    const ago = min < 1 ? t("just now") : min < 60 ? t("{N} min ago").replace("{N}", String(min)) : t("at {TIME}").replace("{TIME}", laneClock(last));
+    const ago = t("at {TIME}").replace("{TIME}", laneClock(log[n - 1].at));
     return n === 1 ? t("One reply, {AGO}").replace("{AGO}", ago) : t("{N} replies since {TIME}, the last {AGO}").replace("{N}", String(n)).replace("{TIME}", laneClock(log[0].at)).replace("{AGO}", ago);
   }
   function laneWhen(e) {

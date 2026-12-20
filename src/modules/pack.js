@@ -2,7 +2,7 @@ import { CATS } from "./content-model.js";
 import { M, WHO_BASE, normWhoList } from "./stock.js";
 import { lyGet, lySet,
   eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome, eDeskHolds } from "./storage.js";
-import { t, fileStamp } from "./ui-lang.js";
+import { t, dateWords } from "./ui-lang.js";
 import { statusEvent, statusProblem } from "./status-text.js";
 import { hooks } from "./hooks.js";
 import { hangBubble } from "./bubble.js";
@@ -110,8 +110,7 @@ function hangNotice(d,from,opts){
    until then, and the person who saw the notice is told when the changes are safe again. The bubble is the first telling;
    once it is dismissed the same words stand as a problem in the status text, until the write that settles it. */
 let saveNoticeSeen=false, saveNoticeHeld=false;
-/* The time alone for a trouble that began today, the date and time for one that began on another day. */
-const saveStamp=ms=>{ const s=fileStamp(ms), now=fileStamp(Date.now()); return s.slice(0,10)===now.slice(0,10) ? s.slice(11) : s; };
+const saveStamp=ms=>dateWords(ms,{time:true});
 const saveLine=tr=>t("Changes since {TIME} are not saved.").split("{TIME}").join(saveStamp(tr.since));
 function syncSaveNotice(){
   if(typeof document==="undefined") return;
@@ -145,7 +144,7 @@ function showDeskRefused(){
   let shown="";
   shown=r.kept; /* plant:refused-seen-shown */
   eNotice("eDeskWarn",t("Etiuda Desk could not read its saved file."),
-    body.split("{FILE}").join(eHomeless(r.kept,eDeskHome())).split("{TIME}").join(fileStamp(Date.parse(r.restored)||0)),
+    body.split("{FILE}").join(eHomeless(r.kept,eDeskHome())).split("{TIME}").join(dateWords(Date.parse(r.restored)||0,{time:true})),
     ()=>eDeskRefusedSeen(shown));
 }
 /* A desk a later Etiuda saved is left as it is, and this says which Etiuda opens it. The number is the release that

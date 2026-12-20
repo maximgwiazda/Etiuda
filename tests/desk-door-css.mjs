@@ -293,9 +293,9 @@ try {
   const real = readChecks(await measure(page));
   await page.close();
   for (const id of ORDER) check(!!real[id], id + " " + DESCR[id], real[id]);
-  check(typeof FIX.band.en === "string" && FIX.band.en.indexOf("17 November") >= 0 && FIX.panel.en.moment === "ended" && FIX.panel.pl.moment === "ended"
+  check(typeof FIX.band.en === "string" && FIX.band.en.indexOf("17 Nov") >= 0 && FIX.panel.en.moment === "ended" && FIX.panel.pl.moment === "ended"
     && FIX.offline.indexOf("door-off-glyph") >= 0 && FIX.trialOver.indexOf("door-out") >= 0 && FIX.waiting.indexOf("door-acts") >= 0,
-    "dc7 what is drawn is the door's own markup from signin.js: the band's long month, state 4 in both languages, the glyph, the way out and the acts");
+    "dc7 what is drawn is the door's own markup from signin.js: the band's short month, state 4 in both languages, the glyph, the way out and the acts");
 
   if (!PLANTS_OFF) {
     const ANCH = [

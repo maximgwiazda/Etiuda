@@ -3,7 +3,7 @@
    in place with an Undo, where the file is this desk's own, and otherwise on this desk as the catalog in use, never over a
    file this desk did not write. */
 import { eHost, eCatalogFolderShort } from "./host.js";
-import { t, toastRefusal, offerUndo, fileStamp, catalogCountsLine } from "./ui-lang.js";
+import { t, toastRefusal, offerUndo, dateWords, catalogCountsLine } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { originOf } from "./dom.js";
 import { hooks } from "./hooks.js";
@@ -59,7 +59,7 @@ function historyRowHtml(v,key){
   let putTitle=t("Use this version on this desk, in place of the catalog in use"); /* words: placeholder */
   if(historyPutRoute(v,eHost())==="place") putTitle=t("Put this version back in the catalog folder, in place of the file there now");
   return '<div class="eh-row'+(v.current?" is-current":"")+'" data-eh-row="'+key+'" tabindex="-1">'
-    +'<span class="ec-name"><b>'+esc(fileStamp(v.first))+'</b>'+(meta?'<small class="ec-meta">'+meta+'</small>':'')+'</span>'
+    +'<span class="ec-name"><b>'+esc(dateWords(v.first,{time:true}))+'</b>'+(meta?'<small class="ec-meta">'+meta+'</small>':'')+'</span>'
     +(v.current?'<span class="eh-tag eh-cur">'+esc(t("Current"))+'</span>':'')
     +(v.wrote && v.place!=="own"?'<span class="eh-tag">'+esc(t("Saved on this desk"))+'</span>':'')
     +(acts.indexOf("put")>-1?'<button type="button" class="btn" data-eh-put="'+key+'" title="'
@@ -87,7 +87,7 @@ function historyOpen(v){
     const offTeam=!!(got && got.notOnTeam);
     const shown=eOfferCatalogDialog(c,{ file:name, force:true, asked:true, direct:!offTeam, offTeam:offTeam,
       foundHtml:esc(t("{FILE} as it was on {WHEN}, kept on this desk.")).split("{FILE}").join('<code>'+esc(name)+'</code>')
-        .split("{WHEN}").join(esc(fileStamp(v.first))),
+        .split("{WHEN}").join(esc(dateWords(v.first,{time:true}))),
       accept:sig=>{ hooks.openManage(true); return activateCatalog(c,{sig:sig, from:name}); } });
     if(!shown) toastIfSameCatalog(c);
   }).catch(()=>{});

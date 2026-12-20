@@ -353,7 +353,7 @@ CASES.managedSeat = async (s, set, pg) => {
   const today = Object.assign({}, PROFILES.signed, { at: Date.now() });
   const d = await drawn(withM(today, M_ON), "en", set, pg), w = words(d.door), a = words(d.acct);
   const panel = d.moment === "managed" && d.acts.length === 0 && w.indexOf("Managed by your organisation.") >= 0
-    && w.indexOf("Your organisation gave this account its seat on this desk.") >= 0 && /Seat held · checked today, \d\d:\d\d/.test(w);
+    && w.indexOf("Your organisation gave this account its seat on this desk.") >= 0 && /Seat held · checked \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d/.test(w);
   const acct = d.acct.indexOf("data-signin-act=\"another\"") < 0 && d.acct.indexOf("data-signin-act=\"out\"") < 0 && d.acct.indexOf("data-row=\"code\"") < 0
     && a.indexOf("Microsoft · work accounts of the organisation") >= 0 && a.indexOf("Set by your organisation") >= 0 && d.acct.indexOf("data-row=\"signin\"") >= 0;
   const sh = await drawn(withM(PROFILES.signed, Object.assign({}, M_ON, { shared: true })), "en", set, pg);

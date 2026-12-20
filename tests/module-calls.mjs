@@ -1157,6 +1157,32 @@ const CARD_B = {
       if (had == null) S.lsDel("eUiLang"); else S.lsSet("eUiLang", had);
       return eq(got, "Settings");
     });
+  /* THE ONE FORM A DATE TAKES ON SCREEN: day and short month, the year only for another year, the time after a comma where
+     one is asked for; today and yesterday are dates like any other, and no relative word is left in the language table. */
+  check("ui-lang.js", "a date reads 21 Dec or 21 gru, adds the year for another year, puts the time after the date, and says today and yesterday as dates",
+    () => {
+      const at = (y, m, d, h = 0, mi = 0) => new Date(y, m - 1, d, h, mi).getTime(), now = at(2026, 12, 21, 18, 0);
+      const en = (x, o) => U.dateWords(x, Object.assign({ lang: "en", now }, o)), pl = (x, o) => U.dateWords(x, Object.assign({ lang: "pl", now }, o));
+      const months = Array.from({ length: 12 }, (_, i) => pl(at(2026, i + 1, 5))).join("|");
+      const got = [en(at(2026, 12, 5)), pl(at(2026, 12, 5)), en(at(2025, 9, 21)), pl(at(2025, 9, 21)), en(at(2026, 12, 21, 14, 32), { time: true }),
+        pl(at(2026, 12, 21, 14, 32), { time: true }), en(at(2026, 12, 20, 9, 5), { time: true }), en(at(2025, 12, 21, 14, 32), { time: true }),
+        en(Date.UTC(2026, 0, 1), { utc: true }), en(new Date(at(2026, 3, 9)).toISOString()), en("nope") + "-" + en(0) + "-" + en(NaN), months].join(";");
+      return eq(got, ["5 Dec", "5 gru", "21 Sep 2025", "21 wrz 2025", "21 Dec, 14:32", "21 gru, 14:32", "20 Dec, 09:05", "21 Dec 2025, 14:32", "1 Jan", "9 Mar", "--",
+        "5 sty|5 lut|5 mar|5 kwi|5 maj|5 cze|5 lip|5 sie|5 wrz|5 paź|5 lis|5 gru"].join(";"));
+    });
+  check("ui-lang.js", "the interface language chooses the date's language, and no relative word of time is left in the Polish table or the English source",
+    () => {
+      const S = UILANG_STORE, had = S.lsGet("eUiLang"), at = new Date(2026, 5, 7, 8, 9).getTime(), seen = {};
+      try {
+        S.lsSet("eUiLang", "pl");
+        seen.pl = U.dateWords(at, { now: at, time: true });
+        seen.left = ["today, {TIME}", "just now", "{N} min ago"].filter(k => U.t(k) !== k);
+        S.lsSet("eUiLang", "en");
+        seen.en = U.dateWords(at, { now: at, time: true });
+      } finally { if (had == null) S.lsDel("eUiLang"); else S.lsSet("eUiLang", had); }
+      const { pl, en, left } = seen;
+      return eq(pl + "|" + en + "|" + left.length, "7 cze, 08:09|7 Jun, 08:09|0");
+    });
   /* THE SYSTEM DECIDES WHERE NOTHING IS STORED, first code this build has words for, and a stored
      choice outranks it, English included, which is how English is kept on a Polish Windows. */
   const underSystem = (list, stored, fn) => {
@@ -3873,21 +3899,21 @@ const CARD_B = {
       check("lanes.js", "1008h2 the lanes show every reply sent before the one now, eight here where six were shown, each with its time, its language and the first words of the block it sent",
         () => eq([rows, /<span class="ln-at">19:52<\/span>/.test(c), /<span class="ln-lang">PL<\/span>/.test(c), /<span class="ln-clamp2">Drugi c\.<\/span>/.test(c),
           /<span class="ln-at">19:47<\/span>/.test(a), /<span class="ln-lang">EN<\/span>/.test(a), /<span class="ln-clamp2">Body of c-h1-a<\/span>/.test(a)].join(","), "8,true,true,true,true,true,true"));
-      check("lanes.js", "1008h3 the head names the conversation and says how many replies since when, the last how long ago; the reply now carries its time and language, and Next stands beside the two replies before it",
+      check("lanes.js", "1008h3 the head names the conversation and says how many replies since when, the last at what time; the reply now carries its time and language, and Next stands beside the two replies before it",
         () => eq([/<span class="ln-title" data-i18n-skip>Hannah<\/span>/.test(html), (/<span class="ln-since">([^<]*)<\/span>/.exec(html) || [])[1],
           (/<span class="ln-when">([^<]*)<\/span>/.exec(html) || [])[1], (/<div class="ln-next" style="([^"]*)"/.exec(html) || [])[1]].join("|"),
-          "true|9 replies since 19:47, the last 1 min ago|19:58" + dot + "EN|grid-row:8 / span 4"));
+          "true|9 replies since 19:47, the last at 19:58|19:58" + dot + "EN|grid-row:8 / span 4"));
       clock = at(20, 5);
       LP.bumpUseCount("c-h1-i", "pl", 1);
       const again = lanesBox.innerHTML;
-      check("lanes.js", "1008h6 the reply now copied again, another block in the other language, is drawn at once: Now carries its new time and language, and the head says the last went just now",
+      check("lanes.js", "1008h6 the reply now copied again, another block in the other language, is drawn at once: Now carries its new time and language, and the head says the time the last went",
         () => eq([(/<span class="ln-when">([^<]*)<\/span>/.exec(again) || [])[1], (/<span class="ln-since">([^<]*)<\/span>/.exec(again) || [])[1]].join("|"),
-          "20:05" + dot + "PL|9 replies since 19:47, the last just now"));
+          "20:05" + dot + "PL|9 replies since 19:47, the last at 20:05"));
       LN.toggleLanes(false);
-      check("lanes.js", "1008h4 how long ago the last went: just now under a minute, minutes under an hour, and its time after; one reply says so",
-        () => eq([LN.laneSince([{ at: at(19, 58) }], at(19, 58) + 59000), LN.laneSince([{ at: at(19, 40) }, { at: at(19, 53) }], at(19, 58) + 1000),
-          LN.laneSince([{ at: at(17, 40) }, { at: at(17, 53) }], at(19, 58)), LN.laneSince([], at(19, 58))].join("|"),
-          "One reply, just now|2 replies since 19:40, the last 5 min ago|2 replies since 17:40, the last at 17:53|"));
+      check("lanes.js", "1008h4 the head gives the time of the last reply whatever its age, never a relative word; one reply says so",
+        () => eq([LN.laneSince([{ at: at(19, 58) }]), LN.laneSince([{ at: at(19, 40) }, { at: at(19, 53) }]),
+          LN.laneSince([{ at: at(17, 40) }, { at: at(17, 53) }]), LN.laneSince([])].join("|"),
+          "One reply, at 19:58|2 replies since 19:40, the last at 19:53|2 replies since 17:40, the last at 17:53|"));
       /* THE CONTROL: a conversation kept before the history was, a path with no times, is read as it was: its replies with no
          time and no head line, under the old title while the tab has no name. */
       T.tabs.splice(0, T.tabs.length);
@@ -8723,7 +8749,7 @@ const CARD_B = {
     if (!empty || empty.v !== "-" || ens(empty).length || empty.quiet !== true) return "empty";
     const removed = MN.mtTeamLine([{ team: "qx", removed: true, relay: "relay.example" }]);
     if (!removed || removed.v !== "-" || removed.quiet !== true) return "removed";
-    const stamp = UL.fileStamp(1700000000000);
+    const stamp = UL.dateWords(1700000000000, { time: true });
     const reach = MN.mtTeamLine([{ team: "qx", relay: "relay.example", head: { t: 1700000000000 } }]);
     const reachFill = (reach.parts || []).filter(p => p.en === "synced {TIME}")[0];
     if (ens(reach).indexOf("servers reachable") < 0 || !reachFill || !reachFill.fill || reachFill.fill["{TIME}"] !== stamp || reach.warn || reach.quiet)

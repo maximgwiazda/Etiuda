@@ -28,6 +28,8 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
+/* A day of this year carries no year; one of another does. */
+const Y26 = new Date().getFullYear() === 2026 ? "" : " 2026";
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
 const { seatedView } = require("./seat-page.js");
@@ -180,8 +182,8 @@ const TRUE_LINES = [
     "Synchronizacja wstrzymana z powodu odrzuconego logowania.", "switch"],
   ["a lapse under three days", { line: "lapsed" }, "Sync paused while offline. Resumes when connected.",
     "Synchronizacja wstrzymana z powodu braku połączenia. Zostanie wznowiona po połączeniu.", "switch"],
-  ["the dated pause", { line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Paused since 11 November. It resumes when this computer reaches our service.",
-    "Wstrzymana od 11 listopada. Zostanie wznowiona, gdy komputer połączy się z naszą usługą.", "switch"],
+  ["the dated pause", { line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Paused since 11 Nov" + Y26 + ". It resumes when this computer reaches our service.",
+    "Wstrzymana od 11 lis" + Y26 + ". Zostanie wznowiona, gdy komputer połączy się z naszą usługą.", "switch"],
   ["a look running, the first", { line: "first" }, "", "", "switch"],
   ["a look running, after one had sync on", { line: "checking" }, "", "", "switch"],
   ["no look yet in this run", { line: "unconnected" }, "Not connected yet. Sync starts once this computer reaches our service.",
@@ -338,7 +340,7 @@ async function main() {
     ["taken off the account's list", { ...ON, line: "removed", on: false, why: "other" }, "Not syncing", "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.", "switch", false],
     ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda Desk retries on next start and daily.", "none", false],
     ["conflict", { ...ON, line: "conflict" }, "Syncing", "Edited on two computers. The newer change is active and the earlier version is kept.", "switch", true],
-    ["paused", { ...ON, line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Not syncing", "Paused since 11 November. It resumes when this computer reaches our service.", "switch", true],
+    ["paused", { ...ON, line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Not syncing", "Paused since 11 Nov" + Y26 + ". It resumes when this computer reaches our service.", "switch", true],
     ["the store's room full", { ...ON, line: "full" }, "Not syncing", "Sync is full, so new changes stay on this computer until something is removed.", "switch", true],
     ["no seat", { ...ON, line: "noseat" }, "Not syncing", "Sync paused until this account holds a seat.", "switch", true],
     ["held on", { ...ON, held: true }, "Syncing", "", "fixed", false],

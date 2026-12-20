@@ -5762,7 +5762,7 @@ function activeStateTests() {
           ["Changes in rev 7 2", "Only the replies rev 7 changed or added", "Only the replies rev 7 changed or added"],
           ["Changes in 2026-09-20 2", "Only the replies changed or added in revision 2026-09-20", "Only the replies changed or added in revision 2026-09-20"]]);
   try {
-    const [nameOf, label, stamp, said] = new Function("t", "fileStamp", ["function catalogVersionLabel(", "function editionNameOf(",
+    const [nameOf, label, stamp, said] = new Function("t", "dateWords", ["function catalogVersionLabel(", "function editionNameOf(",
       "function editionRevText(", "function editionLabel(", "function editionSaid(", "function catalogStamp("].map(m => slice("catalog.js", m)).join("\n")
       + "\nreturn [editionNameOf, editionLabel, catalogStamp, editionSaid];")(s => s, () => "the file's date");
     const R = "Rev {R} loaded", D = "Revision {E} loaded";
@@ -5784,7 +5784,7 @@ function activeStateTests() {
     const naming = ["function catalogVersionLabel(", "function editionNameOf(", "function editionRevText(", "function editionLabel("]
       .map(m => slice("catalog.js", m)).join("\n");
     const plainEsc = s => String(s == null ? "" : s), noCounts = () => "";
-    const historyRowHtml = new Function("t", "esc", "fileStamp", "catalogCountsLine", "historyActs", "ICON_LOAD", "historyPutRoute", "eHost",
+    const historyRowHtml = new Function("t", "esc", "dateWords", "catalogCountsLine", "historyActs", "ICON_LOAD", "historyPutRoute", "eHost",
       naming + "\n" + slice("catalog-history.js", "function historyRowHtml(") + "\nreturn historyRowHtml;")(
       s => s, plainEsc, () => "the day it came", noCounts, () => ["open"], "", () => "desk", () => ({}));
     const metaOf = html => ((/<small class="ec-meta">([^<]*)<\/small>/.exec(html) || [])[1] || "");

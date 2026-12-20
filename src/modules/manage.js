@@ -21,7 +21,7 @@ import { drawIntentRail } from "./rail-list.js";
 import { normWhoList, WHO_BASE } from "./stock.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
-import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, uiLang, hugDottedGround, setGroundText } from "./ui-lang.js";
+import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, dateWords, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { isFavourite, isIntentFavourite, pack, whoOptions, savePack } from "./pack.js";
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
 import { primaryCatKeys, intentCardCounts, allIntentCardCount, normalizeCardIntents } from "./card-intent.js";
@@ -98,13 +98,7 @@ function mgCatAt(k, rows){
   return rows.reduce((best, row)=>{ const v=mgCardAt(row.m); return v!=null && (best==null || v>best) ? v : best; }, mgAt(tagChangedAt(k)));
 }
 function mgIntentAt(i){ const id=String(intentIdAt(i)); return id.indexOf("t:")===0 ? mgAt(tagChangedAt(id.slice(2))) : null; }
-// The day as the interface's language writes it, as About writes a day.
-function mgDay(ms){
-  if(ms==null) return "";
-  const lang=uiLang();
-  try{ return new Intl.DateTimeFormat(lang==="en"?"en-GB":lang,{day:"numeric",month:"short",year:"numeric"}).format(ms); }
-  catch(e){ return new Date(ms).toISOString().slice(0,10); }
-}
+function mgDay(ms){ return ms==null ? "" : dateWords(ms); }
 
 function stripLeadingGreetingAndPax(s){
   let str = String(s || "").trim();

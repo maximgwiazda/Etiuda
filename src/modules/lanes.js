@@ -11,7 +11,7 @@ import { t, uiLang } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
-import { markCut, markCutText } from "./cut-text.js";
+import { markCutText } from "./cut-text.js";
 import { NEXT_KEYS, nextFoldState, stampHtml } from "./card-chain.js";
 import { copyCardPart } from "./copy-entry.js";
 import { animatePillsBox, syncPillsCollapse } from "./pills-box.js";
@@ -26,9 +26,6 @@ import { screenOn } from "./screen-tabs.js";
 const TRAIL_SHOWN=6;
 const LN_DOT=" "+String.fromCharCode(0xb7)+" ";
 let lanesOn=false, laneFresh=false, laneMark=-1, laneKey="", laneRO=null, laneBuildT=0;
-// How often the head says again how long ago the last reply went.
-const LANE_TICK_MS=20000;
-let laneTick=0;
 let laneRows=[], laneFrom=null;
 const lanesEl=()=>$("#lanes");
 
@@ -76,10 +73,6 @@ function toggleLanes(on){
   if(shell) shell.inert=want;
   animatePillsBox(()=>{ document.body.classList.toggle("e-lanes", want); syncPillsCollapse(); });
   if(!want){ finishWalk(); el.hidden=true; el.innerHTML=""; laneRows=[]; laneFrom=null; }
-  clearInterval(laneTick); laneTick=0;
-  if(want) laneTick=setInterval(()=>{ const s=lanesEl() && lanesEl().querySelector(".ln-since"); if(s){ s.textContent=laneSince(laneState().log); markCut(s); } }, LANE_TICK_MS);
-  // Let go where a timer can be, so a test in bare node that leaves the lanes up still ends.
-  if(laneTick && laneTick.unref) laneTick.unref();
   // One frame on while the bar is still retreating, so this frame is only the bar and the
   // wires read the final top. No retreat (a reduced-motion snap, or no height change): build now.
   // rAF does not run in a hidden tab, so the same build is owed to a timer too.
@@ -108,12 +101,11 @@ function laneState(){
   return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after, key:key};
 }
 const laneClock=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
-/** The head of the history: how many replies, since when, and how long ago the last. "" where a reply has no time. */
-function laneSince(log, now){
+/** The head of the history: how many replies, since when, and when the last. "" where a reply has no time. */
+function laneSince(log){
   const n=(log||[]).length;
   if(!n || !log.every(e=>Number.isFinite(e.at))) return "";
-  const last=log[n-1].at, min=Math.floor(Math.max(0,(now||Date.now())-last)/60000);
-  const ago=min<1 ? t("just now") : min<60 ? t("{N} min ago").replace("{N}",String(min)) : t("at {TIME}").replace("{TIME}",laneClock(last));
+  const ago=t("at {TIME}").replace("{TIME}",laneClock(log[n-1].at));
   return n===1 ? t("One reply, {AGO}").replace("{AGO}",ago)
     : t("{N} replies since {TIME}, the last {AGO}").replace("{N}",String(n)).replace("{TIME}",laneClock(log[0].at)).replace("{AGO}",ago);
 }
