@@ -34069,7 +34069,9 @@ What is typed here stays in this browser.`;
   }
   function wireOnOpen() {
     deskLaunch();
-    bootFirstSignin(whenLaunchLanded);
+    let land = whenLaunchLanded;
+    if (mgReduceMotion()) land = null;
+    bootFirstSignin(land);
     markEReady();
     const formed = (fn) => whenLaunchLanded(fn);
     const MENU_WARM_MS = 900;
