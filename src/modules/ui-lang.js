@@ -724,7 +724,6 @@ UI_STRINGS.pl={
   "is an ordinary category":"jest zwykłą kategorią",
   "No {LANG} version for this reply":"Ta odpowiedź nie ma jeszcze wersji {LANG}",
   "Step {N} has no {LANG} text, so nothing was copied.":"Krok {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
-  // placeholder: the copywriter's, this line, which her words do not cover
   "Alternative {N} has no {LANG} text, so nothing was copied.":"Wariant {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
   "switch to {LANG} to use it":"przełącz na {LANG}, aby jej użyć",
   "Scenario: {NAME}":"Sytuacja: {NAME}",

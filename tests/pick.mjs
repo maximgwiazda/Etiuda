@@ -172,11 +172,12 @@ try {
   const toastNow = () => String(els["#toast"].textContent || "");
   const nothing = [deskCopyOther("c-steps", 1), toastNow(), deskCopyOther("c-alts", 1), toastNow()].join("|");
   const usedAt = uses("c-steps") + uses("c-alts");
-  const pickNothing = [pickAnswer("copy", { id: "c-steps", vi: 1, other: 1 }), pickAnswer("copy", { id: "c-alts", vi: 1, other: 1 })].join("|");
+  const pickNothing = [pickAnswer("copy", { id: "c-steps", vi: 1, other: 1 }), pickAnswer("copy", { id: "c-alts", vi: 1, other: 1 })]
+    .map(a => (a && !("text" in a) ? a.say : "?")).join("|") + (toastNow() === "Alternative 2 has no PL text, so nothing was copied." ? "" : "|desk toasted");
   check(nothing === "|Step 2 has no PL text, so nothing was copied.||Alternative 2 has no PL text, so nothing was copied."
-    && pickNothing === "|" && uses("c-steps") + uses("c-alts") === usedAt
+    && pickNothing === "Step 2 has no PL text, so nothing was copied.|Alternative 2 has no PL text, so nothing was copied." && uses("c-steps") + uses("c-alts") === usedAt
     && deskCopyOther("c-steps", 0) === "Pierwszy." && pickAnswer("copy", { id: "c-steps", vi: 0, other: 1 }).text === "Pierwszy.",
-    "1c2 a step or alternative the other language has no text for is copied as nothing and named, by the keyboard and the picker alike: " + nothing + " / " + pickNothing);
+    "1c2 a step or alternative the other language has no text for is copied as nothing and named, by the keyboard on the desk and in the answer to the picker, which leaves the desk's notice alone: " + nothing + " / " + pickNothing);
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
 
   const before = uses("c-lamp");

@@ -17,7 +17,7 @@ import { bumpUseCount, copiedToastMsg, missingBlockMsg } from "./list-pointer.js
 import { eLastRecent, eNoteRecent } from "./recency.js";
 import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
-import { t, toast, uiLang } from "./ui-lang.js";
+import { t, uiLang } from "./ui-lang.js";
 import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js";
 import { intentIdAt, intentIdxOfId, isIntentHiddenIdx } from "./intent-id.js";
 import { pickIntent } from "./intent-pick.js";
@@ -280,7 +280,7 @@ function pickCopy(id,vi,other,of){
   if(!m) return null;
   const {l,ps}=pickBlocks(m,other);
   vi=vi|0;
-  if(vi>=0 && ps.length && vi>=ps.length){ toast(missingBlockMsg(m,l,vi)); return null; }
+  if(vi>=0 && ps.length && vi>=ps.length) return {say:missingBlockMsg(m,l,vi)};
   if(vi<0 || vi>=ps.length) return null;
   if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
   let text=null;
