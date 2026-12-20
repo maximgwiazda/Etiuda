@@ -705,7 +705,7 @@ body.e-backdrop{background:transparent}
    band pixel the tint leaves uncovered arrives sharp however heavy the scrim. Measured with a
    dialog up, band alpha .93 against 1.00 over the cards and 3.0x their edge energy. The floor
    goes back under the whole window while one is open, the tint above it unchanged. */
-body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest)){background:var(--bg)}
+body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest):not(.e-under-door)){background:var(--bg)}
 body.e-backdrop .dotfield{background:var(--bg)}
 body.e-backdrop header{
   background:linear-gradient(var(--header-bg) 0 0) no-repeat left bottom/100% calc(100% - var(--band-h,36px));
@@ -4026,10 +4026,14 @@ body.e-first-signin #railHit,
 body.e-first-signin #intentRail,
 body.e-first-signin #lanes,
 body.e-first-signin .fills,
-body.e-first-signin #tabsWrap,
+body.e-first-signin #sampleMark,
 body.e-first-signin .stage>.scroller>.shell{display:none!important}
+/* The tab strip leaves unseen and keeps its place: it gives the band its height, and the band is one height on every screen. */
+body.e-first-signin #tabsWrap{visibility:hidden!important} /* plant:door-band-height */
 body.e-first-signin header{padding-bottom:0;border-bottom:0}
 body.e-first-signin .stage>.dotfield{content-visibility:hidden}
+/* What stood open when the door rose over the desk (signin.js, doorCover): kept as it was, not drawn, not reached. */
+.e-under-door,.e-under-door *{visibility:hidden!important;pointer-events:none!important}
 .fs-screen{grid-area:1/1;position:relative;z-index:2;min-height:0;background:var(--bg);color:var(--ink);overflow:auto;display:flex;flex-direction:column}
 .fs-screen[hidden]{display:none!important}
 .fs-grid{display:grid;grid-template-columns:1fr 1fr;flex:1 1 auto;min-height:100%}
@@ -7325,6 +7329,7 @@ What is typed here stays in this browser.`;
     flagNote: () => flagNote,
     flagOffered: () => flagOffered,
     flagSeen: () => flagSeen,
+    flagSha256: () => flagSha256,
     flagWordsHash: () => flagWordsHash,
     settleFlags: () => settleFlags,
     unflagCard: () => unflagCard
@@ -7342,6 +7347,8 @@ What is typed here stays in this browser.`;
     eDeskFile: () => eDeskFile,
     eDeskFileShown: () => eDeskFileShown,
     eDeskFlush: () => eDeskFlush,
+    eDeskHandOver: () => eDeskHandOver,
+    eDeskHolds: () => eDeskHolds,
     eDeskHome: () => eDeskHome,
     eDeskNewer: () => eDeskNewer,
     eDeskRefused: () => eDeskRefused,
@@ -7442,6 +7449,7 @@ What is typed here stays in this browser.`;
     "keepPoolAcross",
     "restartDesk",
     "takeSyncedDesk",
+    "startForAnother",
     "scheduleDeskBranch",
     "writeDeskBranch",
     "currentCatalog",
@@ -7608,7 +7616,25 @@ What is typed here stays in this browser.`;
     if (eDeskDue || pending || eUnsaved) deskSave();
   }
   function eDeskFlush() {
+    eDeskLate.forEach((l) => {
+      if (l.send) l.send();
+    });
     if (E_DESK) deskFlush();
+  }
+  var eDeskLate = [];
+  function eDeskHolds(send, drop) {
+    eDeskLate.push({ send, drop });
+  }
+  function eDeskHandOver(own) {
+    eDeskLate.forEach((l) => l.drop());
+    [...eDeskOwed].forEach((k) => {
+      if (k !== own) eDeskOwed.delete(k);
+    });
+    [...eDeskCarried.keys()].forEach((k) => {
+      if (k !== own) eDeskCarried.delete(k);
+    });
+    if (E_DESK) deskFlush();
+    eWiping = eHandedOver = true;
   }
   function deskArm() {
     if (eDeskArmed) return;
@@ -7742,6 +7768,7 @@ What is typed here stays in this browser.`;
     }
   }
   var eWiping = false;
+  var eHandedOver = false;
   function eResetClear() {
     eWiping = true;
     if (!E_DESK) return false;
@@ -7784,6 +7811,7 @@ What is typed here stays in this browser.`;
     return ok;
   }
   function lsDel(k) {
+    if (eHandedOver) return;
     if (E_DESK && E_DESK.unread) {
       noteSave(false, k);
       return;
@@ -9365,7 +9393,7 @@ What is typed here stays in this browser.`;
     "Export…": "Eksportuj…",
     "Clear local changes": "Wyczyść zmiany lokalne",
     "Clear content changes": "Wyczyść zmiany treści",
-    "This cannot be undone on this computer, but the synced copy is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze tego nie można cofnąć, ale zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Wszystko, czego w niej nie ma, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Removes your changes to the content here now, and from your other computers when sync is turned on again.": "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
     "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
     "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda Desk closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy Desk na tym komputerze. Później nie można ich już przywrócić.",
@@ -9436,6 +9464,11 @@ What is typed here stays in this browser.`;
     "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.": "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
     "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
     "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
+    "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. Work kept on this computer for other accounts stays. This computer is signed out first, and its place on the licence becomes available.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Praca przechowywana na tym komputerze dla innych kont zostaje. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
+    "Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.": "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.": "Etiuda Desk nie może sprawdzić, czy wszystkie zmiany są zsynchronizowane. Niezsynchronizowane zostaną utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.": "Niczego nie zresetowano: na tym komputerze nadal jest praca innego konta, a reset by ją teraz usunął. Etiuda Desk próbuje ją odłożyć przy każdym uruchomieniu, więc może pomóc ponowne uruchomienie programu i ponowny reset.",
+    "Sending the latest changes…": "Wysyłanie najnowszych zmian…",
     "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
     "This cannot be undone. Joining the team again needs a new invitation from its team leader.": "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Type RESET to confirm.": "Do potwierdzenia trzeba wpisać RESET.",
@@ -12007,7 +12040,8 @@ What is typed here stays in this browser.`;
     return ok;
   }
   function takePack() {
-    flushStats();
+    if (lyGet("Pack") == null) dropStats();
+    else flushStats();
     loadPack();
     ePackEpoch++;
   }
@@ -12026,6 +12060,11 @@ What is typed here stays in this browser.`;
       addEventListener("beforeunload", flushStats);
     }
   }
+  function dropStats() {
+    clearTimeout(eStatsT);
+    eStatsT = 0;
+  }
+  eDeskHolds(flushStats, dropStats);
   function flushStats() {
     if (!eStatsT) return false;
     clearTimeout(eStatsT);
@@ -14111,6 +14150,7 @@ What is typed here stays in this browser.`;
     drawPills: () => drawPills,
     drawTabList: () => drawTabList,
     drawTabs: () => drawTabs,
+    dropConversations: () => dropConversations,
     escCloseAllTabsStep: () => escCloseAllTabsStep,
     escapeHeld: () => escapeHeld,
     escapeHoldBegins: () => escapeHoldBegins,
@@ -15775,6 +15815,13 @@ What is typed here stays in this browser.`;
     saveTabSession();
     toast("All tabs closed");
     activeHeard();
+  }
+  function dropConversations() {
+    closeAllScreenTabs();
+    tabs = [blankTab()];
+    applyTab(tabs[0]);
+    clearTimeout(tabSaveTimer);
+    saveTabSession();
   }
   var askQuitting = false;
   function askClose(answer, how) {
@@ -22863,7 +22910,6 @@ What is typed here stays in this browser.`;
     edCanSave: () => edCanSave,
     edCatalogTaken: () => edCatalogTaken,
     edDirty: () => edDirty,
-    edDirtyWins: () => edDirtyWins,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
     edKeys: () => edKeys,
@@ -22880,6 +22926,7 @@ What is typed here stays in this browser.`;
     edSubjectSoon: () => edSubjectSoon,
     edToDesk: () => edToDesk,
     edToFront: () => edToFront,
+    edUnsaved: () => edUnsaved,
     edWireNav: () => edWireNav,
     mfSec: () => mfSec,
     modalFront: () => modalFront,
@@ -24475,6 +24522,9 @@ What is typed here stays in this browser.`;
     if (!kept.length) return;
     offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
   }
+  function edUnsaved() {
+    return edDirtyWins().length;
+  }
   function edDirtyWins() {
     const out = [];
     edWins.forEach((r) => {
@@ -24523,7 +24573,7 @@ What is typed here stays in this browser.`;
     return null;
   }
   function openCover() {
-    const all = document.querySelectorAll("body > .modal:not(#modal):not(.e-gone)");
+    const all = document.querySelectorAll("body > .modal:not(#modal):not(.e-gone):not(.e-under-door)");
     return all.length ? all[all.length - 1] : null;
   }
 
@@ -31662,6 +31712,25 @@ What is typed here stays in this browser.`;
     setLayer(layerNsOf(E_APPLIED));
   }
 
+  // src/modules/desk-owner.js
+  var DESK_OWNER_KEY = "eDeskOwner";
+  function deskOwnerKept() {
+    let o = null;
+    try {
+      o = JSON.parse(lsGet(DESK_OWNER_KEY) || "null");
+    } catch (e) {
+    }
+    const mark = (s) => s === "" || typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+    return o && typeof o.salt === "string" && o.salt && typeof o.by === "string" && mark(o.address) && mark(o.name) ? { salt: o.salt, by: o.by, address: o.address, name: o.name } : null;
+  }
+  function deskOwnerTake(by, salt) {
+    const s = salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const mark = (x) => x ? flagSha256(new TextEncoder().encode("etiuda-desk-owner\n" + s + "\n" + x)) : "";
+    const now = { salt: s, by, address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now);
+    if (lsGet(DESK_OWNER_KEY) !== text) lsSet(DESK_OWNER_KEY, text);
+    return now;
+  }
+
   // src/modules/signin.js
   var $2 = (s) => typeof document === "undefined" ? null : $(s);
   var SIGNIN_NAMES = { microsoft: "Microsoft", google: "Google", lab: "Lab" };
@@ -31853,6 +31922,7 @@ What is typed here stays in this browser.`;
       signinV = signinRead(null);
       signinHasView = false;
     }
+    if (doorLand && signinHasView && !deskWorks() && !firstSigninStands()) queueMicrotask(raiseDoor);
     return signinV;
   }
   function deskWorks(v) {
@@ -31880,6 +31950,7 @@ What is typed here stays in this browser.`;
   var firstSigninPending = false;
   var firstSigninOpen = false;
   var firstSigninWaits = [];
+  var doorLand = null;
   function firstSigninStands() {
     return !!(firstSigninPending || firstSigninOpen);
   }
@@ -31963,13 +32034,24 @@ What is typed here stays in this browser.`;
       el.setAttribute("aria-hidden", "false");
     }
     paintFirstSignin();
-    if (el) doorFocus(el, "");
+    const ask2 = doorAsk();
+    if (!(ask2 && ask2.contains(document.activeElement))) doorKeys();
+    doorWatch();
+  }
+  function firstSigninKeys() {
+    const a = document.activeElement;
+    if (firstSigninOpen && (!a || a === document.body)) doorKeys();
   }
   function closeFirstSignin() {
     if (!firstSigninPending && !firstSigninOpen) return;
     firstSigninPending = false;
     firstSigninOpen = false;
     doorMoreOpen = false;
+    doorCover(false);
+    if (doorWatching) {
+      doorWatching.disconnect();
+      doorWatching = null;
+    }
     if (typeof document !== "undefined") {
       document.body.classList.remove("e-first-signin");
       const el = $2("#firstSignin");
@@ -31982,6 +32064,11 @@ What is typed here stays in this browser.`;
     tellFirstSigninClosed();
   }
   function bootFirstSignin(land) {
+    const now = (fn) => fn();
+    doorLand = typeof land === "function" ? land : now;
+    if (doorLand !== now) land(() => {
+      doorLand = now;
+    });
     if (!firstSigninPending && !firstSigninOpen && !firstSigninDue()) return;
     if (!firstSigninDue()) {
       if (firstSigninOpen) closeFirstSignin();
@@ -31989,16 +32076,75 @@ What is typed here stays in this browser.`;
       tellFirstSigninClosed();
       return;
     }
+    landDoor();
+  }
+  function landDoor() {
     firstSigninPending = true;
-    const run = () => {
+    doorLand(() => {
       if (!firstSigninDue()) {
         closeFirstSignin();
         return;
       }
       openFirstSignin();
-    };
-    if (typeof land === "function") land(run);
-    else run();
+    });
+  }
+  function raiseDoor() {
+    if (!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
+    try {
+      eDeskFlush();
+    } catch (e) {
+    }
+    try {
+      const h = eHost();
+      if (h && typeof h.closePicker === "function") h.closePicker();
+    } catch (e) {
+    }
+    if (signinOpen) closeSigninPanel(false);
+    if (scCaptureId) {
+      scStopCapture();
+      if (scRepaint) scRepaint();
+    }
+    doorCover(true);
+    landDoor();
+    return true;
+  }
+  var DOOR_LEAVES = "header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eCloseAsk,#eRescue,#eTestBand,.e-launch-veil";
+  function doorCover(on) {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    if (!on) {
+      document.querySelectorAll(".e-under-door").forEach((el) => el.classList.remove("e-under-door"));
+      return;
+    }
+    Array.prototype.forEach.call(document.body.children || [], (el) => {
+      if (!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door");
+    });
+    const undo = document.getElementById("eUndo");
+    if (undo) undo.classList.add("e-under-door");
+  }
+  var DOOR_ASK = "body > .bub:not(.e-under-door):not(.e-gone):not([hidden])";
+  function doorAsk(at) {
+    if (at !== void 0) return at && typeof at.closest === "function" ? at.closest(DOOR_ASK) : null;
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return null;
+    const all = document.querySelectorAll(DOOR_ASK);
+    return all.length ? all[all.length - 1] : null;
+  }
+  function doorKeys() {
+    const ask2 = doorAsk(), el = $2("#firstSignin");
+    if (ask2 && ask2.getAttribute("role") !== "alert") {
+      doorFocus(ask2, "input, .btn.primary");
+      return;
+    }
+    if (el) doorFocus(el, "");
+  }
+  var doorWatching = null;
+  function doorWatch() {
+    if (doorWatching || typeof MutationObserver !== "function") return;
+    doorWatching = new MutationObserver((ms) => {
+      if (!ms.some((m) => m.type === "attributes" ? m.target.inert : m.target === document.body && m.removedNodes.length > 0)) return;
+      const at = document.activeElement;
+      if (!at || at === document.body || at.closest("[inert]")) doorKeys();
+    });
+    doorWatching.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
   }
   function signinOwnTrialWords(v) {
     return [
@@ -32896,10 +33042,33 @@ What is typed here stays in this browser.`;
       again();
     }
   }
+  var deskWho = null;
+  var deskWhoLeft = false;
+  var deskLeaving = false;
+  function deskChangedHands() {
+    if (!deskWho) deskWho = deskOwnerKept();
+    if (deskWho && !deskWorks()) {
+      if (!signinV.signedIn) deskWhoLeft = true;
+      return false;
+    }
+    if (!signinV.signedIn) return false;
+    const was = deskWho, left = deskWhoLeft, now = deskWho = deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+    deskWhoLeft = false;
+    if (!was) return false;
+    if (was.by !== now.by) return true;
+    if (was.address && now.address) return was.address !== now.address;
+    if (was.name && now.name) return was.name !== now.name;
+    return left;
+  }
   function signinChanged(v, answered) {
-    const wasWorking = signinHasView && deskWorks();
+    if (deskLeaving) return;
     signinV = signinRead(v);
     signinHasView = true;
+    if (deskChangedHands() && typeof hooks.startForAnother === "function") {
+      deskLeaving = true;
+      hooks.startForAnother();
+      return;
+    }
     paintSigninButton();
     signinLeftSay(signinV);
     if (firstSigninOpen || firstSigninPending) {
@@ -32912,18 +33081,7 @@ What is typed here stays in this browser.`;
       signinTell();
       return;
     }
-    if (wasWorking && !deskWorks()) {
-      try {
-        eDeskFlush();
-      } catch (e) {
-      }
-      try {
-        const h = eHost();
-        if (h && typeof h.closePicker === "function") h.closePicker();
-      } catch (e) {
-      }
-      if (signinOpen) closeSigninPanel(false);
-      openFirstSignin();
+    if (raiseDoor()) {
       signinTell();
       return;
     }
@@ -33384,6 +33542,7 @@ What is typed here stays in this browser.`;
     const h = signinHost();
     if (!h) return;
     signinLeftSay(signinNow());
+    deskChangedHands();
     firstSigninPending = firstSigninDue();
     if (typeof h.onSignin === "function") h.onSignin((v) => signinChanged(v, false));
     if (typeof h.onStore === "function") h.onStore(() => syncChanged());
@@ -33954,7 +34113,7 @@ What is typed here stays in this browser.`;
     }
     try {
       const a = document.activeElement;
-      if (a && a !== document.body && typeof a.blur === "function" && !(a.closest && a.closest(".modal"))) a.blur();
+      if (a && a !== document.body && typeof a.blur === "function" && !(a.closest && a.closest(".modal,#firstSignin"))) a.blur();
     } catch (_) {
     }
     const el = els[0];
@@ -33980,7 +34139,9 @@ What is typed here stays in this browser.`;
   }
   function wireOnOpen() {
     deskLaunch();
-    bootFirstSignin(whenLaunchLanded);
+    let land = whenLaunchLanded;
+    if (mgReduceMotion()) land = null;
+    bootFirstSignin(land);
     markEReady();
     const formed = (fn) => whenLaunchLanded(fn);
     const MENU_WARM_MS = 900;
@@ -33991,8 +34152,12 @@ What is typed here stays in this browser.`;
     focusFirstEntryOnOpen();
     requestAnimationFrame(() => requestAnimationFrame(focusFirstEntryOnOpen));
     formed(() => {
-      if (firstSigninStands()) onFirstSigninClosed(focusEmptyLoadOnOpen);
-      else focusEmptyLoadOnOpen();
+      if (!firstSigninStands()) {
+        focusEmptyLoadOnOpen();
+        return;
+      }
+      firstSigninKeys();
+      onFirstSigninClosed(focusEmptyLoadOnOpen);
     });
     const dayKey = () => dayPart() + "|" + greeting();
     lastGreet = dayKey();
@@ -36119,6 +36284,7 @@ What is typed here stays in this browser.`;
     });
     return branchBusy;
   }
+  eDeskHolds(null, () => clearTimeout(branchTimer));
   function scheduleDeskBranch() {
     if (!eHasBranch()) return;
     clearTimeout(branchTimer);
@@ -37585,26 +37751,62 @@ What is typed here stays in this browser.`;
     });
     return el;
   }
-  function openResetConfirm() {
+  var RESET_WARNS = {
+    on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
+    off: "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.",
+    "": "This cannot be undone. Joining the team again needs a new invitation from its team leader."
+  };
+  var RESET_WAITS = {
+    some: "Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
+    unknown: "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
+  };
+  var RESET_OTHERS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
+  function resetGoes() {
+    const h = eHost(), signed2 = signinNow().signedIn;
+    let others = false;
+    try {
+      others = !!h && typeof h.resetKeeps === "function" && h.resetKeeps() === true;
+    } catch (e) {
+    }
+    if (signed2 && others) return t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. Work kept on this computer for other accounts stays. This computer is signed out first, and its place on the licence becomes available.");
+    return signed2 ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.") : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.");
+  }
+  function openResetConfirm(waits) {
     const el = resetAsk(
       "mt-reset-confirm",
-      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda Desk?")) + "</h3><p>" + esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.") : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.")) + '</p><p class="mt-reset-warn">' + esc(t(syncClearKind() === "on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader." : syncClearKind() === "off" ? "This cannot be undone on this computer, but the synced copy is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader." : "This cannot be undone. Joining the team again needs a new invitation from its team leader.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
+      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda Desk?")) + "</h3><p>" + esc(resetGoes()) + '</p><p class="mt-reset-warn" id="mtResetWarn">' + esc(t(RESET_WARNS[syncClearKind()])) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
       "mtResetCancel"
     );
-    const word = el.querySelector("#mtResetWord"), go = el.querySelector("#mtResetGo");
+    const word = el.querySelector("#mtResetWord"), go = el.querySelector("#mtResetGo"), warn = el.querySelector("#mtResetWarn"), sends = el.querySelector("#mtResetSends");
     const ready = () => /^reset$/i.test(String(word.value || "").trim());
+    let sending2 = false, read = false;
+    const hold = (why) => {
+      if (why === "others") {
+        warn.textContent = t(RESET_OTHERS);
+        return;
+      }
+      read = true;
+      warn.textContent = t(RESET_WAITS[why] || RESET_WAITS.unknown);
+    };
+    const busy = (on) => {
+      sending2 = on;
+      go.disabled = on || !ready();
+      sends.textContent = on ? t("Sending the latest changes…") : "";
+    };
+    sends.style.marginRight = "auto";
+    if (waits) hold(waits);
     word.addEventListener("input", () => {
-      go.disabled = !ready();
+      go.disabled = sending2 || !ready();
     });
-    el.querySelector("#mtResetCancel").onclick = () => dismissNode(el);
-    go.onclick = () => {
-      if (!ready()) return;
+    el.querySelector("#mtResetCancel").onclick = () => {
+      sending2 = false;
       dismissNode(el);
-      const h = eHost();
-      if (!h || typeof h.resetDesk !== "function") return;
+    };
+    const reset = (h) => {
+      dismissNode(el);
       let answer = null;
       try {
-        answer = h.resetDesk();
+        answer = h.resetDesk(read);
       } catch (e) {
         return;
       }
@@ -37614,11 +37816,43 @@ What is typed here stays in this browser.`;
         } catch (e) {
         }
       };
-      if (answer && typeof answer.then === "function") answer.then((r) => {
+      const take = (r) => {
         if (r && r.ok) say();
-      }, () => {
+        else if (r && r.reason === "unsent") openResetConfirm(r.waits || "unknown");
+        else if (r && r.reason === "others") openResetConfirm("others");
+      };
+      if (answer && typeof answer.then === "function") answer.then(take, () => {
       });
-      else if (answer && answer.ok) say();
+      else take(answer);
+    };
+    go.onclick = (e) => {
+      if (sending2 || !ready() || read && e && e.detail > 1) return;
+      const h = eHost();
+      if (!h || typeof h.resetDesk !== "function") {
+        dismissNode(el);
+        return;
+      }
+      if (syncNow().on !== true || typeof h.resetSend !== "function") {
+        reset(h);
+        return;
+      }
+      busy(true);
+      Promise.resolve().then(() => h.resetSend()).catch(() => null).then((r) => {
+        if (!sending2) return;
+        busy(false);
+        const left = r && typeof r.waits === "string" ? r.waits : "unknown";
+        if (read || !left) {
+          if (ready()) reset(h);
+          return;
+        }
+        hold(left);
+        warn.tabIndex = -1;
+        warn.style.outline = "none";
+        try {
+          warn.focus({ preventScroll: true });
+        } catch (_) {
+        }
+      });
     };
     try {
       word.focus({ preventScroll: true });
@@ -45372,6 +45606,7 @@ What is typed here stays in this browser.`;
   var sxEscWired = false;
   function onSectionEscape(e) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
+    if (firstSigninOpenNow()) return;
     if (screenOn !== "settings" || !sxOn || sxOn === "all" || String(sxQuery || "").trim()) return;
     if (scCaptureId || hkListening) return;
     const target = e.target, tag = target && target.tagName;
@@ -47471,7 +47706,9 @@ What is typed here stays in this browser.`;
           const doorEsc = e.key === "Escape" || eventMatchesAction(e, "escape");
           const doorCopy = inDoor && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (act.tagName || "").toLowerCase() === "input" && (e.key === "c" || e.key === "C" || e.key === "a" || e.key === "A");
           const doorQuit = e.altKey && e.key === "F4";
-          if (!doorTab && !doorPress2 && !doorEsc && !doorCopy && !doorQuit && (e.key === "Control" || e.key === "Meta" || targetOutside)) {
+          let asked = false;
+          if (targetOutside && doorAsk(e.target)) asked = true;
+          if (!doorTab && !doorPress2 && !doorEsc && !doorCopy && !doorQuit && (e.key === "Control" || e.key === "Meta" || targetOutside && !asked)) {
             e.preventDefault();
             if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
             else e.stopPropagation();
@@ -47536,8 +47773,12 @@ What is typed here stays in this browser.`;
       let doorLock = false;
       if (firstSigninOpenNow() && !openCover()) doorLock = true;
       if (doorLock) {
+        let ask2 = null;
+        ask2 = doorAsk(e.target || null);
         if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
-          const to = tabTargetIn($("#firstSignin"), e.shiftKey);
+          const door = $("#firstSignin"), next = ask2 ? null : doorAsk();
+          let to = tabTargetIn(ask2 || door, e.shiftKey);
+          if (to && next && door.contains(document.activeElement)) to = tabTargetIn(next, e.shiftKey) || to;
           if (to) {
             e.preventDefault();
             try {
@@ -47548,6 +47789,7 @@ What is typed here stays in this browser.`;
           }
           return;
         }
+        if (ask2) return;
         const fs = $("#firstSignin"), act = document.activeElement;
         const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
         const inDoor = !targetOutside && !!(fs && act && typeof fs.contains === "function" && fs.contains(act));
@@ -48441,6 +48683,7 @@ What is typed here stays in this browser.`;
   var restart_exports = {};
   __export(restart_exports, {
     restartDesk: () => restartDesk,
+    startForAnother: () => startForAnother,
     takeSyncedDesk: () => takeSyncedDesk
   });
   function restartDesk() {
@@ -48489,6 +48732,14 @@ What is typed here stays in this browser.`;
     tourAfterRestart();
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
+  }
+  function startForAnother() {
+    try {
+      dropConversations();
+    } catch (e) {
+    }
+    eDeskHandOver(DESK_OWNER_KEY);
+    location.reload();
   }
   function takeSyncedDesk(keys) {
     if (keys.indexOf(E_CATALOG_STORE) > -1) {
@@ -49316,6 +49567,7 @@ What is typed here stays in this browser.`;
   }
   function proxyAskTyping() {
     const a = document.activeElement;
+    if (a && (a.readOnly || typeof a.closest === "function" && a.closest("[inert]"))) return false;
     return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable));
   }
   function proxyAskOpen(q) {
@@ -49515,10 +49767,11 @@ What is typed here stays in this browser.`;
       offerPickedCatalog: eOfferPickedCatalog,
       restartDesk,
       takeSyncedDesk,
+      startForAnother,
       runShortcut,
       saveOwnWork,
       betweenConversations,
-      unsavedEditors: () => edDirtyWins().length
+      unsavedEditors: edUnsaved
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();

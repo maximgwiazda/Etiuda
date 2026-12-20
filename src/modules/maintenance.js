@@ -29,7 +29,7 @@ import { systemTheme, themeChoice, themeTrace, traceNote } from "./theme.js";
 import { copy } from "./mark.js";
 import { pillsLocked } from "./pills-box.js";
 import { cards, lang } from "./app-state.js";
-import { signinNow, syncClearKind } from "./signin.js";
+import { signinNow, syncClearKind, syncNow } from "./signin.js";
 import { teamLeads } from "./team-join.js";
 import { lmIcon } from "./lm-icon.js";
 
@@ -622,34 +622,75 @@ function resetAsk(cls, html, first, stay){
   });
   return el;
 }
-/* The press stays disabled until the field is exactly the word, and the page never touches the disk. */
-function openResetConfirm(){
+/* What the question says of what comes back, and what it says instead once a Confirm found something not synced: RESET_WAITS by the shell's
+   answer, "some" known to wait or "unknown" where it cannot tell. */
+const RESET_WARNS={
+  on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
+  off:"This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.",
+  "":"This cannot be undone. Joining the team again needs a new invitation from its team leader."
+};
+const RESET_WAITS={
+  some:"Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
+  unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
+};
+/* Nothing reset: another account's work could not be put aside first. */
+const RESET_OTHERS="Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
+/* What goes and what stays, the line on other accounts' work only where some lies here. */
+function resetGoes(){
+  const h=eHost(), signed=signinNow().signedIn;
+  let others=false;
+  try{ others=!!h && typeof h.resetKeeps==="function" && h.resetKeeps()===true; }catch(e){}
+  if(signed && others) return t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. Work kept on this computer for other accounts stays. This computer is signed out first, and its place on the licence becomes available.");
+  return signed ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.")
+    : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.");
+}
+/* The press stays disabled until the field is exactly the word, and the page never touches the disk. With sync on the first Confirm sends
+   what waits; where something still does, the question stays with the line that says it will be lost, and the next Confirm goes on. */
+function openResetConfirm(waits){
   const el=resetAsk("mt-reset-confirm",
     '<h3 id="eResetAskT">'+esc(t("Reset Etiuda Desk?"))+'</h3>'
-    +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.")
-      : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept."))+'</p>'
-    +'<p class="mt-reset-warn">'+esc(t(syncClearKind()==="on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader."
-      : syncClearKind()==="off" ? "This cannot be undone on this computer, but the synced copy is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader."
-      : "This cannot be undone. Joining the team again needs a new invitation from its team leader."))+'</p>'
+    +'<p>'+esc(resetGoes())+'</p>'
+    +'<p class="mt-reset-warn" id="mtResetWarn">'+esc(t(RESET_WARNS[syncClearKind()]))+'</p>'
     +'<label>'+esc(t("Type RESET to confirm."))
     +'<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label>'
-    +'<div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">'+esc(t("Cancel"))+'</button>'
+    +'<div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">'+esc(t("Cancel"))+'</button>'
     +'<button type="button" class="btn danger" id="mtResetGo" disabled>'+esc(t("Confirm"))+'</button></div>',
     "mtResetCancel");
-  const word=el.querySelector("#mtResetWord"), go=el.querySelector("#mtResetGo");
+  const word=el.querySelector("#mtResetWord"), go=el.querySelector("#mtResetGo"), warn=el.querySelector("#mtResetWarn"), sends=el.querySelector("#mtResetSends");
   const ready=()=>/^reset$/i.test(String(word.value||"").trim());
-  word.addEventListener("input", ()=>{ go.disabled=!ready(); });
-  el.querySelector("#mtResetCancel").onclick=()=>dismissNode(el);
-  go.onclick=()=>{
-    if(!ready()) return;
+  let sending=false, read=false;
+  const hold=why=>{ if(why==="others"){ warn.textContent=t(RESET_OTHERS); return; } read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
+  const busy=on=>{ sending=on; go.disabled=on || !ready(); sends.textContent=on ? t("Sending the latest changes…") : ""; };
+  sends.style.marginRight="auto";
+  if(waits) hold(waits);
+  word.addEventListener("input", ()=>{ go.disabled=sending || !ready(); });
+  el.querySelector("#mtResetCancel").onclick=()=>{ sending=false; dismissNode(el); };
+  const reset=h=>{
     dismissNode(el);
-    const h=eHost();
-    if(!h || typeof h.resetDesk!=="function") return;
     let answer=null;
-    try{ answer=h.resetDesk(); }catch(e){ return; }
+    try{ answer=h.resetDesk(read); }catch(e){ return; }
     const say=()=>{ try{ toast(t("Etiuda Desk is starting again as freshly installed.")); }catch(e){} };
-    if(answer && typeof answer.then==="function") answer.then(r=>{ if(r && r.ok) say(); },()=>{});
-    else if(answer && answer.ok) say();
+    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); else if(r && r.reason==="others") openResetConfirm("others"); };
+    if(answer && typeof answer.then==="function") answer.then(take,()=>{});
+    else take(answer);
+  };
+  go.onclick=e=>{
+    /* The second click of a double one does not answer the line the first has just brought up. */
+    if(sending || !ready() || (read && e && e.detail>1)) return;
+    const h=eHost();
+    if(!h || typeof h.resetDesk!=="function"){ dismissNode(el); return; }
+    if(syncNow().on!==true || typeof h.resetSend!=="function"){ reset(h); return; }
+    busy(true);
+    Promise.resolve().then(()=>h.resetSend()).catch(()=>null).then(r=>{
+      if(!sending) return;
+      busy(false);
+      const left=r && typeof r.waits==="string" ? r.waits : "unknown";
+      if(read || !left){ if(ready()) reset(h); return; }
+      hold(left);
+      /* The line takes the keyboard: it is read out, and a held Enter does not confirm it. */
+      warn.tabIndex=-1; warn.style.outline="none";
+      try{ warn.focus({preventScroll:true}); }catch(_){}
+    });
   };
   try{ word.focus({preventScroll:true}); }catch(_){}
 }

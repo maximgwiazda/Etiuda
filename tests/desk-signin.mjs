@@ -3246,7 +3246,7 @@ const SWITCH_DECLS = ["function signinTake(", "function signinHeldIs(", "functio
   "function signinLeave(", "function signinOutWanted(", "async function signinSwitchOut(", "function signinOutSend(", "function signinOutAgain(", "function signinTeamHere(", "function signinFlush(", "async function signinRenewNow("];
 const SWITCH_STANDS = ["ipcMain", "fromEngine", "LINK_CLICK_MS", "signinState", "signinOffered", "signinPreviewing", "signinKnown", "tellSignin", "net",
   "sealsForReal", "safeStorage", "process", "branchIdentity", "signinIdentity", "keyringAbsent", "signinIo", "storeOn", "signinFolderApart", "SIGNIN_FOLDER_LAND_MS", "signinAccessFor", "signinRun",
-  "signinSeat", "signinSeatAccess", "storeTokenTake", "storeEndAgain", "storeLeaveNow", "signinFolderAfter", "storeTurn", "signinLanding", "signinSave",
+  "signinSeat", "signinSeatAccess", "storeTokenTake", "storeEndAgain", "storeLeaveNow", "storeStartSeated", "signinFolderAfter", "storeTurn", "signinLanding", "signinSave",
   "signinKeep", "signinKept", "signinSame", "signinSettle", "harnessLaunch", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "pinnedLead",
   "unlinkOwn", "path", "catalogFolder", "SEAT_NAME", "storeForget", "signoutAsk", "signinCertEarly", "signinRevokedHas", "signinCertOk", "folderAnswers",
   "fs", "writeReplacing", "seatFileText", "console", "signinRenewHeld", "signinRevokedNext", "signinClaims", "signinPinOk"];
@@ -3267,7 +3267,7 @@ function switchStand(s, o) {
     signinRun: async (io, p, key, now, access) => { st.runAccess.push(access); if (st.runGate) await st.runGate; return { ok: true, idToken: "id-" + st.sub, seed: "b".repeat(64), sub: st.sub, refreshToken: "rt-" + st.sub }; },
     signinSeat: async () => { st.order.push("signin/desk " + st.sub); return typeof st.answer === "function" ? st.answer() : st.answer; },
     signinSeatAccess: null, storeTokenTake: () => {}, storeEndAgain: () => { st.ends++; return Promise.resolve(false); },
-    storeLeaveNow: () => { st.leaves++; return Promise.resolve(true); }, signinFolderAfter: () => {}, storeTurn: () => { st.turns++; },
+    storeLeaveNow: () => { st.leaves++; return Promise.resolve(true); }, storeStartSeated: () => Promise.resolve(false), signinFolderAfter: () => {}, storeTurn: () => { st.turns++; },
     signinLanding: () => "landed", signinSave: () => { st.saves++; },
     signinKeep: (ss, pl, t) => (t ? "sealed:" + t : ""), signinKept: (ss, x) => String(x || "").replace(/^sealed:/, ""), signinSame: (a, b) => a === b,
     signinSettle: s.signinSettle, harnessLaunch: () => false, signinLabHeld: () => false, teamJoin: opt.join || null,
@@ -4303,7 +4303,7 @@ function landStand(sec, swap, serve, loopQ) {
     signinSign: () => "", signinKeep: () => "", signinKept: () => "", signinPageHtml: () => "",
     SIGNIN_TRACE_ASKED: false, SIGNIN_DESK_PACKED: true,
     /* The store off and its look after a seat counted, never run: tests/desk-store-shell.mjs holds them. */
-    storeOn: () => false, storeTokenTake: () => {}, storeTurn: () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeLeaveNow: () => Promise.resolve(true),
+    storeOn: () => false, storeTokenTake: () => {}, storeTurn: () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeLeaveNow: () => Promise.resolve(true), storeStartSeated: () => Promise.resolve(false),
     storeEndAgain: () => Promise.resolve(false), signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
   };
   const names = Object.keys(vals);
@@ -5679,7 +5679,7 @@ CASES.doorRule = async (s, page, kdSwap) => {
       addEventListener: (k, fn) => { if (k === "keydown") kdListener = fn; }, $: () => null, scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }], intentEl: null,
       tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
       eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: off, hooks: { runShortcut: () => { escRan++; } },
-      noteUndoTyping: off, takeStandingUndo: off, typingInField: off, firstSigninOpenNow: () => true, tabTargetIn: () => null };
+      noteUndoTyping: off, takeStandingUndo: off, typingInField: off, doorAsk: () => null, firstSigninOpenNow: () => true, tabTargetIn: () => null };
     new Function("scope", "with(scope){\n" + kdSlice + "\nwireGlobalKeydown();\n}")(new Proxy(kdOwn, { has: () => true,
       get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : globalThis[k] }));
     let prevented = false;
@@ -5934,7 +5934,7 @@ CASES.doorKeyboard = async (s, kdSwap) => {
       noteUndoTyping: off,
       takeStandingUndo: () => { undoCalls++; return true; },
       typingInField: off,
-      firstSigninOpenNow: () => doorOpen,
+      doorAsk: () => null, firstSigninOpenNow: () => doorOpen,
       tabTargetIn: tabTarget,
       pageKeyScroll: () => { pageScrolls++; return true; },
       lanesPageScroller: () => null,
@@ -6212,7 +6212,7 @@ CASES.stopInstant = async (s, swap) => {
         tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
         eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: () => ({}),
         hooks: { runShortcut: () => true }, noteUndoTyping: off, takeStandingUndo: off, typingInField: off,
-        firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: tabT,
+        doorAsk: () => null, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: tabT,
         pageKeyScroll: off, lanesPageScroller: () => null, closeLooseOverlays: off, focusRingOn: () => true,
       };
       new Function("scope", "with(scope){\n" + capSlice + "\n" + globSlice + "\nwireCaptureKeydown();\nwireGlobalKeydown();\n}")(
@@ -6274,6 +6274,24 @@ CASES.stopInstant = async (s, swap) => {
       && ST.eSaveTrouble() !== null && ST.lsGet("ePendingEdit2") === "unsaved-retry"
       && replyField.value === "Half-written reply to customer";
 
+    /* Check 2c: a stop heard before the opening's own door has run raises nothing; bootFirstSignin then lands it. */
+    const pgEarly = await import("data:text/javascript;base64," + Buffer.from(
+      sgnText.replace(/from "\.\/storage\.js"/g, 'from "' + storageUrl + '"').replace(/from "\.\//g, 'from "' + dir) + "\n//early\n").toString("base64"));
+    fsHidden = true; classes.clear();
+    let cbEarly = null, curEarly = seatedView;
+    const lands = [];
+    globalThis.window.E_HOST = { signinState: () => curEarly, onSignin: fn => { cbEarly = fn; } };
+    pgEarly.wireSignin();
+    curEarly = stoppedView;
+    cbEarly(stoppedView);
+    pgEarly.signinNow();
+    await Promise.resolve();
+    const earlyHeld = pgEarly.firstSigninStands() === false && fsEl.hidden === true;
+    pgEarly.bootFirstSignin(fn => lands.push(fn));
+    const earlyWaits = fsEl.hidden === true && pgEarly.firstSigninStands() === true;
+    lands.splice(0).forEach(fn => fn());
+    const earlyOk = earlyHeld && earlyWaits && fsEl.hidden === false;
+
     /* Check 2b: eDeskFlush itself throwing does not stop the door from rising. */
     globalThis.__b3a2bFlushThrows = 0;
     const throwStorageUrl = "data:text/javascript;base64," + Buffer.from(
@@ -6287,13 +6305,14 @@ CASES.stopInstant = async (s, swap) => {
     let cb2 = null, cur2 = seatedView;
     globalThis.window.E_HOST = { signinState: () => cur2, onSignin: fn => { cb2 = fn; } };
     pgThrow.wireSignin();
+    pgThrow.bootFirstSignin();
     cur2 = stoppedView;
     cb2(stoppedView);
     const throwFlushOk = globalThis.__b3a2bFlushThrows === 1 && pgThrow.firstSigninStands() === true
       && fsEl.hidden === false && replyField.value === "Half-written reply to customer";
 
     return startsWorking && workingQuiet && flushBeforeDoor && doorStood && workUntouched
-      && noDoubleFlush && hasWayOut && wayOutKbdOk && returnedOk && signedOutRaises && signedOutLowers && failedStorageFlushOk && throwFlushOk;
+      && noDoubleFlush && hasWayOut && wayOutKbdOk && returnedOk && signedOutRaises && signedOutLowers && failedStorageFlushOk && earlyOk && throwFlushOk;
   } finally {
     if (!hadSyncNotice) delete HK.hooks.syncSaveNotice; else HK.hooks.syncSaveNotice = prevSyncNotice;
     if (!hadThrowCalls) delete globalThis.__b3a2bFlushThrows; else globalThis.__b3a2bFlushThrows = prevThrowCalls;
@@ -6409,7 +6428,7 @@ CASES.browserDoor = async (s, swap) => {
         $: sel => (sel === "#firstSignin" ? fsEl : null), scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }],
         intentEl: null, tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
         eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: off, hooks: { runShortcut: () => { escRan++; } },
-        noteUndoTyping: off, takeStandingUndo: off, typingInField: off, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: () => null,
+        noteUndoTyping: off, takeStandingUndo: off, typingInField: off, doorAsk: () => null, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: () => null,
       };
       new Function("scope", "with(scope){\n" + globSlice + "\nwireGlobalKeydown();\n}")(
         new Proxy(own, { has: () => true, get: (t, k) => (k === Symbol.unscopables ? undefined : k in t ? t[k] : globalThis[k]) })
@@ -7159,11 +7178,12 @@ const outside = outsideNames(MAIN);
 /* And to write the seat after a folder change (ds10b; P2: it was also written after a request to join), and to knock at a relay team's door with the
    certificate and write the request there (ds11d), and for Buy to carry the sign-in code to the order page (tests/desk-buy.mjs), none
    of which gates anything; and to hand a team's relay its seat on a licence that follows Entra, which the relay judges and nothing
-   on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11). */
+   on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11).
+   The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2). */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow",
-  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow"];
+  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
-  "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join: " + outside.join(" "));
+  "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));
 const readers = modules.filter(n => /\bsignin(State|Stop|Out|Check|Again)\b|\bsignIn\(|onSignin/.test(fs.readFileSync(path.join(ROOT, "src", "modules", n), "utf8")));
 check(readers.join() === "signin.js" && /function signinShown\(v\)\{ return !!\(v && \(v\.offered\.length \|\| v\.signedIn \|\| signinWaiting\(v\) \|\| signinStranded\(v\)\)\); \}/.test(PAGE)
@@ -7903,8 +7923,8 @@ if (!PLANTS_OFF) {
     check(r.red, "dsgp20 plant " + from.trim().slice(0, 50) + " turns pickAskDoor red" + said(r));
   }
   /* B-3a2b plants: stop's instant flush and door raise, shell picker hide, and browser build's door. */
-  await plantWire("dsgp21", ["    try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */\n", ""], "stopInstant");
-  await plantWire("dsgp22", ["    openFirstSignin(); /* plant:stop-raise-door */\n", ""], "stopInstant");
+  await plantWire("dsgp21", ["  try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */\n", ""], "stopInstant");
+  await plantWire("dsgp22", ["  landDoor(); /* plant:stop-raise-door */\n", ""], "stopInstant");
   await plantWire("dsgp23", ["  if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */\n", ""], "stopHidePickerShell");
   await plantWire("dsgp24", ["    if(!signinHost()) return true; /* plant:door-due-browser */\n", ""], "browserDoor");
   await plantWire("dsgp25", ["  if(!signinHost()) return true; /* plant:door-holds-browser */\n", ""], "browserDoor");

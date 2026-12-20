@@ -10,7 +10,7 @@ import { warmMenu } from "./header-menus.js";
 import { ssGet, ssSet } from "./storage.js";
 import { mgReduceMotion } from "./motion.js";
 import { launchMark, whenLaunchLanded } from "./launch-mark.js";
-import { bootFirstSignin, firstSigninStands, onFirstSigninClosed } from "./signin.js";
+import { bootFirstSignin, firstSigninKeys, firstSigninStands, onFirstSigninClosed } from "./signin.js";
 import { fifthPhase } from "./fifth.js";
 
 let eReadyDone=false;
@@ -54,8 +54,8 @@ function focusFirstEntryOnOpen(){
   if(!els.length){ focusEmptyLoadOnOpen(); return; }
   try{
     const a=document.activeElement;
-    // Never out of a dialog: the first-run questions take the keyboard before this runs.
-    if(a&&a!==document.body&&typeof a.blur==="function"&&!(a.closest&&a.closest(".modal"))) a.blur();
+    // Never out of a dialog or the sign-in screen: both take the keyboard before this runs.
+    if(a&&a!==document.body&&typeof a.blur==="function"&&!(a.closest&&a.closest(".modal,#firstSignin"))) a.blur();
   }catch(_){}
   const el=els[0];
   const card=el.closest(".card[data-id]");
@@ -79,7 +79,10 @@ function deskLaunch(){
 
 function wireOnOpen(){
   deskLaunch();
-  bootFirstSignin(whenLaunchLanded);
+  /* Under reduced motion no opening covers the desk, so a sign-in screen that is due is in the same first frame as the work under it. */
+  let land=whenLaunchLanded;
+  if(mgReduceMotion()) land=null;
+  bootFirstSignin(land);
   /* The saved interface language is on the chrome before the first paint. The landing
      waits only for what must follow it: the menu's warm copy, drawn once nothing moves. */
   markEReady();
@@ -94,7 +97,11 @@ function wireOnOpen(){
   // Re-assert after layout (paint / sticky chrome can steal focus)
   requestAnimationFrame(()=>requestAnimationFrame(focusFirstEntryOnOpen));
   /* Under a launch the Load button is hidden until the landing, which is when it takes the focus. */
-  formed(()=>{ if(firstSigninStands()) onFirstSigninClosed(focusEmptyLoadOnOpen); else focusEmptyLoadOnOpen(); });
+  formed(()=>{
+    if(!firstSigninStands()){ focusEmptyLoadOnOpen(); return; }
+    firstSigninKeys();
+    onFirstSigninClosed(focusEmptyLoadOnOpen);
+  });
   // A shift crosses a part of the day with the page still open - re-render on the boundary so the greeting
   // and a {DAYPART} never go stale mid-session. The part of the day is kept beside the greeting, which
   // Polish says alike for morning and afternoon.

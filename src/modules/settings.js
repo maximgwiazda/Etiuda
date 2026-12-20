@@ -34,7 +34,7 @@ import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinInviteJoinHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncConsent,
-  deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
+  firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
 /* THE SETTINGS SCREEN, a screen tab. Opening it shows every section on one page, under its name,
@@ -1074,6 +1074,7 @@ function settingsScreenHtml(){
 let sxEscWired=false;
 function onSectionEscape(e){
   if(e.key!=="Escape" || e.defaultPrevented) return;
+  if(firstSigninOpenNow()) return; /* plant:door-over-section */
   if(screenOn!=="settings" || !sxOn || sxOn==="all" || String(sxQuery||"").trim()) return;
   if(scCaptureId || hkListening) return;
   const target=e.target, tag=target && target.tagName;

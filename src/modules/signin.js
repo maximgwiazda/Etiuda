@@ -15,6 +15,8 @@ import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
 import { dismissNode } from "./motion.js";
 import { eDeskFlush } from "./storage.js";
+import { deskOwnerKept, deskOwnerTake } from "./desk-owner.js";
+import { scCaptureId, scRepaint, scStopCapture } from "./shortcuts-list.js";
 
 /* "lab" is offered only by the sign-in lab (shell/main.js signinLabRead), never by a desk installed or packaged. */
 const SIGNIN_NAMES={microsoft:"Microsoft", google:"Google", lab:"Lab"};
@@ -181,6 +183,8 @@ function signinNow(){
   const h=signinHost();
   if(!h) return signinRead(null);
   try{ signinV=signinRead(h.signinState()); signinHasView=true; }catch(e){ signinV=signinRead(null); signinHasView=false; }
+  /* A painter's read can be the first to find the desk stopped: the door rises once that paint is done. */
+  if(doorLand && signinHasView && !deskWorks() && !firstSigninStands()) queueMicrotask(raiseDoor); /* plant:door-any-reader */
   return signinV;
 }
 /* THE DESK'S ONE GATE ON THE PAGE: reads the shell view's works (shell/main.js signinWorksOf). No host answers false. */
@@ -206,7 +210,7 @@ function firstSigninDue(v){
   if(!v || typeof v!=="object") return false;
   return !deskWorks(signinRead(v));
 }
-let firstSigninPending=false, firstSigninOpen=false, firstSigninWaits=[];
+let firstSigninPending=false, firstSigninOpen=false, firstSigninWaits=[], doorLand=null;
 function firstSigninStands(){ return !!(firstSigninPending || firstSigninOpen); }
 /* Whether the door holds offers, intake and invitations: while the door stands, or once a view was read and deskWorks() is false. */
 function doorHolds(){
@@ -273,13 +277,22 @@ function openFirstSignin(){
   const el=$("#firstSignin");
   if(el){ el.hidden=false; el.setAttribute("aria-hidden","false"); }
   paintFirstSignin();
-  if(el) doorFocus(el, "");
+  const ask=doorAsk();
+  if(!(ask && ask.contains(document.activeElement))) doorKeys();
+  doorWatch();
+}
+/* A door that stood before the opening's end takes the keyboard once the page is on show: nothing hidden can hold it. */
+function firstSigninKeys(){
+  const a=document.activeElement;
+  if(firstSigninOpen && (!a || a===document.body)) doorKeys();
 }
 function closeFirstSignin(){
   if(!firstSigninPending && !firstSigninOpen) return;
   firstSigninPending=false;
   firstSigninOpen=false;
   doorMoreOpen=false;
+  doorCover(false);
+  if(doorWatching){ doorWatching.disconnect(); doorWatching=null; }
   if(typeof document!=="undefined"){
     document.body.classList.remove("e-first-signin");
     const el=$("#firstSignin");
@@ -288,14 +301,71 @@ function closeFirstSignin(){
   tellFirstSigninClosed();
 }
 function bootFirstSignin(land){
+  /* Once the opening has landed a door rises at once: asked again then, `land` would wait out its own time limit. */
+  const now=fn=>fn();
+  doorLand=typeof land==="function" ? land : now;
+  if(doorLand!==now) land(()=>{ doorLand=now; }); /* plant:door-at-once */
   if(!firstSigninPending && !firstSigninOpen && !firstSigninDue()) return;
   if(!firstSigninDue()){ if(firstSigninOpen) closeFirstSignin(); firstSigninPending=false; tellFirstSigninClosed(); return; }
+  landDoor();
+}
+function landDoor(){
   firstSigninPending=true;
-  const run=()=>{
+  doorLand(()=>{
     if(!firstSigninDue()){ closeFirstSignin(); return; }
     openFirstSignin();
-  };
-  if(typeof land==="function") land(run); else run();
+  });
+}
+/* THE DOOR RISES OVER A RUNNING DESK that a view says has stopped, whoever read that view first. Not before bootFirstSignin has run,
+   which lands the opening's door itself. True where this call raised it. */
+function raiseDoor(){
+  if(!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
+  try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */
+  try{ const h=eHost(); if(h && typeof h.closePicker==="function") h.closePicker(); }catch(e){}
+  if(signinOpen) closeSigninPanel(false);
+  /* A shortcut being recorded would take the door's first key. */
+  if(scCaptureId){ scStopCapture(); if(scRepaint) scRepaint(); } /* plant:door-stops-capture */
+  doorCover(true); /* plant:door-cover */
+  landDoor(); /* plant:stop-raise-door */
+  return true;
+}
+/* WHAT STOOD OVER THE DESK WAITS UNDER THE DOOR AS IT WAS, an editor's typing and all, out of sight and of the keyboard's reach, and
+   stands again once the door lowers. What opens on the door itself is left alone, and so are the shell's own questions: the network
+   proxy's and the window's closing, which nobody can answer out of sight. */
+const DOOR_LEAVES="header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eCloseAsk,#eRescue,#eTestBand,.e-launch-veil";
+function doorCover(on){
+  if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return;
+  if(!on){ document.querySelectorAll(".e-under-door").forEach(el=>el.classList.remove("e-under-door")); return; }
+  Array.prototype.forEach.call(document.body.children||[], el=>{ if(!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door"); });
+  /* The window's closing question hides a standing Undo and shows it again on Cancel: under the door with the rest. */
+  const undo=document.getElementById("eUndo");
+  if(undo) undo.classList.add("e-under-door"); /* plant:door-undo-under */
+}
+/* THE QUESTIONS STANDING OVER THE DOOR: every bubble that is neither under it nor leaving, whoever opened it. The door's key lock lets
+   one have its own keys (keydown.js). With `at`, the one holding that node; without, the last opened. Null where there is none. */
+const DOOR_ASK="body > .bub:not(.e-under-door):not(.e-gone):not([hidden])";
+function doorAsk(at){
+  if(at!==undefined) return at && typeof at.closest==="function" ? at.closest(DOOR_ASK) : null;
+  if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return null;
+  const all=document.querySelectorAll(DOOR_ASK);
+  return all.length ? all[all.length-1] : null;
+}
+/* The keyboard goes to a question standing over the door, else to the door. The rescue notice is an alert and asks for nothing. */
+function doorKeys(){
+  const ask=doorAsk(), el=$("#firstSignin");
+  if(ask && ask.getAttribute("role")!=="alert"){ doorFocus(ask, "input, .btn.primary"); return; } /* plant:door-ask-first */
+  if(el) doorFocus(el, "");
+}
+/* A question closing over the door gives the keyboard back, whatever closed it: its node leaves the page or goes inert with the focus. */
+let doorWatching=null;
+function doorWatch(){
+  if(doorWatching || typeof MutationObserver!=="function") return;
+  doorWatching=new MutationObserver(ms=>{
+    if(!ms.some(m=>m.type==="attributes" ? m.target.inert : m.target===document.body && m.removedNodes.length>0)) return;
+    const at=document.activeElement;
+    if(!at || at===document.body || at.closest("[inert]")) doorKeys(); /* plant:door-keys-back */
+  });
+  doorWatching.observe(document.body,{childList:true, subtree:true, attributes:true, attributeFilter:["inert"]});
 }
 /* The trial the ask-your-lead panel names, from the certificate's end. */
 function signinOwnTrialWords(v){
@@ -1112,25 +1182,37 @@ function closeSigninPanel(back){
   if(was && back && btn) try{ btn.focus({preventScroll:true}); }catch(e){}
   if(was && syncWaiting){ const again=syncWaiting; syncWaiting=null; again(); }
 }
+/* WHETHER ANOTHER ACCOUNT IS SEATED NOW than the one last seated, in this run or before it (desk-owner.js): by provider and address, or
+   by name where no address was given. Asked only at the shell's own word, which follows the names it puts on the desk; a view read in
+   between may lack them. One that gave neither is the same one only where nobody signed out in between. */
+let deskWho=null, deskWhoLeft=false, deskLeaving=false;
+function deskChangedHands(){
+  if(!deskWho) deskWho=deskOwnerKept(); /* plant:person-across-start */
+  if(deskWho && !deskWorks()){ if(!signinV.signedIn) deskWhoLeft=true; return false; }
+  if(!signinV.signedIn) return false;
+  const was=deskWho, left=deskWhoLeft, now=deskWho=deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+  deskWhoLeft=false;
+  if(!was) return false;
+  if(was.by!==now.by) return true;
+  if(was.address && now.address) return was.address!==now.address;
+  if(was.name && now.name) return was.name!==now.name;
+  return left;
+}
 /* The view changed: the button, the open panel, and Settings where it is open. The panel opens by itself only when a sign-in's
    answer comes back, never at start. */
 function signinChanged(v, answered){
-  const wasWorking=signinHasView && deskWorks();
+  if(deskLeaving) return; /* plant:another-leaving */
   signinV=signinRead(v);
   signinHasView=true;
+  /* The door stays up until the page has gone: the shell says a sign-in more than once. */
+  if(deskChangedHands() && typeof hooks.startForAnother==="function"){ deskLeaving=true; hooks.startForAnother(); return; } /* plant:another-person */
   paintSigninButton();
   signinLeftSay(signinV);
   if(firstSigninOpen || firstSigninPending){
     if(!deskWorks()){ if(firstSigninOpen) paintFirstSignin(); signinTell(); return; } /* plant:door-close-works */
     closeFirstSignin(); signinTell(); return;
   }
-  if(wasWorking && !deskWorks()){
-    try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */
-    try{ const h=eHost(); if(h && typeof h.closePicker==="function") h.closePicker(); }catch(e){}
-    if(signinOpen) closeSigninPanel(false);
-    openFirstSignin(); /* plant:stop-raise-door */
-    signinTell(); return;
-  }
+  if(raiseDoor()){ signinTell(); return; }
   if(deskWorks() && firstSigninWaits.length) tellFirstSigninClosed();
   if(answered && signinShown(signinV) && !signinV.busy) signinOpen=true;
   if(signinOpen) paintSigninPanel();
@@ -1471,6 +1553,7 @@ function wireSignin(){
   const h=signinHost();
   if(!h) return;
   signinLeftSay(signinNow());
+  deskChangedHands(); /* plant:person-at-boot */
   firstSigninPending=firstSigninDue();
   if(typeof h.onSignin==="function") h.onSignin(v=>signinChanged(v, false));
   if(typeof h.onStore==="function") h.onStore(()=>syncChanged());
@@ -1496,11 +1579,13 @@ export {
   closeFirstSignin,
   deskWorks,
   doorDay,
+  doorAsk,
   doorHolds,
   signinLeftLines,
   firstSigninDue,
   firstSigninOpenNow,
   firstSigninStands,
+  firstSigninKeys,
   onFirstSigninClosed,
   whenDoorLowers,
   paintFirstSignin,

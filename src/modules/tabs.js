@@ -814,6 +814,15 @@ function closeAllTabs(){
   toast("All tabs closed");
   activeHeard();
 }
+/* Every conversation and screen tab put down, with nothing offered back: the page's next start finds one blank tab. The closed ones
+   Ctrl+Shift+T keeps go with the page. */
+function dropConversations(){
+  closeAllScreenTabs();
+  tabs=[blankTab()];
+  applyTab(tabs[0]);
+  clearTimeout(tabSaveTimer);
+  saveTabSession();
+}
 /* CLOSING THE WINDOW ASKS ONCE WHILE A CONVERSATION IS IN PROGRESS (desk-chrome-close-quits-forgets): the X, Alt+F4 and
    the taskbar closed at once and forgot every conversation. The shell holds the close and asks here, and the answer
    goes back at once: "none" where nothing would be lost, else "asked", then the person's "close" or "stay". Cancel is
@@ -1913,7 +1922,7 @@ export {
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,
-  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

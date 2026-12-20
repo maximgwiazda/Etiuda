@@ -144,7 +144,22 @@ function deskFlush(){
   if(eDeskDue || pending || eUnsaved) deskSave();
 }
 /* Every write this copy owes, on the disk before the caller goes on: an answer that sets the desk aside sets aside what it holds. */
-function eDeskFlush(){ if(E_DESK) deskFlush(); }
+function eDeskFlush(){
+  eDeskLate.forEach(l=>{ if(l.send) l.send(); }); /* plant:stop-counts-first */
+  if(E_DESK) deskFlush();
+}
+/* A write a module holds back for a moment: `send` makes it now, where one is held, and `drop` forgets it. */
+const eDeskLate=[];
+function eDeskHolds(send, drop){ eDeskLate.push({send:send, drop:drop}); }
+/* ANOTHER ACCOUNT HAS THE DESK: whatever this page still holds or owes is the last person's, and the shell has set theirs aside. Nothing of
+   it is written from here on, by a timer or by the page as it goes; `own`, the key that names the new owner, alone is sent. */
+function eDeskHandOver(own){
+  eDeskLate.forEach(l=>l.drop());
+  [...eDeskOwed].forEach(k=>{ if(k!==own) eDeskOwed.delete(k); });
+  [...eDeskCarried.keys()].forEach(k=>{ if(k!==own) eDeskCarried.delete(k); });
+  if(E_DESK) deskFlush();
+  eWiping=eHandedOver=true;
+}
 function deskArm(){
   if(eDeskArmed) return;
   eDeskArmed=true;
@@ -253,7 +268,7 @@ function lsGet(k){
    the page - timers and handlers run until the navigation commits, far longer than any debounce,
    so a pending save writes its key straight back after the delete. The latch guards the two
    functions that WRITE, and it never comes down: the page is on its way to a reload. */
-let eWiping=false;
+let eWiping=false, eHandedOver=false;
 /* THE RESCUE'S RESET, from the boot guard, which finds this on window when the app loaded before it
    failed: a write this map still owes is sent from it on pagehide, so the map is emptied and written
    here, where that send reads it. True when the desk was written. */
@@ -291,6 +306,7 @@ function lsSet(k,v,own){
   return ok;
 }
 function lsDel(k){
+  if(eHandedOver) return;
   if(E_DESK && E_DESK.unread){ noteSave(false,k); return; }
   if(E_DESK){ if((k in E_DESK.map) || eUnsaved){ delete E_DESK.map[k]; eDeskOwed.add(k); deskSoon(); } return; }
   if(!E_LS_OK){ delete E_MEM[k]; return; }
@@ -377,6 +393,8 @@ export {
   eDeskTake,
   noteDeskLayers,
   eDeskFlush,
+  eDeskHolds,
+  eDeskHandOver,
   eLastSaved,
   eDeskFile,
   eDeskFileShown,
