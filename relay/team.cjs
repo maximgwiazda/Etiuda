@@ -11,7 +11,7 @@ const JSON_MAX = 256 * 1024;
 const STATUS = {
   "no-hello": 401, "hello-replay": 401, "nonce-stale": 401, "not-enrolled": 403, "bad-signature": 403, "removed": 403,
   "outside-place": 403, "token-spent": 403, "team-size": 403, "recipient-full": 403, "team-count": 403, "epoch": 409, "replay-counter": 409,
-  "replay-rev": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "door-full": 429, "trial-over-paid": 403, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
+  "replay-rev": 409, "list-moved": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "door-full": 429, "trial-over-paid": 403, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
 };
 const CLOSE = { "no-hello": 4401, "removed": 4403, "handed-over": 4403 };
 const DEFAULT_PREFIX = "/relay/v1/";
@@ -31,11 +31,11 @@ const HELD_PATH = "/etiuda/held";
 const HELD_MARK = "etiuda-held";
 /* One leading slash, one segment, then /v1/ and a trailing slash. A ".." cannot occur in that shape. */
 const PREFIX_RE = /^\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
-const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|invites|door|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
+const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|whole|invites|door|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
 const HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 /* The methods each route answers, in one table the Worker and the object both ask, so that a path or a method no route answers
    is missing before any object is woken to say so. `since` and `b` are the two routes whose names carry an argument. */
-const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], invites: ["POST"], door: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
+const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], whole: ["POST"], invites: ["POST"], door: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
   since: ["GET"], b: ["GET", "PUT"] };
 /* The one path this Worker answers under. API_PREFIX names it where set; with none, the path is /relay/v1/. A value of any
    other shape is not a prefix, and the Worker answers unavailable rather than /relay/v1/. */
@@ -61,6 +61,7 @@ function routeOf(method, pathname, prefix) {
 const reply = (status, value, extra) => new Response(JSON.stringify(value), { status, headers: extra ? Object.assign({}, HEADERS, extra) : HEADERS });
 const refused = r => r && r.temporary === true ? unavailable() : reply(STATUS[r.reason] || 400, Object.assign({ error: r.reason, said: r.said },
   typeof r.floor === "number" ? { floor: r.floor } : {},
+  r.reason === "list-moved" ? { rev: r.rev } : {},
   Array.isArray(r.desks) ? { desks: r.desks } : {}));
 const refusedFor = reason => refused(B.refusal(reason));
 const missing = () => refusedFor("missing");
@@ -476,6 +477,7 @@ function teamObject(deps) {
       if (r.ok && r.withdrawn.length) { closeWhere(a => r.withdrawn.indexOf(a.key) > -1, "removed"); await arm(); }
       return answer(r, x => (what === "enrol" ? { ok: true, rev: x.rev, keys: x.keys } : { ok: true }));
     }
+    if (what === "whole") return answer(c.whole(rt, body), r => ({ ok: true, rev: r.rev }));
     if (what === "devices") {
       const r = c.devices(rt, body);
       if (r.ok) closeWhere(a => r.withdrawn.indexOf(a.key) > -1, "removed"); /* plant:withdraw-sockets */
