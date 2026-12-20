@@ -6047,7 +6047,7 @@ const CARD_B = {
       const r = [run(true, 2, "close"), run(false, 2, "close"), run(true, 0, "quit-sealed"), run(false, 0, "quit-sealed"), run(false, 2, "quit-sealed"),
         run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit")];
       delete HK.unsavedEditors;
-      const W1 = "[[WORD: Unsaved changes in an editor will be lost.]]", WN = "[[WORD: Unsaved changes in editors will be lost: {N}.]]".replace("{N}", "2");
+      const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
       check("tabs.js", "1012c4 the X names conversations alone, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both",
         () => eq(r.join("|"),
           ["asked:A conversation in progress will be lost.", "none:-", "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",

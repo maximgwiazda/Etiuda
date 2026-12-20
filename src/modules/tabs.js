@@ -832,8 +832,8 @@ function askClose(answer, how){
   answer("asked");
   const body=()=>(n ? '<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
       : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>' : "")
-    +(m ? '<p>'+esc(m===1 ? t("[[WORD: Unsaved changes in an editor will be lost.]]")
-      : t("[[WORD: Unsaved changes in editors will be lost: {N}.]]").replace("{N}",String(m)))+'</p>' : "");
+    +(m ? '<p>'+esc(m===1 ? t("Unsaved changes in the open editor will be lost.")
+      : t("Unsaved changes in {N} editors will be lost.").replace("{N}",String(m)))+'</p>' : "");
   const up=document.getElementById("eCloseAsk");
   /* A question already up keeps its one bubble and takes the words of whichever asked last. */
   if(up){
