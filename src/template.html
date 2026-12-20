@@ -2841,11 +2841,11 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 @keyframes stxIn{from{color:transparent;text-shadow:0 0 2px transparent,0 0 4px transparent}}
 @keyframes stxVeil{from{opacity:0}}
 #stxEvent:not(:empty)::before,.stx-bad::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;
-  background:color-mix(in srgb,var(--bg) 26%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
+  background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
   mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),
     linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
   mask-composite:intersect}
-body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{-webkit-backdrop-filter:none;backdrop-filter:none}
+body.glass-off #stxEvent::before,body.glass-off .stx-bad::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* CUT TEXT FADES, IT DOES NOT END IN DOTS. An ellipsis is a character: it arrives in the
    reader's ink, mid-sentence, and says "cut" in the same voice as the words; one TYPED into a
    label is untouched. markCutText() decides, and it decides per SIDE - an unconditional mask
