@@ -984,7 +984,7 @@ try {
         const notice = () => { const n = nodes.get("eTeamStranded"); return n && n.children[0] ? textOf(n.children[0]) : ""; };
         ST.lsSet("eUiLang", "en");
         let signIns = 0;
-        TJ.wireTeamJoin({ holds: () => false, whenOpen: fn => fn(), signIn: () => { signIns++; } });
+        TJ.wireTeamJoin({ holds: () => false, whenOpen: fn => fn(), again: () => { signIns++; } });
         await pause(30);
         shown.en = notice();
         state = "gone";

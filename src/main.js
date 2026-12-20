@@ -471,7 +471,7 @@ function boot(){
   catalogOffer.paintCatPrivate();
   catalogOffer.eOfferCatalogAtBoot();
   // A sealed catalog in the folder this desk cannot open, and any request to join its team
-  teamJoin.wireTeamJoin({ holds: signin.doorHolds, whenOpen: signin.whenDoorLowers, signIn: signin.signinAgain });
+  teamJoin.wireTeamJoin({ holds: signin.doorHolds, whenOpen: signin.whenDoorLowers, again: signin.signinAgain });
   cardShare.wireCardShare();
   // The role wheel, which waits on the sample until a reply names somebody
   agent.syncRoleWheel();

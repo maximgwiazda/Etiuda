@@ -25770,7 +25770,7 @@ What is typed here stays in this browser.`;
         joinAsk("stranded-seen", want);
       },
       { label: t("Sign in again"), run: () => {
-        if (joinGate && typeof joinGate.signIn === "function") joinGate.signIn();
+        if (joinGate && typeof joinGate.again === "function") joinGate.again();
       } }
     );
   }
@@ -50141,7 +50141,7 @@ What is typed here stays in this browser.`;
     paintCatNow();
     paintCatPrivate();
     eOfferCatalogAtBoot();
-    wireTeamJoin({ holds: doorHolds, whenOpen: whenDoorLowers, signIn: signinAgain });
+    wireTeamJoin({ holds: doorHolds, whenOpen: whenDoorLowers, again: signinAgain });
     wireCardShare();
     syncRoleWheel();
     maybeStartTour();

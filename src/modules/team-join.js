@@ -341,7 +341,7 @@ function syncStrandedNotice(){
       strandedDismissed.add(want);
       if(strandedUp===want) strandedUp="";
       joinAsk("stranded-seen", want);
-    }, {label:t("Sign in again"), run:()=>{ if(joinGate && typeof joinGate.signIn==="function") joinGate.signIn(); }});
+    }, {label:t("Sign in again"), run:()=>{ if(joinGate && typeof joinGate.again==="function") joinGate.again(); }});
 }
 /* The relay told this desk it is no longer on the team. The notice says so, and only for that: a roster that has
    dropped the desk already has its own sentence, and this one must not promise that the catalog opens by itself,
