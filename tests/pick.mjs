@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 200 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 204 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -345,6 +345,7 @@ try {
       });
       return;
     }
+    if (caret.hold && args && args[0] === "paste") { caret.hold.push(() => done(null, "", "")); return; }
     setImmediate(() => done(caret.fail && args && args[0] === "paste" ? Object.assign(new Error("refused"), { code: 3 }) : null,
       args && args[0] === "which" ? caret.front : "", ""));
   } });
@@ -650,6 +651,8 @@ try {
   const threeOpensCount = opensAfterR2 - opensBeforeR2;
   caret.sel = null;
 
+  held.get("Control+Shift+Space")();
+  await until(() => pw.visible);
   await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
   held.get("Control+Shift+Space")();
   await until(() => pw.visible);
@@ -829,6 +832,8 @@ try {
   TB.tabs.splice(0, TB.tabs.length);
 
   const expect = deskCopy("c-lamp", 0);
+  held.get("Control+Shift+Space")();
+  await until(() => pw.visible);
   const copied = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
   const lastClip = clip[clip.length - 1];
   const hideAt = pw.calls.lastIndexOf("hide"), blurAt = pw.calls.lastIndexOf("blur");
@@ -1005,6 +1010,7 @@ try {
         const pW = winsP[1];
         const pEvP = () => ({ sender: pW.webContents, senderFrame: { parent: null, url: "data:text/html" }, returnValue: undefined });
         await adP.ask("etiuda:signin-out");
+        pW.visible = true; /* the stop hid it, and a copy from a hidden picker is refused before this plant's line */
         const leakedCopy = await invP["etiuda:pick-copy"](pEvP(), JSON.stringify({ id: "c-lamp", vi: 0 }));
         ipcTurned = leakedCopy === true && clipP.length === 1;
       }
@@ -1146,6 +1152,71 @@ try {
   check(putGone === true && clip.length === clipsGone + 1 && caret.runs.length === from,
     "2z with no helper beside the program nothing is run, and the reply waits on the clipboard as before: " + (caret.runs.length - from) + " run(s)");
   caret.there = true;
+
+  /* cr10 to cr13: A COPY BELONGS TO THE OPENING IT WAS PRESSED IN. The desk's answer to a copy and the helper's answer to a paste are
+     held back here and let go by the check. */
+  {
+    const routeWas = desk.route, heldCopies = [];
+    let holding = true;
+    desk.route = (ch, ...a) => { if (holding && ch === "etiuda:pick-ask" && a[1] === "copy") heldCopies.push(() => routeWas(ch, ...a)); else routeWas(ch, ...a); };
+    const letGo = () => { heldCopies.splice(0).forEach(fn => fn()); };
+    const shut = async () => { if (pw.visible) { held.get("Control+Shift+Space")(); await until(() => !pw.visible); } };
+    const over = async id => { caret.front = id + " " + (process.pid + 1); await pressHotkey(); };
+    const copyOf = id => pickerPage.E_PICK.copy(J({ id: id, vi: 0 }));
+    const since = () => ({ c: clip.length, r: caret.runs.length });
+    const did = s => ({ written: clip.length - s.c, pasted: runsOf(s.r, "paste").map(r => r.args[1]) });
+
+    await shut();
+    let s0 = since();
+    await over("4242");
+    const late = copyOf("c-lamp");
+    await until(() => heldCopies.length === 1, 2000);
+    await shut();
+    await over("5252");
+    letGo();
+    const lateGot = await late, lateDid = did(s0), lateUp = pw.visible;
+    check(lateGot === false && lateDid.written === 0 && lateDid.pasted.length === 0 && lateUp,
+      "cr10 a copy answered after the picker was closed and opened over another window writes and pastes nothing, and that picker stays: "
+      + J({ got: lateGot, did: lateDid, visible: lateUp }));
+
+    await shut(); await over("4242");
+    s0 = since();
+    const twice0 = uses("c-lamp"), pair = [copyOf("c-lamp"), copyOf("c-lamp")];
+    await until(() => heldCopies.length > 0, 2000);
+    letGo();
+    const pairGot = await Promise.all(pair), pairDid = did(s0);
+    check(J(pairGot) === "[true,false]" && pairDid.written === 1 && pairDid.pasted.length === (WIN ? 1 : 0) && uses("c-lamp") === twice0 + 1 && !pw.visible,
+      "cr11 two copies in one opening are one: written, pasted and counted once: " + J({ got: pairGot, did: pairDid, counted: uses("c-lamp") - twice0 }));
+
+    holding = false; letGo();
+    if (WIN) {
+      caret.hold = [];
+      await shut(); await over("4242");
+      s0 = since();
+      const firstGot = await copyOf("c-lamp");
+      await over("5252");
+      const second = copyOf("c-sign");
+      await tick(60);
+      const before = did(s0), up = pw.visible;
+      const release = caret.hold.splice(0);
+      caret.hold = null;
+      release.forEach(fn => fn());
+      const secondGot = await second, after = did(s0);
+      check(firstGot === true && before.written === 1 && J(before.pasted) === J(["4242"]) && up && secondGot === true && after.written === 2
+        && J(after.pasted) === J(["4242", "5252"]) && /^Brass/.test(clip[clip.length - 1]),
+        "cr12 a copy from a second opening leaves the clipboard alone until the first paste has answered, then writes its own and pastes it there: "
+        + J({ before, up, after }));
+    } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
+
+    const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.indexOf("function caretPaste("), pEnd = PASTE_SRC.indexOf("\n}\n", pAt);
+    const freed = await new Function("caretTool", "execFile", "CARET_PASTE_MS", "CARET_FREE_MS", "let pickPasted = null;\n" + PASTE_SRC.slice(pAt, pEnd + 2)
+      + "\ncaretPaste('1', () => {});\nreturn pickPasted && Promise.race([pickPasted.then(() => 'free'), new Promise(go => setTimeout(() => go('held'), 1000))]);")(
+      () => "caret.exe", () => {}, 1, 20);
+    check(freed === "free", "cr13 a helper that never answers holds the next copy only for a time: " + freed);
+    await shut();
+    desk.route = routeWas;
+    caret.front = "4242 " + (process.pid + 1);
+  }
 
   /* 2s1 to 2s4: THE SELECTION (Quick replies on the selection). The helper answers the words
      selected: the picker shows them in its box and suggests from them, the clipboard is not read, and nothing is written to
