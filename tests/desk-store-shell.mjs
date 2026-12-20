@@ -4149,7 +4149,7 @@ async function signoutToldScene(src) {
 /* (z10) OFF WHILE THE FIRST LOOK IS OUT ACTS ON WHAT THAT LOOK FOUND: a computer holding no store keys at its start starts a look; the
    person turns sync off before it answers. Everywhere ends the store that look read (store/end posted, the ended mark in the folder); This computer, its
    enrolment at the relay landing after the switch moved (before: its enrolment written to the folder), takes this computer off the relay's
-   list once that enrolment lands. The look itself keeps nothing (s5). */
+   list once that enrolment lands, another computer holding all it synced. The look itself keeps nothing (s5). */
 async function offFirstLookScene(src) {
   const hold = w => { let open = null; w.grantGate = new Promise(a => { open = a; }); const at = new Promise(a => { w.onGrant = a; }); return { at, open: () => open() }; };
   const settleOff = async T => { const a = T.get().storeOffAfter; if (a) await a; };
@@ -4166,6 +4166,7 @@ async function offFirstLookScene(src) {
   try { const j = JSON.parse(w.file); mark = !!j && j.format === 1 && typeof j.rt === "string" && !Array.isArray(j.devices); } catch { mark = false; }
   const everywhere = { ended: endsPosted(w) > ends0, mark, keys: !!T.storeState().keys, line: T.storeView().line };
   const r2 = await renewScene(src), T2 = r2.shell.T, w2 = r2.world, me = r2.me;
+  await heldElsewhere(src, T2, w2);
   T2.storeState().keys = "";
   const rt2 = JSON.parse(w2.file).rt, rows2 = w2.R.stores.get(rt2);
   rows2.del("dev:" + me.id);
