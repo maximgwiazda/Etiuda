@@ -143,8 +143,9 @@ A store's list of the person's computers is the relay's own. Each computer enrol
 
 | Call or row | Carries | Answer |
 |---|---|---|
-| `POST t/<rt>/enrol` | `key` `{ id, pub, desk }`, `t`, `on` (only where the person turned sync on there), `sig` S's and `mine` the computer's own, both over `etiuda-relay-store-enrol\n<rt>\n<t>\n<canonical key>` with `\non` where on, and `seat` the computer's store certificate | `{ ok, rev, keys }`, each entry `{ id, pub, desk }` with `t`, `sig` (and `on`) where S signed its enrolment; `capped` or `taken-off` for a computer taken off, until it enrols with on; `nonce-stale` for an enrolment older than its leave |
-| `POST t/<rt>/leave` | `key` (the computer's id), `pub`, `t`, `sig` the computer's own over `etiuda-relay-store-leave\n<rt>\n<t>\n<id>` | `{ ok }`, also where the computer is on no list; `nonce-stale` for a leave older than its enrolment |
+| `POST t/<rt>/enrol` | `key` `{ id, pub, desk }`, `t`, `on` (only where the person turned sync on there), `sig` S's and `mine` the computer's own, both over `etiuda-relay-store-enrol\n<rt>\n<t>\n<canonical key>` with `\non` where on, and `seat` the computer's store certificate | `{ ok, rev, keys }`, each entry `{ id, pub, desk }` with `t`, `sig` (and `on`) where S signed its enrolment, and `back: true` on a computer newly listed, new to the store or put back after it was taken off, until its `whole`, a row kept since before the mark carrying none; `capped` or `taken-off` for a computer taken off, until it enrols with on; `nonce-stale` for an enrolment older than its leave |
+| `POST t/<rt>/leave` | `key` (the computer's id), `pub`, `t`, `rev` (optional: the revision of the list the computer decided on), `sig` the computer's own over `etiuda-relay-store-leave\n<rt>\n<t>\n<id>` with `\nrev <rev>` where one is named | `{ ok }`, also where the computer is on no list; `nonce-stale` for a leave older than its enrolment; `list-moved` (409) with the present `rev` where one is named and the list has moved since, and nobody leaves |
+| `POST t/<rt>/whole` | `key` (the computer's id), `pub`, `t`, `sig` the computer's own over `etiuda-relay-store-whole\n<rt>\n<t>\n<id>`: the relay holds its whole place | `{ ok, rev }`, its `back` mark gone and the list moved; a repeat, or a computer never marked, the same with nothing moved; `removed` for a computer not listed; `nonce-stale` for a word older than its enrolment |
 | `POST t/<rt>/devices` on a store | an older desk's whole list, signed as before | `{ ok }`; only the poster's own entry is read: named, it enrols; left out, it leaves |
 | `day:<id>` | the UTC date a computer was last seen, written at its hello and its enrolment, at most once a day; `day0` the first day any was written | none |
 | the cap | 64 computers; past it the least recently seen goes (a tie on the day to the older enrolment, no row counting as `day0`), its gone row marked `cap` | `capped` at its hello and its enrolment |
@@ -185,6 +186,7 @@ A store's list of the person's computers is the relay's own. Each computer enrol
 | `withdrawn` | That desk has withdrawn its request, so it was not let in. |
 | `taken-off` | That computer was taken off this account's list by another of its computers. |
 | `capped` | That computer was taken off this account's list, which holds 64 at most, as the one longest without use. |
+| `list-moved` | The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again. |
 | `seat-lapsed` | This desk's seat needs a current certificate, so the relay did not open a session. |
 | `door-full` | The team's door is full for the moment, so the request was not taken. |
 | `trial-over-paid` | This team's licence is paid and has not ended, so a trial's grant was not taken. |

@@ -474,7 +474,7 @@ function answerWhy(t) {
   switch (t.route) {
     case "teams": return only(j, ["rt"], ["rt"]) ? "" : "create " + keysOf(j);
     case "grant": return only(j, ["ok", "lapse"], ["ok"]) && (j.lapse === undefined || only(j.lapse, LAPSE)) ? "" : "renew " + keysOf(j);
-    case "enrol": return only(j, ["ok", "rev", "keys"], ["ok", "rev", "keys"]) && Array.isArray(j.keys) && j.keys.every(k => only(k, ["id", "pub", "desk", "t", "sig", "on"], ["id", "pub", "desk"])) ? "" : "enrol " + keysOf(j);
+    case "enrol": return only(j, ["ok", "rev", "keys"], ["ok", "rev", "keys"]) && Array.isArray(j.keys) && j.keys.every(k => only(k, ["id", "pub", "desk", "t", "sig", "on", "back"], ["id", "pub", "desk"])) ? "" : "enrol " + keysOf(j);
     case "leave": return only(j, ["ok"], ["ok"]) ? "" : "leave " + keysOf(j);
     case "hello": return only(j, ["challenge", "until"], ["challenge", "until"]) ? "" : "hello " + keysOf(j);
     case "session": return only(j, ["session", "until", "lapse", "invite", "made", "door"], ["session", "until"]) && (j.lapse === undefined || only(j.lapse, LAPSE)) ? "" : "session " + keysOf(j);
@@ -493,8 +493,8 @@ const PATH_RE = /^\/relay\/v1\/(?:teams|t\/[0-9a-f]{32}\/(?:enrol|leave|grant|he
 /* THE STORED ROWS, by kind: what the relay keeps of a person's store, field by field (an object's fields; a scalar's type), read from
    relay/core.cjs's writes; a kind not named here fails. `secret` is the relay's own, under which it keeps the person's mark as a keyed hash. */
 const ROWS = {
-  "team": ["rt", "lead", "epoch", "until", "paid", "paidUntil", "made", "secret", "store", "storeAt", "storeIssued", "storePaid", "ended"],
-  "dev:": ["pub", "desk", "t", "sig", "on", "at"], "gone:": ["pub", "desk", "t", "sig", "on", "at", "ord", "cap", "by"],
+  "team": ["rt", "lead", "epoch", "until", "paid", "paidUntil", "made", "secret", "store", "storeAt", "ended"],
+  "dev:": ["pub", "desk", "t", "sig", "on", "at", "back"], "gone:": ["pub", "desk", "t", "sig", "on", "at", "back", "ord", "cap", "by"],
   "ses:": ["key", "inv", "bound", "until", "seat", "withdraw", "removed"], "chu:": ["at", "inv", "key", "door"],
   "blob:": ["seq", "id", "supersedes", "epoch", "writer", "counter", "del", "size", "sig", "nonce", "place", "pub", "box", "obj", "at"],
   "tomb:": ["writer", "why", "until"], "held:": ["seq", "id", "supersedes", "epoch", "writer", "counter", "del", "size", "sig", "nonce", "place", "pub", "box", "obj", "at", "heldUntil", "heldLeft"],
