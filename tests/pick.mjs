@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 191 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 194 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1755,6 +1755,77 @@ try {
       check(J4(marks) === "[1,1]" && noLook !== script && autoTake !== script && shown(p1) === "T a|T b|T c" && p2.calls.indexOf("take t:post") > -1,
         "4r5 lifting the lookup leaves the resting list, and a lookup that takes the suggestion sends the take 4r1 holds absent: " + J4({ marks, lifted: shown(p1), taken: p2.calls }));
     }
+  }
+
+  /* cr1 to cr7: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
+     answers only when a check lets it, in the order it was asked, so a press or a keystroke can come before the answer. Every
+     call is listed as it leaves the page. */
+  let seenRun = null;
+  {
+    const J5 = JSON.stringify;
+    seenRun = () => {
+      const L = {}, calls = [], out = [], E = {};
+      let onOpen = null;
+      ["q", "who", "rows", "lang"].forEach(n => { E[n] = { value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0,
+        focus() { E.focused = n; }, setAttribute() {}, querySelectorAll: () => [], addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }; });
+      const ask = line => { calls.push(line); return new Promise(done => out.push({ line, done })); };
+      const D = { getElementById: id => E[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
+      new Function("window", "document", script)({ E_PICK: { who: name => ask("who " + name), tab: id => ask("tab " + id), lang: () => ask("lang"), find: qy => ask("find " + qy),
+        takeSuggest: id => ask("take " + id), rowsOf: id => ask("rows " + id), copy: w => { calls.push("copy " + w); }, close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
+      return { E, calls,
+        open: o => { onOpen(J5(Object.assign({ rows: pRows, words: {}, chords: { tabNext: [{ ctrl: true, code: "Tab", key: "Tab" }] }, lang: "en", langs: 2, who: "Anna", name: "Anna" }, o || {}))); calls.length = 0; },
+        key: (el, k, mods) => L[el + ":keydown"](Object.assign({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} }, mods || {})),
+        click: i => L["rows:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
+        lang: () => L["lang:click"](),
+        type: (el, text) => { E[el].value = text; if (L[el + ":input"]) L[el + ":input"](); },
+        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; } };
+    };
+    const CTRL = { ctrlKey: true };
+    /* The same calls, put to the desk's own page in the order they left: what the copy would be. */
+    const atDesk = calls => { let got = null;
+      for (const c of calls) {
+        if (c.indexOf("who ") === 0) pickAnswer("who", { name: c.slice(4) });
+        if (c.indexOf("copy ") === 0) got = pickAnswer("copy", JSON.parse(c.slice(5)));
+      }
+      return got && got.text; };
+    const paxWas = document.getElementById("pax").value;
+    document.getElementById("pax").value = "Anna";
+    const c1 = seenRun();
+    c1.open({ rows: [R("c-lamp")] });
+    c1.E.who.value = "Marek";
+    c1.click(0);
+    const c1text = String(atDesk(c1.calls));
+    document.getElementById("pax").value = paxWas;
+    check(J5(c1.calls) === J5(["who Marek", 'copy {"id":"c-lamp","vi":0}']) && /Marek/.test(c1text) && !/Anna/.test(c1text),
+      "cr1 a name typed and a row clicked with no blur: the name goes to the desk before the copy, and the text copied names that customer: "
+      + J5({ calls: c1.calls, text: c1text.slice(0, 40) }));
+
+    const c2 = seenRun();
+    c2.open({ suggest: [{ id: "t:lamp", name: "Lamps" }] });
+    c2.E.who.value = "Marek";
+    c2.key("q", "1", { code: "Digit1", altKey: true });
+    const c2calls = c2.calls.slice();
+    c2.E.who.value = "Marek Nowy";
+    await c2.answer("take t:lamp", { rows: [R("s1")], who: "Marek", name: "Marek", picked: ["t:lamp"] });
+    const c2field = c2.E.who.value;
+    c2.click(0);
+    check(J5(c2calls) === J5(["who Marek", "take t:lamp"]) && c2field === "Marek Nowy"
+      && J5(c2.calls.slice(2)) === J5(["who Marek Nowy", 'copy {"id":"s1","vi":0}']),
+      "cr2 a suggestion taken with a name typed sends the name first, and its answer does not write over a name typed since, which the next copy sends: "
+      + J5({ calls: c2.calls, field: c2field }));
+
+    const c3 = seenRun();
+    c3.open();
+    c3.E.who.value = "Marek";
+    c3.lang();
+    const c4 = seenRun();
+    c4.open();
+    c4.E.who.value = "Marek";
+    c4.key("who", "Tab", CTRL);
+    c4.key("q", "Enter");
+    check(J5(c3.calls) === J5(["who Marek", "lang"]) && J5(c4.calls) === J5(["who Marek", "tab tabNext", 'copy {"id":"a","vi":0}']),
+      "cr3 the language button sends a name typed first too, and a copy pressed straight after a change of conversation reaches the desk after the change: "
+      + J5({ lang: c3.calls, tab: c4.calls }));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the

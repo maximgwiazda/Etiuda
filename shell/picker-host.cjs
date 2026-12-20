@@ -431,9 +431,38 @@ function pickPage() {
   /* A CARD OF SEVERAL REPLIES IS ONE GROUP: its title once, over its replies, each named by its tag. The first nine
      rows after the reply copied last carry Ctrl and their digit, and that one Ctrl+0. */
   const same = (a, b) => !!a && !!b && !a.again && !b.again && a.id === b.id;
+  /* A NAME TYPED AND NOT YET SENT reaches the desk before anything the desk fills by it: a press on a row or a suggestion
+     leaves the focus in the field, so no blur has sent it. The desk answers in the order it is asked, so nothing waits here. */
+  function sendName() {
+    if (!who || who.hidden || closing || who.value === sent || typeof P.who !== "function") return;
+    sent = who.value;
+    const name = sent, mine = ++asked;
+    P.who(name, q.value).then(text => {
+      if (mine !== asked) return;
+      let o = {};
+      try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
+      rows = Array.isArray(o.rows) ? o.rows : [];
+      said = o.count || "";
+      takeIndex(o, false);
+      if (!Array.isArray(o.rest) && !String(q.value || "").trim()) { restRows = rows.slice(); restSaid = said; }
+      paintLang(o);
+      rowsOf = ""; rowsAsk++;
+      paint(false);
+      lookRows();
+      heldName(o.name, name);
+    });
+  }
+  /* The name the desk answered with, `was` being the one it had been sent by then: one sent or typed since stays in the field. */
+  const heldName = (name, was) => {
+    if (!who || name == null || sent !== was) return;
+    const typed = who.value !== sent;
+    sent = String(name);
+    if (!typed) who.value = sent;
+  };
   function takeSuggest(id, multi) {
     if (typeof P.takeSuggest !== "function") return;
-    const mine = ++asked;
+    sendName();
+    const mine = ++asked, name = sent;
     rowsAsk++;
     Promise.resolve(P.takeSuggest(id, !!multi)).then(text => {
       if (mine !== asked) return;
@@ -451,10 +480,8 @@ function pickPage() {
       at = 0;
       box.scrollTop = 0;
       paintLang(o);
-      if (who) {
-        if (o.who != null) who.hidden = !o.who;
-        if (o.name != null) { who.value = o.name; sent = who.value; }
-      }
+      if (who && o.who != null) who.hidden = !o.who;
+      heldName(o.name, name);
       paint(false);
     });
   }
@@ -782,6 +809,7 @@ function pickPage() {
   const take = (r, other) => {
     if (!r) return;
     const what = r.again ? { last: true } : { id: r.id, vi: r.vi };
+    sendName();
     P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what));
   };
   /* The keys as they work, under the list: each line holds {KEY} where its key is drawn. */
@@ -877,12 +905,10 @@ function pickPage() {
   const onTabKey = (e, tabId) => {
     e.preventDefault();
     if (typeof P.tab === "function") {
-      /* A name typed and not yet sent belongs to the conversation in front: it reaches the desk before the switch. */
-      const pending = !!who && !who.hidden && !closing && who.value !== sent && typeof P.who === "function";
-      if (pending) sent = who.value;
-      const before = pending ? P.who(who.value, q.value) : Promise.resolve();
+      /* The name typed belongs to the conversation in front, so it goes before the switch. */
+      sendName();
       const mine = ++asked;
-      before.then(() => P.tab(tabId)).then(text => {
+      P.tab(tabId).then(text => {
         if (mine !== asked) return;
         let o = {};
         try { o = JSON.parse(text) || {}; } catch (_) { o = {}; }
@@ -1028,41 +1054,23 @@ function pickPage() {
     }
   });
   if (who) {
-    const send = () => {
-      if (closing || who.value === sent) return;
-      sent = who.value;
-      const mine = ++asked;
-      P.who(who.value, q.value).then(text => {
-        if (mine !== asked) return;
-        let o = {};
-        try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
-        rows = Array.isArray(o.rows) ? o.rows : [];
-        said = o.count || "";
-        takeIndex(o, false);
-        if (!Array.isArray(o.rest) && !String(q.value || "").trim()) { restRows = rows.slice(); restSaid = said; }
-        paintLang(o);
-        rowsOf = ""; rowsAsk++;
-        paint(false);
-        lookRows();
-        if (o.name != null) { who.value = o.name; sent = who.value; }
-      });
-    };
     who.addEventListener("keydown", e => {
       const tabId = matchTab(e);
       if (tabId) { onTabKey(e, tabId); return; }
       if (e.key === "Escape") { closing = true; e.preventDefault(); P.close(); return; }
       if (e.key === "Tab" || e.key === "Enter") {
-        send();
+        sendName();
         e.preventDefault();
         q.focus();
         return;
       }
     });
-    who.addEventListener("blur", send);
+    who.addEventListener("blur", sendName);
   }
   if (langBtn) {
     langBtn.addEventListener("click", () => {
       if (typeof P.lang === "function") {
+        sendName();
         const mine = ++asked;
         P.lang().then(text => {
           if (mine !== asked) return;
