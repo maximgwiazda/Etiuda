@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 338;
+const EXPECTED = 342;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3463,6 +3463,53 @@ async function quitBetweenScene(src) {
   return { ok, detail: brief({ forB, inB, again, bStart, inA }) };
 }
 const storeOwnerOf = dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, "owner.json"), "utf8")).who; } catch { return ""; } };
+/* (ct) OPEN CONVERSATIONS GO ASIDE WITH THE PERSON, sealed, and come back at the page's first load after them. The page's own part is played:
+   at the word of another account it leaves one blank conversation and loads again (restart.js startForAnother). */
+const TABS_NAME = "tabs.json";
+const pageForAnother = shell => { pageTabs(shell, ""); return pageStart(shell).pax; };
+const tabsWaiting = UD => asidesOf(UD).filter(n => fs.existsSync(path.join(UD, "Previous account", n, TABS_NAME)));
+/* A holds a conversation and signs out, B takes the desk; with `quit` the desk is quit and started before each sign-in. */
+async function tabsToB(src, quit) {
+  const r = await renewScene(src), w = r.world, UD = r.shell.UD;
+  let shell = r.shell;
+  shell.T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const A = { held: shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  pageStart(shell); pageTabs(shell, "Ann");
+  shell.T.signinOutNow();
+  if (quit) { shell = await quitAndStart(src, shell, w); pageStart(shell); }
+  await seatOf(shell.T, w, B, UD);
+  const forB = pageForAnother(shell), at = tabsWaiting(UD).map(n => path.join(UD, "Previous account", n, TABS_NAME));
+  return { w, UD, shell, A, B, forB, at, plain: at.some(f => fs.readFileSync(f).indexOf("Ann") >= 0) };
+}
+async function tabsAsideScene(src) {
+  const out = {};
+  for (const quit of [false, true]) {
+    const s = await tabsToB(src, quit);
+    let shell = s.shell;
+    pageTabs(shell, "Bea");
+    const again = pageStart(shell).pax;
+    shell.T.signinOutNow();
+    if (quit) { shell = await quitAndStart(src, shell, s.w); pageStart(shell); }
+    await seatOf(shell.T, s.w, s.A, s.UD);
+    const forA = pageForAnother(shell), kept = pageStart(shell).pax, waits = tabsWaiting(s.UD);
+    const owners = asidesOf(s.UD).map(n => storeOwnerOf(path.join(s.UD, "Previous account", n)));
+    const sy = shell.T.get().storeSyncing; if (sy) sy.stop();
+    out[quit ? "quit" : "open"] = { ok: s.forB === "" && s.at.length === 1 && !s.plain && again === "Bea" && forA === "Ann" && kept === "Ann" && waits.length === 1 && owners.join() === whoOf(s.A.held.provider, "sub-of-another-person"),
+      forB: s.forB, sealed: s.at.length, plain: s.plain, again, forA, kept, waits: waits.length, folders: owners.length };
+  }
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+/* (ct2) Conversations that cannot be opened stay in their folder, which is not removed, and come back once they can. */
+async function tabsUnopenedScene(src) {
+  const s = await tabsToB(src, false), file = s.at[0] || "", good = file ? fs.readFileSync(file) : Buffer.alloc(0);
+  if (file) fs.writeFileSync(file, "not a seal");
+  await seatOf(s.shell.T, s.w, s.A, s.UD);
+  const none = pageForAnother(s.shell), stays = !!file && fs.existsSync(file) && fs.readFileSync(file, "utf8") === "not a seal", cards = cardsOf(s.UD);
+  if (stays) fs.writeFileSync(file, good);
+  const back = pageStart(s.shell).pax, gone = !!file && !fs.existsSync(path.dirname(file));
+  const sy = s.shell.T.get().storeSyncing; if (sy) sy.stop();
+  return { ok: none === "" && stays && cards === "a1" && back === "Ann" && gone, detail: brief({ none, stays, cards, back, gone }) };
+}
 /* (ow3) THE PAGE STARTS AGAIN AT THE WORD THAT ANOTHER ACCOUNT IS SEATED, so the desk is that account's by then: whatever the shell still has
    to ask, the folder's consent in the browser above all, each word of a working seat finds the last account's content gone and this
    one's back. */
@@ -4091,6 +4138,8 @@ const LEGS = [
   ["sa5", waitingFilesScene, "each account reads the folder it chose, whatever the other chose since; catalogs whose folder does not answer wait, never read as removed, and are back once it does"],
   ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
+  ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
+  ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
   ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
@@ -4302,6 +4351,8 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
+  ["ct1", swap("    storeTabsAside(aside); /* plant:tabs-aside */", "    /* plant:tabs-aside */"), "the open conversations not set aside"],
+  ["ct2", swap("files.indexOf(n) < 0 && !halfMark(n)))", "files.indexOf(n) < 0 && !halfMark(n) && n !== \"tabs.json\"))"), "a set removed with its conversations not handed back"],
   ["mk1", swap("    && !(st.held.released === true) /* plant:kept-released */", "    /* plant:kept-released */"), "a managed computer locked to an account the service ended"],
   ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],

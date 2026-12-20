@@ -7931,7 +7931,8 @@ function tabsFile() {
   return path.join(app.getPath("userData"), "tabs.json");
 }
 
-function writeSavedTabs(win) {
+/* `file` the set-aside folder's own (storeTabsAside), else the quit's. */
+function writeSavedTabs(win, file = tabsFile()) {
   /* plant:installer-keeps-draft */
   try {
     const windowSessions = [];
@@ -7964,7 +7965,6 @@ function writeSavedTabs(win) {
     if (!branchSealable()) return false;
     const payload = JSON.stringify({ v: 1, windows: windowSessions });
     const sealed = safeStorage.encryptString(payload);
-    const file = tabsFile();
     const dir = path.dirname(file);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     writeReplacing(file, sealed);
@@ -7975,10 +7975,9 @@ function writeSavedTabs(win) {
   }
 }
 
-function readSavedTabs() {
+function readSavedTabs(file = tabsFile()) {
   /* plant:installer-restores-draft */
   try {
-    const file = tabsFile();
     if (!fs.existsSync(file)) return "";
     const sealed = fs.readFileSync(file);
     let plain = "";
@@ -8395,6 +8394,7 @@ ipcMain.on("etiuda:host", (e) => {
       pendingSavedTabs = "";
     }
   }
+  if (typeof storeTabsBack === "function") storeTabsBack(senderId);
   const sessionEntries = sessionHeld.has(senderId) ? Object.fromEntries(sessionHeld.get(senderId)) : {};
   e.returnValue = {
     platform: process.platform,
@@ -13424,6 +13424,7 @@ function storeSetAside(begun, owner) {
       const src = path.join(ud, name);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(aside, name));
     }
+    storeTabsAside(aside); /* plant:tabs-aside */
     if (begun) begun();
     const sDir = storeSyncDir(), sDest = path.join(aside, "store");
     if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */
@@ -13465,6 +13466,7 @@ function storeSetAside(begun, owner) {
     }
     if (floors) { persistDeskEnvelope(); syncJumpList(); }
     deskSyncedTell(clear, null, k => L.follows("k:" + k));
+    storeTabsTaken(aside);
     return { folder: aside, kept: false };
   } catch (e) {
     let back = true;
@@ -13610,6 +13612,50 @@ function storeAsideRetire(dir) {
     for (const n of names.filter(x => x !== STORE_OWNER_FILE).concat(STORE_OWNER_FILE)) fs.unlinkSync(path.join(dir, n));
     fs.rmdirSync(dir);
   } catch (e) { console.error("etiuda: " + dir + ", brought back in full, could not be removed - " + e.message); }
+}
+
+/* THE OPEN CONVERSATIONS GO ASIDE WITH THE PERSON, as tabs.json in the set-aside folder, sealed as a quit seals them (writeSavedTabs):
+   from the page's session, or the quit's own file where no page has read it yet. Where the system cannot seal, nothing is written and
+   they are lost with the page. They are no part of storeBackOne: the page blanks its session at the word of another account, so they are
+   handed over at its next load (storeTabsBack), and a folder that still holds them is not removed (storeAsideRetire). */
+const STORE_TABS_FILE = "tabs.json";
+/* The conversations in a session's text that hold work, as the page judges one (tabs.js tabHasWork). */
+function tabsWork(text) {
+  let s = null;
+  try { s = JSON.parse(text); } catch { return []; }
+  const said = v => !!String(v || "").trim(), any = v => Array.isArray(v) && v.length > 0;
+  return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)));
+}
+function storeTabsAside(dir) {
+  const file = path.join(dir, STORE_TABS_FILE);
+  try {
+    if ([...sessionHeld.values()].some(m => tabsWork(m.get("eSessionTabs")).length)) {
+      if (writeSavedTabs(null, file) !== true) console.error("etiuda: the open conversations could not be sealed, so they were not set aside");
+    } else if (pendingSavedTabs === null && fs.existsSync(tabsFile())) fs.copyFileSync(tabsFile(), file);
+  } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
+}
+/* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. */
+function storeTabsTaken(dir) {
+  if (pendingSavedTabs !== null || !fs.existsSync(path.join(dir, STORE_TABS_FILE))) return;
+  try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
+  pendingSavedTabs = "";
+}
+/* The folders of account `who` whose conversations wait, with no limit on how long; a limit in days would judge `at` here. */
+function storeTabsOf(who) {
+  return storeAsides(who).concat(storeAsides(who, true)).filter(a => fs.existsSync(path.join(a.dir, STORE_TABS_FILE)));
+}
+/* Handed to the page loading in window `id`, beside any it has open, once the desk is this account's. */
+function storeTabsBack(id) {
+  const who = storeWho(signinState().held), m = sessionHeld.get(id);
+  if (!who || !m || storeHeld() || storeState().who !== who) return;
+  for (const a of storeTabsOf(who)) {
+    const text = readSavedTabs(path.join(a.dir, STORE_TABS_FILE)), back = tabsWork(text);
+    if (back.length) {
+      const here = m.get("eSessionTabs"), open = tabsWork(here).filter(t => !back.some(b => b.id === t.id));
+      m.set("eSessionTabs", JSON.stringify({ v: 1, tabs: open.concat(back), activeTabId: JSON.parse(open.length ? here : text).activeTabId }));
+    }
+    if (a.back && !a.kept) storeAsideRetire(a.dir);
+  }
 }
 
 /* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated, an act of this computer alone, whether or not the
