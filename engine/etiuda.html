@@ -7421,6 +7421,7 @@ What is typed here stays in this browser.`;
     eResetClear: () => eResetClear,
     eResetKey: () => eResetKey,
     eSaveTrouble: () => eSaveTrouble,
+    eWhenStored: () => eWhenStored,
     layerNsOf: () => layerNsOf,
     lsDel: () => lsDel,
     lsGet: () => lsGet,
@@ -7617,6 +7618,7 @@ What is typed here stays in this browser.`;
       eDeskCarried.delete(k);
       if (!ok) eDeskOwed.add(k);
       noteSave(ok, k);
+      storedHeard(n, k, ok);
     });
     if (all) {
       heard(p !== false);
@@ -7643,6 +7645,41 @@ What is typed here stays in this browser.`;
     if (n < eDeskHeard) return;
     eDeskHeard = n;
     noteSave(ok, "");
+    storedHeard(n, "", ok);
+  }
+  var eStoredWait = [];
+  function eWhenStored(ok, cb) {
+    if (ok === false || !E_DESK || E_DESK.unread || !E_DESK.write && !E_DESK.patch) {
+      cb(ok !== false);
+      return;
+    }
+    const keys = E_DESK.patch ? new Set(eDeskOwed) : null;
+    if (keys ? !keys.size : !eDeskDue && eDeskHeard >= eDeskSent) {
+      cb(keys ? true : !eUnsaved);
+      return;
+    }
+    eStoredWait.push({ min: eDeskDue ? eDeskSent + 1 : eDeskSent, keys, cb });
+  }
+  function storedHeard(n, k, ok) {
+    for (let i = 0; i < eStoredWait.length; ) {
+      const w = eStoredWait[i];
+      if (n < w.min || w.keys && !w.keys.has(k)) {
+        i++;
+        continue;
+      }
+      if (ok && w.keys) {
+        w.keys.delete(k);
+        if (w.keys.size) {
+          i++;
+          continue;
+        }
+      }
+      eStoredWait.splice(i, 1);
+      try {
+        w.cb(!!ok);
+      } catch (e) {
+      }
+    }
   }
   function deskSend() {
     if (!eDeskDue) return;
@@ -24949,10 +24986,13 @@ What is typed here stays in this browser.`;
       const next = ta ? ta.value : getFactsText();
       if (next === defaultFacts()) pack.facts = null;
       else pack.facts = next;
-      savePack();
+      const stored = savePack();
       renderFacts();
       factsDrafts.delete(eLayer());
-      toast(factsIsCustom() ? "Quick facts saved" : "Quick facts match built-in default");
+      const custom = factsIsCustom();
+      eWhenStored(stored, (ok) => {
+        if (ok) toast(custom ? "Quick facts saved" : "Quick facts match built-in default");
+      });
     } else if (discard) {
       factsDrafts.delete(eLayer());
     } else {
@@ -40894,9 +40934,11 @@ What is typed here stays in this browser.`;
       if (!isNew) edMarkClean();
       const reopen = isNew ? edReopenHere() : null;
       afterPaint(() => {
-        savePack([savedId]);
+        const stored = savePack([savedId]);
         rebuildCards();
-        toast(isNew ? "Reply added" : "Reply saved");
+        eWhenStored(stored, (ok) => {
+          if (ok) toast(isNew ? "Reply added" : "Reply saved");
+        });
         if (reopen) reopen(() => openCardEditor(savedId, null, fromManage));
         else refreshDialogChrome();
       });

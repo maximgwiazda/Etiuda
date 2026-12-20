@@ -1,5 +1,5 @@
 import { FACTS, FACTS_BUILT_IN } from "./stock.js";
-import { lsGet, lsSet, eLayer } from "./storage.js";
+import { lsGet, lsSet, eLayer, eWhenStored } from "./storage.js";
 import { offerUndo, t, toast } from "./ui-lang.js";
 import { pack, savePack } from "./pack.js";
 import { esc } from "./esc.js";
@@ -89,10 +89,12 @@ function exitFactsEdit(save,discard){
     const next=ta?ta.value:getFactsText();
     if(next===defaultFacts()) pack.facts=null;
     else pack.facts=next;
-    savePack();
+    const stored=savePack();
     renderFacts();
     factsDrafts.delete(eLayer());
-    toast(factsIsCustom()?"Quick facts saved":"Quick facts match built-in default");
+    // Said once the disk has it; a refusal raises the lasting notice instead.
+    const custom=factsIsCustom();
+    eWhenStored(stored, ok=>{ if(ok) toast(custom?"Quick facts saved":"Quick facts match built-in default"); });
   }else if(discard){
     factsDrafts.delete(eLayer());
   }else{

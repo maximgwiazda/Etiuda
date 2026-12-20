@@ -96,6 +96,7 @@ function deskPatchSend(all){
     eDeskCarried.delete(k);
     if(!ok) eDeskOwed.add(k);
     noteSave(ok,k);
+    storedHeard(n,k,ok);
   });
   if(all){ heard(p!==false); return p!==false; }
   Promise.resolve(p).then(ok=>heard(ok!==false),()=>heard(false));
@@ -116,6 +117,25 @@ function deskHeard(n,ok){
   if(n<eDeskHeard) return;
   eDeskHeard=n;
   noteSave(ok,"");
+  storedHeard(n,"",ok);
+}
+/* A SAVE SAYS SAVED ONCE THE DISK HAS IT: `cb(true)` once every write owed when it was asked has landed, `cb(false)` at the host's
+   first refusal of one. `ok` is the caller's write as answered here; false, or a write that was already answered, is told at once. */
+const eStoredWait=[];
+function eWhenStored(ok,cb){
+  if(ok===false || !E_DESK || E_DESK.unread || (!E_DESK.write && !E_DESK.patch)){ cb(ok!==false); return; }
+  const keys=E_DESK.patch ? new Set(eDeskOwed) : null;
+  if(keys ? !keys.size : (!eDeskDue && eDeskHeard>=eDeskSent)){ cb(keys ? true : !eUnsaved); return; }
+  eStoredWait.push({min:eDeskDue ? eDeskSent+1 : eDeskSent, keys:keys, cb:cb});
+}
+function storedHeard(n,k,ok){
+  for(let i=0;i<eStoredWait.length;){
+    const w=eStoredWait[i];
+    if(n<w.min || (w.keys && !w.keys.has(k))){ i++; continue; }
+    if(ok && w.keys){ w.keys.delete(k); if(w.keys.size){ i++; continue; } }
+    eStoredWait.splice(i,1);
+    try{ w.cb(!!ok); }catch(e){}
+  }
 }
 function deskSend(){
   if(!eDeskDue) return;
@@ -390,6 +410,7 @@ export {
   lyDel,
   eLayers,
   eSaveTrouble,
+  eWhenStored,
   eDeskTake,
   noteDeskLayers,
   eDeskFlush,
