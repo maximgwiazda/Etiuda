@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 333;
+const EXPECTED = 335;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -1873,7 +1873,7 @@ async function signinFlow(src, mode) {
   if (mode.world) Object.assign(world, mode.world);
   if (Array.isArray(mode.log)) { const real = world.fetch; world.fetch = (u, init) => { mode.log.push({ method: String(init && init.method || "GET"), url: String(u), body: init && init.body != null ? Buffer.from(init.body).toString("utf8") : "" }); return real(u, init); }; }
   const b = browserOf(world, mode);
-  const shell = boot(src, { world, lab: labOf(), store: mode.store, policyText: mode.policyText, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
+  const shell = boot(src, { world, ud: mode.ud, lab: labOf(), store: mode.store, policyText: mode.policyText, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
   const { T } = shell;
   const e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined };
   const provider = mode.provider || "microsoft";
@@ -3441,6 +3441,37 @@ async function startBeforeToldScene(src) {
   return { ok, detail: brief({ b, a }) };
 }
 
+/* (ow4) A CATALOG FOLDER OTHERS REACH, holding A's catalogs: A signed out and B signed in, no word of B's seat, no listing sent and no list the
+   page asks for names one of them, nor do the recents, though B's first look has not begun (the folder's consent still out in the browser). */
+async function othersFolderUnseenScene(src) {
+  const ud = fs.mkdtempSync(path.join(WORK, "ud-")), dir = path.join(ud, "OneDrive", "cats"), seen = [];
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: dir } }));
+  const r = await signinFlow(src, { ud }), T = r.shell.T;
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  T.recordRecentCatalog(path.join(dir, "alpha.ec"));
+  const rowsOf = rows => rows.filter(x => !x.builtIn).map(x => x.name).join();
+  const now = async how => how + ":" + rowsOf(await r.shell.ipc.handle["etiuda:catalog-files"](r.e)) + ":" + T.get().recentCatalogs.map(f => path.basename(f)).join();
+  const forA = await now("A");
+  T.signinOutNow();
+  T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, v) => {
+    if (ch === "etiuda:signin" && v.signedIn && v.works) seen.push("word:" + rowsOf(T.listingRows()) + ":" + T.get().recentCatalogs.map(f => path.basename(f)).join());
+    if (ch === "etiuda:catalog-listing" && T.signinState().held) seen.push("sent:" + rowsOf(v) + ":");
+  } } });
+  let go = null;
+  r.world.file = null; r.mode.sub = "sub-of-another-person"; r.b.atFolder = false;
+  r.mode.holdFolder = new Promise(a => { go = a; });
+  const done = pressAgain(r, "microsoft"), asked = await until(() => r.b.atFolder, 8000);
+  await until(() => seen.some(x => x.startsWith("word")), 2000);
+  const held = !T.get().storeFlight && !T.get().storeNow, during = await now("asked");
+  go(); await done;
+  const after = await now("after"), there = fs.readdirSync(dir).join(), s = T.get().storeSyncing;
+  if (s) s.stop();
+  const all = Array.from(new Set(seen.concat(during, after)));
+  const ok = forA === "A:alpha.ec:alpha.ec" && asked && held && all.indexOf("word::") >= 0 && all.every(x => /^[a-z]+::$/.test(x)) && there === "alpha.ec";
+  return { ok, detail: brief({ forA, asked, lookHeld: held, seen: all, there }) };
+}
+
 /* (x6r) After a restart the button's channel opens the desk's folder when it is the only dated one under Set aside, or Set aside
    itself when more than one dated folder (including a hand-made one beside the desk's) exists; all removed, it answers gone; a name
    in store.json of another shape is ignored and opens nothing. (Moved from "opens the desk's" to "opens Set aside holding both",
@@ -4013,6 +4044,7 @@ const LEGS = [
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
   ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
   ["ow3", startBeforeToldScene, "another account's seat is told once the desk is its own, though the folder's consent is still out in the browser"],
+  ["ow4", othersFolderUnseenScene, "a catalog folder others reach with the last account's catalogs in it: the next account is never shown one of them nor its name in the recents, its first look not begun yet"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
@@ -4202,6 +4234,7 @@ const PLANTS = [
   ["ow1", swap("big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\"])", "big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"])"), "an earlier answer to whose desk it is brought back with the folder"],
   ["ow2", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "the first account's work left in its folder on its return"],
   ["ow3", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's content on the desk while the page starts again for the next"],
+  ["ow4", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's catalogs and recents listed until the first look"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
   ["x6p", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    if (fs.existsSync(sDir)) { fs.renameSync(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */"), "storeSetAside moves userData/store with a bare fs.renameSync"],
