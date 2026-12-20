@@ -3367,6 +3367,8 @@ async function startedFor(src, w, UD, x) {
   await idleOf(T);
   return { T, shell: s, fresh };
 }
+/* Reset as its question presses it: what waits is sent, and what still does is taken as read. */
+const pressReset = async sh => sh.ipc.handle["etiuda:desk-reset"](PAGE_EVENT, (await sh.ipc.handle["etiuda:reset-send"](PAGE_EVENT)).waits !== "");
 /* (rs1) A'S WORK SET ASIDE AND B'S RESET, the sign-in gone from the desk while Reset waits on the service and its first pass stopped by a file
    another program holds: A's folder, one naming nobody, one whose mark does not read and A's kept versions stay; B's own earlier folder and
    versions go. The desk starts new and shows none of it; A signing in has all of it back, and what A never sent reaches A's other computer. */
@@ -3397,7 +3399,7 @@ async function resetKeepsScene(src) {
   set("2020-01-03 10.00", null); set("2020-01-04 10.00", "{not read");
   for (const who of [whoA, whoB]) { fs.mkdirSync(path.join(hist, who), { recursive: true }); fs.writeFileSync(path.join(hist, who, "index.json"), "{\"versions\":\"" + who.slice(0, 4) + "\"}"); }
   w.onSignout = () => { T.signinState().held = null; };
-  const ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT);
+  const ans = await pressReset(r.shell);
   w.onSignout = null;
   for (const x of [T]) { const s = x.get().storeSyncing; if (s) s.stop(); }
   clearTimeout(T.get().storeSyncTimer);
@@ -3449,7 +3451,7 @@ async function resetApartScene(src) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
     T.storeState().apart = apart ? path.resolve(dir) : "";
-    return r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT);
+    return pressReset(r.shell);
   };
   const ans = await run(true);
   const s = T.get().storeSyncing; if (s) s.stop();
@@ -3594,7 +3596,7 @@ async function ownFolderScene(src) {
   const forA = { own: ecs(own), chosen: ecs(chosen), reads: path.relative(ud, T.catalogFolder()), one: readIf(path.join(own, "one.ec")) === ecText("one", "A's") };
   await seatOf(T, w, B, ud);
   const bAgain = { own: ecs(own), chosen: ecs(chosen), sets: asidesOf(ud).length };
-  const ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT);
+  const ans = await pressReset(r.shell);
   const s = T.get().storeSyncing; if (s) s.stop();
   clearTimeout(T.get().storeSyncTimer);
   const n = await startedFor(src, w, ud, A), after = { own: ecs(own), theirs: ecs(chosen), reads: path.relative(ud, n.T.catalogFolder()), off: n.T.storeState().off === true, line: n.T.storeView().line, fresh: n.fresh.lists, sets: asidesOf(ud).length };
