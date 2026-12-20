@@ -813,8 +813,9 @@ function doorLaterHtml(v, ds){
   }
   /* Where no order page is set the person with no seat is told what brings one. */
   const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
-  /* A computer that keeps its account refuses a Sign out, so none is offered for a place another computer took. */
-  const quiet=managedFull ? [] : replaced ? (signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")]) : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
+  /* A computer that keeps its account refuses a Sign out, so none is offered. */
+  const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
+  const quiet=managedFull ? [] : replaced ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
