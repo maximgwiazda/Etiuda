@@ -22856,7 +22856,6 @@ What is typed here stays in this browser.`;
     edCanSave: () => edCanSave,
     edCatalogTaken: () => edCatalogTaken,
     edDirty: () => edDirty,
-    edDirtyWins: () => edDirtyWins,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
     edKeys: () => edKeys,
@@ -22873,6 +22872,7 @@ What is typed here stays in this browser.`;
     edSubjectSoon: () => edSubjectSoon,
     edToDesk: () => edToDesk,
     edToFront: () => edToFront,
+    edUnsaved: () => edUnsaved,
     edWireNav: () => edWireNav,
     mfSec: () => mfSec,
     modalFront: () => modalFront,
@@ -24467,6 +24467,9 @@ What is typed here stays in this browser.`;
     if (!modalEl.hidden) closeModal();
     if (!kept.length) return;
     offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
+  }
+  function edUnsaved() {
+    return edDirtyWins().length;
   }
   function edDirtyWins() {
     const out = [];
@@ -49615,7 +49618,7 @@ What is typed here stays in this browser.`;
       runShortcut,
       saveOwnWork,
       betweenConversations,
-      unsavedEditors: () => edDirtyWins().length
+      unsavedEditors: edUnsaved
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();
