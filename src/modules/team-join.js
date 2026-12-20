@@ -142,37 +142,39 @@ function teamCanJoin(){
 }
 /* The leads this desk trusts, as the shell last said them. */
 function teamLeads(){ return ((joinNow&&joinNow.leads)||[]).slice(); }
-/* The name the lead signed into a team's file, where v2TeamNameWhy takes it, else "". */
+/* The name the lead signed into a team's file, where v2TeamNameWhy takes it, else ""; a name that is only a default for that lead is none. */
 function teamNameOf(l){
   let ok=false;
   ok=!!l && v2TeamNameWhy(l.name)===""; /* plant:page-team-name */
-  return ok ? l.name : "";
+  return ok && !isDefaultName(l.name, l.lead) ? l.name : "";
 }
-/* A lead's first name from the name a door or an invitation gave: the first word, or after "Family, Given" the first word after the
-   comma; "" where there is none. */
-function leadFirstName(lead){
+/* A lead's full name from the one a door or an invitation gave, "Family, Given" turned round; "" where there is none. */
+function leadFull(lead){
   const s=String(lead||"").replace(/\s+/g," ").trim(), comma=s.indexOf(",");
-  return (comma>0 ? s.slice(comma+1).trim() : s).split(" ")[0]||""; /* plant:lead-first-comma */
+  return comma>0 ? (s.slice(comma+1).trim()+" "+s.slice(0,comma).trim()).trim() : s; /* plant:lead-full-comma */
 }
-/* The first name as the interface's language puts it in a team's name: Polish takes the genitive, its Polish letters restored. No
-   gender is known, so the engine's table and name-led rules decide. */
-function leadFirstSaid(first){ return uiLang()==="pl" ? plGenitive(plFirstName(first)) : first; } /* plant:team-default-pl */
-/* A TEAM NEVER RENAMED STORES NO NAME, and each reader draws "{FIRST}'s team" in its own language from its lead's first name; ""
-   with no first name. It is only shown, never sent or kept. */
+/* Whether `name` is a default for a team `lead` leads, in either language, as it is drawn today or was from the first name alone. */
+function isDefaultName(name, lead){
+  const who=leadFull(lead), first=who.split(" ")[0];
+  return !!first && [who+"'s team", "Zespół: "+who, first+"'s team", "Zespół "+plGenitive(plFirstName(first)), "Zespół "+first].includes(String(name).trim());
+}
+/* A TEAM NEVER RENAMED STORES NO NAME, and each reader draws the default in its own language from its lead's full name: this form stands
+   alone, on a row, a tile or a heading; teamSaid is the one inside a sentence. "" with no lead's name. Never sent or kept. */
 function teamDefaultName(lead){
-  const first=leadFirstName(lead);
-  return first ? t("{FIRST}'s team").split("{FIRST}").join(leadFirstSaid(first)) : ""; /* plant:team-default */
+  const who=leadFull(lead);
+  return who ? t("{LEAD}'s team").split("{LEAD}").join(who) : ""; /* plant:team-default */
 }
-/* {TEAM} in sentence `s`, already in the interface's language, for a team whose own name (teamNameOf's) is `name` and whose lead is
-   `lead`: the name, else the default, where a Polish sentence puts {TEAM} straight after a lower-case form of "zespół" the genitive
-   first name alone ("do zespołu Stanisława"); "" where neither is known. */
-const AFTER_ZESPOL_RE=/(zesp\p{L}*) \{TEAM\}/gu;
+/* The team inside a sentence: its own name, else the default, which a Polish sentence takes as the lead's name alone in quotation
+   marks, since it says "zespół" itself; "" where neither is known. */
+function teamSaid(name,lead){
+  const who=leadFull(lead);
+  const drawn=who && uiLang()==="pl" ? "\u201E"+who+"\u201D" : teamDefaultName(lead); /* plant:team-default-pl */
+  return name || drawn; /* plant:team-fill-own */
+}
+/* {TEAM} in sentence `s`, already in the interface's language, filled as teamSaid says it; "" where it knows no name. */
 function teamFill(s,name,lead){
-  const first=leadFirstName(lead);
-  if(!name && !first) return "";
-  let out=String(s);
-  if(!name && uiLang()==="pl") out=out.replace(AFTER_ZESPOL_RE,(m,z)=>z+" "+leadFirstSaid(first)); /* plant:team-after-zespol */
-  return out.split("{TEAM}").join(name || teamDefaultName(lead)); /* plant:team-fill-own */
+  const said=teamSaid(name,lead);
+  return said ? String(s).split("{TEAM}").join(said) : "";
 }
 /* How the desk names a team: its own name, else the default from the lead's name a door or an invitation gave, else Team. */
 function teamTitle(l){
@@ -363,10 +365,13 @@ function syncRelayRemoved(){
       if(relayGoneUp===want) relayGoneUp="";
     });
 }
-/* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
+/* The team's file names a relay this build does not use: the copywriter's two sentences. */
 function relayElsewhereWords(l){
-  const team=teamTitle(l); /* plant:elsewhere-words-name */
-  return {lead:t("{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body:t("Ask the team leader for a new invitation.")};
+  const name=teamNameOf(l); /* plant:elsewhere-words-name */
+  const w={lead:teamFill(t("{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates."),name,l&&l.lead),
+    body:t("Ask the team leader for a new invitation.")};
+  if(!w.lead) w.lead=t("This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.");
+  return w;
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
 function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" "+w.body; }
@@ -511,7 +516,7 @@ function joinFullStatement(lead){
 const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;
 /* A team's name for the confirm: the one the invitation carries, else that of a team this desk already knows; never the id. */
 function confirmTeamName(o){
-  const said=typeof o.name==="string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name)==="" ? o.name : "";
+  const said=typeof o.name==="string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name)==="" && !isDefaultName(o.name, o.lead) ? o.name : "";
   if(said) return said;
   const known=teamLeads().filter(l=>l.team===o.team)[0];
   return known ? teamNameOf(known) : "";
@@ -525,7 +530,7 @@ function offeredWho(lead, team, passed){
 }
 /* The confirm's parts for an invitation to the account's address (`until` as the row says it). */
 function joinConfirmParts(o){
-  const lead=String(o.lead||"").trim(), team=confirmTeamName(o), email=o.email===true;
+  const lead=String(o.lead||"").trim(), team=confirmTeamName(o) || (isDefaultName(o.name, o.lead) ? teamSaid("", o.lead) : ""), email=o.email===true;
   let title=team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
   if(o.left) title=(team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
   const line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
@@ -852,4 +857,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

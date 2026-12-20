@@ -236,6 +236,7 @@ UI_STRINGS.pl={
   "In use":"W użyciu",
   "Published by the team leader. The whole team uses the same revision.":"Publikuje lider zespołu. Cały zespół korzysta z tego samego wydania.",
   "{TEAM}, led by {LEAD}: everyone on the team works from the same revision.":"{TEAM}, prowadzi {LEAD}: cały zespół pracuje na tym samym wydaniu.",
+  "{LEAD}'s team: everyone on the team works from the same revision.":"Zespół, który prowadzi {LEAD}: wszyscy pracują na tym samym wydaniu.",
   "{TEAM}: everyone on the team works from the same revision.":"{TEAM}: cały zespół pracuje na tym samym wydaniu.",
   "Your own; one marked Private is never sent to the team.":"Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
   "Signed by the team leader":"Podpis lidera zespołu",
@@ -1539,8 +1540,8 @@ UI_STRINGS.pl={
   "Hide":"Ukryj",
   "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.":"Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
   "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}":"Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",
-  /* A team's default name until it is renamed; {FIRST} is its leader's first name, in Polish in the genitive. */
-  "{FIRST}'s team":"Zespół {FIRST}",
+  /* A team's default name until it is renamed, where it stands alone; inside a Polish sentence only the leader's name is said (team-join.js teamSaid). */
+  "{LEAD}'s team":"Zespół: {LEAD}",
   "Leave this team":"Opuść ten zespół",
   // One team at a time: an invitation opened on a desk already on a team asks to leave it first. Placeholders for the copywriter.
   "Confirm":"Potwierdź",
@@ -1653,7 +1654,7 @@ UI_STRINGS.pl={
   "Signed out. This computer's clock is more than five minutes wrong. Correcting it completes the sign-out.":"Wylogowano. Zegar tego komputera różni się o ponad pięć minut. Po jego poprawieniu wylogowanie zostanie dokończone.",
   "this computer's clock is more than five minutes out":"zegar tego komputera różni się o ponad pięć minut",
   "Nothing changed: this computer is not signed in, and Etiuda Desk works as before.":"Nic się nie zmieniło: ten komputer nie jest zalogowany, a Etiuda Desk działa jak dotąd.",
-  "{TEAM} has no free seat just now.":"{TEAM} nie ma teraz wolnego miejsca.",
+  "{TEAM} has no free seat just now.":"Zespół {TEAM} nie ma teraz wolnego miejsca.",
   "Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}.":"Zalogowano. Ten komputer automatycznie zajmie miejsce, gdy któreś się zwolni. Lider zespołu: {LEAD}.",
   "This account is signed in on three computers already.":"To konto jest już zalogowane na trzech komputerach.",
   "A seat holds three computers. Signing out on one of the others makes its place available, and this computer checks again by itself.":"Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie.",
@@ -1846,7 +1847,8 @@ UI_STRINGS.pl={
   "On this network the team's updates arrive about once a minute, not live.":"W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
   "This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.":"Ta sieć blokuje połączenie na żywo. Etiuda Desk sprawdza aktualizacje mniej więcej co minutę.",
   /* The copywriter's words, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
-  "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.":"{TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
+  "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.":"Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
+  "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.":"Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
   "Ask the team leader for a new invitation.":"Należy poprosić lidera zespołu o nowe zaproszenie.",
   "Another catalog of the team has a newer revision.":"Inny katalog zespołu ma nowsze wydanie.",
   "Other catalogs of the team with a newer revision: {N}.":"Inne katalogi zespołu z nowszym wydaniem: {N}.",
@@ -1933,8 +1935,8 @@ UI_STRINGS.pl={
   "Drop it on one of your categories, or on + to add {CAT}.":"Upuść odpowiedź na jedną ze swoich kategorii albo na +, aby dodać kategorię {CAT}.",
   "That team member's replies match the team's revision.":"Odpowiedzi tego członka zespołu są takie same jak w wydaniu zespołu.",
   "The name on this desk":"Imię na tym stanowisku",
-  "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.":"{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem, a lider zespołu widzi pod nią to stanowisko. Można ją zmienić tutaj w dowolnej chwili.",
-  "{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.":"{NAME} to nazwa z konta. Ta nazwa trafia do odpowiedzi podpisywanych imieniem, a lider zespołu widzi pod nią to stanowisko. Można ją zmienić tutaj w dowolnej chwili.",
+  "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it. It can be changed here at any time.":"{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
+  "{NAME} is the name on your account. Replies that sign with your name use it. It can be changed here at any time.":"{NAME} to nazwa z konta. Trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
   "Etiuda Desk starts with a sign-in.":"Etiuda Desk zaczyna się od zalogowania.",
   "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.":"Należy zalogować się kontem Microsoft lub Google, aby korzystać z miejsca w zespole, jeśli to konto zostało już przyjęte, albo rozpocząć 14-dniowy okres próbny. Tutaj pojawi się zaproszenie od lidera zespołu.",
   "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.":"Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",

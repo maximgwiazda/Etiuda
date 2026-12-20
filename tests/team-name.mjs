@@ -32,7 +32,7 @@ const DIR = pathToFileURL(MODS).href + "/";
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 25, PLANTS = 32; /* the folder-held team: tnp20 retired, 24 plants before; the default name: tn19 to tn25, tnp25 to tnp33 */
+const CHECKS = 25, PLANTS = 31; /* the folder-held team: tnp20 retired, 24 plants before; the default name: tn19 to tn25, tnp25 to tnp33 less tnp30 */
 const EXPECTED = CHECKS + PLANTS;
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -213,11 +213,11 @@ async function pageScene(lead, lang, mods, answer) {
 const teamNameOfRow = (TJ, l) => (typeof TJ.teamNameOf === "function" ? TJ.teamNameOf(l) : "");
 const W = {
   en: { of: "Ada's team", led: "Led by Ada", tile: "Sales desk, led by Ada", lib: "Sales desk, led by Ada: everyone on the team works from the same revision.",
-    libNone: "Published by the team leader. The whole team uses the same revision.",
+    libNone: "Ada's team: everyone on the team works from the same revision.",
     seat: "A seat on the team Sales desk; it renews by itself.", seatNone: "A seat on a team; it renews by itself." },
-  /* MOVED: "Zespół osoby Ada", the lead's full name; a team never renamed is named by the lead's first name, in Polish in the genitive. */
-  pl: { of: "Zespół Ady", led: "Prowadzi Ada", tile: "Sales desk, prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
-    libNone: "Publikuje lider zespołu. Cały zespół korzysta z tego samego wydania.",
+  /* MOVED: "Zespół Ady"; a team never renamed is named by the lead's full name, in Polish after a colon where it stands alone. */
+  pl: { of: "Zespół: Ada", led: "Prowadzi Ada", tile: "Sales desk, prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
+    libNone: "Zespół, który prowadzi Ada: wszyscy pracują na tym samym wydaniu.",
     seat: "Miejsce w zespole: Sales desk; odnawia się samo.", seatNone: "Miejsce w zespole; odnawia się samo." },
 };
 /* The team's own row of the Teams page (the one whose Leave names TEAM), and the label it opens with. */
@@ -347,10 +347,10 @@ try {
   const elsewhereNote = (team, lang) => ELSE_KEYS.length === 2 ? inLang(ELSE_KEYS[0], lang).split("{TEAM}").join(team) + " " + inLang(ELSE_KEYS[1], lang) : "(relayElsewhereWords unread)";
   const NOTES = {
     en: { away: elsewhereNote("Sales desk", "en"), gone: "Sales desk no longer includes this desk",
-      awayNone: elsewhereNote(inLang("{FIRST}'s team", "en").split("{FIRST}").join("Ada"), "en"), goneNone: "Ada's team no longer includes this desk" },
+      awayNone: elsewhereNote(inLang("{LEAD}'s team", "en").split("{LEAD}").join("Ada"), "en"), goneNone: "Ada's team no longer includes this desk" },
     pl: { away: elsewhereNote("Sales desk", "pl"), gone: "To stanowisko nie należy już do zespołu Sales desk",
-      /* MOVED: "do zespołu osoby Ada"; after a form of "zespół" a team never renamed is the lead's first name alone, in the genitive. */
-      awayNone: elsewhereNote(inLang("{FIRST}'s team", "pl").split("{FIRST}").join("Ady"), "pl"), goneNone: "To stanowisko nie należy już do zespołu Ady" },
+      /* MOVED: "do zespołu Ady"; inside a Polish sentence a team never renamed is the lead's full name alone, in quotation marks. */
+      awayNone: elsewhereNote("„Ada”", "pl"), goneNone: "To stanowisko nie należy już do zespołu „Ada”" },
   };
   async function noteVerdicts(mods) {
     const out = {};
@@ -377,8 +377,8 @@ try {
   check(/\.set-label\{[^}]*overflow-wrap:anywhere/.test(built) && /\.sgn-val\{[^}]*overflow-wrap:anywhere[^}]*min-width:0/.test(built),
     "tn18 the built page's .set-label and Account's value (.sgn-val, a flex item that may also shrink) break a long unbroken name anywhere, so a 60-character name stays inside its row (measured in a headless shot: 500 px past Account's row before, 17 px inside it after)");
 
-  /* tn19 to tn25: a team never renamed stores no name, and the desk draws "{FIRST}'s team", Polish „Zespół {FIRST}" with the first name in
-     the genitive, from the lead's first name: the first word, or after "Family, Given" the first word after the comma. */
+  /* tn19 to tn25: a team never renamed stores no name, and the desk draws it from the lead's full name, "Family, Given" turned round: "{LEAD}'s team",
+     in Polish „Zespół: {LEAD}" where it stands alone and the name alone in quotation marks inside a sentence. */
   async function defaultVerdicts(mods) {
     const out = {};
     for (const lang of ["en", "pl"]) {
@@ -386,6 +386,9 @@ try {
       const fg = await pageScene({ lead: "Nowak, Stanislaw" }, lang, mods);
       const none = await pageScene({}, lang, mods), blank = await pageScene({ lead: "  " }, lang, mods);
       const named = await pageScene({ lead: "Stanislaw Nowak", name: "Sales desk" }, lang, mods);
+      /* A stored name that is only a default for its lead, in today's form or the older one, is drawn as none given. */
+      const old = [];
+      for (const name of ["Stanislaw Nowak's team", "Zespół: Stanislaw Nowak", "Stanislaw's team", "Zespół Stanisława"]) old.push((await pageScene({ lead: "Stanislaw Nowak", name }, lang, mods)).title);
       const ig = await pageScene({ lead: "Ingrid Berg" }, lang, mods);
       const gone = await pageScene({ lead: "Stanislaw Nowak", removed: true }, lang, mods);
       const goneNamed = await pageScene({ lead: "Stanislaw Nowak", name: "Sales desk", removed: true }, lang, mods);
@@ -394,19 +397,19 @@ try {
       out[lang] = { s: [s.title, labelOf(s.teams), s.parts], fg: [fg.title, labelOf(fg.teams), fg.parts],
         none: [none.title, labelOf(none.teams), none.parts, blank.title, labelOf(blank.teams), blank.parts],
         named: [named.title, labelOf(named.teams), named.parts, words(goneNamed.join), named.label],
-        ig: [ig.title, labelOf(ig.teams), ig.parts], gone: words(gone.join), joining: words(joining.join), joiningNone: words(joiningNone.join),
+        ig: [ig.title, labelOf(ig.teams), ig.parts], old, gone: words(gone.join), joining: words(joining.join), joiningNone: words(joiningNone.join),
         note: s.note, label: s.label };
     }
     return out;
   }
   const DV = await defaultVerdicts();
   const same = (list, want) => list.length > 0 && list.every(x => x === want);
-  const DW = { en: { s: "Stanislaw's team", team: "Team", ig: "Ingrid's team", goneNamed: "Sales desk no longer includes this desk",
-      gone: "Stanislaw's team no longer includes this desk", joining: "Joining Stanislaw's team", joiningNone: "Joining the team",
-      note: "Stanislaw's team uses a service", label: "Stanislaw's team" },
-    pl: { s: "Zespół Stanisława", team: "Zespół", ig: "Zespół Ingrid", goneNamed: "To stanowisko nie należy już do zespołu Sales desk",
-      gone: "To stanowisko nie należy już do zespołu Stanisława", joining: "Dołączanie do zespołu Stanisława", joiningNone: "Dołączanie do zespołu",
-      note: "Zespół Stanisława korzysta z usługi", label: "Miejsce w zespole: Zespół Stanisława" } };
+  const DW = { en: { s: "Stanislaw Nowak's team", team: "Team", ig: "Ingrid Berg's team", goneNamed: "Sales desk no longer includes this desk",
+      gone: "Stanislaw Nowak's team no longer includes this desk", joining: "Joining Stanislaw Nowak's team", joiningNone: "Joining the team",
+      note: "Stanislaw Nowak's team uses a service", label: "Stanislaw Nowak's team" },
+    pl: { s: "Zespół: Stanislaw Nowak", team: "Zespół", ig: "Zespół: Ingrid Berg", goneNamed: "To stanowisko nie należy już do zespołu Sales desk",
+      gone: "To stanowisko nie należy już do zespołu „Stanislaw Nowak”", joining: "Dołączanie do zespołu „Stanislaw Nowak”", joiningNone: "Dołączanie do zespołu",
+      note: "Zespół „Stanislaw Nowak” korzysta z usługi", label: "Miejsce w zespole: „Stanislaw Nowak”" } };
   const dv = {
     en: () => same(DV.en.s, DW.en.s),
     pl: () => same(DV.pl.s, DW.pl.s),
@@ -416,16 +419,17 @@ try {
       && DV[l].named[4] === (l === "pl" ? "Miejsce w zespole: Sales desk" : "Sales desk")),
     zespol: () => ["en", "pl"].every(l => DV[l].gone.indexOf(DW[l].gone) >= 0 && DV[l].joining.indexOf(DW[l].joining) >= 0
       && DV[l].joiningNone.indexOf(DW[l].joiningNone) >= 0 && String(DV[l].note).indexOf(DW[l].note) === 0 && DV[l].label === DW[l].label)
-      && DV.pl.gone.indexOf("Zespół Stanisława") < 0 && DV.pl.joining.indexOf("Zespół Stanisława") < 0,
+      && DV.pl.gone.indexOf("Zespół: Stanislaw") < 0 && DV.pl.joining.indexOf("Zespół: Stanislaw") < 0,
+    old: () => same(DV.en.old, DW.en.s) && same(DV.pl.old, DW.pl.s),
     ig: () => same(DV.en.ig, DW.en.ig) && same(DV.pl.ig, DW.pl.ig),
   };
-  check(dv.en(), "tn19 a team never renamed is named \"{FIRST}'s team\" from its lead's first name on Settings' team row, Account and the desk's title, English: " + JSON.stringify(DV.en.s));
-  check(dv.pl(), "tn20 in Polish it is „Zespół {FIRST}\" with the first name in the genitive, its Polish letters restored (Stanislaw gives Stanisława): " + JSON.stringify(DV.pl.s));
-  check(dv.fg(), "tn21 a lead named \"Family, Given\" gives the first word after the comma, English and Polish: " + JSON.stringify({ en: DV.en.fg, pl: DV.pl.fg }));
+  check(dv.en(), "tn19 a team never renamed is named \"{LEAD}'s team\" by its lead's full name on Settings' team row, Account and the desk's title, English: " + JSON.stringify(DV.en.s));
+  check(dv.pl(), "tn20 in Polish, standing alone, it is „Zespół: {LEAD}\" with the name as the account gives it: " + JSON.stringify(DV.pl.s));
+  check(dv.fg(), "tn21 a lead named \"Family, Given\" is turned round, English and Polish: " + JSON.stringify({ en: DV.en.fg, pl: DV.pl.fg }));
   check(dv.none(), "tn22 with no lead's name, or a blank one, the team stays \"Team\", Polish \"Zespół\", as before: " + JSON.stringify({ en: DV.en.none, pl: DV.pl.none }));
   check(dv.named(), "tn23 a renamed team shows its own name in both languages, never translated or declined, the gone card and a \"zespole: {TEAM}\" label included: " + JSON.stringify({ en: DV.en.named, pl: DV.pl.named }));
-  check(dv.zespol(), "tn24 where a Polish sentence puts {TEAM} straight after a lower-case form of \"zespół\", a team never renamed is the genitive first name alone (the gone card, Joining); elsewhere, after a colon included, the full default; English \"{FIRST}'s team\" throughout: " + JSON.stringify({ en: [DV.en.gone, DV.en.joining, DV.en.note, DV.en.label], pl: [DV.pl.gone, DV.pl.joining, DV.pl.note, DV.pl.label] }));
-  check(dv.ig(), "tn25 a woman's name the engine's table keeps undeclined stays so with no gender known: Ingrid gives „Zespół Ingrid\", not Ingrida: " + JSON.stringify({ en: DV.en.ig, pl: DV.pl.ig }));
+  check(dv.zespol(), "tn24 inside a Polish sentence, after a colon included, a team never renamed is the lead's full name alone in quotation marks (the gone card, Joining, a relay elsewhere); English \"{LEAD}'s team\" throughout: " + JSON.stringify({ en: [DV.en.gone, DV.en.joining, DV.en.note, DV.en.label], pl: [DV.pl.gone, DV.pl.joining, DV.pl.note, DV.pl.label] }));
+  check(dv.ig() && dv.old(), "tn25 a name is never declined, and a stored name that is only a default for its lead, in either language and in today's form or the older one, is drawn as none given: " + JSON.stringify({ en: [DV.en.ig, DV.en.old], pl: [DV.pl.ig, DV.pl.old] }));
 
   /* tnp: each guard lifted in memory turns its check red. */
   const PLANT_LIST = [
@@ -440,14 +444,13 @@ try {
     ["tnp16", "catalog-v2.js", "team-name-marks", l => l.replace("V2_TEAM_NAME_MARKS_RE.test(s)", "false"), async M => M.v2TeamNameWhy("a\u0301\u0302\u0303") !== "marks"],
     ["tnp17", "catalog-v2.js", "team-name-blank", l => l.replace("!V2_TEAM_NAME_SEEN_RE.test(s)", "false"), async M => M.v2TeamNameWhy("!!!") !== "blank"],
     ["tnp18", "settings.js", "account-name-skip", l => l.replace(" data-i18n-skip", ""), async M => { const v = await pageVerdicts({ set: M }); return !allOf(v, "skip"); }],
-    ["tnp19", "team-join.js", "elsewhere-words-name", l => l.replace("teamTitle(l)", "(l&&l.lead?t(\"{FIRST}'s team\").split(\"{FIRST}\").join(l.lead):t(\"Team\"))"), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "away"); }],
+    ["tnp19", "team-join.js", "elsewhere-words-name", l => l.replace("teamNameOf(l)", "\"\""), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "away"); }],
     ["tnp21", "team-join.js", "gone-team-name", l => l.replace("teamNameOf(gone)", "\"\""), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "gone"); }],
-    ["tnp25", "team-join.js", "team-default", l => l.replace("first ? t(", "false ? t("), async M => { const v = await defaultVerdicts({ tj: M }); return v.en.s[0] !== DW.en.s; }],
-    ["tnp26", "team-join.js", "team-default-pl", l => l.replace("uiLang()===\"pl\" ? plGenitive(plFirstName(first)) : first", "first"), async M => { const v = await defaultVerdicts({ tj: M }); return v.pl.s[0] !== DW.pl.s; }],
-    ["tnp27", "team-join.js", "lead-first-comma", l => l.replace("comma>0 ? s.slice(comma+1).trim() : s", "s"), async M => { const v = await defaultVerdicts({ tj: M }); return v.en.fg[0] !== DW.en.s; }],
+    ["tnp25", "team-join.js", "team-default", l => l.replace("who ? t(", "false ? t("), async M => { const v = await defaultVerdicts({ tj: M }); return v.en.s[0] !== DW.en.s; }],
+    ["tnp26", "team-join.js", "team-default-pl", l => l.replace("who && uiLang()===\"pl\"", "false"), async M => { const v = await defaultVerdicts({ tj: M }); return v.pl.gone.indexOf(DW.pl.gone) < 0; }],
+    ["tnp27", "team-join.js", "lead-full-comma", l => l.replace("comma>0 ?", "false ?"), async M => { const v = await defaultVerdicts({ tj: M }); return v.en.fg[0] !== DW.en.s; }],
     ["tnp28", "team-join.js", "team-title-fallback", l => l.replace("|| t(\"Team\")", "|| \"\""), async M => { const v = await defaultVerdicts({ tj: M }); return v.pl.none[0] !== DW.pl.team; }],
-    ["tnp29", "team-join.js", "team-fill-own", l => l.replace("name || teamDefaultName(lead)", "teamDefaultName(lead) || name"), async M => { const v = await defaultVerdicts({ tj: M }); return v.pl.named[3].indexOf(DW.pl.goneNamed) < 0; }],
-    ["tnp30", "team-join.js", "team-after-zespol", l => l.replace("if(!name && uiLang()===\"pl\")", "if(false)"), async M => { const v = await defaultVerdicts({ tj: M }); return v.pl.gone.indexOf(DW.pl.gone) < 0; }],
+    ["tnp29", "team-join.js", "team-fill-own", l => l.replace("name || drawn", "drawn || name"), async M => { const v = await defaultVerdicts({ tj: M }); return v.pl.named[3].indexOf(DW.pl.goneNamed) < 0; }],
     ["tnp31", "signin.js", "signin-team-default", l => l.replace("teamDefaultName(team.lead) || ", ""), async M => { const v = await pageScene({ lead: "Stanislaw Nowak" }, "pl", { sg: M }); return v.parts !== DW.pl.s; }],
     ["tnp7", "catalog-offer.js", "library-team-name", l => l.replace("teamNameOf(on[0])", "\"\""), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { co: M }); return v.library !== W.en.lib; }],
   ];

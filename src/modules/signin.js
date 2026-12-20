@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -453,7 +453,7 @@ function signinSay(reason, v, p){
       return signinTrialFullWords();
     case "waiting": case "full": /* plant:wait-say */
       return p && p.team && p.team.lead
-        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."),"{LEAD}",p.team.lead)]
+        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",teamSaid(p.team.name, p.team.lead)), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."),"{LEAD}",p.team.lead)]
         : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
     case "asklead":
       return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
@@ -953,7 +953,7 @@ function signinDoorOf(v){
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:t("Working without a team"),
     line:t("This computer holds a seat. Etiuda Desk works with its own catalog."), /* plant:panel-desk-only */
     acts:[{act:"check", label:t("Check now")}, acct]};
-  const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
+  const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.name && p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
   else if(v.seat==="lapsed"){ out.moment="lapsed"; out.say=signinSay("lapsed", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
   return out;
@@ -1021,7 +1021,7 @@ function signinInvitedLine(x){
   /* An address not yet confirmed brings neither name: the nameless line. */
   if(!x.lead && !x.team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
-  const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
+  const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",teamSaid(x.team, x.lead)); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
 /* `kind` the shell's refusal, "stale" where the service refused the request's time, or "full" where no desk seat is free, or "signin" where the desk's seat was freed; in each case the invitation stays for another Join. */
@@ -1448,7 +1448,7 @@ function syncLine(s, provider){
 function signinLeftLines(v){
   return v.left.map(x=>{
     if(x.why==="no-seat") return signinTrialFullWords().join(" "); /* plant:left-no-seat-say */
-    const l=x.team ? teamLeads().find(y=>y.team===x.team) : null, name=l ? (teamNameOf(l) || teamDefaultName(l.lead)) : "";
+    const l=x.team ? teamLeads().find(y=>y.team===x.team) : null, name=l ? teamSaid(teamNameOf(l), l.lead) : "";
     return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."),"{TEAM}",name) /* plant:left-team-name */
       : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
   });

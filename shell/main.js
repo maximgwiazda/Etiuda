@@ -4408,8 +4408,8 @@ function heededChannelOf(doc) {
    names a known one again; the address is not said or handed on. */
 function relayElsewhereSay(team) {
   const w = shellWords(), shown = teamShown[team] || {}, lead = shown.lead;
-  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : w.teamUnnamed; /* plant:elsewhere-team-name */
-  teamSay(w.relayElsewhere.split("{TEAM}").join(name));
+  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : ""; /* plant:elsewhere-team-name */
+  teamSay(name ? w.relayElsewhere.split("{TEAM}").join(name) : w.relayElsewhereNone);
   if (teamElsewhere.has(team)) return;
   teamElsewhere.add(team); /* plant:elsewhere-fact */
   sendJoin(theWindow);
@@ -14864,8 +14864,9 @@ const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
         addWord: "Add to dictionary", gone: "Etiuda Desk stopped unexpectedly.", hung: "Etiuda Desk is not responding.",
         restart: "Restart", close: "Close Etiuda Desk", wait: "Wait",
+        relayElsewhereNone: "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         relayElsewhere: "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
-        teamOfLead: "{LEAD}'s team", teamUnnamed: "Team",
+        teamOfLead: "{LEAD}'s team",
         trayOpen: "Open Etiuda Desk",
         trayReplies: "Quick replies",
         trayNotesOn: "Notifications: on",
@@ -14886,8 +14887,9 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda Desk niespodziewanie się zatrzymała.",
         hung: "Etiuda Desk nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę Desk", wait: "Czekaj",
-        relayElsewhere: "{TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
-        teamOfLead: "Zespół osoby {LEAD}", teamUnnamed: "Zespół",
+        relayElsewhereNone: "Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
+        relayElsewhere: "Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
+        teamOfLead: "\u201E{LEAD}\u201D",
         trayOpen: "Otwórz Etiudę Desk",
         trayReplies: "Szybkie odpowiedzi",
         trayNotesOn: "Powiadomienia: wł.",
