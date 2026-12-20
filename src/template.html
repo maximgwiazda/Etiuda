@@ -4736,7 +4736,10 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-mt[data-page="layout"] .mt-sec[data-mt-sec="Scenario panel"],
 .sx.lm-mt[data-page="state"] .mt-sec[data-mt-sec="Personal state"]{display:block}
 .sx.lm-mt:not([data-page="storage"]) .mt-reset{display:none}
-.sx.lm-mt .mt-reset{grid-template-columns:minmax(0,1fr) auto;margin-top:16px}
+.sx.lm-mt .mt-reset{grid-template-columns:minmax(0,1fr) auto;margin-top:16px;padding-left:0;padding-right:0}
+.sx.lm-mt .mt-reset .set-label{grid-column:1}
+.sx.lm-mt .mt-reset .set-ctl{grid-column:2}
+.sx.lm-mt .sx-nav{padding-bottom:28px}
 .sx.lm-mt .mt-sec h3{margin:0;padding:12px 16px 4px;font:600 12px var(--sans);letter-spacing:.06em}
 .sx.lm-mt .mt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline;
   padding:10px 16px;border-top:1px solid var(--line);font:13.5px var(--sans)}
