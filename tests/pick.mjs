@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 213 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 214 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -164,6 +164,20 @@ try {
   const shadePick = pickAnswer("copy", { id: "c-shade", vi: 1 }), shadeDesk = deskCopy("c-shade", 1);
   check(!!shadePick && shadePick.text === shadeDesk && /paper/.test(shadeDesk) && !/linen/.test(shadeDesk),
     "1c and the second of two alternatives is that alternative alone");
+
+  /* 1c2: the other language's copy of a step or alternative it has no text for copies nothing, says which, and is counted as no copy; the
+     keyboard's and the picker's agree, and a block it does have is still copied. */
+  AS.setCards(CARDS.concat([{ id: "c-steps", c: "orders", t: "Steps", alt: 1, seq: 1, en: "First.\n\nSecond.", pl: "Pierwszy." },
+    { id: "c-alts", c: "orders", t: "Alts", alt: 1, en: "One.\n\nTwo.", pl: "Jeden." }]).map(c => Object.assign({}, c)));
+  const toastNow = () => String(els["#toast"].textContent || "");
+  const nothing = [deskCopyOther("c-steps", 1), toastNow(), deskCopyOther("c-alts", 1), toastNow()].join("|");
+  const usedAt = uses("c-steps") + uses("c-alts");
+  const pickNothing = [pickAnswer("copy", { id: "c-steps", vi: 1, other: 1 }), pickAnswer("copy", { id: "c-alts", vi: 1, other: 1 })].join("|");
+  check(nothing === "|Step 2 has no PL text, so nothing was copied.||Alternative 2 has no PL text, so nothing was copied."
+    && pickNothing === "|" && uses("c-steps") + uses("c-alts") === usedAt
+    && deskCopyOther("c-steps", 0) === "Pierwszy." && pickAnswer("copy", { id: "c-steps", vi: 0, other: 1 }).text === "Pierwszy.",
+    "1c2 a step or alternative the other language has no text for is copied as nothing and named, by the keyboard and the picker alike: " + nothing + " / " + pickNothing);
+  AS.setCards(CARDS.map(c => Object.assign({}, c)));
 
   const before = uses("c-lamp");
   pickAnswer("copy", { id: "c-lamp", vi: 0 });
@@ -3108,7 +3122,7 @@ try {
     "7a the list carries every reply up to fifty, past the nine number keys, and its count says how many of how many, in Polish too: "
     + JSON.stringify([capped.rows.length, capped.count, solo, trio, nothing, plCounts]));
 
-  /* Shift+Enter is the desk's own Shift+Enter (copyEntrySel(true)): the next language, the same block or its last. */
+  /* Shift+Enter is the desk's own Shift+Enter (copyEntrySel(true)): the next language, the same block. */
   const KETTLE = { id: "c-kettle", c: "orders", t: "Kettle", alt: 1,
     en: "{GREET} {PAX},\nThe kettle leaves on Monday.\n\nThe kettle leaves on Friday.", pl: "Kettle words in the second language." };
   deskOf([KETTLE]);
@@ -3119,12 +3133,12 @@ try {
   pickAnswer("copy", { id: "c-kettle", vi: 1 });
   const lastOther = txt(pickAnswer("copy", { last: true, other: 1 }));
   const plUses = ((PK.pack.useCounts || {})["c-kettle"] | 0);
-  /* The desk's own key copies nothing there either, and says so in a toast this stand-in has no room for. */
+  /* The desk's own key copies nothing there either. */
   const noOther = [txt(pickAnswer("copy", { id: "c-f0", vi: 0, other: 1 })), null];
-  check(o0 === d0 && /second language/.test(o0 || "") && o1 === d1 && o1 === o0 && s1 === e1 && /Friday/.test(s1 || "") && lastOther === o0
+  check(o0 === d0 && /second language/.test(o0 || "") && o1 === d1 && o1 === null && s1 === e1 && /Friday/.test(s1 || "") && lastOther === null
     && plUses > 0 && noOther[0] === noOther[1],
-    "7b Shift+Enter copies what the desk's own Shift+Enter copies: the other language, at the same block or its last, the reply copied"
-    + " last included, and nothing where the desk has nothing: " + JSON.stringify([o0 === d0, o1 === d1, s1 === e1, lastOther === o0, noOther]));
+    "7b Shift+Enter copies what the desk's own Shift+Enter copies: the other language, at the same block, and nothing where it has no such block"
+    + " or the desk has nothing, the reply copied last included: " + JSON.stringify([o0 === d0, o1 === d1, s1 === e1, lastOther === null, noOther]));
 
   /* The page's words for its keys and its note, each line holding {KEY} where its key goes; the other language by code. */
   const w7 = pickAnswer("open").words;

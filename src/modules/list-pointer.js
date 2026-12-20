@@ -502,6 +502,11 @@ function copiedToastMsg(m, lang, vi, total){
                        : code+(total>1 ? " "+(vi+1)+"/"+total : "");
   return (cardCommits(m) ? t("A commitment, ready to paste: {TITLE}, {WHAT}") : t("Ready to paste: {TITLE}, {WHAT}")).replace("{WHAT}",where).replace("{TITLE}",cardTitle(m));
 }
+/* A block the language copied has no text for is copied as nothing, never as another block, and the notice names which. */
+function missingBlockMsg(m, lang, vi){
+  return (m&&m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied."))
+    .replace("{N}",String((vi|0)+1)).replace("{LANG}",String(lang||"").toUpperCase());
+}
 function manualToastMsg(m, l, vi, total){
   if(nsGet("PickerHint") !== "1"){
     const h = eHost(), hk = eHotkey();
@@ -535,6 +540,7 @@ export {
   cardDrag,
   copiedToastMsg,
   manualToastMsg,
+  missingBlockMsg,
   wireListPointer,
   animateFoldAll
 };

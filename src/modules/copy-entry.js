@@ -1,7 +1,7 @@
 import { nextContentLang } from "./content-model.js";
 import { cardCommits, cardLang, findCard, parts } from "./card-model.js";
 import { fill } from "./intent-text.js";
-import { bumpUseCount, manualToastMsg } from "./list-pointer.js";
+import { bumpUseCount, manualToastMsg, missingBlockMsg } from "./list-pointer.js";
 import { eCopyFeedback } from "./pops.js";
 import { eNoteRecent } from "./recency.js";
 import { t, toast } from "./ui-lang.js";
@@ -20,7 +20,8 @@ function copyEntrySel(otherLang){
   const l=otherLang?nextContentLang(shown_l):shown_l;
   const ps=parts(m,l);
   if(!ps.length){ toast(t("No {LANG} version for this reply").replace("{LANG}",l.toUpperCase())); return true; }
-  const vi=Math.max(0, Math.min(ps.length-1, entrySel.vi|0));
+  const vi=Math.max(0, entrySel.vi|0);
+  if(vi>=ps.length){ toast(missingBlockMsg(m,l,vi)); return true; }
   const id=entrySel.id;
   withAgentName(ps[vi],()=>{
     copy(fill(ps[vi],m,0,l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
@@ -37,7 +38,8 @@ function copyCardPart(id, vi, anchor, other){
   if(!m) return false;
   const l=other ? nextContentLang(cardLang(m)) : cardLang(m), ps=parts(m,l);
   if(!ps.length){ toast(t("No {LANG} version for this reply").replace("{LANG}",l.toUpperCase())); return true; }
-  const k=Math.max(0, Math.min(ps.length-1, vi|0));
+  const k=Math.max(0, vi|0);
+  if(k>=ps.length){ toast(missingBlockMsg(m,l,k)); return true; }
   withAgentName(ps[k],()=>{
     // The copy is made before the step, which the lanes and the action button answer with motion.
     copy(fill(ps[k],m,0,l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
