@@ -19,6 +19,9 @@
  *   dgr11 the headings are Polish in Polish
  *   dgr12 to dgr14 lifting plant:keys-groups, plant:account-name-card and plant:account-status turns dgr2, dgr5 and dgr6 red
  *   dgr15 Quick replies stands in .sc-list.sc-two like other shortcuts with a short description in English and Polish
+ *   dgr17 opening Settings, and each section's page, asks the shell each of its questions once: a question holds the page until it is answered
+ *   dgr18 nothing is kept between two draws: what changed in the shell meanwhile is what the next draw shows
+ *   dgr19 lifting plant:settings-one-build turns dgr17 red
  *   dgr16 Zoom in, Zoom out and Default size stand as fixed rows at the end of the last group, their words from the string table
  */
 process.removeAllListeners("warning");
@@ -30,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
 const DIR = pathToFileURL(MODS).href + "/";
-const EXPECTED = 16;
+const EXPECTED = 19;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -208,11 +211,60 @@ try {
       + "one description under the first two, their words and the fixed keys' line pairs of the string table: " + (problems.join("; ") || "three rows, two languages"));
   }
 
+  /* dgr17, dgr18: the screen opened as the Menu opens it, over a page element that holds only what is drawn into it. */
+  const SCREENS = await import(MOD("screen-tabs.js"));
+  const ASKS = ["signinState", "buyState", "storeState", "loginItemState", "sizeState", "hotkeyState", "trayNotesState", "deskAiSettings", "aiState"];
+  const PAGES = ["", "account", "general", "appearance", "layout", "keys", "notifications", "ai", "reset", "about"];
+  const openings = settings => {
+    const state = { signinState: SIGNED, buyState: { offer: true }, storeState: OFFER.storeState(), loginItemState: { openAtLogin: false },
+      sizeState: { steps: [90, 100, 110], percent: 100 }, hotkeyState: { accel: "Control+Shift+Space", def: "Control+Shift+Space" }, trayNotesState: { on: true },
+      deskAiSettings: { on: false, ready: false, choice: "builtin", managed: {} },
+      aiState: { model: true, broken: false, rewordAt: "", rewordOn: true, facts: { name: "Model", maker: "Maker", licence: "MIT", bits: 8, bytes: 1e8, parameters: "100M", languages: "100", converted: "2026-01-01" } } };
+    const asked = [];
+    const host = { platform: "win32", setHotkey() {}, setLoginItem() {}, setClosePolicy() {}, setTrayNotes() {}, sizeSet() {}, reword() {} };
+    ASKS.forEach(n => { host[n] = () => { asked.push(n); return state[n]; }; });
+    hostOn(host);
+    const el = () => ({ innerHTML: "", hidden: false, scrollTop: 0, style: { setProperty() {} }, classList: quiet, querySelector: () => null, querySelectorAll: () => [],
+      contains: () => false, setAttribute() {}, getAttribute: () => null, addEventListener() {} });
+    const page = el(), rail = el(), screen = el();
+    screen.querySelector = q => (q === "#setBody" ? page : q === "#sxSecs" ? rail : null);
+    globalThis.document.getElementById = id => (id === "screenHost" ? screen : null);
+    const open = id => { asked.length = 0; settings.openSettings(id || undefined); return { asked: asked.slice(), html: page.innerHTML }; };
+    return { state, open, done: () => { SCREENS.closeScreenTab("settings"); hostOff(); } };
+  };
+  const repeats = settings => {
+    const o = openings(settings);
+    try {
+      return PAGES.map(id => {
+        const got = o.open(id);
+        const wrong = ASKS.filter(n => got.asked.filter(a => a === n).length !== 1);
+        return !got.html || wrong.length || got.asked.length !== ASKS.length ? (id || "all") + ": " + got.asked.length + " questions" : "";
+      }).filter(Boolean);
+    } finally { o.done(); }
+  };
+  const twice = repeats(SET);
+  check(!twice.length, "dgr17 opening Settings and each of its " + (PAGES.length - 1) + " section pages asks the shell " + ASKS.length + " questions, each once: " + (twice.join("; ") || "none asked twice"));
+  {
+    const o = openings(SET), onOf = (html, seg) => (new RegExp('data-seg="' + seg + '"[\\s\\S]*?</div>').exec(html) || [""])[0].split("<button").filter(b => /class="[^"]*\bon\b/.test(b)).map(b => (/data-val="([^"]*)"/.exec(b) || [])[1]).join();
+    const read = () => { const h = o.open("all").html; return ["startwin", "notesmaster", "size"].map(s => onOf(h, s)).join(" ") + " " + (h.indexOf("ai-gone") >= 0 ? "gone" : "there"); };
+    let was = "", now = "";
+    try {
+      was = read();
+      Object.assign(o.state, { loginItemState: { openAtLogin: true }, trayNotesState: { on: false }, sizeState: { steps: [90, 100, 110], percent: 110 }, aiState: { model: false } });
+      now = read();
+    } finally { o.done(); }
+    check(was === "off on 100 there" && now === "on off 110 gone", "dgr18 start with Windows, notifications, the size and the model changed in the shell between two draws are shown by the second: " + was + ", then " + now);
+  }
+
   if (PLANTS_OFF) {
+    skip("dgr19 lifting plant:settings-one-build turns dgr17 red");
     skip("dgr12 lifting plant:keys-groups turns dgr2 red");
     skip("dgr13 lifting plant:account-name-card turns dgr5 red");
     skip("dgr14 lifting plant:account-status turns dgr6 red");
   } else {
+    const twoBuilds = await planted(source("settings.js"), "return sxDrawn.secs || (sxDrawn.secs=settingsSectionsNow()); /* plant:settings-one-build */", "return settingsSectionsNow();");
+    const red = repeats(twoBuilds);
+    check(red.length === PAGES.length, "dgr19 lifting plant:settings-one-build turns dgr17 red: " + red.slice(0, 2).join("; "));
     const listText = source("shortcuts-list.js");
     const gAnchor = "const groups=SC_GROUPS; /* plant:keys-groups */";
     const lifted = await planted(listText, gAnchor, "const groups=[{head:\"All\", ids:SC_DEFS.map(d=>d.id)}];");

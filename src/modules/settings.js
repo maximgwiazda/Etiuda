@@ -17,7 +17,7 @@ import { pillsLocked, togglePillsLock, syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
+import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
@@ -929,8 +929,20 @@ function notificationsGroups(){
     ]}
   ];
 }
-/* Every section in its order, each with the groups it holds now; a section without a row is left out. */
+/* ONE DRAW OF THE SCREEN, the rail and the page together: the sections are built once for both and the shell is asked each question
+   once (host.js eAskOnce). Nothing is kept past `fn`, so the next draw shows what the shell says then. */
+let sxDrawn=null;
+function settingsDraw(fn){
+  if(sxDrawn) return fn();
+  sxDrawn={secs:null};
+  try{ return eAskOnce(fn); }finally{ sxDrawn=null; }
+}
 function settingsSections(){
+  if(!sxDrawn) return settingsSectionsNow();
+  return sxDrawn.secs || (sxDrawn.secs=settingsSectionsNow()); /* plant:settings-one-build */
+}
+/* Every section in its order, each with the groups it holds now; a section without a row is left out. */
+function settingsSectionsNow(){
   const teamsG=teamsGroups();
   return [
     {id:"account", icon:"user", name:t("Account"), lede:t("The signed-in account and its licence."), groups:accountGroups()},
@@ -1084,6 +1096,9 @@ function renderSettings(host){
   wireSectionEscape();
   scStopCapture();
   if(hkListening) hotkeyListen(null,false);
+  settingsDraw(()=>drawSettings(host));
+}
+function drawSettings(host){
   host.innerHTML=settingsScreenHtml();
   const secs=host.querySelector("#sxSecs");
   if(secs) secs.onclick=e=>{
@@ -1095,6 +1110,7 @@ function renderSettings(host){
   if(lib) lib.onclick=()=>hooks.openManage();  /* plant:sx-library-open */
   paintSettings();
 }
+function paintNavAndPage(){ settingsDraw(()=>{ paintNav(); paintSettings(); }); }
 function paintNav(){
   const host=settingsHost(), secs=host && host.querySelector("#sxSecs");
   if(secs) secs.innerHTML=settingsNavHtml(navOn());
@@ -1105,7 +1121,7 @@ function showAll(){
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
-  paintNav(); paintSettings();
+  paintNavAndPage();
   const page=host && host.querySelector("#setBody");
   if(page) page.scrollTop=0;
   sxRefocus(host,fk,was?'[data-open="'+was+'"]':"");
@@ -1117,7 +1133,7 @@ function showSection(id){
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
-  paintNav(); paintSettings();
+  paintNavAndPage();
   const page=host && host.querySelector("#setBody");
   if(page) page.scrollTop=0;
   sxRefocus(host,fk,'#sxSecs [aria-current="page"]');
@@ -1186,7 +1202,8 @@ function syncAgentNameBubble(box){
     agentNoteObs.observe(sh,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
   }
 }
-function paintSettings(){
+function paintSettings(){ settingsDraw(paintPage); }
+function paintPage(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
   const whyWas=!!syncWhyShut;
@@ -1472,7 +1489,7 @@ registerScreen("settings", {
   find: {
     words: () => t("Search settings"),
     query: () => sxQuery,
-    set: q => { sxQuery=String(q||""); paintNav(); paintSettings(); },
+    set: q => { sxQuery=String(q||""); paintNavAndPage(); },
     forget: () => { sxQuery=""; }
   }
 });
