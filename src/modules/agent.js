@@ -95,6 +95,8 @@ function wantsAgentName(raw){
   return E_SIGN_RE.test(String(raw||"")) && !agentName() && lsGet(E_NAME_ASKED)!=="1";
 }
 function roleHeld(){ return !!(roleSel && String(roleSel.value||"").trim()); }
+/* A reply naming a role while none is chosen, which the desk's own copy refuses (withAgentName). */
+function wantsRole(raw){ return /\x7bROLE\x7d/.test(String(raw||"")) && !roleHeld(); }
 /* The wheel's first appearance on the sample, said with its own line; false where it is already out. */
 function bringOutRoleWheel(){
   if(!document.body.classList.contains("role-waits")) return false;
@@ -242,6 +244,7 @@ export {
   keepTypedName,
   nameAnswered,
   wantsAgentName,
+  wantsRole,
   withAgentName,
   syncRoleWheel,
 };

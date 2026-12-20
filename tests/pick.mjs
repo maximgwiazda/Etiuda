@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 196 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 197 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -205,6 +205,23 @@ try {
   check(ask && ask.ask && ask.ask.id === "c-sign" && !("text" in ask) && uses("c-sign") === counted,
     "1m a reply signing with a name never given is handed back to the desk to ask, and not counted: " + JSON.stringify(ask));
   ST.lsSet("eNameAsked", "1");
+
+  /* cr6: a reply naming a role is the desk's to refuse while none is chosen, as its own copy does. */
+  AS.setCards([{ id: "c-role", c: "care", t: "Who answers", en: "{ROLE} answers today." }]);
+  const roleUses = uses("c-role"), roleAsk = pickAnswer("copy", { id: "c-role", vi: 0 });
+  let roleClip = null;
+  navigator.clipboard = { writeText: t => { roleClip = t; return { then() {} }; } };
+  pickAnswer("ask", { id: "c-role", vi: 0 });
+  navigator.clipboard = null;
+  const roleUsed = uses("c-role");
+  els["#roleSel"].value = "The night team";
+  const roleText = pickAnswer("copy", { id: "c-role", vi: 0 });
+  els["#roleSel"].value = "";
+  check(JSON.stringify(roleAsk) === JSON.stringify({ ask: { id: "c-role", vi: 0 } }) && roleClip === null && roleUsed === roleUses
+    && !!roleText && roleText.text === "The night team answers today." && uses("c-role") === roleUses + 1,
+    "cr6 a reply naming a role with none chosen goes to the desk's own question, copied and counted nowhere, and with one chosen it is copied: "
+    + JSON.stringify({ blank: roleAsk, deskCopied: roleClip, counted: roleUsed - roleUses, held: roleText }));
+  AS.setCards(CARDS.map(c => Object.assign({}, c)));
 
   const ev = (code, mods) => Object.assign({ code: code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }, mods || {});
   const got = [SET.hotkeyFromEvent(ev("Space", { ctrlKey: true, shiftKey: true })),

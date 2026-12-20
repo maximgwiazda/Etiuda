@@ -15,7 +15,7 @@ import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts
 import { fill, intentFieldAt, intentNavName } from "./intent-text.js";
 import { bumpUseCount, copiedToastMsg } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
-import { wantsAgentName, withAgentName } from "./agent.js";
+import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
 import { t, uiLang } from "./ui-lang.js";
 import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js";
@@ -252,7 +252,7 @@ function pickWords(){
 }
 /* THE TEXT THE DESK'S OWN COPY WOULD MAKE, counted as the desk counts a copy: the fill of the block
    in the card's language, for the chat tab in front. The shell writes it to the clipboard. A reply
-   signing with a name never given is handed back as `ask`, since the question needs the desk. `other` is the desk's
+   signing with a name never given, or naming a role with none chosen, is handed back as `ask`, since the question needs the desk. `other` is the desk's
    Shift+Enter: the next language, at the same block or its last where that language has fewer (copyEntrySel). */
 function pickBlocks(m,other){
   const l=other ? nextContentLang(cardLang(m)) : cardLang(m);
@@ -282,7 +282,7 @@ function pickCopy(id,vi,other,of){
   vi=vi|0;
   if(other && ps.length) vi=Math.min(vi,ps.length-1);
   if(vi<0 || vi>=ps.length) return null;
-  if(wantsAgentName(ps[vi])) return pickAskFor(m,vi,other,of);
+  if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
   let text=null;
   withAgentName(ps[vi],()=>{
     text=underSuggestion(of,()=>fill(ps[vi],m,0,l));

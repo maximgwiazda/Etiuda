@@ -14005,6 +14005,7 @@ What is typed here stays in this browser.`;
     syncRoleWheel: () => syncRoleWheel,
     typeAgentName: () => typeAgentName,
     wantsAgentName: () => wantsAgentName,
+    wantsRole: () => wantsRole,
     wireNameField: () => wireNameField,
     wirePaxFill: () => wirePaxFill,
     withAgentName: () => withAgentName
@@ -16742,6 +16743,9 @@ What is typed here stays in this browser.`;
   }
   function roleHeld() {
     return !!(roleSel && String(roleSel.value || "").trim());
+  }
+  function wantsRole(raw) {
+    return /\x7bROLE\x7d/.test(String(raw || "")) && !roleHeld();
   }
   function bringOutRoleWheel() {
     if (!document.body.classList.contains("role-waits")) return false;
@@ -48956,7 +48960,7 @@ What is typed here stays in this browser.`;
     vi = vi | 0;
     if (other && ps.length) vi = Math.min(vi, ps.length - 1);
     if (vi < 0 || vi >= ps.length) return null;
-    if (wantsAgentName(ps[vi])) return pickAskFor(m, vi, other, of);
+    if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
     let text = null;
     withAgentName(ps[vi], () => {
       text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
