@@ -347,7 +347,8 @@ const ASKS = {
     return first === "door" && walk[walk.length - 1] === "eRescueHide" && gone && after === "door" ? "" : JSON.stringify({ first, walk, after, gone });
   },
 };
-/* WHO SIGNS IN OVER WHAT THE LAST PERSON LEFT: an editor typed in, a conversation named and one closed. The shell takes the account's
+/* WHO SIGNS IN OVER WHAT THE LAST PERSON LEFT: an editor typed in, a Quick facts edit typed and left by closing its panel, a conversation
+   named and one closed. The Quick facts draft is held as the editor's typing is: there for the same person, gone for another. The shell takes the account's
    address off the desk as it signs out (`out`) and puts the next one's on before it says the sign-in, which it says twice. An empty
    `before` is a first account that gave no address; `restart` ends the desk while signed out and starts it again with its conversations, which a quit seals. What is left on the page once the second is seated, and whether the sign-in screen came down before the
    page started again. */
@@ -356,6 +357,8 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
   await page.evaluate(before => {
     const put = name => { const p = document.getElementById("pax"); p.value = name; p.dispatchEvent(new Event("input", { bubbles: true })); };
     put("Ann"); addTab(); put("Bea"); closeActiveTab();
+    toggleFactsPanel(); document.getElementById("factsEditBtn").click();
+    document.getElementById("factsEdit").value += " QQDRAFT"; closeFactsPanel();
     if (!before) { localStorage.removeItem("eAccountAddress"); window.__say(window.E_HOST.signinState(), ["signin"]); }
     window.__first = true;
   }, before);
@@ -378,10 +381,14 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
   await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-first-signin"), { timeout: 20000 });
   const r = await page.evaluate(() => {
     const said = [...document.querySelectorAll("input, textarea")].map(x => x.value).join("\n") + document.body.innerText + sessionStorage.getItem("eSessionTabs");
-    return { again: !window.__first, readable: /@|example/.test(localStorage.getItem("eDeskOwner") || "@"), lowered: sessionStorage.getItem("lowered") === "1", editor: /ZZZ/.test(said), open: /Ann/.test(said), closed: /Bea/.test(said) || reopenClosedTab() };
+    const out = { again: !window.__first, readable: /@|example/.test(localStorage.getItem("eDeskOwner") || "@"), lowered: sessionStorage.getItem("lowered") === "1", editor: /ZZZ/.test(said), open: /Ann/.test(said), closed: /Bea/.test(said) || reopenClosedTab() };
+    if (!factsPanelOpen()) toggleFactsPanel();
+    const fp = document.getElementById("factsPanel");
+    out.facts = !!fp && fp.classList.contains("editing") && /QQDRAFT/.test(document.getElementById("factsEdit").value);
+    return out;
   });
   await ctx.close();
-  return Object.assign(r, { none: r.again && !r.editor && !r.open && !r.closed, all: !r.again && r.editor && r.open && r.closed });
+  return Object.assign(r, { none: r.again && !r.editor && !r.open && !r.closed && !r.facts, all: !r.again && r.editor && r.open && r.closed && r.facts });
 }
 /* A copy counted and not yet written when the desk stops or goes to another account. `desk` is the file's keys; each patch is kept with the
    load that sent it. Before the word of a sign-in the shell takes the last person's keys off the desk and tells the page: `gone`. */
