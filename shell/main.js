@@ -6956,8 +6956,8 @@ function relayProbeNext() { return relayProbeMs; }
 /* Starts, keeps or stops the channel layer to match relayHere, and says once for each team whose relay it will not follow. */
 function relayRun() {
   if (deskKeys === undefined) deskKeys = readDesk();
-  if (deskTurning) return null;
   doorLeavesOwed(); /* plant:door-leaves-start */
+  if (deskTurning) return null;
   for (const t of Object.keys(teamChannel)) {
     if (!pinTrusted(t) || relayFollowed(t) || relaySaidFor.has(t)) continue;
     relaySaidFor.add(t);

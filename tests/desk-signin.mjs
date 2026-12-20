@@ -3525,7 +3525,7 @@ CASES.switchShared = () => {
   const switchOut = tryDeclText("async function signinSwitchOut(");
   const shape = /^function signinOutNow\(\) \{\n  if \(signinBusy\) return signinView\(\);\n  const s = signinState\(\), me = signinIdentity\(false\);\n  if \([^\n]*\) return signinView\(\); \/\* plant:out-managed \*\/\n  signinLeave\(s, me\);\n  signinSaid = "";\n  signinSave\(\);\n  tellSignin\(\);\n  return signinView\(\);\n\}$/.test(outNow);
   const calls = press.match(/signinLeave\([^)]*\)/g) || [], take = press.indexOf("signinTake(");
-  const once = calls.length === 2 && calls.every(c => c === "signinLeave(st, me, true)") && press.lastIndexOf("signinLeave(") < take
+  const once = calls.length === 2 && calls.join() === "signinLeave(st, me, true),signinLeave(st, was, true)" /* `was`: the key the account left held its place under */ && press.lastIndexOf("signinLeave(") < take
     && /if \(out === true\) \{ signinLeave/.test(press) && /if \(other && out === null && /.test(press);
   return shape && once && leave.indexOf("signinOutWanted(s, me)") > 0 && switchOut.indexOf("signinOutWanted(s, me)") > 0 && leave.indexOf("signinOutSend(") > 0
     && leave.indexOf("storeForget()") > 0 && leave.indexOf("s.held = null;") > 0;
@@ -4308,6 +4308,8 @@ function landStand(sec, swap, serve, loopQ) {
     /* The store off and its look after a seat counted, never run: tests/desk-store-shell.mjs holds them. */
     storeOn: () => false, storeTokenTake: () => {}, storeTurn: () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeLeaveNow: () => Promise.resolve(true), storeStartSeated: () => Promise.resolve(false),
     storeEndAgain: () => Promise.resolve(false), signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
+    /* One key for every account: tests/desk-store-shell.mjs holds each account's own. */
+    deskTurnFor: () => null, storeWhoOf: () => "", deskSetTurn: async () => true, deskOwned: () => {}, resetLeaveClaim: async () => null, resetLeaveAdd: () => {},
   };
   const names = Object.keys(vals);
   const body = "let signinClick = null, signinBusy = null, signinSaid = \"\", signinOutFlight = null;\n" + text + "\nreturn { view: signinView };";
@@ -7182,9 +7184,12 @@ const outside = outsideNames(MAIN);
    certificate and write the request there (ds11d), and for Buy to carry the sign-in code to the order page (tests/desk-buy.mjs), none
    of which gates anything; and to hand a team's relay its seat on a licence that follows Entra, which the relay judges and nothing
    on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11).
-   The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2). */
+   The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2).
+   And whose the desk's key is (deskOwnerNow to deskKeyHeld, with the channel and the seat's mark let go as the sets change): which account is
+   signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4). */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow",
-  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState"];
+  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState",
+  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));

@@ -1874,10 +1874,10 @@ function browserOf(world, mode) {
     const q = new URL(url).searchParams, port = new URL(q.get("redirect_uri")).port;
     let r = await loopGet(port, "/?" + answer(q, false) + "&state=" + encodeURIComponent(q.get("state")));
     if (r.status === 303) r = await loopGet(port, r.location);
-    for (let i = 0; i < 3 && r.status === 303 && (r.location.indexOf(MS_AUTH + "?") === 0 || r.location.indexOf(G_AUTH + "?") === 0); i++) {
+    for (let i = 0; i < 3 && r.status === 303 && (r.location.replace("/organizations/", "/common/").indexOf(MS_AUTH + "?") === 0 /* a managed computer asks work accounts alone */ || r.location.indexOf(G_AUTH + "?") === 0); i++) {
       b.urls.push(r.location);
       const q2 = new URL(r.location).searchParams;
-      if (mode.holdFolder) { b.atFolder = true; await mode.holdFolder; }
+      if (mode.holdFolder && /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(q2.get("scope") || "")) { b.atFolder = true; await mode.holdFolder; }
       r = await loopGet(port, "/?" + answer(q2, false) + "&state=" + encodeURIComponent(q2.get("state")));
       if (r.status === 303) r = await loopGet(port, r.location);
       b.again.push(await loopGet(port, "/?code=again&state=" + encodeURIComponent(q2.get("state"))));
@@ -2275,7 +2275,7 @@ async function noOfferAsideScene(src) {
     const asked = { pages: r.b.urls.length, folder: w.forms.concat(r.b.urls.map(u => new URL(u).search)).filter(x => /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(decodeURIComponent(x))).length,
       stores: w.graph.length + w.drive.calls.length + w.relay.length + w.service.filter(x => { try { return !!JSON.parse(x).rt; } catch { return false; } }).length };
     const said = Array.from(new Set(rows)).join("");
-    out[how] = { ok: b === "//" && a === "a1/catalog/alpha.ec" && bBack === "b1//" && (how === "off" || (asked.pages === 4 && asked.folder === 0 && asked.stores === 0 && said === "")), b, a, bBack, asked, said };
+    out[how] = { ok: b === "//" && a === "a1/catalog/alpha.ec" && bBack === "b1//" && (how === "off" || (asked.pages === 7 /* each of the three later presses is sent on once, for the account's own key */ && asked.folder === 0 && asked.stores === 0 && said === "")), b, a, bBack, asked, said };
   }
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
