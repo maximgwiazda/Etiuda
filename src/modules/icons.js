@@ -194,7 +194,10 @@ const CAT_ICON_HINTS=[
      category. */
   [/minor|child|infant|kid|famil/i,"child"],[/link|connect/i,"link"],
   [/hold|wait|pause/i,"pause"],[/idle|time|remind/i,"clock"],
-  [/change|amend|modif/i,"undo"]
+  [/change|amend|modif/i,"undo"],
+  /* Last, so a name that hits an earlier entry keeps it; each stem is the start of a word ("border" takes no parcel). */
+  [/(?<![\p{L}\p{N}])(?:deliver|shipping|courier)/iu,"truck"],[/(?<![\p{L}\p{N}])(?:parcel|order)/iu,"parcel"],[/(?<![\p{L}\p{N}])(?:damage|broken|fault|defect)/iu,"broken"],
+  [/(?<![\p{L}\p{N}])(?:receipt)/iu,"receipt"],[/(?<![\p{L}\p{N}])(?:warrant|guarantee)/iu,"shield"],[/(?<![\p{L}\p{N}])(?:repair|clean)/iu,"brush"]
 ];
 /* A Polish name's drawing, read before the English hints, first match wins. A stem matches at the start of a word, Polish letters counting as
    letters (\b does not), and the order matters: a car before a plane, a split and a link before a booking. Studio holds the same list. */
@@ -212,7 +215,9 @@ const CAT_ICON_HINTS_PL=[
   [/(?<![\p{L}\p{N}])(?:zakończ|pożegn|zamkn)/iu,"check"],[/(?<![\p{L}\p{N}])(?:przepros|eskalac)/iu,"heart"],
   [/(?<![\p{L}\p{N}])(?:notat|wewnętrzn|komentarz)/iu,"note"],[/(?<![\p{L}\p{N}])(?:partner|agencj|pośredni)/iu,"circles"],
   [/(?<![\p{L}\p{N}])(?:dziec|niemowl|rodzin|małolet)/iu,"child"],[/(?<![\p{L}\p{N}])(?:oczekiw|czekan|wstrzym)/iu,"pause"],
-  [/(?<![\p{L}\p{N}])(?:przypomn|termin(?!al|olog)|godzin)/iu,"clock"],[/(?<![\p{L}\p{N}])(?:zmian)/iu,"undo"]
+  [/(?<![\p{L}\p{N}])(?:przypomn|termin(?!al|olog)|godzin)/iu,"clock"],[/(?<![\p{L}\p{N}])(?:zmian)/iu,"undo"],
+  [/(?<![\p{L}\p{N}])(?:dostaw|wysyłk|kurier)/iu,"truck"],[/(?<![\p{L}\p{N}])(?:paczk|przesyłk|zamówien)/iu,"parcel"],[/(?<![\p{L}\p{N}])(?:uszkodz|stłucz|usterk|awari)/iu,"broken"],
+  [/(?<![\p{L}\p{N}])(?:paragon|rozlicz)/iu,"receipt"],[/(?<![\p{L}\p{N}])(?:gwaranc)/iu,"shield"],[/(?<![\p{L}\p{N}])(?:naprawa|napraw|czyszcz|pielęgn)/iu,"brush"]
 ];
 const ICON_STAR_ON=_svg("ic ic-fill",_STAR);
 const ICON_STAR_OFF=_svg("ic",_STAR);
