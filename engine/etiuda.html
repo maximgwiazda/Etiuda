@@ -36206,6 +36206,7 @@ What is typed here stays in this browser.`;
   var branchTimer = 0;
   var branchBusy = null;
   var branchAgain = false;
+  var branchLeft = false;
   function looseOrigin(make) {
     let id = String(lyGet("LooseId") || "");
     if (!id && make) {
@@ -36225,7 +36226,7 @@ What is typed here stays in this browser.`;
     if (loose ? !origin && !holds : !origin || !origin.id || !/^sha256:[0-9a-f]{64}$/.test(String(origin.pin || ""))) return Promise.resolve(false);
     const stemOf = (o) => catalogFileStem(catalogNameOfFile(catalogFileName())) + "-" + branchHex(o);
     const own = () => holds ? eBranchIdentity().then((who) => {
-      if (!who || eLayer() !== layer || loose && catalogLoaded()) return { ok: false };
+      if (!who || branchLeft || eLayer() !== layer || loose && catalogLoaded()) return { ok: false };
       if (!origin) origin = looseOrigin(true);
       return origin ? eWriteBranch(stemOf(origin), JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who, origin))))) : { ok: false };
     }) : eWriteBranch(origin ? stemOf(origin) : "", "");
@@ -36239,7 +36240,11 @@ What is typed here stays in this browser.`;
     });
     return branchBusy;
   }
-  eDeskHolds(null, () => clearTimeout(branchTimer));
+  eDeskHolds(null, () => {
+    clearTimeout(branchTimer);
+    branchAgain = false;
+    branchLeft = true;
+  });
   function scheduleDeskBranch() {
     if (!eHasBranch()) return;
     clearTimeout(branchTimer);
