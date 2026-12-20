@@ -416,7 +416,8 @@ const SAMPLE_EDITIONS = [
   [262857, "b58f2a63d6c8068d70a7275e21480af80721708238780b7be7789023a0ac0480"],
   [257537, "ad052062c22cb5e0976fa4df28fbd2185f3cee81d09d61ac01b58a01d0f5eb00"],
   [257551, "30b66b5502d936f6da2737aea3cc6321b700ab01e3910637016ca4e6f720d855"], /* never shipped: main held it between two folds of one rename; kept because the history walk names it as the edition before this one */
-  [257663, "dd09280ed2325bf2889827031d1768c824787313289a826c1439de8af81e344e"]
+  [257663, "dd09280ed2325bf2889827031d1768c824787313289a826c1439de8af81e344e"],
+  [259249, "384f511b88c01531621552fb3fcc8acea3dd29e2861cc6ba97358ec63384d9a6"]
 ];
 /* NEVER COUNTED AHEAD OF ANOTHER CATALOG, the second half of the ruling above: the sample goes to
    the end of every list of candidates, so a folder holding one real catalog opens that one and a
@@ -11159,6 +11160,8 @@ function signinViewOf(kept, o) {
 function signinSettle(held, ans, now, deskNow, clockIssued) {
   const settled = signinSettleSeat(held, ans, now, deskNow, clockIssued);
   if (settled.cert) settled.seated = true; /* plant:seated-settle */
+  /* The service ended this account's sign-in here, freed, without a role or removed: so until a certificate comes again. */
+  if (ans.ok && ans.cert) delete settled.released; else if (settled.freed > 0) settled.released = true;
   return Object.assign(settled, { revoked: signinRevokedNext(held && held.revoked, ans.revoked) }); /* plant:revoked-settle */
 }
 function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
@@ -11285,6 +11288,7 @@ function signinFileRead(text, packed) {
   if (out.held && out.held.cert && Number.isSafeInteger(h.ended) && h.ended > 0) out.held.ended = h.ended; /* plant:ended-file */
   /* A seat a lead took back, kept where no certificate is (signinSettleSeat). */
   if (out.held && !out.held.cert && Number.isSafeInteger(h.freed) && h.freed > 0) out.held.freed = h.freed; /* plant:freed-file */
+  if (out.held && (h.released === true || out.held.freed > 0)) out.held.released = true;
   if (out.held && out.held.freed > 0 && (h.freedWhy === "signed-out" || h.freedWhy === "removed")) out.held.freedWhy = h.freedWhy; /* plant:freed-why-file */
   if (out.held) Object.assign(out.held, signinWordsOf(out.held.cert ? signinHoldingOf(h.holding) : null, signinTrialsOf(h.trials))); /* plant:words-file */
   if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */
@@ -12222,6 +12226,7 @@ function signinTake(provider, got, ans, now, access) {
   const s = signinState();
   /* The service said this account's tenant is managed, or that it is not (an ordinary seat): kept whatever the answer, for Buy. */
   if (ans.managed === true || ans.ok) { const was = !!s.licenceManaged; if (ans.managed === true) s.licenceManaged = true; else delete s.licenceManaged; if (was !== !!s.licenceManaged && !ans.ok) signinSave(); }
+  if (!ans.ok && s.held && /^(signin|no-role|removed)$/.test(ans.reason) && signinHeldIs(s.held, provider, got.sub)) { s.held.released = true; signinSave(); }
   if (!ans.ok && ans.reason !== "full") return false; /* plant:take-refused */
   /* An answer naming no refresh token (a second authorization of the same account) keeps the one sealed, as a renewal does. */
   const was = s.held, sameAccount = () => signinHeldIs(was, provider, got.sub);
@@ -12230,6 +12235,7 @@ function signinTake(provider, got, ans, now, access) {
   base.revoked = s.revoked || null; /* plant:revoked-survives */
   if (access === true) base.access = true;
   if (was && was.seated === true && sameAccount()) base.seated = true; /* plant:seated-same */
+  if (was && was.released === true && sameAccount()) base.released = true;
   /* What the same account dismissed of the teams it left stays dismissed; signinSettle keeps those still said. */
   if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */
   /* The same account signed in again keeps the certificate it holds, its words and its `ended`, as a renewal does (signinSettle). */
@@ -12254,13 +12260,15 @@ function signinHeldIs(held, provider, sub) {
   return !!held && held.provider === provider && !!held.sub && signinSame(signinKept(safeStorage, held.sub), String(sub));
 }
 /* Whether the computer keeps the account state `st` holds: managed, not shared, and that account has held a seat here (`seated`, kept
-   in signin.json from its first certificate on, a lapse or a lost seat included). One that never held one may be replaced or signed out. */
+   in signin.json from its first certificate on, a lapse, a licence ended or a service not reached included). One that never held one,
+   or whose sign-in the service has ended (`released`), may be replaced or signed out. */
 function signinAccountKept(st) {
   const m = st && st.managed;
   /* Machine policy not answered (MANAGED_WAITING): nothing judges the account held, which waits for the answer, and so do Sign out
      and another account's sign-in. */
   if (m && m.waiting === true) return !!st.held; /* plant:kept-waits */
   return !!m && !!m.managed && !m.shared && !!st.held && st.held.seated === true /* plant:kept-seated */
+    && !(st.held.released === true) /* plant:kept-released */
     && !signinPolicyRefuses(st.held); /* plant:kept-policy */
 }
 /* Whether machine policy as it stands refuses the account `held` (what signinTokens says as signin-tenant): its provider no longer
@@ -12270,7 +12278,7 @@ function signinPolicyRefuses(held) {
   const known = signinKnown(held.provider);
   return !known || !signinPinOk(known.pin, held.org); /* plant:policy-refuses */
 }
-/* A MANAGED COMPUTER THAT IS NOT SHARED KEEPS ITS ACCOUNT (decision 49): true where state `st` holds a sign-in the computer keeps
+/* A MANAGED COMPUTER THAT IS NOT SHARED KEEPS ITS ACCOUNT: true where state `st` holds a sign-in the computer keeps
    (signinAccountKept) whose account can be opened and `sub` is another's. A sub that can no longer be opened lets the sign-in through,
    so a lost keyring never locks the desk. */
 function signinOtherHeld(st, sub) {
@@ -12344,6 +12352,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
+        await storeStartSeated(); /* plant:start-before-told */
         if (io.store === true && signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter(run, io, p, me.key, got); else storeTurn();
       } /* plant:store-signin */
       signinSaid = ans.ok ? "signin-done" : ans.reason;
@@ -13689,16 +13698,15 @@ function storeAsideRetire(dir) {
   } catch (e) { console.error("etiuda: " + dir + ", brought back in full, could not be removed - " + e.message); }
 }
 
-/* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated and the service offers it a store: at that account's
-   first look what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back in
-   its place (storeBringBack), and the page is told once (storeAsideSay, "start"). store.json's `who` names whose content the desk holds
+/* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated, an act of this computer alone, whether or not the
+   service offers a store or sync is on: at that account's sign-in what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back
+   in its place (storeBringBack), and the page is told once (storeAsideSay, "start"). store.json's `who` names whose content the desk holds
    throughout, "" on a new desk, which has nothing to set aside, so a stop or a failure at any step leaves each part in one place, under its
-   owner's name; the desk stays held (`ask`) and the next look goes on. "kept" where a set-aside failed and something stays in its folder. True
-   where the desk now starts from this account. */
+   owner's name; the desk stays held (`ask`) and the next look goes on. "kept" where a set-aside failed and something stays in its folder. True where the desk now starts from this account. */
 let storeStarting = false, storeAsideSay = "";
 async function storeStartNow() {
   const who = storeWho(signinState().held);
-  if (storeStarting || !who || !storeOffered()) return false; /* plant:start-offer */
+  if (storeStarting || !who) return false; /* plant:start-no-offer */
   if (!storeHeld() && !storeMine()) return false;
   for (const a of storeAsides(who, true)) if (!a.kept) storeAsideRetire(a.dir); /* plant:retire-again */
   if (!storeHeld()) try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); return false; } /* plant:turn-again */
@@ -13751,6 +13759,12 @@ async function storeStartNow() {
     if (set) storeAsideSay = "start";
     return !!set;
   } finally { storeStarting = false; tellStore(); }
+}
+/* The same at the sign-in itself, before the page is told of it and before the folder is asked in the browser: the page starts again at
+   that word and draws the desk it finds. A failure is taken up by the look. */
+async function storeStartSeated() {
+  if (harnessLaunch() && !signinLabHeld()) return false;
+  try { return await storeStartNow(); } catch { return false; }
 }
 /* THE LOOK, after each seated sign-in or renewal: one at a time, never on a harness start save the sign-in lab's, and only where sync
    may be on and a certificate of this desk stands. Where nothing seals for real, nothing is kept and the look is "unavailable" with no

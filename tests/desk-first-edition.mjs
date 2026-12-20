@@ -25,7 +25,7 @@ const EXPECTED = 3;
 /* was: "This desk waits for the team's lead to publish a first edition." / "To stanowisko czeka na pierwsze wydanie od lidera zespołu." (placeholders); the copywriter's words */
 const EN = "No revision is published for this team yet. The first opens here automatically.";
 const EN_HTML = EN;
-const PL = "Ten zespół nie ma jeszcze opublikowanej wersji. Pierwsza otworzy się tu automatycznie.";
+const PL = "Ten zespół nie ma jeszcze opublikowanego wydania. Pierwsze otworzy się tu automatycznie.";
 
 let asserted = 0, failed = 0;
 function check(ok, line) {

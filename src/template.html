@@ -705,7 +705,7 @@ body.e-backdrop{background:transparent}
    band pixel the tint leaves uncovered arrives sharp however heavy the scrim. Measured with a
    dialog up, band alpha .93 against 1.00 over the cards and 3.0x their edge energy. The floor
    goes back under the whole window while one is open, the tint above it unchanged. */
-body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest)){background:var(--bg)}
+body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest):not(.e-under-door)){background:var(--bg)}
 body.e-backdrop .dotfield{background:var(--bg)}
 body.e-backdrop header{
   background:linear-gradient(var(--header-bg) 0 0) no-repeat left bottom/100% calc(100% - var(--band-h,36px));
@@ -4026,10 +4026,14 @@ body.e-first-signin #railHit,
 body.e-first-signin #intentRail,
 body.e-first-signin #lanes,
 body.e-first-signin .fills,
-body.e-first-signin #tabsWrap,
+body.e-first-signin #sampleMark,
 body.e-first-signin .stage>.scroller>.shell{display:none!important}
+/* The tab strip leaves unseen and keeps its place: it gives the band its height, and the band is one height on every screen. */
+body.e-first-signin #tabsWrap{visibility:hidden!important} /* plant:door-band-height */
 body.e-first-signin header{padding-bottom:0;border-bottom:0}
 body.e-first-signin .stage>.dotfield{content-visibility:hidden}
+/* What stood open when the door rose over the desk (signin.js, doorCover): kept as it was, not drawn, not reached. */
+.e-under-door,.e-under-door *{visibility:hidden!important;pointer-events:none!important}
 .fs-screen{grid-area:1/1;position:relative;z-index:2;min-height:0;background:var(--bg);color:var(--ink);overflow:auto;display:flex;flex-direction:column}
 .fs-screen[hidden]{display:none!important}
 .fs-grid{display:grid;grid-template-columns:1fr 1fr;flex:1 1 auto;min-height:100%}
@@ -4734,7 +4738,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-mt[data-page="storage"] .mt-sec[data-mt-sec="Desk"],
 .sx.lm-mt[data-page="layout"] .mt-sec[data-mt-sec="Layout"],
 .sx.lm-mt[data-page="layout"] .mt-sec[data-mt-sec="Scenario panel"],
-.sx.lm-mt[data-page="state"] .mt-sec[data-mt-sec="Personal state"]{display:block}
+.sx.lm-mt[data-page="state"] .mt-sec[data-mt-sec="Changes on this desk"]{display:block}
 .sx.lm-mt:not([data-page="storage"]) .mt-reset{display:none}
 .sx.lm-mt .mt-reset{grid-template-columns:minmax(0,1fr) auto;margin-top:16px;padding-left:0;padding-right:0}
 .sx.lm-mt .mt-reset .set-label{grid-column:1}

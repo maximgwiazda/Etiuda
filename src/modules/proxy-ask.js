@@ -33,9 +33,11 @@ function proxyAskSend(id,username,password){
   proxyAskNext();
 }
 /* A field the person is typing in keeps the keyboard: a question arriving mid-sentence would otherwise
-   take the rest of that sentence, and Enter would send it to the proxy as a user name. */
+   take the rest of that sentence, and Enter would send it to the proxy as a user name. A field that takes no typing, or one
+   leaving with the question just answered, keeps nothing. */
 function proxyAskTyping(){
   const a=document.activeElement;
+  if(a && (a.readOnly || (typeof a.closest==="function" && a.closest("[inert]")))) return false; /* plant:proxy-ask-not-typing */
   return !!(a && (a.tagName==="INPUT" || a.tagName==="TEXTAREA" || a.tagName==="SELECT" || a.isContentEditable));
 }
 function proxyAskOpen(q){

@@ -1,7 +1,7 @@
 import { CATS } from "./content-model.js";
 import { M, WHO_BASE, normWhoList } from "./stock.js";
 import { lyGet, lySet,
-  eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome } from "./storage.js";
+  eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome, eDeskHolds } from "./storage.js";
 import { t, fileStamp } from "./ui-lang.js";
 import { statusEvent, statusProblem } from "./status-text.js";
 import { hooks } from "./hooks.js";
@@ -276,8 +276,11 @@ function savePack(dirtyIds){
   return ok;
 }
 /* The layer as the desk now holds it, read again in place: counts not yet written go first, since loadPack reads them back from
-   their own keys, and every card's pool signature moves. */
-function takePack(){ flushStats(); loadPack(); ePackEpoch++; }
+   their own keys, and every card's pool signature moves. A layer taken away whole goes with the counts made over it. */
+function takePack(){
+  if(lyGet("Pack")==null) dropStats(); else flushStats();
+  loadPack(); ePackEpoch++;
+}
 /* A COUNT CHANGES NO CARD'S MARKUP, and ePackEpoch heads every card's pool signature, so a count
    saved through savePack rebuilt every shown card on the next render. Counts are written here,
    after the act that counted them; a savePack in between carries them. */
@@ -293,6 +296,8 @@ function saveStats(){
     addEventListener("beforeunload", flushStats);
   }
 }
+function dropStats(){ clearTimeout(eStatsT); eStatsT=0; }
+eDeskHolds(flushStats, dropStats);
 function flushStats(){
   if(!eStatsT) return false;
   clearTimeout(eStatsT); eStatsT=0;

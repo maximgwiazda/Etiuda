@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 352;
+const EXPECTED = 364;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -100,7 +100,7 @@ function worldOf(o) {
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
     const raw = init && init.body !== undefined && init.body !== null ? Buffer.from(init.body) : null, body = raw ? raw.toString("utf8") : "";
-    if (u === "https://login.microsoftonline.com/common/oauth2/v2.0/token") {
+    if (/^https:\/\/login\.microsoftonline\.com\/(common|organizations)\/oauth2\/v2\.0\/token$/.test(u)) { /* a managed computer asks work accounts alone */
       w.forms.push(body);
       /* A code the browser stand-in was given: its ID token carries that request's nonce, and the folder's token only for a code of the folder's own request. */
       const form = new URLSearchParams(body);
@@ -119,7 +119,7 @@ function worldOf(o) {
       if (opt.refuseFolder && /Files\.ReadWrite\.AppFolder/.test(new URLSearchParams(body).get("scope") || ""))
         return json(400, { error: "invalid_grant", error_description: "AADSTS65001: The user or administrator has not consented to use the application." });
       const now = Date.now();
-      return json(200, { token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: SUB, preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }),
+      return json(200, { token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: w.refreshSub || SUB, preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }),
         refresh_token: "rt-next", access_token: w.access, expires_in: 3600 });
     }
     if (u === "https://oauth2.googleapis.com/token") {
@@ -283,7 +283,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog"];
+  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -1891,7 +1891,7 @@ async function signinFlow(src, mode) {
   if (mode.world) Object.assign(world, mode.world);
   if (Array.isArray(mode.log)) { const real = world.fetch; world.fetch = (u, init) => { mode.log.push({ method: String(init && init.method || "GET"), url: String(u), body: init && init.body != null ? Buffer.from(init.body).toString("utf8") : "" }); return real(u, init); }; }
   const b = browserOf(world, mode);
-  const shell = boot(src, { world, lab: labOf(), store: mode.store, policyText: mode.policyText, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
+  const shell = boot(src, { world, ud: mode.ud, lab: labOf(), store: mode.store, policyText: mode.policyText, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
   const { T } = shell;
   const e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined };
   const provider = mode.provider || "microsoft";
@@ -2232,30 +2232,48 @@ async function pictureRefusedKindsScene(src) {
   return { ok, detail: brief({ out, own, both }) };
 }
 
-/* (n1) WITHOUT THE OFFER THE SHELL'S OWN HANDLERS REFUSE: the account question's answer and the switch are refused by the shell itself,
-   whatever the page can reach: Start from my account sets nothing aside (the catalog where it was, no Set aside folder, desk.json as it
-   was), and This computer turns nothing off (store.json unchanged). */
+/* (n1) WITHOUT THE OFFER the switch is refused by the shell itself, whatever the page can reach: This computer turns nothing off
+   (store.json unchanged). */
 async function noOfferHandlersScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  const dir = T.storeSyncFolder();
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "kept.ec"), "KEPT\n");
-  T.patchDesk(JSON.stringify({ eTheme: "dark" }));
-  /* The same account, its offer gone: the switch refused by the shell. */
+  const r = await renewScene(src), T = r.shell.T, UD = r.shell.UD;
   T.signinState().held.storeOffer = false;
-  const storeA = fs.readFileSync(path.join(UD, "store.json"), "utf8");
+  const before = fs.readFileSync(path.join(UD, "store.json"), "utf8");
   await T.storeSetNow("here");
-  const storeSame = fs.readFileSync(path.join(UD, "store.json"), "utf8") === storeA;
-  const heldA = T.signinState().held;
-  T.signinOutNow();
-  seatAnother(T, w, heldA);
-  T.signinState().held.storeOffer = false;
-  const deskBefore = fs.readFileSync(path.join(UD, "desk.json"), "utf8");
-  const ans = await startOf(T, UD);
-  const aside = fs.existsSync(path.join(UD, "Previous account"));
-  const kept = fs.existsSync(path.join(dir, "kept.ec")), deskSame = fs.readFileSync(path.join(UD, "desk.json"), "utf8") === deskBefore;
-  const ok = !!ans && ans.ok === false && !aside && kept && deskSame && storeSame;
-  return { ok, detail: brief({ answer: ans && ans.ok, aside, kept, deskSame, storeSame }) };
+  const same = fs.readFileSync(path.join(UD, "store.json"), "utf8") === before;
+  return { ok: same, detail: brief({ storeSame: same }) };
+}
+/* (n4) WHOSE WORK THE DESK HOLDS HANGS ON NO OFFER: the service giving no store, A's cards, catalog and catalog files go aside when B signs
+   in and are back when A does, each before the page hears of the sign-in; no folder is asked of the provider, no store of the service or
+   the relay, and the row is not shown. A's own switch off, a store offered, the same moves are made; B's sync is then B's own. */
+async function noOfferAsideScene(src) {
+  const out = {};
+  for (const how of ["microsoft", "google", "off"]) {
+    const provider = how === "off" ? "microsoft" : how, r = await signinFlow(src, { provider, noOffer: how !== "off", quiet: true, store: how === "off" ? { off: true } : undefined });
+    const T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder(), told = [], rows = [];
+    fs.mkdirSync(dir, { recursive: true });
+    const alpha = ecText("alpha", "A's");
+    fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+    T.patchDesk(JSON.stringify({ ePack: packText("a1"), eCatalog: alpha }));
+    const now = () => [cardsOf(UD), keysOf(UD).eCatalog === alpha ? "catalog" : "", fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join()].join("/");
+    const look = () => { const v = T.storeView(); rows.push(v.shown ? "shown" : "", v.say || ""); };
+    T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, v) => { if (ch === "etiuda:signin" && v.signedIn && v.works) told.push(now()); if (ch === "etiuda:store") look(); } } });
+    const press = async sub => {
+      T.signinOutNow();
+      const from = told.length;
+      r.mode.sub = sub;
+      await pressAgain(r, provider);
+      look();
+      return Array.from(new Set(told.slice(from).concat(now()))).join(" ");
+    };
+    const b = await press("sub-of-another-person");
+    T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+    const a = await press(SUB), bBack = await press("sub-of-another-person");
+    const asked = { pages: r.b.urls.length, folder: w.forms.concat(r.b.urls.map(u => new URL(u).search)).filter(x => /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(decodeURIComponent(x))).length,
+      stores: w.graph.length + w.drive.calls.length + w.relay.length + w.service.filter(x => { try { return !!JSON.parse(x).rt; } catch { return false; } }).length };
+    const said = Array.from(new Set(rows)).join("");
+    out[how] = { ok: b === "//" && a === "a1/catalog/alpha.ec" && bBack === "b1//" && (how === "off" || (asked.pages === 4 && asked.folder === 0 && asked.stores === 0 && said === "")), b, a, bBack, asked, said };
+  }
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
 
 /* (n0b) THE CLOSED DESK ASKS WHAT abc58e9f ASKED: with no store offered, each provider's first sign-in and its renewal send, in order,
@@ -3720,6 +3738,158 @@ async function ownFolderScene(src) {
   return { ok, detail: brief({ forB, forA, bAgain, ans, after }) };
 }
 
+/* (mk) A MANAGED COMPUTER NOBODY SHARES keeps its account through a lapse, a licence ended and a service not reached: another account is
+   refused, its work untouched. Once the service has ended the account's sign-in, freed, without a role or removed, another account
+   signs in, also after the first has signed in again to no seat; the first one's work goes aside and comes back with it. */
+async function managedEndedScene(src) {
+  const out = {}, two = "sub-of-another-person";
+  for (const reason of ["signin", "no-role", "removed"]) {
+    const r = await signinFlow(src, { quiet: true, store: { off: true }, policyText: regText({ Managed: "1" }) });
+    const T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    const now = () => cardsOf(UD) + "/" + fs.readdirSync(dir).filter(n => /\.ec$/.test(n)).join();
+    const press = async sub => { r.mode.sub = sub; await pressAgain(r, "microsoft"); return T.signinView().said + " " + now(); };
+    const ends = async why => { w.seatRefused = why; await T.signinRenewNow(); w.seatRefused = ""; };
+    const kept = [];
+    const held = T.signinState().held, until = held.cert.until;
+    held.cert.until = 1; kept.push(await press(two)); T.signinState().held.cert.until = until;
+    await ends("none"); kept.push(await press(two));
+    w.serviceDown = true; await T.signinRenewNow(); w.serviceDown = false; kept.push(await press(two));
+    await ends(reason);
+    const free = T.signinView().managed.keeps === false;
+    w.seatRefused = "none"; await press(SUB); w.seatRefused = "";
+    const b = await press(two);
+    T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+    const again = await press(SUB);
+    w.refreshSub = two; await ends(reason);
+    const a = await press(SUB);
+    out[reason] = { ok: kept.every(x => x === "signin-other a1/alpha.ec") && free && b === "signin-done /" && again === "signin-other b1/" && a === "signin-done a1/alpha.ec", kept, free, b, again, a };
+  }
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+
+/* (ow) WHOSE DESK IT IS, the page's own key eDeskOwner, stays with the computer: the page judges the next account by it (src/modules/
+   signin.js deskChangedHands), so a set-aside neither clears it nor brings an earlier one back, whether the desk holds one or not, and no
+   tell names it. */
+const OWNER_KEY = "eDeskOwner", ownerOf = UD => keysOf(UD)[OWNER_KEY] || "";
+async function ownerStaysScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, named = [];
+  T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, text) => { if (ch === "etiuda:desk-synced") named.push(...Object.keys(JSON.parse(text))); } } });
+  T.patchDesk(JSON.stringify({ ePack: packText("a1"), [OWNER_KEY]: "A" }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  const b = await seatOf(T, w, B, UD), toB = ownerOf(UD);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1"), [OWNER_KEY]: "B" }));
+  const a = await seatOf(T, w, A, UD), toA = ownerOf(UD), back = cardsOf(UD);
+  T.patchDesk(JSON.stringify({ [OWNER_KEY]: null }));
+  await seatOf(T, w, B, UD);
+  const none = ownerOf(UD), backB = cardsOf(UD);
+  const ok = b.ok && a.ok && toB === "A" && toA === "B" && back === "a1" && none === "" && backB === "b1" && named.indexOf("ePack") >= 0 && named.indexOf(OWNER_KEY) < 0;
+  return { ok, detail: brief({ setAside: b.ok && a.ok, toB, toA, back, none, backB, told: named.indexOf(OWNER_KEY) >= 0 }) };
+}
+/* A quit seals the open conversations and the next start hands them to the page, with whose desk it is. */
+const pageEvent = () => ({ senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined, sender: { id: 1, once() {} } });
+function pageStart(shell) {
+  const e = pageEvent();
+  shell.ipc.on["etiuda:host"](e);
+  const tabs = String((e.returnValue.session || {}).eSessionTabs || "");
+  return { pax: (/"pax":"([^"]*)"/.exec(tabs) || ["", ""])[1], owner: ownerOf(shell.UD) };
+}
+const pageTabs = (shell, pax) => shell.ipc.on["etiuda:session"](pageEvent(), "set", "eSessionTabs", JSON.stringify({ tabs: [{ id: "t1", pax }], activeTabId: "t1" }));
+async function quitAndStart(src, shell, world) {
+  shell.T.writeSavedTabs();
+  const s = shell.T.get().storeSyncing, c = s && s.channel();
+  if (s) s.stop();
+  if (c) await c.stop();
+  return boot(src, { ud: shell.UD, world, lab: labOf() });
+}
+/* (ow2) A signs out, the desk is quit and started, B signs in; B quits and starts; A returns. At each start the page has whose conversations
+   they are beside them, A's work waits in A's folder and comes back, and B's own start sets nothing aside. */
+async function quitBetweenScene(src) {
+  const r = await renewScene(src), w = r.world, UD = r.shell.UD, dir = r.shell.T.storeSyncFolder(), root = path.join(UD, "Previous account");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  r.shell.T.patchDesk(JSON.stringify({ ePack: packText("a1"), [OWNER_KEY]: "A" }));
+  const A = { held: r.shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  pageStart(r.shell); pageTabs(r.shell, "Ann");
+  r.shell.T.signinOutNow();
+  const two = await quitAndStart(src, r.shell, w), forB = pageStart(two);
+  const b = await seatOf(two.T, w, B, UD), aside = b.folder && JSON.parse(fs.readFileSync(path.join(b.folder, "desk.json"), "utf8")).keys;
+  const inB = { owner: ownerOf(UD), cards: cardsOf(UD), files: fs.readdirSync(dir).join(), asideCards: !!aside && aside.ePack === packText("a1"), asideFile: !!b.folder && fs.existsSync(path.join(b.folder, "alpha.ec")) };
+  two.T.patchDesk(JSON.stringify({ ePack: packText("b1"), [OWNER_KEY]: "B" }));
+  pageTabs(two, "Bea"); two.T.signinSave();
+  const three = await quitAndStart(src, two, w), again = pageStart(three);
+  await three.T.storeTurn();
+  const bStart = { signed: !!three.T.signinState().held, owner: ownerOf(UD), cards: cardsOf(UD), folders: asidesOf(UD).length };
+  await seatOf(three.T, w, A, UD);
+  const inA = { owner: ownerOf(UD), cards: cardsOf(UD), files: fs.readdirSync(dir).join(), waits: asidesOf(UD).map(n => storeOwnerOf(path.join(root, n))).join() === whoOf(A.held.provider, "sub-of-another-person") };
+  const s = three.T.get().storeSyncing; if (s) s.stop();
+  const ok = forB.pax === "Ann" && forB.owner === "A" && inB.owner === "A" && inB.cards === "" && inB.files === "" && inB.asideCards && inB.asideFile
+    && again.pax === "Bea" && again.owner === "B" && bStart.signed && bStart.owner === "B" && bStart.cards === "b1" && bStart.folders === 1
+    && inA.owner === "B" && inA.cards === "a1" && inA.files === "alpha.ec" && inA.waits;
+  return { ok, detail: brief({ forB, inB, again, bStart, inA }) };
+}
+const storeOwnerOf = dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, "owner.json"), "utf8")).who; } catch { return ""; } };
+/* (ow3) THE PAGE STARTS AGAIN AT THE WORD THAT ANOTHER ACCOUNT IS SEATED, so the desk is that account's by then: whatever the shell still has
+   to ask, the folder's consent in the browser above all, each word of a working seat finds the last account's content gone and this
+   one's back. */
+async function startBeforeToldScene(src) {
+  const r = await signinFlow(src, {}), T = r.shell.T, UD = r.shell.UD, told = [];
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const fileA = r.world.file;
+  T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, v) => { if (ch === "etiuda:signin") told.push(v.signedIn && v.works ? "works:" + cardsOf(UD) : v.signedIn ? "seatless" : "out"); } } });
+  const press = async (sub, file) => {
+    let go = null;
+    const from = told.length;
+    r.world.file = file; r.mode.sub = sub; r.b.atFolder = false;
+    r.mode.holdFolder = new Promise(a => { go = a; });
+    const done = pressAgain(r, "microsoft");
+    const asked = await until(() => r.b.atFolder, 8000);
+    await until(() => told.slice(from).lastIndexOf("out") >= 0 && /^works/.test(told[told.length - 1]), 2000);
+    const said = told.slice(from), words = said.slice(said.lastIndexOf("out") + 1);
+    go(); await done;
+    return { asked, words: Array.from(new Set(words)).join(" ") };
+  };
+  const b = await press("sub-of-another-person", null);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  const a = await press(SUB, fileA);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  const ok = b.asked && b.words === "works:" && a.asked && a.words === "works:a1";
+  return { ok, detail: brief({ b, a }) };
+}
+
+/* (ow4) A CATALOG FOLDER OTHERS REACH, holding A's catalogs: A signed out and B signed in, no word of B's seat, no listing sent and no list the
+   page asks for names one of them, nor do the recents, though B's first look has not begun (the folder's consent still out in the browser). */
+async function othersFolderUnseenScene(src) {
+  const ud = fs.mkdtempSync(path.join(WORK, "ud-")), dir = path.join(ud, "OneDrive", "cats"), seen = [];
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: dir } }));
+  const r = await signinFlow(src, { ud }), T = r.shell.T;
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  T.recordRecentCatalog(path.join(dir, "alpha.ec"));
+  const rowsOf = rows => rows.filter(x => !x.builtIn).map(x => x.name).join();
+  const now = async how => how + ":" + rowsOf(await r.shell.ipc.handle["etiuda:catalog-files"](r.e)) + ":" + T.get().recentCatalogs.map(f => path.basename(f)).join();
+  const forA = await now("A");
+  T.signinOutNow();
+  T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, v) => {
+    if (ch === "etiuda:signin" && v.signedIn && v.works) seen.push("word:" + rowsOf(T.listingRows()) + ":" + T.get().recentCatalogs.map(f => path.basename(f)).join());
+    if (ch === "etiuda:catalog-listing" && T.signinState().held) seen.push("sent:" + rowsOf(v) + ":");
+  } } });
+  let go = null;
+  r.world.file = null; r.mode.sub = "sub-of-another-person"; r.b.atFolder = false;
+  r.mode.holdFolder = new Promise(a => { go = a; });
+  const done = pressAgain(r, "microsoft"), asked = await until(() => r.b.atFolder, 8000);
+  await until(() => seen.some(x => x.startsWith("word")), 2000);
+  const held = !T.get().storeFlight && !T.get().storeNow, during = await now("asked");
+  go(); await done;
+  const after = await now("after"), there = fs.readdirSync(dir).join(), s = T.get().storeSyncing;
+  if (s) s.stop();
+  const all = Array.from(new Set(seen.concat(during, after)));
+  const ok = forA === "A:alpha.ec:alpha.ec" && asked && held && all.indexOf("word::") >= 0 && all.every(x => /^[a-z]+::$/.test(x)) && there === "alpha.ec";
+  return { ok, detail: brief({ forA, asked, lookHeld: held, seen: all, there }) };
+}
+
 /* (x6r) After a restart the button's channel opens the desk's folder when it is the only dated one under Set aside, or Set aside
    itself when more than one dated folder (including a hand-made one beside the desk's) exists; all removed, it answers gone; a name
    in store.json of another shape is ignored and opens nothing. (Moved from "opens the desk's" to "opens Set aside holding both",
@@ -4298,6 +4468,11 @@ const LEGS = [
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
+  ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
+  ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
+  ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
+  ["ow3", startBeforeToldScene, "another account's seat is told once the desk is its own, though the folder's consent is still out in the browser"],
+  ["ow4", othersFolderUnseenScene, "a catalog folder others reach with the last account's catalogs in it: the next account is never shown one of them nor its name in the recents, its first look not begun yet"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
@@ -4314,7 +4489,8 @@ const LEGS = [
   /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
   ["picg", pictureRefusedKindsScene, "any refusal of a request that asked User.Read, the organisation's, an administrator's pending approval (AADSTS90094, 90095), the person's own Cancel (AADSTS65004), the scope itself, interaction required and an unnamed code, is asked once more without it and seats the person with the initial, remembered; the person's own cancel (access_denied with no consent code) shows no second prompt and is remembered nowhere; a second request refused too ends the sign-in with its own reason, never a third"],
   ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
-  ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
+  ["n1", noOfferHandlersScene, "without the offer the shell refuses the switch itself: store.json unchanged"],
+  ["n4", noOfferAsideScene, "no store offered, or sync off: one person's cards, catalog and catalog files are aside before the next is told signed in and back before they are, no folder or store asked of anyone and no row shown"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
   /* z10, before the relay's list: "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the folder's list the computer that look enrolled" */
@@ -4500,6 +4676,11 @@ const PLANTS = [
   ["rs6", swap("  const leaving = mine && storeCarried(mine.rt) ? mine : null; /* plant:off-copy-kept */", "  const leaving = mine; /* plant:off-copy-kept */"), "sync turned off taking the only copy off the list"],
   ["rs7", swap("  return !!sync && sync.carried(rt);", "  return !!sync && (!fs.existsSync(storeSyncDir('mirror', rt, 'desks', branchIdentity(false).id, STORE_SYNC_FILE)) || sync.carried(rt));"), "a place that is not there taken as one held elsewhere"],
   ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
+  ["ow1", swap("if (L.follows(\"k:\" + k)) clear[k] = null;", "clear[k] = null;"), "every key of the desk cleared, whose it is with them"],
+  ["ow1", swap("big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\"])", "big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"])"), "an earlier answer to whose desk it is brought back with the folder"],
+  ["ow2", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "the first account's work left in its folder on its return"],
+  ["ow3", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's content on the desk while the page starts again for the next"],
+  ["ow4", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's catalogs and recents listed until the first look"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
   ["x6p", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    if (fs.existsSync(sDir)) { fs.renameSync(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */"), "storeSetAside moves userData/store with a bare fs.renameSync"],
@@ -4515,7 +4696,8 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
-  ["n1", swap(" || !storeOffered()) return false; /* plant:start-offer */", ") return false; /* plant:start-offer */"), "the set-aside run without the offer, so a desk the service gives no store has its content taken aside"],
+  ["mk1", swap("    && !(st.held.released === true) /* plant:kept-released */", "    /* plant:kept-released */"), "a managed computer locked to an account the service ended"],
+  ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
   ["pic", swap("  const picture = !access && !noPicture && p.id === \"microsoft\" ? \" User.Read\" : \"\"; /* plant:picture-scope */", "  const picture = \"\"; /* plant:picture-scope */"), "Microsoft's first request asks no User.Read, so Graph's photo is never asked"],
   ["pic", swap("  return k && who && k.who === who && k.provider === held.provider ? k.url : \"\"; /* plant:picture-who */", "  return k ? k.url : \"\"; /* plant:picture-who */"), "another account seated shown the last one's picture"],

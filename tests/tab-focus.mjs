@@ -97,7 +97,7 @@ globalThis.document = {
   querySelector(s) { return byId[s] || null; },
   getElementById(id) { return byId["#" + id] || null; },
   querySelectorAll(s) {
-    if (s === "body > .modal:not(#modal):not(.e-gone)") return covers.slice();
+    if (s === "body > .modal:not(#modal):not(.e-gone):not(.e-under-door)") return covers.slice();
     if (s === "kbd[data-sc]") return [];
     return [];
   },

@@ -66,6 +66,7 @@ const SLOTS = [
   "keepPoolAcross",
   "restartDesk",
   "takeSyncedDesk",
+  "startForAnother",
   "scheduleDeskBranch",
   "writeDeskBranch",
   "currentCatalog",
