@@ -28,7 +28,11 @@
  * WHAT IS A CATALOG'S OWN (scenarios 7 and 8; src/modules/catalog-scope.js). Over a change to another catalog: a catalog with no
  * scenarios gets none, its tokens are the desk's own, a Quick facts draft and a flag stay with the catalog they were made over, and
  * a closed conversation is offered only there. Over a newer edition, a closed conversation comes back on the scenarios it held, found
- * by id. Each has a plant, a page with the deciding line lifted, and ETIUDA_PLANTS=off prints those NOT RUN.
+ * by id.
+ *
+ * NOTHING LOOSE IS ERASED ON A FILE'S WORD ALONE (scenario 9). The question over loose replies exports them and loads only once the
+ * file, read again, holds them; a reply with more steps in one language than another is written so that it does; and a yes let go at
+ * that question is no yes. Each of these, and of 7 and 8, has a plant, a page with the deciding line lifted, and ETIUDA_PLANTS=off prints those NOT RUN.
  *
  * Catalogs A and B are the shipped sample rewritten here, so nothing in this file is content.
  * Exit code is the number of failed checks; 78 when the run could not complete.
@@ -608,12 +612,75 @@ try {
     check(editionHeld(r), "8a a conversation closed before a newer edition comes back on the scenario it held, moved or not, and without the one the edition took out: " + JSON.stringify(r));
   } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
 
+  /* 9. LOOSE REPLIES AND THE FILE THEY GO INTO. */
+  const looseExport = async (at, own, host) => {
+    const q = await page(at);
+    await q.evaluate(own => { own.forEach(m => pack.custom.push(m)); savePack(); rebuildCards(); }, own);
+    await q.evaluate(load, fileArg(A)); await sleep(500);
+    await CH.onPage(q, Object.assign({ saveAs: "Mine.ec" }, host || {}));
+    await inPlace(q, () => document.getElementById("eLooseExport").click());
+    const r = await q.evaluate(own => {
+      const text = window.__catalogHost.saved[0], flat = s => String(s || "").replace(/\s+/g, " ");
+      let back = null, why = "";
+      try { back = parseCatalogFile(text); } catch (e) { why = String(e && e.message || e); }
+      return { written: window.__catalogHost.saved.length, why, loaded: (storedCatalog() || {}).id || null,
+        inFile: !!back && own.every(m => { const b = back.cards.find(x => x.id === m.id); return !!b && flat(b.en) === flat(m.en) && flat(b.pl) === flat(m.pl); }),
+        here: own.every(m => cards.some(x => x.id === m.id && x.en === m.en)), marked: lyGet("Exported") };
+    }, own);
+    await q.close();
+    return r;
+  };
+  const UNEVEN = [{ id: "u:uneven1", c: "gen", t: "Qown steps", tPl: "Qown kroki", en: "One.\n\nTwo.\n\nThree.", pl: "Raz.", alt: 1, seq: 1 },
+    { id: "u:uneven2", c: "gen", t: "Qown ways", tPl: "Qown sposoby", en: "Only way.", pl: "Tak.\n\nAlbo tak.", alt: 1 }];
+  // A whole line in brackets is refused by the importer, so this reply's file is one no desk opens.
+  const UNREAD = [{ id: "u:unread", c: "gen", t: "Qown note", en: "Before.\n[Order number]\nAfter.", pl: "" }];
+  const unevenHeld = r => r.written === 1 && !r.why && r.inFile && r.loaded === "swap-alpha";
+  const unreadHeld = r => r.written === 1 && r.loaded === null && r.here && r.marked === null;
+  try {
+    const r = await looseExport(undefined, UNEVEN);
+    check(unevenHeld(r), "9a replies whose languages hold different numbers of steps are exported into a file that opens with every word, and then the catalog loads: " + JSON.stringify(r));
+    const u = await looseExport(undefined, UNREAD);
+    check(unreadHeld(u) && !!u.why, "9b an exported file that does not open again loads nothing, and the replies stay, not counted as exported: " + JSON.stringify(u));
+    const short = await looseExport(undefined, UNEVEN, { back: JSON.stringify(A) });
+    check(unreadHeld(short), "9c nor does one that opens without those replies in it: " + JSON.stringify(short));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  const yesLetGo = async at => {
+    const q = await page(at);
+    // The Library row's Load of a file in the catalog folder, which the host reads.
+    await q.evaluate(text => { window.E_HOST = Object.assign({}, window.E_HOST, { readCatalogFile: name => Promise.resolve({ name, text }) }); }, JSON.stringify(A));
+    await q.evaluate(own => { own.forEach(m => pack.custom.push(m)); savePack(); rebuildCards(); }, UNEVEN);
+    const offer = async () => {
+      await q.evaluate(() => loadCatalogFromFolder("alpha.ec", 1));
+      await sleep(500);
+      await q.evaluate(() => { const y = document.getElementById("ecYes"); if (y) y.click(); });
+      await sleep(500);
+    };
+    await offer();
+    const asked = await q.evaluate(() => { const b = document.getElementById("eLoose");
+      if (b) b.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return !!b; });
+    await sleep(300);
+    const letGo = await q.evaluate(() => ({ loaded: !!storedCatalog(), yes: lsGet("eCatalogOk") }));
+    await offer();
+    await inPlace(q, () => document.getElementById("eLooseLoad").click());
+    const taken = await q.evaluate(() => ({ loaded: (storedCatalog() || {}).id || null, yes: !!lsGet("eCatalogOk") }));
+    await q.close();
+    return { asked, letGo, taken };
+  };
+  const yesHeld = r => r.asked && !r.letGo.loaded && r.letGo.yes === null && r.taken.loaded === "swap-alpha" && r.taken.yes;
+  try {
+    const r = await yesLetGo();
+    check(yesHeld(r), "9d a yes let go at the question over loose replies is not remembered as one, and a catalog that came in is: " + JSON.stringify(r));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+
   /* THE PLANTS: each line lifted turns its own claim red. */
   for (const [name, from, to, red] of [
     ["7a the live scenarios copied into a catalog that says it has none (catalog.js)", 'const noneListed = !!i && typeof i === "object";', "const noneListed = false;", async u => !heldA(await ownToA(u)).scenarios],
     ["7b the tokens left standing at a start (catalog-scope.js)", "setCatalogVariables(null);", "void 0;", async u => !heldA(await ownToA(u)).token],
     ["7c the open edit left standing over the next catalog (facts.js)", "if (!factsTyped || factsTyped.at === eLayer()", "if (true || factsTyped.at === eLayer()", async u => !heldA(await ownToA(u)).draft],
     ["7d flags judged in the layer in view (catalog-scope.js)", "settleFlags(c, catalogDocOf(c), layerNsOf(c));", "settleFlags(c, catalogDocOf(c));", async u => !heldA(await ownToA(u)).flags],
+    ["9a a shorter language exported without its empty blocks (catalog-file.js)", "if (!o.alt) return o;", "return o;", async u => !unevenHeld(await looseExport(u, UNEVEN))],
+    ["9b and 9c the file's word taken unread (catalog-file.js)", "if (!exportHolds(c, saved.back))", "if (false)", async u => !unreadHeld(await looseExport(u, UNREAD)) && !unreadHeld(await looseExport(u, UNEVEN, { back: JSON.stringify(A) }))],
+    ["9d the yes remembered before the catalog is in (catalog-file.js)", "if (looseUnexported()) {", "lsSet(E_CATALOG_KEY, String(opts && opts.sig)); if (looseUnexported()) {", async u => !yesHeld(await yesLetGo(u))],
     ["7e every catalog's closed conversations offered (tabs.js)", "e.at === eLayer()", "true", async u => !heldA(await ownToA(u)).closed],
   ]) {
     if (PLANTS_OFF) { console.log("  NOT RUN p " + name); continue; }

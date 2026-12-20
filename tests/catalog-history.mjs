@@ -171,9 +171,9 @@ try {
   const saved = await A.ask("etiuda:write-catalog-save", exported, null);
   delete process.env.ETIUDA_TEST_SAVE_AS;
   const outV = of(OUT);
-  check(!!saved && saved.ok === true && outV.length === 2 && outV.some(v => v.sha === sha(Buffer.from(before)) && !v.wrote)
+  check(!!saved && saved.ok === true && String(saved.back).trim() === exported.trim() && outV.length === 2 && outV.some(v => v.sha === sha(Buffer.from(before)) && !v.wrote)
     && outV.some(v => v.sha === sha(Buffer.from(exported)) && v.wrote),
-    "1h an export over an existing file keeps the bytes it replaces, then what it wrote (" + outV.length + " versions)");
+    "1h an export over an existing file keeps the bytes it replaces, then what it wrote, and answers with the file as read again (" + outV.length + " versions)");
 
   /* 1i (review 23, finding 6): where the history cannot keep anything (its folder is a file here), an export over an
      existing file and the desk's own write each stop, the file left byte for byte as it was; the same two with the history

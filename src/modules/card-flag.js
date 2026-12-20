@@ -137,7 +137,7 @@ function flagCard(cardId){
   const code=String(lang||"en");
   const rec={card:id, lang:code, seen:flagWordsHash(card,code), r:flagHex(flagRandomBytes())};
   list.push(rec);
-  writeFlags(list);
+  if(!writeFlags(list)) return {refused:"not-written"};
   const ends=readEnds();
   if(ends[id]){ delete ends[id]; writeEnds(ends); }
   tell();
@@ -150,7 +150,7 @@ function flagNote(cardId,text){
   if(!rec) return null;
   if(text==null||text===""){
     delete rec.note;
-    writeFlags(list);
+    if(!writeFlags(list)) return {refused:"not-written"};
     tell();
     return copyFlag(rec);
   }
@@ -158,7 +158,7 @@ function flagNote(cardId,text){
   if(s.length>NOTE_CAP) return {refused:"too-long"}; /* plant:flag-note-cap */
   if(CONTROL.test(s)) return {refused:"control"}; /* plant:flag-note-control */
   rec.note=s;
-  writeFlags(list);
+  if(!writeFlags(list)) return {refused:"not-written"};
   tell();
   return copyFlag(rec);
 }
@@ -167,7 +167,7 @@ function unflagCard(cardId){
   const list=readFlags();
   const next=list.filter(f=>f.card!==id);
   if(next.length===list.length) return false;
-  writeFlags(next);
+  if(!writeFlags(next)) return false;
   tell();
   return true;
 }

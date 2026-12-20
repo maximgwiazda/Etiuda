@@ -6,7 +6,7 @@ import { hangBubble } from "./bubble.js";
 import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
-import { t } from "./ui-lang.js";
+import { t, toastRefusal } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 
 /* WHETHER A FLAG CAN BE MADE costs the shell a look at the catalog in use and the share, so it is asked once and kept:
@@ -122,7 +122,8 @@ function showFlagSent(id){
     e.preventDefault();
     const got=flagNote(id, note.value);
     if(got && got.refused){
-      const line=got.refused==="too-long" ? t("The note can be up to 500 characters long.")
+      const line=got.refused==="not-written" ? t("placeholder: The note could not be saved on this computer, so it was not sent.")
+        : got.refused==="too-long" ? t("The note can be up to 500 characters long.")
         : t("The note holds a character it cannot keep, such as a line break or a tab.");
       note.setAttribute("aria-invalid","true");
       why.textContent=line;
@@ -177,6 +178,7 @@ function flagPressed(id){
     if(got && got.refused==="not-offered") offered=null;
     hooks.render();
     if(got && got.refused==="full") showFlagFull(id);
+    else if(got && got.refused==="not-written") toastRefusal(t("placeholder: The flag could not be saved on this computer, so it was not sent."));
     return;
   }
   showFlagSent(id);

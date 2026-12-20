@@ -37,9 +37,10 @@ function noteCopy(){
   setRailMarkUsed(true); setSemiKind(null);
   hooks.railDecorate(false);
 }
-function copy(text,msg,stamped){
+/* `took` runs once the clipboard holds the text, and not at all where it was refused: what counts a copy goes there. */
+function copy(text,msg,stamped,took){
   noteCopy();
-  const done=()=>toast(msg,0,false,stamped);
+  const done=()=>{ if(took) took(); toast(msg,0,false,stamped); };
   if(navigator.clipboard && window.isSecureContext){
     navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
   } else fallback(text,done);

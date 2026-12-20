@@ -8852,6 +8852,8 @@ What is typed here stays in this browser.`;
     "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.": "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
     "This computer did not open the catalog folder just now. Clicking the link again tries again.": "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik.",
     "{FILE} could not be saved.": "Nie udało się zapisać pliku {FILE}.",
+    "placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.": "placeholder: Zapisano {FILE}, ale po ponownym odczycie brakuje w nim odpowiedzi, więc niczego nie wczytano, a odpowiedzi zostają tutaj.",
+    /* words: placeholder */
     "Add a reply to {CAT}": "Dodaj odpowiedź do kategorii {CAT}",
     "Clear search text": "Wyczyść tekst wyszukiwania",
     "not linked to your scenario": "niepowiązane z wybraną sytuacją",
@@ -9737,6 +9739,10 @@ What is typed here stays in this browser.`;
     "The team leader has answered": "Jest decyzja lidera zespołu",
     "Left as it is.": "Bez zmian.",
     "The reply has been corrected.": "Odpowiedź poprawiono.",
+    "placeholder: The flag could not be saved on this computer, so it was not sent.": "placeholder: Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.",
+    /* words: placeholder */
+    "placeholder: The note could not be saved on this computer, so it was not sent.": "placeholder: Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano.",
+    /* words: placeholder */
     "The note can be up to 500 characters long.": "Notatka może mieć najwyżej 500 znaków.",
     "The note holds a character it cannot keep, such as a line break or a tab.": "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
     "This desk has already sent as many flags on this catalog as it can, so this one was not sent.": "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",
@@ -21645,9 +21651,12 @@ What is typed here stays in this browser.`;
     setSemiKind(null);
     hooks.railDecorate(false);
   }
-  function copy(text, msg, stamped) {
+  function copy(text, msg, stamped, took) {
     noteCopy();
-    const done = () => toast(msg, 0, false, stamped);
+    const done = () => {
+      if (took) took();
+      toast(msg, 0, false, stamped);
+    };
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
     } else fallback(text, done);
@@ -24527,6 +24536,94 @@ What is typed here stays in this browser.`;
     recountMacros();
   }
 
+  // src/modules/pops.js
+  var pops_exports = {};
+  __export(pops_exports, {
+    eCopyFeedback: () => eCopyFeedback,
+    wirePops: () => wirePops
+  });
+  var eEyePopN = 0;
+  var eWashDownX = 0;
+  var eWashDownY = 0;
+  function eWashOver(el) {
+    if (mgReduceMotion()) return;
+    const r = el.getBoundingClientRect();
+    const d = document.createElement("div");
+    d.className = "e-copy-wash";
+    d.style.left = r.left + "px";
+    d.style.top = r.top + "px";
+    d.style.width = r.width + "px";
+    d.style.height = r.height + "px";
+    document.body.appendChild(d);
+    d.addEventListener("animationend", () => d.remove());
+    setTimeout(() => {
+      if (d.parentNode) d.remove();
+    }, 900);
+  }
+  function eCopyFeedback(id, vi, block) {
+    const sel = block || document.querySelector(".txt.sel");
+    if (sel) eWashOver(sel);
+    eNoteRecent(id, vi);
+  }
+  function wirePops() {
+    document.addEventListener("click", (e) => {
+      if (mgReduceMotion()) return;
+      const b = e.target && e.target.closest && e.target.closest(".star-btn,.rail-fav[data-fav-intent]");
+      if (!b || b.classList.contains("on")) return;
+      const r = b.getBoundingClientRect();
+      const d = document.createElement("div");
+      d.className = "e-star-pop";
+      d.style.left = r.left + r.width / 2 + "px";
+      d.style.top = r.top + r.height / 2 + "px";
+      d.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true">' + _STAR + "</svg>";
+      document.body.appendChild(d);
+      d.addEventListener("animationend", () => d.remove());
+      setTimeout(() => {
+        if (d.parentNode) d.remove();
+      }, 800);
+    }, true);
+    document.addEventListener("click", (e) => {
+      if (mgReduceMotion()) return;
+      const b = e.target && e.target.closest && e.target.closest('[data-act="hide"],[data-hide-intent],[data-show-intent],[data-hide-card],[data-show-card]');
+      if (!b) return;
+      const opening = b.hasAttribute("data-show-intent") || b.hasAttribute("data-show-card") || b.getAttribute("data-act") === "hide" && !b.classList.contains("danger");
+      const r = b.getBoundingClientRect();
+      const colour = getComputedStyle(b).color;
+      const ic = b.querySelector("svg");
+      if (ic) ic.style.visibility = "hidden";
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const d = document.createElement("div");
+        d.className = "e-eye-pop" + (opening ? " open" : "");
+        d.style.color = colour;
+        d.style.left = r.left + r.width / 2 + "px";
+        d.style.top = r.top + r.height / 2 + "px";
+        const clip = "eEyeClip" + ++eEyePopN;
+        d.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><clipPath id="' + clip + '"><path class="lid"/></clipPath><circle class="pupil" cx="10" cy="10" r="2.5" clip-path="url(#' + clip + ')"/><path class="lid"/><g class="lashes"><path d="M3.5 12.07l-1.4 1.9"/><path d="M7.2 13.64l-0.7 2.3"/><path d="M12.8 13.64l0.7 2.3"/><path d="M16.5 12.07l1.4 1.9"/></g></svg>';
+        document.body.appendChild(d);
+        const done = () => {
+          d.remove();
+          if (ic && ic.isConnected) ic.style.visibility = "";
+        };
+        d.querySelector("svg").addEventListener("animationend", (e2) => {
+          if (e2.target === e2.currentTarget) done();
+        });
+        setTimeout(() => {
+          if (d.parentNode) done();
+        }, 1e3);
+      }));
+    }, true);
+    document.addEventListener("pointerdown", (e) => {
+      eWashDownX = e.clientX;
+      eWashDownY = e.clientY;
+    }, true);
+    document.addEventListener("click", (e) => {
+      if (Math.hypot(e.clientX - eWashDownX, e.clientY - eWashDownY) > 5) return;
+      const t2 = e.target && e.target.closest && e.target.closest(".txt");
+      if (!t2 || t2.closest(".card[data-id]")) return;
+      eWashOver(t2);
+    });
+  }
+
   // src/modules/intent-pick.js
   var intent_pick_exports = {};
   __export(intent_pick_exports, {
@@ -25063,7 +25160,7 @@ What is typed here stays in this browser.`;
       e.preventDefault();
       const got = flagNote(id, note.value);
       if (got && got.refused) {
-        const line = got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
+        const line = got.refused === "not-written" ? t("placeholder: The note could not be saved on this computer, so it was not sent.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
         note.setAttribute("aria-invalid", "true");
         why.textContent = line;
         why.hidden = false;
@@ -25151,6 +25248,7 @@ What is typed here stays in this browser.`;
       if (got && got.refused === "not-offered") offered = null;
       hooks.render();
       if (got && got.refused === "full") showFlagFull(id);
+      else if (got && got.refused === "not-written") toastRefusal(t("placeholder: The flag could not be saved on this computer, so it was not sent."));
       return;
     }
     showFlagSent(id);
@@ -26591,7 +26689,19 @@ What is typed here stays in this browser.`;
         delete entry._overridden;
         if (!Array.isArray(pack.custom)) pack.custom = [];
         pack.custom.push(entry);
-        savePack([entry.id]);
+        const saved = savePack([entry.id]);
+        eDeskFlush();
+        if (saved === false || eSaveTrouble()) {
+          pack.custom = pack.custom.filter((x) => x !== entry);
+          savePack([entry.id]);
+          hooks.rebuildCards();
+          busy(false);
+          if (whyEl) {
+            whyEl.textContent = t("This reply could not be kept just now.");
+            whyEl.hidden = false;
+          }
+          return;
+        }
         hooks.rebuildCards();
         await hooks.writeDeskBranch();
         await shareKeptNote(cur.from, cur.card && cur.card.id);
@@ -27359,8 +27469,10 @@ What is typed here stays in this browser.`;
       txtEl.classList.add("just-picked");
       txtEl.addEventListener("pointerleave", () => txtEl.classList.remove("just-picked"), { once: true });
       withAgentName(ps[vi], () => {
-        copy(fill(ps[vi], m), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m));
-        bumpUseCount(mid, cl2, vi);
+        copy(fill(ps[vi], m), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), () => {
+          bumpUseCount(mid, cl2, vi);
+          eCopyFeedback(mid, vi, txtEl);
+        });
       }, txtEl, m);
     });
   }
@@ -29934,13 +30046,13 @@ What is typed here stays in this browser.`;
   }
   function eSaveCatalogFile(title, name, label2, build, from) {
     if (!eHasCatalogSaver()) return Promise.resolve(null);
-    const failed = (n) => ({ name: String(n || name || ""), ok: false, sealed: false });
+    const failed = (n) => ({ name: String(n || name || ""), ok: false, sealed: false, back: "" });
     const of = from && typeof from === "object" ? { id: String(from.id || ""), sha: String(from.sha || "") } : null;
     try {
       return Promise.resolve(eHost().chooseCatalogSave(String(title || ""), String(name || ""), String(label2 || ""))).then((v) => {
         if (!(v && typeof v === "object" && v.name)) return null;
         const chosen = String(v.name);
-        return Promise.resolve(eHost().writeCatalogSave(String(build() || ""), of)).then((w) => w && typeof w === "object" ? { name: String(w.name || chosen), ok: w.ok === true, sealed: w.sealed === true } : failed(chosen));
+        return Promise.resolve(eHost().writeCatalogSave(String(build() || ""), of)).then((w) => w && typeof w === "object" ? { name: String(w.name || chosen), ok: w.ok === true, sealed: w.sealed === true, back: String(w.back || "") } : failed(chosen));
       }).catch(() => failed());
     } catch (e) {
       return Promise.resolve(failed());
@@ -30523,7 +30635,7 @@ What is typed here stays in this browser.`;
     const code = String(lang || "en");
     const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
-    writeFlags(list2);
+    if (!writeFlags(list2)) return { refused: "not-written" };
     const ends = readEnds();
     if (ends[id]) {
       delete ends[id];
@@ -30539,7 +30651,7 @@ What is typed here stays in this browser.`;
     if (!rec) return null;
     if (text == null || text === "") {
       delete rec.note;
-      writeFlags(list2);
+      if (!writeFlags(list2)) return { refused: "not-written" };
       tell();
       return copyFlag(rec);
     }
@@ -30547,7 +30659,7 @@ What is typed here stays in this browser.`;
     if (s.length > NOTE_CAP) return { refused: "too-long" };
     if (CONTROL.test(s)) return { refused: "control" };
     rec.note = s;
-    writeFlags(list2);
+    if (!writeFlags(list2)) return { refused: "not-written" };
     tell();
     return copyFlag(rec);
   }
@@ -30556,7 +30668,7 @@ What is typed here stays in this browser.`;
     const list2 = readFlags();
     const next = list2.filter((f) => f.card !== id);
     if (next.length === list2.length) return false;
-    writeFlags(next);
+    if (!writeFlags(next)) return false;
     tell();
     return true;
   }
@@ -36318,6 +36430,16 @@ What is typed here stays in this browser.`;
     }));
     return out;
   }
+  function evenSteps(o, codes) {
+    if (!o.alt) return o;
+    const keys = codes.map((l) => cardFieldKey("body", l)).filter((k) => k && String(o[k] || "").trim());
+    const n = (k) => splitPartsRaw(o[k]).length, most = Math.max(0, ...keys.map(n));
+    keys.forEach((k) => {
+      const short = most - n(k);
+      if (short) o[k] = o[k].trim() + ("\n\n" + (o.seq ? "[step]" : "[alt]")).repeat(short);
+    });
+    return o;
+  }
   function currentCatalog(opts) {
     if (!(opts && opts.asIs)) rebuildCards();
     const cats2 = {}, catsPl = {}, catsOther = {}, primary = CONTENT_LANGS[0] || "en";
@@ -36356,7 +36478,7 @@ What is typed here stays in this browser.`;
       const idx = normalizeCardIntents(m).map((id) => intentIdxFromId(id)).filter((i) => i >= 0 && remap[i] != null).map((i) => remap[i]);
       if (idx.length) o.intents = idx;
       else delete o.intents;
-      return o;
+      return evenSteps(o, CONTENT_LANGS);
     });
     const out = {
       format: 1,
@@ -36471,8 +36593,23 @@ What is typed here stays in this browser.`;
     if (!eHasCatalogSaver()) return Promise.resolve(null);
     return eSaveCatalogFile(t("Export"), name, t("Catalog files"), build, from).then((r) => {
       if (r && !r.ok) toastRefusal((r.sealed ? t("{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.") : t("{FILE} could not be saved.")).split("{FILE}").join(r.name));
-      return r && r.ok ? { name: r.name, sealed: r.sealed } : null;
+      return r && r.ok ? { name: r.name, sealed: r.sealed, back: r.back } : null;
     });
+  }
+  function exportHolds(c, text) {
+    let back = null;
+    try {
+      back = parseCatalogFile(String(text || ""));
+    } catch (e) {
+      return false;
+    }
+    const words = (v) => String(v == null ? "" : v).replace(/^[ \t]*\[(?:step|alt)\][ \t]*$/gm, "").replace(/\s+/g, " ").trim();
+    const same = (was, now) => !words(was) || words(was) === words(now);
+    const by = new Map(back.cards.map((m) => [String(m.id), m])), keys = cardStorageKeys().concat("k");
+    return c.cards.every((m) => {
+      const b = by.get(String(m.id));
+      return !!b && keys.every((k) => same(m[k], b[k]));
+    }) && Object.keys(c.intents || {}).every((k) => (c.intents[k] || []).every((v, i) => same(v, ((back.intents || {})[k] || [])[i]))) && same(c.facts, back.facts);
   }
   function exportCatalog() {
     if (!(cards || []).length) {
@@ -36487,7 +36624,13 @@ What is typed here stays in this browser.`;
     const origin = storedCatalog(), from = origin && !origin.loose && origin.id ? { id: origin.id, sha: origin.pin } : null;
     return saveCatalogFile(catalogFileStem(catalogNameOfFile(catalogFileName())) + ".ec", build, from).then((saved) => {
       if (!saved || !c) return null;
-      if (!catalogLoaded()) lySet("Exported", looseMark());
+      if (!catalogLoaded()) {
+        if (!exportHolds(c, saved.back)) {
+          toastRefusal(t("placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.").split("{FILE}").join(saved.name));
+          return null;
+        }
+        lySet("Exported", looseMark());
+      }
       toast((saved.sealed ? catalogCountsLine(
         "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
         c.cards.length,
@@ -36869,6 +37012,7 @@ What is typed here stays in this browser.`;
     }
     const kept = pinned(c);
     if (!storeCatalog(kept)) return false;
+    if (opts && opts.sig) lsSet(E_CATALOG_KEY, opts.sig);
     tellTaken(c);
     carryCatalogState(c, same, loose);
     nsDel("CatalogNo");
@@ -37389,6 +37533,7 @@ What is typed here stays in this browser.`;
         if (Array.isArray(c.intents)) delete c.intents;
       });
     }
+    runtime.cards = cardsOut.map((c) => evenSteps(Object.assign({}, c), codes));
     const outDoc = catalogToV2(runtime, { id: ownId, rev: 1 });
     let keepOnlyOwn = false;
     keepOnlyOwn = true;
@@ -40568,14 +40713,12 @@ What is typed here stays in this browser.`;
       /* Only an off-roster note changes this offer: it is asked about, even on an empty desk. A file
          with no note keeps the direct the caller omitted, so a folder watch does not load at once. */
       ...offTeam ? { direct: false, offTeam: true } : {},
-      accept: (sig2) => {
-        lsSet(E_CATALOG_KEY, sig2);
-        return activateCatalog(c, {
-          file: mine ? file : "",
-          from: file,
-          fileAt: mine && !given ? eCatalogMtime() : 0
-        });
-      }
+      accept: (sig2) => activateCatalog(c, {
+        sig: sig2,
+        file: mine ? file : "",
+        from: file,
+        fileAt: mine && !given ? eCatalogMtime() : 0
+      })
     });
     if (asked && !shown2) toastIfSameCatalog(c);
     return shown2;
@@ -40632,10 +40775,7 @@ What is typed here stays in this browser.`;
         direct: !offTeam,
         offTeam,
         fromList: true,
-        accept: (sig2) => {
-          lsSet(E_CATALOG_KEY, sig2);
-          return activateCatalog(c, { file: got.name, fileAt: +mtime || 0 });
-        }
+        accept: (sig2) => activateCatalog(c, { sig: sig2, file: got.name, fileAt: +mtime || 0 })
       });
       if (!shown2) toastIfSameCatalog(c);
     });
@@ -41705,10 +41845,7 @@ What is typed here stays in this browser.`;
       force: true,
       asked: true,
       direct: true,
-      accept: (sig2) => {
-        lsSet(E_CATALOG_KEY, sig2);
-        return activateCatalog(c, { from: name });
-      }
+      accept: (sig2) => activateCatalog(c, { sig: sig2, from: name })
     });
     if (!shown2) toastIfSameCatalog(c);
   }
@@ -42038,8 +42175,7 @@ What is typed here stays in this browser.`;
         foundHtml: esc(t("{FILE} as it was on {WHEN}, kept on this desk.")).split("{FILE}").join("<code>" + esc(name) + "</code>").split("{WHEN}").join(esc(fileStamp(v.first))),
         accept: (sig2) => {
           hooks.openManage(true);
-          lsSet(E_CATALOG_KEY, sig2);
-          return activateCatalog(c, { from: name });
+          return activateCatalog(c, { sig: sig2, from: name });
         }
       });
       if (!shown2) toastIfSameCatalog(c);
@@ -42094,8 +42230,7 @@ What is typed here stays in this browser.`;
         return;
       }
       hooks.openManage(true);
-      lsSet(E_CATALOG_KEY, eCatalogSignature(c));
-      if (activateCatalog(c, { from: String(got.name || v.name || "") }) === false) refuse();
+      if (activateCatalog(c, { sig: eCatalogSignature(c), from: String(got.name || v.name || "") }) === false) refuse();
       else historyRepaint();
     }).catch(refuse);
   }
@@ -46039,98 +46174,6 @@ What is typed here stays in this browser.`;
     copyCardPart: () => copyCardPart,
     copyEntrySel: () => copyEntrySel
   });
-
-  // src/modules/pops.js
-  var pops_exports = {};
-  __export(pops_exports, {
-    eCopyFeedback: () => eCopyFeedback,
-    wirePops: () => wirePops
-  });
-  var eEyePopN = 0;
-  var eWashDownX = 0;
-  var eWashDownY = 0;
-  function eWashOver(el) {
-    if (mgReduceMotion()) return;
-    const r = el.getBoundingClientRect();
-    const d = document.createElement("div");
-    d.className = "e-copy-wash";
-    d.style.left = r.left + "px";
-    d.style.top = r.top + "px";
-    d.style.width = r.width + "px";
-    d.style.height = r.height + "px";
-    document.body.appendChild(d);
-    d.addEventListener("animationend", () => d.remove());
-    setTimeout(() => {
-      if (d.parentNode) d.remove();
-    }, 900);
-  }
-  function eCopyFeedback(id, vi) {
-    const sel = document.querySelector(".txt.sel");
-    if (sel) eWashOver(sel);
-    eNoteRecent(id, vi);
-  }
-  function wirePops() {
-    document.addEventListener("click", (e) => {
-      if (mgReduceMotion()) return;
-      const b = e.target && e.target.closest && e.target.closest(".star-btn,.rail-fav[data-fav-intent]");
-      if (!b || b.classList.contains("on")) return;
-      const r = b.getBoundingClientRect();
-      const d = document.createElement("div");
-      d.className = "e-star-pop";
-      d.style.left = r.left + r.width / 2 + "px";
-      d.style.top = r.top + r.height / 2 + "px";
-      d.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true">' + _STAR + "</svg>";
-      document.body.appendChild(d);
-      d.addEventListener("animationend", () => d.remove());
-      setTimeout(() => {
-        if (d.parentNode) d.remove();
-      }, 800);
-    }, true);
-    document.addEventListener("click", (e) => {
-      if (mgReduceMotion()) return;
-      const b = e.target && e.target.closest && e.target.closest('[data-act="hide"],[data-hide-intent],[data-show-intent],[data-hide-card],[data-show-card]');
-      if (!b) return;
-      const opening = b.hasAttribute("data-show-intent") || b.hasAttribute("data-show-card") || b.getAttribute("data-act") === "hide" && !b.classList.contains("danger");
-      const r = b.getBoundingClientRect();
-      const colour = getComputedStyle(b).color;
-      const ic = b.querySelector("svg");
-      if (ic) ic.style.visibility = "hidden";
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const d = document.createElement("div");
-        d.className = "e-eye-pop" + (opening ? " open" : "");
-        d.style.color = colour;
-        d.style.left = r.left + r.width / 2 + "px";
-        d.style.top = r.top + r.height / 2 + "px";
-        const clip = "eEyeClip" + ++eEyePopN;
-        d.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><clipPath id="' + clip + '"><path class="lid"/></clipPath><circle class="pupil" cx="10" cy="10" r="2.5" clip-path="url(#' + clip + ')"/><path class="lid"/><g class="lashes"><path d="M3.5 12.07l-1.4 1.9"/><path d="M7.2 13.64l-0.7 2.3"/><path d="M12.8 13.64l0.7 2.3"/><path d="M16.5 12.07l1.4 1.9"/></g></svg>';
-        document.body.appendChild(d);
-        const done = () => {
-          d.remove();
-          if (ic && ic.isConnected) ic.style.visibility = "";
-        };
-        d.querySelector("svg").addEventListener("animationend", (e2) => {
-          if (e2.target === e2.currentTarget) done();
-        });
-        setTimeout(() => {
-          if (d.parentNode) done();
-        }, 1e3);
-      }));
-    }, true);
-    document.addEventListener("pointerdown", (e) => {
-      eWashDownX = e.clientX;
-      eWashDownY = e.clientY;
-    }, true);
-    document.addEventListener("click", (e) => {
-      if (Math.hypot(e.clientX - eWashDownX, e.clientY - eWashDownY) > 5) return;
-      const t2 = e.target && e.target.closest && e.target.closest(".txt");
-      if (!t2) return;
-      eWashOver(t2);
-      const card = t2.closest(".card[data-id]");
-      if (card) eNoteRecent(card.dataset.id, +t2.dataset.v);
-    });
-  }
-
-  // src/modules/copy-entry.js
   function copyEntrySel(otherLang) {
     if (!entrySel) return false;
     const m = findCard(entrySel.id) || shown.find((x) => x && x.id === entrySel.id);
@@ -46145,9 +46188,10 @@ What is typed here stays in this browser.`;
     const vi = Math.max(0, Math.min(ps.length - 1, entrySel.vi | 0));
     const id = entrySel.id;
     withAgentName(ps[vi], () => {
-      copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
-      bumpUseCount(id, l, vi);
-      eCopyFeedback(id, vi);
+      copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m), () => {
+        bumpUseCount(id, l, vi);
+        eCopyFeedback(id, vi);
+      });
     }, document.querySelector("#list .txt.sel"), m);
     return true;
   }
@@ -46161,9 +46205,10 @@ What is typed here stays in this browser.`;
     }
     const k = Math.max(0, Math.min(ps.length - 1, vi | 0));
     withAgentName(ps[k], () => {
-      copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
-      bumpUseCount(m.id, l, k);
-      eNoteRecent(m.id, k);
+      copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m), () => {
+        bumpUseCount(m.id, l, k);
+        eNoteRecent(m.id, k);
+      });
     }, anchor, m);
     return true;
   }
@@ -49064,9 +49109,10 @@ What is typed here stays in this browser.`;
     withAgentName(ps[vi], () => {
       const text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
       if (text == null) return;
-      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m));
-      bumpUseCount(m.id, l, vi);
-      eNoteRecent(m.id, vi);
+      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), () => {
+        bumpUseCount(m.id, l, vi);
+        eNoteRecent(m.id, vi);
+      });
     }, null, m);
     return { asked: true };
   }

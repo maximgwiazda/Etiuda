@@ -283,6 +283,7 @@ UI_STRINGS.pl={
   "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.":"W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
   "This computer did not open the catalog folder just now. Clicking the link again tries again.":"Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik.",
   "{FILE} could not be saved.":"Nie udało się zapisać pliku {FILE}.",
+  "placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.":"placeholder: Zapisano {FILE}, ale po ponownym odczycie brakuje w nim odpowiedzi, więc niczego nie wczytano, a odpowiedzi zostają tutaj.", /* words: placeholder */
   "Add a reply to {CAT}":"Dodaj odpowiedź do kategorii {CAT}",
   "Clear search text":"Wyczyść tekst wyszukiwania",
   "not linked to your scenario":"niepowiązane z wybraną sytuacją",
@@ -1163,6 +1164,8 @@ UI_STRINGS.pl={
   "The team leader has answered":"Jest decyzja lidera zespołu",
   "Left as it is.":"Bez zmian.",
   "The reply has been corrected.":"Odpowiedź poprawiono.",
+  "placeholder: The flag could not be saved on this computer, so it was not sent.":"placeholder: Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.", /* words: placeholder */
+  "placeholder: The note could not be saved on this computer, so it was not sent.":"placeholder: Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano.", /* words: placeholder */
   "The note can be up to 500 characters long.":"Notatka może mieć najwyżej 500 znaków.",
   "The note holds a character it cannot keep, such as a line break or a tab.":"Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
   "This desk has already sent as many flags on this catalog as it can, so this one was not sent.":"To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",

@@ -7,6 +7,7 @@ import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { t, toast } from "./ui-lang.js";
+import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack } from "./pack.js";
 import { CONTENT_LANGS, CATS } from "./content-model.js";
@@ -435,7 +436,17 @@ function openInboxBubble(){
       delete entry._overridden;
       if(!Array.isArray(pack.custom)) pack.custom=[];
       pack.custom.push(entry);
-      savePack([entry.id]);
+      /* On the disk before anybody is told: one that could not be written is taken back out, and the item stays to be kept later. */
+      const saved=savePack([entry.id]);
+      eDeskFlush();
+      if(saved===false || eSaveTrouble()){
+        pack.custom=pack.custom.filter(x=>x!==entry);
+        savePack([entry.id]);
+        hooks.rebuildCards();
+        busy(false);
+        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
+        return;
+      }
       hooks.rebuildCards();
       await hooks.writeDeskBranch();
       await shareKeptNote(cur.from, cur.card && cur.card.id);

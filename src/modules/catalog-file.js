@@ -1,8 +1,8 @@
 import { splitPartsRaw } from "./card-model.js";
-import { cardFieldKey } from "./card-fields.js";
+import { cardFieldKey, cardStorageKeys } from "./card-fields.js";
 import { cardOrderIsBase, cardOrderIdx } from "./card-order.js";
 import { ALWAYS_CATS } from "./cat-roles.js";
-import { storedCatalog, storeCatalog, catalogStoreRefusal, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
+import { storedCatalog, storeCatalog, catalogStoreRefusal, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog, E_CATALOG_KEY } from "./catalog.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { agentName } from "./agent.js";
 import { catalogToV2, v2SignedBytes, v2CatKey } from "./catalog-v2.js";
@@ -54,6 +54,15 @@ function intentsExport(keep){
     if(keep.some(i=>a[i])) out[intentFieldKey(f,l)]=keep.map(i=>a[i]||"");
   }));
   return out;
+}
+/* ONE REPLY'S LANGUAGES MAY HOLD DIFFERENT NUMBERS OF STEPS on this desk, and a file must not: each language a file holds has as many
+   blocks as the next, or no desk opens it. The shorter one is written out with empty blocks, bare markers a reader drops again. */
+function evenSteps(o,codes){
+  if(!o.alt) return o;
+  const keys=codes.map(l=>cardFieldKey("body",l)).filter(k=>k && String(o[k]||"").trim());
+  const n=k=>splitPartsRaw(o[k]).length, most=Math.max(0,...keys.map(n));
+  keys.forEach(k=>{ const short=most-n(k); if(short) o[k]=o[k].trim()+("\n\n"+(o.seq?"[step]":"[alt]")).repeat(short); }); /* plant:export-even-steps */
+  return o;
 }
 /* `asIs` reads the cards as they stand, for a caller that must not redraw the list. */
 function currentCatalog(opts){
@@ -111,7 +120,7 @@ function currentCatalog(opts){
       .filter(i=>i>=0 && remap[i]!=null)
       .map(i=>remap[i]);
     if(idx.length) o.intents=idx; else delete o.intents;
-    return o;
+    return evenSteps(o,CONTENT_LANGS);
   });
   const out={
     format:1,
@@ -233,18 +242,32 @@ function catalogFileName(){
 }
 /** Write the file. Where it lands is the person's call in the host's save dialog, and where there is no host nothing
  *  is written. `build` makes the text, and runs only once the choice is made; `from` is the catalog it was made from,
- *  which the host seals it for where that came sealed. Resolves to {name, sealed}, or null where nothing was saved. */
+ *  which the host seals it for where that came sealed. Resolves to {name, sealed, back}, `back` its text read again from the
+ *  disk, or null where nothing was saved. */
 function saveCatalogFile(name, build, from){
   if(!eHasCatalogSaver()) return Promise.resolve(null);
   return eSaveCatalogFile(t("Export"),name,t("Catalog files"),build,from).then(r=>{
     if(r && !r.ok) toastRefusal((r.sealed ? t("{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.")
       : t("{FILE} could not be saved.")).split("{FILE}").join(r.name));
-    return (r && r.ok) ? {name:r.name, sealed:r.sealed} : null;
+    return (r && r.ok) ? {name:r.name, sealed:r.sealed, back:r.back} : null;
   });
+}
+/* WHETHER A SAVED FILE, READ AGAIN FROM THE DISK BY THE READER AN IMPORT USES, HOLDS WHAT `c` EXPORTED: every reply's words in every
+   language, the scenarios and the quick facts. Spacing and the bare dividers a reader drops are no words. */
+function exportHolds(c,text){
+  let back=null;
+  try{ back=parseCatalogFile(String(text||"")); }catch(e){ return false; }
+  const words=v=>String(v==null?"":v).replace(/^[ \t]*\[(?:step|alt)\][ \t]*$/gm,"").replace(/\s+/g," ").trim();
+  const same=(was,now)=>!words(was) || words(was)===words(now);
+  const by=new Map(back.cards.map(m=>[String(m.id),m])), keys=cardStorageKeys().concat("k");
+  return c.cards.every(m=>{ const b=by.get(String(m.id)); return !!b && keys.every(k=>same(m[k],b[k])); })
+    && Object.keys(c.intents||{}).every(k=>(c.intents[k]||[]).every((v,i)=>same(v,((back.intents||{})[k]||[])[i])))
+    && same(c.facts,back.facts);
 }
 /* NOTHING STANDS BETWEEN THE BUTTON AND THE SAVE DIALOG. What is written is the .ec document itself,
    the shape every reader parses as it stands. Resolves to the saved file's name, or null where
-   nothing was saved. */
+   nothing was saved. The empty desk's replies count as exported only once the file is seen to hold them: loading a catalog
+   erases them on that word. */
 function exportCatalog(){
   if(!(cards||[]).length){ toast("Export is ready once the catalog holds a reply."); return Promise.resolve(null); }
   let c=null;
@@ -255,7 +278,13 @@ function exportCatalog(){
   const origin=storedCatalog(), from=(origin&&!origin.loose&&origin.id)?{id:origin.id,sha:origin.pin}:null;
   return saveCatalogFile(catalogFileStem(catalogNameOfFile(catalogFileName()))+".ec", build, from).then(saved=>{
     if(!saved || !c) return null;                    // cancelled in the Save dialog
-    if(!catalogLoaded()) lySet("Exported",looseMark());
+    if(!catalogLoaded()){
+      if(!exportHolds(c,saved.back)){ /* plant:export-read-back */
+        toastRefusal(t("placeholder: {FILE} was saved, but read back it does not hold every reply, so nothing was loaded and the replies stay here.").split("{FILE}").join(saved.name));
+        return null;
+      }
+      lySet("Exported",looseMark());
+    }
     toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
       c.cards.length, catalogMacroCount(c), 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}",
       c.cards.length, catalogMacroCount(c), 0, 0)).replace("{FILE}",saved.name));
@@ -540,6 +569,8 @@ function takeCatalog(c,opts){
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);
   if(!storeCatalog(kept)) return false;
+  /* The yes is remembered once the catalog is in: one given and then let go at the question over loose replies is no yes. */
+  if(opts && opts.sig) lsSet(E_CATALOG_KEY,opts.sig); /* plant:accepted-once-in */
   tellTaken(c);
   carryCatalogState(c,same,loose);
   nsDel("CatalogNo");
@@ -1068,6 +1099,7 @@ function buildLayerOwnDoc(ns, p, isLoose, activeCat, baseById, ownId){
     });
   }
 
+  runtime.cards=cardsOut.map(c=>evenSteps(Object.assign({},c),codes));
   const outDoc=catalogToV2(runtime, { id:ownId, rev:1 });
   let keepOnlyOwn=false;
   keepOnlyOwn=true; /* plant:way-out-no-meta */

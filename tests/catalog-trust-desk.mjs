@@ -1583,10 +1583,8 @@ async function parent() {
     if (PLANTS_OFF) console.log("  SKIP  1016w3 lifting the plant on the drop's Yes loads nothing (ETIUDA_PLANTS=off)");
     else {
       const lab1016p = scenario([["catalogs/lamp.ec", wanted], ["catalogs/etiuda-ring.json", ring]]);
-      const pDrop = plantedSrc(lab1016p, "catalog-offer.js", `lsSet(E_CATALOG_KEY,sig);
-      return activateCatalog(c,{file:mine?file:"",`,
-        `lsSet(E_CATALOG_KEY,sig);
-      return; activateCatalog(c,{file:mine?file:"",`);
+      const pDrop = plantedSrc(lab1016p, "catalog-offer.js", `accept:sig=>activateCatalog(c,{sig:sig, file:mine?file:"",`,
+        `accept:sig=>void 0 && activateCatalog(c,{sig:sig, file:mine?file:"",`);
       const pd = pDrop.ok ? run(lab1016p, ["wire", "openpath:catalogs/lamp.ec", "settle", "offer", "yes", "settle"], true, { modRoot: pDrop.copy }) : null;
       check(!!pd && pd.reloaded !== true && pd.heldId !== ID,
         "1016w3 lifting the plant on the drop's Yes loads nothing (FAIL 1016c): " + (pd ? JSON.stringify({ loaded: pd.reloaded, held: pd.heldId }) : "plant line absent"));
