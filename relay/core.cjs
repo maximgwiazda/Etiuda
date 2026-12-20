@@ -1422,14 +1422,15 @@ function createCore(deps) {
       const ord = (store.get("ord") || 0) + 1;
       if (withdrawn.length) store.put("ord", ord); /* plant:order-gone */
       for (const id of withdrawn) {
-        const was = Object.assign({}, store.get("dev:" + id));
-        delete was.who; /* plant:key-person-gone */
-        store.put("gone:" + id, Object.assign(was, { at: clock(), ord }, team.store ? { by: b.by.pub } : {}));
+        const was = store.get("dev:" + id);
+        store.put("gone:" + id, Object.assign({}, was || {}, { at: clock(), ord }, team.store ? { by: b.by.pub } : {}));
         store.del("dev:" + id);
       }
       for (const [id, v] of next) {
         let who = undefined;
         who = (store.get("dev:" + id) || {}).who; /* plant:key-person-listed */
+        if (!who) who = (store.get("gone:" + id) || {}).who; /* plant:key-person-back */
+        if (!who) who = askedBy(id, v.pub); /* plant:key-person-asked */
         store.put("dev:" + id, who ? Object.assign({}, v, { who }) : v);
         store.del("gone:" + id);
       }
@@ -1890,11 +1891,18 @@ function createCore(deps) {
     store.atomic(() => { store.del("dev:" + b.key); store.put("inv:" + held.id, back); }); /* plant:admit-off-list */
     return resumeBound(b, { id: held.id, inv: back });
   }
-  /* AN ENROLLED KEY ANSWERS ONLY TO ITS OWN PERSON. The first certificate of the team's own licence to open a session on it is kept on the
-     key's row as `who`, {licence, person}, the person as personMark's keyed hash, so it goes with the row; another person's after it is
-     refused other-person and changes nothing. A pseudonym is per licence, so a mark of another licence is not compared and the next
-     certificate replaces it. `cert` is one the seat's gate let through; a store (held to its person by storeGate) and a team that holds
-     no licence mark nothing. */
+  /* The person and the licence of the door request a key is enrolled on, as `who` keeps them; undefined where it holds none. */
+  function askedBy(id, pub) {
+    const held = boundInvite(id), inv = held ? held.inv : null;
+    if (!inv || inv.door !== true || inv.withdrawn === true || inv.pub !== pub || !is(HEX32, inv.person) || !is(HEX32, inv.licence)) return undefined;
+    return { licence: inv.licence, person: inv.person };
+  }
+  /* AN ENROLLED KEY ANSWERS ONLY TO ITS OWN PERSON. THE FIRST CERTIFICATE SETS WHOSE A KEY IS, AND ON ONE LICENCE NO LATER ONE CHANGES IT:
+     the door request's that the key was admitted on (askedBy), else the first of the team's own licence to open a session on it. It is
+     kept on the key's row as `who`, {licence, person}, the person as personMark's keyed hash, and the removal's row keeps it, so a key
+     put back is still its first person's. Another person's certificate is refused other-person and writes nothing. A pseudonym is per
+     licence, so a mark of another licence is not compared and the next certificate replaces it. `cert` is one the seat's gate let
+     through; a store (held to its person by storeGate) and a team that holds no licence mark nothing. */
   function keysPerson(team, id, cert) {
     const lic = teamLicence(), none = { ok: true, note: null };
     if (team.store || lic === null || !plain(cert) || cert.licence !== lic || !is(HEX64, cert.person)) return none;
@@ -2041,7 +2049,7 @@ function createCore(deps) {
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
       store.put("ord", ord);
-      const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, at: now, ord };
+      const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, licence: b.door.licence, at: now, ord };
       if (addr && !moved) row.addr = addr;
       if (moved) row.move = true; /* plant:door-move-row */
       store.put("inv:" + id, row);
