@@ -208,14 +208,14 @@ const DZ = {
     more: "What signing in does",
     /* Moved: fifth point ("The licence works on up to three computers signed in to this account. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
     points: ["The sign-in is checked at etiuda.dev.",
-      "The team leaders and administrator of the licence see the account's name and email address.",
+      "The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name and email address. Other team leaders and people on the same team see the name only.",
       "If the account has no licence, signing in starts a 14-day trial.",
       "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically."],
     mLine: "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.",
     mRule: "One person, up to three computers. Shared computers count as one.",
     /* Moved: fourth point ("The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
     mPoints: ["The sign-in is checked at etiuda.dev.",
-      "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.",
+      "The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in.",
       "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role."],
     cap: "A work, school or personal account.",
     refused: "Microsoft sign-in did not complete.",
@@ -239,14 +239,14 @@ const DZ = {
     more: "Co daje logowanie",
     /* Moved: fifth point ("Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.") cut so the limit is said once. */
     points: ["Logowanie jest sprawdzane na etiuda.dev.",
-      "Liderzy zespołów i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
+      "Imię, nazwisko i adres e-mail z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
       "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
       "Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, katalog zespołu otworzy się automatycznie."],
     mLine: "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     mRule: "Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
     /* Moved: fourth point ("Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.") cut so the limit is said once. */
     mPoints: ["Logowanie jest sprawdzane na etiuda.dev.",
-      "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy w organizacji. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
+      "Imię, nazwisko i adres służbowy widzą administrator Etiudy w organizacji i lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
       "Licencja należy do organizacji. Dostęp nadaje jej dział IT, przypisując kontu rolę Etiudy."],
     cap: "Konto służbowe, szkolne lub osobiste.",
     refused: "Logowanie kontem Microsoft nie powiodło się.",
