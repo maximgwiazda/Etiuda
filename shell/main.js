@@ -1457,9 +1457,10 @@ ipcMain.on("etiuda:catalog", (e) => {
     e.returnValue = rosterNoteText(catalogJson) ? null : catalogJson;
     return;
   }
-  if (belowCatalogRev(catalogJson)) { e.returnValue = null; return; }
-  keepCatalogRev(catalogJson);
-  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom));
+  const seen = catalogSeen(catalogJson);
+  if (belowCatalogRev(catalogJson, seen)) { e.returnValue = null; return; }
+  keepCatalogRev(catalogJson, seen);
+  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom), seen.doc);
   e.returnValue = catalogJson;
 });
 /* WHAT THE AGENT OPENED ON PURPOSE, handed and not yet taken, by the signed hash the page pins a catalog by. Its mark, the
@@ -1586,10 +1587,11 @@ ipcMain.on("etiuda:catalog-refused", (e, name) => {
   engineRefused.set(catalogFrom, catalogMtime());
   if (openedWith === catalogFrom) openedWith = "";
   const next = readCatalog();
-  if (belowCatalogRev(next)) { e.returnValue = null; return; }
+  const seen = catalogSeen(next);
+  if (belowCatalogRev(next, seen)) { e.returnValue = null; return; }
   catalogJson = next;
-  keepCatalogRev(catalogJson);
-  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom));
+  keepCatalogRev(catalogJson, seen);
+  if (catalogJson) noteHanded(catalogJson, sourceOfFile(catalogFrom), seen.doc);
   e.returnValue = catalogJson ? { json: catalogJson, file: path.basename(catalogFrom), in: folderShown(catalogFrom),
                                   builtIn: isBuiltIn(catalogFrom), mtime: catalogMtime() } : null;
 });
@@ -2712,9 +2714,8 @@ const CATALOG_PUB_RE = /^[0-9a-f]{64}$/;
 function catalogDocIn(text) {
   try { const d = catalogPayload(text).data; return d && typeof d === "object" ? d : null; } catch { return null; }
 }
-function catalogMarkOf(json) {
+function catalogMarkOf(doc) {
   if (deskKeys === undefined) deskKeys = readDesk();
-  const doc = catalogDocIn(json);
   if (!doc || doc.kind !== "etiuda-catalog") return null;
   const id = typeof doc.id === "string" ? doc.id : "";
   const rev = +doc.rev;
@@ -2728,13 +2729,18 @@ function catalogRevSlot(id, pub) {
   const n = slot[pub];
   return Number.isInteger(n) ? n : 0;
 }
+/* One text on its way to the page, read once and its signature verified once: {doc, mark, pub}. Shared by the checks of one hand-over
+   in one task and kept nowhere, since the keys trusted here may change between two. */
+function catalogSeen(json) {
+  const doc = catalogDocIn(json), mark = catalogMarkOf(doc);
+  return { doc: doc, mark: mark, pub: mark ? catalogTrustedPub(doc) : "" };
+}
 /* A rev already held for this signing public is not replaced by a lower one. Equal is not a raise.
    Only the public catalogTrustedPub just verified is written, so one key's mark never moves another's.
    An unsigned file, whoever wrote it into the share, does not. */
-function keepCatalogRev(json) {
-  const x = catalogMarkOf(json);
+function keepCatalogRev(json, seen) {
+  const s = seen || catalogSeen(json), x = s.mark, pub = s.pub;
   if (!x) return;
-  const pub = catalogTrustedPub(catalogDocIn(json));
   if (!pub || !(x.rev > catalogRevSlot(x.id, pub))) return;
   if (!catalogRevs[x.id] || typeof catalogRevs[x.id] !== "object" || Array.isArray(catalogRevs[x.id])) catalogRevs[x.id] = {};
   catalogRevs[x.id][pub] = x.rev;
@@ -2742,11 +2748,9 @@ function keepCatalogRev(json) {
 }
 /* Below the rev already held for the key that signed this file. Another key's mark does not count,
    and a file that does not verify is not below any mark. */
-function belowCatalogRev(json) {
-  const x = catalogMarkOf(json);
-  if (!x) return false;
-  const pub = catalogTrustedPub(catalogDocIn(json));
-  if (!pub) return false;
+function belowCatalogRev(json, seen) {
+  const s = seen || catalogSeen(json), x = s.mark, pub = s.pub;
+  if (!x || !pub) return false;
   return x.rev < catalogRevSlot(x.id, pub);
 }
 const heldBranch = new Map();                  // stem -> the text a folder that did not answer is still owed
@@ -3242,8 +3246,8 @@ function sourceOfFile(file) {
   try { if (path.resolve(path.dirname(file)) === path.resolve(catalogFolder())) return "folder"; } catch { /* opened */ }
   return "opened";
 }
-function noteHanded(text, source) {
-  const doc = catalogDocIn(text);
+function noteHanded(text, source, read) {
+  const doc = read || catalogDocIn(text);
   if (!doc || doc.kind !== "etiuda-catalog") return;
   lineageOf(doc);
   let pin = "";

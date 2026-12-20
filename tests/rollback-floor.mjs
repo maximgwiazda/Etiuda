@@ -38,7 +38,7 @@ if (!PLANTS_OFF && process.env.ETIUDA_PLANTS_COPY !== "1") {
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 93;
+const EXPECTED = 94;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -700,6 +700,23 @@ try {
     const held = markOf(D);
     check(booted.rev === 2 && held === 2,
       "888ac a lower rev handed straight to the catalog mark is not kept: boot " + booted.rev + ", mark " + held);
+  }
+  {
+    /* The read of the folder checks a signature itself, so what the hand-over adds is the ask less that read, on two desks alike. */
+    const cost = fn => {
+      const C = nodeRequire("node:crypto"), verifyWas = C.verify, parseWas = JSON.parse;
+      let verifies = 0, parses = 0;
+      C.verify = function (...a) { verifies++; return verifyWas.apply(this, a); };
+      JSON.parse = function (t, ...a) { if (/"kind":\s*"etiuda-catalog"/.test(String(t)) && /"quay-board"/.test(String(t))) parses++; return parseWas.call(this, t, ...a); };
+      try { const out = fn(); return { out, verifies, parses }; } finally { C.verify = verifyWas; JSON.parse = parseWas; }
+    };
+    const ready = name => { const SHARE = folder(name); put(SHARE, "etiuda-ring.json", RING); const D = newDesk(name, SHARE); staged(SHARE); return D; };
+    const A = ready("hand-read"), B = ready("hand-ask");
+    const read = cost(() => A.api.readCatalog()), ask = cost(() => B.sync("etiuda:catalog"));
+    const verifies = ask.verifies - read.verifies, parses = ask.parses - read.parses;
+    check(facts(ask.out || "").rev === 2 && read.verifies > 0 && verifies === 1 && parses === 1 && markOf(B) === 2,
+      "888hand a start hands its catalog on after one parse and one signature check of it, and keeps its mark: " + parses + " parse(s), "
+      + verifies + " check(s), mark " + markOf(B));
   }
   {
     const SHARE = folder("rev-direct");
