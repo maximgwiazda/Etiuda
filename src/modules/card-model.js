@@ -6,6 +6,7 @@ import { cards, lang } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { v2AltLabel, v2PartText } from "./catalog-v2.js";
 import { eMoveRecent } from "./recency.js";
+import { eLayer } from "./storage.js";
 
 /* CONTRACT: the search order is the answer. The list as it stands outranks the catalog it was
    built from, and both outrank the pack's customs. */
@@ -46,7 +47,7 @@ function cardLang(m,langs,tab){
   const want=(ls.indexOf(p)>-1) ? p : (tab===undefined ? lang : tab); /* plant:fc-tab */
   return cardText(m,"body",want) ? want : ls[0];
 }
-/* A REWORDED CARD (card-reword.js), kept in this page's memory alone until Approve or Revert, {L, from, text, act} by id:
+/* A REWORDED CARD (card-reword.js), kept in this page's memory alone until Approve or Revert, {L, from, text, act, at} by id, `at` its catalog's layer:
    parts() reads it while the card's own text is still `from`, so every reader shows and copies what is on screen. */
 const REWORDED=new Map();
 /* Each rewording numbered as it is kept, so the card pool's signature moves with it (rewordSig) and a kept node is redrawn. */
@@ -56,11 +57,11 @@ function rewordSig(id){ const r=REWORDED.get(id); return r ? "rw"+r.n : ""; }
 /* The rewording shown on `m`: kept for the language on screen, and the card's own text still the one it was made from. */
 function rewordShown(m){
   const r=m && REWORDED.get(m.id), L=r ? cardLang(m) : "";
-  return r && r.L===L && cardText(m,"body",L)===r.from ? r : null;
+  return r && r.at===eLayer() && r.L===L && cardText(m,"body",L)===r.from ? r : null;
 }
 function parts(m,l){
   const rw=m && REWORDED.get(m.id);
-  const raw = rw && rw.L===l && cardText(m,"body",l)===rw.from ? rw.text : cardText(m,"body",l);
+  const raw = rw && rw.at===eLayer() && rw.L===l && cardText(m,"body",l)===rw.from ? rw.text : cardText(m,"body",l);
   if(!raw) return [];
   if(!m.alt) return [raw];
   return raw.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).map(v2PartText);

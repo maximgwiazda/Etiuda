@@ -6,6 +6,7 @@ import { REWORDED, rewordKeep, rewordShown, findCard, baseCard, cardText, cardLa
 import { cardFieldKey } from "./card-fields.js";
 import { VAR_TOKEN_RE } from "./variables.js";
 import { pack, savePack } from "./pack.js";
+import { eLayer } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { eHost, eAsk } from "./host.js";
 import { hangBubble } from "./bubble.js";
@@ -170,7 +171,7 @@ function rewordPress(id,act,how,say){
     const now=findCard(id);
     closeRewordMenu();
     if(!now || cardText(now,"body",L)!==from) return;
-    rewordKeep(id, {L:L, from:from, text:r.text, act:act});
+    rewordKeep(id, {L:L, from:from, text:r.text, act:act, at:eLayer()});
     hooks.rebuildCards();
   }, ()=>{ if(mine===rwAsk && rwMenu===menu) fail(null); });
 }

@@ -25,6 +25,11 @@
  * THE MARKER. Every word catalog A brings starts "Qalpha" and every own card "Qown"; after the swap
  * to B the marker may appear only under A's own layer in storage, which is where the orbit keeps it.
  *
+ * WHAT IS A CATALOG'S OWN (scenarios 7 and 8; src/modules/catalog-scope.js). Over a change to another catalog: a catalog with no
+ * scenarios gets none, its tokens are the desk's own, a Quick facts draft and a flag stay with the catalog they were made over, and
+ * a closed conversation is offered only there. Over a newer edition, a closed conversation comes back on the scenarios it held, found
+ * by id. Each has a plant, a page with the deciding line lifted, and ETIUDA_PLANTS=off prints those NOT RUN.
+ *
  * Catalogs A and B are the shipped sample rewritten here, so nothing in this file is content.
  * Exit code is the number of failed checks; 78 when the run could not complete.
  */
@@ -187,10 +192,22 @@ function diff(a, b) {
   return out;
 }
 
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const PAGE = fs.readFileSync(path.join(lab, "etiuda.html"), "utf8");
+/* The page with one deciding line lifted, beside the product's; its anchor must stand exactly once. */
+let planted = 0;
+function plantPage(from, to) {
+  const n = PAGE.split(from).length - 1;
+  if (n !== 1) throw new Error("the plant's anchor is there " + n + " times: " + from.slice(0, 60));
+  const file = path.join(lab, "planted-" + (++planted) + ".html");
+  fs.writeFileSync(file, PAGE.split(from).join(to));
+  return "file:///" + file.replace(/\\/g, "/");
+}
+
 let browser = null;
 const t0 = Date.now();
 const ctxs = [];
-async function page() {
+async function page(at) {
   const c = browser.createBrowserContext ? await browser.createBrowserContext() : await browser.createIncognitoBrowserContext();
   ctxs.push(c);
   const q = await c.newPage();
@@ -200,7 +217,7 @@ async function page() {
   q.on("framenavigated", f => { if (f === q.mainFrame()) navs++; });
   q.navs = () => navs;
   await seatPage(q);
-  await q.goto(url, { waitUntil: "load", timeout: 60000 });
+  await q.goto(at || url, { waitUntil: "load", timeout: 60000 });
   await require("./launch-wait.js").waitLaunchGone(q, { who: "tests/swap.mjs page" });
   await q.evaluate(() => {
     localStorage.setItem("eTourDone_v3", "1"); localStorage.setItem("eTourInvite_v3", "1"); localStorage.setItem("eFirstSigninSeen", "1");
@@ -501,6 +518,115 @@ try {
       "6c every language button on the header answers a press, the one the catalog brought included (" + JSON.stringify(langs) + ")");
     await q.close();
   } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  /* 7. WHAT IS A'S STAYS WITH A, over a change to D and back. D holds no scenario and declares no token, and the shared file reaches a
+     lead, so a card can be flagged. */
+  const D = clone(B);
+  D.id = "swap-delta";
+  D.tags = D.tags.filter(x => x.kind !== "request");
+  D.cards.forEach(c => { delete c.requests; delete c.variables; });
+  const AV = clone(A);
+  AV.variables = { list: [{ name: "SWAPWORD", rules: [{ when: [], write: { en: "Qalpha word", pl: "Qalpha word" } }] }] };
+  const ownToA = async at => {
+    const q = await page(at);
+    await inPlace(q, load, [JSON.stringify(AV), "alpha.ec"]);
+    const before = await q.evaluate(() => {
+      const flags = JSON.stringify([{ card: cards[1].id, lang: "en", seen: flagWordsHash(findCard(cards[1].id), "en"), r: "00112233445566778899aabbccddeeff", note: "Qalpha note" }]);
+      lsSet(eLayer() + "Flags", flags);
+      pax.value = "Qalpha guest"; setIntentIdxs([1]); closeActiveTab();
+      openFactsFor();
+      return { scenarios: intentCount(), token: !!catalogVariable("SWAPWORD"), flags, closed: closedTabCount(), ns: eLayer() };
+      function openFactsFor() {
+        if (!factsPanelOpen()) toggleFactsPanel();
+        document.getElementById("factsEditBtn").click();
+        document.getElementById("factsEdit").value = "Qalpha draft";
+      }
+    });
+    await inPlace(q, load, [JSON.stringify(D), "delta.ec"]);
+    const over = await q.evaluate(ns => {
+      const back = reopenClosedTab();
+      const save = document.getElementById("factsSaveBtn"), standing = !!save && !save.hidden;
+      if (standing) save.click();
+      return { id: (storedCatalog() || {}).id, scenarios: intentCount(), token: !!catalogVariable("SWAPWORD"), flags: lsGet(ns + "Flags"), ends: lsGet(ns + "FlagEnds"),
+        closed: closedTabCount(), back, standing, facts: typeof pack.facts === "string" ? pack.facts : null };
+    }, before.ns);
+    await inPlace(q, load, [JSON.stringify(AV), "alpha.ec"]);
+    const home = await q.evaluate(() => {
+      if (factsPanelOpen()) toggleFactsPanel();
+      toggleFactsPanel();
+      const ta = document.getElementById("factsEdit"), save = document.getElementById("factsSaveBtn");
+      const draft = save && !save.hidden ? ta.value : null;
+      const closed = closedTabCount(), back = reopenClosedTab();
+      return { draft, closed, back, pax: pax.value, idx: intentIdxs.slice(), flag: cardFlag(cards[1].id) };
+    });
+    await inPlace(q, () => ejectCatalog());
+    const empty = await q.evaluate(() => ({ loaded: !!storedCatalog(), token: !!catalogVariable("SWAPWORD") }));
+    await q.close();
+    return { before, over, home, empty };
+  };
+  const heldA = r => ({
+    scenarios: r.before.scenarios > 1 && r.over.scenarios === 0,
+    token: r.before.token && !r.over.token && !r.empty.loaded && !r.empty.token,
+    draft: !r.over.standing && r.over.facts === null && r.home.draft === "Qalpha draft",
+    flags: r.over.flags === r.before.flags && r.over.ends === null && !!r.home.flag && r.home.flag.state === "sent" && r.home.flag.note === "Qalpha note",
+    closed: r.before.closed === 1 && r.over.closed === 0 && !r.over.back && r.home.closed === 1 && r.home.back && r.home.pax === "Qalpha guest" && r.home.idx.join() === "1",
+  });
+  try {
+    const r = await ownToA(), h = heldA(r), say = ": " + JSON.stringify(r);
+    check(r.over.id === "swap-delta" && h.scenarios, "7a a catalog with no scenarios, loaded over one that has them, has none" + (h.scenarios ? "" : say));
+    check(h.token, "7b a token A declares is not one over a catalog that declares none, nor on the empty desk once A is ejected" + (h.token ? "" : say));
+    check(h.draft, "7c a Quick facts edit begun over A is not saved into the next catalog, and is there when A is loaded again" + (h.draft ? "" : say));
+    check(h.flags, "7d a flag and its note made over A are A's still, unanswered, over another catalog and back" + (h.flags ? "" : say));
+    check(h.closed, "7e a conversation closed over A is not offered over another catalog, and comes back over A as it was" + (h.closed ? "" : say));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+
+  /* 8. A NEWER EDITION with a scenario put first and one taken out: what was closed comes back on the scenarios it held. */
+  const A2 = clone(A);
+  A2.rev = (+A.rev || 1) + 1;
+  {
+    const asks = A2.tags.filter(x => x.kind === "request"), gone = asks[2].id, first = clone(asks[0]);
+    first.id = "t-swap-first";
+    A2.tags = [first].concat(A2.tags.filter(x => x.id !== gone));
+    A2.cards.forEach(c => { if (Array.isArray(c.requests)) c.requests = c.requests.filter(x => x !== gone); });
+  }
+  const overEdition = async at => {
+    const q = await page(at);
+    await inPlace(q, load, fileArg(A));
+    const was = await q.evaluate(() => {
+      pax.value = "Qalpha guest"; setIntentIdxs([1, 2]);
+      const ids = [intentIdAt(1), intentIdAt(2)];
+      closeActiveTab();
+      return ids;
+    });
+    await inPlace(q, load, [JSON.stringify(A2), "alpha.ec"]);
+    const now = await q.evaluate(() => { const back = reopenClosedTab(); return { back, ids: intentIdxs.map(i => intentIdAt(i)), n: intentCount() }; });
+    await q.close();
+    return { was, now };
+  };
+  const editionHeld = r => r.now.back && r.now.ids.join() === r.was[0];
+  try {
+    const r = await overEdition();
+    check(editionHeld(r), "8a a conversation closed before a newer edition comes back on the scenario it held, moved or not, and without the one the edition took out: " + JSON.stringify(r));
+  } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+
+  /* THE PLANTS: each line lifted turns its own claim red. */
+  for (const [name, from, to, red] of [
+    ["7a the live scenarios copied into a catalog that says it has none (catalog.js)", 'const noneListed = !!i && typeof i === "object";', "const noneListed = false;", async u => !heldA(await ownToA(u)).scenarios],
+    ["7b the tokens left standing at a start (catalog-scope.js)", "setCatalogVariables(null);", "void 0;", async u => !heldA(await ownToA(u)).token],
+    ["7c the open edit left standing over the next catalog (facts.js)", "if (!factsTyped || factsTyped.at === eLayer()", "if (true || factsTyped.at === eLayer()", async u => !heldA(await ownToA(u)).draft],
+    ["7d flags judged in the layer in view (catalog-scope.js)", "settleFlags(c, catalogDocOf(c), layerNsOf(c));", "settleFlags(c, catalogDocOf(c));", async u => !heldA(await ownToA(u)).flags],
+    ["7e every catalog's closed conversations offered (tabs.js)", "e.at === eLayer()", "true", async u => !heldA(await ownToA(u)).closed],
+  ]) {
+    if (PLANTS_OFF) { console.log("  NOT RUN p " + name); continue; }
+    try { const ok = await red(plantPage(from, to)); check(ok, "p " + name + " turns it red"); }
+    catch (x) { check(false, "p " + name + ": " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  }
+  if (PLANTS_OFF) console.log("  NOT RUN p 8a the scenarios of a closed conversation read back by position (tabs.js)");
+  else {
+    try {
+      const r = await overEdition(plantPage("tb.intentIdxs = tb.intentIdxs.map((id) => intentIdxOfId(id)).filter((i) => i >= 0);", "tb.intentIdxs = [1, 2];"));
+      check(!editionHeld(r), "p 8a the scenarios of a closed conversation read back by position (tabs.js) turns it red");
+    } catch (x) { check(false, "p 8a: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
+  }
   check(errs.length === 0, "no page errors" + (errs.length ? ": " + errs.slice(0, 4).join(" | ") : ""));
   console.log("\n" + (checks - fails) + "/" + checks + " checks passed in " + Math.round((Date.now() - t0) / 1000) + " s");
   console.log(fails ? "SWAP: " + fails + " FAILED" : "SWAP: ALL PASSED");

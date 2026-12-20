@@ -1,12 +1,13 @@
 import { CATS, CONTENT_LANGS, intentCount } from "./content-model.js";
-import { intentIdAt } from "./intent-id.js";
+import { intentIdAt, intentIdxOfId } from "./intent-id.js";
+import { findCard } from "./card-model.js";
 import { applyCut, cutSides } from "./cut-text.js";
 import { ICON_TAB_X, ICON_TAB_ADD } from "./icons.js";
 import { mgReduceMotion, E_EASE, dismissNode } from "./motion.js";
 import { esc } from "./esc.js";
 import { sxIcon } from "./sx-icons.js";
 import { formatActionChord, tabAddTitle } from "./shortcuts.js";
-import { lsGet, ssGet, ssSet } from "./storage.js";
+import { lsGet, ssGet, ssSet, eLayer } from "./storage.js";
 import { t, toast, TOAST_MS, toastSerial, dismissStandingUndo } from "./ui-lang.js";
 import { catSlot } from "./cat-identity.js";
 import { pageScrollY, pageScroller, scrollPageTop } from "./page-scroll.js";
@@ -698,17 +699,30 @@ function addTab(){
 }
 /* A CLOSED CONVERSATION COMES BACK with Ctrl+Shift+T for the last few while the window is open, the way a browser
    reopens a tab, and shows nothing when it closes. Kept in memory and nowhere else. A cleared last tab comes back into
-   itself, and every conversation Escape closed comes back at once, with anything begun since kept after them. */
+   itself, and every conversation Escape closed comes back at once, with anything begun since kept after them.
+   EACH IS ITS CATALOG'S: one closed over a catalog comes back over that one alone, and its scenarios are held by id, since a later
+   edition may have moved, or lost, what stood at a position. */
 const closedTabs=[], CLOSED_KEEP=10;
+const entryTabs=e=>e.all || (e.many ? e.many.map(x=>x.tab) : [e.tab]);
 function keepClosed(entry){
-  closedTabs.push(JSON.parse(JSON.stringify(entry)));
+  const kept=JSON.parse(JSON.stringify(entry));
+  kept.at=eLayer();
+  entryTabs(kept).forEach(tb=>{ tb.intentIdxs=(Array.isArray(tb.intentIdxs)?tb.intentIdxs:[]).map(i=>intentIdAt(i)); });
+  closedTabs.push(kept);
   if(closedTabs.length>CLOSED_KEEP) closedTabs.shift();
   return closedTabs[closedTabs.length-1];
 }
+const closedHere=e=>e.at===eLayer(); /* plant:closed-tabs-layer */
 function reopenClosedTab(entry){
-  const at=entry ? closedTabs.lastIndexOf(entry) : closedTabs.length-1;
-  if(at<0) return false;
-  const last=closedTabs.splice(at,1)[0];
+  const last=closedTabs.filter(e=>closedHere(e) && (!entry || e===entry)).pop();
+  if(!last) return false;
+  closedTabs.splice(closedTabs.indexOf(last),1);
+  entryTabs(last).forEach(tb=>{
+    tb.intentIdxs=tb.intentIdxs.map(id=>intentIdxOfId(id)).filter(i=>i>=0); /* plant:closed-tabs-ids */
+    if(Array.isArray(tb.path)) tb.path=tb.path.filter(id=>findCard(id));
+    if(Array.isArray(tb.log)) tb.log=tb.log.filter(x=>x && findCard(x.id));
+    if(tb.entrySel && !findCard(tb.entrySel.id)) tb.entrySel=null;
+  });
   snapshotActiveTab();
   const free=tb=>{ if(tabs.some(x=>x.id===tb.id)) tb.id=blankTab().id; return tb; };
   if(last.all){
@@ -769,7 +783,7 @@ function closeOtherTabs(id){
   saveTabSession();
   activeHeard();
 }
-function closedTabCount(){ return closedTabs.length; }
+function closedTabCount(){ return closedTabs.filter(closedHere).length; }
 /* What the tab's own x does, for the key that means the same thing everywhere else. The last
    tab is cleared rather than removed, which is closeTab's rule and not a second one. */
 function closeActiveTab(){

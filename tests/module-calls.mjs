@@ -3255,8 +3255,9 @@ const CARD_B = {
      or local memory cleared, must not leave an edit behind for a take to give back. restartDesk is not callable in node. */
   check("desk-look.js", "26b1 the desk starting again in place has Look forget the edits it kept, once, before the catalog is read",
     () => {
-      const r = src("restart.js"), at = r.indexOf("  forgetLookEdits();");
-      return eq([r.split("forgetLookEdits();").length - 1, at > r.indexOf("function restartDesk()"), at < r.indexOf("applyBootCatalog();")].join(","), "1,true,true");
+      const r = src("restart.js"), at = r.indexOf("  dropCatalogMemory();"), d = src("catalog-scope.js"), all = d.split("forgetLookEdits();").length - 1;
+      const own = d.slice(d.indexOf("function dropCatalogMemory()"), d.indexOf("function dropCatalogTables()"));
+      return eq([all, own.indexOf("  forgetLookEdits();") > -1, at > r.indexOf("function restartDesk()"), at < r.indexOf("applyBootCatalog();")].join(","), "1,true,true,true");
     });
 }
 

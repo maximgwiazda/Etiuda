@@ -1,6 +1,6 @@
 import { splitPartsRaw } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
-import { cardOrderTouched, cardOrderIsBase, cardOrderIdx } from "./card-order.js";
+import { cardOrderIsBase, cardOrderIdx } from "./card-order.js";
 import { ALWAYS_CATS } from "./cat-roles.js";
 import { storedCatalog, storeCatalog, catalogStoreRefusal, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
 import { catalogLoaded } from "./catalog-boot.js";
@@ -12,24 +12,23 @@ import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
 import { FACTS, normWhoList } from "./stock.js";
-import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, ssGet, ssSet, ssDel, nsGet, nsSet, nsDel, LAYER_KEYS, layerNsOf, eLayer, eLayers, lyGet, lySet, lyDel, eDeskHome, eHomeless } from "./storage.js";
+import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, nsGet, nsSet, nsDel, layerNsOf, eLayer, eLayers, lyGet, lySet, eDeskHome, eHomeless } from "./storage.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { esc } from "./esc.js";
 import { newCatalogId } from "./ids.js";
-import { TAB_KEY, tabSaveTimer, saveTabSession, tabs } from "./tabs.js";
 import { t, catalogCountsLine, toast, toastRefusal } from "./ui-lang.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { originOf } from "./dom.js";
-import { BASE_CATS, BASE_M, pack, whoOptions, savePack, flushStats, retiredCards } from "./pack.js";
+import { BASE_CATS, BASE_M, pack, whoOptions, flushStats, retiredCards } from "./pack.js";
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
 import { intentIdAt, intentIdxFromId } from "./intent-id.js";
 import { rebuildCards } from "./rebuild.js";
 import { cards } from "./app-state.js";
-import { carryCardLayer } from "./card-carry.js";
 import { hooks } from "./hooks.js";
-import { flagFileList, flagHolds, settleFlags } from "./card-flag.js";
+import { flagFileList, flagHolds } from "./card-flag.js";
+import { carryCatalogState } from "./catalog-scope.js";
 import { edCatalogTaken, modalFront } from "./dialog.js";
 import { recordCatalogTrust } from "./catalog-trust.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
@@ -541,49 +540,8 @@ function takeCatalog(c,opts){
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);
   if(!storeCatalog(kept)) return false;
-  /* Ended flags leave the layer before the restart asks for the file, so the next write omits them. */
-  try{ settleFlags(c, catalogDocOf(c)); }catch(e){}
   tellTaken(c);
-  if(same){
-    if (tabSaveTimer || (tabs && tabs.length)) {
-      clearTimeout(tabSaveTimer);
-      saveTabSession();
-    }
-    const alive=carryCardLayer(c);
-    pack.baseCards=null;
-    pack.hidden=(pack.hidden||[]).filter(id=>alive.has(id));
-    pack.favourites=(pack.favourites||[]).filter(id=>alive.has(id));
-    pack.cardOrder=(pack.cardOrder||[]).filter(id=>alive.has(id));
-    cardOrderTouched();
-    savePack();
-    const mapIntent = oldIdx => {
-      const id = intentIdAt(oldIdx);
-      if (!id) return -1;
-      if (id.startsWith("t:")) {
-        const tag = id.slice(2);
-        return (c && Array.isArray(c.intentIds)) ? c.intentIds.indexOf(tag) : -1;
-      }
-      const custom = pack.intentCustom || [];
-      const ix = custom.findIndex(x => x && (x.id === id || ("ui:" + oldIdx) === id));
-      if (ix >= 0) {
-        const baseN = (c && Array.isArray(c.intentIds)) ? c.intentIds.length
-          : ((c && c.intents && c.intents[intentFieldKey("clause", CONTENT_LANGS[0])]) || []).length;
-        return baseN + ix;
-      }
-      return -1;
-    };
-    let tabSession = null;
-    try { tabSession = JSON.parse(ssGet(TAB_KEY) || "null"); } catch (e) {}
-    if (tabSession && Array.isArray(tabSession.tabs)) {
-      tabSession.tabs.forEach(tb => {
-        if (Array.isArray(tb.path)) tb.path = tb.path.filter(id => alive.has(id));
-        if (Array.isArray(tb.log)) tb.log = tb.log.filter(e => e && alive.has(e.id));
-        if (tb.entrySel && !alive.has(tb.entrySel.id)) tb.entrySel = null;
-        if (Array.isArray(tb.intentIdxs)) tb.intentIdxs = tb.intentIdxs.map(mapIntent).filter(i => i >= 0);
-      });
-      ssSet(TAB_KEY, JSON.stringify(tabSession));
-    }
-  } else if(loose) LAYER_KEYS.forEach(n=>lyDel(n));
+  carryCatalogState(c,same,loose);
   nsDel("CatalogNo");
   /* Set here, because EVERY route to a catalog passes
      through this function - an import, a Library row, accepting a handed file. Loading
@@ -609,11 +567,6 @@ function takeCatalog(c,opts){
     nsSet("CatalogFrom",String((opts&&(opts.from||opts.file))||""));
     recordCatalogTrust(c);
   }catch(e){}
-  /* A CATALOG ARRIVES ON A CLEAN DESK. Selected intents are stored by INDEX, so an index
-     points at whatever intent now sits there: all per-tab state goes, updates included.
-     What the agent owns is not per-tab and is untouched. */
-  clearTimeout(tabSaveTimer);
-  if (!same) ssDel(TAB_KEY);
   edCatalogTaken(same);
   hooks.restartDesk();
   /* A marked file just opened shows the bubble. Boot reads the stored copy and never comes through here. */
