@@ -58,7 +58,7 @@
  *       c  un.etiudaLeftLog run: one appended block an entry in the failure log, under its own head
  *       d  the default catalog folder, Documents\Etiuda\catalogs, by Reset's rule (planReset): only the files Reset takes, never a
  *          folder, never through a link; desks\ stays whole
- *       e  --delete-app-data clears as the ticked box does, and an update's or a reinstall's /KEEP_APP_DATA beside it keeps everything
+ *       e  --delete-app-data, the switch whole and outside quotes alone, clears as the ticked box does, and an update's or a reinstall's /KEEP_APP_DATA beside it keeps everything
  *       g  a desk file that is there and cannot be read, before findstr or after it, keeps the default catalog folder, as one naming a
  *          folder does
  *       h  a per-user uninstall clears only where the program lies under the running account's profile; otherwise it names it
@@ -210,6 +210,13 @@ function replay(nsh, entry, fsys, vars, args, more) {
       else if (op === "FileClose") { /* nothing held */ }
       else if (op === "IfErrors") { const was = errors; errors = false; go(was ? t[1] : t[2]); }
       else if (op === "ClearErrors") errors = false;
+      /* more.reg: what the running account's own registration names, under the key electron-builder writes. */
+      else if (op === "ReadRegStr") {
+        if (t.slice(2).join(" ") !== "HKCU \"${INSTALL_REGISTRY_KEY}\" InstallLocation") throw new Error("the registration read is " + l);
+        V[t[1]] = (more && more.reg) || ""; if (!V[t[1]]) errors = true;
+      }
+      /* FileFunc's GetOptions: any option that begins with the name is taken, the rest of it handed back. */
+      else if (op === "${GetOptions}") { const p = val(t[1]).replace(/"[^"]*"/g, ""), n = val(t[2]).toLowerCase(), i = p.toLowerCase().indexOf(n); errors = i < 0; V[t[3]] = i < 0 ? "" : p.slice(i + n.length); }
       else if (op === "Goto") go(t[1]);
       else if (op === "Sleep") sleeps++;
       else if (op === "DetailPrint") { /* nothing shown here */ }
@@ -1891,48 +1898,84 @@ check(chosenHolds(NSH).ok, "im15g a desk file that is there and cannot be read k
 check(!chosenHolds(NSH.replace("    StrCpy $R4 \"unread\"\n", "")).ok, "im15g control: a file that cannot be read counted as read reads red");
 check(!chosenHolds(NSH.replace("    Goto unChosenRead\n", "")).ok, "im15g control: the files not looked at again after findstr reads red");
 
-/* im15e: --delete-app-data asks for what the box asks: customUnInit sets the data step on it, and the page then is not shown. */
+/* im15e: --delete-app-data asks for what the box asks: customUnInit, run over command lines, sets the data step on that switch whole
+   and outside quotes alone, never on "=false", any other value or a longer name; the page then is not shown. */
 const flagHolds = nsh => {
-  const init = code(macro(nsh, "customUnInit")).join("\n");
-  const sets = init.includes("${GetParameters} $R0\nClearErrors\n${GetOptions} $R0 \"--delete-app-data\" $R1\n${IfNot} ${Errors}\nStrCpy $RemoveMyData \"1\"\n${EndIf}")
-    && init.indexOf("StrCpy $RemoveMyData \"0\"") > -1 && init.indexOf("StrCpy $RemoveMyData \"0\"") < init.indexOf("${GetOptions}");
   const create = code(fnIn(nsh, "un.RemoveDataCreate")).join("\n");
   const skips = create.includes("${If} $RemoveMyData == \"1\"\nAbort\n${EndIf}");
-  return { ok: sets && skips, sets, skips };
+  const init = code(macro(nsh, "customUnInit")), end = init.indexOf("${IfNot} ${Silent}");
+  const body = init.slice(0, end < 0 ? 0 : end).join("\n").replace("${GetParameters} $R0", "StrCpy $R0 $etiudaCmd").replace(/\$\\t/g, "\t")
+    .replace(/^\$\{IfNot\} \$\{Errors\}$/m, "IfErrors unLogicEnd").replace(/^\$\{EndIf\}$/m, "unLogicEnd:")
+    .replace(/\$RemoveMyData/g, "$etiudaRemove").replace(/\$UninstallerFrom/g, "$etiudaFrom").replace(/\$OUTDIR/g, "$etiudaOut");
+  const asks = params => { const R = { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4" };
+    const r = tryOr(() => replay("Function un.Flag\n" + body + "\nFunctionEnd\n", "un.Flag", { dirs: new Set(), files: new Map(), links: new Map() },
+      Object.assign({}, R, { $etiudaCmd: params, $etiudaRemove: "was", $etiudaFrom: "", $etiudaOut: "I" }), [], { fns: ["un.Flag"] }), null);
+    return r && r.stack.length === 0 && Object.keys(R).every(k => r.V[k] === R[k]) ? r.V.$etiudaRemove : "no run"; };
+  const F = "--delete-app-data", wrong = [];
+  for (const p of [F, "/S " + F, F + " /S", "/S " + F + " /currentuser", "/S\t" + F + "\t/currentuser", "/S  " + F + "  ", "\"/X=a b\" " + F, F + "=false " + F])
+    if (asks(p) !== "1") wrong.push("not asked: " + p + " -> " + asks(p));
+  for (const p of ["", "/S", "/S /currentuser", F + "=false", F + "=true", F + "=0 /S", "/S " + F + "=false /currentuser", F + "-later", F + "s", "/S " + F + "base /currentuser",
+    "x" + F, "/S no-" + F, "\"" + F + "\"", "\"/X=a " + F + " b\"", F + "\""]) if (asks(p) !== "0") wrong.push("asked: " + p + " -> " + asks(p));
+  return { ok: wrong.length === 0 && skips, wrong, skips };
 };
-check(flagHolds(NSH).ok, "im15e an uninstall given --delete-app-data clears as a ticked Remove my data does (the same step, its profile and its default"
-  + " folder), and does not ask (the template's own reading of the flag is held off by tools/patch-nsis.cjs, install-plan-selftest 14e)", JSON.stringify(flagHolds(NSH)));
-check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n  ${EndIf}\n  ClearErrors\n", "  ${EndIf}\n  ClearErrors\n")).ok,
+check(flagHolds(NSH).ok, "im15e an uninstall given --delete-app-data, whole and wherever it stands, clears as a ticked Remove my data does (the same step, its"
+  + " profile and its default folder), and does not ask; =false, =true, any other value, a longer name or the name inside quotes asks for nothing"
+  + " (the template's own reading of the flag is held off by tools/patch-nsis.cjs, install-plan-selftest 14e)", JSON.stringify(flagHolds(NSH)));
+check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n    Goto unFlagDone\n", "    Goto unFlagDone\n")).ok,
   "im15e control: the flag read and not acted on reads red");
+check(!flagHolds(NSH.replace("    StrCpy $R4 $R0 1 17\n", "    StrCpy $R4 \"\"\n")).ok, "im15e control: the name alone looked at, so =false asks, reads red");
+check(!flagHolds(NSH.replace("    StrCmp $R3 \"in\" unFlagNext\n", "")).ok, "im15e control: the name inside quotes taken reads red");
 /* The pair a reinstall passes: the template runs the old uninstaller with /KEEP_APP_DATA and, where the installer was given it,
    --delete-app-data. customUnInit sets the step on the flag; customUnInstall's $CMDLINE scan, before the step, keeps everything. */
+/* The folder the uninstaller was started from is $OUTDIR as the template's un.onInit first set it, from the $INSTDIR that the uninstaller's
+   own restart (_?=) named, kept before anything sets it again: initMultiUser replaces $INSTDIR, not $OUTDIR. */
+const TEMPLATE = name => tryOr(() => fs.readFileSync(path.join(path.dirname(require.resolve("app-builder-lib/package.json", { paths: [ROOT] })), "templates", "nsis", name), "utf8").replace(/\r\n/g, "\n"), "");
+const fromKept = nsh => {
+  const un = TEMPLATE("uninstaller.nsh"), mode = TEMPLATE("multiUser.nsh"), init = code(fnOf(un, "un\\.onInit"));
+  const hook = code(macro(nsh, "customUnInit")), kept = hook.indexOf("StrCpy $UninstallerFrom $OUTDIR");
+  return init[0] === "SetOutPath $INSTDIR" && init.filter(l => /SetOutPath|\$OUTDIR/.test(l)).length === 1 && init.indexOf("!insertmacro initMultiUser") > 0
+    && init.indexOf("!insertmacro customUnInit") > init.indexOf("!insertmacro initMultiUser") && !/SetOutPath|\$OUTDIR/.test(mode)
+    && mode.includes("StrCpy $INSTDIR $perUserInstallationFolder") && kept > -1 && kept < hook.findIndex(l => /^SetOutPath\b/.test(l))
+    && (nsh.match(/StrCpy \$UninstallerFrom\b/g) || []).length === 1;
+};
 const pairHolds = nsh => {
   const un = code(macro(nsh, "customUnInstall")), from = un.indexOf("StrCpy $R0 $CMDLINE"), to = un.indexOf("${If} $RemoveMyData == \"1\"");
   if (from < 3 || to < from) return { ok: false, found: false };
   const named = t => t.replace(/\$CMDLINE/g, "$etiudaCmd").replace(/\$RemoveMyData/g, "$etiudaRemove").replace(/\$installMode/g, "$etiudaMode")
-    .replace(/\$INSTDIR/g, "$etiudaInst").replace(/\$PROFILE/g, "$etiudaProfile");
+    .replace(/\$INSTDIR/g, "$etiudaInst").replace(/\$PROFILE/g, "$etiudaProfile").replace(/\$UninstallerFrom/g, "$etiudaFrom");
   const body = named(un.slice(from - 3, to).join("\n")), own = named(fnIn(nsh, "un.etiudaOwnInstall") || "");
   const text = "Function un.Scan\n" + body + "\nFunctionEnd\n" + (own ? "Function un.etiudaOwnInstall\n" + own + "\nFunctionEnd\n" : "");
   const after = (cmd, was, where) => { const fsys = { dirs: new Set(), files: new Map(), links: new Map() };
     const w = where || { mode: "all", inst: "C:\\Program Files\\Etiuda", profile: "C:\\Users\\admin" };
     const r = tryOr(() => replay(text, "un.Scan", fsys, { $R0: "r0", $R1: "r1", $R2: "r2", $etiudaCmd: cmd, $etiudaRemove: was,
-      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile }, [], { fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null);
+      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile, $etiudaFrom: w.from || "" }, [], { reg: w.reg, fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null);
     return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove + "|" + (r.fsys.left || []).join(";") : null; };
-  const OWN = "C:\\Users\\pat\\AppData\\Local\\Programs\\Etiuda", user = (profile) => ({ mode: "user", inst: OWN, profile });
+  /* A per-user run started from `from`, the running account's registration naming `reg`: the template has put reg in $INSTDIR, or its
+     default folder where there is none, which lies under the running account's own profile. */
+  const user = (from, reg) => ({ mode: "CurrentUser", from, reg, profile: "C:\\Users\\pat", inst: reg || "C:\\Users\\pat\\AppData\\Local\\Programs\\Etiuda" });
+  const OWN = "C:\\Users\\pat\\AppData\\Local\\Programs\\Etiuda", FAR = "D:\\Apps\\Etiuda", THEIRS = "C:\\Users\\ann\\AppData\\Local\\Programs\\Etiuda", U = "\"U.exe\"";
   const LOG = "the data of the Windows account this copy was installed for";
   const out = { reinstall: after("\"U.exe\" /S /KEEP_APP_DATA --delete-app-data _?=C:\\P", "1") === "0|", update: after("\"U.exe\" /S --updated", "1") === "0|",
     flagAlone: after("\"U.exe\" /S --delete-app-data", "1") === "1|" };
-  const per = { own: after("\"U.exe\"", "1", user("C:\\Users\\pat")) === "1|", otherCase: after("\"U.exe\"", "1", user("c:\\users\\PAT")) === "1|",
-    other: after("\"U.exe\" --delete-app-data", "1", user("C:\\Users\\admin")) === "0|" + LOG, prefix: after("\"U.exe\"", "1", user("C:\\Users\\pa")) === "0|" + LOG,
-    notAsked: after("\"U.exe\"", "0", user("C:\\Users\\admin")) === "0|", allUsers: after("\"U.exe\"", "1") === "1|" };
+  const per = { own: after(U, "1", user(OWN, OWN)) === "1|", otherDrive: after(U, "1", user(FAR, FAR)) === "1|",
+    slashes: after(U, "1", user(FAR + "\\", FAR)) === "1|" && after(U, "1", user(FAR, FAR + "\\\\")) === "1|",
+    otherCase: after(U, "1", user(FAR.toUpperCase(), FAR.toLowerCase())) === "1|",
+    /* Another account's copy, started by one that has its own registration, or none: $INSTDIR lies under the running account's profile. */
+    otherCopy: after(U + " --delete-app-data", "1", user(THEIRS, OWN)) === "0|" + LOG, otherNone: after(U, "1", user(THEIRS, "")) === "0|" + LOG,
+    unregistered: after(U, "1", user(OWN, "")) === "0|" + LOG, unknownFrom: after(U, "1", user("", "")) === "0|" + LOG && after(U, "1", user("", OWN)) === "0|" + LOG,
+    prefix: after(U, "1", user(FAR + " old", FAR)) === "0|" + LOG && after(U, "1", user("D:\\Apps", FAR)) === "0|" + LOG,
+    notAsked: after(U, "0", user(THEIRS, "")) === "0|", allUsers: after(U, "1") === "1|", keptBeforeReplaced: fromKept(nsh) };
   return { ok: Object.values(out).every(Boolean), out, perUser: Object.values(per).every(Boolean), per };
 };
-check(pairHolds(NSH).perUser, "im15h a per-user uninstall clears only where the program lies under the running account's own profile; another"
-  + " account's per-user copy, uninstalled from an administrator's session, clears nothing and is named in the failure log; an all-users"
-  + " uninstall is not asked", JSON.stringify(pairHolds(NSH).per));
+check(pairHolds(NSH).perUser, "im15h a per-user uninstall clears only where the folder it was started from, kept before the template replaces $INSTDIR, is the one"
+  + " the running account's own registration names, on any drive; another account's copy, no registration or a folder that only begins alike"
+  + " clears nothing and is named in the failure log; an all-users uninstall is not asked", JSON.stringify(pairHolds(NSH).per));
 check(!pairHolds(NSH.replace("    Call un.etiudaOwnInstall\n", "")).perUser, "im15h control: a per-user uninstall clearing whichever account runs it reads red");
-check(!pairHolds(NSH.replace("    StrCmp $R2 \"$PROFILE\\\" unOwnDone\n", "    StrCmp $R2 \"$PROFILE\" unOwnDone\n")).perUser,
-  "im15h control: the profile compared without its closing backslash, so C:\\Users\\pa holds C:\\Users\\pat, reads red");
+check(!pairHolds(NSH.replace("    StrCpy $R2 $UninstallerFrom\n", "    StrCpy $R2 $INSTDIR\n")).perUser,
+  "im15h control: the template's $INSTDIR compared, another account's copy read as one's own, reads red");
+check(!pairHolds(NSH.replace("    StrCmp $R1 \"\" unOwnNot\n", "")).perUser, "im15h control: nothing registered and no folder known read as a match reads red");
+check(!pairHolds(NSH.replace("  StrCpy $UninstallerFrom $OUTDIR\n", "  StrCpy $UninstallerFrom $INSTDIR\n")).perUser,
+  "im15h control: the folder kept after the template replaced it reads red");
 check(pairHolds(NSH).ok, "im15e a reinstall's uninstall, /KEEP_APP_DATA with --delete-app-data beside it, keeps everything: the $CMDLINE scan runs after"
   + " customUnInit's flag and before the step; --delete-app-data alone still clears", JSON.stringify(pairHolds(NSH)));
 
