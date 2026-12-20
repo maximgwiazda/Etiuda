@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 81;
+const EXPECTED = 83;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -127,10 +127,12 @@ function enrolOf(w, name, o) {
     seat: opts.seat !== undefined ? opts.seat : storeCert(d.pub, w.mark, w.R.clock.now, DAY) }, on ? { on: true } : {});
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/enrol", { json });
 }
-/* A computer leaves by itself (the leave route), signed by its own key (`o.signer` in its place). */
+/* A computer leaves by itself (the leave route), signed by its own key (`o.signer` in its place); `o.rev` the list revision it decided on,
+   signed and sent, `o.sentRev` another sent in its place. */
 function leaveOf(w, name, o) {
   const opts = o || {}, d = w.desks[name], t = opts.t !== undefined ? opts.t : w.R.clock.now;
-  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/leave", { json: { key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, C.leaveBytes(w.rt, t, d.keyId)) } });
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/leave", { json: Object.assign({ key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, C.leaveBytes(w.rt, t, d.keyId, opts.rev)) },
+    opts.rev === undefined && opts.sentRev === undefined ? {} : { rev: opts.sentRev !== undefined ? opts.sentRev : opts.rev }) });
 }
 const newDesk = (w, name) => { w.desks[name] = Object.assign(keyPair(true), { place: "k-" + hex(8) }); return w.desks[name]; };
 const enrolledIds = w => w.R.stores.get(w.rt).list("dev:").map(([k]) => k.slice(4));
@@ -420,6 +422,29 @@ async function main() {
       && back.status === 200 && !!stale.json && stale.json.error === "nonce-stale" && staleHeld && !!rows().get("dev:" + a.keyId);
     return { ok, detail: brief({ forged: said(forged), forgedHeld, left: said(left), goneBySelf: gone.by === b.pub, hello: said(s), twice: said(twice), enrolBeforeLeave: said(before), back: said(back), stale: said(stale), staleHeld }) };
   }
+  /* A leave that names the list revision it was decided on is taken only while that list stands. Two computers decide on one revision: the
+     first leaves, the second is refused list-moved with the present revision and stays listed with its files, and leaves once it has read
+     the list again. The first, asked again, is answered done. A revision the signature does not cover, or one out of shape, is refused and
+     takes nobody off; a leave naming none is taken as before. */
+  async function leaveRevScene() {
+    const w = await storeTeam(), a = w.desks.a, b = w.desks.b, st = () => w.R.stores.get(w.rt), on = d => !!st().get("dev:" + d.keyId);
+    const sb = await hello(w, b, b.cert), up = await upload(w, "b", sb.json && sb.json.session);
+    w.R.clock.now += MIN;
+    for (const n of ["a", "b"]) await enrolOf(w, n);
+    w.R.clock.now += MIN;
+    const rev = (await enrolOf(w, "a")).json.rev, revB = (await enrolOf(w, "b")).json.rev;
+    const shifted = await leaveOf(w, "a", { rev: rev - 1, sentRev: rev }), shaped = await leaveOf(w, "a", { rev: -1 }), unsigned = await leaveOf(w, "a", { sentRev: rev }), held = on(a);
+    const first = await leaveOf(w, "a", { rev }), second = await leaveOf(w, "b", { rev: revB }), bStays = on(b) && objectsOf(w).length === 1;
+    const twice = await leaveOf(w, "a", { rev });
+    const reread = (await enrolOf(w, "b")).json, third = await leaveOf(w, "b", { rev: reread.rev });
+    w.R.clock.now += MIN;
+    const back = await enrolOf(w, "b"), bare = await leaveOf(w, "b");
+    const moved = second.status === 409 && !!second.json && second.json.error === "list-moved" && second.json.rev === rev + 1;
+    const ok = up.r.status === 200 && rev === revB && [shifted, shaped, unsigned].every(r => refused(r, "bad-signature")) && held && first.status === 200 && moved && bStays && twice.status === 200
+      && reread.rev === rev + 1 && third.status === 200 && back.status === 200 && bare.status === 200 && !on(b);
+    return { ok, detail: brief({ rev, shifted: said(shifted), shaped: said(shaped), unsigned: said(unsigned), held, first: said(first), second: said(second), told: second.json && second.json.rev, bStays,
+      twice: said(twice), reread: reread.rev, third: said(third), bare: said(bare) }) };
+  }
   /* An older desk's whole list adds nobody but its poster: a list naming x, posted by a, does not enrol x; and leaving itself out takes the
      poster off alone. Each is answered ok, so the older desk keeps its copy. */
   async function oldListScene() {
@@ -634,6 +659,7 @@ async function main() {
     ["st6b", capScene, "B2, the cap of 64: a and b live and oldest, 62 never seen again, then z: a never-seen one goes (no seen row first, then the older enrolment), a and b stay; a computer dropped is told capped, refused at its hello and its enrol until the person turns sync on there, and the one that drops then is told capped in turn"],
     ["st6c", seenScene, "a computer's seen day is kept under day:, never seen:, written at its hello only when the day changes"],
     ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello, an enrolment signed before its leave changes nothing, and it enrols itself again"],
+    ["st6f", leaveRevScene, "two leaves decided on one list revision: the first is taken, the second is refused list-moved with the present revision, stays listed with its files, and leaves once it has read the list again; a repeat of a leave taken is done, a revision unsigned or out of shape is refused, and a leave naming none is taken"],
     ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok; the poster enrolling itself afterwards gains S's entry signature and moves the list"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
@@ -713,6 +739,7 @@ async function main() {
     ["core", "enrol-taken-off", "st2f", "a computer another took off enrols again at its next look"],
     ["core", "store-seen", "st6c", "a hello marks no day"],
     ["core", "leave-sig", "st6d", "another key's leave takes a computer off"],
+    ["core", "leave-rev", "st6f", "a leave decided on a list that has moved since is taken"],
     ["core", "leave-after-enrol", "st6d", "a leave signed before the enrolment takes the computer off"],
     ["core", "enrol-after-leave", "st6d", "an enrolment signed before the leave puts the computer back"],
     ["core", "store-devices-from", "st2g", "a list's from rides outside the computer's signature"],

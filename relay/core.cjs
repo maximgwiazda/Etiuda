@@ -155,8 +155,9 @@ const storeDevicesBytes = (rt, rev, t, keys, from) => Buffer.from("etiuda-relay-
 /* A computer's enrolment in a person's store, signed by S and by the computer's own key over these same bytes; `on` where the person
    turned sync on there, which alone brings back a computer the cap or another computer took off. */
 const enrolBytes = (rt, t, key, on) => Buffer.from("etiuda-relay-store-enrol\n" + rt + "\n" + t + "\n" + canon(key) + (on === true ? "\non" : ""), "utf8");
-/* A computer leaving a person's store by itself, signed by its own key alone. */
-const leaveBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId, "utf8");
+/* A computer leaving a person's store by itself, signed by its own key alone; `rev`, where it names one, the revision of the list it was
+   decided on. */
+const leaveBytes = (rt, t, keyId, rev) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId + (rev === undefined ? "" : "\nrev " + rev), "utf8");
 const helloBytes = (rt, nonce, keyId) => Buffer.from("etiuda-relay-hello\n" + rt + "\n" + nonce + "\n" + keyId + "\n", "utf8");
 const LEAD_PREFIX = "etiuda-relay-lead\n";
 const leadBytes = (rt, toKeyId, toPub, t) => Buffer.from(LEAD_PREFIX + rt + "\n" + toKeyId + "\n" + toPub + "\n" + t, "utf8");
@@ -1547,19 +1548,24 @@ function createCore(deps) {
     }
     return { ok: true, rev: store.get("listrev") || 0, keys: storeList(), withdrawn };
   }
+  /* A store's list as it stands is not the one the computer decided on: the refusal carries the present revision, so it reads the list
+     again. Its word is said here, as a computer that names no revision never meets it. */
+  const listMoved = rev => ({ ok: false, reason: "list-moved", said: "placeholder: This account's list of computers has changed since it was read.", served: false, rev });
   /* A computer leaves a store by itself, signed by its own key; a leave signed before its enrolment changes nothing. Done where it is on
-     no list. */
+     no list, so a repeat of one already taken is done. One naming a list revision is taken only while that revision stands. */
   function leave(rt, body) {
     const team = teamOf(rt);
     if (!team || !team.store) return no("not-enrolled");
     const b = bodyOf(body);
-    if (!isId(b.key) || !deskKeyMatches(b.key, b.pub) || !Number.isSafeInteger(b.t)) return no("bad-signature");
+    if (!isId(b.key) || !deskKeyMatches(b.key, b.pub) || !Number.isSafeInteger(b.t) || !(b.rev === undefined || (Number.isSafeInteger(b.rev) && b.rev >= 0))) return no("bad-signature");
     if (!fresh(b.t)) return no("nonce-stale");
-    if (!verified(b.pub, leaveBytes(rt, b.t, b.key), b.sig)) return no("bad-signature"); /* plant:leave-sig */
+    if (!verified(b.pub, leaveBytes(rt, b.t, b.key, b.rev), b.sig)) return no("bad-signature"); /* plant:leave-sig */
     const dev = store.get("dev:" + b.key);
     if (!dev) return { ok: true, withdrawn: [] };
     if (dev.pub !== b.pub) return no("bad-signature");
     if (Number.isSafeInteger(dev.t) && b.t < dev.t) return no("nonce-stale"); /* plant:leave-after-enrol */
+    const rev = store.get("listrev") || 0;
+    if (b.rev !== undefined && b.rev !== rev) return listMoved(rev); /* plant:leave-rev */
     store.atomic(() => storeWithdraw([b.key], { by: b.pub, t: b.t }));
     return { ok: true, withdrawn: [b.key] };
   }
