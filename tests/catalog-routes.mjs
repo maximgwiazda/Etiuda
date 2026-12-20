@@ -884,6 +884,17 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     JSON.stringify([keptShape, tookShape, plainKept, olderEdit])
       === JSON.stringify([[MINE_B, MINE_B], ["B, renamed|plain|One text.", "null"], [PLAIN_B, PLAIN_B], [MINE_B, MINE_B]]),
     JSON.stringify([keptShape, tookShape, plainKept, olderEdit]));
+  /* THE LANGUAGE THE AGENT DID NOT EDIT is copied block by block in the edit's shape, so one the edition wrote in another shape stays as it was:
+     two alternatives would leave as one message, or one message as its greeting alone. A single block arrives. */
+  const twoB = (shape, en, pl) => { const d = doc(); d.langs = [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }];
+    d.cards.forEach(c => { c.body.pl = "PL."; }); Object.assign(d.cards[1], { bodyShape: shape, body: { en, pl } }); return d; };
+  const partsPl = (from, words, to) => { onB(from, words); land(to); return CMD.parts(AP.cards.find(c => c.id === "c-b"), "pl"); };
+  const otherLang = [
+    partsPl(twoB("plain", "Yes or no.", "Tak czy nie."), "Mine.", twoB("alts", "[alt]\nYes.\n\n[alt]\nNo.", "[alt]\nTak.\n\n[alt]\nNie.")),
+    partsPl(twoB("alts", "[alt]\nYes.\n\n[alt]\nNo.", "[alt]\nTak.\n\n[alt]\nNie."), "Mine.\n\nOr mine.", twoB("plain", "One text.", "Dzie\u0144 dobry.\n\nTre\u015b\u0107.\n\nPozdrawiam.")),
+    partsPl(twoB("alts", "[alt]\nYes.\n\n[alt]\nNo.", "[alt]\nTak.\n\n[alt]\nNie."), "Mine.\n\nOr mine.", twoB("plain", "One text.", "Jeden tekst."))];
+  check("51b the language the agent did not edit is copied as it was where the edition wrote it in another shape than the edit's: never two alternatives as one message, nor one message in pieces; a single block arrives with the edition",
+    JSON.stringify(otherLang) === JSON.stringify([["Tak czy nie."], ["Tak.", "Nie."], ["Jeden tekst."]]), JSON.stringify(otherLang));
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
      drives host.js with a `from` the test supplies. Here the real exportCatalog() reaches a host, from a catalog stored

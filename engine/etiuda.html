@@ -29369,8 +29369,9 @@ What is typed here stays in this browser.`;
       SHAPE.forEach((k) => {
         if (k in o || s[k] !== team[k]) o[k] = s[k];
       });
+      const means = (v) => s.alt === team.alt && s.seq === team.seq || splitPartsRaw(v).length < 2 && fitsShape(v, s), txt = (v) => String(v == null ? "" : v);
       if (b) all.forEach((k) => {
-        if (!(k in o) && !fitsShape(m[k], s) && fitsShape(b[k], s)) o[k] = String(b[k] == null ? "" : b[k]);
+        if (!(k in o) && !means(m[k]) && fitsShape(b[k], s) && txt(b[k]) !== txt(m[k])) o[k] = txt(b[k]);
       });
     }
     return JSON.stringify(o) !== was;

@@ -6,6 +6,7 @@ import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, toast } from "./ui-lang.js";
 import { CAT_LABELS_PL } from "./icons.js";
 import { CARD_BOOL_FLAGS } from "./card-fields.js";
+import { splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
 import { v2AltLabel, v2BracketLines, v2PlainMarker } from "./catalog-v2.js";
 
@@ -244,15 +245,16 @@ function editShape(o,b,bodies){
 }
 /* An edit's words keep that shape over the edition's card `m`; no line of them is touched. `left` is what still stands of `bodies`:
    with none, or where the team's text was taken and what is left fits it, the edition's shape comes with its text. A language of `all` the
-   agent did not edit arrives with the edition, but where its marker lines do not fit the edit's shape, which would leave a reply no
-   file can hold: there it stays as it was. */
+   agent did not edit arrives with the edition only where it means the same in the edit's shape: the edition's shape is that one, or its
+   text is a single block that fits. Otherwise it stays as it was, or two alternatives would be copied as one message and one in pieces. */
 function keepShape(o,m,b,shape,bodies,left,took,all){
   const was=JSON.stringify(o), team=shapeOf(m);
   if(!left.length) SHAPE.forEach(k=>{ if(k in o && (took || !!+o[k]===!!team[k] || (b && !!+o[k]===!!+b[k]))) delete o[k]; });
   else {
     const s=took && left.length<bodies.length && left.every(k=>fitsShape(o[k],team)) ? team : shape;
     SHAPE.forEach(k=>{ if(k in o || s[k]!==team[k]) o[k]=s[k]; });
-    if(b) all.forEach(k=>{ if(!(k in o) && !fitsShape(m[k],s) && fitsShape(b[k],s)) o[k]=String(b[k]==null?"":b[k]); });
+    const means=v=>(s.alt===team.alt && s.seq===team.seq) || (splitPartsRaw(v).length<2 && fitsShape(v,s)), txt=v=>String(v==null?"":v);
+    if(b) all.forEach(k=>{ if(!(k in o) && !means(m[k]) && fitsShape(b[k],s) && txt(b[k])!==txt(m[k])) o[k]=txt(b[k]); }); /* plant:other-language-means */
   }
   return JSON.stringify(o)!==was;
 }
