@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 81;
+const EXPECTED = 82;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -160,14 +160,14 @@ async function launchDeskPage(browser, cfg) {
 
 /* A seated desk with the sample loaded and `open` standing on it: Settings, its Keyboard shortcuts recording one, a card's menu, a
    conversation named and the window's closing asked, or an editor typed in beside the network proxy's question. */
-async function workingDesk(browser, url, open) {
+async function workingDesk(browser, url, open, seated = SEATED_VIEW(), name = "") {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width: 1280, height: 860 });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await page.evaluateOnNewDocument(seated => {
+  await page.evaluateOnNewDocument((seated, name) => {
     try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eNameAsked"]) localStorage.setItem(k, "1");
-      if (!sessionStorage.getItem("named")) { sessionStorage.setItem("named", "1"); localStorage.setItem("eAccountAddress", "first@example.invalid"); } } catch (e) {}
+      if (!sessionStorage.getItem("named")) { sessionStorage.setItem("named", "1"); localStorage.setItem("eAccountAddress", "first@example.invalid"); if (name) localStorage.setItem("eAccountName", name); } } catch (e) {}
     const heard = { store: [], signin: [] };
     /* `view` in the session is what a start of this page finds, where one is kept there. */
     let view = JSON.parse(sessionStorage.getItem("view") || "null") || seated;
@@ -178,7 +178,7 @@ async function workingDesk(browser, url, open) {
       storeState: () => ({ shown: false }), closePicker: () => { window.__pickerShut++; },
       onProxyAsk: fn => { window.__proxy = fn; }, proxyAnswer: async (...a) => { window.__answers.push(a); },
       onAskClose: fn => { window.__close = fn; }, closeAnswer: a => { window.__closing.push(a); } };
-  }, SEATED_VIEW());
+  }, seated, name);
   await E.seedCatalog(page, fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8"));
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.getElementById("ecYes") || document.querySelector("#list .card"), { timeout: 20000 });
@@ -351,8 +351,8 @@ const ASKS = {
    address off the desk as it signs out (`out`) and puts the next one's on before it says the sign-in, which it says twice. An empty
    `before` is a first account that gave no address; `restart` ends the desk while signed out and starts it again with its conversations, which a quit seals. What is left on the page once the second is seated, and whether the sign-in screen came down before the
    page started again. */
-async function nextPerson(url, { before = "first@example.invalid", out = true, stop = DOOR_VIEW(), restart = false, address, view = SEATED_VIEW() }) {
-  const { ctx, page } = await workingDesk(browser, url, "editor");
+async function nextPerson(url, { before = "first@example.invalid", out = true, stop = DOOR_VIEW(), restart = false, address, view = SEATED_VIEW(), first = SEATED_VIEW(), name = "" }) {
+  const { ctx, page } = await workingDesk(browser, url, "editor", first, name);
   await page.evaluate(before => {
     const put = name => { const p = document.getElementById("pax"); p.value = name; p.dispatchEvent(new Event("input", { bubbles: true })); };
     put("Ann"); addTab(); put("Bea"); closeActiveTab();
@@ -1003,7 +1003,8 @@ try {
     ["fs7e the same account signing in again finds its editor, its conversation and the closed one", { address: "First@example.invalid" }, r => r.all],
     ["fs7f a seat that lapsed and came back leaves them where they were, with no address to tell by", { before: "", out: false, stop: DOOR_VIEW({ signedIn: "microsoft", seat: "lapsed" }) }, r => r.all],
     ["fs7g nor does another account after the desk was quit signed out and started again, and whose it was is kept in no readable form", { restart: true, address: "second@example.invalid" }, r => r.none && !r.lowered && !r.readable],
-    ["fs7h the same account after such a start finds its conversation", { restart: true, address: "first@example.invalid" }, r => !r.again && r.open && !r.readable]]) {
+    ["fs7h the same account after such a start finds its conversation", { restart: true, address: "first@example.invalid" }, r => !r.again && r.open && !r.readable],
+    ["fs7i nor does another account of the same provider and display name, the second giving no address, told apart as the shell tells them", { name: "Ann Lee", address: "", first: SEATED_VIEW({ who: "a".repeat(32) }), view: SEATED_VIEW({ who: "b".repeat(32) }) }, r => r.none && !r.lowered]]) {
     const r = await nextPerson(ENGINE_URL, how).catch(e => ({ threw: e.message }));
     check(want(r) === true, label + " (" + JSON.stringify(r) + ")");
   }

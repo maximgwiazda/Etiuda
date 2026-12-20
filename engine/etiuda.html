@@ -15887,7 +15887,7 @@ What is typed here stays in this browser.`;
   var tabWipeToast = -1;
   function tabHasWork(tb) {
     if (!tb) return false;
-    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
+    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length || String(tb.customName || "").trim() || Array.isArray(tb.path) && tb.path.length || Array.isArray(tb.log) && tb.log.length);
   }
   function betweenConversations() {
     if (screenOn) return false;
@@ -34001,14 +34001,22 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     const mark = (s) => s === "" || typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
-    return o && typeof o.salt === "string" && o.salt && typeof o.by === "string" && mark(o.address) && mark(o.name) ? { salt: o.salt, by: o.by, address: o.address, name: o.name } : null;
+    const who = o && o.who !== void 0 ? o.who : "";
+    return o && typeof o.salt === "string" && o.salt && typeof o.by === "string" && mark(who) && mark(o.address) && mark(o.name) ? { salt: o.salt, by: o.by, who, address: o.address, name: o.name } : null;
   }
-  function deskOwnerTake(by, salt) {
+  function deskOwnerTake(by, salt, who) {
     const s = salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     const mark = (x) => x ? flagSha256(new TextEncoder().encode("etiuda-desk-owner\n" + s + "\n" + x)) : "";
-    const now = { salt: s, by, address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now);
+    const now = { salt: s, by, who: mark(who || ""), address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now);
     if (lsGet(DESK_OWNER_KEY) !== text) lsSet(DESK_OWNER_KEY, text);
     return now;
+  }
+  function deskOwnerOther(was, now, left) {
+    if (was.by !== now.by) return true;
+    if (was.who && now.who) return was.who !== now.who;
+    if (was.address && now.address) return was.address !== now.address;
+    if (was.name && now.name) return was.name !== now.name;
+    return left;
   }
 
   // src/modules/signin.js
@@ -34029,6 +34037,8 @@ What is typed here stays in this browser.`;
       offered: Array.isArray(o.offered) ? o.offered.filter(known) : [],
       signedIn,
       seat: o.seat === "held" || o.seat === "lapsed" || o.seat === "none" ? o.seat : "",
+      /* The account as the shell tells people apart (shell/main.js storeWho), a hash of provider and subject; "" where none is given. */
+      who: signedIn && typeof o.who === "string" && /^[0-9a-f]{32}$/.test(o.who) ? o.who : "",
       /* Retained for certificates from earlier services, but no longer read for behaviour. */
       deskOnly: !!signedIn && o.deskOnly === true,
       askLead: !!signedIn && o.askLead === true,
@@ -35339,13 +35349,10 @@ What is typed here stays in this browser.`;
       return false;
     }
     if (!signinV.signedIn) return false;
-    const was = deskWho, left = deskWhoLeft, now = deskWho = deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+    const was = deskWho, left = deskWhoLeft, now = deskWho = deskOwnerTake(signinV.signedIn, was ? was.salt : "", signinV.who);
     deskWhoLeft = false;
     if (!was) return false;
-    if (was.by !== now.by) return true;
-    if (was.address && now.address) return was.address !== now.address;
-    if (was.name && now.name) return was.name !== now.name;
-    return left;
+    return deskOwnerOther(was, now, left);
   }
   function signinChanged(v, answered) {
     if (deskLeaving) return;

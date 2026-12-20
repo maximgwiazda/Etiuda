@@ -12240,15 +12240,20 @@ ipcMain.handle("etiuda:signin-join", (e, n) => {
 });
 /* What the page is told: signinViewOf over the held seat and the facts around it, read here. */
 function signinView() {
-  const st = signinState(), held = st.held, real = signinOffered().map(p => p.id), now = Date.now(), preview = signinPreviewing(), m = st.managed;
-  const at = signinClockNow(), signed = !!held && real.indexOf(held.provider) >= 0;
+  const st = signinState(), real = signinOffered().map(p => p.id), now = Date.now(), preview = signinPreviewing(), m = st.managed;
+  const at = signinClockNow();
+  /* A working sign-in over another account's work still on the desk (signinApart) is told to the page as one that did not complete,
+     until that work is set aside, so the page shows this person nothing of the other's. */
+  const apart = typeof signinApart === "function" && signinApart(), held = apart ? null : st.held, signed = !!held && real.indexOf(held.provider) >= 0;
   const picture = signed && typeof signinPictureNow === "function" ? signinPictureNow(held) : "";
   return Object.assign(signinViewOf(held, { offered: real, preview: preview, shown: preview ? Object.keys(SIGNIN_PROVIDERS) : real, wall: now,
-    busy: signinBusy, said: signinSaid, doors: signed ? signinDoorsShown(held, now) : [], relaySeat: signed ? signinRelaySeat(held) : "",
+    busy: signinBusy, said: apart ? "signin-state" : signinSaid, doors: signed ? signinDoorsShown(held, now) : [], relaySeat: signed ? signinRelaySeat(held) : "",
     outOwed: !!st.out && !signinOutFlight, outStale: !!st.out && st.outWhy === "stale",
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
+    /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
+    signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
     typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */
     typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */
@@ -12338,8 +12343,12 @@ function signinWorksNow() {
   const c = signinClockNow();
   return signinWorksOf(signinState().held, signinOffered(), c.key, c.desk);
 }
+/* The sign-in works and the desk still holds another account's work, its set-aside not done (resetOthersHere): nothing of the desk is
+   shown or picked until it is. */
+function signinApart() { return typeof resetOthersHere === "function" && resetOthersHere() && signinWorksNow(); }
 function tellSignin() {
   if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */
+  else if (signinApart()) hidePicker(false);
   if (typeof storeTabsTurn === "function") storeTabsTurn();
   const win = theWindow;
   if (win && !win.isDestroyed()) win.webContents.send("etiuda:signin", signinView());
@@ -13895,7 +13904,8 @@ function tabsWork(text) {
   let s = null;
   try { s = JSON.parse(text); } catch { return []; }
   const said = v => !!String(v || "").trim(), any = v => Array.isArray(v) && v.length > 0;
-  return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)));
+  return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)
+    || said(t.customName) || any(t.path) || any(t.log)));
 }
 /* Whose conversations the page holds, "" nobody's, undefined until asked; and whether it holds the ones the copy was made of. */
 let tabsWho, tabsIn = false;
@@ -13955,10 +13965,15 @@ function storeTabsAside(dir, owner) {
     if (fs.existsSync(file)) storeTabsNoteKeep(dir, { at: Date.now() });
   } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
 }
-/* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. */
+/* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. The copy of whoever
+   left goes only once the folder holds it byte for byte; until then its note keeps it theirs, handed to nobody else. */
 function storeTabsTaken(dir) {
-  if (storeTabsNote(app.getPath("userData")).who) storeTabsForget();
-  if (pendingSavedTabs !== null || !fs.existsSync(path.join(dir, STORE_TABS_FILE))) return;
+  const copy = path.join(dir, STORE_TABS_FILE), left = storeTabsLeft();
+  let whole = false;
+  try { whole = !!left && fs.readFileSync(copy).equals(fs.readFileSync(tabsFile())); } catch { whole = false; }
+  if (storeTabsNote(app.getPath("userData")).who && (!left || whole)) storeTabsForget();
+  if (storeTabsLeft()) return;
+  if (pendingSavedTabs !== null || !fs.existsSync(copy)) return;
   try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
   pendingSavedTabs = "";
 }
@@ -14100,6 +14115,8 @@ async function storeStartNow() {
     if (!storeBringBack(who) && held) return false; /* plant:start-back */
     if (held) { s.ask = ""; storeSave(); } /* plant:start-who */
     if (set) storeAsideSay = "start";
+    /* A sign-in that waited on this set-aside is told now; at the sign-in itself the page is told once it ends. */
+    if (set && !signinBusy) tellSignin();
     return !!set;
   } finally {
     storeStarting = false; tellStore();
@@ -15126,6 +15143,7 @@ function fromPicker(e) {
 /* A picker opened before a stop still answers nothing of a reply library: close stays open, every read, copy, paste or reword refuses. */
 function pickerWorks() {
   if (!signinWorksNow()) return false; /* plant:picker-ipc-works */
+  if (signinApart()) return false;
   return true;
 }
 /* Made at the first press rather than at launch, and kept hidden between presses. */
@@ -15340,6 +15358,7 @@ function pickToggle() {
   if (pickOpening || !theWindow || theWindow.isDestroyed()) return;
   /* A desk that does not work opens no quick replies: its own window comes forward instead. */
   if (!signinWorksNow()) { focusDesk(); return; } /* plant:pick-works */
+  if (signinApart()) { focusDesk(); return; }
   pickOpening = true;
   hidePickNote();
   /* Asked at once, before anything of this program comes forward; the opening waits for the answer
