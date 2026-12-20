@@ -13895,7 +13895,8 @@ function tabsWork(text) {
   let s = null;
   try { s = JSON.parse(text); } catch { return []; }
   const said = v => !!String(v || "").trim(), any = v => Array.isArray(v) && v.length > 0;
-  return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)));
+  return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)
+    || said(t.customName) || any(t.path) || any(t.log)));
 }
 /* Whose conversations the page holds, "" nobody's, undefined until asked; and whether it holds the ones the copy was made of. */
 let tabsWho, tabsIn = false;

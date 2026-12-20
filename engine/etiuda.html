@@ -15887,7 +15887,7 @@ What is typed here stays in this browser.`;
   var tabWipeToast = -1;
   function tabHasWork(tb) {
     if (!tb) return false;
-    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
+    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length || String(tb.customName || "").trim() || Array.isArray(tb.path) && tb.path.length || Array.isArray(tb.log) && tb.log.length);
   }
   function betweenConversations() {
     if (screenOn) return false;
