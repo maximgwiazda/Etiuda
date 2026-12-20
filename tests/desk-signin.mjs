@@ -5679,7 +5679,7 @@ CASES.doorRule = async (s, page, kdSwap) => {
       addEventListener: (k, fn) => { if (k === "keydown") kdListener = fn; }, $: () => null, scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }], intentEl: null,
       tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
       eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: off, hooks: { runShortcut: () => { escRan++; } },
-      noteUndoTyping: off, takeStandingUndo: off, typingInField: off, firstSigninOpenNow: () => true, tabTargetIn: () => null };
+      noteUndoTyping: off, takeStandingUndo: off, typingInField: off, doorAsk: () => null, firstSigninOpenNow: () => true, tabTargetIn: () => null };
     new Function("scope", "with(scope){\n" + kdSlice + "\nwireGlobalKeydown();\n}")(new Proxy(kdOwn, { has: () => true,
       get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : globalThis[k] }));
     let prevented = false;
@@ -5934,7 +5934,7 @@ CASES.doorKeyboard = async (s, kdSwap) => {
       noteUndoTyping: off,
       takeStandingUndo: () => { undoCalls++; return true; },
       typingInField: off,
-      firstSigninOpenNow: () => doorOpen,
+      doorAsk: () => null, firstSigninOpenNow: () => doorOpen,
       tabTargetIn: tabTarget,
       pageKeyScroll: () => { pageScrolls++; return true; },
       lanesPageScroller: () => null,
@@ -6212,7 +6212,7 @@ CASES.stopInstant = async (s, swap) => {
         tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
         eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: () => ({}),
         hooks: { runShortcut: () => true }, noteUndoTyping: off, takeStandingUndo: off, typingInField: off,
-        firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: tabT,
+        doorAsk: () => null, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: tabT,
         pageKeyScroll: off, lanesPageScroller: () => null, closeLooseOverlays: off, focusRingOn: () => true,
       };
       new Function("scope", "with(scope){\n" + capSlice + "\n" + globSlice + "\nwireCaptureKeydown();\nwireGlobalKeydown();\n}")(
@@ -6428,7 +6428,7 @@ CASES.browserDoor = async (s, swap) => {
         $: sel => (sel === "#firstSignin" ? fsEl : null), scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }],
         intentEl: null, tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
         eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: off, hooks: { runShortcut: () => { escRan++; } },
-        noteUndoTyping: off, takeStandingUndo: off, typingInField: off, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: () => null,
+        noteUndoTyping: off, takeStandingUndo: off, typingInField: off, doorAsk: () => null, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: () => null,
       };
       new Function("scope", "with(scope){\n" + globSlice + "\nwireGlobalKeydown();\n}")(
         new Proxy(own, { has: () => true, get: (t, k) => (k === Symbol.unscopables ? undefined : k in t ? t[k] : globalThis[k]) })

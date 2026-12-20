@@ -15,6 +15,7 @@ import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
 import { dismissNode } from "./motion.js";
 import { eDeskFlush } from "./storage.js";
+import { scCaptureId, scRepaint, scStopCapture } from "./shortcuts-list.js";
 
 /* "lab" is offered only by the sign-in lab (shell/main.js signinLabRead), never by a desk installed or packaged. */
 const SIGNIN_NAMES={microsoft:"Microsoft", google:"Google", lab:"Lab"};
@@ -275,7 +276,9 @@ function openFirstSignin(){
   const el=$("#firstSignin");
   if(el){ el.hidden=false; el.setAttribute("aria-hidden","false"); }
   paintFirstSignin();
-  if(el) doorFocus(el, "");
+  const ask=doorAsk();
+  if(!(ask && ask.contains(document.activeElement))) doorKeys();
+  doorWatch();
 }
 function closeFirstSignin(){
   if(!firstSigninPending && !firstSigninOpen) return;
@@ -283,6 +286,7 @@ function closeFirstSignin(){
   firstSigninOpen=false;
   doorMoreOpen=false;
   doorCover(false);
+  if(doorWatching){ doorWatching.disconnect(); doorWatching=null; }
   if(typeof document!=="undefined"){
     document.body.classList.remove("e-first-signin");
     const el=$("#firstSignin");
@@ -313,17 +317,49 @@ function raiseDoor(){
   try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */
   try{ const h=eHost(); if(h && typeof h.closePicker==="function") h.closePicker(); }catch(e){}
   if(signinOpen) closeSigninPanel(false);
+  /* A shortcut being recorded would take the door's first key. */
+  if(scCaptureId){ scStopCapture(); if(scRepaint) scRepaint(); } /* plant:door-stops-capture */
   doorCover(true); /* plant:door-cover */
   landDoor(); /* plant:stop-raise-door */
   return true;
 }
 /* WHAT STOOD OVER THE DESK WAITS UNDER THE DOOR AS IT WAS, an editor's typing and all, out of sight and of the keyboard's reach, and
-   stands again once the door lowers. What opens on the door itself is left alone, and so is the network proxy's question. */
-const DOOR_LEAVES="header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eRescue,#eTestBand,.e-launch-veil";
+   stands again once the door lowers. What opens on the door itself is left alone, and so are the shell's own questions: the network
+   proxy's and the window's closing, which nobody can answer out of sight. */
+const DOOR_LEAVES="header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eCloseAsk,#eRescue,#eTestBand,.e-launch-veil";
 function doorCover(on){
   if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return;
   if(!on){ document.querySelectorAll(".e-under-door").forEach(el=>el.classList.remove("e-under-door")); return; }
   Array.prototype.forEach.call(document.body.children||[], el=>{ if(!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door"); });
+  /* The window's closing question hides a standing Undo and shows it again on Cancel: under the door with the rest. */
+  const undo=document.getElementById("eUndo");
+  if(undo) undo.classList.add("e-under-door"); /* plant:door-undo-under */
+}
+/* THE QUESTIONS STANDING OVER THE DOOR: every bubble that is neither under it nor leaving, whoever opened it. The door's key lock lets
+   one have its own keys (keydown.js). With `at`, the one holding that node; without, the last opened. Null where there is none. */
+const DOOR_ASK="body > .bub:not(.e-under-door):not(.e-gone):not([hidden])";
+function doorAsk(at){
+  if(at!==undefined) return at && typeof at.closest==="function" ? at.closest(DOOR_ASK) : null;
+  if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return null;
+  const all=document.querySelectorAll(DOOR_ASK);
+  return all.length ? all[all.length-1] : null;
+}
+/* The keyboard goes to a question standing over the door, else to the door. The rescue notice is an alert and asks for nothing. */
+function doorKeys(){
+  const ask=doorAsk(), el=$("#firstSignin");
+  if(ask && ask.getAttribute("role")!=="alert"){ doorFocus(ask, "input, .btn.primary"); return; } /* plant:door-ask-first */
+  if(el) doorFocus(el, "");
+}
+/* A question closing over the door gives the keyboard back, whatever closed it: its node leaves the page or goes inert with the focus. */
+let doorWatching=null;
+function doorWatch(){
+  if(doorWatching || typeof MutationObserver!=="function") return;
+  doorWatching=new MutationObserver(ms=>{
+    if(!ms.some(m=>m.type==="attributes" ? m.target.inert : m.target===document.body && m.removedNodes.length>0)) return;
+    const at=document.activeElement;
+    if(!at || at===document.body || at.closest("[inert]")) doorKeys(); /* plant:door-keys-back */
+  });
+  doorWatching.observe(document.body,{childList:true, subtree:true, attributes:true, attributeFilter:["inert"]});
 }
 /* The trial the ask-your-lead panel names, from the certificate's end. */
 function signinOwnTrialWords(v){
@@ -1517,6 +1553,7 @@ export {
   closeFirstSignin,
   deskWorks,
   doorDay,
+  doorAsk,
   doorHolds,
   signinLeftLines,
   firstSigninDue,

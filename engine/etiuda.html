@@ -31939,7 +31939,9 @@ What is typed here stays in this browser.`;
       el.setAttribute("aria-hidden", "false");
     }
     paintFirstSignin();
-    if (el) doorFocus(el, "");
+    const ask2 = doorAsk();
+    if (!(ask2 && ask2.contains(document.activeElement))) doorKeys();
+    doorWatch();
   }
   function closeFirstSignin() {
     if (!firstSigninPending && !firstSigninOpen) return;
@@ -31947,6 +31949,10 @@ What is typed here stays in this browser.`;
     firstSigninOpen = false;
     doorMoreOpen = false;
     doorCover(false);
+    if (doorWatching) {
+      doorWatching.disconnect();
+      doorWatching = null;
+    }
     if (typeof document !== "undefined") {
       document.body.classList.remove("e-first-signin");
       const el = $2("#firstSignin");
@@ -31995,11 +32001,15 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     if (signinOpen) closeSigninPanel(false);
+    if (scCaptureId) {
+      scStopCapture();
+      if (scRepaint) scRepaint();
+    }
     doorCover(true);
     landDoor();
     return true;
   }
-  var DOOR_LEAVES = "header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eRescue,#eTestBand,.e-launch-veil";
+  var DOOR_LEAVES = "header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eCloseAsk,#eRescue,#eTestBand,.e-launch-veil";
   function doorCover(on) {
     if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
     if (!on) {
@@ -32009,6 +32019,33 @@ What is typed here stays in this browser.`;
     Array.prototype.forEach.call(document.body.children || [], (el) => {
       if (!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door");
     });
+    const undo = document.getElementById("eUndo");
+    if (undo) undo.classList.add("e-under-door");
+  }
+  var DOOR_ASK = "body > .bub:not(.e-under-door):not(.e-gone):not([hidden])";
+  function doorAsk(at) {
+    if (at !== void 0) return at && typeof at.closest === "function" ? at.closest(DOOR_ASK) : null;
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return null;
+    const all = document.querySelectorAll(DOOR_ASK);
+    return all.length ? all[all.length - 1] : null;
+  }
+  function doorKeys() {
+    const ask2 = doorAsk(), el = $2("#firstSignin");
+    if (ask2 && ask2.getAttribute("role") !== "alert") {
+      doorFocus(ask2, "input, .btn.primary");
+      return;
+    }
+    if (el) doorFocus(el, "");
+  }
+  var doorWatching = null;
+  function doorWatch() {
+    if (doorWatching || typeof MutationObserver !== "function") return;
+    doorWatching = new MutationObserver((ms) => {
+      if (!ms.some((m) => m.type === "attributes" ? m.target.inert : m.target === document.body && m.removedNodes.length > 0)) return;
+      const at = document.activeElement;
+      if (!at || at === document.body || at.closest("[inert]")) doorKeys();
+    });
+    doorWatching.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
   }
   function signinOwnTrialWords(v) {
     return [
@@ -47452,7 +47489,9 @@ What is typed here stays in this browser.`;
           const doorEsc = e.key === "Escape" || eventMatchesAction(e, "escape");
           const doorCopy = inDoor && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (act.tagName || "").toLowerCase() === "input" && (e.key === "c" || e.key === "C" || e.key === "a" || e.key === "A");
           const doorQuit = e.altKey && e.key === "F4";
-          if (!doorTab && !doorPress2 && !doorEsc && !doorCopy && !doorQuit && (e.key === "Control" || e.key === "Meta" || targetOutside)) {
+          let asked = false;
+          if (targetOutside && doorAsk(e.target)) asked = true;
+          if (!doorTab && !doorPress2 && !doorEsc && !doorCopy && !doorQuit && (e.key === "Control" || e.key === "Meta" || targetOutside && !asked)) {
             e.preventDefault();
             if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
             else e.stopPropagation();
@@ -47517,8 +47556,12 @@ What is typed here stays in this browser.`;
       let doorLock = false;
       if (firstSigninOpenNow() && !openCover()) doorLock = true;
       if (doorLock) {
+        let ask2 = null;
+        ask2 = doorAsk(e.target || null);
         if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
-          const to = tabTargetIn($("#firstSignin"), e.shiftKey);
+          const door = $("#firstSignin"), next = ask2 ? null : doorAsk();
+          let to = tabTargetIn(ask2 || door, e.shiftKey);
+          if (to && next && door.contains(document.activeElement)) to = tabTargetIn(next, e.shiftKey) || to;
           if (to) {
             e.preventDefault();
             try {
@@ -47529,6 +47572,7 @@ What is typed here stays in this browser.`;
           }
           return;
         }
+        if (ask2) return;
         const fs = $("#firstSignin"), act = document.activeElement;
         const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
         const inDoor = !targetOutside && !!(fs && act && typeof fs.contains === "function" && fs.contains(act));
@@ -49294,6 +49338,7 @@ What is typed here stays in this browser.`;
   }
   function proxyAskTyping() {
     const a = document.activeElement;
+    if (a && (a.readOnly || typeof a.closest === "function" && a.closest("[inert]"))) return false;
     return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable));
   }
   function proxyAskOpen(q) {

@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 48;
+const EXPECTED = 63;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -123,7 +123,10 @@ async function launchDeskPage(browser, cfg) {
     window.__deskStore = Object.assign({}, c.desk || {});
     window.__signinState = Object.assign({ offered: [], signedIn: "", reached: true }, c.signin || {});
     window.__signinCbs = [];
-    window.__signinStarts = [];
+    window.__signinStarts = []; window.__answers = []; window.__joins = [];
+    /* A fault on each of the first loads, as the page is read and before the app's own script runs. */
+    if (c.fault) new MutationObserver((ms, o) => { if (document.getElementById("firstSignin")) { o.disconnect(); window.dispatchEvent(new ErrorEvent("error", { message: "a fault" })); } })
+      .observe(document, { childList: true, subtree: true });
     window.E_HOST = {
       shown: true,
       lang: c.lang || "en",
@@ -143,6 +146,9 @@ async function launchDeskPage(browser, cfg) {
         window.__signinActs = (window.__signinActs || []).concat(a);
         return true;
       },
+      onProxyAsk: fn => { window.__proxy = fn; },
+      proxyAnswer: async (...a) => { window.__answers.push(a); },
+      signinJoin: async n => { window.__joins.push(n); return {}; },
       catalogFile: c.catalogFile || "",
       catalogMtime: c.catalogMtime || 0
     };
@@ -152,8 +158,8 @@ async function launchDeskPage(browser, cfg) {
   return { ctx, page };
 }
 
-/* A seated desk with the sample loaded and `open` standing on it: Settings, a card's menu, or an editor typed in beside the network
-   proxy's question. */
+/* A seated desk with the sample loaded and `open` standing on it: Settings, its Keyboard shortcuts recording one, a card's menu, a
+   conversation named and the window's closing asked, or an editor typed in beside the network proxy's question. */
 async function workingDesk(browser, url, open) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
@@ -165,8 +171,11 @@ async function workingDesk(browser, url, open) {
     let view = seated;
     window.__pickerShut = 0;
     window.__say = (v, words) => { view = v; words.forEach(w => heard[w].forEach(fn => fn(w === "store" ? true : v))); };
+    window.__answers = []; window.__closing = [];
     window.E_HOST = { shown: true, signinState: () => view, onSignin: fn => { heard.signin.push(fn); }, onStore: fn => { heard.store.push(fn); },
-      storeState: () => ({ shown: false }), closePicker: () => { window.__pickerShut++; } };
+      storeState: () => ({ shown: false }), closePicker: () => { window.__pickerShut++; },
+      onProxyAsk: fn => { window.__proxy = fn; }, proxyAnswer: async (...a) => { window.__answers.push(a); },
+      onAskClose: fn => { window.__close = fn; }, closeAnswer: a => { window.__closing.push(a); } };
   }, SEATED_VIEW());
   await E.seedCatalog(page, fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8"));
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -174,12 +183,22 @@ async function workingDesk(browser, url, open) {
   await page.evaluate(() => { const b = document.getElementById("ecYes"); if (b) b.click(); });
   await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil")
     && !document.body.classList.contains("e-launch-out"), { timeout: 20000 });
-  if (open === "settings") {
+  if (open === "settings" || open === "shortcuts") {
+    const name = open === "settings" ? "Account" : "Keyboard shortcuts";
     await page.evaluate(() => { document.getElementById("settingsBtn").click(); document.querySelector('#settingsMenu [data-act="settings"]').click(); });
-    const account = () => [...document.querySelectorAll("#screenHost .sx-sec")].find(b => b.textContent.trim() === "Account");
-    await page.waitForFunction(account, { timeout: 10000 });
-    await (await page.evaluateHandle(account)).click();
-    await page.waitForFunction(() => /Account/.test((document.querySelector("#screenHost .sx-sec.on") || {}).textContent || ""), { timeout: 10000 });
+    const section = name => [...document.querySelectorAll("#screenHost .sx-sec")].find(b => b.textContent.trim() === name);
+    await page.waitForFunction(section, { timeout: 10000 }, name);
+    await (await page.evaluateHandle(section, name)).click();
+    await page.waitForFunction(name => ((document.querySelector("#screenHost .sx-sec.on") || {}).textContent || "").trim() === name, { timeout: 10000 }, name);
+    if (open === "shortcuts") {
+      await page.evaluate(() => document.querySelector("#scListInline [data-bind]:not([disabled])").click());
+      await page.waitForSelector("#scListInline .sc-bind.listening", { timeout: 10000 });
+    }
+  } else if (open === "closing") {
+    await page.type("#pax", "Ann");
+    await page.evaluate(() => offerUndo("Tab cleared", () => {}));
+    await page.evaluate(() => window.__close("x"));
+    await page.waitForSelector("#eCloseAsk", { visible: true, timeout: 10000 });
   } else if (open === "menu") {
     await page.click("#list .card .txt", { button: "right" });
     await page.waitForSelector("body > .menu.e-ctx", { visible: true, timeout: 10000 });
@@ -189,7 +208,8 @@ async function workingDesk(browser, url, open) {
     await page.focus("#modalCard textarea");
     await page.evaluate(() => document.querySelector("#modalCard textarea").setSelectionRange(0, 0));
     await page.keyboard.type("ZZZ");
-    await page.evaluate(() => { const p = document.createElement("div"); p.id = "eProxyAsk"; p.className = "bub bub-ask"; p.style.cssText = "position:fixed;left:40px;top:80px;width:120px;height:60px"; document.body.appendChild(p); });
+    await page.evaluate(() => window.__proxy({ id: 1, host: "proxy.invalid", port: 8080 }));
+    await page.waitForSelector("#eProxyAsk", { visible: true, timeout: 10000 });
   }
   return { ctx, page };
 }
@@ -208,6 +228,123 @@ async function stopsHeard(page, words) {
       pickerShut: window.__pickerShut, settingsUnder: !!document.querySelector("#screenHost:not([hidden]) #setBody"), banner: !mark || getComputedStyle(mark).display === "none" };
   });
 }
+/* Where the keyboard is: the id of what holds it, "door" inside the sign-in screen, else the tag. */
+const keysAt = page => page.evaluate(() => {
+  const a = document.activeElement;
+  return document.getElementById("firstSignin").contains(a) ? "door" : a.id || a.tagName;
+});
+async function press(page, ...keys) { for (const k of keys) await page.keyboard.press(k); return keysAt(page); }
+async function stopped(page) {
+  const r = await stopsHeard(page, ["store", "signin"]);
+  return Object.assign(r, { keys: await keysAt(page) });
+}
+
+/* QUESTIONS OVER THE SIGN-IN SCREEN, each on its own desk and each answering "" or what went wrong. */
+const ASKS = {
+  /* The window's closing, asked before the stop: still in sight, asked again and answered by a press. */
+  async closing(url) {
+    const { ctx, page } = await workingDesk(browser, url, "closing");
+    const st = await stopped(page);
+    await page.evaluate(() => window.__close("x"));
+    const go = await page.evaluate(() => { const r = document.getElementById("eCloseGo").getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: !!e && e.id === "eCloseGo" }; });
+    await page.mouse.click(go.x, go.y);
+    const said = await page.evaluate(() => window.__closing.join());
+    await ctx.close();
+    return st.up && st.over.join() === "eCloseAsk" && go.top && said === "asked,asked,close" ? "" : JSON.stringify({ st, go, said });
+  },
+  /* The same question by the keyboard: Cancel holds it, Tab goes round the two, Escape keeps the window, and a question asked on the
+     sign-in screen itself is answered by Enter. The Undo the question had hidden comes back under the screen, not over it. */
+  async closingKeys(url) {
+    const { ctx, page } = await workingDesk(browser, url, "closing");
+    const st = await stopped(page);
+    const round = [st.keys, await press(page, "Tab"), await press(page, "Tab")];
+    const after = await press(page, "Escape");
+    const undo = await page.evaluate(() => { const u = document.getElementById("eUndo"); return !u ? "gone" : u.hidden ? "hidden" : getComputedStyle(u).visibility === "hidden" ? "under" : "over"; });
+    await page.evaluate(() => window.__close("x"));
+    const again = await keysAt(page);
+    await page.keyboard.down("Shift"); await page.keyboard.press("Tab"); await page.keyboard.up("Shift");
+    const went = await press(page, "Enter");
+    const said = await page.evaluate(() => window.__closing.join());
+    await ctx.close();
+    return round.join() === "eCloseStay,eCloseGo,eCloseStay" && after === "door" && again === "eCloseStay" && went === "door" && said === "asked,stay,asked,close" && undo === "under"
+      ? "" : JSON.stringify({ round, after, again, went, said, undo });
+  },
+  /* Recording a shortcut in Settings ends with the desk: the key pressed next is the screen's, and no shortcut is saved. */
+  async recording(url) {
+    const { ctx, page } = await workingDesk(browser, url, "shortcuts");
+    const st = await stopped(page);
+    await page.keyboard.down("Control"); await page.keyboard.press("j"); await page.keyboard.up("Control");
+    const r = await page.evaluate(() => ({ kept: localStorage.getItem("eShortcuts"), listening: !!document.querySelector("#scListInline .listening") }));
+    await ctx.close();
+    return st.up && !r.kept && !r.listening ? "" : JSON.stringify({ up: st.up, r });
+  },
+  /* Over a running desk, the proxy's question stood while an editor was typed in: it holds the keyboard once the screen is up. */
+  async proxyRunning(url) {
+    const { ctx, page } = await workingDesk(browser, url, "editor");
+    const st = await stopped(page);
+    await page.keyboard.type("abc");
+    const round = [st.keys, await press(page, "Tab"), await press(page, "Tab"), await press(page, "Tab"), await press(page, "Tab")];
+    const typed = await page.evaluate(() => (document.getElementById("eProxyUser") || {}).value);
+    const after = await press(page, "Escape");
+    const said = await page.evaluate(() => JSON.stringify(window.__answers));
+    const kept = await signsBackIn(page);
+    await ctx.close();
+    return round.join() === "eProxyUser,eProxyPass,eProxyNo,eProxyYes,eProxyUser" && typed === "abc" && after === "door" && said === '[[1,"",""]]' && kept.typed === "ZZZ"
+      ? "" : JSON.stringify({ round, typed, after, said, kept });
+  },
+  /* At a signed-out start, with motion on and the browser's link holding the keyboard: two questions, each taking it in turn and
+     sent by Enter, and the screen having it back after the last. */
+  async proxyStart(url) {
+    const { ctx, page } = await launchDeskPage(browser, { url, reducedMotion: false, desk: { eTourDone_v3: "1", eTourInvite_v3: "1" }, signin: DOOR_VIEW({ busy: "microsoft", link: "https://example.invalid/auth" }) });
+    await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && !!document.querySelector("#firstSignin .sgn-link-f"), { timeout: 20000 });
+    await page.click("#firstSignin .sgn-link-f");
+    const link = await page.evaluate(() => document.activeElement.className);
+    await page.evaluate(() => [1, 2].forEach(id => window.__proxy({ id, host: "proxy.invalid", port: 8080 })));
+    const first = await keysAt(page);
+    await page.keyboard.type("abc"); await page.keyboard.press("Tab"); await page.keyboard.type("pw 1");
+    const second = await press(page, "Enter");
+    await page.keyboard.type("de");
+    const after = await press(page, "Enter");
+    const said = await page.evaluate(() => JSON.stringify(window.__answers));
+    await ctx.close();
+    return /sgn-link-f/.test(link) && first === "eProxyUser" && second === "eProxyUser" && after === "door" && said === '[[1,"abc","pw 1"],[2,"de",""]]'
+      ? "" : JSON.stringify({ link, first, second, after, said });
+  },
+  /* An invitation's Join pressed on the screen by the keyboard: its confirm is walked, left by Escape and answered by Enter. */
+  async joining(url) {
+    const { ctx, page } = await launchDeskPage(browser, { url, desk: { eTourDone_v3: "1", eTourInvite_v3: "1" },
+      signin: DOOR_VIEW({ signedIn: "microsoft", seat: "none", invited: [{ n: 0, lead: "Ann Example", team: "Example team", id: "t-0123456789abcdef", until: Date.now() + 86400000, confirm: true }] }) });
+    const join = '#firstSignin [data-signin-act="join"]';
+    await page.waitForSelector(join, { visible: true, timeout: 20000 });
+    const open = async () => { await page.focus(join); await page.keyboard.press("Enter"); await page.waitForSelector("#eTeamJoin", { visible: true, timeout: 5000 }); };
+    const inAsk = () => page.evaluate(() => !!document.activeElement.closest("#eTeamJoin"));
+    await open();
+    const walk = [];
+    for (let i = 0; i < 5; i++) { await page.keyboard.press("Tab"); walk.push(await page.evaluate(() => { const a = document.activeElement; return a.closest("#eTeamJoin") ? a.dataset.join || "more" : "out"; })); }
+    const left = await press(page, "Escape"), shut = await page.evaluate(() => !document.getElementById("eTeamJoin"));
+    await open();
+    for (let i = 0; i < 5 && await page.evaluate(() => document.activeElement.dataset.join !== "invite"); i++) await page.keyboard.press("Tab");
+    const inside = await inAsk();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__joins.length > 0, { timeout: 2000 }).catch(() => {});
+    const joins = await page.evaluate(() => window.__joins.join());
+    await ctx.close();
+    return !walk.includes("out") && walk.includes("more") && walk.includes("back") && walk.includes("invite") && left === "door" && shut && inside && joins === "0"
+      ? "" : JSON.stringify({ walk, left, shut, inside, joins });
+  },
+  /* The start's rescue notice, raised by two faults before the app ran, under a screen that then came up: it asks for nothing, so the
+     screen holds the keyboard, Tab past its last control reaches the notice, and Enter puts it away. */
+  async rescue(url) {
+    const { ctx, page } = await launchDeskPage(browser, { url, fault: true, desk: { eTourDone_v3: "1", eTourInvite_v3: "1" }, signin: DOOR_VIEW() });
+    await page.waitForFunction(() => document.body && document.body.classList.contains("e-first-signin") && !!document.getElementById("eRescue"), { timeout: 20000 });
+    const first = await keysAt(page), walk = [];
+    for (let i = 0; i < 14 && walk[walk.length - 1] !== "eRescueHide"; i++) walk.push(await press(page, "Tab"));
+    const after = await press(page, "Enter"), gone = await page.evaluate(() => !document.getElementById("eRescue"));
+    await ctx.close();
+    return first === "door" && walk[walk.length - 1] === "eRescueHide" && gone && after === "door" ? "" : JSON.stringify({ first, walk, after, gone });
+  },
+};
 async function signsBackIn(page) {
   await page.evaluate(v => window.__say(v, ["store", "signin"]), SEATED_VIEW());
   await page.waitForFunction(() => !document.body.classList.contains("e-first-signin"), { timeout: 2000 }).catch(() => {});
@@ -729,7 +866,7 @@ try {
   const byEditor = await stopsHeard(atEditor.page, ["store", "signin"]);
   await atEditor.page.keyboard.type("Q");
   const kept = await signsBackIn(atEditor.page);
-  check(byEditor.up && byEditor.over.join() === "eProxyAsk" && byEditor.inDoor && byEditor.banner
+  check(byEditor.up && byEditor.over.join() === "eProxyAsk" && byEditor.banner
     && kept.down && kept.typed === "ZZZ" && kept.front && kept.under === 0,
     "fs5c an editor with typing in it waits under the sign-in screen, out of sight and of the keyboard's reach, with only the proxy's question left standing, and is in front again with its typing once signed in ("
       + JSON.stringify([byEditor, kept]) + ")");
@@ -740,6 +877,27 @@ try {
   check(byMenu.up && byMenu.over.length === 0 && byMenu.inDoor, "fs5d a card's open menu does not stand over the sign-in screen (" + JSON.stringify(byMenu) + ")");
   await atMenu.ctx.close();
 
+  /* Part 6: the questions standing over the sign-in screen. */
+  for (const [key, label] of [
+    ["closing", "fs6a the window's closing asked before the desk stopped stands over the sign-in screen, and a press answers it, asked again or not"],
+    ["recording", "fs6b a shortcut being recorded as the desk stops does not take the sign-in screen's first key"],
+    ["proxyStart", "fs6c at a signed-out start each of two proxy questions takes the keyboard, letters, Tab and Enter, and the sign-in screen has it back"],
+    ["proxyRunning", "fs6d a proxy question standing as the screen rises over a running desk takes the keyboard, Tab stays within it and Escape answers it"],
+    ["closingKeys", "fs6e the window's closing is answered by the keyboard over the sign-in screen, by Tab, Enter and Escape"],
+    ["joining", "fs6f an invitation's Join pressed on the sign-in screen is confirmed or left by the keyboard alone"],
+    ["rescue", "fs6g the start's rescue notice over the sign-in screen is reached by Tab and put away by Enter"]]) {
+    const bad = await ASKS[key](ENGINE_URL).catch(e => "threw " + e.message);
+    check(bad === "", label + (bad ? ": " + bad : ""));
+  }
+
+  /* Whether a question's scene goes wrong on a page built without one tagged line. */
+  const asksRed = async (lab, mod, tag, key) => {
+    const at = path.join(lab, tag + ".html");
+    if (await buildLiftedHtml(mod, tag, at) < 0) return false;
+    const bad = await ASKS[key]("file:///" + at.replace(/\\/g, "/")).catch(e => "threw " + e.message);
+    if (process.env.FS_SAY) console.log("       " + tag + ": " + bad);
+    return bad !== "";
+  };
   /* Part 4: inline plant proofs (ETIUDA_PLANTS=off skips cleanly with NOT RUN) */
   const plantSpecs = [
     ["fs4a lifting plant:door-due-works causes unseated desk to skip the door", "door-due-works", async lab => {
@@ -868,7 +1026,15 @@ try {
       const r = await stopsHeard(d.page, ["store", "signin"]);
       await d.ctx.close();
       return r.up === false;
-    }]
+    }],
+    ["fs4k lifting plant:door-ask-typed holds back every letter typed in a question over the sign-in screen", "door-ask-typed", lab => asksRed(lab, "src/modules/keydown.js", "door-ask-typed", "proxyStart")],
+    ["fs4l lifting plant:door-ask-keys sends Tab in a question over the sign-in screen to the screen", "door-ask-keys", lab => asksRed(lab, "src/modules/keydown.js", "door-ask-keys", "closingKeys")],
+    ["fs4m lifting plant:door-ask-reached leaves the rescue notice out of the keyboard's reach", "door-ask-reached", lab => asksRed(lab, "src/modules/keydown.js", "door-ask-reached", "rescue")],
+    ["fs4n lifting plant:door-ask-first lets the rising screen take the keyboard from a question", "door-ask-first", lab => asksRed(lab, "src/modules/signin.js", "door-ask-first", "proxyRunning")],
+    ["fs4o lifting plant:door-keys-back leaves nothing holding the keyboard once a question closes", "door-keys-back", lab => asksRed(lab, "src/modules/signin.js", "door-keys-back", "joining")],
+    ["fs4p lifting plant:door-stops-capture lets the recording take the sign-in screen's first key", "door-stops-capture", lab => asksRed(lab, "src/modules/signin.js", "door-stops-capture", "recording")],
+    ["fs4q lifting plant:proxy-ask-not-typing leaves the second proxy question without the keyboard", "proxy-ask-not-typing", lab => asksRed(lab, "src/modules/proxy-ask.js", "proxy-ask-not-typing", "proxyStart")],
+    ["fs4r lifting plant:door-undo-under brings an Undo up over the sign-in screen as the window is kept", "door-undo-under", lab => asksRed(lab, "src/modules/signin.js", "door-undo-under", "closingKeys")]
   ];
 
   const plantLab = PLANTS_OFF ? "" : fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-first-signin-plant-"));
