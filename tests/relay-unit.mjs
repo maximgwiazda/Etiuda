@@ -6697,8 +6697,9 @@ async function main() {
        The person's mark in place of their seat code moved it: the store grant's, store certificate's and store-end notice's fields, and
        the seat certificate's fields and bytes.
        A leave naming the list revision it was decided on moved it: leaveBytes' optional line, and the list-moved refusal's word and STATUS row (409).
-       A computer newly listed saying the relay holds its whole place moved it: the whole route and wholeBytes. */
-    const WIRE_SHA = "089244b879967c35fd41b9f85c0cd96e21d6563d2285024ac1fdf742182a00fc";
+       A computer newly listed saying the relay holds its whole place moved it: the whole route and wholeBytes.
+       Another person's certificate on an enrolled key added one refusal, other-person (403): its reason word and its STATUS row. */
+    const WIRE_SHA = "d1528e9e20504e4d3abf93f398ee7fca43dfc892d302751364355616ef3d8563";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

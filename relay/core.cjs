@@ -1907,12 +1907,12 @@ function createCore(deps) {
     const lic = teamLicence(), none = { ok: true, note: null };
     if (team.store || lic === null || !plain(cert) || cert.licence !== lic || !is(HEX64, cert.person)) return none;
     const held = (store.get("dev:" + id) || {}).who, person = personMark(team, cert.person);
-    let marked = plain(held);
-    marked = plain(held) && held.licence === lic; /* plant:key-person-licence */
+    let known = plain(held);
+    known = plain(held) && held.licence === lic; /* plant:key-person-licence */
     let other = false;
-    other = marked && held.person !== person; /* plant:key-other-person */
+    other = known && held.person !== person; /* plant:key-other-person */
     if (other) return no("other-person");
-    if (marked) return none;
+    if (known) return none;
     let note = null;
     note = () => store.put("dev:" + id, Object.assign({}, store.get("dev:" + id), { who: { licence: lic, person } })); /* plant:key-person-kept */
     return { ok: true, note };
