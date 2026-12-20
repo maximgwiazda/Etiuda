@@ -53,6 +53,7 @@ const REASONS = Object.freeze({
   "withdrawn": "That desk has withdrawn its request, so it was not let in.",
   "taken-off": "That computer was taken off this account's list by another of its computers.",
   "capped": "That computer was taken off this account's list, which holds 64 at most, as the one longest without use.",
+  "list-moved": "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.",
   "seat-lapsed": "This desk's seat needs a current certificate, so the relay did not open a session.",
   "door-full": "The team's door is full for the moment, so the request was not taken.",
   "trial-over-paid": "This team's licence is paid and has not ended, so a trial's grant was not taken.",

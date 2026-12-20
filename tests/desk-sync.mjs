@@ -68,17 +68,19 @@ const via = at => K.delegationFor(at, { fields: { may: ["licence", "relay-grant"
 function serviceStandIn(R, sent) {
   const kept = new Set();
   sent.notices = [];
+  /* The service's store-end for one store, posted to the relay as it posts it. */
+  sent.end = async old => {
+    const now = R.clock.now, n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: old, mark: MARK, issued: now, via: via(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+    n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
+    const r = await relayCall(R, [], "POST", "/t/" + old + "/notice", { notice: n });
+    sent.notices.push(old + " " + r.status);
+    kept.delete(old);
+  };
   return async (rt, sPub, extra) => {
     sent.push(JSON.stringify({ rt, sPub, extra }));
     if (sent.down) return { why: "unreached" };
     const now = R.clock.now;
-    if (extra && extra.replace === true) for (const old of [...kept].filter(x => x !== rt)) {
-      const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: old, mark: MARK, issued: now, via: via(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
-      n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
-      const r = await relayCall(R, [], "POST", "/t/" + old + "/notice", { notice: n });
-      sent.notices.push(old + " " + r.status);
-      kept.delete(old);
-    }
+    if (extra && extra.replace === true) for (const old of [...kept].filter(x => x !== rt)) await sent.end(old);
     /* `sent.seat` {lost, trialEnds | paidUntil}: the service's own rule (store/grant), no grant once the seat is gone, the grant ending at the
        trial's or the paid licence's end and at most the relay's longest span on, paid where it is no trial. */
     const seat = sent.seat, trial = !!seat && seat.trialEnds != null;
@@ -512,8 +514,8 @@ async function main() {
 
   /* C11, the person's seat goes: the store made at T0, its computer looking once a day as the shell does at each renewal, the seat gone
      at L, sixty days on, past the relay's longest grant span; then a day at a time, the store's alarm rung as the runtime rings it. Answers
-     what the person meets: whether the store still worked the day before L, the last look's state after L, the days from L to the
-     instant the relay's row says it is swept, and the day the store was found emptied. */
+     what the person meets: whether the store still worked the day before L, the last look's state after L, the instant of a sweep the
+     relay's row tells (none: the service alone ends a store), and the day the store was found emptied, 200 days asked. */
   const L_AT = 60;
   async function seatScene(name, seat) {
     const w = worldOf(name), a = computer(w, "a");
@@ -542,22 +544,22 @@ async function main() {
       await w.R.ring(rt);
       if (!teamAt()) emptied = d;
     }
-    return { before, after: after.state, running: a.sync().running(), days: swept === null ? null : (swept - L) / DAY, emptied };
+    return { before, after: after.state, running: a.sync().running(), swept, emptied };
   }
   const SEATS = {
-    C11t: [L => ({ trialEnds: L }), r => r.days === 29 && r.emptied === 29],
-    C11u: [L => ({ trialEnds: L + 40 * DAY, lost: L }), r => r.days === 40 && r.emptied === 40],
-    C11p: [L => ({ paidUntil: L }), r => r.days === 89 && r.emptied === 89],
-    C11f: [L => ({ paidUntil: L + 365 * DAY, lost: L }), r => r.days === 89 && r.emptied === 89],
+    C11t: L => ({ trialEnds: L }),
+    C11u: L => ({ trialEnds: L + 40 * DAY, lost: L }),
+    C11p: L => ({ paidUntil: L }),
+    C11f: L => ({ paidUntil: L + 365 * DAY, lost: L }),
   };
   const seatLeg = id => async () => {
-    const r = await seatScene(id.toLowerCase(), SEATS[id][0]);
-    const ok = r.before === "working" && r.after !== "on" && !r.running && SEATS[id][1](r);
+    const r = await seatScene(id.toLowerCase(), SEATS[id]);
+    const ok = r.before === "working" && r.after !== "on" && !r.running && r.swept === null && r.emptied === null;
     return { ok, detail: brief(r) };
   };
 
-  /* C12, a store the relay swept, made again: two computers on one store, both away until the relay sweeps it (`away`, the seat held
-     throughout), or the seat lost, the store swept, and a seat bought again (`regained`). At the next look a fresh store stands in the
+  /* C12, a store the service ended, made again: two computers on one store, both away when it is ended (`away`, the seat held
+     again by the time they look), or the seat lost, the store ended, and a seat bought again (`regained`). At the next look a fresh store stands in the
      folder, the first computer back made it, the second adopts it, and an edit made on each while away reaches the other. */
   async function remakeScene(name, way) {
     const w = worldOf(name), a = computer(w, "a"), b = computer(w, "b");
@@ -569,13 +571,14 @@ async function main() {
     await settle(a, b);
     const rt = a.sealed.keys.rt, row = () => (w.R.stores.get(rt) ? w.R.stores.get(rt).get("team") : null);
     for (let d = 1; w.R.clock.now + DAY < L; d++) { w.R.clock.now = T0 + d * DAY; await a.look(); await b.look(); await w.R.ring(rt); }
-    /* Away: no look at all; regained: looks go on, refused once the trial is over. The alarm rings each day as the runtime rings it. */
-    let sweptOn = null;
-    for (let d = 0; d <= 120 && sweptOn === null; d++) {
+    /* Away: no look at all; regained: looks go on, refused once the trial is over. The service ends the store on the 90th day. */
+    let endedOn = null;
+    for (let d = 0; d <= 120 && endedOn === null; d++) {
       w.R.clock.now = L + d * DAY;
       if (way === "regained") { await a.look(); await b.look(); }
       await w.R.ring(rt);
-      if (!row()) sweptOn = d;
+      if (d === 90) await w.serviceSent.end(rt);
+      if (!row()) endedOn = d;
     }
     a.desk.keys.eUiLang = "pl";
     b.desk.files["Away.ec"] = "{\"made\":\"while away\"}";
@@ -586,8 +589,8 @@ async function main() {
     await settle(a, b);
     const fresh = !!la.keys && la.keys.rt !== rt && !!lb.keys && lb.keys.rt === la.keys.rt && la.made === true && lb.made !== true;
     const reached = b.desk.keys.eUiLang === "pl" && a.desk.files["Away.ec"] === "{\"made\":\"while away\"}" && b.desk.keys.eTheme === "dark";
-    const ok = sweptOn !== null && la.state === "on" && lb.state === "on" && fresh && reached && !row();
-    return { ok, detail: brief({ sweptOn, a: la.state, b: lb.state, fresh, aMade: la.made, reached, oldGone: !row() }) };
+    const ok = endedOn === 90 && la.state === "on" && lb.state === "on" && fresh && reached && !row();
+    return { ok, detail: brief({ endedOn, a: la.state, b: lb.state, fresh, aMade: la.made, reached, oldGone: !row() }) };
   }
 
   /* E2: a store ended by Off everywhere, then adopted again. This computer's Clear, made while it stood ended, is worded as this computer's only, so
@@ -1193,12 +1196,12 @@ async function main() {
     ["C8x", () => sameScene("b"), "the same card shown again on one computer and hidden later on the other, beside a different card hidden on each: that card is the one conflict, the later hide in place on both and the earlier showing again kept on both as a removal; the showing again chosen on the computer that made it stands on both"],
     ["C8y", () => sameScene("a"), "the same conflict chosen on the computer that hid the card, for the hide in place: it stands on both and nothing waits"],
     ["C10o", outboxScene, "a lapsed store certificate pauses sync and sends nothing; edits wait in the outbox and at the next look that is on are sent, and what came is taken"],
-    ["C11t", seatLeg("C11t"), "a trial that ends, its store renewed at each look: working the day before, sync stops at the seat's end, and the relay sweeps the store 30 days after the last look that held a seat, 29 days on"],
-    ["C11u", seatLeg("C11u"), "a trial seat freed 40 days before the trial would end: sync stops, and the store is swept at the last grant's end, 40 days on, the one case past 30 days after the last look"],
-    ["C11p", seatLeg("C11p"), "a paid licence that ends: sync stops, and the store is swept 90 days after the last look that held a seat, 89 days on"],
-    ["C11f", seatLeg("C11f"), "a paid seat freed with the licence running: sync stops, and the store is swept 90 days after the last look that held a seat, 89 days on"],
-    ["C12a", () => remakeScene("c12a", "away"), "a store the relay swept while both computers were away, the seat held: the first back makes a fresh store, the second adopts it, and what each made while away reaches the other"],
-    ["C12r", () => remakeScene("c12r", "regained"), "a seat bought again after the store was swept: a fresh store is made and adopted, and what each computer made meanwhile reaches the other"],
+    ["C11t", seatLeg("C11t"), "a trial that ends, its store renewed at each look: working the day before, sync stops at the seat's end, and the relay keeps the store, 200 days on and no sweep told"],
+    ["C11u", seatLeg("C11u"), "a trial seat freed 40 days before the trial would end: sync stops, and the relay keeps the store, 200 days on and no sweep told"],
+    ["C11p", seatLeg("C11p"), "a paid licence that ends: sync stops, and the relay keeps the store, 200 days on and no sweep told"],
+    ["C11f", seatLeg("C11f"), "a paid seat freed with the licence running: sync stops, and the relay keeps the store, 200 days on and no sweep told"],
+    ["C12a", () => remakeScene("c12a", "away"), "a store the service ended while both computers were away: the first back makes a fresh store, the second adopts it, and what each made while away reaches the other"],
+    ["C12r", () => remakeScene("c12r", "regained"), "a seat bought again after the store was ended: a fresh store is made and adopted, and what each computer made meanwhile reaches the other"],
     ["C13o", () => lateJoinScene(false), "a computer that joins while another is open and syncing: the open one drops the joiner's files at first, its roster not naming it, and at its next look takes them, a catalog and a setting, fetching again nothing it already took"],
     ["C13r", () => lateJoinScene(true), "the same with Etiuda quit and opened again on the open computer before its next look: the joiner's files are taken at that look"],
     ["E2", endedAdoptScene, "a Clear made while the store stood ended (Off everywhere), then a new store adopted: the old ledger is set aside, dated and kept, and the other computer keeps its cards"],
@@ -1301,8 +1304,8 @@ async function main() {
   /* The store's own guards, each lifted in a copy of store.cjs. */
   const STORE_PLANTS = [
     ["store-renew", "C11t", "the renewal lifted: the store lapses 45 days after it was made, the seat still held"],
-    ["store-remake", "C12a", "no fresh store where the relay swept the old one: both computers stay on a store that is gone"],
-    ["store-remake", "C12r", "no fresh store after a seat bought again: the computers stay on the swept store"],
+    ["store-remake", "C12a", "no fresh store where the service ended the old one: both computers stay on a store that is gone"],
+    ["store-remake", "C12r", "no fresh store after a seat bought again: the computers stay on the ended store"],
   ];
   for (const [tag, id, what] of STORE_PLANTS) {
     const line = "p " + id + " " + tag + " lifted in a copy of shell/sync/store.cjs turns " + id + " red (" + what + "), and the product file is never written";

@@ -49,10 +49,8 @@ const META_MAX = 4096;
 const WORK_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 const READ_AFTER_MS = 90 * 24 * 60 * 60 * 1000;
 const TRIAL_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
-/* A PERSON'S STORE keeps its own schedule (storeLapseOf): swept STORE_KEEP_* after the last store grant it took was issued, never before that
-   grant's end. The service gives one only while the person holds a seat, and each look of a seated computer asks one. */
-const STORE_KEEP_PAID_MS = 90 * 24 * 60 * 60 * 1000;
-const STORE_KEEP_TRIAL_MS = 30 * 24 * 60 * 60 * 1000;
+/* A PERSON'S STORE is never swept by the clock (storeLapseOf): the licence service alone knows when its person's time is up, and its
+   store-end notice alone ends it. A service that is down, or a notice that is lost, leaves the store kept. */
 /* THE STANDING DOOR's own bounds. Anyone can obtain a seat certificate for some licence, so beside the relay's caps the door
    holds: the licence references one team names, a certificate's size before anything reads it, the requests a team holds from
    keys it has not enrolled, those of one person (the licence service's three desks a person), the unsent ones knocked from one address
@@ -157,8 +155,11 @@ const storeDevicesBytes = (rt, rev, t, keys, from) => Buffer.from("etiuda-relay-
 /* A computer's enrolment in a person's store, signed by S and by the computer's own key over these same bytes; `on` where the person
    turned sync on there, which alone brings back a computer the cap or another computer took off. */
 const enrolBytes = (rt, t, key, on) => Buffer.from("etiuda-relay-store-enrol\n" + rt + "\n" + t + "\n" + canon(key) + (on === true ? "\non" : ""), "utf8");
-/* A computer leaving a person's store by itself, signed by its own key alone. */
-const leaveBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId, "utf8");
+/* A computer leaving a person's store by itself, signed by its own key alone; `rev`, where it names one, the revision of the list it was
+   decided on. */
+const leaveBytes = (rt, t, keyId, rev) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId + (rev === undefined ? "" : "\nrev " + rev), "utf8");
+/* A computer's word that the relay holds its whole place in a person's store, signed by its own key alone. */
+const wholeBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-whole\n" + rt + "\n" + t + "\n" + keyId, "utf8");
 const helloBytes = (rt, nonce, keyId) => Buffer.from("etiuda-relay-hello\n" + rt + "\n" + nonce + "\n" + keyId + "\n", "utf8");
 const LEAD_PREFIX = "etiuda-relay-lead\n";
 const leadBytes = (rt, toKeyId, toPub, t) => Buffer.from(LEAD_PREFIX + rt + "\n" + toKeyId + "\n" + toPub + "\n" + t, "utf8");
@@ -652,7 +653,7 @@ const RANK = { working: 3, "read-only": 2, lapsed: 1, gone: 0 };
 /* Where a team stands by its grants at `now`: working, read-only (reads alone), lapsed (renewal alone) or gone (to be swept). Two
    schedules, and the team stands where the better of them puts it: the latest grant's (working to its until, lapsed 30 days more)
    and the latest paid grant's (working 30 days past its end, read-only to 90). Told with the instants the computers are told: the
-   latest until, the start of read-only (null where none lies ahead of the working time) and the sweep. A team row without a safe
+   latest until, the start of read-only (null where none lies ahead of the working time) and the sweep (null for a person's store). A team row without a safe
    until has nothing to count from: it reads as lapsed and is never swept by the clock. */
 function lapseOf(team, now) {
   if (!team || !Number.isSafeInteger(team.until)) return { state: "lapsed", until: null, readOnly: null, swept: null };
@@ -667,20 +668,14 @@ function lapseOf(team, now) {
   const swept = p === null ? u + TRIAL_KEEP_MS : Math.max(u + TRIAL_KEEP_MS, p + READ_AFTER_MS);
   return { state: RANK[paid] >= RANK[trial] ? paid : trial, until: u, readOnly, swept };
 }
-/* A store row that has kept its last grant's issue (storeIssued): working to its grant's end, then renewal alone, then swept. */
-const storeRow = team => !!team && typeof team.store === "string" && Number.isSafeInteger(team.storeIssued) && Number.isSafeInteger(team.until);
-function storeLapseOf(team, now) {
-  const u = team.until, swept = Math.max(u, team.storeIssued + (team.storePaid === true ? STORE_KEEP_PAID_MS : STORE_KEEP_TRIAL_MS));
-  return { state: now < u ? "working" : now < swept ? "lapsed" : "gone", until: u, readOnly: null, swept };
-}
-/* What a store row keeps of a store grant it takes: the latest issue, and whether that grant was paid. */
-function storeIssue(team, grant) {
-  if (!isStoreGrant(grant) || (team && Number.isSafeInteger(team.storeIssued) && team.storeIssued >= grant.issued)) return {};
-  return { storeIssued: grant.issued, storePaid: grant.paid === true };
-}
+/* A person's store: working to its last grant's end, then renewal alone for as long as it stands, with no instant of a sweep. */
+const storeRow = team => !!team && typeof team.store === "string" && Number.isSafeInteger(team.until);
+const storeLapseOf = (team, now) => ({ state: now < team.until ? "working" : "lapsed", until: team.until, readOnly: null, swept: null });
+/* Two fields a store's row may still hold from a sweep once counted from its last grant: read by nothing, dropped at the next grant taken. */
+const STORE_COUNTED = ["storeIssued", "storePaid"];
 /* The instant a team turns lapsed, or null where it goes from read-only or working straight to gone. */
 function lapsedFrom(team) {
-  if (storeRow(team)) { const s = storeLapseOf(team, 0); return s.until < s.swept ? s.until : null; }
+  if (storeRow(team)) return team.until;
   const l = lapseOf(team, 0);
   if (l.until === null) return null;
   const p = paidEnd(team), from = p === null ? l.until : Math.max(l.until, p + READ_AFTER_MS);
@@ -1195,11 +1190,10 @@ function createCore(deps) {
     takes = !team || advances(team, kept) || grantRefused() !== null || signerOf(b.grant) === heldSigner(); /* plant:create-older */
     store.atomic(() => {
       const row = Object.assign({}, held, { rt, lead: { keyId: lead.keyId, pub: lead.pub }, epoch: team ? team.epoch : 0, until, paid, made });
-      delete row.paidUntil;
+      for (const k of ["paidUntil"].concat(STORE_COUNTED)) delete row[k];
       Object.assign(row, paidApart);
       if (typeof row.secret !== "string") row.secret = random(32);
       if (!team && isStoreGrant(b.grant)) Object.assign(row, { store: storeMark(row.secret, b.grant.mark), storeAt: clock() });
-      if (takes) Object.assign(row, storeIssue(team, b.grant));
       store.put("team", row);
       if (team) resumeHeld(team, clock());
       store.del("swept");
@@ -1246,13 +1240,10 @@ function createCore(deps) {
     if (!moves && grantRefused() === null && signerOf(b.grant) !== heldSigner()) return no("bad-grant"); /* plant:renew-older */
     const needsMade = typeof team.made !== "string" || !team.made;
     const made = needsMade ? random(8) : team.made; /* plant:renew-made */
-    /* A store grant issued later than the one kept is taken for its issue even where it moves nothing else (storeLapseOf). */
-    let issue = {};
-    issue = team.store ? storeIssue(team, b.grant) : {}; /* plant:store-issue-renew */
     store.atomic(() => {
-      if (needsMade || moves || Number.isSafeInteger(issue.storeIssued)) {
-        const row = Object.assign({}, team, { until: next.until, paid: next.paid, made }, issue);
-        delete row.paidUntil;
+      if (needsMade || moves) {
+        const row = Object.assign({}, team, { until: next.until, paid: next.paid, made });
+        for (const k of ["paidUntil"].concat(STORE_COUNTED)) delete row[k];
         if (next.paidUntil !== undefined) row.paidUntil = next.paidUntil;
         store.put("team", row);
         resumeHeld(team, clock());
@@ -1495,7 +1486,9 @@ function createCore(deps) {
     for (const [k, s] of store.list("ses:")) if (s.key && ids.indexOf(s.key) > -1) store.put(k, Object.assign({}, s, { removed: true }));
     storeListMoved();
   }
-  /* A computer put on a store's list, the least recently seen taken off first while the list is full. Answers the ids taken off. */
+  /* A computer put on a store's list, the least recently seen taken off first while the list is full. It is
+     marked `back`, new to the store or put back alike, until its own word clears it (whole), as what the relay holds of its place may be
+     nothing yet, or older. A row kept since before the mark carries none. Answers the ids taken off. */
   function storeAdd(id, entry) {
     let out = [];
     store.atomic(() => {
@@ -1505,7 +1498,9 @@ function createCore(deps) {
       over = listed.length - STORE_DEVICES_MAX + 1; /* plant:store-cap */
       out = listed.slice(0, Math.max(0, over)).map(x => x.id);
       storeWithdraw(out, { cap: true });
-      store.put("dev:" + id, Object.assign({}, entry, { at: clock() }));
+      let back = {};
+      back = { back: true }; /* plant:store-back */
+      store.put("dev:" + id, Object.assign({}, entry, { at: clock() }, back));
       store.del("gone:" + id);
       for (const [k, s] of store.list("ses:")) if (s.key === id && s.removed) store.del(k);
       storeListMoved();
@@ -1514,10 +1509,11 @@ function createCore(deps) {
     });
     return out;
   }
-  /* The store's list as enrol answers it: each entry with S's signature over its enrolment, where it was enrolled so. */
+  /* The store's list as enrol answers it: each entry with S's signature over its enrolment, where it was enrolled so, and `back` on one
+     newly listed and not yet whole, which is the relay's own word and under no signature. */
   function storeList() {
     return store.list("dev:").map(([k, v]) => Object.assign({ id: k.slice(4), pub: v.pub, desk: v.desk },
-      Number.isSafeInteger(v.t) && is(HEX128, v.sig) ? { t: v.t, sig: v.sig } : {}, v.on === true ? { on: true } : {}));
+      Number.isSafeInteger(v.t) && is(HEX128, v.sig) ? { t: v.t, sig: v.sig } : {}, v.on === true ? { on: true } : {}, v.back === true ? { back: true } : {}));
   }
   /* A computer enrols itself: S's signature (the person's folder holds S) and its own over enrolBytes, its store certificate for the
      store's person, a fresh time. One the cap or another computer took off comes back only where the person turned sync on there (on),
@@ -1559,21 +1555,45 @@ function createCore(deps) {
     }
     return { ok: true, rev: store.get("listrev") || 0, keys: storeList(), withdrawn };
   }
+  /* A store's list as it stands is not the one the computer decided on: the refusal carries the present revision, so it reads the list
+     again. */
+  const listMoved = rev => Object.assign(no("list-moved"), { rev });
   /* A computer leaves a store by itself, signed by its own key; a leave signed before its enrolment changes nothing. Done where it is on
-     no list. */
+     no list, so a repeat of one already taken is done. One naming a list revision is taken only while that revision stands. */
   function leave(rt, body) {
+    const team = teamOf(rt);
+    if (!team || !team.store) return no("not-enrolled");
+    const b = bodyOf(body);
+    if (!isId(b.key) || !deskKeyMatches(b.key, b.pub) || !Number.isSafeInteger(b.t) || !(b.rev === undefined || (Number.isSafeInteger(b.rev) && b.rev >= 0))) return no("bad-signature");
+    if (!fresh(b.t)) return no("nonce-stale");
+    if (!verified(b.pub, leaveBytes(rt, b.t, b.key, b.rev), b.sig)) return no("bad-signature"); /* plant:leave-sig */
+    const dev = store.get("dev:" + b.key);
+    if (!dev) return { ok: true, withdrawn: [] };
+    if (dev.pub !== b.pub) return no("bad-signature");
+    if (Number.isSafeInteger(dev.t) && b.t < dev.t) return no("nonce-stale"); /* plant:leave-after-enrol */
+    const rev = store.get("listrev") || 0;
+    if (b.rev !== undefined && b.rev !== rev) return listMoved(rev); /* plant:leave-rev */
+    store.atomic(() => storeWithdraw([b.key], { by: b.pub, t: b.t }));
+    return { ok: true, withdrawn: [b.key] };
+  }
+  /* A computer newly listed says, by its own key, that the relay holds its whole place: its mark goes and the list moves. A word signed before
+     its enrolment changes nothing; a repeat, and one from a computer never marked, is done and moves nothing. The relay cannot judge the
+     word, since all it holds is sealed. */
+  function whole(rt, body) {
     const team = teamOf(rt);
     if (!team || !team.store) return no("not-enrolled");
     const b = bodyOf(body);
     if (!isId(b.key) || !deskKeyMatches(b.key, b.pub) || !Number.isSafeInteger(b.t)) return no("bad-signature");
     if (!fresh(b.t)) return no("nonce-stale");
-    if (!verified(b.pub, leaveBytes(rt, b.t, b.key), b.sig)) return no("bad-signature"); /* plant:leave-sig */
+    if (!verified(b.pub, wholeBytes(rt, b.t, b.key), b.sig)) return no("bad-signature"); /* plant:whole-sig */
     const dev = store.get("dev:" + b.key);
-    if (!dev) return { ok: true, withdrawn: [] };
-    if (dev.pub !== b.pub) return no("bad-signature");
-    if (Number.isSafeInteger(dev.t) && b.t < dev.t) return no("nonce-stale"); /* plant:leave-after-enrol */
-    store.atomic(() => storeWithdraw([b.key], { by: b.pub, t: b.t }));
-    return { ok: true, withdrawn: [b.key] };
+    if (!dev || dev.pub !== b.pub) return no("removed");
+    if (Number.isSafeInteger(dev.t) && b.t < dev.t) return no("nonce-stale"); /* plant:whole-after-enrol */
+    if (dev.back === true) store.atomic(() => {
+      store.put("dev:" + b.key, Object.assign({}, dev, { back: undefined }));
+      storeListMoved(); /* plant:whole-moves */
+    });
+    return { ok: true, rev: store.get("listrev") || 0 };
   }
   /* An older desk's whole list, signed as storeListed asks, read for its poster's own entry alone: named, the poster is enrolled as
      enrol would enrol it (with no entry signature of S's of its own); left out, it leaves. No other computer is added or taken off, and
@@ -2767,7 +2787,8 @@ function createCore(deps) {
     store.atomic(() => { store.del("put:" + obj); store.del("orphan:" + obj); });
   }
 
-  /* The sweep is due once the team is gone by the clock, or, with no team left, while a missed object waits. */
+  /* The sweep is due once the service has ended the team, once a lead's team is gone by the clock, or, with no team left, while a missed
+     object waits. */
   function sweepDue() {
     const team = store.get("team");
     if (team && Number.isSafeInteger(team.ended)) return true; /* plant:notice-sweeps */
@@ -2807,13 +2828,13 @@ function createCore(deps) {
       finish();
     });
   }
-  /* When the team's alarm should next ring: the instant it turns lapsed while that lies ahead, and then the sweep, or sooner the
-     instant a removed desk is next due to be forgotten; or null with no team to count from. */
+  /* When the team's alarm should next ring: the instant it turns lapsed while that lies ahead, and then the sweep (a person's store has
+     none), or sooner the instant a removed desk is next due to be forgotten; or null with nothing to count from. */
   function alarmAt() {
     const team = store.get("team");
     if (!team) return null;
     const l = lapseOf(team, clock()), from = lapsedFrom(team);
-    const lapse = l.swept === null ? null : from !== null && from > clock() ? from : l.swept;
+    const lapse = from !== null && from > clock() ? from : l.swept;
     const gone = goneDue();
     return gone !== null && (lapse === null || gone < lapse) ? gone : lapse;
   }
@@ -2861,16 +2882,16 @@ function createCore(deps) {
   /* Whether this object holds the team of that id: the question the object asks before it awaits a body. */
   const hasTeam = rt => teamOf(rt) !== null;
 
-  return { create, renew, lead, notice, devices, enrol, leave, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
+  return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
     prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, hasTeam };
 }
 
 module.exports = {
   ADDRESSED_MAX, ADDRESSED_BYTES, CHALLENGE_MS, CHALLENGE_SHARE, SESSION_MS, CALL_SKEW_MS, DELEGATION_MAX_MS, KEEP_MS, REMOVED_KEEP_MS, GONE_KEEP_MS, SWEPT_KEEP_MS, INVITE_UPLOAD_MAX, BLOB_MIN, BLOBS_MAX,
-  SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, STORE_KEEP_PAID_MS, STORE_KEEP_TRIAL_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
+  SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
+  doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,

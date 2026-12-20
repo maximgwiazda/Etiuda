@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 83;
+const EXPECTED = 88;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -127,10 +127,18 @@ function enrolOf(w, name, o) {
     seat: opts.seat !== undefined ? opts.seat : storeCert(d.pub, w.mark, w.R.clock.now, DAY) }, on ? { on: true } : {});
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/enrol", { json });
 }
-/* A computer leaves by itself (the leave route), signed by its own key (`o.signer` in its place). */
+/* A computer leaves by itself (the leave route), signed by its own key (`o.signer` in its place); `o.rev` the list revision it decided on,
+   signed and sent, `o.sentRev` another sent in its place. */
 function leaveOf(w, name, o) {
   const opts = o || {}, d = w.desks[name], t = opts.t !== undefined ? opts.t : w.R.clock.now;
-  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/leave", { json: { key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, C.leaveBytes(w.rt, t, d.keyId)) } });
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/leave", { json: Object.assign({ key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, C.leaveBytes(w.rt, t, d.keyId, opts.rev)) },
+    opts.rev === undefined && opts.sentRev === undefined ? {} : { rev: opts.sentRev !== undefined ? opts.sentRev : opts.rev }) });
+}
+/* A computer says the relay holds its whole place (the whole route), signed by its own key (`o.signer` in its place). */
+function wholeOf(w, name, o) {
+  const opts = o || {}, d = w.desks[name], t = opts.t !== undefined ? opts.t : w.R.clock.now;
+  const bytes = opts.bytes || Buffer.from("etiuda-relay-store-whole\n" + w.rt + "\n" + t + "\n" + d.keyId, "utf8");
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/whole", { json: { key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, bytes) } });
 }
 const newDesk = (w, name) => { w.desks[name] = Object.assign(keyPair(true), { place: "k-" + hex(8) }); return w.desks[name]; };
 const enrolledIds = w => w.R.stores.get(w.rt).list("dev:").map(([k]) => k.slice(4));
@@ -141,7 +149,7 @@ async function storeTeam(o) {
   const R = envOf();
   R.clock.now = opts.at || T0;
   const w = { R, rt: hex(16), lead: keyPair(false), rev: 0, desks: {}, mark: opts.mark || MARK, teamKey: crypto.randomBytes(32) };
-  w.made = await createAs(R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, R.clock.now));
+  w.made = await createAs(R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, R.clock.now, { fields: opts.grant }));
   for (const n of ["a", "b"]) w.desks[n] = Object.assign(keyPair(true), { place: "k-" + hex(8) });
   w.enrolled = await devicesOf(w, listOf(w, ["a", "b"]));
   const second = await devicesOf(w, listOf(w, ["a", "b"]), { by: w.desks.b });
@@ -420,6 +428,66 @@ async function main() {
       && back.status === 200 && !!stale.json && stale.json.error === "nonce-stale" && staleHeld && !!rows().get("dev:" + a.keyId);
     return { ok, detail: brief({ forged: said(forged), forgedHeld, left: said(left), goneBySelf: gone.by === b.pub, hello: said(s), twice: said(twice), enrolBeforeLeave: said(before), back: said(back), stale: said(stale), staleHeld }) };
   }
+  /* A leave that names the list revision it was decided on is taken only while that list stands. Two computers decide on one revision: the
+     first leaves, the second is refused list-moved with the present revision and stays listed with its files, and leaves once it has read
+     the list again. The first, asked again, is answered done. A revision the signature does not cover, or one out of shape, is refused and
+     takes nobody off; a leave naming none is taken as before. */
+  async function leaveRevScene() {
+    const w = await storeTeam(), a = w.desks.a, b = w.desks.b, st = () => w.R.stores.get(w.rt), on = d => !!st().get("dev:" + d.keyId);
+    const sb = await hello(w, b, b.cert), up = await upload(w, "b", sb.json && sb.json.session);
+    w.R.clock.now += MIN;
+    for (const n of ["a", "b"]) await enrolOf(w, n);
+    w.R.clock.now += MIN;
+    const rev = (await enrolOf(w, "a")).json.rev, revB = (await enrolOf(w, "b")).json.rev;
+    const shifted = await leaveOf(w, "a", { rev: rev - 1, sentRev: rev }), shaped = await leaveOf(w, "a", { rev: -1 }), unsigned = await leaveOf(w, "a", { sentRev: rev }), held = on(a);
+    const first = await leaveOf(w, "a", { rev }), second = await leaveOf(w, "b", { rev: revB }), bStays = on(b) && objectsOf(w).length === 1;
+    const twice = await leaveOf(w, "a", { rev });
+    const reread = (await enrolOf(w, "b")).json, third = await leaveOf(w, "b", { rev: reread.rev });
+    w.R.clock.now += MIN;
+    const back = await enrolOf(w, "b"), bare = await leaveOf(w, "b");
+    const moved = second.status === 409 && !!second.json && second.json.error === "list-moved" && second.json.rev === rev + 1 && second.json.said === B.REASONS["list-moved"] && /^The account's list of synced computers /.test(second.json.said);
+    const ok = up.r.status === 200 && rev === revB && [shifted, shaped, unsigned].every(r => refused(r, "bad-signature")) && held && first.status === 200 && moved && bStays && twice.status === 200
+      && reread.rev === rev + 1 && third.status === 200 && back.status === 200 && bare.status === 200 && !on(b);
+    return { ok, detail: brief({ rev, shifted: said(shifted), shaped: said(shaped), unsigned: said(unsigned), held, first: said(first), second: said(second), told: second.json && second.json.rev, bStays,
+      twice: said(twice), reread: reread.rev, third: said(third), bare: said(bare) }) };
+  }
+  /* A computer newly on the list, new to the store or put back after it was taken off, is marked back in the list every computer reads, until
+     it says by its own key that the relay holds its whole place. The mark stands through its later enrolments, setting and clearing it each move the list, and a leave
+     decided on the list before is refused. Another key's word, one over a leave's bytes, one signed before the return, and one from a
+     computer not listed clear nothing; a repeat is done and moves nothing. One an older desk's own list puts there is marked too. */
+  async function backScene() {
+    const w = await storeTeam(), a = w.desks.a, b = w.desks.b, later = () => { w.R.clock.now += MIN; };
+    const read = async () => { later(); const j = (await enrolOf(w, "a")).json; return { rev: j.rev, back: j.keys.filter(k => k.back === true).map(k => k.id).join() }; };
+    later();
+    await enrolOf(w, "b");
+    newDesk(w, "n");
+    await enrolOf(w, "n");
+    const first = await read(), everyone = ["a", "b", "n"].map(n => w.desks[n].keyId).sort().join(), firstAll = first.back.split(",").sort().join() === everyone;
+    for (const n of ["a", "b", "n"]) await wholeOf(w, n);
+    const start = await read();
+    await leaveOf(w, "b");
+    const off = await read(), notListed = await wholeOf(w, "b");
+    later();
+    const early = w.R.clock.now;
+    later();
+    const answer = await enrolOf(w, "b"), own = (answer.json.keys.find(k => k.id === b.keyId) || {}).back;
+    const marked = await read(), decided = marked.rev;
+    later();
+    await enrolOf(w, "b");
+    const through = await read();
+    const t = w.R.clock.now, forged = await wholeOf(w, "b", { signer: a }), asLeave = await wholeOf(w, "b", { t, bytes: C.leaveBytes(w.rt, t, b.keyId) }), before = await wholeOf(w, "b", { t: early });
+    const still = await read();
+    const whole = await wholeOf(w, "b"), clear = await read(), twice = await wholeOf(w, "b"), after = await read(), late = await leaveOf(w, "a", { rev: decided });
+    await leaveOf(w, "b");
+    later();
+    await devicesOf(w, listOf(w, ["a", "b"]), { by: b });
+    const older = await read();
+    const ok = firstAll && start.back === "" && start.rev === first.rev + 3 && off.back === "" && refused(notListed, "removed") && own === true && marked.back === b.keyId && marked.rev === off.rev + 1 && through.back === b.keyId
+      && refused(forged, "bad-signature") && refused(asLeave, "bad-signature") && said(before) === "nonce-stale" && still.back === b.keyId && still.rev === decided
+      && whole.status === 200 && whole.json.rev === decided + 1 && clear.back === "" && clear.rev === decided + 1 && twice.status === 200 && after.rev === decided + 1 && said(late) === "list-moved" && older.back === b.keyId;
+    return { ok, detail: brief({ firstAll, start: start.back, notListed: said(notListed), own, revs: [off.rev, marked.rev, still.rev, clear.rev, after.rev], through: through.back === b.keyId, forged: said(forged), asLeave: said(asLeave),
+      before: said(before), whole: said(whole), cleared: clear.back === "", twice: said(twice), late: said(late), olderWayMarked: older.back === b.keyId }) };
+  }
   /* An older desk's whole list adds nobody but its poster: a list naming x, posted by a, does not enrol x; and leaving itself out takes the
      poster off alone. Each is answered ok, so the older desk keeps its copy. */
   async function oldListScene() {
@@ -594,35 +662,31 @@ async function main() {
     check(r.ok === true, id + " " + line + ": " + r.detail);
     return r;
   };
-  /* st5: a store's own schedule. A store made sixty days before the person's seat goes, renewed once a day by the service's grant rule
-     (store/grant: ending at the trial's or the paid licence's end and at most the relay's longest span on, paid where it is no trial, none
-     once the seat is gone), its alarm rung each day as the runtime rings it. `days` from the seat going to the instant the row says it is
-     swept, `emptied` the day the row was found gone. */
-  const L5 = 60;
-  async function scheduleRun(seat) {
-    const R = envOf();
-    R.clock.now = T0;
-    const L = T0 + L5 * DAY, s = seat(L), trial = s.trialEnds != null, lead = keyPair(false), rt = hex(16);
-    const grantAt = at => storeGrant(lead.pub, MARK, at, { fields: { until: Math.min(trial ? s.trialEnds : s.paidUntil, at + C.GRANT_MAX_MS), paid: !trial } });
-    const made = await createAs(R, rt, lead, grantAt(T0));
-    if (made.status !== 200) throw new Error("the store was not made: " + said(made));
-    let renewed = 0;
-    for (let d = 1; T0 + d * DAY < L; d++) {
-      R.clock.now = T0 + d * DAY;
-      const r = await call(R, "POST", "/relay/v1/t/" + rt + "/grant", { json: { grant: grantAt(R.clock.now) } });
-      if (r.status === 200) renewed++;
-      await R.ring(rt);
+  /* st5: a store is never swept by the clock. A store holding a blob, its grant's end passed and 400 days gone with its alarm rung each day as
+     the runtime rings it, keeps its row and its object, is told lapsed with no instant of a sweep, and refuses a read; a grant then taken gives
+     it back, the blob read again. `paid` the kind of its last grant; `old` a row as it stood while the relay counted a sweep from the last
+     grant's issue, its alarm still set for that instant. */
+  async function keptScene(paid, old) {
+    const w = await storeTeam({ grant: { paid } }), st = () => w.R.stores.get(w.rt);
+    const s = await hello(w, w.desks.a, w.desks.a.cert), up = await upload(w, "a", s.json && s.json.session), objects = objectsOf(w).join();
+    if (old) {
+      st().put("team", Object.assign({}, st().get("team"), { storeIssued: T0, storePaid: paid }));
+      w.R.alarms.set(w.rt, T0 + 90 * DAY);
     }
-    const row = () => (R.stores.get(rt) ? R.stores.get(rt).get("team") : null);
-    const at = row(), swept = at ? C.lapseOf(at, L).swept : null;
-    let emptied = null;
-    for (let d = 1; d <= 200 && emptied === null; d++) { R.clock.now = L + d * DAY; await R.ring(rt); if (!row()) emptied = d; }
-    return { renewed, days: swept === null ? null : (swept - L) / DAY, emptied };
+    let rung = 0;
+    for (let d = 1; d <= 400; d++) { w.R.clock.now = T0 + d * DAY; if (await w.R.ring(w.rt)) rung++; }
+    const row = st().get("team"), l = row ? C.lapseOf(row, w.R.clock.now) : {}, kept = !!row && objectsOf(w).join() === objects && objects.length > 0;
+    const certNow = () => storeCert(w.desks.a.pub, w.mark, w.R.clock.now, DAY);
+    const shut = await hello(w, w.desks.a, certNow());
+    const shutRead = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + up.id, { token: shut.json && shut.json.session });
+    const renewed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: { grant: storeGrant(w.lead.pub, w.mark, w.R.clock.now) } });
+    const lapse = (renewed.json && renewed.json.lapse) || {}, again = await hello(w, w.desks.a, certNow());
+    const read = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + up.id, { token: again.json && again.json.session });
+    const counted = st().get("team") ? Object.keys(st().get("team")).filter(k => k === "storeIssued" || k === "storePaid") : ["no row"];
+    const ok = up.r.status === 200 && kept && l.state === "lapsed" && l.swept === null && shutRead.status !== 200 && renewed.status === 200 && lapse.state === "working" && lapse.swept === null
+      && opened(again) && read.status === 200 && !counted.length && rung >= 1;
+    return { ok, detail: brief({ upload: up.r.status, rung, kept, state: l.state, swept: l.swept, readLapsed: shutRead.status, renewed: said(renewed), lapse: lapse.state, readAgain: read.status, counted }) };
   }
-  const schedule = (seat, want) => async () => {
-    const r = await scheduleRun(seat);
-    return { ok: r.renewed === L5 - 1 && r.days === want && r.emptied === want, detail: brief(r) };
-  };
   const LEGS = [
     ["st1a", opensScene, "a store made by a store grant: a desk with a current store certificate for the person's code opens a session, uploads, lists and reads"],
     /* C11, before a list enrolled only its poster: "a key enrolled with the folder's S, holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens" */
@@ -638,6 +702,8 @@ async function main() {
     ["st6b", capScene, "B2, the cap of 64: a and b live and oldest, 62 never seen again, then z: a never-seen one goes (no seen row first, then the older enrolment), a and b stay; a computer dropped is told capped, refused at its hello and its enrol until the person turns sync on there, and the one that drops then is told capped in turn"],
     ["st6c", seenScene, "a computer's seen day is kept under day:, never seen:, written at its hello only when the day changes"],
     ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello, an enrolment signed before its leave changes nothing, and it enrols itself again"],
+    ["st6f", leaveRevScene, "two leaves decided on one list revision: the first is taken, the second is refused list-moved with the present revision, stays listed with its files, and leaves once it has read the list again; a repeat of a leave taken is done, a revision unsigned or out of shape is refused, and a leave naming none is taken"],
+    ["st6g", backScene, "a computer newly on the list, new to the store or put back, is marked back in the list every computer reads, through its later enrolments, until its own key says the relay holds its whole place; another key's word, a leave's bytes, one signed before the return and one from a computer not listed clear nothing; setting and clearing each move the list, and a repeat moves nothing"],
     ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok; the poster enrolling itself afterwards gains S's entry signature and moves the list"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
@@ -645,10 +711,9 @@ async function main() {
     ["st4a", endScene, "the service's store-end deletes every object before it answers, leaves only the ended mark, and the id is never made again"],
     ["st4c", endKeptScene, "a store the service ended keeps its ended mark a year on and past the alarm, and its id is made again by neither its lead nor another"],
     ["st4b", noticeRefusedScene, "a notice of another kind, an unknown kind, another id, stale, older than the store, under a delegation that may not grant, forged, revoked, for another person, carrying the person's code, a freed notice, a team-end, or for a lead's team, is refused and the store stays whole"],
-    ["st5t", schedule(L => ({ trialEnds: L }), 29), "a trial that ends: the store is swept 30 days after its last grant was issued, the day before, so 29 days on"],
-    ["st5u", schedule(L => ({ trialEnds: L + 40 * DAY }), 40), "a trial seat freed 40 days before the trial would end: swept at its last grant's end, 40 days on, the one case past 30 days after the last grant"],
-    ["st5p", schedule(L => ({ paidUntil: L }), 89), "a paid licence that ends: swept 90 days after the last grant was issued, 89 days on"],
-    ["st5f", schedule(L => ({ paidUntil: L + 365 * DAY }), 89), "a paid seat freed with the licence running: swept 90 days after the last grant was issued, 89 days on"],
+    ["st5t", () => keptScene(false), "a trial's store 400 days on, its alarm rung daily: kept whole, lapsed with no sweep told, and read again once a grant is taken"],
+    ["st5p", () => keptScene(true), "a paid person's store 400 days on, its alarm rung daily: kept whole, lapsed with no sweep told, and read again once a grant is taken"],
+    ["st5o", () => keptScene(true, true), "a store whose row and alarm were set while the relay counted a sweep: its alarm rings, it is kept whole, and the next grant drops what was counted from"],
   ];
   for (const [id, scene, line] of LEGS) await leg(id, scene, line);
 
@@ -718,6 +783,11 @@ async function main() {
     ["core", "enrol-taken-off", "st2f", "a computer another took off enrols again at its next look"],
     ["core", "store-seen", "st6c", "a hello marks no day"],
     ["core", "leave-sig", "st6d", "another key's leave takes a computer off"],
+    ["core", "leave-rev", "st6f", "a leave decided on a list that has moved since is taken"],
+    ["core", "store-back", "st6g", "a computer newly on the list counts as whole before it says so"],
+    ["core", "whole-sig", "st6g", "another key's word clears the mark"],
+    ["core", "whole-after-enrol", "st6g", "a word signed before the return clears the mark"],
+    ["core", "whole-moves", "st6g", "clearing the mark leaves the list's revision where it was"],
     ["core", "leave-after-enrol", "st6d", "a leave signed before the enrolment takes the computer off"],
     ["core", "enrol-after-leave", "st6d", "an enrolment signed before the leave puts the computer back"],
     ["core", "store-devices-from", "st2g", "a list's from rides outside the computer's signature"],
@@ -745,8 +815,7 @@ async function main() {
     ["core", "notice-after-store", "st4b", "a notice older than the store ends it"],
     ["core", "notice-freed-store", "st4b", "a freed notice is taken by a person's store"],
     ["core", "team-end-store", "st4b", "a team-end is taken by a person's store"],
-    ["core", "store-schedule", "st5f", "a store swept by the team rule, 90 days after its last grant's end"],
-    ["core", "store-issue-renew", "st5p", "a renewal that moves nothing else keeps the first issue, so the store goes sooner than 90 days after the last"],
+    ["core", "store-schedule", "st5p", "a store swept by the team rule, 90 days after its last grant's end"],
   ];
   for (const [file, tag, id, what] of PLANTS) {
     const line = "p " + id + " lifting plant:" + tag + " in a copy of relay/" + file + ".cjs turns " + id + " red (" + what + "), and the product file is never written";
