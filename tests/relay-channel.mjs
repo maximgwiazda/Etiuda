@@ -10009,12 +10009,12 @@ async function sceneA4(mod, atDoor) {
     answers, ok: made.status === 200 && opened.status === 200 && /^[0-9a-f]{32}$/.test(askedAt) && reached === want && named && text.indexOf(marker) < 0
       && !!wrote.ok && answers.length === 1 && answers[0] === "joined" };
 }
-/* A desk whose sign-in was handed the team's key (reads) while its request at the door waits: with a relay that lists the lead's files to it once
-   the request is up and until it is answered (`lists`, stood in by the lead's own session on its two reads, others' files left out), the team's
-   catalog is in its mirror from the start that knocked, nothing kicked since, before any answer, the whole reading on one session; the answer
-   still reaches it, and once admitted it has a colleague's file older than its request. With a relay that lists nothing it waits and joins as a
-   desk without the key does. `more`: that many files of the lead's beside the catalog. */
-async function sceneA4Reads(mod, lists, more) {
+/* A desk whose sign-in was handed the team's key (reads) while its request at the door waits. `known`: its person has another computer on the
+   team, so the relay lists the lead's files to it once the request is up: the team's catalog is in its mirror from the start that knocked,
+   nothing kicked since, before any answer, the whole reading on one session; the answer still reaches it, and once admitted it has a
+   colleague's file older than its request. Not known, it is listed nothing, and waits and joins as a desk without the key does. `more`: that
+   many files of the lead's beside the catalog. */
+async function sceneA4Reads(mod, known, more) {
   const rt = hex(16), pinTeam = "t-" + hex(8), ref = hex(16), who = keyPair(true), mate = keyPair(true), leadBox = xPair(), deskBox = xPair(), mateBox = xPair();
   R.clock.now += 1;
   const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
@@ -10034,23 +10034,20 @@ async function sceneA4Reads(mod, lists, more) {
   const door = { door: certA4(who.pub, ref, R.clock.now), box: leadBox.pub, inv: "" }, mateSeat = certA4(mate.pub, ref, R.clock.now), answers = [];
   const tD = transport("a4r-desk"), tL = transport("a4r-lead"), tM = transport("a4r-mate");
   const mirrorOf = n => path.join(LAB, "a4r-" + n + "-" + rt), deskMirror = mirrorOf("desk"), leadMirror = mirrorOf("lead"), mateMirror = mirrorOf("mate");
-  const plainD = tD.request, plainL = tL.request;
-  let leadAuth = "", lent = 0, later60 = 0;
-  tL.request = (method, url, headers, body) => { if (headers && headers.authorization) leadAuth = headers.authorization; return plainL(method, url, headers, body); };
-  tD.request = async (method, url, headers, body) => {
-    const st = relayStore(rt), held = door.inv ? st.get("inv:" + door.inv) : null, at = /\/(since|b)\/[0-9a-f]+$/.exec(String(url));
-    const reads = lists && method === "GET" && !!at && !!held && held.uploaded === true && !st.get("blob:" + door.inv);
-    if (!reads) return plainD(method, url, headers, body);
-    lent++;
-    const r = await plainD(method, url, Object.assign({}, headers, { authorization: leadAuth }), body); /* lent:relay */
-    if (at[1] === "b" || r.status !== 200) return r;
-    return Object.assign({}, r, { bytes: Buffer.from(JSON.stringify(JSON.parse(r.bytes.toString("utf8")).filter(e => e.meta.writer === LEAD.keyId || e.meta.writer === who.keyId))) });
-  };
+  let later60 = 0;
   const channel = (k, box, place, mirror, t2, extra) => mod.createChannel(Object.assign({ rt, url: URLV1, mirror, stateFile: mirror + ".json", pin: pinOf,
     me: () => ({ keyId: k.keyId, public: k.pub, privateKey: k.privateKey, place, box: box.pub }), agree: peer => xAgree(box, peer),
     keyFor: e => (e === 1 ? K1 : null), sealEpoch: () => 1, request: t2.request, connect: t2.connect, pollMs: 1e9, watch: false, say: () => {} }, extra));
   const desk = channel(who, deskBox, "desk:" + who.keyId, deskMirror, tD, { reads: () => answers.length === 0, invite: () => door, seat: () => door.door, onAnswer: a => answers.push(a),
-    onDoor: id => { door.inv = id; put(deskMirror, "desks/" + who.keyId + "/join.json", JSON.stringify({ kind: "etiuda-join", door: id }) + "\n"); } });
+    onDoor: id => {
+      door.inv = id;
+      if (known) {
+        const st = relayStore(rt), row = "dev:" + mate.keyId;
+        st.put("teamLicence", { licence: ref });
+        st.put(row, Object.assign({}, st.get(row), { who: { licence: ref, person: st.get("inv:" + id).person } }));
+      }
+      put(deskMirror, "desks/" + who.keyId + "/join.json", JSON.stringify({ kind: "etiuda-join", door: id }) + "\n");
+    } });
   const lead = channel(LEAD, leadBox, "root", leadMirror, tL, { inviteKeys: () => [], clock: () => Date.now() + later60 });
   const colleague = channel(mate, mateBox, "desk:" + mate.keyId, mateMirror, tM, { seat: () => mateSeat });
   const round = async (ch, n) => { for (let i = 0; i < n; i++) { ch.kick(); await ch.idle(); } };
@@ -10067,7 +10064,7 @@ async function sceneA4Reads(mod, lists, more) {
   }
   if (more) await round(lead, 2);
   desk.start(); await desk.idle();
-  if (!lists) await round(desk, 2);
+  if (!known) await round(desk, 2);
   const asked = door.inv, waited = answers.length === 0, early = read(deskMirror, "guide.ec") === GUIDE, hellos = tD.log.filter(l => l === "POST hello").length;
   let whole = 0;
   for (let i = 0; i < (more || 0); i++) if (read(deskMirror, "more-" + i + ".ec")) whole++;
@@ -10075,6 +10072,8 @@ async function sceneA4Reads(mod, lists, more) {
   await round(lead, 2);
   const wrote = /^[0-9a-f]{32}$/.test(asked) ? await lead.writeAnswer({ answer: "joined", inv: asked, deskId: who.keyId, deskBox: deskBox.pub, leadBox: leadBox.pub }) : { ok: false };
   await round(desk, 1);
+  /* The lead here holds no seat, which a team with a licence named would ask of it. */
+  relayStore(rt).del("teamLicence");
   const admitted = await onTeam(mate, who);
   put(leadMirror, C.TEAM_NAME, teamFile([member(mate), member(who)]));
   await round(lead, 2);
@@ -10082,8 +10081,8 @@ async function sceneA4Reads(mod, lists, more) {
   const later = read(deskMirror, mateFile) === USE && read(deskMirror, "guide.ec") === GUIDE;
   for (const ch of [desk, lead, colleague]) { try { await ch.stop(); } catch { /* already stopped */ } }
   const ok = made.status === 200 && enrolledFirst === 200 && opened.status === 200 && admitted === 200 && waited && unseen && !!wrote.ok && answers.join() === "joined" && later
-    && (lists ? early && lent >= 2 && whole === (more || 0) && hellos <= 6 : !early && lent === 0);
-  return { early, waited, unseen, lent, hellos, whole, wrote: !!wrote.ok, answers, later, ok };
+    && (known ? early && whole === (more || 0) && hellos <= 6 : !early);
+  return { early, waited, unseen, hellos, whole, wrote: !!wrote.ok, answers, later, ok };
 }
 /* A door full for the moment: every slot held by requests sent up, a desk knocking is refused door-full. The desk is told the door
    is full, asks again by itself on its own backoff with nothing pressed and no poll, and once a slot frees its knock is taken, the
@@ -10294,7 +10293,7 @@ if (partOn("pA4")) {
     check(g.ok, "a4g the desk writes its request only when the relay names its id, carrying that id, and its one upload still reaches the"
       + " lead's mirror whole and is answered joined, with no relay change: " + JSON.stringify(g));
     const readsOn = await sceneA4Reads(C, true);
-    check(readsOn.ok, "a4r a desk that was handed the team's key has the team's catalog in its mirror from the knock itself, its request still"
+    check(readsOn.ok, "a4r a desk that was handed the team's key, its person on the team from another computer, has the team's catalog in its mirror from the knock itself, its request still"
       + " waiting, is answered joined, and once admitted has a colleague's file older than its request: " + JSON.stringify(readsOn));
     const readsMany = await sceneA4Reads(C, true, 70);
     check(readsMany.ok, "a4rm its reading of more than 64 files stays on one session, the knock's few hellos and no more: " + JSON.stringify(readsMany));
