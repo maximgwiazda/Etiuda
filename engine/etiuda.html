@@ -15762,12 +15762,15 @@ What is typed here stays in this browser.`;
     toast("All tabs closed");
     activeHeard();
   }
+  var askQuitting = false;
   function askClose(answer, how) {
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
     const n = how === "quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
     const m = quit && typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
+    askQuitting = quit;
     if (!n && !m) {
+      if (quit) saveTabSession();
       answer("none");
       return;
     }
@@ -15792,6 +15795,7 @@ What is typed here stays in this browser.`;
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("winClose"));
     const done = (a) => {
+      if (a === "close" && askQuitting) saveTabSession();
       dismissNode(el);
       if (undo && a === "stay") undo.hidden = false;
       answer(a);

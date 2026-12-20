@@ -6054,6 +6054,29 @@ const CARD_B = {
             "asked:A conversation in progress will be lost. // " + W1, "none:-"].join("|")));
     }
 
+    /* 1012c5: for a quit the page hands the shell its session again before it answers "none" and before it answers "close", so the seal
+       the shell writes as it ends is no older than the screen. The X does not. */
+    {
+      const HK5 = (await import(MOD("hooks.js"))).hooks;
+      const KEY5 = "eSessionTabs";
+      const fresh5 = () => { const v = UILANG_STORE.ssGet(KEY5) || ""; return v !== "stale" && v.indexOf("dp-a") >= 0; };
+      const seen5 = [];
+      const ask5 = how => T.askClose(a => { if (a !== "asked") seen5.push(how + ":" + a + ":" + (fresh5() ? "fresh" : "stale")); }, how);
+      const go5 = () => { const n = asking()[0]; if (n) (n.btns["#eCloseGo"].onclick || (() => {}))(); };
+      start([["dp-a", "Anna"]], "dp-a");
+      HK5.unsavedEditors = () => 0;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("quit-sealed");
+      start([["dp-a", ""]], "dp-a");
+      HK5.unsavedEditors = () => 1;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("quit-sealed"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
+      start([["dp-a", "Anna"]], "dp-a");
+      HK5.unsavedEditors = () => 0;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("close"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
+      delete HK5.unsavedEditors;
+      check("tabs.js", "1012c5 a quit hands the shell the page's session again before it answers none and before it answers close; the X does not",
+        () => eq(seen5.join("|"), "quit-sealed:none:fresh|quit-sealed:close:fresh|close:close:stale"));
+    }
+
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
     const HO = await import(MOD("host.js"));
     const hostWas = globalThis.window.E_HOST, heardAsk = [], toShell = [];

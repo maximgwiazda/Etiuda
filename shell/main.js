@@ -8260,8 +8260,14 @@ function closeNow(win) {
   win.etiudaCloseWait = null;
   try { flushHeldStats(); } catch { /* the last sealed answer stays */ }
   win.etiudaCloseOk = true;
-  /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. */
-  if (win.etiudaQuitAsked) { quitting = true; try { app.quit(); } catch { /* already leaving */ } return; }
+  /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. The seal is written again first,
+     for the screen may have moved since the question; where that write fails the first seal stands. */
+  if (win.etiudaQuitAsked) {
+    if (win.etiudaQuitSealed) {
+      try { if (writeSavedTabs(win) === "empty") fs.unlinkSync(tabsFile()); } catch { /* the first seal stands */ }
+    }
+    quitting = true; try { app.quit(); } catch { /* already leaving */ } return;
+  }
   if (!win.isDestroyed()) win.close();
 }
 function closeAnswered(win, a) {

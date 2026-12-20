@@ -1912,8 +1912,25 @@ try {
       const afterStay = [q() - q0, dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked && !dw.etiudaQuitSealed, fs.existsSync(mainTest.tabsFile()) ? "seal kept" : "seal gone"].join("/");
       trigger();
       mainTest.closeAnswered(dw, "asked");
+      /* the screen moves between the question and the answer: the seal written as the program ends is the later one */
+      const later = who => sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-q", pax: who, intentBox: who + " draft" }], activeTabId: "t-q" }));
+      later("Later Person");
       mainTest.closeAnswered(dw, "close");
-      out.s2 = [word(), shown, afterStay, q() - q0].join("|");
+      const readLater = mainTest.readSavedTabs();
+      out.s2 = [word(), shown, afterStay, q() - q0, readLater.indexOf("Later Person") >= 0 && readLater.indexOf("Quit Person") < 0 ? "later seal" : "older seal"].join("|");
+      /* where that second write fails, the first seal stands */
+      dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
+      dw.sentEvents = [];
+      later("Quit Person");
+      trigger();
+      mainTest.closeAnswered(dw, "asked");
+      later("Later Person");
+      sealOk = false;
+      mainTest.closeAnswered(dw, "close");
+      sealOk = true;
+      mainTest.setQuitting(false);
+      const readFirst = mainTest.readSavedTabs();
+      out.s4 = readFirst.indexOf("Quit Person") >= 0 && readFirst.indexOf("Later Person") < 0 ? "first seal stands" : "first seal lost";
       /* conversations that could not be sealed: the window comes back and the question names them too */
       dw.etiudaCloseOk = false; dw.etiudaCloseAsking = false; dw.etiudaCloseWait = null; dw.etiudaQuitAsked = false; dw.etiudaQuitSealed = false; mainTest.setQuitting(false);
       dw.sentEvents = []; dw.shows = 0;
@@ -1947,8 +1964,8 @@ try {
     try {
       const on = await quitTrace(via, false), off = await quitTrace(via, true);
       const same = k => on[k] === off[k];
-      ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true/seal gone|1" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
-        && same("s1") && same("s2") && same("s3") && on.x === "1/0" && off.x === "0/close";
+      ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true/seal gone|1|later seal" && on.s4 === "first seal stands" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
+        && same("s1") && same("s2") && same("s3") && same("s4") && on.x === "1/0" && off.x === "0/close";
       if (!ok) why = JSON.stringify({ on, off });
     } catch (e) { why = String(e && e.message || e).split("\n")[0]; }
     check(ok, (via === "tray" ? "D6-quit-tabs the tray's Quit" : "D6-menu-quit the Menu's Quit") + " seals the open conversations and asks only about editors holding changes (none: ends with the window never shown; asked: shown, Cancel leaves all as it was, Confirm ends it); unsealed it shows the window and asks, naming the conversations too; the tray setting on or off changes none of it and the X is as the setting says (" + why + ")");
