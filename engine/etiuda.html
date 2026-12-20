@@ -19065,9 +19065,9 @@ What is typed here stays in this browser.`;
     const keys = Object.keys(map);
     if (!keys.length) {
       lsDel((ns || eLayer()) + LAYER_ENDS);
-      return;
+      return true;
     }
-    lsSet((ns || eLayer()) + LAYER_ENDS, JSON.stringify(map), true);
+    return lsSet((ns || eLayer()) + LAYER_ENDS, JSON.stringify(map), true) !== false;
   }
   function flagWordsHash(card, code) {
     const shaped = card && card.alt ? card.seq ? "steps" : "alts" : "plain";
@@ -19227,8 +19227,8 @@ What is typed here stays in this browser.`;
       if (!ends[rec.card]) ends[rec.card] = { outcome, at: Date.now() };
     });
     if (!moved) return false;
+    if (!writeEnds(ends, ns)) return false;
     writeFlags(keep, ns);
-    writeEnds(ends, ns);
     return true;
   }
 

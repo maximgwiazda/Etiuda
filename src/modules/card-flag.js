@@ -87,8 +87,8 @@ function readEnds(ns){
 }
 function writeEnds(map,ns){
   const keys=Object.keys(map);
-  if(!keys.length){ lsDel((ns||eLayer())+LAYER_ENDS); return; }
-  lsSet((ns||eLayer())+LAYER_ENDS,JSON.stringify(map),true);
+  if(!keys.length){ lsDel((ns||eLayer())+LAYER_ENDS); return true; }
+  return lsSet((ns||eLayer())+LAYER_ENDS,JSON.stringify(map),true)!==false;
 }
 /* The words a person reads on the card in one language, in the file's own shape: title, body and
    note, the body marked as an export marks an alt or a step, an empty field left out. seen is the
@@ -243,8 +243,10 @@ function settleFlags(catalog,doc,ns){
     if(!ends[rec.card]) ends[rec.card]={outcome:outcome, at:Date.now()};
   });
   if(!moved) return false;
+  /* The outcome lands before the flag goes: a refused outcome leaves the flag for the next edition to settle,
+     and a refused removal leaves a flag whose outcome is kept, with its first moment, at the next. */
+  if(!writeEnds(ends,ns)) return false;
   writeFlags(keep,ns);
-  writeEnds(ends,ns);
   return true;
 }
 
