@@ -2980,7 +2980,8 @@ async function main() {
       const stays = await w.asks(w.P), k2 = keyPair(false);
       const handed = await handWith(w, w.lead, k2, certFor(k2.pub, w.licence, w.R.clock.now, DAY, { lead: true }), w.grantOf(k2.pub, w.R.clock.now, w.licence));
       row.handed = [said(handed), await w.gets(stays.s, w.root.id), await w.gets(stays.s, w.work.id)];
-      const L2 = hex(16), P2 = hex(32);
+      /* The same pseudonym on the new licence, so only the mark's licence tells the two apart. */
+      const L2 = hex(16), P2 = w.P;
       w.lead = k2; await setDoor(w, [w.licence]);
       w.R.clock.now += 2 * HOUR;
       const lic = await w.asks(w.P), licWs = await w.listens(lic.s), was = await reads(lic);
