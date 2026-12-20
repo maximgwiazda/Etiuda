@@ -432,7 +432,7 @@ CASES.pageInvited = (pg) => {
   const UN = [{ n: 0, lead: "Nowak, Ada", team: "", id: TEAM, until: UNTIL }], OFF = [Object.assign({}, UN[0], { offered: true })], END = [Object.assign({}, OFF[0], { ended: true })];
   const LATE = [Object.assign({}, OFF[0], { lead: "" })];
   const say = (rows, lang) => { const d = drawn(Object.assign({}, VIEWS.noteam, { invited: rows }), lang, pg); return words(d.door + d.acct); };
-  const unnamed = has(say(UN, "en"), "to join Ada Nowak's team.") && has(say(UN, "pl"), "Zespół: „Ada Nowak”.")
+  const unnamed = has(say(UN, "en"), "Nowak, Ada invites this account to their team.") && has(say(UN, "pl"), "Nowak, Ada zaprasza to konto do swojego zespołu.")
     && has(say(OFF, "en"), "has accepted the request to join Ada Nowak's team.") && has(say(OFF, "pl"), "„Ada Nowak”")
     && has(say(END, "en"), "The time to join Ada Nowak's team ended on ") && has(say(LATE, "en"), "The team leader has accepted this account's request.")
     && has(words(en.acct), "Bruno invites this account.") && has(words(pl.acct), "Bruno zaprasza to konto.")
@@ -1013,8 +1013,8 @@ if (!PLANTS_OFF && !sliced) {
   await plantPage("djp15", ["return [t(\"No Etiuda licence has a seat for this account.\"), buyOffered() ? t(\"Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.\")",
     "return [t(\"No Etiuda licence has a seat for this account.\"), false ? t(\"Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.\")"],
     "pageWords", "the purchase named where Buy is not shown, or not where it is: the words would not follow Buy");
-  await plantPage("djp18", ["const line=!team ? named(t(\"{LEAD} invites this account.\"),\"{LEAD}\",x.lead) : named(x.lead ? named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead) : t(\"This account is invited to join {TEAM} by its team leader.\"),\"{TEAM}\",team); /* plant:invite-nameless */",
-    "const line=named(named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead||t(\"The team leader\")),\"{TEAM}\",x.team||t(\"Team\"));"], "nameless", "invite-nameless: a stand-in in the name's place");
+  await plantPage("djp18", ["    : !team ? named(t(\"{LEAD} invites this account.\"),\"{LEAD}\",x.lead) : named(x.lead ? named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead) : t(\"This account is invited to join {TEAM} by its team leader.\"),\"{TEAM}\",team); /* plant:invite-nameless */",
+    "    : named(named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead||t(\"The team leader\")),\"{TEAM}\",x.team||t(\"Team\"));"], "nameless", "invite-nameless: a stand-in in the name's place");
   await plantPage("djp26", ["    openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : \"\", origin:inBub ? null : btn,",
     "    signinJoinYes(n); if(0) openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : \"\", origin:inBub ? null : btn,"],
     "confirmFirst", "join-confirm-first: the row's Join would join at once, before any confirm");

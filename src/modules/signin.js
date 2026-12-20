@@ -901,7 +901,7 @@ function signinDoorOf(v){
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
       line:t("Sign in to use your licence on this computer."),
-      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join."),
+      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only."),
       foot:""};
   }
   const told=signinTold(v), toldDoor=()=>({moment:told.kind, ident, say:told.say, providers:told.providers ? v.offered : undefined, acts:told.acts.concat([acct])});
@@ -1028,7 +1028,8 @@ function signinInvitedLine(x){
   const team=signinInvitedTeam(x);
   if(!x.lead && !team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
-  const line=!team ? named(t("{LEAD} invites this account."),"{LEAD}",x.lead) : named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",team); /* plant:invite-nameless */
+  const line=x.lead && x.id && team!==x.team ? named(t("{LEAD} invites this account to their team."),"{LEAD}",x.lead) /* plant:invite-unnamed */
+    : !team ? named(t("{LEAD} invites this account."),"{LEAD}",x.lead) : named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",team); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
 /* `kind` the shell's refusal, "stale" where the service refused the request's time, or "full" where no desk seat is free, or "signin" where the desk's seat was freed; in each case the invitation stays for another Join. */
