@@ -13675,8 +13675,8 @@ function storeFolderLeft(dir) { return !folderAnswers(dir) || storeFolderShared(
 const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogFileAt", "eCatalogFrom", "eSample", "eDeskMark",
   "eCatalogTrust", "eCatalogSigner", "eCatalogSignerPub", "eCatalogLed"];
 /* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
-   seated, so they are whoever wrote them's and follow no sync. */
-function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds)$/.test(k)); }
+   seated, so they are whoever wrote them's and follow no sync. So is which of the lead's notes a person has closed: another is still shown them. */
+function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds|LeadNotes)$/.test(k)); }
 /* desk.json's copy without the owner's set; one that does not parse is copied as it is. */
 function storeAsideWork(from, to) {
   const text = fs.readFileSync(from, "utf8");

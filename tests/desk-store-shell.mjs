@@ -3829,18 +3829,20 @@ async function tabsCopyFailScene(src) {
   return { ok: forB === "" && kept && forA === "Ann", detail: brief({ forB, kept, forA }) };
 }
 /* (fl1) FLAGS TO THE LEAD ARE THE PERSON'S: a desk's file names who is seated, so one left here would go out under the next one's name
-   with the words of its writer. They and their answers go aside, over a catalog and loose, and come back. */
+   with the words of its writer. They and their answers go aside, over a catalog and loose, and come back. So do the lead's notes a
+   person has closed: one closed by A is still shown to B. */
 async function flagsAsideScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  const mine = { "eab12~Flags": JSON.stringify([{ card: "c1", lang: "en", seen: "0", r: "1", note: "A's words" }]), eFlags: "[]", "eab12~FlagEnds": JSON.stringify({ c2: { outcome: "kept", at: 1 } }) };
-  const flags = () => JSON.stringify(Object.entries(keysOf(UD)).filter(([k]) => /Flag(s|Ends)$/.test(k)).sort());
+  const mine = { "eab12~Flags": JSON.stringify([{ card: "c1", lang: "en", seen: "0", r: "1", note: "A's words" }]), eFlags: "[]", "eab12~FlagEnds": JSON.stringify({ c2: { outcome: "kept", at: 1 } }),
+    "eab12~LeadNotes": JSON.stringify({ seen: 2, list: [] }) };
+  const flags = () => JSON.stringify(Object.entries(keysOf(UD)).filter(([k]) => /(Flags|FlagEnds|LeadNotes)$/.test(k)).sort());
   T.patchDesk(JSON.stringify(Object.assign({ ePack: packText("a1") }, mine)));
   const was = flags(), A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
   await seatOf(T, w, B, UD);
   const inB = flags();
   await seatOf(T, w, A, UD);
   const inA = flags();
-  return { ok: was.indexOf("A's words") >= 0 && inB === "[]" && inA === was && asidesOf(UD).length === 1, detail: brief({ inB, back: inA === was, folders: asidesOf(UD).length }) };
+  return { ok: was.indexOf("A's words") >= 0 && was.indexOf("LeadNotes") >= 0 && inB === "[]" && inA === was && asidesOf(UD).length === 1, detail: brief({ inB, back: inA === was, folders: asidesOf(UD).length }) };
 }
 /* (ow3) THE PAGE STARTS AGAIN AT THE WORD THAT ANOTHER ACCOUNT IS SEATED, so the desk is that account's by then: whatever the shell still has
    to ask, store/keys above all, each word of a working seat finds the last account's content gone and this
