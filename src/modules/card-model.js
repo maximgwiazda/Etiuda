@@ -11,8 +11,9 @@ import { eLayer } from "./storage.js";
 /* CONTRACT: the search order is the answer. The list as it stands outranks the catalog it was
    built from, and both outrank the pack's customs. */
 function findCard(id){
-  // A retired card is not found here: the picker and every id lookup treat it as absent.
-  return cards.find(m=>m.id===id)||BASE_M.find(m=>m.id===id&&!m.retired)
+  // A retired card is not found here, nor one deleted at this desk: the picker and every id lookup treat it as absent.
+  const gone=m=>m.retired || (pack.removed||[]).indexOf(m.id)>-1; /* plant:deleted-card-gone */
+  return cards.find(m=>m.id===id)||BASE_M.find(m=>m.id===id&&!gone(m))
     ||(pack.custom||[]).find(m=>m.id===id)||null;
 }
 function baseCard(id){ return BASE_M.find(m=>m.id===id)||null; }

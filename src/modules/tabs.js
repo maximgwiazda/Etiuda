@@ -1,5 +1,5 @@
 import { CATS, CONTENT_LANGS, intentCount } from "./content-model.js";
-import { intentIdAt, intentIdxOfId } from "./intent-id.js";
+import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
 import { findCard } from "./card-model.js";
 import { applyCut, cutSides } from "./cut-text.js";
 import { ICON_TAB_X, ICON_TAB_ADD } from "./icons.js";
@@ -427,7 +427,7 @@ function loadTabSession(){
     /* A tab saved against the retired Favourites pill fails this and drops its filter, so the
        tab opens on All - where its favourites now lead the list anyway. */
     const catOk=k=>!!CATS[k];
-    const intentOk=i=>Number.isInteger(i)&&i>=0&&i<intentCount();
+    const intentOk=i=>Number.isInteger(i)&&i>=0&&i<intentCount()&&!intentIsAway(i);
     tabs=data.tabs.map(t=>Object.assign(blankTab(), t, {
       // Honour a stored language code (a catalog may hold any pair, so the shape is checked, not a list of two); a record
       // from before tabs carried a language falls back to the restored last-used one rather than being forced to English.
@@ -489,7 +489,7 @@ function applyTab(tb){
   if(pax) pax.value=tb.pax||"";
   if(roleSel) roleSel.value=tb.who||"";
   putHandGender(tb.gender);
-  setIntentIdxs(Array.isArray(tb.intentIdxs)?tb.intentIdxs.slice().filter(i=>Number.isInteger(i)&&i>=0&&i<intentCount()):[]);
+  setIntentIdxs(Array.isArray(tb.intentIdxs)?tb.intentIdxs.slice().filter(i=>Number.isInteger(i)&&i>=0&&i<intentCount()&&!intentIsAway(i)):[]);
   setIntentText(tb.intentText||"");
   /* A category removed while this tab sat behind a screen matches nothing and draws no pill.
      loadTabSession drops the same key when a session is read back. */

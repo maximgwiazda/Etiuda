@@ -6,7 +6,7 @@ import { plBindHtml } from "./pl-bind.js";
 import { zForm } from "./polish.js";
 import { fill, deskContext } from "./intent-text.js";
 import { intentArr, intentCount } from "./content-model.js";
-import { intentOrder, isIntentHiddenIdx } from "./intent-id.js";
+import { intentOrder, intentIsAway } from "./intent-id.js";
 import { whoOptions } from "./pack.js";
 import { sayLive } from "./tabs.js";
 import { agentParts } from "./agent.js";
@@ -93,7 +93,7 @@ function tokenBubbleHtml(o, L){
   return h;
 }
 /* THE DESK'S ANSWERS: what the token fills now, and the catalog's first scenario with a form in the tab's language,
-   in the order the panel shows them, a hidden one skipped. */
+   in the order the panel shows them, a hidden or deleted one skipped. */
 function tokenDeskSource(){
   return {
     now:(raw,L)=>{ const v=String(fill(raw,null,false,L)||"").trim(); return v===raw ? "" : v; },
@@ -102,7 +102,7 @@ function tokenDeskSource(){
       const n=intentCount(), col=intentArr(field,L)||[];
       const order=(intentOrder && intentOrder.length) ? intentOrder : Array.from({length:n},(_,i)=>i);
       for(const i of order){
-        if(isIntentHiddenIdx(i)) continue;
+        if(intentIsAway(i)) continue;
         const v=String(col[i]==null ? "" : col[i]).trim();
         if(v) return v;
       }

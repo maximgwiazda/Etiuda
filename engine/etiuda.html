@@ -13130,7 +13130,8 @@ What is typed here stays in this browser.`;
 
   // src/modules/card-model.js
   function findCard(id) {
-    return cards.find((m) => m.id === id) || BASE_M.find((m) => m.id === id && !m.retired) || (pack.custom || []).find((m) => m.id === id) || null;
+    const gone = (m) => m.retired || (pack.removed || []).indexOf(m.id) > -1;
+    return cards.find((m) => m.id === id) || BASE_M.find((m) => m.id === id && !gone(m)) || (pack.custom || []).find((m) => m.id === id) || null;
   }
   function baseCard(id) {
     return BASE_M.find((m) => m.id === id) || null;
@@ -13626,6 +13627,7 @@ What is typed here stays in this browser.`;
     intentIdAt: () => intentIdAt,
     intentIdxFromId: () => intentIdxFromId,
     intentIdxOfId: () => intentIdxOfId,
+    intentIsAway: () => intentIsAway,
     intentIsCustom: () => intentIsCustom,
     intentIsOverridden: () => intentIsOverridden,
     intentOrder: () => intentOrder,
@@ -13679,6 +13681,10 @@ What is typed here stays in this browser.`;
   }
   function isIntentHiddenIdx(i) {
     return isIntentHiddenId(intentIdAt(i));
+  }
+  function intentIsAway(i) {
+    const id = intentIdAt(i);
+    return isIntentHiddenId(id) || (pack.intentRemoved || []).indexOf(id) > -1;
   }
   function intentIsCustom(i) {
     return i >= BASE_N;
@@ -15415,7 +15421,7 @@ What is typed here stays in this browser.`;
       const data = JSON.parse(ssGet(TAB_KEY) || "null");
       if (!data || !Array.isArray(data.tabs) || !data.tabs.length) return false;
       const catOk = (k) => !!CATS[k];
-      const intentOk = (i) => Number.isInteger(i) && i >= 0 && i < intentCount();
+      const intentOk = (i) => Number.isInteger(i) && i >= 0 && i < intentCount() && !intentIsAway(i);
       tabs = data.tabs.map((t2) => Object.assign(blankTab(), t2, {
         // Honour a stored language code (a catalog may hold any pair, so the shape is checked, not a list of two); a record
         // from before tabs carried a language falls back to the restored last-used one rather than being forced to English.
@@ -15477,7 +15483,7 @@ What is typed here stays in this browser.`;
     if (pax) pax.value = tb.pax || "";
     if (roleSel) roleSel.value = tb.who || "";
     putHandGender(tb.gender);
-    setIntentIdxs(Array.isArray(tb.intentIdxs) ? tb.intentIdxs.slice().filter((i) => Number.isInteger(i) && i >= 0 && i < intentCount()) : []);
+    setIntentIdxs(Array.isArray(tb.intentIdxs) ? tb.intentIdxs.slice().filter((i) => Number.isInteger(i) && i >= 0 && i < intentCount() && !intentIsAway(i)) : []);
     setIntentText(tb.intentText || "");
     const keptCats = Array.isArray(tb.cats) ? tb.cats.filter((k) => CATS[k]) : [];
     tb.cats = keptCats;
@@ -24321,7 +24327,7 @@ What is typed here stays in this browser.`;
     }
     setIntentOrder(intentOrder.filter((i) => Number.isInteger(i) && i >= 0 && i < n));
     for (let i = 0; i < n; i++) if (intentOrder.indexOf(i) < 0) intentOrder.push(i);
-    setIntentIdxs(intentIdxs.filter((i) => intentOrder.indexOf(i) > -1 && !isIntentHiddenIdx(i)));
+    setIntentIdxs(intentIdxs.filter((i) => intentOrder.indexOf(i) > -1 && !intentIsAway(i)));
     hooks.syncIntentOrder();
     syncIntentInput();
     hooks.drawIntentRail();
@@ -24450,7 +24456,7 @@ What is typed here stays in this browser.`;
       () => document.getElementById("intentRail")
     );
     const isCustom = idx >= 0 && intentIsCustom(idx);
-    const was = packSnapshot(), wasOrder = intentOrder.slice(), wasIdxs = intentIdxs.slice(), wasTabs = (Array.isArray(tabs) ? tabs : []).map((tb) => tb && Array.isArray(tb.intentIdxs) ? tb.intentIdxs.slice() : null);
+    const was = packSnapshot(), wasOrder = intentOrder.slice(), wasIdxs = intentIdxs.slice(), wasTabs = (Array.isArray(tabs) ? tabs : []).map((tb) => tb && Array.isArray(tb.intentIdxs) ? tb.intentIdxs.slice() : null), wasActive = getActiveTabId(), wasHeld = new Map((Array.isArray(tabs) ? tabs : []).map((tb, i) => [tb && tb.id, wasTabs[i]]));
     if (isCustom) {
       pack.intentCustom = (pack.intentCustom || []).filter((x) => x && x.id !== id);
       shiftIntentIdxAfterRemoval(idx);
@@ -24479,6 +24485,16 @@ What is typed here stays in this browser.`;
         });
         saveTabSession();
         saveIntentOrder();
+      } else {
+        const again = (now, then) => {
+          const at = then ? then.indexOf(idx) : -1;
+          return at < 0 || now.indexOf(idx) > -1 ? now : now.slice(0, at).concat(idx, now.slice(at));
+        };
+        if (getActiveTabId() === wasActive) setIntentIdxs(again(intentIdxs, wasIdxs));
+        (Array.isArray(tabs) ? tabs : []).forEach((tb) => {
+          if (tb && Array.isArray(tb.intentIdxs)) tb.intentIdxs = again(tb.intentIdxs, wasHeld.get(tb.id));
+        });
+        saveTabSession();
       }
       refreshAfterIntents();
       if (document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
@@ -27564,7 +27580,7 @@ What is typed here stays in this browser.`;
     return ps.map((p, i) => editionDiffHtml(fill(old[i], m, true), fill(p, m, true), marks, words));
   }
   function swapStripHtml(sws) {
-    return '<div class="swap" title="' + esc(t("Click to pick, again to clear, and hold Ctrl for several")) + '"><b>' + esc(t("Scenario:")) + "</b> " + intentOrder.filter((si) => !isIntentHiddenIdx(si)).map((si) => {
+    return '<div class="swap" title="' + esc(t("Click to pick, again to clear, and hold Ctrl for several")) + '"><b>' + esc(t("Scenario:")) + "</b> " + intentOrder.filter((si) => !intentIsAway(si)).map((si) => {
       const s = sws[si];
       if (s == null) return "";
       return "<code" + (intentIdxs.indexOf(si) > -1 ? ' class="on"' : "") + ' data-si="' + si + '">' + esc(s) + "</code>";
@@ -39091,7 +39107,7 @@ What is typed here stays in this browser.`;
         const n = intentCount(), col = intentArr(field, L) || [];
         const order = intentOrder && intentOrder.length ? intentOrder : Array.from({ length: n }, (_, i) => i);
         for (const i of order) {
-          if (isIntentHiddenIdx(i)) continue;
+          if (intentIsAway(i)) continue;
           const v = String(col[i] == null ? "" : col[i]).trim();
           if (v) return v;
         }
@@ -39886,7 +39902,7 @@ What is typed here stays in this browser.`;
   }
   function intentPickHtml(selectedIds, preferCat) {
     const sel = new Set((selectedIds || []).map(String));
-    const order = intentOrder.filter((i) => !isIntentHiddenIdx(i)).slice().sort((a, b) => {
+    const order = intentOrder.filter((i) => !intentIsAway(i)).slice().sort((a, b) => {
       const am = preferCat && intentHasPrimaryCat(a, preferCat) ? 0 : 1;
       const bm = preferCat && intentHasPrimaryCat(b, preferCat) ? 0 : 1;
       if (am !== bm) return am - bm;
@@ -39904,6 +39920,12 @@ What is typed here stays in this browser.`;
   function readMeIntentIds(root) {
     const box = edScopeEl(root, "meIntents");
     return Array.from((box || document).querySelectorAll((box ? "" : "#meIntents ") + "input[type=checkbox]:checked")).map((el) => el.value).filter(Boolean);
+  }
+  function keepUndrawnLinks(card, ticked) {
+    const box = edScopeEl(void 0, "meIntents");
+    const boxedIds = new Set(Array.from(box ? box.querySelectorAll("input[type=checkbox]") : []).map((el) => el.value));
+    const was = normalizeCardIntents(card).filter((x) => ticked.indexOf(x) > -1 || !boxedIds.has(x));
+    return was.concat(ticked.filter((x) => was.indexOf(x) < 0));
   }
   function syncMeIntentPick(root) {
     const box = edScopeEl(root, "meIntents");
@@ -40289,7 +40311,7 @@ What is typed here stays in this browser.`;
       const primary = CONTENT_LANGS[0];
       const t2 = text[cardFieldKey("t", primary)] || "";
       const c = readCardCatPick() || startCat;
-      const intentIds = readMeIntentIds();
+      const intentIds = keepUndrawnLinks(isNew ? null : findCard(id), readMeIntentIds());
       const alt = $("#meAlt").checked ? 1 : 0;
       const seq = alt && $("#meSeq") && $("#meSeq").checked ? 1 : 0;
       const allIntents = $("#meAllIntents").checked ? 1 : 0;
@@ -49065,7 +49087,7 @@ What is typed here stays in this browser.`;
   function underSuggestion(of, go) {
     if (!of) return go();
     const id = String(of).slice(0, 80), idx = intentIdxOfId(id);
-    if (idx < 0 || isIntentHiddenIdx(idx)) return null;
+    if (idx < 0 || intentIsAway(idx)) return null;
     const mine = intentIdxs.slice();
     try {
       intentIdxs.length = 0;
@@ -49135,7 +49157,7 @@ What is typed here stays in this browser.`;
     const tags = [];
     const n = intentCount();
     for (let i = 0; i < n; i++) {
-      if (isIntentHiddenIdx(i)) continue;
+      if (intentIsAway(i)) continue;
       const id = intentIdAt(i);
       const topic = {}, clause = {}, action = {};
       for (const code of CONTENT_LANGS) {
@@ -49252,7 +49274,7 @@ What is typed here stays in this browser.`;
     if (op === "suggest-take") {
       const id = String(a.id || "").slice(0, 80);
       const idx = intentIdxOfId(id);
-      if (!id || idx < 0 || isIntentHiddenIdx(idx)) return null;
+      if (!id || idx < 0 || intentIsAway(idx)) return null;
       const isSelected = intentIdxs.indexOf(idx) > -1;
       const multi = !!a.multi || isSelected;
       pickIntent(idx, multi);

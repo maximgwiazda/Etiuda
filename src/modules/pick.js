@@ -19,7 +19,7 @@ import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
 import { t, uiLang } from "./ui-lang.js";
 import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js";
-import { intentIdAt, intentIdxOfId, isIntentHiddenIdx } from "./intent-id.js";
+import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
 import { pickIntent } from "./intent-pick.js";
 import { buildSuggestModel } from "./clip-suggest.js";
 import { activeTabName } from "./tabs.js";
@@ -263,7 +263,7 @@ function pickBlocks(m,other){
 function underSuggestion(of,go){
   if(!of) return go();
   const id=String(of).slice(0,80), idx=intentIdxOfId(id);
-  if(idx<0||isIntentHiddenIdx(idx)) return null;
+  if(idx<0||intentIsAway(idx)) return null;
   const mine=intentIdxs.slice();
   try{ intentIdxs.length=0; intentIdxs.push(idx); return go(); }
   finally{ intentIdxs.length=0; mine.forEach(i=>intentIdxs.push(i)); }
@@ -323,13 +323,13 @@ function pickChords(){
   const both=id=>[Object.assign({}, scChord(id)), Object.assign({}, scChord2(id))];
   return { tabNext:both("tabNext"), tabPrev:both("tabPrev"), tabNew:both("tabNew") };
 }
-/* The catalog the scorer reads, built when an opening asks for it and not kept. Hidden intents
-   are left out. A card's links are ids, and a numeric link is the slot it names. */
+/* The catalog the scorer reads, built when an opening asks for it and not kept. Hidden and
+   deleted intents are left out. A card's links are ids, and a numeric link is the slot it names. */
 function suggestCatalog(){
   const tags=[];
   const n=intentCount();
   for(let i=0;i<n;i++){
-    if(isIntentHiddenIdx(i)) continue;
+    if(intentIsAway(i)) continue;
     const id=intentIdAt(i);
     const topic={}, clause={}, action={};
     for(const code of CONTENT_LANGS){
@@ -431,7 +431,7 @@ function answerPick(op,argText){
   if(op==="suggest-take"){
     const id=String(a.id||"").slice(0,80);
     const idx=intentIdxOfId(id);
-    if(!id||idx<0||isIntentHiddenIdx(idx)) return null;
+    if(!id||idx<0||intentIsAway(idx)) return null;
     const isSelected=intentIdxs.indexOf(idx)>-1;
     const multi=!!a.multi||isSelected;
     pickIntent(idx, multi);

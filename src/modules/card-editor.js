@@ -18,7 +18,7 @@ import { catIconSvg } from "./cat-identity.js";
 import { intentHasPrimaryCat } from "./cat-relevance.js";
 import { primaryCatLabel } from "./card-intent.js";
 import { normalizeCardIntents } from "./card-intent.js";
-import { BASE_N, intentIdAt, intentIdxOfId, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
+import { BASE_N, intentIdAt, intentIdxOfId, intentOrder, intentIsAway } from "./intent-id.js";
 import { applyCatsToGlobal } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { $, modalCard, focusKey, focusSame } from "./dom.js";
@@ -148,7 +148,7 @@ function startChipCatAdd(box,addEl){
 function intentPickHtml(selectedIds, preferCat){
   const sel=new Set((selectedIds||[]).map(String));
   // Prefer intents whose primary category matches the card category, then the rest.
-  const order=intentOrder.filter(i=>!isIntentHiddenIdx(i)).slice().sort((a,b)=>{
+  const order=intentOrder.filter(i=>!intentIsAway(i)).slice().sort((a,b)=>{
     const am=preferCat&&intentHasPrimaryCat(a,preferCat)?0:1;
     const bm=preferCat&&intentHasPrimaryCat(b,preferCat)?0:1;
     if(am!==bm) return am-bm;
@@ -170,6 +170,14 @@ function readMeIntentIds(root){
   const box=edScopeEl(root, "meIntents");
   return Array.from((box||document).querySelectorAll((box ? "" : "#meIntents ")+"input[type=checkbox]:checked"))
     .map(el=>el.value).filter(Boolean);
+}
+/* The links a save stores: those ticked, and those the list draws no box for, a hidden scenario's or a deleted one's, which nobody could
+   have unticked. In the card's own order, the newly ticked after them. */
+function keepUndrawnLinks(card,ticked){
+  const box=edScopeEl(undefined, "meIntents");
+  const boxedIds=new Set(Array.from(box ? box.querySelectorAll("input[type=checkbox]") : []).map(el=>el.value));
+  const was=normalizeCardIntents(card).filter(x=>ticked.indexOf(x)>-1 || !boxedIds.has(x)); /* plant:undrawn-links-kept */
+  return was.concat(ticked.filter(x=>was.indexOf(x)<0));
 }
 function syncMeIntentPick(root){
   const box=edScopeEl(root, "meIntents");
@@ -572,7 +580,7 @@ function openCardEditor(id, presetCat, fromManage){
     const t=text[cardFieldKey("t",primary)]||"";
     // No picker on a new card - the category is whichever one you added it from
     const c=readCardCatPick()||startCat;
-    const intentIds=readMeIntentIds();
+    const intentIds=keepUndrawnLinks(isNew?null:findCard(id), readMeIntentIds());
     const alt=$("#meAlt").checked?1:0;
     const seq=(alt && $("#meSeq")&&$("#meSeq").checked)?1:0;
     const allIntents=$("#meAllIntents").checked?1:0;
