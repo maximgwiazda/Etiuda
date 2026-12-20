@@ -1,13 +1,7 @@
-import { resetContent, intentFieldKey, CATS, CONTENT_LANGS } from "./content-model.js";
-import { setCatalogCatLooks, setCatalogCatLabels } from "./icons.js";
-import { setCatalogGreet } from "./greeting.js";
-import { setCatalogVariables } from "./variables.js";
-import { setCatalogStop } from "./affinity.js";
-import { eApplyRoles } from "./cat-roles.js";
-import { resetStock } from "./stock.js";
+import { intentFieldKey, CONTENT_LANGS } from "./content-model.js";
 import { resetAppState } from "./app-state.js";
 import { resetIntentIds, intentIdAt } from "./intent-id.js";
-import { BASE_CATS, pack, resetPack, savePack } from "./pack.js";
+import { pack, resetPack, savePack } from "./pack.js";
 import { dropCardPool } from "./card-pool.js";
 import { forgetRowNaturals } from "./shed.js";
 import { eForgetRecency } from "./recency.js";
@@ -24,7 +18,8 @@ import { TAB_KEY, tabSaveTimer, saveTabSession, tabs } from "./tabs.js";
 
 /* WHAT BELONGS TO A CATALOG, AND WHAT BECOMES OF IT WHEN THE CATALOG IN USE CHANGES. Whatever is kept by a catalog's card, scenario,
    category or position is named here, or names its own catalog where it is kept: an entry that does neither stays behind over the next.
-   Three places, one for each kind: what is stored, what the page remembers, and the tables the catalog itself fills.
+   Three places, one for each kind: what is stored, what the page remembers, and the tables the catalog itself fills, the last in
+   catalog-tables.js, since catalog.js drops them and an import of this module from there closes an import ring.
    Two things hold their own catalog's layer, because a person made them and they are there when that catalog is loaded again: the Quick
    facts draft (facts.js) and the closed conversations (tabs.js). */
 
@@ -92,23 +87,8 @@ function dropCatalogMemory(){
   forgetLookEdits();
   rearmTrustRecheck();
 }
-/* THE TABLES A CATALOG FILLS, back to the empty desk's before the next is applied (eResetCatalog): a catalog that leaves one out then
-   leaves the default, never the one before it. */
-function dropCatalogTables(){
-  resetContent();
-  Object.keys(BASE_CATS).forEach(k=>{ delete BASE_CATS[k]; });
-  Object.assign(BASE_CATS,CATS);
-  setCatalogCatLabels({});
-  setCatalogCatLooks({},{});
-  setCatalogGreet(null);
-  setCatalogStop(null);
-  setCatalogVariables(null); /* plant:scope-variables */
-  eApplyRoles(null);
-  resetStock();
-}
 
 export {
   carryCatalogState,
-  dropCatalogMemory,
-  dropCatalogTables
+  dropCatalogMemory
 };
