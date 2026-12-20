@@ -1838,7 +1838,7 @@ check(!docsHold(NSH.replace("    IntCmp $R1 0x10 0 unDocsDone unDocsDone\n    Ca
 check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15d control: a folder among the owned names taken reads red");
 {
   /* planReset on real folders: what it removes under the default is what the replay removes, over the same tree; a setting naming
-     another folder, a share holding the default, and catalogs a link make neither take anything. */
+     another folder, and catalogs a link, make neither take anything. */
   const DR = require(path.join(ROOT, "shell", "desk-reset.cjs"));
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "im15d-"));
   const mk = p => { fs.mkdirSync(p, { recursive: true }); return p; };
@@ -1846,9 +1846,9 @@ check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15
   mk(path.join(def, "Sub")); mk(path.join(def, "Folder.ec")); mk(path.join(top, "desks", "k-1"));
   for (const f of ["Team.ec", "etiuda-ring.json", "ETIUDA-TEAM.JSON", "notes.txt", ".ec", "Sub\\Inner.ec"]) fs.writeFileSync(path.join(def, f), "x");
   fs.writeFileSync(path.join(top, "desks", "k-1", "Own.ec"), "x");
-  const plan = (setting, shares) => DR.planReset({ userData: user, catalogSetting: setting, defaultCatalog: def, defaultDeskRoot: top, shares: shares || [] });
+  const plan = setting => DR.planReset({ userData: user, catalogSetting: setting, defaultCatalog: def, defaultDeskRoot: top });
   const under = p => (p.ok ? p.remove : []).filter(r => r.startsWith(top + path.sep)).map(r => path.relative(def, r).toUpperCase()).sort();
-  const unset = under(plan("")), otherSet = under(plan(other)), shared = under(plan("", [top]));
+  const unset = under(plan("")), otherSet = under(plan(other));
   let linkCase = null;
   try { fs.renameSync(def, def + "-real"); fs.symlinkSync(other, def, "junction"); linkCase = under(plan("")); } catch (e) { linkCase = null; }
   try { fs.unlinkSync(def); } catch (e) { /* not made */ }
@@ -1857,12 +1857,12 @@ check(!docsHold(NSH.replace("      IntCmp $R1 0x10 unDocsNext\n", "")).ok, "im15
   const r1 = docsRun(NSH, fromTree, false), r3 = docsRun(NSH, docsTree(), true);
   const gone = r => [...docsTree().files.keys()].filter(p => p.startsWith(CATS + "\\") && !has(r, p)).map(p => p.slice(CATS.length + 1).toUpperCase()).sort();
   const nsis = { unset: r1 ? gone(r1) : null, chosen: r3 ? gone(r3) : null };
-  const same = JSON.stringify(unset) === JSON.stringify(nsis.unset) && unset.length === 3 && otherSet.length === 0 && shared.length === 0
+  const same = JSON.stringify(unset) === JSON.stringify(nsis.unset) && unset.length === 3 && otherSet.length === 0
     && Array.isArray(linkCase) && linkCase.length === 0 && JSON.stringify(nsis.chosen) === "[]";
   check(same, "im15d the uninstaller's line is Reset's (shell/desk-reset.cjs planReset): over the same tree both take the same files from"
-    + " the default and no folder; with another folder set, a team's share over the default or catalogs a link neither takes anything (the"
-    + " uninstaller keeps for any setting or team its desk file names, and keeps desks\\ whole where Reset takes this desk's own)",
-    JSON.stringify({ planReset: { unset, otherSet, shared, linkCase }, nsis }));
+    + " the default and no folder; with another folder set, or catalogs a link, neither takes anything (the"
+    + " uninstaller keeps for any setting its desk file names, and keeps desks\\ whole where Reset takes this desk's own)",
+    JSON.stringify({ planReset: { unset, otherSet, linkCase }, nsis }));
 }
 
 /* im15g: un.DeskFolderChosen replayed: a desk file under any of the desk's folder names that is there and cannot be read (locked, or

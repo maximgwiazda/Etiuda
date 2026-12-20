@@ -2654,14 +2654,15 @@ if (deskOn()) try {
 
       /* cfu1: the lead's own desk opens the team's edition, never the copy the channel kept beside it. In the relay mirror a
          conflict-named copy of a catalog loses to the file it is a copy of whatever its rev (the copy is the computer's own
-         parallel edition, and it never went to the team); in a person's own folder a copy that leads still opens, and on a tie the
+         parallel edition, and it never went to the team); where no relay mirror is a copy that leads still opens, and on a tie the
          canonical name wins. The file the desk picks is read from the list pickEdition is given, in either order. */
       const cfuName = "quay-board", cfuCopy = cfuName + " (conflicted copy 2026-11-22).ec", cfuCanon = cfuName + ".ec";
-      /* A desk on a person's own folder (no team, no relay): no relay mirror is anywhere, so the channel's kept-copy rule has no place to apply. */
+      /* A desk with a lead pinned and no relay: no relay mirror is anywhere, so the channel's kept-copy rule has no place to apply. */
       const cfuFolderDesk = async src => {
-        const ud = path.join(LAB, "cfu-folder-" + hex(3)), share = path.join(LAB, "cfu-folder-own-" + hex(3));
+        const ud = path.join(LAB, "cfu-folder-" + hex(3)), share = path.join(LAB, "cfu-folder-own-" + hex(3)), team = "t-" + hex(8);
         fs.mkdirSync(share, { recursive: true }); fs.mkdirSync(ud, { recursive: true });
-        fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: share, eUiLang: "en" } }), "utf8");
+        fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: share, eUiLang: "en" },
+          teamPins: { [team]: { keyId: LEAD.keyId, public: LEAD.pub } }, teamPinFrom: { [team]: "invite" } }), "utf8");
         const D = await loadDesk(ud, src);
         await D.ask("etiuda:branch-identity", true);
         return { D, mir: share };
@@ -2681,7 +2682,7 @@ if (deskOn()) try {
         "cfu1a in the relay mirror the lead's desk opens the team's edition and not the conflict copy beside it, the copy at rev 3 against the team's rev 2, and at the same rev, whichever the order: "
         + JSON.stringify({ lead: cu1.relayLead, tie: cu1.relayTie }));
       check(both(cu1.folderLead, cfuCopy) && both(cu1.folderTie, cfuCanon),
-        "cfu1b in a person's own folder a conflict copy at the higher rev still opens, as before, and at the same rev the file named as the catalog does: "
+        "cfu1b with no relay mirror a conflict copy at the higher rev still opens, as before, and at the same rev the file named as the catalog does: "
         + JSON.stringify({ lead: cu1.folderLead, tie: cu1.folderTie }));
       if (PLANTS_OFF) {
         skip("cfu1c lifting plant:pick-copy-last opens the copy that leads in the relay mirror");
