@@ -208,7 +208,10 @@ function headerPaint(node){
     const w=w0>0?w0:box.w, h=h0>0?h0:box.h;
     // A fresh canvas is 300 by 150, so only the bitmap's own size says it is fitted; writing a size clears it.
     box.w=w; box.h=h; box.dpr=dpr;
-    const bw=Math.max(1, Math.round(w*dpr)), bh=Math.max(1, Math.round(h*dpr));
+    // The bitmap is the box as it is painted, edge to edge on whole pixels: a row more or fewer and the mark is squeezed into it.
+    const r=typeof tile.getBoundingClientRect==="function" ? tile.getBoundingClientRect() : null;
+    const span=(at,size)=>Math.max(1, Math.round((at+size)*dpr)-Math.round(at*dpr));
+    const bw=span(r && r.left || 0, w), bh=span(r && r.top || 0, h);
     if(cv.width!==bw) cv.width=bw;
     if(cv.height!==bh) cv.height=bh;
     if(lc.width!==bw) lc.width=bw;

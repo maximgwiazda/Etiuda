@@ -29976,7 +29976,9 @@ What is typed here stays in this browser.`;
       box.w = w;
       box.h = h;
       box.dpr = dpr;
-      const bw = Math.max(1, Math.round(w * dpr)), bh = Math.max(1, Math.round(h * dpr));
+      const r = typeof tile.getBoundingClientRect === "function" ? tile.getBoundingClientRect() : null;
+      const span = (at, size) => Math.max(1, Math.round((at + size) * dpr) - Math.round(at * dpr));
+      const bw = span(r && r.left || 0, w), bh = span(r && r.top || 0, h);
       if (cv.width !== bw) cv.width = bw;
       if (cv.height !== bh) cv.height = bh;
       if (lc.width !== bw) lc.width = bw;
@@ -30143,10 +30145,15 @@ What is typed here stays in this browser.`;
     cy: a.cy + (b.cy - a.cy) * f,
     k: a.k * Math.pow(b.k / a.k, f)
   });
+  function onPixel(v) {
+    const dpr = typeof globalThis !== "undefined" && globalThis.devicePixelRatio || 1;
+    return Math.round(v * dpr) / dpr;
+  }
   function cornerTarget() {
     const svg = typeof document !== "undefined" && typeof document.querySelector === "function" && (document.querySelector(".brand-tile svg") || document.querySelector(".brand svg"));
     if (svg) {
-      const r = svg.getBoundingClientRect();
+      const q = svg.getBoundingClientRect(), left = onPixel(q.left), top = onPixel(q.top);
+      const r = { left, top, width: q.width, height: q.height };
       const path = typeof svg.querySelector === "function" ? svg.querySelector("path") : null;
       const mf = fifthMarkFrame(svg, path && path.parentElement), u = r.width / mf.w;
       return {
@@ -30464,9 +30471,9 @@ What is typed here stays in this browser.`;
       if (stripAt < 0) {
         const tile = brandTile();
         const row2 = tile && typeof tile.closest === "function" ? tile.closest(".row") : null;
-        stripAt = row2 ? Math.round(row2.getBoundingClientRect().bottom) : 0;
+        stripAt = row2 ? row2.getBoundingClientRect().bottom : 0;
       }
-      return stripAt;
+      return onPixel(stripAt);
     }
     let inkAt = null;
     function cornerInk() {
