@@ -432,7 +432,7 @@ function teamObject(deps) {
     if (what === "teams") {
       const made = c.create(body && typeof body.rt === "string" ? body.rt : "", body);
       if (made.ok) closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-sockets-create */
-      if (made.ok) closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-invite-sockets-create */
+      if (made.ok) closeWhere(a => !a.key && !!a.inv && !!c.socketEnds(a.ses), "no-hello"); /* plant:freed-invite-sockets-create */
       if (made.ok) await arm(); /* plant:arm-create */
       return answer(made, r => ({ rt: r.rt }));
     }
@@ -440,7 +440,7 @@ function teamObject(deps) {
       const renewed = c.renew(rt, body);
       /* A pooled desk the grant newly names as freed holds no session now (takeSeats); its socket goes with it. */
       if (renewed.ok) closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-sockets */
-      if (renewed.ok) closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-invite-sockets */
+      if (renewed.ok) closeWhere(a => !a.key && !!a.inv && !!c.socketEnds(a.ses), "no-hello"); /* plant:freed-invite-sockets */
       if (renewed.ok) await arm(); /* plant:arm-renew */
       return answer(renewed, r => ({ ok: true, lapse: r.lapse }));
     }
@@ -449,7 +449,7 @@ function teamObject(deps) {
       if (moved.ok) {
         closeWhere(a => a.key === moved.oldLead, "handed-over"); /* plant:lead-sockets-drop */
         closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-sockets-lead */
-        closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-invite-sockets-lead */
+        closeWhere(a => !a.key && !!a.inv && !!c.socketEnds(a.ses), "no-hello"); /* plant:freed-invite-sockets-lead */
         await arm();
         return reply(200, { ok: true, lead: moved.lead, lapse: moved.lapse }, { "etiuda-old-lead": moved.oldLeadPub });
       }
@@ -466,7 +466,7 @@ function teamObject(deps) {
     if (what === "notice") {
       const n = c.notice(rt, body);
       if (n.ok && n.what === "freed") closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:notice-freed-sockets */
-      if (n.ok && n.what === "freed") closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:notice-freed-invite-sockets */
+      if (n.ok && n.what === "freed") closeWhere(a => !a.key && !!a.inv && !!c.socketEnds(a.ses), "no-hello"); /* plant:notice-freed-invite-sockets */
       if (n.ok) await sweepIfDue(); /* plant:notice-sweep-now */
       return answer(n, r => ({ ok: true, what: r.what }));
     }
@@ -481,7 +481,7 @@ function teamObject(deps) {
     if (what === "devices") {
       const r = c.devices(rt, body);
       if (r.ok) closeWhere(a => r.withdrawn.indexOf(a.key) > -1, "removed"); /* plant:withdraw-sockets */
-      if (r.ok) closeWhere(a => !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello");
+      if (r.ok) closeWhere(a => !!a.inv && !!c.socketEnds(a.ses), "no-hello");
       if (r.ok && r.withdrawn.length) await arm(); /* plant:arm-gone */
       return answer(r, x => ({ rev: x.rev }));
     }
@@ -603,8 +603,8 @@ function teamObject(deps) {
   /* The alarm: the sweep where it is due; otherwise a trial's sockets closed at its until, and the alarm set to the next instant. */
   function closeEnded() {
     for (const ws of sockets.all()) {
-      const s = c.sessionByHash(attachmentOf(ws).ses);
-      if (!s.ok) shut(ws, s.reason); /* plant:socket-ended */
+      const ends = c.socketEnds(attachmentOf(ws).ses);
+      if (ends) shut(ws, ends.reason); /* plant:socket-ended */
     }
   }
 
@@ -640,10 +640,10 @@ function teamObject(deps) {
     const note = JSON.stringify({ type: "new", seq: done.seq, id: done.id, size: done.size });
     for (const ws of sockets.all()) {
       const a = attachmentOf(ws);
-      const s = c.sessionByHash(a.ses);
-      if (!s.ok) { shut(ws, s.reason); continue; } /* plant:socket-live */
+      const ends = c.socketEnds(a.ses);
+      if (ends) { shut(ws, ends.reason); continue; } /* plant:socket-live */
       if (a.ses === done.session || a.key === done.writer) continue; /* plant:socket-others */
-      ws.send(note);
+      if (c.socketHears(a.ses, done.id)) ws.send(note);
     }
   }
 
@@ -654,8 +654,8 @@ function teamObject(deps) {
   function webSocketMessage(ws, message) {
     headerSet = false;
     if (retry) ensureMigrated();
-    const s = c.sessionByHash(attachmentOf(ws).ses);
-    if (!s.ok) return shut(ws, s.reason);
+    const ends = c.socketEnds(attachmentOf(ws).ses);
+    if (ends) return shut(ws, ends.reason);
     const lapsed = c.lapseGate(false);
     if (lapsed) return shut(ws, lapsed.reason); /* plant:lapse-ping */
     if (Buffer.byteLength(String(message)) > 256) return ws.close(4400, ""); /* plant:frame-cap */
