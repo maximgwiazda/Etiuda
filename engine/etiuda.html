@@ -26030,7 +26030,7 @@ What is typed here stays in this browser.`;
   }
   function joinParts2() {
     if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
-    const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = agentName() || t("this desk");
+    const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = accountName() || agentName() || t("this desk");
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name || who).split("{TIME}").join(joinTime(j.asked))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
       const lead = String(j.invite.lead || "").trim() || t("the team leader");

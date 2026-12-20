@@ -8,7 +8,7 @@ import { eHost, eOnCatalogCopy } from "./host.js";
 import { t, toast, uiLang } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { wholeThingEmpty } from "./app-state.js";
-import { agentName } from "./agent.js";
+import { agentName, accountName } from "./agent.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
@@ -572,7 +572,7 @@ function leftDay(iso){
 /* The title, the line under it, and the acts, for whichever state the request is in. */
 function joinParts(){
   if(joinMode==="confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
-  const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=agentName()||t("this desk");
+  const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=accountName()||agentName()||t("this desk");
   const meta=j?'<div class="e-join-meta">'+esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name||who)
     .split("{TIME}").join(joinTime(j.asked)))+'</div>':'';
   /* An invitation waits under its lead's name until the lead lets the desk in. */
