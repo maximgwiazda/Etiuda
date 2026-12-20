@@ -15779,7 +15779,7 @@ What is typed here stays in this browser.`;
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
     const n = how === "quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
-    const m = quit && typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
+    const m = typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
     askQuitting = quit;
     if (!n && !m) {
       if (quit) saveTabSession();

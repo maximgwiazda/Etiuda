@@ -6028,8 +6028,9 @@ const CARD_B = {
           "Close Etiuda Desk?/Confirm|Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit|Zamknąć Etiudę Desk?/Potwierdź|Zakończyć Etiudę Desk?/Zakończ|1/Quit Etiuda Desk?/Quit|1/Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit"));
     }
 
-    /* 1012c4: what the question names follows what will happen. The X names conversations in progress alone. Quit after the shell has sealed
-       them names editors holding unsaved changes alone, and asks nothing where there are none; Quit that could not seal names both. */
+    /* 1012c4: what the question names follows what will happen. The X, which the shell only asks once the window will close, names
+       conversations in progress and editors holding unsaved changes. Quit after the shell has sealed the conversations names the
+       editors alone, and asks nothing where there are none; Quit that could not seal names both. */
     {
       const HK = (await import(MOD("hooks.js"))).hooks;
       const askHow = how => T.askClose(a => answers.push(a), how);
@@ -6048,9 +6049,9 @@ const CARD_B = {
         run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit")];
       delete HK.unsavedEditors;
       const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
-      check("tabs.js", "1012c4 the X names conversations alone, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both",
+      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both",
         () => eq(r.join("|"),
-          ["asked:A conversation in progress will be lost.", "none:-", "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
+          ["asked:A conversation in progress will be lost. // " + WN, "asked:" + WN, "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
             "asked:A conversation in progress will be lost. // " + W1, "none:-"].join("|")));
     }
 

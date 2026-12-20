@@ -822,11 +822,11 @@ function closeAllTabs(){
 let askQuitting=false;
 function askClose(answer, how){
   snapshotActiveTab();
-  /* The X names the conversations in progress. A quit the shell has sealed them for ("quit-sealed") names only the editors holding
-     unsaved changes, which the saved session does not hold; one it could not seal ("quit") names both. */
+  /* The shell asks only where the window will really close, so the X names the conversations in progress and the editors holding
+     unsaved changes. A quit it has sealed the conversations for ("quit-sealed") names the editors alone; one it could not seal ("quit") both. */
   const quit=how==="quit"||how==="quit-sealed";
   const n=how==="quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
-  const m=quit && typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
+  const m=typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
   askQuitting=quit;
   if(!n && !m){ if(quit) saveTabSession(); answer("none"); return; }
   answer("asked");
