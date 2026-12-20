@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 212 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 213 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3470,6 +3470,25 @@ try {
   pickAnswer("who", { name: "Anna Nowak" });
   check(JSON.stringify(again21) === JSON.stringify(["Parcel for Anna Nowak leaves today.", "Parcel for Marek Lis leaves today.", "Parcel for Ewa Lis leaves today.", "Dla Ewa Lis paczka rusza dzisiaj."]),
     "cr21 the repeat row takes a name sent, typed over since or not, and is still there in the new language after a change of language: " + JSON.stringify(again21));
+
+  /* cr22: the line of keys names the language Shift+Enter would copy in the conversation in front. */
+  TB.tabs.splice(0, TB.tabs.length);
+  ST.ssSet(TB.TAB_KEY, "null");
+  TB.initTabs();
+  TB.addTab();
+  AS.putLang("pl");
+  TB.scheduleTabSave();
+  open7(JSON.stringify(pickAnswer("open")));
+  const keyed = () => [els7.lang.textContent, (/Shift\+Enter<\/kbd>:? ?([A-Z]+)/.exec(els7.keys.innerHTML) || [])[1]].join(">");
+  const keyed0 = keyed(), uiWas = HK.hooks.applyLangUI;
+  HK.hooks.applyLangUI = (l, mode) => { if (mode !== "tail") AS.putLang(l); };
+  key7("Tab", "Tab", { ctrlKey: true });
+  await tick(5);
+  const keyed1 = keyed();
+  HK.hooks.applyLangUI = uiWas;
+  LS.cancelLangTail();
+  AS.putLang("en");
+  check(keyed0 === "PL>EN" && keyed1 === "EN>PL", "cr22 after Ctrl+Tab to a conversation in the other language, the Shift+Enter line names the language that conversation's copy would be in: " + JSON.stringify([keyed0, keyed1]));
 
   els7.q.value = "/";
   key7("/", "Slash");

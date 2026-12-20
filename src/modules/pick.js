@@ -451,7 +451,7 @@ function answerPick(op,argText){
     if(a.id!=="tabNext" && a.id!=="tabPrev" && a.id!=="tabNew") return null;
     runShortcut(a.id);
     const paxVal=pickDeskPax();
-    const out=Object.assign({who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
+    const out=Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
     if(a.id==="tabNew") out.fresh=true;
     return withIndex(out, "");
   }
