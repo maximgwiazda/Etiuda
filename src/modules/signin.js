@@ -1425,13 +1425,13 @@ function syncLine(s, provider){
   if(s.line==="on" || s.line==="off" || s.line==="first" || s.line==="checking" || s.line==="resuming") return "";
   if(s.line==="org-off") return t("Your organisation has not turned this on.");
   if(s.line==="ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
-  if(s.line==="marking" && s.why==="browser") return t("placeholder: Off on this computer, but not yet everywhere: ending it needs a new sign-in in the browser.");
+  if(s.line==="marking" && s.why==="browser") return t("Off on this computer. To end sync on your other computers too, sign in again in the browser.");
   if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda Desk tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
   if(s.line==="unavailable") return syncUnavailable(s.why);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
   if(s.line==="unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
   if(s.line==="signin-refused") return t("Sync paused while sign-in is refused.");
-  if(s.line==="refused" && s.why==="browser") return t("placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer."); /* plant:sync-browser */
+  if(s.line==="refused" && s.why==="browser") return t("Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then."); /* plant:sync-browser */
   if(s.line==="refused" && s.why==="replaced") return t("The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.");
   if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s);
   /* A lapse with no reason known. */

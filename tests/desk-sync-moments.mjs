@@ -219,10 +219,14 @@ async function trueLines(pageName) {
   return bad;
 }
 
-/* What the row says where the copy's keys were replaced on another computer. */
-const REPLACED = {
-  en: "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.",
-  pl: "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
+/* What the row says where it waits for a sign-in in the browser: the keys held back, an Off not yet everywhere, the keys replaced elsewhere. */
+const AGAIN_SAID = {
+  "refused/browser": { en: "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.",
+    pl: "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane." },
+  "marking/browser": { en: "Off on this computer. To end sync on your other computers too, sign in again in the browser.",
+    pl: "Wyłączona na tym komputerze. Aby zakończyć synchronizację także na pozostałych komputerach, należy zalogować się ponownie w przeglądarce." },
+  "refused/replaced": { en: "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.",
+    pl: "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu." },
 };
 /* m6, answering what differed: each line that waits for a sign-in in the browser, its button, and one press. */
 async function againRow(pageName) {
@@ -243,7 +247,7 @@ async function againRow(pageName) {
       await page.evaluate(v => { window.__st.view = v; openSettings("account"); }, Object.assign({}, ON, part, { why: part.line === "marking" ? "unreached" : "relay" }));
       await sleep(150);
       const other = await read();
-      if (shown.label !== label || shown.provider !== "microsoft" || shown.sets.length || !reason || (part.why && reason !== REPLACED[lang]) || pressed.sets.join() !== "signin:microsoft" || other.label) bad.push({ lang, part, shown, reason, pressed, other });
+      if (shown.label !== label || shown.provider !== "microsoft" || shown.sets.length || !reason || reason !== AGAIN_SAID[part.line + "/" + (part.why || "browser")][lang] || pressed.sets.join() !== "signin:microsoft" || other.label) bad.push({ lang, part, shown, reason, pressed, other });
     } finally { await page.close(); }
   }
   return bad;

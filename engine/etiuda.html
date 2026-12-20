@@ -10333,8 +10333,8 @@ What is typed here stays in this browser.`;
     "Off everywhere. The synced copy is deleted as soon as this computer reaches our service.": "Wyłączona wszędzie. Zsynchronizowana kopia zostanie usunięta, gdy tylko ten komputer połączy się z naszą usługą.",
     "Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda Desk tries again by itself.": "Wyłączona na tym komputerze, ale jeszcze nie wszędzie: {CAUSE}, więc pozostałe komputery nie dostały tej informacji. Etiuda Desk sama ponowi próbę.",
     "your {PROVIDER} account is not signed in here or could not be reached": "konto {PROVIDER} nie jest tu zalogowane albo jest nieosiągalne",
-    "placeholder: Off on this computer, but not yet everywhere: ending it needs a new sign-in in the browser.": "placeholder: Wyłączona na tym komputerze, ale jeszcze nie wszędzie: zakończenie wymaga ponownego zalogowania się w przeglądarce.",
-    "placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer.": "placeholder: Synchronizacja czeka na ponowne zalogowanie się w przeglądarce, które przekaże temu komputerowi klucz do zsynchronizowanej kopii.",
+    "Off on this computer. To end sync on your other computers too, sign in again in the browser.": "Wyłączona na tym komputerze. Aby zakończyć synchronizację także na pozostałych komputerach, należy zalogować się ponownie w przeglądarce.",
+    "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.": "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane.",
     "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.": "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
     "Edited on two computers. The newer change is active and the earlier version is kept.": "Zmieniono na dwóch komputerach. Obowiązuje nowsza zmiana, a wcześniejszą zachowano.",
     "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.": "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie.",
@@ -35588,13 +35588,13 @@ What is typed here stays in this browser.`;
     if (s.line === "on" || s.line === "off" || s.line === "first" || s.line === "checking" || s.line === "resuming") return "";
     if (s.line === "org-off") return t("Your organisation has not turned this on.");
     if (s.line === "ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
-    if (s.line === "marking" && s.why === "browser") return t("placeholder: Off on this computer, but not yet everywhere: ending it needs a new sign-in in the browser.");
+    if (s.line === "marking" && s.why === "browser") return t("Off on this computer. To end sync on your other computers too, sign in again in the browser.");
     if (s.line === "marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda Desk tries again by itself."), "{CAUSE}", syncMarkWords(s.why, provider));
     if (s.line === "unavailable") return syncUnavailable(s.why);
     if (s.line === "anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
     if (s.line === "unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
     if (s.line === "signin-refused") return t("Sync paused while sign-in is refused.");
-    if (s.line === "refused" && s.why === "browser") return t("placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer.");
+    if (s.line === "refused" && s.why === "browser") return t("Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.");
     if (s.line === "refused" && s.why === "replaced") return t("The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.");
     if (s.line === "again" || s.line === "spent" || s.line === "refused") return syncPassing(s);
     if (s.line === "lapsed") return t("Sync paused while offline. Resumes when connected.");
