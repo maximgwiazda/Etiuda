@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 191 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 204 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -206,6 +206,23 @@ try {
     "1m a reply signing with a name never given is handed back to the desk to ask, and not counted: " + JSON.stringify(ask));
   ST.lsSet("eNameAsked", "1");
 
+  /* cr6: a reply naming a role is the desk's to refuse while none is chosen, as its own copy does. */
+  AS.setCards([{ id: "c-role", c: "care", t: "Who answers", en: "{ROLE} answers today." }]);
+  const roleUses = uses("c-role"), roleAsk = pickAnswer("copy", { id: "c-role", vi: 0 });
+  let roleClip = null;
+  navigator.clipboard = { writeText: t => { roleClip = t; return { then() {} }; } };
+  pickAnswer("ask", { id: "c-role", vi: 0 });
+  navigator.clipboard = null;
+  const roleUsed = uses("c-role");
+  els["#roleSel"].value = "The night team";
+  const roleText = pickAnswer("copy", { id: "c-role", vi: 0 });
+  els["#roleSel"].value = "";
+  check(JSON.stringify(roleAsk) === JSON.stringify({ ask: { id: "c-role", vi: 0 } }) && roleClip === null && roleUsed === roleUses
+    && !!roleText && roleText.text === "The night team answers today." && uses("c-role") === roleUses + 1,
+    "cr6 a reply naming a role with none chosen goes to the desk's own question, copied and counted nowhere, and with one chosen it is copied: "
+    + JSON.stringify({ blank: roleAsk, deskCopied: roleClip, counted: roleUsed - roleUses, held: roleText }));
+  AS.setCards(CARDS.map(c => Object.assign({}, c)));
+
   const ev = (code, mods) => Object.assign({ code: code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }, mods || {});
   const got = [SET.hotkeyFromEvent(ev("Space", { ctrlKey: true, shiftKey: true })),
     SET.hotkeyFromEvent(ev("KeyE", { ctrlKey: true, altKey: true })), SET.hotkeyFromEvent(ev("ShiftLeft", { shiftKey: true })),
@@ -328,6 +345,7 @@ try {
       });
       return;
     }
+    if (caret.hold && args && args[0] === "paste") { caret.hold.push(() => done(null, "", "")); return; }
     setImmediate(() => done(caret.fail && args && args[0] === "paste" ? Object.assign(new Error("refused"), { code: 3 }) : null,
       args && args[0] === "which" ? caret.front : "", ""));
   } });
@@ -633,6 +651,8 @@ try {
   const threeOpensCount = opensAfterR2 - opensBeforeR2;
   caret.sel = null;
 
+  held.get("Control+Shift+Space")();
+  await until(() => pw.visible);
   await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
   held.get("Control+Shift+Space")();
   await until(() => pw.visible);
@@ -812,6 +832,8 @@ try {
   TB.tabs.splice(0, TB.tabs.length);
 
   const expect = deskCopy("c-lamp", 0);
+  held.get("Control+Shift+Space")();
+  await until(() => pw.visible);
   const copied = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
   const lastClip = clip[clip.length - 1];
   const hideAt = pw.calls.lastIndexOf("hide"), blurAt = pw.calls.lastIndexOf("blur");
@@ -988,6 +1010,7 @@ try {
         const pW = winsP[1];
         const pEvP = () => ({ sender: pW.webContents, senderFrame: { parent: null, url: "data:text/html" }, returnValue: undefined });
         await adP.ask("etiuda:signin-out");
+        pW.visible = true; /* the stop hid it, and a copy from a hidden picker is refused before this plant's line */
         const leakedCopy = await invP["etiuda:pick-copy"](pEvP(), JSON.stringify({ id: "c-lamp", vi: 0 }));
         ipcTurned = leakedCopy === true && clipP.length === 1;
       }
@@ -1129,6 +1152,71 @@ try {
   check(putGone === true && clip.length === clipsGone + 1 && caret.runs.length === from,
     "2z with no helper beside the program nothing is run, and the reply waits on the clipboard as before: " + (caret.runs.length - from) + " run(s)");
   caret.there = true;
+
+  /* cr10 to cr13: A COPY BELONGS TO THE OPENING IT WAS PRESSED IN. The desk's answer to a copy and the helper's answer to a paste are
+     held back here and let go by the check. */
+  {
+    const routeWas = desk.route, heldCopies = [];
+    let holding = true;
+    desk.route = (ch, ...a) => { if (holding && ch === "etiuda:pick-ask" && a[1] === "copy") heldCopies.push(() => routeWas(ch, ...a)); else routeWas(ch, ...a); };
+    const letGo = () => { heldCopies.splice(0).forEach(fn => fn()); };
+    const shut = async () => { if (pw.visible) { held.get("Control+Shift+Space")(); await until(() => !pw.visible); } };
+    const over = async id => { caret.front = id + " " + (process.pid + 1); await pressHotkey(); };
+    const copyOf = id => pickerPage.E_PICK.copy(J({ id: id, vi: 0 }));
+    const since = () => ({ c: clip.length, r: caret.runs.length });
+    const did = s => ({ written: clip.length - s.c, pasted: runsOf(s.r, "paste").map(r => r.args[1]) });
+
+    await shut();
+    let s0 = since();
+    await over("4242");
+    const late = copyOf("c-lamp");
+    await until(() => heldCopies.length === 1, 2000);
+    await shut();
+    await over("5252");
+    letGo();
+    const lateGot = await late, lateDid = did(s0), lateUp = pw.visible;
+    check(lateGot === false && lateDid.written === 0 && lateDid.pasted.length === 0 && lateUp,
+      "cr10 a copy answered after the picker was closed and opened over another window writes and pastes nothing, and that picker stays: "
+      + J({ got: lateGot, did: lateDid, visible: lateUp }));
+
+    await shut(); await over("4242");
+    s0 = since();
+    const twice0 = uses("c-lamp"), pair = [copyOf("c-lamp"), copyOf("c-lamp")];
+    await until(() => heldCopies.length > 0, 2000);
+    letGo();
+    const pairGot = await Promise.all(pair), pairDid = did(s0);
+    check(J(pairGot) === "[true,false]" && pairDid.written === 1 && pairDid.pasted.length === (WIN ? 1 : 0) && uses("c-lamp") === twice0 + 1 && !pw.visible,
+      "cr11 two copies in one opening are one: written, pasted and counted once: " + J({ got: pairGot, did: pairDid, counted: uses("c-lamp") - twice0 }));
+
+    holding = false; letGo();
+    if (WIN) {
+      caret.hold = [];
+      await shut(); await over("4242");
+      s0 = since();
+      const firstGot = await copyOf("c-lamp");
+      await over("5252");
+      const second = copyOf("c-sign");
+      await tick(60);
+      const before = did(s0), up = pw.visible;
+      const release = caret.hold.splice(0);
+      caret.hold = null;
+      release.forEach(fn => fn());
+      const secondGot = await second, after = did(s0);
+      check(firstGot === true && before.written === 1 && J(before.pasted) === J(["4242"]) && up && secondGot === true && after.written === 2
+        && J(after.pasted) === J(["4242", "5252"]) && /^Brass/.test(clip[clip.length - 1]),
+        "cr12 a copy from a second opening leaves the clipboard alone until the first paste has answered, then writes its own and pastes it there: "
+        + J({ before, up, after }));
+    } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
+
+    const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.indexOf("function caretPaste("), pEnd = PASTE_SRC.indexOf("\n}\n", pAt);
+    const freed = await new Function("caretTool", "execFile", "CARET_PASTE_MS", "CARET_FREE_MS", "let pickPasted = null;\n" + PASTE_SRC.slice(pAt, pEnd + 2)
+      + "\ncaretPaste('1', () => {});\nreturn pickPasted && Promise.race([pickPasted.then(() => 'free'), new Promise(go => setTimeout(() => go('held'), 1000))]);")(
+      () => "caret.exe", () => {}, 1, 20);
+    check(freed === "free", "cr13 a helper that never answers holds the next copy only for a time: " + freed);
+    await shut();
+    desk.route = routeWas;
+    caret.front = "4242 " + (process.pid + 1);
+  }
 
   /* 2s1 to 2s4: THE SELECTION (Quick replies on the selection). The helper answers the words
      selected: the picker shows them in its box and suggests from them, the clipboard is not read, and nothing is written to
@@ -1389,7 +1477,13 @@ try {
     const wantOther = deskCopyOther("c-kettle", 0);
     const sentAt = desk.sent.length, clipAt = clip.length;
     const tookOther = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-kettle", vi: 0, other: 1 }));
-    const askedOther = desk.sent.slice(sentAt).filter(a => a[0] === "etiuda:pick-ask" && a[2] === "copy").map(a => a[3]);
+    const askedAt = desk.sent.length;
+    if (!pw.visible) { held.get("Control+Shift+Space")(); await until(() => pw.visible); }
+    await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-gone", vi: 0, of: "t:wick" }));
+    const carried = desk.sent.slice(askedAt).filter(a => a[0] === "etiuda:pick-ask" && a[2] === "copy").map(a => a[3]);
+    held.get("Control+Shift+Space")(); await until(() => !pw.visible);
+    check(carried.join() === JSON.stringify({ id: "c-gone", vi: 0, of: "t:wick" }), "cr5 the shell passes on the suggestion a copy was seen under: " + carried.join());
+    const askedOther = desk.sent.slice(sentAt, askedAt).filter(a => a[0] === "etiuda:pick-ask" && a[2] === "copy").map(a => a[3]);
     check(tookOther === true && clip.length === clipAt + 1 && clip[clip.length - 1] === SH.pickClipText(wantOther, process.platform)
       && /second language/.test(wantOther) && askedOther.join() === JSON.stringify({ id: "c-kettle", vi: 0, other: 1 }),
       "7l Shift+Enter in the picker puts the desk's own Shift+Enter copy on the clipboard, the shell asking the desk for the other"
@@ -1736,7 +1830,7 @@ try {
       + J4({ looked: on.looked, rows: shown(on), calls: on.calls }));
     on.key("ArrowDown"); on.key("Enter");
     await on.tick5();
-    check(J4(on.calls) === '["copy {\\"id\\":\\"t:post-2\\",\\"vi\\":0}"]',
+    check(J4(on.calls) === J4(['copy {"id":"t:post-2","vi":0,"of":"t:post"}']),
       "4r2 the arrow keys walk the rows as they walk the resting list, and Enter on one is the one copy a pick is, nothing else sent: " + J4(on.calls));
     const none = await rowsRun(script, { selected: SEL, suggest: [] });
     const noSel = await rowsRun(script, { suggest: SG });
@@ -1755,6 +1849,112 @@ try {
       check(J4(marks) === "[1,1]" && noLook !== script && autoTake !== script && shown(p1) === "T a|T b|T c" && p2.calls.indexOf("take t:post") > -1,
         "4r5 lifting the lookup leaves the resting list, and a lookup that takes the suggestion sends the take 4r1 holds absent: " + J4({ marks, lifted: shown(p1), taken: p2.calls }));
     }
+  }
+
+  /* cr1 to cr3, cr7 to cr9: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
+     answers only when a check lets it, in the order it was asked, so a press or a keystroke can come before the answer. Every
+     call is listed as it leaves the page. */
+  let seenRun = null;
+  {
+    const J5 = JSON.stringify;
+    seenRun = () => {
+      const L = {}, calls = [], out = [], E = {};
+      let onOpen = null;
+      ["q", "who", "rows", "lang"].forEach(n => { E[n] = { value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0,
+        focus() { E.focused = n; }, setAttribute() {}, querySelectorAll: () => [], addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }; });
+      const ask = line => { calls.push(line); return new Promise(done => out.push({ line, done })); };
+      const D = { getElementById: id => E[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
+      new Function("window", "document", script)({ E_PICK: { who: name => ask("who " + name), tab: id => ask("tab " + id), lang: () => ask("lang"), find: qy => ask("find " + qy),
+        takeSuggest: id => ask("take " + id), rowsOf: id => ask("rows " + id), copy: w => { calls.push("copy " + w); }, close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
+      return { E, calls,
+        open: o => { onOpen(J5(Object.assign({ rows: pRows, words: {}, chords: { tabNext: [{ ctrl: true, code: "Tab", key: "Tab" }] }, lang: "en", langs: 2, who: "Anna", name: "Anna" }, o || {}))); calls.length = 0; },
+        key: (el, k, mods) => L[el + ":keydown"](Object.assign({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} }, mods || {})),
+        click: i => L["rows:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
+        lang: () => L["lang:click"](),
+        type: (el, text) => { E[el].value = text; if (L[el + ":input"]) L[el + ":input"](); },
+        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; } };
+    };
+    const CTRL = { ctrlKey: true };
+    /* The same calls, put to the desk's own page in the order they left: what the copy would be. */
+    const atDesk = calls => { let got = null;
+      for (const c of calls) {
+        if (c.indexOf("who ") === 0) pickAnswer("who", { name: c.slice(4) });
+        if (c.indexOf("copy ") === 0) got = pickAnswer("copy", JSON.parse(c.slice(5)));
+      }
+      return got && got.text; };
+    const paxWas = document.getElementById("pax").value;
+    document.getElementById("pax").value = "Anna";
+    const c1 = seenRun();
+    c1.open({ rows: [R("c-lamp")] });
+    c1.E.who.value = "Marek";
+    c1.click(0);
+    const c1text = String(atDesk(c1.calls));
+    document.getElementById("pax").value = paxWas;
+    check(J5(c1.calls) === J5(["who Marek", 'copy {"id":"c-lamp","vi":0}']) && /Marek/.test(c1text) && !/Anna/.test(c1text),
+      "cr1 a name typed and a row clicked with no blur: the name goes to the desk before the copy, and the text copied names that customer: "
+      + J5({ calls: c1.calls, text: c1text.slice(0, 40) }));
+
+    const c2 = seenRun();
+    c2.open({ suggest: [{ id: "t:lamp", name: "Lamps" }] });
+    c2.E.who.value = "Marek";
+    c2.key("q", "1", { code: "Digit1", altKey: true });
+    const c2calls = c2.calls.slice();
+    c2.E.who.value = "Marek Nowy";
+    await c2.answer("take t:lamp", { rows: [R("s1")], who: "Marek", name: "Marek", picked: ["t:lamp"] });
+    const c2field = c2.E.who.value;
+    c2.click(0);
+    check(J5(c2calls) === J5(["who Marek", "take t:lamp"]) && c2field === "Marek Nowy"
+      && J5(c2.calls.slice(2)) === J5(["who Marek Nowy", 'copy {"id":"s1","vi":0}']),
+      "cr2 a suggestion taken with a name typed sends the name first, and its answer does not write over a name typed since, which the next copy sends: "
+      + J5({ calls: c2.calls, field: c2field }));
+
+    const c3 = seenRun();
+    c3.open();
+    c3.E.who.value = "Marek";
+    c3.lang();
+    const c4 = seenRun();
+    c4.open();
+    c4.E.who.value = "Marek";
+    c4.key("who", "Tab", CTRL);
+    c4.key("q", "Enter");
+    check(J5(c3.calls) === J5(["who Marek", "lang"]) && J5(c4.calls) === J5(["who Marek", "tab tabNext", 'copy {"id":"a","vi":0}']),
+      "cr3 the language button sends a name typed first too, and a copy pressed straight after a change of conversation reaches the desk after the change: "
+      + J5({ lang: c3.calls, tab: c4.calls }));
+
+    /* A desk's answer for one customer: its index holds each reply as that customer would read it. */
+    const deskFor = (name, over) => {
+      const r = (id, hay) => Object.assign(R(id), { t: hay, x: hay + " for " + name }), b = (id, hay, ord) => ({ band: 1, ord: ord, lift: 0, aff: 0, favMul: 1, hay: hay,
+        fields: { title: hay, keys: "", meta: "", body: "" }, words: { title: [hay], keys: [], meta: [], body: [] }, uniq: [hay], rows: [r(id, hay)] });
+      return Object.assign({ who: name, name: name, lang: "en", langs: 2, rows: [r("a", "lamp"), r("b", "brass")], count: "Texts: 2", cap: 50,
+        bank: [b("a", "lamp", 0), b("b", "brass", 1)], vocab: [["lamp", 1], ["brass", 1]], tally: { all: "Texts: {N}", shown: "Texts: {SHOWN} of {N}" } }, over || {});
+    };
+    const face = c => ({ name: c.E.who.value, box: c.E.q.value, lang: c.E.lang.textContent, rows: (c.E.rows.innerHTML.match(/class="x">[^<]*/g) || []).map(x => x.slice(10)) });
+    const SELB = { selected: "where is my lamp", suggest: [{ id: "t:lamp", name: "Lamps" }] };
+    const typedSince = async (o, act, line, answer) => { const c = seenRun(); c.open(deskFor("Anna", o)); act(c); c.type("q", "brass"); const heldBack = await c.answer(line, answer); return { heldBack, face: face(c), c }; };
+
+    const c7 = await typedSince({}, c => c.key("q", "Tab", CTRL), "tab tabNext", deskFor("Bella"));
+    c7.c.key("q", "Enter");
+    check(c7.heldBack && J5(c7.face) === J5({ name: "Bella", box: "brass", lang: "EN", rows: ["brass for Bella"] }) && c7.c.calls[c7.c.calls.length - 1] === 'copy {"id":"b","vi":0}',
+      "cr7 a letter typed after Ctrl+Tab and before the desk's answer: the name and the rows are the next conversation's, and the box keeps what was typed: " + J5(c7.face));
+
+    const c8who = await typedSince({}, c => { c.E.who.value = "Marek"; c.key("who", "Enter"); }, "who Marek", deskFor("Marek", { rest: [] }));
+    const c8lang = await typedSince({}, c => c.lang(), "lang", deskFor("Anna po polsku", { name: "Anna", lang: "pl" }));
+    const c8take = await typedSince(SELB, c => c.key("q", "1", { code: "Digit1", altKey: true }), "take t:lamp", deskFor("Anna, lamps", { name: "Anna", picked: ["t:lamp"] }));
+    check(J5(c8who.face) === J5({ name: "Marek", box: "brass", lang: "EN", rows: ["brass for Marek"] })
+      && J5(c8lang.face) === J5({ name: "Anna", box: "brass", lang: "PL", rows: ["brass for Anna po polsku"] })
+      && J5(c8take.face) === J5({ name: "Anna", box: "brass", lang: "EN", rows: ["brass for Anna, lamps"] }),
+      "cr8 and so it is after a name sent, a language changed and a suggestion taken, each already changed on the desk: " + J5({ who: c8who.face, lang: c8lang.face, take: c8take.face }));
+
+    const c9 = seenRun();
+    c9.open(deskFor("Anna")); c9.key("q", "Tab", CTRL); c9.key("q", "Tab", CTRL);
+    await c9.answer("tab tabNext", deskFor("Bella"));
+    const c9first = face(c9).name;
+    await c9.answer("tab tabNext", deskFor("Celina"));
+    const c9then = face(c9).name;
+    c9.key("q", "Tab", CTRL); c9.open(deskFor("Dora"));
+    await c9.answer("tab tabNext", deskFor("Anna"));
+    check(c9first === "Anna" && c9then === "Celina" && face(c9).name === "Dora",
+      "cr9 of two changes the last alone is shown, and an answer from before an opening does not land in it: " + J5([c9first, c9then, face(c9).name]));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the
@@ -2639,6 +2839,38 @@ try {
     { stop: true, rowsOf: id => pickAnswer("suggest-rows", { id: id }) });
   check(desk6run.opened.looked.join() === "t:wick" && /Linked reply/.test(desk6run.html()) && desk6run.calls.length === 0 && desk6() === before6,
     "6o3 the page over this desk draws the linked card's reply as its row, sends nothing, and the desk is as it was: " + desk6run.html().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 120));
+  /* cr4: THE REPLY SEEN UNDER A SUGGESTION IS THE REPLY COPIED. Nothing is chosen on the desk; the page draws the suggestion's rows
+     and Enter's own message, carried by the shell's handler, is put to the desk. Its one-line text is the excerpt that was shown,
+     the desk's chosen scenarios stand as they were, and the same row asked for with the agent's name missing carries the suggestion
+     through that question too. */
+  {
+    AS.setCards([{ id: "c-linked", c: "orders", t: "Linked reply", en: "This is about {SCENARIO_INSTRUMENTAL} today.", intents: ["t:wick"] },
+      { id: "c-signed", c: "orders", t: "Signed reply", en: "About {SCENARIO_INSTRUMENTAL}, {AGENT}", intents: ["t:wick"] }]);
+    const seen = await runSelPage(script, { selected: "where is my lamp", suggest: [{ id: "t:wick", name: "Wick" }] },
+      { stop: true, rowsOf: id => pickAnswer("suggest-rows", { id: id }) });
+    const shownRow = pickAnswer("suggest-rows", { id: "t:wick" }).rows.find(r => r.id === "c-linked") || {};
+    seen.key("Enter");
+    const sentCopy = JSON.parse((seen.calls[0] || "copy {}").slice(5));
+    const chosen0 = JSON.stringify(AS.intentIdxs);
+    const gotCopy = pickAnswer("copy", sentCopy);
+    const bare = pickAnswer("copy", { id: "c-linked", vi: 0 });
+    AS.setIntentIdxs([]);
+    ST.lsDel("eNameAsked"); ST.lsDel("eAgent");
+    const askBack = pickAnswer("copy", { id: "c-signed", vi: 0, of: "t:wick" });
+    ST.lsSet("eNameAsked", "1"); ST.lsSet("eAgent", "Kate");
+    let askedText = null;
+    navigator.clipboard = { writeText: t => { askedText = t; return { then() {} }; } };
+    pickAnswer("ask", askBack && askBack.ask);
+    navigator.clipboard = null;
+    const usedGone = uses("c-linked"), goneOf = pickAnswer("copy", { id: "c-linked", vi: 0, of: "t:nothing" });
+    check(shownRow.x === "This is about lantern today." && sentCopy.id === "c-linked" && !!gotCopy && gotCopy.text === shownRow.x
+      && bare.text !== shownRow.x && JSON.stringify(AS.intentIdxs) === chosen0 && chosen0 === "[]"
+      && JSON.stringify(askBack) === JSON.stringify({ ask: { id: "c-signed", vi: 0, of: "t:wick" } }) && askedText === "About lantern, Kate"
+      && goneOf === null && uses("c-linked") === usedGone,
+      "cr4 a reply seen under a suggestion is copied as it was seen, through the agent's-name question too, the desk's chosen scenarios left as they were, and one whose suggestion has gone copies and counts nothing: "
+      + JSON.stringify({ shown: shownRow.x, sent: sentCopy, copied: gotCopy && gotCopy.text, ask: askBack, asked: askedText, gone: goneOf }));
+  }
+  AS.setCards(bandedRow1.map(c => Object.assign({}, c)));
   const tookRow1 = pickAnswer("suggest-take", { id: "t:wick" });
   check(tookRow1 && tookRow1.rows && tookRow1.rows[0] && tookRow1.rows[0].id === "c-linked",
     "6o on a desk where an unlinked card has 5 copies and the linked one has 0, taking the suggestion puts the linked card at row 0: "

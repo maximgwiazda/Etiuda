@@ -14417,7 +14417,7 @@ let pickWin = null, pickLoaded = null, pickOpening = false, pickShown = null;
 let pickTour = false, pickTourAdd = 0, pickTourGo = "";
 /* THE CARET HELPER (shell/caret.cs): beside the asar, or in dist/.caret from the tree; null where there
    is none, which is every platform but Windows, and then the agent pastes as before. */
-const CARET_WHICH_MS = 1500, CARET_WAIT_MS = 150, CARET_PASTE_MS = 4000;
+const CARET_WHICH_MS = 1500, CARET_WAIT_MS = 150, CARET_PASTE_MS = 4000, CARET_FREE_MS = 4500;
 let pickTarget = null, pickPress = 0;           // the window in front at this press, if somebody else's
 function caretTool() {
   if (process.platform !== "win32") return null;
@@ -14456,13 +14456,21 @@ function caretSelection() {
     });
   });
 }
+/* The last paste, for the next copy to wait on, since the helper presses Ctrl+V on whatever the clipboard holds by then. Free once
+   the helper has answered, and after CARET_FREE_MS if it never does, so it cannot hold up every later copy. */
+let pickPasted = Promise.resolve();
 /* Started while the picker is still in front: Windows lets a program started by the window in front
    hand the front to another, and to nothing else. The reply is on the clipboard whatever it answers, and `done` hears
    whether Ctrl+V was pressed. */
 function caretPaste(target, done) {
   const tool = caretTool();
   if (!tool || !target) { setImmediate(() => done(false)); return; }
+  let free = null;
+  pickPasted = new Promise(go => { free = go; });
+  const late = setTimeout(free, CARET_FREE_MS);
   execFile(tool, ["paste", target], { windowsHide: true, timeout: CARET_PASTE_MS }, err => {
+    clearTimeout(late);
+    free();
     if (err) console.error("etiuda: the caret helper answered " + (err.code != null ? err.code : err.message)
       + ", so the reply waits on the clipboard");
     done(!err);
@@ -14833,15 +14841,23 @@ ipcMain.on("etiuda:pick-show", (e) => {
 /* THE COPY. The desk's page makes the text by its own route and counts it, in the other language for `other`; this
    writes it to the clipboard, has the caret helper press Ctrl+V in the window the agent came from, steps aside, and
    says which it was.
-   A reply that signs with a name nobody has given yet is asked in the desk's own window instead. */
+   A reply that signs with a name nobody has given yet is asked in the desk's own window instead.
+   A COPY BELONGS TO THE OPENING IT WAS PRESSED IN: one at a time in it, and once that picker has gone or opened again its
+   answer writes, pastes and hides nothing. */
+let pickCopyOut = 0;
 ipcMain.handle("etiuda:pick-copy", (e, what) => {
   if (!fromPicker(e)) return false;
   if (!pickerWorks()) return false;
   let pick = {};
   try { pick = JSON.parse(String(what || "")) || {}; } catch { pick = {}; }
   const arg = pick.last ? { last: true } : { id: String(pick.id || ""), vi: pick.vi | 0 };
+  if (!pick.last && pick.of) arg.of = String(pick.of).slice(0, 80);
+  const press = pickPress, here = () => press === pickPress && !!pickWin && !pickWin.isDestroyed() && pickWin.isVisible();
+  if (!here() || pickCopyOut === press) return false;
+  pickCopyOut = press;
   if (pick.other) arg.other = 1;
-  return askDesk("copy", arg).then(v => {
+  return askDesk("copy", arg).then(v => (v && typeof v.text === "string" ? pickPasted.then(() => v) : v)).then(v => {
+    if (!here()) return false;
     if (v && typeof v.text === "string") {
       clipboard.writeText(pickClipText(v.text, process.platform));
       caretPaste(pickTarget, showPickNote);
@@ -14850,7 +14866,7 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
     }
     if (v && v.ask) { hidePicker(false); focusDesk(); askDesk("ask", v.ask); }
     return false;
-  });
+  }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });
 /* The main search's own switch, and the ranking it asks for. Preparation returns at once; the passages embed in the
    worker afterwards. A rank before they are ready, or under three letters, is null, and the page keeps the word order. */

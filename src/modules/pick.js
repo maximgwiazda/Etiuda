@@ -15,7 +15,7 @@ import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts
 import { fill, intentFieldAt, intentNavName } from "./intent-text.js";
 import { bumpUseCount, copiedToastMsg } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
-import { wantsAgentName, withAgentName } from "./agent.js";
+import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
 import { t, uiLang } from "./ui-lang.js";
 import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js";
@@ -252,38 +252,58 @@ function pickWords(){
 }
 /* THE TEXT THE DESK'S OWN COPY WOULD MAKE, counted as the desk counts a copy: the fill of the block
    in the card's language, for the chat tab in front. The shell writes it to the clipboard. A reply
-   signing with a name never given is handed back as `ask`, since the question needs the desk. `other` is the desk's
+   signing with a name never given, or naming a role with none chosen, is handed back as `ask`, since the question needs the desk. `other` is the desk's
    Shift+Enter: the next language, at the same block or its last where that language has fewer (copyEntrySel). */
 function pickBlocks(m,other){
   const l=other ? nextContentLang(cardLang(m)) : cardLang(m);
   return {l:l, ps:parts(m,l)};
 }
-function pickCopy(id,vi,other){
+/* What `go` makes with the suggestion `of` as the one scenario chosen, borrowed for that call alone and given back as it was; with no
+   `of`, what it makes as the desk stands; null where the suggestion has gone. */
+function underSuggestion(of,go){
+  if(!of) return go();
+  const id=String(of).slice(0,80), idx=intentIdxOfId(id);
+  if(idx<0||isIntentHiddenIdx(idx)) return null;
+  const mine=intentIdxs.slice();
+  try{ intentIdxs.length=0; intentIdxs.push(idx); return go(); }
+  finally{ intentIdxs.length=0; mine.forEach(i=>intentIdxs.push(i)); }
+}
+/* What the picker is told to ask the desk for, as the copy was asked. */
+function pickAskFor(m,vi,other,of){
+  const ask={id:String(m.id), vi:vi};
+  if(other) ask.other=1;
+  if(of) ask.of=String(of).slice(0,80);
+  return {ask:ask};
+}
+function pickCopy(id,vi,other,of){
   const m=findCard(String(id||""));
   if(!m) return null;
   const {l,ps}=pickBlocks(m,other);
   vi=vi|0;
   if(other && ps.length) vi=Math.min(vi,ps.length-1);
   if(vi<0 || vi>=ps.length) return null;
-  if(wantsAgentName(ps[vi])) return {ask:other ? {id:String(m.id), vi:vi, other:1} : {id:String(m.id), vi:vi}};
+  if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
   let text=null;
   withAgentName(ps[vi],()=>{
+    text=underSuggestion(of,()=>fill(ps[vi],m,0,l));
+    if(text==null) return;
     bumpUseCount(m.id,l,vi);
     eNoteRecent(m.id,vi);
     noteCopy();
-    text=fill(ps[vi],m,0,l);
   },null);
   return text==null ? null : {text:text};
 }
 /* In the desk's window, which the shell has just focused: the desk's own question, then its own copy. */
-function pickAsk(id,vi,other){
+function pickAsk(id,vi,other,of){
   const m=findCard(String(id||""));
   if(!m) return null;
   const {l,ps}=pickBlocks(m,other);
   vi=vi|0;
   if(vi<0 || vi>=ps.length) return null;
   withAgentName(ps[vi],()=>{
-    copy(fill(ps[vi],m,0,l), copiedToastMsg(m,l,vi,ps.length), cardCommits(m));
+    const text=underSuggestion(of,()=>fill(ps[vi],m,0,l));
+    if(text==null) return;
+    copy(text, copiedToastMsg(m,l,vi,ps.length), cardCommits(m));
     bumpUseCount(m.id,l,vi);
     eNoteRecent(m.id,vi);
   },null,m);
@@ -423,14 +443,9 @@ function answerPick(op,argText){
      with the intent borrowed for the length of the lookup and given back as it was. Nothing is picked, selected,
      counted or drawn on the desk, so only the agent's own click or Enter takes a suggestion (embed-suggest e6). */
   if(op==="suggest-rows"){
-    const id=String(a.id||"").slice(0,80);
-    const idx=intentIdxOfId(id);
-    if(!id||idx<0||isIntentHiddenIdx(idx)) return null;
-    const mine=intentIdxs.slice();
-    let found;
-    try{ intentIdxs.length=0; intentIdxs.push(idx); found=pickFound(""); }
-    finally{ intentIdxs.length=0; mine.forEach(i=>intentIdxs.push(i)); }
-    return {rows:found.rows, count:found.count};
+    if(!a.id) return null;
+    const found=underSuggestion(a.id,()=>pickFound(""));
+    return found && {rows:found.rows, count:found.count};
   }
   if(op==="tab"){
     if(a.id!=="tabNext" && a.id!=="tabPrev" && a.id!=="tabNew") return null;
@@ -455,11 +470,11 @@ function answerPick(op,argText){
   if(op==="search-shortlist") return searchShortlist(String(a.q==null?"":a.q));
   if(op==="search-reorder") return searchReorder(a);
   if(op==="copy"){
-    if(!a.last) return pickCopy(a.id,a.vi,a.other);
+    if(!a.last) return pickCopy(a.id,a.vi,a.other,a.of);
     const r=eLastRecent();
     return r ? pickCopy(r.id,r.vi,a.other) : null;
   }
-  if(op==="ask") return pickAsk(a.id,a.vi,a.other);
+  if(op==="ask") return pickAsk(a.id,a.vi,a.other,a.of);
   return null;
 }
 /* A COMBINATION ANOTHER PROGRAM HOLDS IS SAID, at each launch it is, with the way to choose another: the picker

@@ -14012,6 +14012,7 @@ What is typed here stays in this browser.`;
     syncRoleWheel: () => syncRoleWheel,
     typeAgentName: () => typeAgentName,
     wantsAgentName: () => wantsAgentName,
+    wantsRole: () => wantsRole,
     wireNameField: () => wireNameField,
     wirePaxFill: () => wirePaxFill,
     withAgentName: () => withAgentName
@@ -16765,6 +16766,9 @@ What is typed here stays in this browser.`;
   }
   function roleHeld() {
     return !!(roleSel && String(roleSel.value || "").trim());
+  }
+  function wantsRole(raw) {
+    return /\x7bROLE\x7d/.test(String(raw || "")) && !roleHeld();
   }
   function bringOutRoleWheel() {
     if (!document.body.classList.contains("role-waits")) return false;
@@ -48964,31 +48968,54 @@ What is typed here stays in this browser.`;
     const l = other ? nextContentLang(cardLang(m)) : cardLang(m);
     return { l, ps: parts(m, l) };
   }
-  function pickCopy(id, vi, other) {
+  function underSuggestion(of, go) {
+    if (!of) return go();
+    const id = String(of).slice(0, 80), idx = intentIdxOfId(id);
+    if (idx < 0 || isIntentHiddenIdx(idx)) return null;
+    const mine = intentIdxs.slice();
+    try {
+      intentIdxs.length = 0;
+      intentIdxs.push(idx);
+      return go();
+    } finally {
+      intentIdxs.length = 0;
+      mine.forEach((i) => intentIdxs.push(i));
+    }
+  }
+  function pickAskFor(m, vi, other, of) {
+    const ask2 = { id: String(m.id), vi };
+    if (other) ask2.other = 1;
+    if (of) ask2.of = String(of).slice(0, 80);
+    return { ask: ask2 };
+  }
+  function pickCopy(id, vi, other, of) {
     const m = findCard(String(id || ""));
     if (!m) return null;
     const { l, ps } = pickBlocks(m, other);
     vi = vi | 0;
     if (other && ps.length) vi = Math.min(vi, ps.length - 1);
     if (vi < 0 || vi >= ps.length) return null;
-    if (wantsAgentName(ps[vi])) return { ask: other ? { id: String(m.id), vi, other: 1 } : { id: String(m.id), vi } };
+    if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
     let text = null;
     withAgentName(ps[vi], () => {
+      text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
+      if (text == null) return;
       bumpUseCount(m.id, l, vi);
       eNoteRecent(m.id, vi);
       noteCopy();
-      text = fill(ps[vi], m, 0, l);
     }, null);
     return text == null ? null : { text };
   }
-  function pickAsk(id, vi, other) {
+  function pickAsk(id, vi, other, of) {
     const m = findCard(String(id || ""));
     if (!m) return null;
     const { l, ps } = pickBlocks(m, other);
     vi = vi | 0;
     if (vi < 0 || vi >= ps.length) return null;
     withAgentName(ps[vi], () => {
-      copy(fill(ps[vi], m, 0, l), copiedToastMsg(m, l, vi, ps.length), cardCommits(m));
+      const text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
+      if (text == null) return;
+      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m));
       bumpUseCount(m.id, l, vi);
       eNoteRecent(m.id, vi);
     }, null, m);
@@ -49143,20 +49170,9 @@ What is typed here stays in this browser.`;
       return withIndex(Object.assign({ who: activeTabName(), name: paxVal, lang, langs: CONTENT_LANGS.length, last: pickLastRow(), picked }, pickFound("")), "");
     }
     if (op === "suggest-rows") {
-      const id = String(a.id || "").slice(0, 80);
-      const idx = intentIdxOfId(id);
-      if (!id || idx < 0 || isIntentHiddenIdx(idx)) return null;
-      const mine = intentIdxs.slice();
-      let found;
-      try {
-        intentIdxs.length = 0;
-        intentIdxs.push(idx);
-        found = pickFound("");
-      } finally {
-        intentIdxs.length = 0;
-        mine.forEach((i) => intentIdxs.push(i));
-      }
-      return { rows: found.rows, count: found.count };
+      if (!a.id) return null;
+      const found = underSuggestion(a.id, () => pickFound(""));
+      return found && { rows: found.rows, count: found.count };
     }
     if (op === "tab") {
       if (a.id !== "tabNext" && a.id !== "tabPrev" && a.id !== "tabNew") return null;
@@ -49186,11 +49202,11 @@ What is typed here stays in this browser.`;
     if (op === "search-shortlist") return searchShortlist(String(a.q == null ? "" : a.q));
     if (op === "search-reorder") return searchReorder(a);
     if (op === "copy") {
-      if (!a.last) return pickCopy(a.id, a.vi, a.other);
+      if (!a.last) return pickCopy(a.id, a.vi, a.other, a.of);
       const r = eLastRecent();
       return r ? pickCopy(r.id, r.vi, a.other) : null;
     }
-    if (op === "ask") return pickAsk(a.id, a.vi, a.other);
+    if (op === "ask") return pickAsk(a.id, a.vi, a.other, a.of);
     return null;
   }
   function hotkeyNotice() {

@@ -3226,13 +3226,13 @@ const CARD_B = {
         UL.toastHtml("Plain", false, false), UL.toastHtml("No", true, true).indexOf("t-stamp")].join("|"), "true|true|true||-1");
     });
   /* THE SITES NO NODE LEG CAN CALL, held as text: each needs a document. Every copy route hands the
-     toast the card's stamp; the head puts the stamp after the title, and a patched card files its
+     toast the card's stamp, the picker's filling its text first; the head puts the stamp after the title, and a patched card files its
      badges after the stamp as a rebuild does; the editor's two saves write the list and the stamp. */
   const src = f => fs.readFileSync(join(MODDIR, f), "utf8");
   check("list-pointer.js", "814O every copy route of a card hands the toast the card's stamp",
     () => eq(["list-pointer.js", "copy-entry.js", "pick.js"].map(f => {
       const s = src(f);
-      return f + ":" + (s.split("copy(fill(").length - 1) + "/" + (s.split("), cardCommits(m));").length - 1);
+      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m));").length - 1);
     }).join(","), "list-pointer.js:1/1,copy-entry.js:2/2,pick.js:1/1"));
   check("card-body.js", "814P the stamp follows a reply's title before its badges, and a patched card files its badges after the stamp",
     () => {
