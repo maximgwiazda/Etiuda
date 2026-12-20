@@ -1,7 +1,7 @@
 /* PRIVACY SENDS: what the licence's privacy clause promises, held against what leaves the computer or sits at the relay.
  * node tests/privacy-sends.mjs
  * Three legs, each with a green control beside it: the relay's stored values after a seated hello (P2); the key of a person's synced
- * files, which stands in that person's own cloud folder and is in nothing the shell sends our servers (P3); and what the AI connection
+ * files, which the licence service keeps with the person's account and which is in nothing else the shell sends (P3); and what the AI connection
  * test sends while AI use is off (P4). A leg is red exactly where the product breaks the clause. P3's plants put a key into what a copy
  * of the shell's text sends, skipped under ETIUDA_PLANTS=off. No window, no network, no product file is written. */
 import fs from "node:fs";
@@ -132,41 +132,23 @@ async function relayLeg() {
     "p2m a member's hello on a team holding a raw lead person row leaves it hashed, the lead's own hash (" + member.status + ", found after: " + (afterMember.join("; ") || "none") + ")");
 }
 
-/* ---- P3: the key of a person's synced files: in the person's own cloud folder, and in nothing our servers are sent ---- */
-async function folderLeg() {
-  const L = require(path.join(ROOT, "shell", "sync", "store.cjs"));
-  /* A stand-in for the provider's service: it keeps the file the folder writes and records every body sent. No request goes out. */
-  function service(kind) {
-    const sent = []; let file = null;
-    const ask = async (method, url, headers, body) => {
-      const text = body ? Buffer.from(body).toString("utf8") : "";
-      if (method !== "GET") sent.push(text);
-      const j = o => ({ status: 200, bytes: Buffer.from(JSON.stringify(o)) });
-      if (kind === "microsoft") {
-        if (method === "GET" && url === L.GRAPH) return j({});
-        if (method === "GET") return file === null ? { status: 404, bytes: Buffer.from("{}") } : { status: 200, bytes: Buffer.from(file) };
-        file = text; return { status: 201, bytes: Buffer.from("{}") };
-      }
-      if (method === "GET" && /alt=media/.test(url)) return file === null ? { status: 404, bytes: Buffer.from("{}") } : { status: 200, bytes: Buffer.from(file) };
-      if (method === "GET") return j({ files: file === null ? [] : [{ id: "f1", createdTime: "t" }] });
-      file = method === "POST" ? text.split("\r\n\r\n").slice(-1)[0].replace(/\r\n--etiuda-[0-9a-f]+--$/, "") : text;
-      return j({});
-    };
-    return { sent, ask };
-  }
+/* ---- P3: the key of a person's synced files: in the licence service's row for that person, and in nothing else our servers are sent ---- */
+async function keysLeg() {
+  const L = require(path.join(ROOT, "shell", "sync", "store.cjs")), { rowStand } = require("./store-keys-stand.cjs");
   const rand = n => crypto.randomBytes(n);
   const SRC = shellText(ROOT);
   const VALUES = ["const SIGNIN_FORM_MAX =", "let SIGNIN_SERVICE =", "let SIGNOUT_SERVICE =", "const SIGNIN_BODY_MAX =", "const STORE_GRANT_LINE =", "const STORE_PKCS8 =", "function canonJson(",
     "function storeServiceAt(", "function storeGrantBytes(", "function storeGrantBody(", "function storeGrantAnswer(", "function storeLeadSign(", "function storeCreateBytes(", "function storeRelayAt("];
-  const SENDERS = ["signinPost", "signinServiceAsk", "relayRequest", "storeGrant", "storeRelayPost", "storeRelayCreate", "storeRelayRenew", "storeRelayEnrol"];
+  const SENDERS = ["signinPost", "signinServiceAsk", "relayRequest", "storeKeysPost", "storeGrant", "storeRelayPost", "storeRelayCreate", "storeRelayRenew", "storeRelayEnrol"];
   /* One computer's own senders, the shell's code over a fetch that keeps each request whole (address, headers and body) and answers as
      the service and the relay do. `plant` changes the code first. */
-  function senders(plant) {
+  function senders(row, plant) {
     const desk = keyPair(true), sent = [], listed = [];
     const answer = o => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
     const deskFetch = async (url, init) => {
       const body = init.body ? Buffer.from(init.body).toString("utf8") : "", j = body ? JSON.parse(body) : {};
       sent.push({ url: String(url), text: [String(url), JSON.stringify(init.headers || {}), body].join("\n") });
+      if (/\/store\/keys$/.test(url)) { const r = await row.ask(j); return new Response(r.bytes, { status: r.status, headers: { "content-type": "application/json" } }); }
       if (/\/store\/grant$/.test(url)) return answer({ ok: true, grant: { kind: "etiuda-store-grant", lead: j.lead, sig: { value: "" } }, store: { kind: "etiuda-store-certificate", desk: j.desk } });
       if (/\/enrol$/.test(url)) { listed.push(Object.assign({}, j.key, { t: j.t, sig: j.sig })); return answer({ rev: listed.length, keys: listed }); }
       return answer({});
@@ -176,36 +158,36 @@ async function folderLeg() {
       if (code.split(plant[0]).length !== 2) throw new Error("the plant's line stands once: " + plant[0]);
       code = code.replace(plant[0], () => plant[1]);
     }
-    const S = new Function("crypto", "net", "deskFetch", "StoreLib", "signinSign", "signinDoorAddressOk", "SIGNIN_DESK_PACKED",
-      code + "\nreturn { " + SENDERS.join(", ") + " };")(crypto, { fetch() {} }, deskFetch, () => L, bytes => signHex(desk, bytes), () => true, true);
+    const S = new Function("crypto", "net", "deskFetch", "StoreLib", "signinSign", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "harnessLaunch", "signinLabHeld",
+      code + "\nreturn { " + SENDERS.join(", ") + " };")(crypto, { fetch() {} }, deskFetch, () => L, bytes => signHex(desk, bytes), () => true, true, () => false, () => false);
     return Object.assign(S, { desk, sent });
   }
-  /* The first computer's look over an empty folder and a second computer's over the folder it left: the product writes and reads the key
-     file through the provider's own folder object, and asks the service and the relay through the shell's own senders. */
-  async function twoLooks(kind, plant) {
-    const sv = service(kind), sent = [], looks = [];
+  /* The first computer's look over no row and a second computer's over the row it left, each asking the licence service and the relay through
+     the shell's own senders. */
+  async function twoLooks(plant) {
+    const row = rowStand(), sent = [], looks = [];
     for (let i = 0; i < 2; i++) {
-      const me = senders(plant), id = { id: me.desk.keyId, key: me.desk.pub };
-      looks.push(await L.storeLook({ folder: L.folderFor(kind, { token: () => "t", ask: sv.ask }), local: () => null, keep() {}, rand, url: "https://relay.example/r",
+      const me = senders(row, plant), id = { id: me.desk.keyId, key: me.desk.pub };
+      looks.push(await L.storeLook({ keeper: L.keeper({ kind: "own", ask: body => me.storeKeysPost(id.key, body) }), local: () => null, keep() {}, rand, url: "https://relay.example/r",
         me: { id: id.id, pub: id.key, desk: id.id }, grant: (rt, lead, extra) => me.storeGrant(id.key, rt, lead, extra),
         relay: { create: me.storeRelayCreate, renew: me.storeRelayRenew, enrol: (keys, cert, on) => me.storeRelayEnrol(keys, cert, id, on) }, made: null }));
       sent.push(...me.sent);
     }
-    return { folder: sv.sent, sent, looks, keys: looks[0].keys || {} };
+    return { row: row.text, sent, looks, keys: looks[0].keys || {} };
   }
   /* Whether any body holds the content key or the lead key's seed. */
   const holds = (sent, secret) => sent.some(t => t.includes(secret));
-  const HEX64 = /^[0-9a-f]{64}$/, routeOf = r => (/store\/grant$/.test(r.url) ? "store/grant" : r.url.replace(/^.*\//, ""));
-  /* What our servers were sent that holds either key, by route. */
-  const leaks = r => r.sent.filter(x => holds([x.text], r.keys.k) || holds([x.text], r.keys.s)).map(routeOf);
-  const ROUTES = "store/grant,teams,enrol,store/grant,grant,enrol"; /* the service's grant, then the relay's making or renewal and the enrolment */
-  for (const kind of ["microsoft", "google"]) {
-    const r = await twoLooks(kind), k = r.keys.k, sd = r.keys.s, routes = r.sent.map(routeOf).join(",");
-    const stands = HEX64.test(String(k)) && HEX64.test(String(sd)) && r.looks.every(l => l.state === "on" && l.keys.k === k) && routes === ROUTES;
-    check(stands, "p3c-" + kind + " two computers come on over one folder through the shell's own senders (" + r.looks.map(l => l.state + (l.why ? "/" + l.why : "")).join(", ") + "; sent " + routes + ")");
-    check(stands && holds(r.folder, k), "p3-" + kind + " the key that opens the person's synced files is kept in that person's own " + kind + " folder");
-    check(stands && leaks(r).length === 0, "p3v-" + kind + " nothing our servers are sent holds that key or the seed beside it (" + (stands ? leaks(r).join(",") || "none" : "the looks did not stand") + ")");
-  }
+  const HEX64 = /^[0-9a-f]{64}$/, routeOf = r => (/store\/(grant|keys)$/.test(r.url) ? r.url.replace(/^.*\/store\//, "store/") : r.url.replace(/^.*\//, ""));
+  /* What else our servers were sent that holds either key, by route. */
+  const leaks = r => r.sent.filter(x => routeOf(x) !== "store/keys" && (holds([x.text], r.keys.k) || holds([x.text], r.keys.s))).map(routeOf);
+  const r = await twoLooks(), k = r.keys.k, sd = r.keys.s, routes = r.sent.map(routeOf).join(",");
+  /* The row read and made, the service's grant, the relay's making and the enrolment; then the row read, the grant, the renewal and the enrolment. */
+  const ROUTES = "store/keys,store/grant,teams,store/keys,enrol,store/keys,store/grant,grant,enrol";
+  const inOrder = routes.split(",").filter(x => x !== "store/keys").join(",") === ROUTES.split(",").filter(x => x !== "store/keys").join(",");
+  const stands = HEX64.test(String(k)) && HEX64.test(String(sd)) && r.looks.every(l => l.state === "on" && l.keys.k === k) && inOrder;
+  check(stands, "p3c two computers come on over one row through the shell's own senders (" + r.looks.map(l => l.state + (l.why ? "/" + l.why : "")).join(", ") + "; sent " + routes + ")");
+  check(stands && holds([r.row], k) && holds([r.row], sd), "p3 the key that opens the person's synced files is kept in that person's own row at the licence service");
+  check(stands && leaks(r).length === 0, "p3v nothing else our servers are sent holds that key or the seed beside it, the relay above all (" + (stands ? leaks(r).join(",") || "none" : "the looks did not stand") + ")");
   /* Plants: a key put in what the relay is sent, at each of its three routes, turns p3v red. */
   for (const [at, from, to] of [
     ["enrol", "Object.assign({ key, t, sig:", "Object.assign({ k: keys.k, key, t, sig:"],
@@ -213,14 +195,14 @@ async function folderLeg() {
     ["grant", "\"/grant\", { grant: grant })", "\"/grant\", { grant: grant, k: keys.k })"],
   ]) {
     if (PLANTS_OFF) { console.log("  skip p3v plant, a key in what " + at + " is sent"); continue; }
-    const r = await twoLooks("microsoft", [from, to]), found = leaks(r);
+    const r = await twoLooks([from, to]), found = leaks(r);
     check(found.length > 0 && found.every(x => x === at), "p3v plant: a key in what " + at + " is sent is found (" + (found.join(",") || "none") + ")");
   }
-  /* Control: the mark "Turn off everywhere" writes holds no key, and the scan sees a key in a text that has one. */
-  const sv = service("microsoft"), ended = L.folderFor("microsoft", { token: () => "t", ask: sv.ask });
-  const fk = L.freshKeys(rand, "https://relay.example/r");
-  await ended.write(L.endedText(fk.rt));
-  check(sv.sent.length === 1 && !holds(sv.sent, fk.k), "p3k control: the ended mark written to the folder holds no key");
+  /* Control: what "Off everywhere" asks of the row holds no key, and the scan sees a key in a text that has one. */
+  const ended = rowStand(), fk = L.freshKeys(rand, "https://relay.example/r"), keeper = L.keeper({ kind: "own", ask: ended.ask });
+  ended.text = L.keyText(fk);
+  await keeper.end((await keeper.read()).rev);
+  check(ended.sent.length === 2 && !holds(ended.sent, fk.k) && !holds([ended.text], fk.k), "p3k control: ending the row sends no key and leaves none in it");
   check(holds([L.keyText(fk)], fk.k), "p3s the scan finds the key in a text that holds it");
 }
 
@@ -278,7 +260,7 @@ async function aiLeg() {
     + ", answer " + JSON.stringify(offAnswer) + ")");
 }
 
-for (const [name, leg] of [["P2", relayLeg], ["P3", folderLeg], ["P4", aiLeg]]) {
+for (const [name, leg] of [["P2", relayLeg], ["P3", keysLeg], ["P4", aiLeg]]) {
   try { await leg(); } catch (e) { check(false, name + " the leg threw: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e)); }
 }
 console.log("privacy-sends " + (failed ? "FAILED " + failed + " of " : "passed ") + asserted + " check(s)");

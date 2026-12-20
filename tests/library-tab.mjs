@@ -1025,7 +1025,7 @@ await checkAsync("L33 with a ledger, the sync words stand while the look is chec
   const had = ST.lsGet("eUiLang");
   const bad = [];
   const lines = [["checking", {}], ["resuming", {}], ["again", { why: "offline", at: 1 }], ["spent", { why: "unreached" }], ["paused", { since: 1 }],
-    ["lapsed", {}], ["refused", { why: "relay" }], ["signin-refused", {}], ["unavailable", { why: "no-drive" }]];
+    ["lapsed", {}], ["refused", { why: "relay" }], ["signin-refused", {}], ["unavailable", { why: "keyring" }]];
   try {
     for (const lang of ["en", "pl"]) {
       RP.setUiLang(lang); await settle();
@@ -1042,13 +1042,13 @@ await checkAsync("L33 with a ledger, the sync words stand while the look is chec
 });
 
 /* WITH THE SWITCH OFF AND THE LEDGER KEPT, the clear's words say the absence is published when sync is turned on again: in the row, the question, the
-   toast (as with sync on), the bring-back row, whatever puts the switch off (the person's, the organisation's, the folder not yet allowed, a removal). */
+   toast (as with sync on), the bring-back row, whatever puts the switch off (the person's, the organisation's, a removal). */
 await checkAsync("L34 with the switch off and the ledger kept, the clear's row, question, toast and bring-back row use the variant words, EN and PL; with no ledger (an ended store reads the same) the old words", async () => {
   if (wired) return wired;
   const RP = await import(MOD("repaint.js"));
   const had = ST.lsGet("eUiLang");
   const bad = [];
-  const offs = [["off", {}], ["org-off", { held: true }], ["ungiven", {}], ["removed", { why: "cap" }], ["ask", {}]];
+  const offs = [["off", {}], ["org-off", { held: true }], ["removed", { why: "cap" }], ["ask", {}]];
   try {
     for (const lang of ["en", "pl"]) {
       RP.setUiLang(lang); await settle();

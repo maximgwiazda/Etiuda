@@ -107,8 +107,8 @@ const FORK_SAID = {
 };
 const FORKS_MAX = 64, FORKS_TO_MAX = 16;
 /* A desk left behind by a handover to a key with a box of its own and the key change after it: what it says once, the
-   copywriter's words. */
-const STRANDED_SAID = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. A new invitation from the team leader is required to rejoin.";
+   copywriter's words. Its mirror keeps the last files it opened. */
+const STRANDED_SAID = "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog. Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.";
 /* The most keys a batch's invitation places are tried under for a desk's own copy (copiesByWriter). */
 const COPY_WRITERS_MAX = 8;
 /* The page shows this while a relay request waits. After the one upload the channel says the same line, once, where an
@@ -514,6 +514,7 @@ function stateOf(x, now) {
   if (Number.isSafeInteger(x.skew)) s.skew = x.skew;
   if (typeof x.made === "string" && MADE_RE.test(x.made)) s.made = x.made;
   s.suspect = x.suspect === true; /* plant:remade-ask-kept */
+  if (x.waited === true) s.waited = true;
   if (Array.isArray(x.afresh) && x.afresh.length) s.afresh = x.afresh.filter(k => typeof k === "string").slice(0, 100000); /* plant:afresh-kept */
   if (typeof x.rootId === "string" && x.rootId.length <= 64) s.rootId = x.rootId;
   s.tokenUsed = x.tokenUsed === true;
@@ -768,6 +769,16 @@ function createProgram(opts) {
       return true;
     }
     return false;
+  }
+  /* A key this desk was left behind for (noteBehind), held now from elsewhere, a sign-in's: the files met without it were passed over, the
+     new lead's handover among them, so the list is read again from the start, once. */
+  function behindOpens() {
+    const top = typeof o.sealEpoch === "function" ? o.sealEpoch() : null, held = e => !!(typeof o.keyFor === "function" && o.keyFor(e));
+    const due = Object.keys(st.behind).filter(w => { const a = st.behind[w].above; return a > 0 && (held(a) || (isCount(top) && top > a && held(top))); });
+    if (!due.length) return;
+    for (const w of due) st.behind[w].above = 0;
+    st.relistFrom = 1; /* plant:behind-relist */
+    persist();
   }
   function unstrand() {
     st.stranded = null;
@@ -2266,7 +2277,7 @@ function createProgram(opts) {
     state: () => st,
     /* The latest fork this desk has seen, {kind, from, to} by key ids, or null. */
     fork: () => (st.fork ? { kind: st.fork.kind, from: st.fork.from, to: st.fork.to.slice() } : null),
-    judgeBehind,
+    judgeBehind, behindOpens,
     /* Left behind (judgeBehind): the epoch it holds, the one it cannot open, and whether the agent dismissed the notice. */
     stranded: () => (st.stranded ? { epoch: st.stranded.epoch, above: st.stranded.above, seen: st.stranded.seen } : null),
     strandedSeen() { if (st.stranded && !st.stranded.seen) { st.stranded.seen = true; persist(); } },
@@ -2290,6 +2301,10 @@ function createProgram(opts) {
       delete st.relistFrom;
       persist();
     },
+    /* Before it is let in a desk may be listed a part of the team's files, and its place moves past the rest: so once let in it reads the list
+       from the start again, however it came to wait. */
+    waitsIn() { if (st.waited !== true) { st.waited = true; persist(); } },
+    letIn() { if (st.waited === true) { delete st.waited; st.relistFrom = 1; persist(); } },
     relisted(seq, id) { return Number.isSafeInteger(st.relistTo) && seq <= st.relistTo && api.knows(id); },
     markTokenUsed(id) {
       st.tokenUsed = true;
@@ -2491,7 +2506,7 @@ function createProgram(opts) {
    under; invite() on a desk joining at the door as {door, box, inv}, box the lead's box as 64 hex; inviteKeys() on the lead's side, the live
    invitations as {id, key}; agree(box) the 32-byte X25519 agreement of this program's own box with another's, given as 64
    hex, or null: the lead's with a desk's, a desk's with the lead's, for a desk's own copy of the team file and for the
-   lead's answer; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
+   lead's answer; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
    url, headers, body) answering {status, header(name), bytes} and throwing where the relay does not answer; connect(url,
    headers, {message, close}) a socket or null; write(abs, text) the shell's atomic write; say(line); onTeam() after a team
    file lands; onRemoved() once, when the relay refuses this desk as removed and the shell is listening, after which
@@ -2511,7 +2526,7 @@ function createChannel(opts) {
     const text = JSON.stringify(s);
     if (typeof o.write === "function") o.write(stateFile, text); else writeWhole(stateFile, text);
   };
-  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e) });
+  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e), sealEpoch: () => (typeof o.sealEpoch === "function" ? o.sealEpoch() : null) });
   const base = String(o.url || "").replace(/\/+$/, "") + "/t/" + o.rt + "/";
   const pollMs = Number.isFinite(o.pollMs) ? o.pollMs : POLL_MS;
   const seatRenewMs = Number.isSafeInteger(o.seatRenewMs) && o.seatRenewMs > 0 ? o.seatRenewMs : SEAT_RENEW_MS;
@@ -2871,6 +2886,7 @@ function createChannel(opts) {
      session goes on as any desk's, and the invitation's session reads only the lead's answer. */
   /* This invitation's one request is up: by its id where the invitation names one (board 918, so a fresh invitation after an
      earlier one sends its own request), else by the program's one mark. */
+  function readsWaiting() { return typeof o.reads === "function" && o.reads() === true; }
   function invitedNow() {
     const id = ctx().inviteId;
     return id ? prog.inviteSent(id) === true : prog.state().invited === true;
@@ -2896,13 +2912,17 @@ function createChannel(opts) {
     /* Not taken, it stays owed, and goes at the next sign in on this desk as before. */
     try { await upload(op, who, sealing, (m, rel, c) => call(m, rel, Object.assign({ auth: true }, c))); } catch { /* owed still */ }
   }
+  /* While a waiting desk reads, its one session serves the whole reading: the relay counts every hello against the person's computers together. */
+  let waitReading = false;
   async function ensureSession() {
     let moved = false;
     moved = seatMoved(); /* plant:seat-moved-drop */
     if (moved) await seatOut(); /* plant:seat-out */
     if (moved) { session = null; dropSocket(); }
     const id = ctx().inviteId;
-    if (session && session.by === "invite" && (id ? prog.inviteSent(id) === true : prog.state().invited === true)) {
+    let asks = true;
+    asks = !waitReading; /* plant:wait-one-session */
+    if (asks && session && session.by === "invite" && (id ? prog.inviteSent(id) === true : prog.state().invited === true)) {
       const k = await keySession();
       if (k.ok) return k;
       /* Not enrolled yet is the wait, said by the answer fetch, not a fault. */
@@ -2938,6 +2958,8 @@ function createChannel(opts) {
     /* What it holds for the last page: bytes and description where the bytes fit, the description as listed for every held row. */
     const kept = new Map(), listed = new Map();
     let keptBytes = 0;
+    if (session && session.by === "key") prog.letIn(); /* plant:wait-relist */
+    prog.behindOpens();
     prog.relist();
     for (let round = 0; round < 1000; round++) {
       const st = prog.state();
@@ -3608,9 +3630,22 @@ function createChannel(opts) {
     pastKeep = !s.ok && s.reason === "not-enrolled" && !helloNoTeam && !!owedWithdrawal(); /* plant:withdraw-past-keep */
     if (pastKeep) return withdrawUnkept(owedWithdrawal());
     if (!s.ok) return s;
+    if (session && session.by === "invite") prog.waitsIn();
     if (session && session.by === "invite" && invitedNow()) {
       const w = await withdrawOwed(); /* plant:e4-withdraw-send */
-      return w || pullAnswer();
+      if (w) return w;
+      /* The answer comes before the reading, so a list that keeps failing never hides a refusal, after which nothing more is fetched. */
+      const a = await pullAnswer(); /* plant:wait-answer-first */
+      /* A desk whose sign-in was handed the team's key reads on while its request waits, where the relay lists to it; refused, it waits. */
+      if (session && readsWaiting()) {
+        waitReading = true;
+        try {
+          const c = await catchUp(); /* plant:wait-reads */
+          if (!c.ok && c.reason !== "not-enrolled") return c;
+          if (c.ok) await retryPending();
+        } finally { waitReading = false; }
+      }
+      return a;
     }
     if (prog.suspect()) {
       const fresh = await copyIsNew();
@@ -3625,6 +3660,8 @@ function createChannel(opts) {
     const f = await flush();
     if (answerDue) await writeAnswer(answerDue);
     ensureSocket();
+    /* The relay lists to a waiting desk from its request on, so the cycle that sent it is followed by one that reads. */
+    if (f.ok && readsWaiting() && session && session.by === "invite" && invitedNow()) again = true; /* plant:wait-reads-now */
     return f;
   }
 

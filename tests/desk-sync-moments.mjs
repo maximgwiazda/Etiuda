@@ -12,8 +12,8 @@
  *   c9d firstSay: "on" only at the first look with sync on that made the store
  *   m1  the Account row in its three states, the reason behind a press, the switch only where it acts, held by policy fixed with its lock
  *   m2  Off is this computer, at once and with no bubble; Delete the synced copy asks once (Delete, Cancel filled and last) and goes to the
- *       shell as everywhere; Escape and Cancel change nothing; On goes at once, unasked, and where the folder was never given it is the
- *       shell's storeConsent, from an On marked for the trusted click, with no bubble before the provider's page
+ *       shell as everywhere; Escape and Cancel change nothing; On goes at once, unasked
+ *   m6  a row waiting for a sign-in in the browser carries Sign in again beside its reason, which opens the account's own sign-in
  *   m3  the row, the reason and the confirmation in Polish
  *   r1  storeRow's line for each state
  *   c9e no question about whose the desk is, wherever it might have stood: the account button, the row, a view that waits
@@ -44,7 +44,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 47;
+const EXPECTED = 46;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STORE = path.join(E.ROOT, "shell", "sync", "store.cjs");
 const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
@@ -56,6 +56,8 @@ const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.
 const urlOf = name => "file:///" + path.join(lab, name).replace(/\\/g, "/");
 let browser = null;
 
+const KEYRING_PL = "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. "
+  + "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
 const SAID_EN = "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.";
 const ON = { shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "" };
 
@@ -79,7 +81,7 @@ async function boot({ lang = "en", theme = "light", page: name = "etiuda.html", 
       storeOpened: () => { window.__st.opened = (window.__st.opened || 0) + 1; },
       storeSet: async w => { window.__st.sets.push(w); return null; },
       openSetAside: async (...args) => { window.__st.openAsideCalls.push(args); return window.__st.openAsideResult; },
-      storeConsent: async () => { window.__st.sets.push("consent"); return "asked"; },
+      signIn: async id => { window.__st.sets.push("signin:" + id); return null; },
       onStore: fn => { window.__st.tell = fn; },
     };
   }, lang, theme, view, seat);
@@ -162,10 +164,6 @@ async function whyOf(page) {
    "" where the state says it all; {TIME} is read from the page's own clock. */
 const AT = Date.UTC(2026, 10, 16, 13, 7, 41);
 const TRUE_LINES = [
-  ["a try set, the folder not reached", { line: "again", why: "offline", at: AT }, "Sync paused: this computer cannot reach the Microsoft account. Retries at {TIME}.",
-    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z kontem Microsoft. Ponowna próba nastąpi o {TIME}.", "switch"],
-  ["a try set, the folder not reached, on Google", { line: "again", why: "offline", at: AT }, "Sync paused: this computer cannot reach the Google account. Retries at {TIME}.",
-    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z kontem Google. Ponowna próba nastąpi o {TIME}.", "switch", "google"],
   ["a try set, the service not reached", { line: "again", why: "unreached", at: AT }, "Sync paused: this computer cannot reach our service. Retries at {TIME}.",
     "Synchronizacja wstrzymana: ten komputer nie może połączyć się z naszą usługą. Ponowna próba nastąpi o {TIME}.", "switch"],
   ["a try set, the relay not reached", { line: "again", why: "relay", at: AT }, "Sync paused: this computer cannot reach our service. Retries at {TIME}.",
@@ -174,8 +172,6 @@ const TRUE_LINES = [
     "Synchronizacja wstrzymana: nasza usługa jest teraz zajęta. Ponowna próba nastąpi o {TIME}.", "switch"],
   ["a try set, its time not told", { line: "again", why: "unreached" }, "Sync paused: this computer cannot reach our service. Retries automatically.",
     "Synchronizacja wstrzymana: ten komputer nie może połączyć się z naszą usługą. Ponowna próba nastąpi automatycznie.", "switch"],
-  ["the tries spent, the folder not reached", { line: "spent", why: "offline" }, "Sync paused: this computer cannot reach the Microsoft account. Retries on next start and daily.",
-    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z kontem Microsoft. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"],
   ["the tries spent, the service busy", { line: "spent", why: "rate" }, "Sync paused: our service is busy. Retries on next start and daily.",
     "Synchronizacja wstrzymana: nasza usługa jest teraz zajęta. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"],
   ["a new store under policy", { line: "anew", held: true }, "Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.",
@@ -191,15 +187,11 @@ const TRUE_LINES = [
   ["no look yet in this run", { line: "unconnected" }, "Not connected yet. Sync starts once this computer reaches our service.",
     "Jeszcze bez połączenia. Synchronizacja ruszy, gdy komputer połączy się z naszą usługą.", "switch"],
   ["no look yet in this run, one had sync on before", { line: "resuming" }, "", "", "switch"],
-  ...[["signin", "a fresh sign-in"], ["store", "the folder's store"], ["relay", "the relay"]].map(([why, by]) => ["refused for " + by, { line: "refused", why },
+  ...[["signin", "a fresh sign-in"], ["store", "the store"], ["relay", "the relay"]].map(([why, by]) => ["refused for " + by, { line: "refused", why },
     "Sync paused: our service turned down this computer's last request. Retries on next start and daily.",
     "Synchronizacja wstrzymana: nasza usługa odrzuciła ostatnią prośbę tego komputera. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"]),
-  ["unavailable on Google, Drive switched off", { line: "unavailable", why: "no-drive" },
-    "Not available on this account: your organisation has switched off Google Drive for it. Everything works on this computer as before.",
-    "Niedostępna na tym koncie: organizacja wyłączyła dla niego Dysk Google. Na tym komputerze wszystko działa jak dotąd.", "none", "google"],
-  ["unavailable on Google, other refusal", { line: "unavailable", why: "refused" },
-    "Not available on this account: the account's provider turned down Etiuda's request; it tries again each time Etiuda Desk opens, and about once a day while it stays open. Everything works on this computer as before.",
-    "Niedostępna na tym koncie: dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy Desk i mniej więcej raz na dobę, gdy pozostaje otwarta. Na tym komputerze wszystko działa jak dotąd.", "none", "google"],
+  ["unavailable, nothing sealed on this computer", { line: "unavailable", why: "" }, "Not available on this account: this computer cannot keep it locked for this Windows account. Everything works on this computer as before.",
+    "Niedostępna na tym koncie: ten komputer nie może przechowywać jej zamkniętej dla tego konta Windows. Na tym komputerze wszystko działa jak dotąd.", "none"],
 ];
 /* m4: every row of TRUE_LINES drawn in English (light) and Polish (dark); answers what differed. Each says Not syncing (Syncing for a look
    running or a new store under policy), its reason behind the press where it has one, and offers the delete only beside an On switch. */
@@ -227,52 +219,35 @@ async function trueLines(pageName) {
   return bad;
 }
 
-/* m6, answering what differed. */
-const HELD_UNGIVEN = { shown: true, line: "ungiven-held", on: false, held: true, why: "", since: 0, say: "" };
-async function allowRow(pageName) {
+/* What the row says where it waits for a sign-in in the browser: the keys held back, an Off not yet everywhere, the keys replaced elsewhere. */
+const AGAIN_SAID = {
+  "refused/browser": { en: "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.",
+    pl: "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane." },
+  "marking/browser": { en: "Off on this computer. To end sync on your other computers too, sign in again in the browser.",
+    pl: "Wyłączona na tym komputerze. Aby zakończyć synchronizację także na pozostałych komputerach, należy zalogować się ponownie w przeglądarce." },
+  "refused/replaced": { en: "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.",
+    pl: "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu." },
+};
+/* m6, answering what differed: each line that waits for a sign-in in the browser, its button, and one press. */
+async function againRow(pageName) {
   const bad = [];
-  for (const [lang, theme, line, label, state] of [["en", "light", "Your organisation has turned this on, and Microsoft has not yet let Etiuda use its folder in this account.", "Allow…", "Not syncing"],
-    ["pl", "dark", "Organizacja włączyła tę funkcję, ale konto Microsoft nie zezwala jeszcze Etiudzie na użycie jej folderu na tym koncie.", "Zezwól…", "Synchronizacja nie działa"]]) {
-    const page = await boot({ page: pageName, lang, theme, view: HELD_UNGIVEN });
+  for (const [lang, theme, label] of [["en", "light", "Sign in again"], ["pl", "dark", "Zaloguj się ponownie"]]) for (const part of [{ line: "refused" }, { line: "marking", on: false }, { line: "refused", why: "replaced" }]) {
+    const page = await boot({ page: pageName, lang, theme, view: Object.assign({}, ON, { why: "browser" }, part) });
     try {
+      const read = () => page.evaluate(() => {
+        const b = document.querySelector('#setBody [data-row="sync"] [data-e-open="signin"]');
+        return { label: b ? b.textContent : "", provider: b ? b.getAttribute("data-e-provider") : "", sets: window.__st.sets.slice() };
+      });
       await page.evaluate(() => openSettings("account"));
       await sleep(150);
-      const r = await rowOf(page);
-      const shown = await page.evaluate(() => {
-        const b = document.querySelector('#setBody [data-row="sync"] [data-sync-act="allow"]');
-        return { sets: window.__st.sets.slice(), marked: !!b && b.getAttribute("data-e-open") === "store-on", type: b ? b.type : "", select: b ? getComputedStyle(b).userSelect : "" };
-      });
-      const reason = r && r.why ? (await whyOf(page)).text : "";
-      if (!r || r.state !== state || reason !== line || r.ctl !== "button:" + label) bad.push({ lang, row: r, reason });
-      if (shown.sets.length || !shown.marked || shown.type !== "button") bad.push({ lang, shown });
-      if (lang !== "en" || shown.type !== "button") continue;
-      const ring = () => page.evaluate(() => { const b = document.activeElement, c = getComputedStyle(b);
-        return { visible: b.matches(":focus-visible"), look: [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow].join(" "), act: b.getAttribute("data-sync-act") || "" }; });
-      const SEL = '#setBody [data-sync-act="allow"]';
-      /* The provider's answer held, so the row is not drawn again and the button keeps the focus it was given. */
-      await page.evaluate(() => { window.E_HOST.storeConsent = () => { window.__st.sets.push("consent"); return new Promise(() => {}); }; });
-      await page.click(SEL);
-      await page.mouse.move(2, 2);
-      await sleep(200);
-      const clicked = await ring();
-      const afterClick = await page.evaluate(() => window.__st.sets.slice());
-      await page.keyboard.press("Shift");
-      await page.evaluate(sel => document.querySelector(sel).focus(), SEL);
-      const keyed = await ring();
-      await page.keyboard.press("Enter");
+      const shown = await read(), r = await rowOf(page), reason = r && r.why ? (await whyOf(page)).text : "";
+      await page.evaluate(() => document.querySelector('#setBody [data-row="sync"] [data-e-open="signin"]').click());
       await sleep(150);
-      await page.keyboard.press("Space");
+      const pressed = await read();
+      await page.evaluate(v => { window.__st.view = v; openSettings("account"); }, Object.assign({}, ON, part, { why: part.line === "marking" ? "unreached" : "relay" }));
       await sleep(150);
-      const pressed = await page.evaluate(() => window.__st.sets.slice());
-      /* The desk's own ring, read the same way from the delete act of the row on, which is the desk's other act there. */
-      await page.evaluate(() => { window.__st.view = { shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "" }; openSettings("account"); });
-      await sleep(150);
-      await page.keyboard.press("Shift");
-      await page.evaluate(() => document.querySelector('#setBody [data-sync-act="delete"]').focus());
-      const del = await ring(), delSelect = await page.evaluate(() => getComputedStyle(document.querySelector('#setBody [data-sync-act="delete"]')).userSelect);
-      if (shown.select !== delSelect) bad.push({ select: { allow: shown.select, del: delSelect } });
-      if (JSON.stringify(afterClick) !== JSON.stringify(["consent"]) || JSON.stringify(pressed) !== JSON.stringify(["consent", "consent", "consent"])) bad.push({ presses: { afterClick, pressed } });
-      if (clicked.visible || clicked.act !== "allow" || !keyed.visible || keyed.act !== "allow" || keyed.look === clicked.look || keyed.look !== del.look) bad.push({ ring: { clicked, keyed, del } });
+      const other = await read();
+      if (shown.label !== label || shown.provider !== "microsoft" || shown.sets.length || !reason || reason !== AGAIN_SAID[part.line + "/" + (part.why || "browser")][lang] || pressed.sets.join() !== "signin:microsoft" || other.label) bad.push({ lang, part, shown, reason, pressed, other });
     } finally { await page.close(); }
   }
   return bad;
@@ -342,7 +317,7 @@ async function main() {
   /* c9d: firstSay, the shell's half. */
   const firstSayHolds = ST => {
     const a = ST.firstSay(false, { state: "on", made: true }), b = ST.firstSay(false, { state: "on", made: false });
-    const c = ST.firstSay(true, { state: "on", made: true }), d = ST.firstSay(false, { state: "unavailable", why: "consent" });
+    const c = ST.firstSay(true, { state: "on", made: true }), d = ST.firstSay(false, { state: "unavailable", why: "keyring" });
     return a.say === "on" && a.told === true && b.say === "" && b.told === true && c.say === "" && d.say === "" && d.told === false;
   };
   const ST = require(STORE);
@@ -357,12 +332,9 @@ async function main() {
     ["no look yet, one had sync on before", { ...ON, line: "resuming" }, "Syncing", "", "switch", true],
     ["off", { ...ON, line: "off", on: false }, "This computer only", "", "switch", false],
     ["off everywhere, the end still owed", { ...ON, line: "ending", on: false }, "This computer only", "Off everywhere. The synced copy is deleted as soon as this computer reaches our service.", "switch", false],
-    ["off here, the mark not yet written", { ...ON, line: "marking", on: false, why: "refused" }, "This computer only", "Off on this computer, but not yet everywhere: the account's folder refused the change, so your other computers have not been told. Etiuda Desk tries again by itself.", "switch", false],
+    ["off here, the mark not yet written", { ...ON, line: "marking", on: false, why: "refused" }, "This computer only", "Off on this computer, but not yet everywhere: our service turned down this computer's last request, so your other computers have not been told. Etiuda Desk tries again by itself.", "switch", false],
     ["org-off", { ...ON, line: "org-off", on: false, held: true, say: "" }, "This computer only", "Your organisation has not turned this on.", "none", false],
-    ["unavailable, no OneDrive", { ...ON, line: "unavailable", why: "no-drive" }, "Not syncing", "Not available on this account: the account has no OneDrive. Everything works on this computer as before.", "none", false],
-    ["unavailable, the folder full", { ...ON, line: "unavailable", why: "full" }, "Not syncing", "Not available on this account: the account's storage is full. Everything works on this computer as before.", "none", false],
-    ["unavailable, the organisation's refusal", { ...ON, line: "unavailable", why: "consent" }, "Not syncing", "Not available on this account: your organisation has not allowed it; its IT department decides. Everything works on this computer as before.", "none", false],
-    ["the folder's consent never given", { ...ON, line: "ungiven", on: false }, "This computer only", "Turning sync on asks for permission to keep the key to your synced copy in the Microsoft account.", "switch", false],
+    ["unavailable, nothing sealed on this computer", { ...ON, line: "unavailable", why: "" }, "Not syncing", "Not available on this account: this computer cannot keep it locked for this Windows account. Everything works on this computer as before.", "none", false],
     ["taken off the account's list", { ...ON, line: "removed", on: false, why: "other" }, "Not syncing", "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.", "switch", false],
     ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda Desk retries on next start and daily.", "none", false],
     ["conflict", { ...ON, line: "conflict" }, "Syncing", "Edited on two computers. The newer change is active and the earlier version is kept.", "switch", true],
@@ -416,7 +388,7 @@ async function main() {
         on: (document.querySelector('#setBody .set-seg[data-seg="sync"] button.on') || {}).textContent, sets: window.__st.sets.slice() };
     });
     const a = await ask();
-    if (!a.b || !a.at || !a.at.ok || a.title !== "Delete the synced copy?" || a.text !== "The synced copy on our service is deleted, and so is the key to it in your account. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."
+    if (!a.b || !a.at || !a.at.ok || a.title !== "Delete the synced copy?" || a.text !== "The synced copy on our service is deleted, and so is its key. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."
       || JSON.stringify(a.buttons) !== JSON.stringify(["Confirm", "Cancel*"]) || a.focus !== "eSyncStay" || a.on !== "On" || a.sets.length || a.weight === "700") m2bad.push({ asked: a });
     await page.keyboard.press("Escape");
     await sleep(200);
@@ -440,25 +412,15 @@ async function main() {
     await page.evaluate(() => document.querySelector('#setBody .set-seg[data-seg="sync"] button[data-val="on"]').click());
     await sleep(300);
     const sets = await page.evaluate(() => ({ sets: window.__st.sets.slice(), b: window.__shown().length > 0 }));
-    await page.evaluate(() => { window.__st.view = Object.assign({}, window.__st.view, { line: "ungiven", on: false }); openSettings("account"); });
-    await sleep(150);
-    await page.evaluate(() => document.querySelector('#setBody .set-seg[data-seg="sync"] button[data-val="on"]').click());
-    await sleep(300);
-    const sets2 = await page.evaluate(() => ({ sets: window.__st.sets.slice(), b: window.__shown().length > 0,
-      marked: !!document.querySelector('#setBody .set-seg[data-seg="sync"] button[data-val="on"][data-e-open="store-on"]') }));
-    await page.evaluate(() => { window.__st.view = Object.assign({}, window.__st.view, { line: "off", on: false }); openSettings("account"); });
-    await sleep(150);
-    const plainOn = await page.evaluate(() => !!document.querySelector('#setBody [data-e-open="store-on"]'));
-    if (!sets2.marked || plainOn) m2bad.push({ trustedClick: { ungivenMarked: sets2.marked, offMarked: plainOn } });
-    if (!noDel || JSON.stringify(sets2.sets) !== JSON.stringify(["on", "consent"]) || sets2.b || sets.b) m2bad.push({ presses: sets2, noDel });
+    if (!noDel || sets.sets.join() !== "on" || sets.b) m2bad.push({ presses: sets, noDel });
     await page.close();
-    check(!m2bad.length, "m2 Off is this computer, at once, with no bubble; Delete the synced copy asks once (Delete, Cancel filled and last), Escape and Cancel change nothing, Delete reaches the shell as everywhere; On and the consent press reach it as before", m2bad.length ? m2bad : undefined);
+    check(!m2bad.length, "m2 Off is this computer, at once, with no bubble; Delete the synced copy asks once (Delete, Cancel filled and last), Escape and Cancel change nothing, Delete reaches the shell as everywhere; On reaches it at once", m2bad.length ? m2bad : undefined);
   }
 
   /* m3: Polish. */
   {
     const page = await boot({ lang: "pl", theme: "dark", view: ON });
-    await page.evaluate(() => { window.__st.view = { shown: true, line: "unavailable", on: true, held: false, why: "no-drive", since: 0, say: "" }; openSettings("account"); });
+    await page.evaluate(() => { window.__st.view = { shown: true, line: "unavailable", on: true, held: false, why: "", since: 0, say: "" }; openSettings("account"); });
     await sleep(150);
     const r1 = await rowOf(page), w1 = r1 && r1.why ? await whyOf(page) : null;
     await page.evaluate(() => { window.__st.view = { shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "" }; openSettings("account"); });
@@ -469,15 +431,15 @@ async function main() {
     const q = await page.evaluate(() => { const b = document.getElementById("eSyncDelete"); return b ? [b.querySelector("h3").textContent, b.querySelector("p").textContent, ...[...b.querySelectorAll("button")].map(x => x.textContent)] : []; });
     const said = await tell(page, { shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "on" });
     await page.evaluate(() => { const b = document.getElementById("eSyncSaid"); if (b) b.remove(); });
-    const alone = await tell(page, { shown: true, line: "unavailable", on: true, held: false, why: "no-drive", since: 0, say: "no-drive" });
+    const alone = await tell(page, { shown: true, line: "unavailable", on: true, held: false, why: "keyring", since: 0, say: "keyring" });
     await page.close();
-    const want = ["Usunąć zsynchronizowaną kopię?", "Zsynchronizowana kopia w naszej usłudze zostanie usunięta, a razem z nią klucz do niej na koncie. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje. Odpowiedź usunięta przy wyłączonej synchronizacji może wrócić po jej ponownym włączeniu. Wtedy wystarczy usunąć ją jeszcze raz.", "Potwierdź", "Anuluj"];
+    const want = ["Usunąć zsynchronizowaną kopię?", "Zsynchronizowana kopia w naszej usłudze zostanie usunięta, a razem z nią jej klucz. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje. Odpowiedź usunięta przy wyłączonej synchronizacji może wrócić po jej ponownym włączeniu. Wtedy wystarczy usunąć ją jeszcze raz.", "Potwierdź", "Anuluj"];
     const ok = r1 && r1.title === "Synchronizacja między komputerami" && r1.state === "Synchronizacja nie działa" && r1.whyLabel === "Szczegóły"
-      && w1 && w1.text === "Niedostępna na tym koncie: konto nie ma usługi OneDrive. Na tym komputerze wszystko działa jak dotąd."
+      && w1 && w1.text === "Niedostępna na tym koncie: ten komputer nie może przechowywać jej zamkniętej dla tego konta Windows. Na tym komputerze wszystko działa jak dotąd."
       && r2 && r2.state === "Synchronizacja działa" && !r2.why && r2.delLabel === "Usuń zsynchronizowaną kopię"
       && JSON.stringify(q) === JSON.stringify(want)
       && said.text.replace(/Zamknij$/, "").trim() === "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie."
-      && alone.text.replace(/Zamknij$/, "").trim() === "Synchronizacja między komputerami jest niedostępna na tym koncie: konto nie ma usługi OneDrive. Na tym komputerze wszystko działa jak dotąd.";
+      && alone.text.replace(/Zamknij$/, "").trim() === KEYRING_PL;
     check(ok, "m3 the row, its reason, the confirmation and both bubbles (said once, and not available standing alone) in Polish", ok ? undefined : { r1, w1, r2, q, said: said.text, alone: alone.text });
   }
 
@@ -486,12 +448,10 @@ async function main() {
   const m4 = await trueLines("etiuda.html");
   check(!m4.length, "m4 the row where sync is not running, in English and Polish: its state, its reason behind the press, the switch or its stand-in beside each", m4.length ? m4 : undefined);
 
-  /* m6: policy holds sync on and the folder was never allowed: the copywriter's line 6 with its Allow button, English and Polish; showing
-     the row asks nothing; a click, Enter and Space each ask the provider once, as the switch's own On does (storeConsent, the button marked
-     for the preload's trusted click); its text as selectable as the delete button's, which is the desk's rule; under the keyboard it shows the
-     desk's focus ring, the one the delete button shows, and none after a click. */
-  const m6 = await allowRow("etiuda.html");
-  check(!m6.length, "m6 under a held switch with the folder never allowed: its reason and its Allow button (EN, PL), nothing asked on showing, a click, Enter and Space each asking once, the desk's focus ring under the keyboard only, its text selectable as the desk's buttons are", m6.length ? m6 : undefined);
+  /* m6: the row waits for a sign-in in the browser: Sign in again stands under its state, in English and Polish, and one press asks the shell for
+     that sign-in with the account's own provider; a row that waits for anything else carries none. */
+  const m6 = await againRow("etiuda.html");
+  check(!m6.length, "m6 a row waiting for a sign-in in the browser, sync paused or an Off not yet everywhere: Sign in again (EN, PL), nothing asked on showing, one press opening the account's sign-in, and no such button on any other reason", m6.length ? m6 : undefined);
 
   /* c9e: no question about whose the desk is, wherever it might have stood: nothing on the account button, in either language, with the
      account panel shut or open, and no Decide button on the row; a desk that waits (the set-aside did not finish) shows no bubble at all. */
@@ -584,13 +544,13 @@ async function main() {
     const row = o => ST.storeRow(Object.assign({ provider: "microsoft", pol: { on: true, held: false }, look: { state: "on" }, ever: true, until: now + D, now, signinRefused: false, conflicts: 0, say: "" }, o));
     const cases = [
       [row({ provider: "" }).shown === false, "signed out"],
-      [row({ provider: "lab" }).shown === false, "a provider with no folder"],
+      [row({ provider: "lab" }).shown === false, "a provider of another kind"],
       [row({}).line === "on", "on"],
       [row({ pol: { on: false, held: false } }).line === "off", "turned off"],
       [row({ pol: { on: false, held: true } }).line === "org-off", "policy off"],
       [row({ pol: { on: false, held: false }, owed: true }).line === "ending" && row({ pol: { on: false, held: true }, owed: true }).line === "org-off", "off everywhere, the end owed"],
-      [(r => r.line === "spent" && r.why === "offline" && !r.at && r.on === true)(row({ look: { state: "unavailable", why: "offline" } })), "the folder not reached, no try set: spent, its reason"],
-      [(r => r.line === "again" && r.why === "offline" && r.at === now + 60e3)(row({ look: { state: "unavailable", why: "offline" }, again: now + 60e3 })), "the folder not reached, a try set: again, its reason and time"],
+      [(r => r.line === "spent" && r.why === "offline" && !r.at && r.on === true)(row({ look: { state: "unavailable", why: "offline" } })), "no answer, no try set: spent, its reason"],
+      [(r => r.line === "again" && r.why === "offline" && r.at === now + 60e3)(row({ look: { state: "unavailable", why: "offline" }, again: now + 60e3 })), "no answer, a try set: again, its reason and time"],
       [["unreached", "relay", "rate"].every(why => (r => r.line === "again" && r.why === why && r.at === now + 120e3)(row({ look: { state: "paused", why }, again: now + 120e3 }))
         && row({ look: { state: "paused", why } }).line === "spent"), "the service or the relay not reached, or busy: again while a try is set, else spent"],
       [[["signin", "signin"], ["store", "store"], ["seat-lapsed", "relay"], ["bad-signature", "relay"], ["unavailable", "relay"]].every(([why, told]) => (r => r.line === "refused" && r.why === told && !r.at && r.on === true)(row({ look: { state: "paused", why }, again: 0 }))),
@@ -602,11 +562,9 @@ async function main() {
       [row({ look: null, ever: false, until: 0 }).line === "unconnected" && row({ look: null, ever: false }).line === "unconnected" && row({ look: null }).line === "resuming" && row({ look: null, ever: true, until: 0 }).line === "resuming",
         "no look yet in this run: unconnected where none had sync on here, resuming where one had"],
       [row({ look: null, until: now - 4 * D }).line === "paused", "no look yet in this run, the certificate lapsed three days or more: the dated pause"],
-      [row({ look: { state: "unavailable", why: "no-drive" } }).why === "no-drive", "no drive"],
-      [row({ look: { state: "unavailable", why: "consent" } }).line === "unavailable", "the organisation's refusal: not available"],
-      [(r => r.line === "ungiven" && r.on === false && r.say === "")(row({ look: { state: "unavailable", why: "ungiven" }, say: "ungiven" })), "the folder's consent never given: off with its switch, nothing said"],
-      [(r => r.line === "ungiven-held" && r.on === false && r.held === true && r.say === "")(row({ pol: { on: true, held: true }, look: { state: "unavailable", why: "ungiven" }, say: "ungiven" })), "the folder's consent never given, policy holding sync on: ungiven-held, nothing said"],
-      [row({ pol: { on: false, held: true }, look: { state: "unavailable", why: "ungiven" } }).line === "org-off", "the folder's consent never given, policy holding sync off: policy's off"],
+      [row({ look: { state: "unavailable", why: "keyring" } }).why === "keyring", "no keyring"],
+      [[["browser", "browser"], ["signin", "signin"]].every(([why, told]) => (r => r.line === "refused" && r.why === told && r.on === true)(row({ look: { state: "paused", why } }))) && row({ pol: { on: false, held: false }, marked: "browser" }).why === "browser",
+        "the keys waiting for a sign-in in the browser: said as that, sync on or an Off not yet everywhere"],
       [row({ conflicts: 2 }).line === "conflict", "a conflict"],
       [row({ until: now - 2 * D }).line === "lapsed" && row({ until: now - 2 * D, look: null }).line === "lapsed", "a lapse under three days: lapsed, after a look or before one"],
       [row({ until: now - 3 * D }).line === "paused" && row({ until: now - 3 * D }).since === now - 3 * D, "paused three days"],
@@ -615,7 +573,7 @@ async function main() {
       [row({ signinRefused: true }).line === "on", "signing in refused, the look on and its certificate current: sync runs on it"],
       [row({ say: "on" }).say === "on" && row({ pol: { on: false, held: false }, say: "on" }).say === "", "the say rides on, never off"],
       [(r => r.line === "noseat" && r.on === true)(row({ seatless: true, signinRefused: true, until: now - 4 * D, conflicts: 1 })), "no seat: said over a conflict and a lapse, the switch on"],
-      [row({ seatless: true, look: { state: "unavailable", why: "no-drive" } }).line === "unavailable" && row({ seatless: true, pol: { on: false, held: false } }).line === "off", "no seat: under a folder not reached and the person's own off"],
+      [row({ seatless: true, look: { state: "unavailable", why: "keyring" } }).line === "unavailable" && row({ seatless: true, pol: { on: false, held: false } }).line === "off", "no seat: under a computer that keeps nothing and the person's own off"],
       [(r => r.line === "full" && r.on === true)(row({ full: true })), "the store's room full, the switch on"],
       [row({ full: true, conflicts: 1 }).line === "full" && row({ full: true, until: now - 3 * D }).line === "paused" && row({ full: true, pol: { on: false, held: false } }).line === "off", "full: over a conflict, under a pause and off"],
       [row({ conflicts: 1, until: now - 3 * D }).line === "paused" && row({ conflicts: 1, until: now - 2 * D }).line === "lapsed", "a conflict: under a pause of any length"],
@@ -663,7 +621,6 @@ async function main() {
       ["a lapse over the room full", { until: now - D, full: true }, "lapsed", { full: true }, "full"],
       ["a lapse over no look yet", { until: now - D, look: null }, "lapsed", { look: null }, "resuming"],
       ["a passing failure over a lapse", Object.assign({ until: now - D }, again), "again", { until: now - D }, "lapsed"],
-      ["the folder's consent never given under policy over no seat", { pol: { on: true, held: true }, seatless: true, look: { state: "unavailable", why: "ungiven" } }, "ungiven-held", { pol: { on: true, held: true }, seatless: true }, "noseat"],
       ["no seat over a refusal", { seatless: true, look: { state: "paused", why: "store" } }, "noseat", { look: { state: "paused", why: "store" } }, "refused"],
       ["a refusal over a conflict", { conflicts: 1, look: { state: "paused", why: "signin" } }, "refused", { conflicts: 1 }, "conflict"],
       ["a refusal over the room full", { full: true, look: { state: "paused", why: "seat-lapsed" } }, "refused", { full: true }, "full"],
@@ -680,14 +637,13 @@ async function main() {
     ["row-conflict", "the conflict said first, over a pause and the room full"], ["row-passing", "a passing failure read as on"], ["row-refused", "a refusal read as on"], ["row-looking", "a look running read as on"],
     ["row-unconnected", "no look yet read as on"], ["row-resuming", "no look yet, after sync ran here, read as never connected"], ["row-no-date", "no certificate's end read as the first of January"],
     ["row-signin-refused", "a refused sign-in read as on"], ["row-lapsed", "a lapse under three days read as on"],
-    ["row-ungiven", "the folder never allowed read alike whether or not policy holds the switch"], ["row-anew", "a new store under policy read as on"]]) {
+    ["row-anew", "a new store under policy read as on"]]) {
     const line = "p r1 " + tag + " lifted in a copy of store.cjs turns r1 red (" + what + "), and the product file is never written";
     if (PLANTS_OFF) { skip(line); continue; }
     const before = sha(STORE), text = fs.readFileSync(STORE, "utf8"), lines = text.split("\n"), at = lines.findIndex(l => l.indexOf("/* plant:" + tag + " */") >= 0);
     let red = false, detail = "the plant's anchor is absent";
     if (at >= 0) {
       if (tag === "row-full") lines[at] = lines[at].replace('o.full === true ? "full" : ', '');
-      else if (tag === "row-ungiven") lines[at] = lines[at].replace('pol.held === true ? "ungiven-held" : "ungiven"', '"ungiven"');
       else if (tag === "row-no-date") lines[at] = lines[at].replace("Number(o.until) > 0 ? pausedLine({ until: o.until }, o.now, o.signinRefused) : null", "pausedLine({ until: o.until }, o.now, o.signinRefused)");
       else if (tag === "row-anew") lines[at] = lines[at].replace('o.anew === true && !!look && look.state === "on" ? "anew" : "on"', '"on"');
       else if (tag === "row-conflict") { const moved = lines.splice(at, 1)[0].replace(" && o.full !== true", ""); lines.splice(lines.findIndex(l => l.indexOf("const p = pausedLine(") >= 0), 0, moved); }
@@ -756,7 +712,7 @@ async function main() {
         await sleep(400);
         text = await p.evaluate(() => { const b = document.getElementById("eSyncDelete"); return b ? b.querySelector("p").textContent : ""; });
       } finally { await p.close(); }
-      const red = text !== "The synced copy on our service is deleted, and so is the key to it in your account. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more.";
+      const red = text !== "The synced copy on our service is deleted, and so is its key. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more.";
       detail = red ? "red: " + text : "still held";
       check(red, "p m2 the confirmation's second sentence taken out of the page turns m2 red", detail);
     } else check(false, "p m2 the confirmation's second sentence taken out of the page turns m2 red", detail);
@@ -804,17 +760,18 @@ async function main() {
       check(!m4.length && bad.length > 0, line, detail);
     } else check(false, line, detail);
   };
-  if (PLANTS_OFF) skip("p m6 the Allow button's press taken out turns m6 red");
+  if (PLANTS_OFF) skip("p m6 the button left off a row that waits for the browser turns m6 red");
   else {
-    const ALLOW_PLANT = ['b.onclick = () => syncConsent().then(', 'b.onclick = () => Promise.resolve().then('];
-    const n = PAGE.split(ALLOW_PLANT[0]).length - 1;
+    const AGAIN_PLANT = ["(syncWantsSignin(s) ? ", "(false ? "];
+    const n = PAGE.split(AGAIN_PLANT[0]).length - 1;
     let detail = "the plant's anchor is there " + n + " times";
     if (n === 1) {
-      fs.writeFileSync(path.join(lab, "planted-allow.html"), PAGE.split(ALLOW_PLANT[0]).join(ALLOW_PLANT[1]));
-      const bad = await allowRow("planted-allow.html");
+      fs.writeFileSync(path.join(lab, "planted-again.html"), PAGE.split(AGAIN_PLANT[0]).join(AGAIN_PLANT[1]));
+      let bad = [];
+      try { bad = await againRow("planted-again.html"); } catch (e) { bad = [String(e && e.message)]; }
       detail = bad.length ? "red: " + JSON.stringify(bad[0]) : "still held";
-      check(!m6.length && bad.length > 0, "p m6 the Allow button's press taken out turns m6 red", detail);
-    } else check(false, "p m6 the Allow button's press taken out turns m6 red", detail);
+      check(!m6.length && bad.length > 0, "p m6 the button left off a row that waits for the browser turns m6 red", detail);
+    } else check(false, "p m6 the button left off a row that waits for the browser turns m6 red", detail);
   }
   await truePlant("anew", 'if (s.line === "anew") return t(', 'if (false) return t(', "a new store under policy said as sync on");
   await truePlant("signin-refused", 'if (s.line === "signin-refused") return t(', 'if (false) return t(', "a refused sign-in said as sync on");

@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
+const { rowStand } = require("./store-keys-stand.cjs"); /* the person's row at the licence service, every computer's the same */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
 const EXPECTED = 106;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -44,25 +45,6 @@ function keyPair() {
 const sKey = seed => crypto.createPrivateKey({ key: Buffer.concat([PKCS8, Buffer.from(seed, "hex")]), format: "der", type: "pkcs8" });
 const signWith = (privateKey, bytes) => crypto.sign(null, bytes, privateKey).toString("hex");
 
-/* ---- OneDrive's App Folder, as Microsoft documents it; `replica` gives a computer a copy that shows its own write until reconciled ---- */
-function graphStandIn() {
-  const st = { text: null, down: false };
-  st.askFor = view => async (method, url, headers, body) => {
-    const json = (status, o) => ({ status, bytes: Buffer.from(JSON.stringify(o)) });
-    if (st.down) throw new TypeError("fetch failed");
-    if (method === "GET" && url === ST.GRAPH) return json(200, { id: "approot" });
-    const file = ST.GRAPH + ":/" + ST.KEY_FILE + ":/content";
-    if (method === "GET" && url === file) return view.text === null ? json(404, { error: { code: "itemNotFound" } }) : { status: 200, bytes: Buffer.from(view.text) };
-    if (method === "PUT" && url.startsWith(file)) {
-      if (/conflictBehavior=fail$/.test(url) && view.text !== null) return json(409, { error: { code: "nameAlreadyExists" } });
-      const was = view.text;
-      view.text = Buffer.from(body).toString("utf8");
-      return json(was === null ? 201 : 200, { id: "f" });
-    }
-    return json(400, { error: { code: "invalidRequest" } });
-  };
-  return st;
-}
 /* ---- the licence service, standing in: grants and one-day store certificates as it signs them; a replace ends the person's other stores ---- */
 const via = at => K.delegationFor(at, { fields: { may: ["licence", "relay-grant"] } });
 function serviceStandIn(R, sent) {
@@ -152,13 +134,12 @@ function transport(R, sent, down) {
 }
 
 /* A computer of the person: its key, its sealed copy, its desk (keys and catalog files), its sync state and its mirror. */
-function computer(world, label, view) {
+function computer(world, label) {
   const me = keyPair(), sealed = { keys: null }, desk = { keys: {}, files: {} }, kept = [], down = { on: false };
   const dir = path.join(WORK, world.name + "-" + label);
   let syncState = null, sync = null, heldNow = [];
   const asides = [];
-  const folderView = view || world.f;
-  const lookIo = () => ({ folder: ST.folderFor("microsoft", { ask: world.f.askFor(folderView), token: () => "access-token" }), local: () => sealed.keys,
+  const lookIo = () => ({ keeper: ST.keeper({ kind: "own", ask: world.f.ask }), local: () => sealed.keys,
     keep: k => { sealed.keys = JSON.parse(JSON.stringify(k)); }, grant: async (rt, sPub, ...rest) => {
       const g = await world.service(rt, sPub, ...rest);
       return g.why ? g : { grant: g.grant, store: g.cert(me.pub) };
@@ -209,7 +190,7 @@ function computer(world, label, view) {
 function worldOf(name) {
   const R = S.relayEnv({ roots: K.ROOTS });
   R.clock.now = T0;
-  const w = { name, R, f: graphStandIn(), relaySent: [], serviceSent: [], uploads: [] };
+  const w = { name, R, f: rowStand(), relaySent: [], serviceSent: [], uploads: [] };
   w.service = serviceStandIn(R, w.serviceSent);
   return w;
 }
@@ -483,33 +464,20 @@ async function main() {
     const ok = tookC && tookLater && lb.state === "on" && dropped && took && onlyB;
     return { ok, detail: brief({ tookC, tookLater, b: lb.state, dropped, took, fetched: fetched.length, onlyB }) };
   }
-  /* The replace race on real replicas: two computers set up within the folder's sync lag, each reading back its own write, so both say they
-     replace and the later ends the earlier's store. Once a's replica shows the folder's store, a adopts it at its next look, and every edit a
-     made, before and after its own store ended, reaches the new store and b. */
+  /* Two computers' first looks at once over a person with no row: the service takes one's keys and answers the other that a row stands, which
+     adopts it; one store, its one replacement the maker's own making at the relay, none ended, and what each computer held reaches the other. */
   async function raceScene() {
-    const w = worldOf("race");
-    const ra = { text: null }, rb = { text: null };
-    const a = computer(w, "a", ra), b = computer(w, "b", rb);
-    const la = await a.look();
-    a.desk.keys["e3f9a1~Pack"] = JSON.stringify({ edits: { c1: "a, on its own store" } });
-    a.edit(); await a.cycle();
+    const w = worldOf("race"), a = computer(w, "a"), b = computer(w, "b");
+    a.desk.keys["e3f9a1~Pack"] = JSON.stringify({ edits: { c1: "a's" } });
+    b.desk.files["Late.ec"] = "{\"made\":\"on b\"}";
+    const [la, lb] = await Promise.all([a.look(), b.look()]);
+    const creates = w.f.sent.filter(x => JSON.parse(x).act === "create").length, replaces = w.serviceSent.filter(x => { const j = JSON.parse(x); return j.extra && j.extra.replace === true; }).length;
     w.R.clock.now += MIN;
-    const lb = await b.look();
-    const replaces = w.serviceSent.filter(t => { const j = JSON.parse(t); return j.extra && j.extra.replace === true; }).length;
-    const ended = w.serviceSent.notices.length;
-    a.desk.files["Late.ec"] = "{\"after\":\"the end\"}";
-    a.edit(); await a.cycle();
-    /* The replicas reconcile on the later write, b's. */
-    ra.text = rb.text;
-    w.R.clock.now += MIN;
-    const la2 = await a.look();
-    rb.text = ra.text; /* and again on a's enrolment */
-    await b.look();
+    await a.look(); await b.look();
     await settle(a, b);
-    const ok = la.state === "on" && lb.state === "on" && la.keys.rt !== lb.keys.rt && replaces === 2 && ended === 1 && la2.state === "on" && la2.keys.rt === lb.keys.rt
-      && b.desk.keys["e3f9a1~Pack"] === a.desk.keys["e3f9a1~Pack"] && b.desk.files["Late.ec"] === "{\"after\":\"the end\"}";
-    return { ok, detail: brief({ a: la.state, b: lb.state, twoStores: !!la.keys && !!lb.keys && la.keys.rt !== lb.keys.rt, replaces, ended, adopted: !!la2.keys && la2.keys.rt === (lb.keys && lb.keys.rt),
-      edit: b.desk.keys["e3f9a1~Pack"] === a.desk.keys["e3f9a1~Pack"], late: b.desk.files["Late.ec"] === "{\"after\":\"the end\"}" }) };
+    const one = la.state === "on" && lb.state === "on" && la.keys.rt === lb.keys.rt && la.keys.k === lb.keys.k;
+    const ok = one && creates === 2 && replaces === 1 && w.serviceSent.notices.length === 0 && b.desk.keys["e3f9a1~Pack"] === a.desk.keys["e3f9a1~Pack"] && a.desk.files["Late.ec"] === "{\"made\":\"on b\"}";
+    return { ok, detail: brief({ a: la.state, b: lb.state, one, creates, replaces, ended: w.serviceSent.notices.length, edit: b.desk.keys["e3f9a1~Pack"] === a.desk.keys["e3f9a1~Pack"], file: a.desk.files["Late.ec"] }) };
   }
 
   /* C11, the person's seat goes: the store made at T0, its computer looking once a day as the shell does at each renewal, the seat gone
@@ -1211,7 +1179,7 @@ async function main() {
     ["E3s", () => editWhileEndedScene(true, true), "the same with the edit's save time, earlier than the other computer's adoption: the edit stands on both"],
     ["E4a", () => deleteWhileEndedScene("after"), "after Off everywhere, a card deleted on the computer that makes the new store, after it turned On and before its first merge reached the relay: gone from both"],
     ["E4e", () => deleteWhileEndedScene("ended"), "a card deleted while the store stood ended, on the computer that makes the new store: the deletion stays on that computer, and the card comes back to it from the other once sync is on"],
-    ["C1a", raceScene, "two computers that each read back their own store both replace and the earlier store ends; the earlier computer adopts the folder's store at its next look and every edit it made reaches the new store"],
+    ["C1a", raceScene, "two computers' first looks at once over a person with no row: both ask to make it, one is taken, the other adopts it; one store, made once and none ended, each one's own work reaches the other"],
   ];
   for (const [id, scene, line] of LEGS) {
     const r = await safe(scene);

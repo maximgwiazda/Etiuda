@@ -983,7 +983,8 @@ try {
         const ST = await import(MOD("storage.js")), TJ = await import(MOD("team-join.js"));
         const notice = () => { const n = nodes.get("eTeamStranded"); return n && n.children[0] ? textOf(n.children[0]) : ""; };
         ST.lsSet("eUiLang", "en");
-        TJ.wireTeamJoin();
+        let signIns = 0;
+        TJ.wireTeamJoin({ holds: () => false, whenOpen: fn => fn(), again: () => { signIns++; } });
         await pause(30);
         shown.en = notice();
         state = "gone";
@@ -993,6 +994,12 @@ try {
         ST.lsSet("eUiLang", "pl");
         took(view());
         shown.pl = notice();
+        /* Its first button is the account's sign-in again; the notice stands at the next view while the desk is still left behind. */
+        const first = (function find(e) { if (e.tag === "button") return e; for (const c of e.children || []) { const b = find(c); if (b) return b; } return null; })(nodes.get("eTeamStranded"));
+        shown.again = first ? textOf(first) : "";
+        if (first) first.onclick();
+        shown.signIns = signIns;
+        took(view());
         ST.lsSet("eUiLang", "en");
         const buttons = [];
         (function walk(e) { if (e.tag === "button") buttons.push(e); for (const c of e.children || []) walk(c); })(nodes.get("eTeamStranded") || { children: [] });
@@ -1007,12 +1014,12 @@ try {
         globalThis.addEventListener = was.add;
         globalThis.removeEventListener = was.remove;
       }
-      const STRANDED_EN = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. A new invitation from the team leader is required to rejoin.";
-      const STRANDED_PL = "Gdy to stanowisko było wyłączone, zespół przeszedł pod nowy klucz, a jego klucze zabezpieczono od nowa, więc stanowisko nie otworzy tego, co przychodzi teraz. Ponowne dołączenie wymaga nowego zaproszenia od lidera zespołu.";
+      const STRANDED_EN = "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog. Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.";
+      const STRANDED_PL = "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu. Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnie otrzymane wydanie.";
       const seenAsks = asked.filter(a => a[0] === "stranded-seen");
       check(shown.en === STRANDED_EN && shown.gone === true && shown.pl === STRANDED_PL && seenAsks.length === 1 && seenAsks[0][1] === T
-        && state === "seen" && shown.hidden === true && shown.stays === true,
-        "14bz the page shows a desk left behind on the team's lasting notice in the copywriter's words, in English and in Polish, a view"
+        && shown.again === "Zaloguj się ponownie" && shown.signIns === 1 && state === "seen" && shown.hidden === true && shown.stays === true,
+        "14bz the page shows a desk left behind on the team's lasting notice in the copywriter's words, in English and in Polish, its button opens the account's sign-in, a view"
         + " without it takes it down, and its dismissal sends stranded-seen for the team and keeps it down: English " + JSON.stringify(shown.en)
         + ", without it " + (shown.gone ? "down" : "still up") + ", Polish " + JSON.stringify(shown.pl) + ", asked stranded-seen "
         + seenAsks.length + (seenAsks[0] ? " for " + (seenAsks[0][1] === T ? "the team" : JSON.stringify(seenAsks[0][1])) : "")

@@ -36,6 +36,7 @@ export const HELPERS = {
   "tests/motion.js": "legs tests/smoke.js requires and runs",
   "tests/pick-desk.js": "a machine-window gate, not in either chain",
   "tests/plants-tree.mjs": "the scratch copy the planting gates re-run themselves in, not a gate",
+  "tests/store-keys-stand.cjs": "the licence service's row of a person's keys in memory, required by the store's legs, not a gate",
   "tests/reg-stand.cjs": "a stand-in module tests/relay-channel.mjs requires, not a gate",
   "tests/reg-stand-preload.cjs": "reg-stand preloaded into a harness-launched shell by tests/engine.js shellLaunch, not a gate",
   "tests/seat-lab.mjs": "the shared sign-in lab helper required by relay-channel, pick and desk-ipc, not a gate",

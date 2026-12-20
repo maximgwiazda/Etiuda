@@ -1,12 +1,11 @@
 /* A PERSON'S STORE IN THE SHELL: the key's life (shell/sync/store.cjs) wired into the desk's sign-in (shell/main.js). node tests/desk-store-shell.mjs
  * shell/main.js is evaluated whole under stub electron, as tests/desk-ipc.mjs does, with the reg stand in front of the registry. Its
- * network is a stand-in answering as Microsoft's token address, a sign-in lab's licence service (whose root this file makes), OneDrive's
- * App Folder, and the relay itself in memory (relay/worker.mjs on relay/test/stand-ins.cjs); nothing real is reached. What it holds:
- * the folder's scopes asked only where sync may be on, the look after a seated renewal keeping the store certificate, the folder's
- * access token kept in memory alone, the licence service's door taking its four routes alone, and the relay a store is made at,
- * production's or the one of the trusted relays a sign-in lab names; and Microsoft's folder asked apart, once, after the sign-in in the
- * same browser window, its refusal leaving the desk signed in, and no browser at a renewal (f, a browser stand-in over real HTTP). Each guard is shown red by a plant
- * in a copy of the text in memory; nothing on disk is touched. Skipped under ETIUDA_PLANTS=off. */
+ * network is a stand-in answering as the providers' token addresses, a sign-in lab's licence service (whose root this file makes) with its
+ * store/keys, and the relay itself in memory (relay/worker.mjs on relay/test/stand-ins.cjs); nothing real is reached. What it holds: no
+ * folder of the person's asked at any sign-in, the look after a seated renewal keeping the store certificate, the store's keys in no file
+ * but sealed and no log, the licence service's door taking its own routes alone, and the relay a store is made at, production's or the
+ * one of the trusted relays a sign-in lab names. Each guard is shown red by a plant in a copy of the text in memory; nothing on disk is
+ * touched. Skipped under ETIUDA_PLANTS=off. */
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
@@ -24,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 386;
+const EXPECTED = 345;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -46,7 +45,6 @@ const W = WORKER.routeWith(K.ROOTS, env => env.NOW());
 const DAY = 24 * 60 * 60 * 1000;
 const CODE = "ABCDEFGHJKMNPQRS", MARK = "6d".repeat(32), SEED = "5".repeat(64), TID = "aaaabbbb-0000-1111-2222-ccccddddeeee", SUB = "sub-of-the-person";
 const MS_CLIENT = "00001111-aaaa-2222-bbbb-333344445555", G_CLIENT = "000011112222-stand.apps.googleusercontent.com";
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 /* Google's ID token names the account by its address (email), never preferred_username. */
 const G_EMAIL = "person@example.test";
 /* Graph's token for the picture, answered for a code whose request asked User.Read. */
@@ -82,6 +80,8 @@ function storeGrantOf(lead, now) {
   g.sig.value = signWith(K.DELEGATE.privateKey, C.grantBytes(g));
   return g;
 }
+/* A certificate's doors signed beside it, as the service signs them. */
+const doorsSigOf = (c, doors) => signWith(LAB_SERVICE.privateKey, Buffer.from("etiuda-seat-doors\n" + [c.sig.value, doors.length].concat(...doors.map(d => [d.team, d.rt, d.url, d.keyId, d.lead, d.box])).join("\n"), "utf8"));
 function storeCertOf(desk, now) {
   const c = { kind: "etiuda-store-certificate", format: 1, desk, mark: MARK, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
     sig: { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" } };
@@ -94,51 +94,45 @@ function worldOf(o) {
   const opt = o || {};
   const R = S.relayEnv({ roots: K.ROOTS, limits: opt.limits });
   R.clock.now = Date.now();
-  const w = { R, grantDown: !!opt.grantDown, access: "stand-in-folder-token-" + crypto.randomBytes(12).toString("hex"), forms: [], service: [], relay: [], graph: [], pictures: [], other: [], relayAt: [], file: null, codes: {}, drive: { files: [], calls: [] } };
+  const w = { R, grantDown: !!opt.grantDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], other: [], relayAt: [], file: null, codes: {} };
   const json = (status, o) => new Response(Buffer.from(JSON.stringify(o)), { status, headers: { "content-type": "application/json" } });
-  const GRAPH = "https://graph.microsoft.com/v1.0/me/drive/special/approot", FILE = GRAPH + ":/etiuda-store.json:/content";
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
     const raw = init && init.body !== undefined && init.body !== null ? Buffer.from(init.body) : null, body = raw ? raw.toString("utf8") : "";
     if (/^https:\/\/login\.microsoftonline\.com\/(common|organizations)\/oauth2\/v2\.0\/token$/.test(u)) { /* a managed computer asks work accounts alone */
       w.forms.push(body);
-      /* A code the browser stand-in was given: its ID token carries that request's nonce, and the folder's token only for a code of the folder's own request. */
+      /* A code the browser stand-in was given: its ID token carries that request's nonce. */
       const form = new URLSearchParams(body);
       if (form.get("grant_type") === "authorization_code") {
         const c = w.codes[form.get("code")], now = Date.now();
         if (!c) return json(400, { error: "invalid_grant" });
         return json(200, Object.assign({ token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: c.sub || SUB, nonce: c.nonce,
-          preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }), access_token: c.folder ? w.access : c.picture ? PICTURE_TOKEN : "stand-in-graph-token-not-the-folder", expires_in: 3600 },
-          c.picture && !c.folder ? { scope: "openid profile email User.Read" } : {}, c.folder ? {} : { refresh_token: "rt-first" }));
+          preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }), access_token: c.picture ? PICTURE_TOKEN : "stand-in-graph-token", expires_in: 3600 },
+          c.picture ? { scope: "openid profile email User.Read" } : {}, { refresh_token: "rt-first" }));
       }
-      /* An outage at the token address: every refresh (w.tokenDown), or only one asking the folder's scope (w.folderDown). */
-      const folderAsked = /Files\.ReadWrite\.AppFolder/.test(new URLSearchParams(body).get("scope") || "");
-      if (w.folderDelay && folderAsked) await new Promise(a => setTimeout(a, w.folderDelay));
-      if (w.tokenDown || (w.folderDown && folderAsked)) return json(w.tokenDown || w.folderDown, { error: "temporarily_unavailable" });
-      /* As Microsoft answers a refresh asking a scope the person never consented to. */
-      if (opt.refuseFolder && /Files\.ReadWrite\.AppFolder/.test(new URLSearchParams(body).get("scope") || ""))
-        return json(400, { error: "invalid_grant", error_description: "AADSTS65001: The user or administrator has not consented to use the application." });
+      /* An outage at the token address: every refresh. */
+      if (w.tokenDown) return json(w.tokenDown, { error: "temporarily_unavailable" });
       const now = Date.now();
       return json(200, { token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: w.refreshSub || SUB, preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }),
-        refresh_token: "rt-next", access_token: w.access, expires_in: 3600 });
+        refresh_token: "rt-next", access_token: "stand-in-graph-token", expires_in: 3600 });
     }
     if (u === "https://oauth2.googleapis.com/token") {
       w.forms.push(body);
-      /* Google's answer names the scopes granted: the folder's only where the person left its line ticked. */
+      /* Google's answer names the scopes granted. */
       const form = new URLSearchParams(body), now = Date.now();
       /* A refresh, as Google's token endpoint answers one (Using OAuth 2.0 to Access Google APIs, "Refreshing an access token"): 200 with
          a new access token, its expiry, the scopes the grant holds, token_type Bearer and, the grant holding openid, a new ID token for the
-         same account without a nonce; no new refresh token. The scopes are the sign-in's ("openid"; the folder's too once w.googleFolder). */
+         same account without a nonce; no new refresh token. The scopes are the sign-in's ("openid"; w.googleWider one of a sign-in that had asked its folder too). */
       if (form.get("grant_type") === "refresh_token") {
         if (w.tokenDown) return json(w.tokenDown, { error: "temporarily_unavailable" });
         if (form.get("refresh_token") !== "rt-google") return json(400, { error: "invalid_grant" });
-        return json(200, { access_token: w.googleFolder ? w.access : "stand-in-google-token-not-the-folder", expires_in: 3599, scope: w.googleFolder ? "openid " + DRIVE_SCOPE : "openid",
+        return json(200, { access_token: "stand-in-google-token", expires_in: 3599, scope: w.googleWider ? "openid https://www.googleapis.com/auth/drive.appdata" : "openid",
           token_type: "Bearer", id_token: jwt(Object.assign({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: SUB, exp: Math.floor(now / 1000) + 3600 }, w.googlePicture ? { picture: w.googlePicture } : {})) });
       }
       const c = w.codes[form.get("code")];
       if (!c) return json(400, { error: "invalid_grant" });
       return json(200, Object.assign({ token_type: "Bearer", id_token: jwt(Object.assign({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: c.sub || SUB, email: G_EMAIL, nonce: c.nonce, exp: Math.floor(now / 1000) + 3600 }, w.googlePicture ? { picture: w.googlePicture } : {})),
-        scope: c.folder ? "openid " + DRIVE_SCOPE : "openid", access_token: c.folder ? c.access || w.access : "stand-in-google-token-not-the-folder", expires_in: 3600 }, c.noRefresh ? {} : { refresh_token: "rt-google" }));
+        scope: "openid", access_token: "stand-in-google-token", expires_in: 3600 }, { refresh_token: "rt-google" }));
     }
     if (u === STAGING + "signin/desk") {
       w.seatTries = (w.seatTries || 0) + 1;
@@ -149,8 +143,8 @@ function worldOf(o) {
       const offer = w.noOffer ? {} : { storeOffer: true };
       if (w.seatRefused === "none") return json(200, Object.assign({ ok: true, code: CODE, certificate: null, doors: [] }, offer));
       if (w.seatRefused) return json(w.seatRefused === "full" ? 409 : 403, { ok: false, reason: w.seatRefused });
-      const b = JSON.parse(body);
-      return json(200, Object.assign({ ok: true, code: CODE, certificate: seatCert(b.desk, Date.now()), doors: [] }, offer));
+      const b = JSON.parse(body), certificate = seatCert(b.desk, Date.now());
+      return json(200, Object.assign({ ok: true, code: CODE, certificate, doors: [] }, offer, w.doors ? { doors: w.doors, doorsSig: doorsSigOf(certificate, w.doors) } : {}, w.teamKey ? { teamKey: w.teamKey } : {}));
     }
     /* signout/desk, as the service answers it, kept apart from the service's other bodies; w.serviceDown is the service unreached. */
     if (u === STAGING + "signout/desk") {
@@ -170,6 +164,28 @@ function worldOf(o) {
       if (!verifyWith(b.desk, Buffer.from(lines.join("\n"), "utf8"), b.sig)) return json(400, { ok: false, reason: "signature" });
       R.clock.now = Date.now();
       return json(200, { ok: true, grant: storeGrantOf(b.lead, R.clock.now), store: storeCertOf(b.desk, R.clock.now) });
+    }
+    /* store/keys, as the service answers it (its own bytes and refusals): one row, its text in w.file as keyText writes it or as the ended mark of
+       an ended one, null for none; w.stale a computer whose sign-in in the browser is older than the hour, w.keysDown another answer, w.keysThrow
+       an act that never answers, w.readGate a read held in flight. Every call kept by its act. */
+    if (u === STAGING + "store/keys") {
+      const b = JSON.parse(body), keys = b.keys ? ["keys:" + b.keys.k, b.keys.s, b.keys.rt, b.keys.url] : [], base = b.base === undefined ? [] : ["base:" + b.base];
+      if (w.serviceDown || w.keysThrow === b.act) throw new TypeError("fetch failed");
+      w.keys.push(b.act + ":" + b.kind); w.keyBodies.push(body);
+      if (!verifyWith(b.key, Buffer.from(["etiuda-licence-store-keys", b.from, b.key, b.kind, b.act, b.t].concat(keys, base).join("\n"), "utf8"), b.sig)) return json(400, { ok: false, reason: "signature" });
+      if (w.keysDown) return json(w.keysDown, { ok: false, reason: "unavailable" });
+      if (w.readGate && b.act === "read") { const g = w.readGate; w.readGate = null; if (w.onRead) w.onRead(); await g; }
+      const row = w.file === null ? null : JSON.parse(w.file), ended = !!row && row.kind === "etiuda-store-ended", live = !!row && !ended;
+      const stands = () => ({ rev: w.file === null ? 0 : w.rev, rt: w.file === null ? null : JSON.parse(w.file).rt, ended: w.file !== null && JSON.parse(w.file).kind === "etiuda-store-ended" });
+      if (b.act === "read") return json(200, Object.assign({ ok: true }, stands(), !live ? {} : w.stale ? { sealed: true } : { keys: { k: row.k, s: row.s, rt: row.rt, url: row.url } }));
+      if (b.act === "create") { if (live) return json(409, Object.assign({ ok: false, reason: "taken" }, stands())); }
+      else if (w.stale) return json(403, { ok: false, reason: "fresh" });
+      else if (!live || b.base !== w.rev) return json(409, Object.assign({ ok: false, reason: "moved" }, stands()));
+      /* A write held in flight (putGate), landing once the leg opens it. */
+      if (w.putGate) { const g = w.putGate; w.putGate = null; if (w.onPut) w.onPut(); await g; }
+      w.file = b.act === "end" ? JSON.stringify({ kind: "etiuda-store-ended", format: 1, rt: row.rt }) : JSON.stringify(Object.assign({ kind: "etiuda-store-key", format: 1 }, b.keys));
+      w.rev++;
+      return json(200, Object.assign({ ok: true }, stands()));
     }
     if (u === STAGING + "store/end") {
       w.service.push(body);
@@ -235,46 +251,6 @@ function worldOf(o) {
       }
       return w.googleBytes ? new Response(w.googleBytes, { status: 200, headers: { "content-type": "image/png" } }) : json(404, {});
     }
-    if (u.startsWith(GRAPH)) {
-      w.graph.push(method + " " + u.slice(GRAPH.length) + " " + String(headers.authorization || ""));
-      if (headers.authorization !== "Bearer " + w.access) return json(401, { error: { code: "InvalidAuthenticationToken" } });
-      if (method === "GET" && u === GRAPH) return json(200, { id: "approot" });
-      if (method === "GET" && u === FILE) return w.file === null ? json(404, { error: { code: "itemNotFound" } }) : new Response(Buffer.from(w.file), { status: 200 });
-      if (method === "PUT" && u.startsWith(FILE)) {
-        if (w.putStatus) return json(w.putStatus, { error: { code: "badRequest" } });
-        if (/conflictBehavior=fail$/.test(u) && w.file !== null) return json(409, { error: { code: "nameAlreadyExists" } });
-        /* A write held in flight (putGate), landing once the leg opens it. */
-        if (w.putGate) { const g = w.putGate; w.putGate = null; if (w.onPut) w.onPut(); await g; }
-        const was = w.file;
-        w.file = body;
-        return json(was === null ? 201 : 200, { id: "f" });
-      }
-      return json(400, { error: { code: "invalidRequest" } });
-    }
-    /* Google Drive's app data folder, as Drive answers: the key file listed by name, made by a multipart create, read by id, its
-       bytes replaced by a media upload; every request named by its path and whether it carried the folder's token. */
-    if (u.startsWith(DRIVE_FILES) || u.startsWith(DRIVE_UPLOAD)) {
-      w.drive.calls.push(method + " " + u.replace("https://www.googleapis.com", "").replace(/\?.*$/, "") + " " + (headers.authorization === "Bearer " + w.access ? "folder" : "other"));
-      if (headers.authorization !== "Bearer " + w.access) return json(401, { error: { code: 401, errors: [{ reason: "authError" }] } });
-      /* Drive switched off for the client's project, as Google answers it (w.driveRefuse names the reason). */
-      if (w.driveRefuse) return json(403, { error: { code: 403, errors: [{ reason: w.driveRefuse }] } });
-      const byId = id => w.drive.files.find(f => f.id === id);
-      if (method === "GET" && u.startsWith(DRIVE_FILES + "?spaces=appDataFolder")) {
-        const name = /name = '([^']+)'/.exec(decodeURIComponent(u.split("&q=")[1] || ""));
-        return json(200, { files: w.drive.files.filter(f => !name || f.name === name[1]).map(f => ({ id: f.id, createdTime: new Date(f.at).toISOString() })) });
-      }
-      const m = /\/files\/([A-Za-z0-9_-]+)\?(alt=media|uploadType=media)$/.exec(u);
-      if (method === "GET" && m && byId(m[1]) && u.startsWith(DRIVE_FILES)) return new Response(Buffer.from(byId(m[1]).text), { status: 200 });
-      if (method === "POST" && u === DRIVE_UPLOAD + "?uploadType=multipart") {
-        const parts = body.split(/\r\n--etiuda-[0-9a-f]+/), meta = JSON.parse(parts[0].split("\r\n\r\n")[1]);
-        if (!Array.isArray(meta.parents) || meta.parents.join() !== "appDataFolder") return json(400, { error: { code: 400, errors: [{ reason: "badRequest" }] } });
-        const f = { id: "d" + crypto.randomBytes(6).toString("hex"), name: meta.name, at: Date.now() + w.drive.files.length, text: parts[1].split("\r\n\r\n").slice(1).join("\r\n\r\n") };
-        w.drive.files.push(f);
-        return json(200, { id: f.id });
-      }
-      if (method === "PATCH" && m && byId(m[1]) && u.startsWith(DRIVE_UPLOAD)) { byId(m[1]).text = body; return json(200, { id: m[1] }); }
-      return json(400, { error: { code: 400, errors: [{ reason: "badRequest" }] } });
-    }
     w.other.push(method + " " + u);
     throw new TypeError("fetch failed");
   };
@@ -283,10 +259,10 @@ function worldOf(o) {
 
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
-const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
-  "deskSetSettle", "deskApart", "relayHere", "relayMirrorOf", "deskRoster", "rawCatalogFolder"];
-const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "answerKept", "branchRevs"];
+const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
+  "signinOutNow", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
+  "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
+const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
 function boot(src, o) {
@@ -345,14 +321,14 @@ function filesUnder(dir) {
 
 /* ---- the scenes ---- */
 const RAND = n => Buffer.alloc(n, 7);
-/* (a) The authorize address and the refresh form of each provider, over the shell's own signinRun and signinRenew with io.store as
-   the shell's io answers it: on, the folder's scope beside today's; off, exactly today's request, built here from its documented fields. */
-async function requests(T, p, on) {
+/* (a) The authorize address and the refresh form of each provider, over the shell's own signinRun and signinRenew: today's request, built
+   here from its documented fields, and no folder of the person's asked, whether sync may be on or not. */
+async function requests(T, p) {
   let url = "", form = "";
   const deskKey = "3".repeat(64);
-  await T.signinRun({ store: on, rand: RAND, listen: async () => ({ port: 49152, caught: new Promise(() => {}), close: () => {} }),
+  await T.signinRun({ rand: RAND, listen: async () => ({ port: 49152, caught: new Promise(() => {}), close: () => {} }),
     openPage: u => { url = u; return false; }, page: () => "" }, p, deskKey, Date.now);
-  await T.signinRenew({ store: on, tokenAsk: async (u, f) => { form = Buffer.from(f).toString("utf8"); throw new Error("offline"); } }, p, deskKey, "rt-1", SEED, SUB, Date.now);
+  await T.signinRenew({ tokenAsk: async (u, f) => { form = Buffer.from(f).toString("utf8"); throw new Error("offline"); } }, p, deskKey, "rt-1", SEED, SUB, Date.now);
   return { url, form };
 }
 function todayUrl(T, p, url) {
@@ -367,25 +343,32 @@ function todayForm(T, p) {
 }
 const providersOf = T => ["microsoft", "google"].map(id => ({ id, clientId: T.get().SIGNIN_PROVIDERS[id].clientId, clientSecret: "" }));
 async function scopesOnScene(src) {
-  const { T } = boot(src);
-  const [ms, g] = providersOf(T);
-  const m = await requests(T, ms, true), gg = await requests(T, g, true);
-  const scopeOf = u => new URL(u).searchParams.get("scope"), formScope = f => new URLSearchParams(f).get("scope");
+  const { T } = boot(src), out = {};
+  for (const p of providersOf(T)) {
+    const r = await requests(T, p);
+    out[p.id] = { scope: new URL(r.url).searchParams.get("scope"), refresh: new URLSearchParams(r.form).get("scope"), url: r.url === todayUrl(T, p, r.url), form: r.form === todayForm(T, p) };
+  }
   const policy = { plain: T.storeOnFor(null, false).on, managedUnset: T.storeOnFor({ managed: { type: "dword", value: "1" } }, false).on,
     managedOn: T.storeOnFor({ managed: { type: "dword", value: "1" }, personalstore: { type: "REG_SZ", value: "on" } }, false).on, personOff: T.storeOnFor(null, true).on };
-  const ok = scopeOf(m.url) === "openid profile email offline_access User.Read" && formScope(m.form) === "openid profile email offline_access Files.ReadWrite.AppFolder"
-    && scopeOf(gg.url) === "openid email profile" && formScope(gg.form) === null && gg.form === todayForm(T, g)
-    && T.signinIo({ loop: null }).store === false && policy.plain === true && policy.managedUnset === false && policy.managedOn === true && policy.personOff === false;
-  return { ok, detail: brief({ ms: scopeOf(m.url), msRefresh: formScope(m.form), google: scopeOf(gg.url), googleRefresh: formScope(gg.form), ioStore: T.signinIo({ loop: null }).store, policy }) };
+  const ok = out.microsoft.scope === "openid profile email offline_access User.Read" && out.microsoft.refresh === "openid profile email offline_access" && out.google.scope === "openid email profile" && out.google.refresh === null
+    && Object.values(out).every(x => x.url && x.form) && policy.plain === true && policy.managedUnset === false && policy.managedOn === true && policy.personOff === false;
+  return { ok, detail: brief({ out, policy }) };
 }
-async function scopesOffScene(src) {
-  const { T } = boot(src);
-  const [ms, g] = providersOf(T);
-  /* Off as a managed computer with PersonalStore unset makes it: the shell's own answer for that policy. */
-  const off = T.storeOnFor({ managed: { type: "dword", value: "1" } }, false).on;
-  const m = await requests(T, ms, off), gg = await requests(T, g, off);
-  const same = { msUrl: m.url === todayUrl(T, ms, m.url), msForm: m.form === todayForm(T, ms), gUrl: gg.url === todayUrl(T, g, gg.url), gForm: gg.form === todayForm(T, g) };
-  return { ok: off === false && Object.values(same).every(Boolean) && !!m.url && !!gg.url, detail: brief(Object.assign({ off }, same)) };
+/* (a2) A SIGN-IN FROM BEFORE, whose consent also held the folder, renews by today's smaller request, at each provider, and its store comes on
+   from store/keys; and a new sign-in is one page of the browser asking no folder, its store on at once. */
+async function widerScene(src) {
+  const FOLDER = /AppFolder|drive\.appdata/, out = {};
+  for (const provider of ["microsoft", "google"]) {
+    const r = await signinFlow(src, { provider, world: { googleWider: true } }), T = r.shell.T, w = r.world;
+    const first = { pages: r.b.urls.length, seat: !!(r.held && r.held.cert), look: r.now && r.now.state, row: !!markKey(w.file), kinds: Array.from(new Set(w.keys)).join() }, forms = w.forms.length;
+    const said = await T.signinRenewNow();
+    if (T.get().storeFlight) await T.get().storeFlight;
+    const asked = w.forms.map(f => new URLSearchParams(f).get("scope") || "").concat(r.b.urls.map(u => new URL(u).searchParams.get("scope"))), s = T.get().storeSyncing;
+    if (s) s.stop();
+    out[provider] = { first, said, renewals: w.forms.length - forms, look: T.get().storeNow && T.get().storeNow.state, folder: asked.filter(x => FOLDER.test(x)).length, other: w.other.length };
+  }
+  const ok = Object.values(out).every(x => x.first.pages === 1 && x.first.seat && x.first.look === "on" && x.first.row && x.first.kinds === "read:own,create:own" && x.said === "renewed" && x.renewals === 1 && x.look === "on" && x.folder === 0 && x.other === 0);
+  return { ok, detail: brief(out) };
 }
 /* (b) and (c): a desk holding a sign-in renews quietly, seated; the look follows, its store certificate kept in memory. */
 async function renewScene(src, o) {
@@ -410,23 +393,16 @@ async function lookScene(src) {
   return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileFields: file ? Object.keys(file).join() : null,
     other: r.world.other }) };
 }
-/* (b2) The folder's scope refused at a renewal, as for a person who signed in before it was asked: the seat renews as today, and the
-   look says consent without asking the provider again. */
-async function refusedScene(src) {
-  const r = await renewScene(src, { refuseFolder: true });
-  const scopes = r.world.forms.map(f => new URLSearchParams(f).get("scope"));
-  const ok = r.said === "renewed" && !!r.held && !!r.held.cert && !!r.now && r.now.state === "unavailable" && r.now.why === "ungiven" && r.now.say === "ungiven"
-    && scopes.join() === "openid profile email offline_access Files.ReadWrite.AppFolder,openid profile email offline_access" && r.world.graph.length === 0 && r.world.service.length === 1;
-  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: r.now && r.now.state, why: r.now && r.now.why, scopes, folderAsks: r.world.graph.length }) };
-}
-async function tokenScene(src) {
-  const r = await renewScene(src), A = r.world.access;
-  const inFiles = filesUnder(r.shell.UD).concat([r.shell.lab]).filter(f => fs.readFileSync(f).toString("utf8").indexOf(A) >= 0).map(f => path.basename(f));
-  const inTrace = r.shell.said.filter(l => l.indexOf(A) >= 0).length, traced = r.shell.said.filter(l => /^etiuda: sign-in microsoft refresh: ok/.test(l)).length;
-  const inBodies = r.world.service.concat(r.world.relay).filter(b => b.indexOf(A) >= 0).length;
-  const used = r.world.graph.filter(g => g.endsWith("Bearer " + A)).length;
-  const ok = !!r.now && r.now.state === "on" && inFiles.length === 0 && inTrace === 0 && traced >= 1 && inBodies === 0 && r.world.service.length >= 2 && r.world.relay.length >= 2 && used >= 2;
-  return { ok, detail: brief({ state: r.now && r.now.state, inFiles, inTrace, traced, inBodies, serviceBodies: r.world.service.length, relayBodies: r.world.relay.length, folderAsks: used }) };
+/* (c) K and S stay in their places: sealed in store.json, and in store/keys' own bodies and answers; in no other file, no trace line, no other
+   body of the licence service and none of the relay's, as hex, base64 or bytes. */
+async function secretsScene(src) {
+  const r = await renewScene(src), row = markKey(r.world.file) || { k: "", s: "" }, hex = [row.k, row.s];
+  const forms = hex.flatMap(h => [h, Buffer.from(h, "hex").toString("base64"), Buffer.from(h, "hex").toString("base64url"), Buffer.from(h, "hex").toString("latin1")]).filter(Boolean);
+  const holds = b => { const x = Buffer.isBuffer(b) ? b : Buffer.from(String(b), "utf8"), s = x.toString("latin1"); return forms.some(f => s.indexOf(f) >= 0); };
+  const inFiles = filesUnder(r.shell.UD).concat([r.shell.lab]).filter(f => holds(fs.readFileSync(f))).map(f => path.basename(f)), inTrace = r.shell.said.filter(holds).length;
+  const inBodies = r.world.service.concat(r.world.relay).filter(holds).length, carried = r.world.keyBodies.filter(holds).length;
+  const ok = !!row.k && !!row.s && !!r.now && r.now.state === "on" && inFiles.length === 0 && inTrace === 0 && inBodies === 0 && carried >= 1 && r.world.service.length >= 2 && r.world.relay.length >= 2 && r.shell.said.length > 0;
+  return { ok, detail: brief({ state: r.now && r.now.state, inFiles, inTrace, lines: r.shell.said.length, inBodies, carried }) };
 }
 /* (d) The licence service's door takes signin/desk, signout/desk, store/grant and store/end, and nothing else, of the service's own host. */
 async function doorScene(src) {
@@ -629,7 +605,7 @@ async function againScene(src) {
 }
 
 /* (t7v) WHAT THE ROW IS TOLD OF A PASSING FAILURE: "again" with the try's own time while one is set, the reason which side was not reached
-   (the licence service "unreached", the account's folder "offline"); "spent" once the tries are spent, no time; and nothing of a key, a
+   (the licence service, at a store's grant or at store/keys, "unreached"); "spent" once the tries are spent, no time; and nothing of a key, a
    token, a store's id or an address in the view. */
 async function againViewScene(src) {
   const live = new Map();
@@ -644,15 +620,14 @@ async function againViewScene(src) {
   for (let i = 0; i < 9 && T.get().storeAgainTimer; i++) await fire();
   const spent = T.storeView();
   w.grantDown = false;
-  if (T.get().storeAccess) T.get().storeAccess.until = 0;
-  w.tokenDown = 503;
+  w.keysDown = 503;
   await T.storeTurn();
   const off = T.storeView(), atOff = due();
   for (const h of [...live.keys()]) timers.clear(h);
   const rt = w.file ? JSON.parse(w.file).rt : "", text = JSON.stringify([v1, spent, off]);
-  const leaks = [w.access, rt, "etiuda.dev", "graph.microsoft"].filter(x => x && text.indexOf(x) >= 0).length;
+  const leaks = [rt, "etiuda.dev", "graph.microsoft"].filter(x => x && text.indexOf(x) >= 0).length;
   const ok = v1.line === "again" && v1.why === "unreached" && sameTry(v1.at, at1) && spent.line === "spent" && spent.why === "unreached" && !spent.at
-    && off.line === "again" && off.why === "offline" && sameTry(off.at, atOff) && leaks === 0;
+    && off.line === "again" && off.why === "unreached" && sameTry(off.at, atOff) && leaks === 0;
   return { ok, detail: brief({ first: v1.line + "/" + v1.why, atIsTheTry: sameTry(v1.at, at1), spent: spent.line + "/" + spent.why + (spent.at ? "/at" : ""), offline: off.line + "/" + off.why, offAt: sameTry(off.at, atOff), leaks }) };
 }
 
@@ -759,7 +734,7 @@ async function anewScene(src) {
   const snap = () => { const out = {}; for (const f of [path.join(UD, "desk.json"), path.join(own, "Own.ec")].concat(fs.existsSync(oldMirror) ? filesUnder(oldMirror) : []))
     out[path.relative(UD, f)] = crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); return out; };
   const before = snap();
-  /* Another computer turned sync off everywhere: the ended mark in the folder in the key's place. */
+  /* Another computer turned sync off everywhere: the row ended. */
   w.file = JSON.stringify({ kind: "etiuda-store-ended", format: 1, rt: oldRt });
   const svcFrom = w.service.length, relayFrom = w.relayAt.length;
   await T.storeTurn();
@@ -886,24 +861,24 @@ async function offlineStartScene(src) {
   let st = null;
   try { st = JSON.parse(fs.readFileSync(file, "utf8")); } catch { st = null; }
   if (st) { st.kept.push({ item: "k:eTheme", by: "k-" + "0".repeat(16), t: 1, h: "0".repeat(64) }); fs.writeFileSync(file, JSON.stringify(st)); }
-  w.tokenDown = 503;
+  w.tokenDown = 503; w.serviceDown = true;
   const s = boot(src, { ud: UD, world: w, lab: labOf(), timers }), T = s.T;
   const said = await T.signinRenewNow();
   if (T.get().storeFlight) await T.get().storeFlight;
   const h = T.get().storeAgainTimer, e = h && live.get(h);
   const away = { said, loaded: !!T.get().storeSyncing && T.get().storeSyncing.state().kept.length === 1, line: T.storeView().line, look: T.get().storeNow ? T.get().storeNow.state + "/" + T.get().storeNow.why : null, again: e ? e.ms / 60000 : 0 };
-  w.tokenDown = 0;
+  w.tokenDown = 0; w.serviceDown = false;
   if (e) { timers.clear(h); e.fn(); if (T.get().storeFlight) await T.get().storeFlight; }
   const sync = T.get().storeSyncing;
   const back = { look: T.get().storeNow ? T.get().storeNow.state : null, syncing: !!sync && sync.running() };
   if (sync) sync.stop();
   for (const k of [...live.keys()]) timers.clear(k);
-  const ok = !!st && away.said !== "renewed" && away.loaded && away.line === "again" && away.look === "unavailable/offline" && away.again === 1 && back.look === "on" && back.syncing;
+  const ok = !!st && away.said !== "renewed" && away.loaded && away.line === "again" && away.look === "paused/unreached" && away.again === 1 && back.look === "on" && back.syncing;
   return { ok, detail: brief({ away, back }) };
 }
 
 /* (d4f) The page's view and the switch: the first look that made the store says "on" once; This computer forgets the keys and ends
-   nothing; Everywhere also posts store/end, signed by this desk over the service's lines, and leaves the ended mark in the folder; On
+   nothing; Everywhere also posts store/end, signed by this desk over the service's lines, and ends the row; On
    again makes a new store over the mark. */
 async function switchScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
@@ -924,7 +899,7 @@ async function switchScene(src) {
     againLine: again.line, newStore: !!file && file.rt !== rt, here: here.line, hereSent: w.service.length - before }) };
 }
 
-/* The folder's file still the same store's key: This computer leaves the store's list (d4h) and leaves the key where it is. */
+/* The row still the same store's: This computer leaves the store's list (d4h) and leaves the row as it is. */
 const sameStore = (a, b) => { try { const x = JSON.parse(a), y = JSON.parse(b); return x.kind === "etiuda-store-key" && x.rt === y.rt && x.k === y.k && x.s === y.s; } catch { return false; } };
 /* The keys the relay's store holds enrolled, by the store's own object in memory. */
 const enrolled = (w, rt) => { const st = w.R.stores.get(rt); return st ? st.list("dev:").length : -1; };
@@ -1060,32 +1035,23 @@ async function owedScene(src) {
   return { ok, detail: brief({ whileOwed: off.line, keptSealed: !!kept.owed && text.indexOf(rt) < 0, retried: w.ended === rt ? "signed, this store" : w.ended, after: after.line, left: !!left.owed }) };
 }
 
-/* (m) OFF EVERYWHERE WHERE THE ENDED MARK DOES NOT LAND (how: "token" the folder's token not to be had, "refused" a write answered not ok,
-   "throw" a write that throws): the service ends the store, the row says it is off here and not yet everywhere and why, no look and no
-   restart makes a new store or writes the old ledger anywhere, and once the folder takes the write again the next renewal lands the mark and
-   the row says off. */
+/* (m) OFF EVERYWHERE WHERE THE PERSON'S ROW IS NOT ENDED (how: "browser" an end wanting a sign-in in the browser, "refused" one answered as
+   malformed, "down" and "throw" a service not answering): the store itself is ended, the row says it is off here and not yet everywhere and
+   why, no look and no restart makes a new store or writes the row, and once the service takes the end the next renewal ends it and the row
+   says off. */
 const markKey = f => { try { const j = JSON.parse(f); return j.kind === "etiuda-store-key" ? j : null; } catch { return null; } };
 const markOf = f => { try { const j = JSON.parse(f); return j.kind === "etiuda-store-ended" ? j.rt : ""; } catch { return ""; } };
 const teamsMade = w => w.relayAt.filter(u => /^POST .*\/teams$/.test(u)).length;
 const markLab = () => ({ service: STAGING, clientIds: { microsoft: MS_CLIENT }, root: rawPub(LAB_ROOT.publicKey) });
 async function lineIs(T, line) { for (let i = 0; i < 60 && T.storeView().line !== line; i++) await new Promise(a => setTimeout(a, 20)); return T.storeView().line === line; }
-function markFailing(how, w, T) {
-  return on => {
-    if (how === "token") { if (on && T.get().storeAccess) T.get().storeAccess.until = 0; w.folderDown = on ? 503 : 0; }
-    else if (how === "refused") w.putStatus = on ? 400 : 0;
-    else w.putThrow = on;
-  };
-}
-async function withFolderThrow(w, fn) {
-  const SL = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs")), real = SL.folderFor;
-  SL.folderFor = (id, o) => { const f = real(id, o); if (f) { const put = f.write; f.write = async t => { if (w.putThrow) throw new Error("stand-in folder threw"); return put.call(f, t); }; } return f; };
-  try { return await fn(); } finally { SL.folderFor = real; }
+function markFailing(how, w) {
+  return on => { w.keysDown = on && how === "down" ? 503 : on && how === "refused" ? 400 : 0; w.keysThrow = on && how === "throw" ? "end" : ""; w.stale = on && how === "browser"; };
 }
 async function markFailScene(src, how) {
   const r = await renewScene(src), w = r.world;
-  return withFolderThrow(w, async () => {
-    const T = r.shell.T, rt = w.file && markKey(w.file) ? markKey(w.file).rt : "", keyBefore = w.file, fail = markFailing(how, w, T);
-    const want = { token: "signin", refused: "refused", throw: "failed" }[how];
+  {
+    const T = r.shell.T, rt = w.file && markKey(w.file) ? markKey(w.file).rt : "", keyBefore = w.file, fail = markFailing(how, w);
+    const want = { browser: "browser", refused: "refused", down: "unreached", throw: "unreached" }[how];
     fail(true);
     const off = await T.storeSetNow("everywhere");
     const stores0 = w.R.stores.size, teams0 = teamsMade(w);
@@ -1110,7 +1076,7 @@ async function markFailScene(src, how) {
       && restarted.line === "marking" && after.line === "marking" && after.why === want && !!kept.marked && kept.markWhy === want && JSON.stringify(kept).indexOf(rt) < 0 && noStore
       && landed && markOf(w.file) === rt && !done.marked && w.R.stores.size === stores0 && teamsMade(w) === teams0;
     return { ok, detail: brief({ first, during: during.line + "/" + during.why, restarted: restarted.line, after: after.line + "/" + after.why, markSealed: !!kept.marked, noStoreMade: noStore, landed, markIsThisStore: markOf(w.file) === rt, stores: w.R.stores.size - stores0, teams: teamsMade(w) - teams0 }) };
-  });
+  }
 }
 /* (m4) The control: an Off everywhere whose mark lands at once says off, leaves the mark and keeps nothing owed. */
 async function markLandsScene(src) {
@@ -1124,10 +1090,10 @@ async function markLandsScene(src) {
    next Off here says off, and no later renewal writes the old store's mark over the new store's key file. */
 async function markOnAgainScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, rt = w.file && markKey(w.file) ? markKey(w.file).rt : "";
-  w.putStatus = 400;
+  w.stale = true;
   await T.storeSetNow("everywhere");
   const owedLine = T.storeView().line;
-  w.putStatus = 0;
+  w.stale = false;
   await T.storeSetNow("on");
   if (T.get().storeFlight) await T.get().storeFlight;
   const on = T.storeView().line, fresh = markKey(w.file);
@@ -1140,14 +1106,14 @@ async function markOnAgainScene(src) {
   const ok = owedLine === "marking" && on === "on" && !!fresh && here === "off" && !kept.marked && !!still && still.rt === fresh.rt;
   return { ok, detail: brief({ owed: owedLine, on, keyBack: !!fresh, here, owedKept: !!kept.marked, keyAfter: still ? "key" : "other" }) };
 }
-/* (m6) Where another store's keys stand in the folder by the time the mark is retried, the mark is not written over them and the debt is cleared. */
+/* (m6) Where the row names another store by the time the end is retried, it is left as it is and the debt is cleared. */
 async function markOtherFileScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
-  w.putStatus = 400;
+  w.stale = true;
   await T.storeSetNow("everywhere");
   const other = JSON.stringify({ kind: "etiuda-store-key", format: 1, k: "a".repeat(64), s: "b".repeat(64), rt: "c".repeat(32), url: "https://etiuda.dev/relay/v1/x" });
   w.file = other;
-  w.putStatus = 0;
+  w.stale = false;
   await T.signinRenewNow();
   const cleared = await lineIs(T, "off");
   const kept = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
@@ -1155,9 +1121,9 @@ async function markOtherFileScene(src) {
   return { ok, detail: brief({ cleared, foreignKeyKept: w.file === other, owed: !!kept.marked }) };
 }
 
-/* (w) ANOTHER PERSON ON THIS DESK: person A synced here; person B, whose own folder holds no key file, is seated on the same Windows
+/* (w) ANOTHER PERSON ON THIS DESK: person A synced here; person B, who has no row yet, is seated on the same Windows
    profile, after A signed out (w1, whose sign-out leaves no keys in store.json) or straight over A's sign-in. Nothing of A's reaches B:
-   no key file with A's K or S is written into B's folder by the look (w1, w1d), by a This computer A left owed (w2), and no store/end A
+   no row of B's is written with A's K or S by the look (w1, w1d), by a This computer A left owed (w2), and no store/end A
    left owed is posted under B (w3); B's look makes no store of B's on this desk while the desk's content is A's (x). */
 const sealedOf = s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)).toString("base64");
 function seatAnother(T, w, was, sub) {
@@ -1729,9 +1695,9 @@ async function answerStartRollbackScene(src) {
   return { ok, detail: brief({ ans, held, named, again: again.ok, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
 }
 
-/* (x6w) After the set-aside, A's keys, leave, owed end and folder token still never reach B. */
+/* (x6w) After the set-aside, A's keys, leave and owed end still never reach B. */
 async function answerNeighboursScene(src) {
-  /* Leave owed by A, then B seated and set aside by itself -> B's folder never gets A's keys. */
+  /* Leave owed by A, then B seated and set aside by itself -> B's row never gets A's keys. */
   const rLeave = await renewScene(src), Tl = rLeave.shell.T, wl = rLeave.world;
   const aLeave = wl.file ? JSON.parse(wl.file) : null;
   await heldElsewhere(src, Tl, wl);
@@ -1752,28 +1718,12 @@ async function answerNeighboursScene(src) {
   await new Promise(x => setTimeout(x, 40));
   const endLeaked = endsPosted(wo) > endsBefore;
 
-  /* A's folder access token in memory -> B seated and set aside by itself -> B's look asks its own token, never A's. */
-  const rTok = await renewScene(src), Tt = rTok.shell.T, wt = rTok.world;
-  const oldTok = wt.access, heldA = Tt.signinState().held;
-  wt.access = "b-own-folder-token";
-  const graphFrom = wt.graph.length;
-  seatAnother(Tt, wt, heldA);
-  await Tt.storeTurn();
-  const usedOldTok = wt.graph.slice(graphFrom).some(g => g.indexOf("Bearer " + oldTok) >= 0);
-
-  /* B's own org refusal, recorded as B is seated, is kept, while A's org refusal never leaks to B. */
-  const rOrg = await renewScene(src), To2 = rOrg.shell.T, wo2 = rOrg.world;
-  seatAnother(To2, wo2, To2.signinState().held);
-  To2.storeTokenTake({ provider: "microsoft", token: "", until: 0, why: "org" });
-  await To2.storeTurn();
-  const orgKept = To2.storeView().why === "consent";
-
-  const ok = leaveOwed && !leaveLeaked && !endLeaked && !usedOldTok && orgKept;
-  return { ok, detail: brief({ leaveOwed, leaveLeaked, endLeaked, usedOldTok, orgKept }) };
+  const ok = leaveOwed && !leaveLeaked && !endLeaked;
+  return { ok, detail: brief({ leaveOwed, leaveLeaked, endLeaked }) };
 }
 
-/* (w4) A look of A's still out when B is seated keeps nothing for B: its keys are not sealed here under B's name, and its folder
-   token is no longer handed out. */
+/* (w4) A look of A's still out when B is seated keeps nothing for B: its keys are not sealed here under B's name, and it asks store/keys
+   nothing more. */
 async function lookOutScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
   const heldA = T.signinState().held;
@@ -1787,13 +1737,13 @@ async function lookOutScene(src) {
   await atGrant;
   seatAnother(T, w, heldA);
   T.storeView();
-  const writesBefore = w.graph.filter(g => /^PUT /.test(g) && g.indexOf("Bearer stand-in") >= 0).length;
+  const writesBefore = w.keys.length;
   open();
   if (flight) await flight;
   const kept = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
-  const writesAfter = w.graph.filter(g => /^PUT /.test(g) && g.indexOf("Bearer stand-in") >= 0).length;
+  const writesAfter = w.keys.length;
   const ok = !kept.keys && writesAfter === writesBefore;
-  return { ok, detail: brief({ keptForB: !!kept.keys, folderWritesAfterB: writesAfter - writesBefore }) };
+  return { ok, detail: brief({ keptForB: !!kept.keys, askedAfterB: writesAfter - writesBefore }) };
 }
 
 /* (s5) THE SWITCH MOVED WHILE A LOOK IS OUT: a look held at the licence service when the person turns sync off here changes nothing once
@@ -1830,12 +1780,11 @@ async function switchMidLookScene(src) {
   return { ok, detail: brief({ off, on }) };
 }
 
-/* (f) MICROSOFT'S FOLDER ASKED APART: the sign-in asks today's scopes alone; once its code is back, the same browser window is sent on from
-   the loopback's landing to ask the folder alone; a refusal, or an administrator's approval needed, leaves the desk signed in and says
-   "consent" once; a renewal asks the folder quietly and never opens a browser. The browser is a stand-in over real HTTP to the loopback. */
+/* (f) THE SIGN-IN'S OWN FLOW, the browser a stand-in over real HTTP to the loopback. */
 const MS_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+const G_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 /* Before the account's picture TODAY_MS was "openid profile email offline_access". */
-const TODAY_MS = "openid profile email offline_access User.Read", TODAY_REFRESH = "openid profile email offline_access", FOLDER_ALONE = "openid Files.ReadWrite.AppFolder";
+const TODAY_MS = "openid profile email offline_access User.Read";
 const labOf = () => ({ service: STAGING, clientIds: { microsoft: MS_CLIENT, google: G_CLIENT }, root: rawPub(LAB_ROOT.publicKey) });
 function loopGet(port, at) {
   return new Promise(resolve => {
@@ -1849,22 +1798,17 @@ function loopGet(port, at) {
   });
 }
 let codeN = 0;
-/* The person's browser at Microsoft: `mode.refuse`, where given, is the query Microsoft brings back for a request asking the folder (the
-   person declining, or a tenant whose administrator must approve); any other request is answered with a code. Every authorize address
-   the browser meets is kept, opened or redirected to. */
-/* Google's authorize address: its folder, too, is asked apart after the seat, in the same window. */
-const G_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+/* The person's browser at the provider: any request is answered with a code, or with `mode.refuseAll` or `mode.refusePicture`, the query the
+   provider brings back instead. Every authorize address the browser meets is kept, opened or redirected to. */
 function browserOf(world, mode) {
   const b = { urls: [], pages: [], again: [] };
   let finish = null;
   b.done = new Promise(a => { finish = a; });
-  const answer = (q, folder) => {
-    const asks = /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(q.get("scope") || "");
-    if (asks && mode.refuse) return mode.refuse;
+  const answer = q => {
     if (mode.refuseAll) return mode.refuseAll;
     if (mode.refusePicture && (q.get("scope") || "").split(" ").indexOf("User.Read") >= 0) return mode.refusePicture;
     const code = "code-" + (++codeN) + "-" + crypto.randomBytes(6).toString("hex");
-    world.codes[code] = { nonce: q.get("nonce"), folder: (folder || asks) && !mode.untick, sub: typeof mode.sub === "function" ? mode.sub() : mode.sub, access: mode.access, noRefresh: mode.noRefresh,
+    world.codes[code] = { nonce: q.get("nonce"), sub: typeof mode.sub === "function" ? mode.sub() : mode.sub,
       picture: (q.get("scope") || "").split(" ").indexOf("User.Read") >= 0 };
     return "code=" + code;
   };
@@ -1872,13 +1816,12 @@ function browserOf(world, mode) {
     if (mode.hold) await mode.hold;
     b.urls.push(url);
     const q = new URL(url).searchParams, port = new URL(q.get("redirect_uri")).port;
-    let r = await loopGet(port, "/?" + answer(q, false) + "&state=" + encodeURIComponent(q.get("state")));
+    let r = await loopGet(port, "/?" + answer(q) + "&state=" + encodeURIComponent(q.get("state")));
     if (r.status === 303) r = await loopGet(port, r.location);
     for (let i = 0; i < 3 && r.status === 303 && (r.location.replace("/organizations/", "/common/").indexOf(MS_AUTH + "?") === 0 /* a managed computer asks work accounts alone */ || r.location.indexOf(G_AUTH + "?") === 0); i++) {
       b.urls.push(r.location);
       const q2 = new URL(r.location).searchParams;
-      if (mode.holdFolder && /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(q2.get("scope") || "")) { b.atFolder = true; await mode.holdFolder; }
-      r = await loopGet(port, "/?" + answer(q2, false) + "&state=" + encodeURIComponent(q2.get("state")));
+      r = await loopGet(port, "/?" + answer(q2) + "&state=" + encodeURIComponent(q2.get("state")));
       if (r.status === 303) r = await loopGet(port, r.location);
       b.again.push(await loopGet(port, "/?code=again&state=" + encodeURIComponent(q2.get("state"))));
     }
@@ -1889,8 +1832,7 @@ function browserOf(world, mode) {
 }
 /* One press of Microsoft's button through the shell's own handler, sync on unless `mode.store` says otherwise. */
 async function signinFlow(src, mode) {
-  const world = worldOf({ refuseFolder: mode.quiet !== true });
-  world.folderDelay = mode.folderDelay || 0;
+  const world = worldOf();
   world.noOffer = mode.noOffer === true;
   if (mode.world) Object.assign(world, mode.world);
   if (Array.isArray(mode.log)) { const real = world.fetch; world.fetch = (u, init) => { mode.log.push({ method: String(init && init.method || "GET"), url: String(u), body: init && init.body != null ? Buffer.from(init.body).toString("utf8") : "" }); return real(u, init); }; }
@@ -1911,101 +1853,35 @@ async function signinFlow(src, mode) {
   return { world, shell, view, held, now: T.get().storeNow, page: b.pages[0] || { status: 0, body: "" }, qs, b, forms, e, mode };
 }
 const seatPage = page => page.status === 200 && page.body.indexOf("<h1>Signed in</h1>") >= 0;
-/* The folder's landing pages, the copywriter's words [heading, line, tab title], each closing as the sign-in's own pages close. */
-const FOLDER_WORDS = {
-  en: { on: ["Sync is on", "Etiuda Desk can now use its folder in this account. This tab can be closed.", "Sync on"],
-    off: ["Sync stays off", "Nothing changed. It can be turned on in Account at any time. This tab can be closed.", "Sync off"],
-    org: ["Your organisation decides on sync", "Its IT department can allow Etiuda's folder. Etiuda Desk works on this computer as before. This tab can be closed.", "Organisation's decision"] },
-  pl: { on: ["Synchronizacja włączona", "Etiuda Desk może już korzystać ze swojego folderu na tym koncie. Tę kartę można zamknąć.", "Synchronizacja włączona"],
-    off: ["Synchronizacja pozostaje wyłączona", "Nic się nie zmieniło. Można ją włączyć w Koncie w dowolnej chwili. Tę kartę można zamknąć.", "Synchronizacja wyłączona"],
-    org: ["O synchronizacji decyduje organizacja", "Folder Etiudy może dopuścić jej dział IT. Na tym komputerze Etiuda Desk działa jak dotąd. Tę kartę można zamknąć.", "Decyzja organizacji"] },
-};
-const SEAT_EN = ["Signed in", "This computer has its seat. Etiuda Desk carries on by itself; this tab can be closed.", "Signed in"];
-const unHtml = h => String(h).replace(/&#39;/g, "'").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-const wordsAre = (html, w) => { const x = unHtml(html); return x.indexOf("<h1>" + w[0] + "</h1>") >= 0 && x.indexOf(">" + w[1] + "<") >= 0 && x.indexOf("<title>" + w[2] + " · Etiuda Desk</title>") >= 0; };
-const folderPage = (page, k) => page.status === 200 && wordsAre(page.body, FOLDER_WORDS.en[k]);
-/* (n0) NO STORE OFFERED, NOTHING ASKED: the licence service answering a sign-in without "storeOffer": true (today's service). Each
-   provider's sign-in asks the provider what it asked before sync (Microsoft "openid profile email offline_access", Google "openid email profile"), one browser
-   request and no step after the seat, no folder scope in any refresh, no app-folder call, no key file, no store/grant, no look, and the
-   Account row is not shown. With the offer, both ask the folder apart after the seat in the same window. A renewal whose answer no longer
-   carries the offer ends it: no look, the row not shown. */
+/* (n0) NO STORE OFFERED, NOTHING ASKED: the licence service answering a sign-in without "storeOffer": true. Each provider's sign-in is one
+   browser request asking what it asked before sync, with no store/keys, no store/grant and no look, and the Account row is not shown. A
+   renewal whose answer no longer carries the offer ends it: no look, the row not shown. */
 async function noOfferScene(src) {
   const out = {};
   for (const provider of ["microsoft", "google"]) for (const offer of [false, true]) {
     const r = await signinFlow(src, { provider, noOffer: !offer, quiet: true });
     const T = r.shell.T, w = r.world;
     const scopes = r.qs.map(q => q.get("scope"));
-    const folderForms = w.forms.filter(x => /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(new URLSearchParams(x).get("scope") || "")).length;
     const grants = w.service.filter(b => { try { return !!JSON.parse(b).rt; } catch { return false; } }).length;
-    out[provider + (offer ? "+offer" : "")] = { scopes, folderForms, graph: w.graph.length, drive: w.drive.calls.length, file: w.file !== null || w.drive.files.length > 0,
-      grants, look: !!T.get().storeNow, row: T.storeView().shown === true };
+    out[provider + (offer ? "+offer" : "")] = { scopes, keys: w.keys.length, file: w.file !== null, grants, look: !!T.get().storeNow, row: T.storeView().shown === true };
   }
   const r = await renewScene(src), T = r.shell.T, w = r.world;
   const wasOn = !!r.now && r.now.state === "on";
   w.noOffer = true;
   await T.signinRenewNow();
   if (T.get().storeFlight) await T.get().storeFlight;
-  const graphBefore = w.graph.length;
+  const keysBefore = w.keys.length;
   const turned = await T.storeTurn();
-  const ended = { wasOn, offerKept: T.signinState().held.storeOffer === true, turned: turned === null || turned === undefined, row: T.storeView().shown === true, graphAfter: w.graph.length - graphBefore };
-  const none = x => x.folderForms === 0 && x.graph === 0 && x.drive === 0 && !x.file && x.grants === 0 && !x.look && !x.row && x.scopes.length === 1;
+  const ended = { wasOn, offerKept: T.signinState().held.storeOffer === true, turned: turned === null || turned === undefined, row: T.storeView().shown === true, keysAfter: w.keys.length - keysBefore };
+  const none = x => x.keys === 0 && !x.file && x.grants === 0 && !x.look && !x.row && x.scopes.length === 1;
   const ok = none(out.microsoft) && out.microsoft.scopes[0] === TODAY_MS && none(out.google) && out.google.scopes[0] === "openid email profile"
     && out["microsoft+offer"].scopes[0] === TODAY_MS && out["google+offer"].scopes[0] === "openid email profile"
-    && (out["microsoft+offer"].folderForms > 0 || out["microsoft+offer"].scopes.length === 2) && out["google+offer"].scopes[1] === "openid " + DRIVE_SCOPE
-    && ended.wasOn && !ended.offerKept && !ended.row && ended.graphAfter === 0;
+    && ["microsoft+offer", "google+offer"].every(n => out[n].scopes.length === 1 && out[n].keys > 0 && out[n].file && out[n].look && out[n].row)
+    && ended.wasOn && !ended.offerKept && !ended.row && ended.keysAfter === 0;
   return { ok, detail: brief({ out, ended }) };
 }
 
-/* (n2) GOOGLE ASKS THE ACCOUNT ONCE: the folder asked apart (a desk that has never heard the offer) names the account just signed in
-   (login_hint, Google's email claim; no prompt), so no account choice comes again; a sign out keeps the offer heard in signin.json, read
-   back at a restart, and the next Google sign-in asks the folder with the sign-in itself, one request, its token opening the store; a
-   seating answer without the offer forgets it. */
-async function googleOnceScene(src) {
-  const r = await signinFlow(src, { provider: "google", quiet: true });
-  const T = r.shell.T, UD = r.shell.UD, b = r.b;
-  const readFile = () => { try { return JSON.parse(fs.readFileSync(path.join(UD, "signin.json"), "utf8")); } catch { return {}; } };
-  const first = { scopes: r.qs.map(q => q.get("scope")), hint: r.qs[1] ? r.qs[1].get("login_hint") : null, prompt: r.qs[1] ? r.qs[1].get("prompt") : "none asked" };
-  T.signinOutNow();
-  const out = readFile();
-  const back = boot(src, { ud: UD, world: worldOf({}), lab: labOf() }).T.signinState();
-  const n = b.urls.length, pages = b.pages.length, drive = r.world.drive.calls.length;
-  r.shell.ipc.on["etiuda:signin-click"](r.e, "google");
-  await r.shell.ipc.handle["etiuda:signin"](r.e, "google");
-  for (let i = 0; i < 400 && b.pages.length === pages; i++) await new Promise(a => setTimeout(a, 25));
-  await new Promise(a => setTimeout(a, 60));
-  if (T.get().storeFlight) await T.get().storeFlight;
-  const second = b.urls.slice(n).map(u => new URL(u).searchParams.get("scope"));
-  const now = T.get().storeNow, folderCalls = r.world.drive.calls.slice(drive).filter(c => / folder$/.test(c)).length;
-  r.world.noOffer = true;
-  await T.signinRenewNow();
-  const ended = readFile();
-  const ok = first.scopes.join("|") === "openid email profile|openid " + DRIVE_SCOPE && first.hint === G_EMAIL && first.prompt === null
-    && out.held === null && out.storeHeard === true && back.storeHeard === true
-    && second.length === 1 && second[0] === "openid email profile " + DRIVE_SCOPE && !!now && now.state === "on" && folderCalls > 0
-    && !!ended.held && ended.storeHeard === undefined;
-  return { ok, detail: brief({ first, out: { held: out.held, storeHeard: out.storeHeard }, back: back.storeHeard, second, now: now && now.state, folderCalls, ended: ended.storeHeard }) };
-}
 
-/* (n3) DRIVE SWITCHED OFF FOR ETIUDA IS ASKED AGAIN AT EVERY RENEWAL: the words for "app" promise a try at each start and about once a
-   day; the renewal runs at each start and daily (desk-signin's renewDaily, dsp25), and this holds that every renewal looks at Drive again:
-   two renewals with Drive refusing (accessNotConfigured) each ask Drive and say "app", and the renewal after Drive is switched on opens. */
-async function driveAppAgainScene(src) {
-  const r = await signinFlow(src, { provider: "google", quiet: true });
-  const T = r.shell.T, w = r.world;
-  w.googleFolder = true;
-  w.driveRefuse = "accessNotConfigured";
-  const looks = [];
-  for (let i = 0; i < 3; i++) {
-    if (i === 2) w.driveRefuse = "";
-    const before = w.drive.calls.length;
-    await T.signinRenewNow();
-    if (T.get().storeFlight) await T.get().storeFlight;
-    const now = T.get().storeNow;
-    looks.push({ drive: w.drive.calls.length - before, look: now ? now.state + "/" + (now.why || "") : "none" });
-  }
-  const ok = looks[0].drive > 0 && looks[0].look === "unavailable/app" && looks[1].drive > 0 && looks[1].look === "unavailable/app" && looks[2].drive > 0 && looks[2].look === "on/";
-  return { ok, detail: brief(looks) };
-}
 
 /* (pic) THE ACCOUNT'S PICTURE: Microsoft's first request asks User.Read, and once seated the shell asks Graph's /me/photos/96x96 with that
    token alone and shows the bytes as a data: address, kept on the computer; no photo (404) leaves the initial, nothing said. Google's is
@@ -2247,7 +2123,7 @@ async function noOfferHandlersScene(src) {
   return { ok: same, detail: brief({ storeSame: same }) };
 }
 /* (n4) WHOSE WORK THE DESK HOLDS HANGS ON NO OFFER: the service giving no store, A's cards, catalog and catalog files go aside when B signs
-   in and are back when A does, each before the page hears of the sign-in; no folder is asked of the provider, no store of the service or
+   in and are back when A does, each before the page hears of the sign-in; no store of the service or
    the relay, and the row is not shown. A's own switch off, a store offered, the same moves are made; B's sync is then B's own. */
 async function noOfferAsideScene(src) {
   const out = {};
@@ -2272,10 +2148,10 @@ async function noOfferAsideScene(src) {
     const b = await press("sub-of-another-person");
     T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
     const a = await press(SUB), bBack = await press("sub-of-another-person");
-    const asked = { pages: r.b.urls.length, folder: w.forms.concat(r.b.urls.map(u => new URL(u).search)).filter(x => /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(decodeURIComponent(x))).length,
-      stores: w.graph.length + w.drive.calls.length + w.relay.length + w.service.filter(x => { try { return !!JSON.parse(x).rt; } catch { return false; } }).length };
+    const asked = { pages: r.b.urls.length, 
+      stores: w.keys.length + w.relay.length + w.service.filter(x => { try { return !!JSON.parse(x).rt; } catch { return false; } }).length };
     const said = Array.from(new Set(rows)).join("");
-    out[how] = { ok: b === "//" && a === "a1/catalog/alpha.ec" && bBack === "b1//" && (how === "off" || (asked.pages === 7 /* each of the three later presses is sent on once, for the account's own key */ && asked.folder === 0 && asked.stores === 0 && said === "")), b, a, bBack, asked, said };
+    out[how] = { ok: b === "//" && a === "a1/catalog/alpha.ec" && bBack === "b1//" && (how === "off" || (asked.pages === 7 /* each of the three later presses is sent on once, for the account's own key */ && asked.stores === 0 && said === "")), b, a, bBack, asked, said };
   }
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
@@ -2339,105 +2215,8 @@ if (process.argv[2] === "--capture-closed") {
   process.exit(0);
 }
 
-/* (h) Each folder page in both languages carries its words whole, and the sign-in's own seat page is as it was. */
-async function folderPagesScene(src) {
-  const { T } = boot(src);
-  const got = {};
-  for (const lang of ["en", "pl"]) for (const k of ["on", "off", "org"]) got[lang + ":" + k] = wordsAre(T.signinLandingHtml("folder-" + k, lang), FOLDER_WORDS[lang][k]);
-  got.seat = wordsAre(T.signinLandingHtml("seat", "en"), SEAT_EN);
-  return { ok: Object.values(got).every(Boolean), detail: brief(got) };
-}
-const flowBrief = r => brief({ said: r.view && r.view.said, seat: !!(r.held && r.held.cert), scopes: r.qs.map(q => q.get("scope")), opened: r.shell.opened.length,
-  page: r.page.status, seatPage: seatPage(r.page), heading: (/<h1>([^<]*)<\/h1>/.exec(r.page.body) || [])[1], state: r.now && r.now.state, why: r.now && r.now.why, say: r.now && r.now.say, forms: r.forms, folderAsks: r.world.graph.length });
-const DECLINED = "error=access_denied&error_description=" + encodeURIComponent("AADSTS65004: User declined to consent to access the app.");
-const ADMIN = "error=consent_required&error_description=" + encodeURIComponent("AADSTS90094: The grant requires admin permission.");
-async function refusedFlowScene(src, refuse, why, page) {
-  const r = await signinFlow(src, { refuse });
-  const second = r.qs[1];
-  const ok = !!r.qs[0] && r.qs[0].get("scope") === TODAY_MS && !!r.held && !!r.held.cert && r.view.said === "signin-done" && folderPage(r.page, page)
-    && r.qs.length === 2 && r.shell.opened.length === 1 && second.get("scope") === FOLDER_ALONE && second.get("redirect_uri") === r.qs[0].get("redirect_uri")
-    && !!r.now && r.now.state === "unavailable" && r.now.why === why && r.now.say === why && r.world.graph.length === 0
-    && r.forms.join() === "authorization_code,refresh_token " + TODAY_REFRESH + " Files.ReadWrite.AppFolder" && r.b.again.every(x => x.status !== 303);
-  return { ok, detail: flowBrief(r) };
-}
-async function grantFlowScene(src) {
-  const r = await signinFlow(src, {});
-  const first = r.qs[0], second = r.qs[1];
-  const used = r.world.graph.filter(g => g.endsWith("Bearer " + r.world.access)).length;
-  const ok = !!first && first.get("scope") === TODAY_MS && !!second && second.get("scope") === FOLDER_ALONE && second.get("prompt") === null
-    && second.get("redirect_uri") === first.get("redirect_uri") && second.get("login_hint") === "person@example.test" && second.get("response_mode") === "query"
-    && second.get("state") !== first.get("state") && second.get("code_challenge_method") === "S256"
-    && r.shell.opened.length === 1 && r.qs.length === 2 && !!r.held && !!r.held.cert && folderPage(r.page, "on") && !!r.now && r.now.state === "on" && used >= 2
-    && r.forms.join() === "authorization_code,refresh_token " + TODAY_REFRESH + " Files.ReadWrite.AppFolder,authorization_code" && r.b.again.every(x => x.status !== 303);
-  return { ok, detail: flowBrief(r) + " hint=" + (second && second.get("login_hint")) + " prompt=" + (second && second.get("prompt")) };
-}
-async function quietFlowScene(src) {
-  const r = await signinFlow(src, { quiet: true });
-  const ok = r.qs.length === 1 && r.qs[0].get("scope") === TODAY_MS && r.shell.opened.length === 1 && !!r.held && !!r.held.cert && seatPage(r.page)
-    && !!r.now && r.now.state === "on" && r.forms.join() === "authorization_code,refresh_token " + TODAY_REFRESH + " Files.ReadWrite.AppFolder";
-  return { ok, detail: flowBrief(r) };
-}
-async function offFlowScene(src) {
-  const r = await signinFlow(src, { store: { off: true } });
-  const ok = r.qs.length === 1 && r.qs[0].get("scope") === TODAY_MS && r.shell.opened.length === 1 && !!r.held && !!r.held.cert && seatPage(r.page)
-    && r.now === null && r.forms.join() === "authorization_code" && r.world.graph.length === 0;
-  return { ok, detail: flowBrief(r) };
-}
-/* A renewal whose folder scope is refused, the desk having said "consent" already: no browser, no loopback, nothing more said. */
-async function renewQuietScene(src) {
-  const world = worldOf({ refuseFolder: true });
-  const shell = boot(src, { world, held: true, lab: labOf(), store: { said: "ungiven" }, browser: () => {} });
-  shell.T.branchIdentity(true);
-  const said = await shell.T.signinRenewNow();
-  const flight = shell.T.get().storeFlight;
-  if (flight) await flight;
-  const now = shell.T.get().storeNow, held = shell.T.signinState().held;
-  const ok = said === "renewed" && !!held && !!held.cert && shell.opened.length === 0 && !!now && now.state === "unavailable" && now.why === "ungiven" && now.say === null
-    && world.graph.length === 0;
-  return { ok, detail: brief({ said, seat: !!(held && held.cert), opened: shell.opened.length, state: now && now.state, why: now && now.why, say: now && now.say }) };
-}
-/* The loopback's onward step, once: a second onward is refused, the first request's state is no longer taken, and the folder's reply is
-   taken once and then landed. */
-async function onwardOnceScene(src) {
-  const { T } = boot(src);
-  const loop = await T.signinListen(http, k => "page " + k, 10000, q => /(^|&)state=s1(&|$)/.test(q), 5000);
-  const back = await loopGet(loop.port, "/?state=s1&code=c1");
-  await loop.caught;
-  const url = MS_AUTH + "?client_id=x&state=s2";
-  const one = loop.onward(url, q => /(^|&)state=s2(&|$)/.test(q), 5000), two = loop.onward(url, () => true, 5000);
-  const sent = await loopGet(loop.port, back.location);
-  const old = await loopGet(loop.port, "/?state=s1&code=c1");
-  const reply = await loopGet(loop.port, "/?state=s2&code=c2");
-  const query = one ? await Promise.race([one.catch(() => null), new Promise(a => setTimeout(() => a("unanswered"), 3000))]) : null;
-  const repeat = await loopGet(loop.port, "/?state=s2&code=c2");
-  loop.land("seat");
-  const page = await loopGet(loop.port, reply.location);
-  const ok = back.status === 303 && !!one && two === null && sent.status === 303 && sent.location === url && old.status === 400 && reply.status === 303
-    && query === "state=s2&code=c2" && repeat.status === 404 && page.status === 200 && page.body === "page seat";
-  return { ok, detail: brief({ back: back.status, one: !!one, two: two === null ? null : "a second", sent: sent.status, old: old.status, reply: reply.status, query, repeat: repeat.status, page: page.status }) };
-}
-
-/* (g) THE SWITCH WHERE CONSENT WAS NEVER GIVEN: after a declined folder (Microsoft) or an unticked one (Google), the look says "ungiven",
-   the state the Account row shows as Off with its switch; a trusted click on On and the switch's call open exactly one request at the
-   provider naming the account, and its answer lands as the second step's or a sign-in's does. The organisation's refusal keeps "consent",
-   and the call opens nothing. */
 const until = async (cond, ms) => { const t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await new Promise(a => setTimeout(a, 20)); return cond(); };
-async function pressOn(r, clicked) {
-  const before = r.shell.opened.length, last = r.b.last;
-  if (clicked) r.shell.ipc.on["etiuda:store-on-click"](r.e);
-  const answer = await r.shell.ipc.handle["etiuda:store-consent"](r.e);
-  if (answer === "asked") { await until(() => r.b.last !== last, 5000); await r.b.last; }
-  const flight = r.shell.T.get().storeConsentFlight;
-  if (flight) await flight;
-  const look = r.shell.T.get().storeFlight;
-  if (look) await look;
-  return { answer, opened: r.shell.opened.slice(before), page: answer === "asked" ? r.b.pages[r.b.pages.length - 1] || { status: 0, body: "" } : null };
-}
-/* (fa) A FOLDER TOKEN IS ONLY EVER ITS OWN ACCOUNT'S: a second Google sign-in as another account leaves the one held as Sign out does,
-   whatever the service then answers (review 08's finding 11), so where the new account's seat is refused this computer ends
-   signed out and holds no folder token at all, neither the left account's nor the refused one's (fa1; until that mend it asserted the
-   first account stayed); and an account signed in straight over another, with no folder token of its own yet, is never handed the
-   other's (fa2). */
+/* The sign-in button pressed again on a desk of signinFlow's, through to its look. */
 async function pressAgain(r, provider) {
   const last = r.b.last;
   r.shell.ipc.on["etiuda:signin-click"](r.e, provider);
@@ -2448,83 +2227,134 @@ async function pressAgain(r, provider) {
   const look = r.shell.T.get().storeFlight;
   if (look) await look;
 }
-async function refusedAccountScene(src) {
-  const r = await signinFlow(src, { provider: "google" }), T = r.shell.T;
-  const heldA = T.signinState().held, tokA = T.get().storeAccess ? T.get().storeAccess.token : "";
-  r.world.seatRefused = "signin";
-  r.mode.sub = "sub-of-another-person";
-  r.mode.access = "stand-in-folder-token-of-another-" + crypto.randomBytes(6).toString("hex");
-  await pressAgain(r, "google");
-  const a = T.get().storeAccess, held = T.signinState().held;
-  const ok = !!tokA && tokA === r.world.access && !!heldA && !held && !a;
-  return { ok, detail: brief({ firstToken: !!tokA, wasA: !!heldA, signedOut: !held, noToken: !a, tokenIsRefusedAccounts: !!a && a.token === r.mode.access }) };
-}
-async function overAnotherScene(src) {
-  const r = await signinFlow(src, { quiet: true }), T = r.shell.T, w = r.world;
-  const tokA = T.get().storeAccess ? T.get().storeAccess.token : "", onA = T.get().storeNow;
-  /* B seated over A with no folder step of its own (its quiet refresh too slow for the landing, say): B's own refresh answers B's token. */
-  seatAnother(T, w, T.signinState().held);
-  w.access = "stand-in-folder-token-of-another-" + crypto.randomBytes(6).toString("hex");
-  const from = w.graph.length;
-  await T.storeTurn();
-  const n = T.get().storeNow, usedA = w.graph.slice(from).filter(g => g.endsWith("Bearer " + tokA)).length;
-  /* A's content set aside (x1d): B's look is its own, and A's token is asked with nowhere. */
-  const ok = !!tokA && !!onA && onA.state === "on" && !!n && n.state === "on" && usedA === 0;
-  return { ok, detail: brief({ firstOn: onA && onA.state, look: n && n.state + "/" + n.why, folderAskedWithA: usedA }) };
-}
-/* (g1b) THE CONSENT WINDOW IS A SIGN-IN IN PROGRESS: while the switch's own request waits on the browser, the page is told the desk is
-   busy (and Cancel reaches it), and an answer that comes back after another account took the seat is not taken for that account, nor
-   looked with. */
-async function consentBusyScene(src) {
-  const r = await signinFlow(src, { refuse: DECLINED }), T = r.shell.T, w = r.world;
-  r.mode.refuse = undefined;
-  let release = null;
-  r.mode.hold = new Promise(a => { release = a; });
-  const before = r.shell.opened.length, last = r.b.last;
-  r.shell.ipc.on["etiuda:store-on-click"](r.e);
-  const answer = await r.shell.ipc.handle["etiuda:store-consent"](r.e);
-  await until(() => r.shell.opened.length > before, 5000);
-  await new Promise(a => setTimeout(a, 40));
-  const e2 = Object.assign({}, r.e);
-  r.shell.ipc.on["etiuda:signin-state"](e2);
-  const busy = e2.returnValue ? e2.returnValue.busy : "";
-  seatAnother(T, w, T.signinState().held);
-  const graphFrom = w.graph.length, formsFrom = w.forms.length;
-  r.mode.hold = null;
-  release();
-  await until(() => r.b.last !== last, 5000);
-  await r.b.last;
-  const flight = T.get().storeConsentFlight;
-  if (flight) await flight;
-  const look = T.get().storeFlight;
-  if (look) await look;
-  const a = T.get().storeAccess, asked = w.graph.slice(graphFrom).length, refreshed = w.forms.slice(formsFrom).filter(x => new URLSearchParams(x).get("grant_type") === "refresh_token").length;
-  const ok = answer === "asked" && busy === "microsoft" && !(a && a.token === w.access) && asked === 0 && refreshed === 0;
-  return { ok, detail: brief({ answer, busy, tokenTakenForB: !!a && a.token === w.access, folderAskedAfter: asked, lookRefreshedAfter: refreshed }) };
-}
-/* (t) AN OUTAGE IS NOT A REFUSAL: the token address answering 503 or 429 to the look's quiet refresh, or to a renewal's folder refresh
-   while the plain one answers, keeps no "no consent" for the folder: the look says offline, and once the address answers the store is on. */
-async function outageScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world, out = {};
-  for (const status of [503, 429]) {
-    if (T.get().storeAccess) T.get().storeAccess.until = 0;
-    w.tokenDown = status;
-    await T.storeTurn();
-    const a = T.get().storeAccess, n = T.get().storeNow;
-    w.tokenDown = 0;
-    await T.storeTurn();
-    out[status] = { during: n && n.state + "/" + n.why, cachedRefusal: !!a && a.token === "", after: T.get().storeNow && T.get().storeNow.state };
+/* (hk) A TEAM'S KEY HANDED WITH A SIGN-IN. `how`: "one" the door it is for the one offered; "two" another door beside it; "left" a team the
+   person left here; "member" a team this desk is on and holds that key of, "older" one it holds an older key of; "unsigned" a key for no door of the answer's. */
+const leadKeys = new Map(); /* a door's team id -> its lead's private key */
+const doorOf = n => { const k = crypto.generateKeyPairSync("ed25519"), x = crypto.generateKeyPairSync("x25519"), lead = rawPub(k.publicKey);
+  leadKeys.set("t-" + String(n).repeat(16), k.privateKey);
+  return { team: "t-" + String(n).repeat(16), rt: String(n + 4).repeat(32), url: "https://etiuda.dev/relay/v1", keyId: "studio-" + crypto.createHash("sha256").update(Buffer.from(lead, "hex")).digest("hex").slice(0, 16), lead, box: rawPub(x.publicKey) }; };
+const channelStop = async T => { const c = T.get().relayChannel; if (c) await c.stop().catch(() => {}); };
+async function handedRun(src, how) {
+  const d = doorOf(1), other = doorOf(2), key = crypto.randomBytes(32), world = {};
+  const r = await signinFlow(src, { world }), T = r.shell.T, w = r.world, at = T.get();
+  if (how === "member" || how === "older" || how === "left") {
+    w.doors = null; w.teamKey = null;
+    if (how === "left") at.teamLeft[d.team] = new Date().toISOString();
+    else { at.teamPins[d.team] = { keyId: d.keyId, public: d.lead }; at.teamKeys[d.team] = { [how === "older" ? 2 : 3]: "" }; }
   }
-  if (T.get().storeAccess) T.get().storeAccess.until = 0;
-  w.folderDown = 503;
-  await T.signinRenewNow();
-  const lf = T.get().storeFlight;
-  if (lf) await lf;
-  const a = T.get().storeAccess, n = T.get().storeNow;
-  w.folderDown = 0;
-  out.renewal = { cachedRefusal: !!a && a.token === "", look: n && n.state + "/" + n.why };
-  const ok = [503, 429].every(s => out[s].during === "unavailable/offline" && !out[s].cachedRefusal && out[s].after === "on") && !out.renewal.cachedRefusal && out.renewal.look !== "unavailable/ungiven";
-  return { ok, detail: brief(out) };
+  w.doors = how === "two" ? [d, other] : how === "unsigned" ? [other] : [d];
+  w.teamKey = { team: d.team, epoch: 3, key: key.toString("hex") };
+  const renewed = how === "renewal" ? await T.signinRenewNow() : await pressAgain(r, "microsoft");
+  const g = T.get(), j = g.teamJoin, sealed = (g.teamKeys[d.team] || {})[3] || "";
+  return { r, T, w, d, key, renewed, join: j && { own: j.team === d.team, handed: j.handed === true, door: !!(j.invite && j.invite.relay && j.invite.relay.door) },
+    kept: !!sealed && Buffer.from(Buffer.from(Buffer.from(sealed, "base64").map(b => b ^ 0x5a)).toString("utf8"), "base64").equals(key), doors: T.signinView().doors };
+}
+/* (hk1) Joined by itself and its catalog shown while the request waits, the key sealed and nowhere else; (hk2) with several doors the key kept
+   and the pick the person's; (hk3) a quiet renewal, a desk on the team, a team left here and a key for no door take nothing. */
+async function handedScene(src) {
+  const x = await handedRun(src, "one"), { T, w, r, d, key } = x;
+  const mirror = T.relayMirrorOf(d.rt);
+  fs.mkdirSync(mirror, { recursive: true });
+  const before = T.joinView().opens || null, doc = { format: 2, kind: "etiuda-catalog", id: "lamp-shop", rev: 1, name: "Lamp Shop", date: "2026-02-01", langs: [{ code: "en", label: "EN" }],
+    tags: [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }], cards: [{ id: "c-warm", shelf: "t-op", bodyShape: "plain", title: { en: "Warm opening" }, body: { en: "Good day." } }], sig: { alg: "Ed25519", keyId: d.keyId } };
+  doc.sig.value = crypto.sign(null, Buffer.from(T.signedBytesOf(doc)), leadKeys.get(d.team)).toString("hex");
+  fs.writeFileSync(path.join(mirror, "guide.ec"), JSON.stringify(T.sealCatalog(key, d.team, 3, JSON.stringify(doc)), null, 1) + "\n");
+  const view = T.joinView();
+  /* Refused, its channel fetches nothing more, and the catalog it has stays. */
+  const readsOn = T.teamReadsOn(d.team), shown = () => T.catalogFolder() === mirror && /Lamp Shop/.test(String(T.readCatalog())), had = shown();
+  T.get().teamJoin.refused = true;
+  const refused = { reads: T.teamReadsOn(d.team), stays: shown() };
+  delete T.get().teamJoin.refused;
+  const forms = [key.toString("hex"), key.toString("base64"), key.toString("base64url"), key.toString("latin1")], holds = b => { const t = (Buffer.isBuffer(b) ? b : Buffer.from(String(b), "utf8")).toString("latin1"); return forms.some(f => t.indexOf(f) >= 0); };
+  const inFiles = filesUnder(r.shell.UD).filter(f => holds(fs.readFileSync(f))).map(f => path.basename(f)), inSaid = r.shell.said.filter(holds).length, sent = w.service.concat(w.relay, w.keyBodies).filter(holds).length;
+  const saved = /"teamKeys"/.test(fs.readFileSync(path.join(r.shell.UD, "desk.json"), "utf8")), inState = holds(JSON.stringify(T.signinState())) || holds(JSON.stringify(T.signinView()));
+  await channelStop(T);
+  const ok = !!x.join && x.join.own && x.join.handed && x.join.door && x.kept && before === null && !!view.opens && view.opens.team === d.team && !!view.join && readsOn && had && !refused.reads && refused.stays && inFiles.length === 0 && inSaid === 0 && sent === 0 && saved && !inState;
+  return { ok, detail: brief({ join: x.join, kept: x.kept, opens: !!view.opens, waits: !!view.join, readsOn, had, refused, inFiles, inSaid, sent, saved, inState }) };
+}
+async function handedPickScene(src) {
+  const x = await handedRun(src, "two");
+  await channelStop(x.T);
+  const ok = !x.join && x.kept && Array.isArray(x.doors) && x.doors.length === 2;
+  return { ok, detail: brief({ join: x.join, kept: x.kept, doors: x.doors && x.doors.length }) };
+}
+async function handedNotScene(src, how) {
+  const x = await handedRun(src, how);
+  await channelStop(x.T);
+  const ok = !x.join && !x.kept && (how !== "renewal" || x.renewed === "renewed");
+  return { ok, detail: brief({ how, join: x.join, kept: x.kept, renewed: x.renewed }) };
+}
+/* (hk7) A desk on the team holding an older key keeps the newer one its sign-in was handed, and joins nothing: it is on the team already. */
+async function handedOlderScene(src) {
+  const x = await handedRun(src, "older");
+  await channelStop(x.T);
+  return { ok: !x.join && x.kept, detail: brief({ join: x.join, kept: x.kept }) };
+}
+/* (rk) THE COPY'S KEYS REPLACED FROM ANOTHER COMPUTER while this desk holds changes it never sent: the row names a new store and the old one is
+   ended, the service ends this desk's sign-in, and nothing reads as sync turned off. The sign-in in the browser brings the new keys and the
+   changes go to the new store, where the person's other computer has them; none goes to the old one. */
+async function replacedKeysScene(src) {
+  const r = await signinFlow(src, { provider: "microsoft", quiet: true }), T = r.shell.T, w = r.world, dir = T.storeSyncFolder();
+  const MINE = "{\"kind\":\"etiuda-catalog\",\"format\":2,\"id\":\"mine\"}\n", first = T.storeView().line, rt1 = JSON.parse(w.file).rt;
+  T.patchDesk(JSON.stringify({ eTheme: "light" }));
+  await roundOf(T); await roundOf(T);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "mine.ec"), MINE);
+  await roundOf(T);
+  w.relayDown = false;
+  const rt2 = crypto.randomBytes(16).toString("hex"), now = Date.now(), hex = () => crypto.randomBytes(32).toString("hex");
+  w.file = JSON.stringify({ kind: "etiuda-store-key", format: 1, k: hex(), s: hex(), rt: rt2, url: "https://etiuda.dev/relay/v1" });
+  w.rev++;
+  const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: rt1, mark: MARK, issued: now, via: K.delegationFor(now, { fields: { may: ["licence", "relay-grant"] } }), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+  n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
+  w.R.clock.now = now;
+  const ended = (await W.fetch(new Request("https://relay.test/relay/v1/t/" + rt1 + "/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ notice: n }), duplex: "half" }), w.R.env)).status;
+  const from = w.relayAt.length, off = () => T.storeState().off === true, at = () => T.storeView().line + "/" + T.storeView().why;
+  /* Signed in still, its sign-in in the browser older than the hour. */
+  w.stale = true;
+  await T.storeTurn(); await roundOf(T);
+  const held = at(), heldOff = off();
+  w.seatRefused = "signin";
+  await T.signinRenewNow(); await T.storeTurn(); await roundOf(T);
+  const out = at(), outOff = off(), seated = !!T.signinState().held.cert, kept = fs.existsSync(path.join(dir, "mine.ec")) && keysOf(r.shell.UD).eTheme === "dark";
+  w.seatRefused = ""; w.stale = false;
+  await pressAgain(r, "microsoft");
+  await T.storeTurn(); await roundOf(T); await roundOf(T);
+  const back = T.storeView().line;
+  const two = boot(src, { world: w, held: true, lab: labOf() });
+  two.T.branchIdentity(true);
+  await two.T.signinRenewNow(); await two.T.storeTurn();
+  await T.storeTurn(); await roundOf(T);
+  await two.T.storeTurn(); await roundOf(two.T); await roundOf(two.T);
+  const file = (() => { try { return fs.readFileSync(path.join(two.T.storeSyncFolder(), "mine.ec"), "utf8"); } catch { return null; } })();
+  const after = w.relayAt.slice(from), toOld = after.filter(x => x.indexOf("PUT ") === 0 && x.indexOf("/t/" + rt1 + "/") >= 0).length, toNew = after.filter(x => x.indexOf("PUT ") === 0 && x.indexOf("/t/" + rt2 + "/") >= 0).length;
+  for (const x of [T, two.T]) { const s = x.get().storeSyncing; if (s) s.stop(); clearTimeout(x.get().storeSyncTimer); }
+  const here = fs.existsSync(path.join(dir, "mine.ec")) && keysOf(r.shell.UD).eTheme === "dark";
+  const ok = first === "on" && ended === 200 && held === "refused/replaced" && !heldOff && !outOff && !seated && kept && back === "on" && here && JSON.parse(w.file).rt === rt2
+    && toOld === 0 && toNew > 0 && file === MINE && keysOf(two.UD).eTheme === "dark";
+  return { ok, detail: brief({ first, ended, held, heldOff, out, outOff, seated, kept, back, here, sameRow: JSON.parse(w.file).rt === rt2, toOld, toNew, other: { theme: keysOf(two.UD).eTheme, file: file === MINE } }) };
+}
+/* (t1) AN OUTAGE AT store/keys IS NOT AN ANSWER: a read answered 503 or 429, or not at all, makes no store, forgets no key and reads as a
+   passing failure with a try set; once the service answers, the same store is on. A computer with no keys of its own waits alike. */
+async function outageScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, file = w.file, stores = w.R.stores.size, lines = [];
+  for (const how of [() => { w.keysDown = 503; }, () => { w.keysDown = 429; }, () => { w.keysDown = 0; w.keysThrow = "read"; }]) {
+    how();
+    await T.storeTurn();
+    lines.push(T.storeView().line + "/" + T.storeView().why + "/" + !!T.get().storeAgainTimer);
+  }
+  const kept = !!T.storeState().keys, keys = T.storeState().keys;
+  T.storeState().keys = "";
+  await T.storeTurn();
+  lines.push(T.storeView().line + "/" + T.storeView().why + "/" + !!T.get().storeAgainTimer);
+  T.storeState().keys = keys; w.keysThrow = "";
+  await T.storeTurn();
+  const back = T.storeView().line, s = T.get().storeSyncing;
+  if (s) s.stop();
+  const ok = lines.every(x => x === "again/unreached/true") && kept && back === "on" && w.file === file && w.R.stores.size === stores && w.keys.filter(x => /^create/.test(x)).length === 1;
+  return { ok, detail: brief({ lines, kept, back, sameRow: w.file === file, stores: w.R.stores.size - stores, calls: w.keys }) };
 }
 /* (gm) A store made while the licence service was out: store.json names it (made, no key in it), and the look that finds the service
    back makes it at the relay as the one that replaces; the store is on and the name gone. */
@@ -2540,119 +2370,10 @@ async function madeOutageShellScene(src) {
   const ok = !!rt && !!first && first.state === "paused" && kept.made === rt && !!n && n.state === "on" && team && replace >= 2 && !after.made;
   return { ok, detail: brief({ first: first && first.state + "/" + first.why, named: kept.made === rt, then: n && n.state + "/" + n.why, team, replaceAsked: replace, nameLeft: !!after.made }) };
 }
-/* (f7) THE FOLDER'S STEP IS STILL THE SIGN-IN: while the browser, sent on for the folder, has not answered, the page is told the sign-in
-   is in progress and Cancel closes the loopback, so the browser's late answer reaches nothing and no folder token is kept. */
-async function folderCancelScene(src) {
-  let release = null;
-  const mode = { holdFolder: new Promise(a => { release = a; }) };
-  const world = worldOf({ refuseFolder: true }), b = browserOf(world, mode);
-  const shell = boot(src, { world, lab: labOf(), browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
-  const T = shell.T, e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined };
-  shell.ipc.on["etiuda:signin-click"](e, "microsoft");
-  await shell.ipc.handle["etiuda:signin"](e, "microsoft");
-  await until(() => b.atFolder === true, 8000);
-  const e2 = Object.assign({}, e);
-  shell.ipc.on["etiuda:signin-state"](e2);
-  const busy = e2.returnValue ? e2.returnValue.busy : "";
-  const stopped = await shell.ipc.handle["etiuda:signin-stop"](e);
-  mode.holdFolder = null;
-  release();
-  await until(() => b.pages.length > 0, 8000);
-  await new Promise(a => setTimeout(a, 60));
-  const a = T.get().storeAccess, reached = b.pages.length ? b.pages[0].status : -1;
-  const ok = !!T.signinState().held && busy === "microsoft" && stopped === true && reached === 0 && !(a && a.token);
-  return { ok, detail: brief({ seated: !!T.signinState().held, busy, stopped, lateAnswerReached: reached, folderToken: !!(a && a.token) }) };
-}
-/* (f7q) Cancel while the folder's quiet refresh is still out, the code already back: the loopback closes at once, so the window is never
-   sent on for the folder. */
-async function folderCancelQuietScene(src) {
-  const world = worldOf({ refuseFolder: true }), b = browserOf(world, {});
-  world.folderDelay = 1500;
-  const shell = boot(src, { world, lab: labOf(), browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
-  const T = shell.T, e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined };
-  shell.ipc.on["etiuda:signin-click"](e, "microsoft");
-  await shell.ipc.handle["etiuda:signin"](e, "microsoft");
-  const stopped = await shell.ipc.handle["etiuda:signin-stop"](e);
-  await until(() => b.pages.length > 0, 8000);
-  await new Promise(a => setTimeout(a, 1700));
-  const ok = !!T.signinState().held && stopped === true && b.urls.length === 1;
-  return { ok, detail: brief({ seated: !!T.signinState().held, stopped, browserSteps: b.urls.length, page: b.pages.length ? b.pages[0].status : -1 }) };
-}
-/* (f8) A folder step slower than the plain landing's cap: the quiet refresh taking longer than eight seconds and refused, the window is
-   still sent on for the folder, which lands its own page and opens the store. */
-async function folderSlowScene(src) {
-  const r = await signinFlow(src, { folderDelay: 8600 });
-  const ok = !!r.held && !!r.held.cert && r.b.urls.length === 2 && folderPage(r.page, "on") && !!r.now && r.now.state === "on";
-  return { ok, detail: brief({ seat: !!(r.held && r.held.cert), browserSteps: r.b.urls.length, page: r.page.status + (folderPage(r.page, "on") ? " folder-on" : ""), state: r.now && r.now.state + "/" + r.now.why }) };
-}
-async function consentSwitchScene(src) {
-  const r = await signinFlow(src, { refuse: DECLINED });
-  const ungiven = !!r.now && r.now.why === "ungiven";
-  const unclicked = await pressOn(r, false);
-  r.mode.refuse = undefined;
-  const on = await pressOn(r, true);
-  const q = on.opened.length === 1 ? new URL(on.opened[0]).searchParams : new URLSearchParams();
-  const now = r.shell.T.get().storeNow, held = r.shell.T.signinState().held;
-  const admin = await signinFlow(src, { refuse: ADMIN });
-  const adminPress = await pressOn(admin, true);
-  const ok = ungiven && unclicked.answer === "click" && unclicked.opened.length === 0 && on.answer === "asked" && on.opened.length === 1
-    && on.opened[0].indexOf(MS_AUTH + "?") === 0 && q.get("scope") === FOLDER_ALONE && q.get("login_hint") === "person@example.test" && q.get("prompt") === null
-    && folderPage(on.page, "on") && !!now && now.state === "on" && !!held && !!held.cert && admin.now && admin.now.why === "consent" && adminPress.answer === "none" && adminPress.opened.length === 0;
-  return { ok, detail: brief({ ungiven, unclicked: unclicked.answer, answer: on.answer, opened: on.opened.length, scope: q.get("scope"), hint: q.get("login_hint"), prompt: q.get("prompt"),
-    state: now && now.state, why: now && now.why, adminWhy: admin.now && admin.now.why, adminPress: adminPress.answer, adminOpened: adminPress.opened.length }) };
-}
-/* (g6h) POLICY HOLDING SYNC ON, THE FOLDER NEVER ALLOWED: the row says so ("ungiven-held"), and the row's button asks the provider as the
-   switch's On does: nothing without the person's trusted click, one request with it, then the look, sync on and still held. */
 const REG_HEAD = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda]\r\n";
 const SHARED_VALUES = { Managed: "1", SharedComputer: "1", NonPersistent: "1" };
 const regText = vals => REG_HEAD + Object.entries(vals).map(([k, v]) => "\"" + k + "\"=\"" + String(v) + "\"\r\n").join("") + "\r\n";
-async function heldUngivenScene(src) {
-  const r = await signinFlow(src, { refuse: DECLINED, policyText: regText({ PersonalStore: "on" }) }), T = r.shell.T;
-  const view = T.storeView();
-  const unclicked = await pressOn(r, false);
-  r.mode.refuse = undefined;
-  const on = await pressOn(r, true);
-  const after = T.storeView();
-  const ok = view.line === "ungiven-held" && view.held === true && unclicked.answer === "click" && unclicked.opened.length === 0 && on.answer === "asked" && on.opened.length === 1
-    && folderPage(on.page, "on") && after.line === "on" && after.held === true;
-  return { ok, detail: brief({ view: view.line, held: view.held, unclicked: unclicked.answer, answer: on.answer, opened: on.opened.length, after: after.line, afterHeld: after.held }) };
-}
 
-/* (g2r) A second Google authorization of the same account that names no refresh token (the switch's consent sign-in) keeps the one
-   already sealed, as a renewal does, so the person is not asked to sign in again. */
-async function keepRefreshScene(src) {
-  const r = await signinFlow(src, { provider: "google", untick: true }), T = r.shell.T;
-  const was = T.signinState().held ? T.signinState().held.refresh : "";
-  r.mode.untick = false;
-  r.mode.noRefresh = true;
-  const on = await pressOn(r, true);
-  const held = T.signinState().held;
-  const ok = !!was && on.answer === "asked" && !!held && !!held.cert && held.refresh === was;
-  return { ok, detail: brief({ sealedFirst: !!was, answer: on.answer, seat: !!(held && held.cert), refreshKept: !!held && held.refresh === was, refreshLeft: !!held && !!held.refresh }) };
-}
-async function googleSwitchScene(src) {
-  const r = await signinFlow(src, { provider: "google", untick: true });
-  const first = r.qs[0] || new URLSearchParams();
-  const ungiven = !!r.now && r.now.why === "ungiven" && !!r.held && !!r.held.cert && folderPage(r.page, "off");
-  r.mode.untick = false;
-  const on = await pressOn(r, true);
-  const q = on.opened.length === 1 ? new URL(on.opened[0]).searchParams : new URLSearchParams();
-  const held = r.shell.T.signinState().held, access = r.shell.T.get().storeAccess, now = r.shell.T.get().storeNow;
-  const apart = r.qs[1] || new URLSearchParams();
-  const ok = ungiven && first.get("scope") === "openid email profile" && apart.get("scope") === "openid " + DRIVE_SCOPE && on.answer === "asked" && on.opened.length === 1
-    && on.opened[0].indexOf("https://accounts.google.com/o/oauth2/v2/auth?") === 0 && q.get("scope") === "openid email profile " + DRIVE_SCOPE && q.get("login_hint") === SUB
-    && q.get("prompt") === null && folderPage(on.page, "on") && !!held && !!held.cert && !!access && access.token === r.world.access && !!now && now.why !== "ungiven";
-  /* The store opened on Google: the look on, its key file made in Drive's app data folder by the folder's token and naming the store the look
-     holds and the licence service granted, every Drive request made with that token, nothing asked of Graph. */
-  const d = r.world.drive, file = d.files.length === 1 ? d.files[0] : null;
-  let rt = "";
-  try { rt = file ? JSON.parse(file.text).rt : ""; } catch { rt = ""; }
-  const granted = r.world.service.map(b => { try { return JSON.parse(b).rt; } catch { return ""; } }).filter(Boolean);
-  const opened = !!now && now.state === "on" && !!file && file.name === "etiuda-store.json" && /^[0-9a-f]{32}$/.test(rt) && granted.indexOf(rt) >= 0
-    && d.calls.length >= 2 && d.calls.every(c => / folder$/.test(c)) && d.calls.some(c => c.indexOf("POST /upload/drive/v3/files ") === 0) && r.world.graph.length === 0;
-  return { ok: ok && opened, detail: brief({ ungiven, answer: on.answer, opened: on.opened.length, scope: q.get("scope"), hint: q.get("login_hint") === SUB, prompt: q.get("prompt"),
-    seat: !!(held && held.cert), token: !!access && access.token === r.world.access, state: now && now.state, why: now && now.why, store: opened, files: d.files.length, rtGranted: granted.indexOf(rt) >= 0, drive: d.calls.slice(0, 6), graph: r.world.graph.length }) };
-}
 
 /* (gn) A look after the one that made the store hands the relay its new grant (POST /t/<rt>/grant, the grant alone), and the relay's row
    then runs to that grant's end, so the store lapses from the person's last seat and not from its making. */
@@ -3381,13 +3102,13 @@ async function sharedComputerScene(src) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
   T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
-  const A = { held: T.signinState().held, file: null }, B = { held: anotherHeld(A.held), file: null }, from = w.relay.length + w.graph.length;
+  const A = { held: T.signinState().held, file: null }, B = { held: anotherHeld(A.held), file: null }, from = w.relay.length + w.keys.length;
   const b = await seatOf(T, w, B, UD);
   const forB = { ok: b.ok, cards: cardsOf(UD), files: fs.readdirSync(dir).join(), line: T.storeView().line };
   T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
   await seatOf(T, w, A, UD);
   const forA = { cards: cardsOf(UD), files: fs.readdirSync(dir).join(), line: T.storeView().line };
-  const calls = w.relay.length + w.graph.length - from;
+  const calls = w.relay.length + w.keys.length - from;
   const ok = forB.ok && forB.cards === "" && forB.files === "" && forB.line === "org-off" && forA.cards === "a1" && forA.files === "alpha.ec" && forA.line === "org-off" && calls === 0 && asidesOf(UD).length === 1;
   return { ok, detail: brief({ forB, forA, calls, folders: asidesOf(UD).length }) };
 }
@@ -4095,7 +3816,7 @@ async function flagsAsideScene(src) {
   return { ok: was.indexOf("A's words") >= 0 && inB === "[]" && inA === was && asidesOf(UD).length === 1, detail: brief({ inB, back: inA === was, folders: asidesOf(UD).length }) };
 }
 /* (ow3) THE PAGE STARTS AGAIN AT THE WORD THAT ANOTHER ACCOUNT IS SEATED, so the desk is that account's by then: whatever the shell still has
-   to ask, the folder's consent in the browser above all, each word of a working seat finds the last account's content gone and this
+   to ask, store/keys above all, each word of a working seat finds the last account's content gone and this
    one's back. */
 async function startBeforeToldScene(src) {
   const r = await signinFlow(src, {}), T = r.shell.T, UD = r.shell.UD, told = [];
@@ -4105,10 +3826,11 @@ async function startBeforeToldScene(src) {
   const press = async (sub, file) => {
     let go = null;
     const from = told.length;
-    r.world.file = file; r.mode.sub = sub; r.b.atFolder = false;
-    r.mode.holdFolder = new Promise(a => { go = a; });
+    let at = false;
+    r.world.file = file; r.mode.sub = sub; r.world.onRead = () => { at = true; };
+    r.world.readGate = new Promise(a => { go = a; });
     const done = pressAgain(r, "microsoft");
-    const asked = await until(() => r.b.atFolder, 8000);
+    const asked = await until(() => at, 8000);
     await until(() => told.slice(from).lastIndexOf("out") >= 0 && /^works/.test(told[told.length - 1]), 2000);
     const said = told.slice(from), words = said.slice(said.lastIndexOf("out") + 1);
     go(); await done;
@@ -4199,7 +3921,7 @@ async function ownKeyCutScene(src) {
       if (armed && (cut || ++n === k)) { cut = true; throw Object.assign(new Error("cut"), { code: "EIO" }); }
       return o[key](...args);
     }) });
-    const ud = teamDesk(), w = worldOf({ refuseFolder: false }), mode = {}, b = browserOf(w, mode);
+    const ud = teamDesk(), w = worldOf(), mode = {}, b = browserOf(w, mode);
     const s = boot(src, { world: w, ud, lab: labOf(), store: { off: true }, fsWrap, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 1); } });
     const r = { shell: s, world: w, b, mode, e: { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined } };
     await pressAgain(r, "microsoft");
@@ -4245,7 +3967,7 @@ async function ownKeyOtherScene(src) {
 }
 
 /* (ow4) A CATALOG FOLDER OTHERS REACH, holding A's catalogs: A signed out and B signed in, no word of B's seat, no listing sent and no list the
-   page asks for names one of them, nor do the recents, though B's first look has not begun (the folder's consent still out in the browser). */
+   page asks for names one of them, nor do the recents, though B's first look is still out (store/keys not yet answered). */
 async function othersFolderUnseenScene(src) {
   const ud = fs.mkdtempSync(path.join(WORK, "ud-")), dir = path.join(ud, "OneDrive", "cats"), seen = [];
   fs.mkdirSync(dir, { recursive: true });
@@ -4261,12 +3983,12 @@ async function othersFolderUnseenScene(src) {
     if (ch === "etiuda:signin" && v.signedIn && v.works) seen.push("word:" + rowsOf(T.listingRows()) + ":" + T.get().recentCatalogs.map(f => path.basename(f)).join());
     if (ch === "etiuda:catalog-listing" && T.signinState().held) seen.push("sent:" + rowsOf(v) + ":");
   } } });
-  let go = null;
-  r.world.file = null; r.mode.sub = "sub-of-another-person"; r.b.atFolder = false;
-  r.mode.holdFolder = new Promise(a => { go = a; });
-  const done = pressAgain(r, "microsoft"), asked = await until(() => r.b.atFolder, 8000);
+  let go = null, at = false;
+  r.world.file = null; r.mode.sub = "sub-of-another-person"; r.world.onRead = () => { at = true; };
+  r.world.readGate = new Promise(a => { go = a; });
+  const done = pressAgain(r, "microsoft"), asked = await until(() => at, 8000);
   await until(() => seen.some(x => x.startsWith("word")), 2000);
-  const held = !T.get().storeFlight && !T.get().storeNow, during = await now("asked");
+  const held = !!T.get().storeFlight && !T.get().storeNow, during = await now("asked");
   go(); await done;
   const after = await now("after"), there = fs.readdirSync(dir).join(), s = T.get().storeSyncing;
   if (s) s.stop();
@@ -4471,13 +4193,13 @@ async function rowToldScene(src) {
 }
 
 /* (z5) A LOST REFRESH TOKEN AND A REVOKED CERTIFICATE READ AS THE SIGN-IN'S: a look that finds no refresh token to open (lost at a
-   renewal, ask) settles as the sign-in's refusal, so the row says signing in is refused, not that the organisation refused the folder, and
+   renewal, ask) settles as the sign-in's refusal, so the row says signing in is refused, and
    nothing is tried again by itself; a certificate the service revoked, once the store certificate has ended, says the same, not a lapse. */
 async function refreshLostScene(src) {
-  const r = await renewScene(src), T = r.shell.T;
+  const r = await renewScene(src), T = r.shell.T, w5 = r.world;
   const held = T.signinState().held;
   held.refresh = ""; held.ask = true; held.said = "";
-  T.storeTokenTake({ provider: "microsoft", token: "expired", until: 1 });
+  w5.signinHour = true; w5.signinAt = held.at = Date.now() - 2 * 60 * 60 * 1000;
   await T.storeTurn();
   if (T.get().storeFlight) await T.get().storeFlight;
   const now = T.get().storeNow, lost = T.storeView().line, again = !!T.get().storeAgainTimer;
@@ -4503,7 +4225,7 @@ async function signoutToldScene(src) {
 }
 
 /* (z10) OFF WHILE THE FIRST LOOK IS OUT ACTS ON WHAT THAT LOOK FOUND: a computer holding no store keys at its start starts a look; the
-   person turns sync off before it answers. Everywhere ends the store that look read (store/end posted, the ended mark in the folder); This computer, its
+   person turns sync off before it answers. Everywhere ends the store that look read (store/end posted, the row ended); This computer, its
    enrolment at the relay landing after the switch moved (before: its enrolment written to the folder), takes this computer off the relay's
    list once that enrolment lands, another computer holding all it synced. The look itself keeps nothing (s5). */
 async function offFirstLookScene(src) {
@@ -4646,32 +4368,6 @@ async function signedOutScene(src) {
   return { ok, detail: brief({ armed, cleared, none, same }) };
 }
 
-/* (z4) A FOLDER TOKEN IS KEPT ONLY FOR THE ACCOUNT IT WAS ASKED FOR: one asked for account A, another account seated while the refresh
-   is out, is not kept, and the folder is not opened with it for the account seated; and a look whose token is answered after a sign out
-   says nothing and arms no retry. */
-async function tokenAccountScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world;
-  const p = providersOf(T)[0], heldA = T.signinState().held, fileA = w.file;
-  T.storeForget();
-  w.folderDelay = 200;
-  const asked = T.storeTokenFor(p, heldA);
-  await new Promise(a => setTimeout(a, 40));
-  seatAnother(T, w, heldA);
-  const got = await asked;
-  const access = T.get().storeAccess, bound = !!access && access.token === w.access;
-  T.storeForget();
-  seatAnother(T, w, heldA, SUB);
-  w.file = fileA;
-  const look = T.storeTurn();
-  await new Promise(a => setTimeout(a, 40));
-  T.signinOutNow();
-  await look;
-  if (T.get().storeFlight) await T.get().storeFlight.catch(() => null);
-  const after = T.get(), quiet = after.storeNow === null && !after.storeAgainTimer;
-  w.folderDelay = 0;
-  const ok = !!got.why && !bound && quiet;
-  return { ok, detail: brief({ got, bound, accessWho: access ? "kept" : "none", storeNow: after.storeNow && after.storeNow.state, again: !!after.storeAgainTimer }) };
-}
 
 /* (z2) A FIELD TAKEN BEHIND THE PAGE IS NOT THE PERSON'S REMOVAL: two computers of one person on one store (two shells on one world).
    B adds an edit to one card of a layer; A's page, owing a write of that layer (a star) when A's merge takes B's edit, ignores the tell
@@ -4747,9 +4443,9 @@ async function takenFieldScene(src) {
 
 const LEGS = [
   /* d4h, before the relay's list: "This computer leaves the store's list: the relay withdraws its key and the folder's file names it no more, under the last look's store certificate, nothing left owed" */
-  ["d4h", leaveScene, "This computer leaves the store's list: the relay withdraws its key by this computer's own signed leave, the folder's file left as it was, no grant asked, nothing left owed"],
+  ["d4h", leaveScene, "This computer leaves the store's list: the relay withdraws its key by this computer's own signed leave, the row left as it was, no grant asked, nothing left owed"],
   /* d4i, before the relay's list: "the relay not reached at This computer: the folder's file leaves it out at once, the keys kept sealed as owed, and the next seated renewal has the relay withdraw it" */
-  ["d4i", leaveOwedScene, "the relay not reached at This computer: the keys kept sealed as owed, the folder's file left as it was, and the next seated renewal has the relay withdraw it, no grant asked"],
+  ["d4i", leaveOwedScene, "the relay not reached at This computer: the keys kept sealed as owed, the row left as it was, and the next seated renewal has the relay withdraw it, no grant asked"],
   ["rm2", removedHeldScene, "a managed computer whose policy holds sync on, taken off at the cap, enrols again at its next renewal's look and syncs, nothing kept as removed"],
   ["rm3", removedSignoutScene, "a sign out lets go of a removal kept in store.json"],
   ["rm1", removedChannelScene, "the relay takes this computer off: its channel, told removed, stops with the sync state and mirror kept; one look says why, once, and keeps it; the next renewal asks the relay nothing; On here enrols it again"],
@@ -4757,30 +4453,20 @@ const LEGS = [
   ["d4k", endNeverScene, "a store/end refused as malformed (400) ends the retry: This computer only, nothing owed, one line in the trace, no renewal posts it again"],
   ["d4l", endSigninScene, "a store/end refused for want of a sign-in (403) stays owed and Off everywhere: posted at each renewal while signed in, never signed out, ended by the 200 that follows"],
   ["d4g", owedScene, "a store/end the service did not answer is kept sealed, the row says so, and the next renewal posts it again; answered, the line and the mark are gone"],
-  ["m1", s => markFailScene(s, "token"), "Off everywhere with no folder token to write the mark: the row says off here and not yet everywhere, the account not signed in or not reached; no look, renewal or restart makes a new store; the mark lands at the renewal once the folder answers, and the row says off"],
-  ["m2", s => markFailScene(s, "refused"), "Off everywhere with the folder's write answered not ok: the row says the folder refused it; nothing recreated across looks, renewals and a restart; the mark lands at a later renewal and the row says off"],
-  ["m3", s => markFailScene(s, "throw"), "Off everywhere with the folder's write throwing: the row says the change could not be written; nothing recreated across looks, renewals and a restart; the mark lands at a later renewal and the row says off"],
-  ["m4", markLandsScene, "an Off everywhere whose mark lands at once says off, leaves the mark and keeps nothing owed (the control)"],
-  ["m5", markOnAgainScene, "turning sync On again by the person's own act clears the mark owed: the store's key back, a later Off here says off, and no renewal writes the old mark over the key"],
-  ["m6", markOtherFileScene, "a mark owed is not written over another store's keys standing in the folder, and the debt is cleared"],
-  ["d4f", switchScene, "the first look that made the store says on once; Everywhere posts store/end signed by this desk and leaves the ended mark; On makes a new store over it; This computer forgets the keys and ends nothing"],
-  ["a1", scopesOnScene, "where sync may be on, Microsoft's refresh form carries Files.ReadWrite.AppFolder, its authorize address today's (the folder asked apart, f), and Google's authorize address drive.appdata, its refresh as today; a managed computer with PersonalStore unset is off, set on is on"],
-  ["a2", scopesOffScene, "where sync is off (a managed computer, PersonalStore unset), each provider's authorize address and refresh form are today's, byte for byte"],
-  ["b", lookScene, "a seated quiet renewal is followed by the look: the key file made in the person's App Folder, this desk enrolled at the relay, the store certificate kept"],
-  ["b2", refusedScene, "a renewal whose folder scope is refused renews the seat as today, and the look says \"ungiven\" once (consent never given), the provider not asked again"],
-  ["c", tokenScene,"the folder's access token reaches the folder alone: no file, no trace line and no body to the licence service or the relay holds it"],
+  ["m0", s => markFailScene(s, "browser"), "Off everywhere whose end of the account's keys wants a sign-in in the browser: the row says off here and not yet everywhere, waiting for that sign-in; nothing recreated; ended once it is taken"],
+  ["m1", s => markFailScene(s, "down"), "Off everywhere with the licence service unreached: the row says off here and not yet everywhere; no look, renewal or restart makes a new store; the row is ended at the renewal once it answers, and the row says off"],
+  ["m2", s => markFailScene(s, "refused"), "Off everywhere refused by the licence service: the row says so; nothing recreated across looks, renewals and a restart; ended at a later renewal, and the row says off"],
+  ["m3", s => markFailScene(s, "throw"), "Off everywhere whose request throws: the row says not yet everywhere; nothing recreated across looks, renewals and a restart; ended at a later renewal, and the row says off"],
+  ["m4", markLandsScene, "an Off everywhere ended at once says off, leaves the row ended and keeps nothing owed (the control)"],
+  ["m5", markOnAgainScene, "turning sync On again by the person's own act clears the end owed: the store's keys back, a later Off here says off, and no renewal ends the row over the keys"],
+  ["m6", markOtherFileScene, "an end owed is not made of a row that names another store by then, and the debt is cleared"],
+  ["d4f", switchScene, "the first look that made the store says on once; Everywhere posts store/end signed by this desk and ends the row; On makes a new store over it; This computer forgets the keys and ends nothing"],
+  ["a1", scopesOnScene, "sync on or off, each provider's authorize address and refresh form ask for nothing of the person's files; a managed computer with PersonalStore unset is off, set on is on"],
+  ["a2", widerScene, "a sign-in granted more than today asks, as one from before was, is seated with one browser page, renews on the smaller request, and its store is on"],
+  ["b", lookScene, "a seated quiet renewal is followed by the look: the person's row made at the licence service, this desk enrolled at the relay, the store certificate kept"],
+  ["c", secretsScene, "the store's keys reach the licence service's store/keys alone: no file holds them unsealed, no trace line and no other body to the licence service or the relay"],
   ["e", relayScene, "a store is made at production's relay, or at the one of the trusted relays a sign-in lab names; a lab naming another is refused whole"],
-  ["f0", offFlowScene, "where sync is off, Microsoft's sign-in asks today's scopes and nothing after: no folder asked, quietly or in the browser, no look"],
-  ["f1", s => refusedFlowScene(s, DECLINED, "ungiven", "off"), "Microsoft's sign-in asks today's scopes alone; the folder, declined in the same browser window, leaves the desk signed in with its seat, the landing as today's, and \"ungiven\" said once, which the switch mends"],
-  ["f2", s => refusedFlowScene(s, ADMIN, "consent", "org"), "the same where the folder needs an administrator's approval: signed in with its seat, \"consent\" (the organisation's, no switch) said once, the provider not asked again"],
-  ["f3", grantFlowScene, "the folder granted in the second step: the loopback's landing sends the same window on to ask it alone, no account choice, the person's name as hint; the folder's token opens the store"],
-  ["f4", quietFlowScene, "an account that already allows the folder is asked nothing more: the quiet refresh answers it, one browser screen"],
-  ["f5", renewQuietScene, "a renewal whose folder scope is refused asks it quietly, opens no browser and says nothing more"],
-  ["f6", onwardOnceScene, "the loopback sends the window on at most once per sign-in, and takes the folder's reply once"],
-  ["g1", consentSwitchScene, "after a declined folder the look says \"ungiven\", Off with its switch: On without a trusted click opens nothing; with one, exactly one request for the folder alone naming the account, which lands the store on; an administrator's need keeps \"consent\" and the call opens nothing"],
   ["gn", renewGrantScene, "a look after the one that made the store hands the relay its new grant alone, and the relay's row runs to that grant's end"],
-  ["g2", googleSwitchScene, "on Google the folder line unticked at sign-in says \"ungiven\"; On opens exactly one Google sign-in asking the folder with it, naming the account, and the same account's seat and the folder's token are kept; the store opens in Drive's app data folder by that token"],
-  ["h", folderPagesScene, "the folder's three landing pages carry the copywriter's words whole in English and Polish, closing as the sign-in's pages close, and the seat page is unchanged"],
   ["d", doorScene, "the licence service's door takes signin/desk, signout/desk, store/grant and store/end of its own host, and refuses every other route"],
   ["g", syncScene, "the look that is on starts the store's sync: a desk key that follows reaches the relay sealed, one that does not stays out, and a sign out stops it"],
   ["gc", conflictsScene, "the versions the sync keeps for the person's choice are the row's conflict count: one kept reads conflict, none reads on"],
@@ -4797,27 +4483,27 @@ const LEGS = [
   ["rf", refusedViewScene, "a refusal by the licence service (another's store, a fresh sign-in wanted, this computer's clock out) or by the relay is told as refused with its reason, the relay's only as relay, and no short try is set"],
   ["lk", lookingScene, "the page is told when a look begins and ends; while it runs the row says first where no look has had sync on here, checking after; a start before its renewal, nothing looked at, says unconnected, with no date where no look ever found sync on"],
   ["ps", pausesScene, "a renewal refused at the service leaves sync on its current certificate, the row on; that certificate ended, signing in refused; no refusal, a lapse under three days lapsed and one of three or more the dated pause"],
-  ["g6h", heldUngivenScene, "policy holding sync on and the folder never allowed, the row says so and its button asks the provider only for the person's trusted click, once, then the look turns sync on, still held"],
   ["e7", anewScene, "turned off everywhere from another computer, policy holding sync on: a new store from what is on this computer, the row saying so; nothing on the desk lost, nothing asked of the ended store, its mirror as it was; with nothing holding the switch, off as before"],
   ["lg", ledgeredScene, "the row tells the page whether this account's sync state holds a ledger that will merge: false before a first merge, true after"],
   ["lw", endedWhoScene, "after Off everywhere, an account taking store.json that named none keeps the ended mark until its store is adopted, and the ended store's ledger is set aside then"],
   ["le", endedOrderScene, "On again after Off everywhere, the sync's turn stopped before it sets the ended store's ledger aside: the ended mark stays in store.json, and the next look sets the ledger aside and lets the mark go"],
-  ["t12", offlineStartScene, "a desk starting with its certificate standing and neither the provider nor the service reached loads its sync with what it keeps, the row saying the folder is not reached and the look tried again by itself, which it is; the address back, the next try turns the store on and the sync runs"],
-  ["g1b", consentBusyScene, "while the switch's request for the folder waits on the browser the desk is busy to the page, and an answer after another account took the seat is neither taken for it nor looked with"],
-  ["g2r", keepRefreshScene, "the switch's Google consent sign-in answered with no refresh token keeps the refresh token already sealed for the same account"],
-  ["t1", outageScene, "the token address answering 503 or 429 to the look's refresh, or to a renewal's folder refresh, keeps no refusal for the folder: the look says offline and the store is on once it answers"],
+  ["t12", offlineStartScene, "a desk starting with its certificate standing and neither the provider nor the service reached loads its sync with what it keeps, the row saying the service is not reached and the look tried again by itself, which it is; the address back, the next try turns the store on and the sync runs"],
+  ["hk1", handedScene, "a sign-in in the browser handed the key of the one team it offers joins at that team's door by itself and opens the team's catalog while the request waits; the key is in the desk's envelope sealed, and in no other file, the sign-in's state, a line or a request"],
+  ["hk2", handedPickScene, "two teams offered and one's key handed: the key kept, nothing joined, the pick the person's"],
+  ["hk3", s => handedNotScene(s, "renewal"), "a quiet renewal's answer takes no team key and joins nothing"],
+  ["hk4", s => handedNotScene(s, "member"), "a desk on the team that holds the key takes none: its keys come from the relay"],
+  ["hk7", handedOlderScene, "a desk on the team holding an older key keeps the newer one, and that is no join"],
+  ["rk", replacedKeysScene, "the copy's keys replaced from another computer while this desk holds changes it never sent: it waits for a sign-in, never off, and after it the changes reach the new store and the person's other computer, none the old store"],
+  ["hk5", s => handedNotScene(s, "left"), "a team the person left on this computer is not joined again by a sign-in"],
+  ["hk6", s => handedNotScene(s, "unsigned"), "a key for a team whose door the answer does not name is not taken"],
+  ["t1", outageScene, "the licence service answering store/keys 503 or 429, or not at all, refuses nothing: the look says unreached and is tried again, keys kept or not, and the store is on once it answers, the same row"],
   ["gm", madeOutageShellScene, "a store made while the licence service was out is named in store.json and made at the relay as the replacement once the service answers"],
-  ["f7", folderCancelScene, "while the browser sent on for the folder has not answered, the sign-in is in progress to the page and Cancel closes the loopback, so a late answer keeps no folder token"],
-  ["f7q", folderCancelQuietScene, "Cancel while the folder's quiet refresh is out, the code already back, closes the loopback at once: the window is never sent on"],
-  ["f8", folderSlowScene, "a folder step slower than eight seconds still sends the window on for the folder, lands its page and opens the store"],
-  ["fa1", refusedAccountScene, "a second Google sign-in as another account whose seat is refused leaves this computer signed out, holding no folder token, neither the left account's nor the refused one's"],
-  ["fa2", overAnotherScene, "an account seated straight over another, with no folder step of its own, is never handed the other's folder token: its look asks its own"],
-  ["w1", s => anotherScene(s, "look", true), "person A synced and signed out, which leaves no store keys here; person B seated on the same profile with an empty folder: B's look writes nothing of A's K or S into B's folder, and makes B's own store once A's content is set aside (x1)"],
+  ["w1", s => anotherScene(s, "look", true), "person A synced and signed out, which leaves no store keys here; person B seated on the same profile with no row: B's look writes nothing of A's K or S into B's row, and makes B's own store once A's content is set aside (x1)"],
   ["w1d", s => anotherScene(s, "look", false), "the same where B signs in straight over A's sign-in"],
-  ["w2", s => anotherScene(s, "leave", false), "a This computer A left owed is not written into B's folder with A's keys"],
+  ["w2", s => anotherScene(s, "leave", false), "a This computer A left owed is not answered with A's keys while B is seated"],
   ["w3", s => anotherScene(s, "owed", false), "a store/end A left owed is not posted while B is seated"],
-  ["w4", lookOutScene, "a look of A's still out when B is seated seals nothing here for B and writes nothing more to the folder"],
-  ["s5", switchMidLookScene, "the switch turned off while a look is out: once answered the look keeps no key, calls the relay no more, leaves the folder's list without this desk, starts no sync and the row says Off; turned off and on again, On starts a look of its own, which turns the store on"],
+  ["w4", lookOutScene, "a look of A's still out when B is seated seals nothing here for B and writes nothing more to the row"],
+  ["s5", switchMidLookScene, "the switch turned off while a look is out: once answered the look keeps no key, calls the relay no more, leaves the relay's list without this desk, starts no sync and the row says Off; turned off and on again, On starts a look of its own, which turns the store on"],
   ["x1", s => heldScene(s, true), "A synced and signed out; B seated on the same profile: B's first look sets A's content aside by itself (desk.json, store.json and the store's state byte for byte in a dated folder) and B starts from its own account: its own store made, the page told once, nothing of A's content or keys in any relay call or in B's folder, A's keys gone from the desk"],
   ["x1d", s => heldScene(s, false), "the same where B signs in straight over A"],
   ["x1u", switchUnseatedScene, "review 11: A synced on two computers; on one, B signs in through the shell's own handler and the service gives B no seat: with nothing reading the sync row and only the channels' own cycles running, that computer's sync is stopped and A's keys gone from store.json, and nothing crosses either way"],
@@ -4831,7 +4517,7 @@ const LEGS = [
   ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return sets B's content aside in its turn and brings A's back, its folder gone (before what was set aside came back, the second lay beside the first)"],
   ["x6sn", answerStartNewAccountScene, "a second account with no store yet: A's content is set aside and B's store is made empty with nothing of A's uploaded"],
   ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so; the next look tries again and, the move now succeeding, starts from this account"],
-  ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave, owed store/end and folder token still never reach B"],
+  ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave and owed store/end still never reach B"],
   /* RETIRED (etiuda:open-set-aside removed after the set-aside notice was dropped): x6o, x6r, x6l, x6a. */
   ["sa1", cameBackScene, "what was set aside of A's comes back when A is seated again, the relay unreached or not: catalogs, cards, settings, the loaded and kept catalogs, the floors; A's later edits from another computer stand over A's older unsent ones, kept as a version, and what was never sent reaches it; B and A in turn lose nothing, mix nothing and leave one folder"],
   ["sa2", olderFoldersScene, "folders made before their owner was kept: one naming A alone comes back, an older one of A's adds what the desk lacks and keeps what differs, once; one naming two accounts, none, one damaged and another account's stay byte for byte"],
@@ -4865,7 +4551,7 @@ const LEGS = [
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
   ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
-  ["ow3", startBeforeToldScene, "another account's seat is told once the desk is its own, though the folder's consent is still out in the browser"],
+  ["ow3", startBeforeToldScene, "another account's seat is told once the desk is its own, though its first look is still out"],
   ["ow4", othersFolderUnseenScene, "a catalog folder others reach with the last account's catalogs in it: the next account is never shown one of them nor its name in the recents, its first look not begun yet"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
@@ -4876,8 +4562,6 @@ const LEGS = [
   ["z5", refreshLostScene, "a look after the refresh token was lost says signing in is refused, not the organisation's refusal, and arms no retry; a revoked certificate, once the store certificate has ended, says the same, not a lapse"],
   ["z14", rowToldScene, "a merge keeping a version tells the page; a renewal that lost its refresh token reads as a refused sign-in; the first of two overlapping looks ending leaves the row saying a look runs"],
   ["n0b", closedScene, "with no store offered, each provider's first sign-in and renewal send what abc58e9f sent, request for request and field for field (tests/fixtures/closed-desk-requests.json), only the random and timed fields normalised, nothing sent anywhere else"],
-  ["n2", googleOnceScene, "Google asks the account once: the folder asked apart names the account just signed in (its email, no prompt), so no second account choice; a sign out keeps the offer heard, read back at a restart; the next Google sign-in asks the folder with the sign-in, one request, its token opening the store; an answer without the offer forgets it"],
-  ["n3", driveAppAgainScene, "Drive switched off for Etiuda (app) is asked again at every renewal, each start and daily: two renewals with Drive refusing each ask Drive and say app, and the renewal after it is switched on opens"],
   ["pic", pictureScene, "the account's picture: Microsoft's first request asks User.Read and the seat fetches Graph's /me/photos/96x96 with that token alone, shown as data and kept; no photo leaves the initial; Google's fetched from its token's lh3.googleusercontent.com address, again only for a new one, never another host, never bytes that are no image; a sign out forgets it"],
   ["picf", pictureFallbackScene, "the sized photo address not answering for a personal account: a 404 or a refusal (400, 403, 501) from /me/photos/96x96 asks /me/photo once with the same token and cap, a 200 from either is kept; a sized 200 asks nothing more; a 429 or a 5xx makes no fallback and keeps what is held; only a 404 from the unsized address is no photo, and never a third request; the cap holds on the second request"],
   /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
@@ -4885,13 +4569,12 @@ const LEGS = [
   ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the switch itself: store.json unchanged"],
   ["n4", noOfferAsideScene, "no store offered, or sync off: one person's cards, catalog and catalog files are aside before the next is told signed in and back before they are, no folder or store asked of anyone and no row shown"],
-  ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
+  ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no row, no grant, no look; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
   /* z10, before the relay's list: "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the folder's list the computer that look enrolled" */
-  ["z10", offFirstLookScene, "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the relay's list the computer that look enrolled"],
+  ["z10", offFirstLookScene, "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the row ended; This computer takes off the relay's list the computer that look enrolled"],
   ["z6", signinHourScene, "a look more than an hour after the last sign-in renews it first and is granted, on; with the renewal unreached the refusal is tried again within minutes, the row not saying refused"],
   ["z11", signedOutScene, "a change on the desk arms the merge, a sign out clears it, and a change made signed out arms none and changes nothing of the sync state"],
-  ["z4", tokenAccountScene, "a folder token asked for one account and answered with another seated is not kept for it, and a look whose token is answered after a sign out says nothing and arms no retry"],
   ["ak", ownKeyScene, "a second account on the computer signs in under a key of its own, told to the service alone, with nothing of the first one's team, keys, answers, catalogs or proposals; the first returns to all of it under its own key"],
   ["ak2", ownKeysTwiceScene, "two accounts taking turns straight over one another keep a key and a team each, and the place each leaves is freed under its own key"],
   ["ak3", ownKeyCutScene, "cut off at any write of another account's sign-in, the next start holds one account's key with that account's teams, and the first one's is whole"],
@@ -4909,15 +4592,12 @@ for (const [id, scene, line] of LEGS) {
 /* ---- the plants: each guard put in another form in a copy of shell/main.js's text, which turns its leg red ---- */
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
-  ["a1", swap("function signinFolderApart(id) { return id === \"microsoft\" || id === \"google\"; } /* plant:folder-apart-google */", "function signinFolderApart(id) { return id === \"microsoft\"; } /* plant:folder-apart-google */"), "Google's sign-in asks the folder with it again"],
-  ["a1", swap("    : known.refreshScope && folder ? known.refreshScope + \" \" + folder : known.refreshScope;", "    : known.refreshScope;"), "the refresh asks no folder scope"],
-  ["a2", swap("    const folder = io.folderFirst === true || (io.store === true && (io.folderWith === true || !signinFolderApart(p.id))) ? signinFolderScope(p.id, access) : \"\";", "    const folder = signinFolderScope(p.id, access);"), "the sign-in asks the folder's scope where sync is off"],
-  ["a2", swap("  const folder = io.store === true ? signinFolderScope(p.id, access) : \"\";\n  let res = null, folderRes = null;", "  const folder = signinFolderScope(p.id, access);\n  let res = null, folderRes = null;"), "the renewal asks it where sync is off"],
+  ["a1", swap("scope: known.scope + picture + (access ? \" \" + access : \"\"),", "scope: known.scope + picture + (access ? \" \" + access : p.id === \"google\" ? \" https://www.googleapis.com/auth/drive.appdata\" : \"\"),"), "Google's sign-in asks for its Drive again"],
+  ["a1", swap("\" : \"openid \") + access : known.refreshScope;", "\" : \"openid \") + access : known.refreshScope && known.refreshScope + \" Files.ReadWrite.AppFolder\";"), "the renewal asks for the folder again"],
+  ["a2", swap("\" : \"openid \") + access : known.refreshScope;", "\" : \"openid \") + access : p.id === \"google\" ? \"openid https://www.googleapis.com/auth/drive.appdata\" : known.refreshScope;"), "the renewal of a sign-in granted more asks for the folder again"],
   ["b", swap(" storeTurn(); } /* plant:store-renew */\n", " } /* plant:store-renew */\n"), "the look taken out of the renewal"],
-  ["b2", swap("  if (folder && res.status !== 200) {\n    try {", "  if (false) {\n    try {"), "the refused scope is not asked again without it"],
-  ["c", swap("{ format: 1, keys: s.keys || \"\", said: s.said || \"\" }", "{ format: 1, keys: s.keys || \"\", said: s.said || \"\", t: storeAccess && storeAccess.token }"), "the token written to the state file"],
-  ["c", swap("  if (folder) signinFolderTake(io, folderRes || (signinTransient(folderFirst) ? folderFirst : { status: 0 }), p.id, now()); /* plant:folder-take-renew */\n",
-    "  if (folder) signinFolderTake(io, folderRes || (signinTransient(folderFirst) ? folderFirst : { status: 0 }), p.id, now()); /* plant:folder-take-renew */\n  signinTrace(io, p.id, \"refresh\", \"ok\", { detail: String(JSON.parse(Buffer.from(folderRes.bytes).toString()).access_token) });\n"), "the token traced past the trace's own hiding"],
+  ["c", swap("{ format: 1, keys: s.keys || \"\", said: s.said || \"\" }", "{ format: 1, keys: s.keys || \"\", said: s.said || \"\", t: s.keys && safeStorage.decryptString(Buffer.from(s.keys, \"base64\")) }"), "the keys written in the clear to the state file"],
+  ["c", swap("  return signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt(\"store/keys\"), b);", "  if (b.k) console.error(\"etiuda: store/keys \" + b.k);\n  return signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt(\"store/keys\"), b);"), "the key said in a line of the desk's own"],
   ["e", swap("  if (!(d.relay === undefined || DOOR_RELAYS.installed.concat(DOOR_RELAYS.unpackaged).indexOf(d.relay) >= 0)) return null; /* plant:lab-relay */\n", ""), "a lab may name any relay"],
   ["g", swap("  if (sync) sync.turn(look.state === \"on\" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */\n", ""), "the look's answer does not turn the sync"],
   ["d4j", swap("seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === \"full\"), full: s.full === true }); /* plant:store-view-room */", "seatless: false, full: false }); /* plant:store-view-room */"), "the row is told neither the room nor the seat"],
@@ -4933,49 +4613,29 @@ const PLANTS = [
   ["rm3", swap("  if (storeState().removed) { storeState().removed = \"\"; storeSave(); } /* plant:signout-removed */\n", ""), "a removal kept across a sign out"],
   ["rm1", swap("  if (removed !== (storeState().removed || \"\")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */\n", ""), "a removal forgotten, so the next look enrols again"],
   ["d4i", swap("  if (r.said === \"renewed\") { storeLeaveNow(null); storeTurn(); } /* plant:store-renew */", "  if (r.said === \"renewed\") { storeTurn(); } /* plant:store-renew */"), "the owed leave is never tried again"],
-  ["m1", swap("  if (mark) storeMarkOwe(keys.rt, mark); /* plant:store-mark-owe */\n", ""), "a failed mark write is not kept owed, so the row says off"],
+  ["m1", swap("  if (why) storeMarkOwe(keys.rt, why); /* plant:store-mark-owe */\n", ""), "a row not ended is not kept owed, so the row says off"],
   ["m2", swap("  const marking = storeMarkAgain().catch(() => false); /* plant:store-mark-again */\n", "  const marking = Promise.resolve(false);\n"), "the owed mark is never written again"],
   ["m3", swap("marked: (storeMarkOwed() || {}).why || \"\", /* plant:view-marked */", "marked: \"\", /* plant:view-marked */"), "the row is told nothing of the owed mark"],
   ["m5", swap("    if (storeMarkOwed()) storeMarkOwe(\"\", \"\"); /* plant:store-on-clears-mark */\n", ""), "turning On leaves the mark owed"],
-  ["m6", swap("      else if (!mine) why = \"\"; /* plant:store-mark-own-file */", "      else if (false) why = \"\"; /* plant:store-mark-own-file */"), "the mark written over another store's keys"],
+  ["m6", swap("at.ended || at.rt !== rt ? { ok: true }", "at.ended ? { ok: true }"), "a row that names another store ended"],
   ["d4f", swap("  if (keys) await storeEndEverywhere(keys).catch(() => false);\n", ""), "Everywhere ends nothing"],
-  ["d4f", swap("    if (folder && !tok.why) await folder.write(L.endedText(keys.rt)).catch(() => null); /* plant:store-end-mark */\n", ""), "Everywhere leaves the key in the folder"],
-  ["f0", swap("if (io.store === true && signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter(", "if (signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter("), "the folder asked after the sign-in where sync is off"],
-  ["f1", swap("function signinFolderApart(id) { return id === \"microsoft\" || id === \"google\"; } /* plant:folder-apart-google */", "function signinFolderApart(id) { return false; } /* plant:folder-apart-google */"), "Microsoft's folder asked with the sign-in"],
-  ["f2", swap("    io.folderToken({ provider: p.id, token: \"\", until: 0, why: org ? \"org\" : \"ungiven\" }); /* plant:folder-refused */\n", ""), "a refusal not kept, so the provider is asked again"],
-  ["f3", swap("SIGNIN_WAIT_MS) : null; /* plant:folder-onward */", "SIGNIN_WAIT_MS) && null : null; /* plant:folder-onward */"), "the window never sent on"],
-  ["f3", swap("  delete extra.prompt; /* plant:folder-no-prompt */\n", ""), "the second step asks the account choice again"],
-  ["f4", swap("if (res && res.status === 200) { signinFolderTake(io, res, p.id, now()); return \"\"; } /* plant:folder-quiet */", "if (false) { return \"\"; } /* plant:folder-quiet */"), "the quiet answer ignored, the window sent on regardless"],
-  ["f5", swap("  if (folder && res.status !== 200) {\n    try {", "  if (folder && res.status !== 200) {\n    handOut(signinAuthorize(p, 1, deskKey, null, \"\", folder).url);\n    try {"), "a renewal opens the browser on a refusal"],
-  ["f6", swap("if (!clean || landed || (sent && own !== true)) return null; /* plant:onward-once */", "if (!clean || landed) return null; /* plant:onward-once */"), "the loopback sends the window on more than once"],
-  ["g1", swap("function storeUngiven() { return storeState().org === true ? \"consent\" : \"ungiven\"; }", "function storeUngiven() { return \"consent\"; }"), "a consent never given read as the organisation's, so no switch"],
-  ["g1", swap("    await handOut(pending.url); /* plant:consent-open */", "    await handOut(pending.url); handOut(pending.url); /* plant:consent-open */"), "the switch opens the request twice"],
+  ["d4f", swap(": await keeper.end(at.rev); /* plant:store-end-own-row */", ": { ok: true }; /* plant:store-end-own-row */"), "Everywhere leaves the keys in the row"],
   ["gn", swap(" renew: async (k, g) => (ours() ? storeRelayRenew(k, g) : { ok: false, why: \"relay\" }),", ""), "the look hands the relay no renewal, so the store lapses from its making"],
-  ["g2", swap("const token = !lacks && ", "const token = "), "Google's answer without the folder's scope taken as the folder's token"],
-  ["g2", swap("  const took = signinFolderTake(io, same.ok ? res : { status: 0 }, p.id, now()); /* plant:folder-same */\n  return same.ok && took ? \"folder-on\" : \"folder-off\";",
-    "  signinFolderTake(io, same.ok ? res : { status: 0 }, p.id, now()); /* plant:folder-same */\n  return same.ok ? \"folder-on\" : \"folder-off\";"), "Google's answer without the folder's scope lands on Sync is on"],
-  ["g2", swap("  const folder = L.folderFor(p.id, {", "  const folder = L.folderFor(\"microsoft\", {"), "the store's folder asked of Microsoft whatever the sign-in, so the store never opens in Google Drive"],
-  ["f3", swap("    loop.land(folder || kind || \"back\"); /* plant:folder-land */", "    loop.land(kind || \"back\"); /* plant:folder-land */"), "the second step lands the sign-in's page, not the folder's"],
-  ["h", swap("Nothing changed. It can be turned on in Account at any time. This tab can be closed.", "Nothing changed. It can be turned on in Account at any time. You can close this tab."), "a folder page closing in other words than the sign-in's"],
   ["gc", swap("function storeConflicts() { return storeSyncView().kept; } /* plant:store-conflicts */", "function storeConflicts() { return 0; } /* plant:store-conflicts */"), "the row counts no conflict"],
   ["gk", swap("kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */", "kept.length : 0 }; } /* plant:store-kept-opened */"), "the row counts every version kept, opened or not, so the notice never ends"],
   ["gs", swap("  storeSyncStop(); /* plant:store-set-stop */\n", ""), "the switch leaves the sync running"],
   ["gr", swap("      room: storeRoom, /* plant:store-room */\n", ""), "the store's channel tells the row nothing"],
   ["grr", swap("  storeSave(); /* plant:store-room-save */\n", ""), "the store's room is not kept in store.json, so a restart forgets it"],
-  ["f7", swap("    if (!run.after) signinBusy = null; /* plant:folder-busy */", "    signinBusy = null; /* plant:folder-busy */"), "the sign-in ends before its folder step, so Cancel cannot reach it"],
-  ["f7q", swap("{ if (typeof run.loop.cancel === \"function\") run.loop.cancel(); else run.loop.close(); } /* plant:stop-cancel */", "run.loop.close(); /* plant:stop-cancel */"), "Cancel closes nothing once the code is back"],
-  ["f8", swap("  if (storeOn() && signinFolderApart(p.id) && !io.folderFirst) run.landMs = SIGNIN_FOLDER_LAND_MS; /* plant:folder-land-ms */", ""), "the plain landing's cap cuts the folder step"],
   ["gm", swap("  const made = (look.state === \"paused\" || look.state === \"unavailable\") && look.made === true && look.keys ? look.keys.rt : look.state === \"on\" ? \"\" : storeState().made; /* plant:store-made-kept */", "  const made = \"\"; /* plant:store-made-kept */"), "the store made here is not named, so the next look forgets it"],
-  ["t1", swap(" || signinTransient(res)) return; /* plant:folder-transient */", ") return; /* plant:folder-transient */"), "an outage at the token address kept as the folder refused"],
-  ["t1", swap("  if (signinTransient(res)) return { why: \"offline\" };", ""), "the look's refresh answered by an outage read as consent never given"],
-  ["g2r", swap(" || (sameAccount() ? was.refresh || \"\" : \"\"), /* plant:take-keeps-refresh */", ", /* plant:take-keeps-refresh */"), "the sealed refresh token replaced by none"],
-  ["g1b", swap("  signinBusy = run; /* plant:consent-busy */", "  /* plant:consent-busy */"), "the consent's wait is no sign-in in progress to the page"],
-  ["g1b", swap("{ folderToken: t => { if (same()) storeTokenTake(t); } }); /* plant:consent-held */", "{ folderToken: t => { storeTokenTake(t); } }); /* plant:consent-held */"), "the consent's answer taken for whoever is seated"],
-  ["g1b", text => { const x = swap("return signinState().held && storeWho(signinState().held) === storeWho(held) ? storeTurn() : null; }); /* plant:consent-same-look */", "return signinState().held ? storeTurn() : null; }); /* plant:consent-same-look */")(text);
-    return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the look after the consent run for whoever is seated, the hold lifted"],
-  ["fa2", text => { const x = swap("storeAccess.who === storeWho(held) ? storeAccess : null; /* plant:access-who */", "true ? storeAccess : null; /* plant:access-who */")(text);
-    const y = x && swap("  if (storeAccess && storeAccess.who !== who) storeAccess = null;", "")(x);
-    return y && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(y); }, "a folder token reused for whoever is seated, the hold lifted"],
+  ["hk1", swap("  if (joins) signinDoorJoin(at[0].n); /* plant:team-key-join */\n", ""), "the key kept and the desk left to press its door"],
+  ["hk1", swap("        teamKeyTake(ans.teamKey); /* plant:team-key-signin */\n", "        teamKeyTake(ans.teamKey); signinState().handed = ans.teamKey && ans.teamKey.key.toString(\"hex\"); signinSave(); /* plant:team-key-signin */\n"), "the key left in the sign-in's state"],
+  ["hk2", swap("const joins = at.length === 1 && held.doors[at[0].n].team === k.team; /* plant:team-key-one */", "const joins = at.length > 0; /* plant:team-key-one */"), "one of several teams joined for the person"],
+  ["hk4", swap("  if (on && !strandedShown(k.team) && !(k.epoch > newestEpoch(k.team))) return false; /* plant:team-key-member */\n", ""), "a desk on the team takes a key from its sign-in"],
+  ["hk7", swap("  const on = !waits && !!teamPins[k.team] && teamPinStands(k.team);\n  if (on && !strandedShown(k.team) && !(k.epoch > newestEpoch(k.team))) return false; /* plant:team-key-member */\n",
+    "  const on = !waits && !!teamPins[k.team] && teamPinStands(k.team);\n  if (on) return false;\n"), "the newer key thrown away as the desk is on the team"],
+  ["hk5", swap("  if (!waits && teamLeft[k.team]) return false; /* plant:team-key-left */\n", ""), "a sign-in undoes the person's own Leave"],
+  ["hk6", swap("return doors.some(d => d.team === v.team) ? {", "return true ? {"), "a key for a team of no door taken"],
+  ["t1", swap("    return storeKeysPost(me.key, body);", "    return storeKeysPost(me.key, body).then(a => (a.status === 503 || a.status === 429 ? { status: 403, bytes: Buffer.from(\"{\\\"ok\\\":false,\\\"reason\\\":\\\"store\\\"}\") } : a));"), "an outage at the service read as its refusal"],
   ["jp", swap(" if (isTheSample(f)) pristine.push(\"f:\" + n); } /* plant:sync-pristine */", " } /* plant:sync-pristine */"), "the untouched sample not named, so a joining computer brings back a sample deleted elsewhere"],
   ["rv", swap("      storeMoveFile(at, storeSyncDir(\"kept\", Date.now() + \"-\" + name)); /* plant:sync-remove-volume */", "      renamePatiently(at, storeSyncDir(\"kept\", Date.now() + \"-\" + name)); /* plant:sync-remove-volume */"), "a removal moved by rename alone, so a catalog folder on another volume never takes one"],
   ["k7", swap("    if (blocked.has(item)) continue; /* plant:keep-first */\n", ""), "the patch put in place whether or not its copy was kept, so a failed keep loses the version it replaced"],
@@ -4988,7 +4648,6 @@ const PLANTS = [
   ["lk", swap("  storeLooking++; tellStore(); /* plant:store-look-told */", "  /* plant:store-look-told */"), "the look's start neither kept nor told, so the row says what it said before"],
   ["lk", swap("looking: storeLooking > 0, ever: s.told === true, /* plant:store-view-looking */", "looking: false, ever: false, /* plant:store-view-looking */"), "the row told neither that a look runs nor that one had sync on before"],
   ["ps", swap("signinRefused: refused, conflicts:", "signinRefused: false, conflicts:"), "the row not told the sign-in is refused, so an ended certificate reads as a lapse"],
-  ["g6h", swap(" || !storePolicyNow().on || !storeOffered()) return \"none\"; /* plant:consent-ungiven */", " || storePolicyNow().held || !storeOffered()) return \"none\"; /* plant:consent-ungiven */"), "the press refused wherever policy holds the switch, so the row's button asks nothing"],
   ["e7", swap("  if (look.state === \"ended\" && pol.held === true && pol.on === true && ours()) { storeAnew = true; tellStore(); look = await L.storeLook(Object.assign({}, io, { fresh: true })); } /* plant:store-anew */\n", ""), "the ended mark followed under a held switch, so sync stops here in silence"],
   ["e7", swap("    anew: storeAnew, /* plant:store-view-anew */\n", ""), "the new store made but the row not told, so it says on"],
   ["t12", swap("  else if (s.held && s.held.cert && s.held.reached === false) storeTurn(); /* plant:store-renew-unreached */\n", ""), "a renewal that reached nothing makes no look, so the sync waits unloaded and nothing is tried again"],
@@ -4996,7 +4655,7 @@ const PLANTS = [
   ["w1d", text => { const x = swap("  if (s.who === who) return true; /* plant:store-mine */", "  if (true) { s.who = who; return true; } /* plant:store-mine */")(text);
     return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the keys kept for A are B's, the hold lifted"],
   /* w2's plant, retired with the relay's list: "the leave kept for A is B's, the hold lifted". A leave now writes no folder (store.cjs
-     storeLeave is one call to the relay, signed by this desk), so A's keys have no way into B's folder for the hold to guard; w2 stands
+     storeLeave is one call to the relay, signed by this desk), so A's keys have no way into B's row for the hold to guard; w2 stands
      as the check that none reaches it, and store-mine and store-held stay lifted by w3. */
   ["w3", text => { const x = swap("  if (s.who === who) return true; /* plant:store-mine */", "  if (true) { s.who = who; return true; } /* plant:store-mine */")(text);
     return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the store/end owed for A is B's, the hold lifted"],
@@ -5051,7 +4710,7 @@ const PLANTS = [
   ["sa4", swap("  if (deskKeys && deskKeys[CATALOG_FOLDER_KEY] === dir) deskDropOwn(CATALOG_FOLDER_KEY);\n", ""), "the default folder kept as a chosen one"],
   ["sa4", swap("turn = its ? had : left ?", "turn = left ?"), "the folder's own account turned from it on its return"],
   ["sa4", swap("turn = its ? had : left ? ownCatalogFolder() : raw;", "turn = its ? had : raw;"), "another account left in the earlier one's folder"],
-  ["sa10", swap("    const catDir = rawCatalogFolder(), L = SyncLib();", "    const catDir = catalogFolder(), L = SyncLib();"), "the team's mirror taken for the person's folder, its catalogs moved aside"],
+  ["sa10", swap("const catDir = rawCatalogFolder(), ownDir", "const catDir = catalogFolder(), ownDir"), "the team's mirror taken"],
   ["sa11", swap("    if (held) try { storeFolderTurn(); } catch", "    if (held) try { s.turn = \"\"; storeFolderTurn(); } catch"), "the folder each starts with forgotten"],
   ["sa12", swap("  if (!storeHeld()) try { storeFolderTurn(); } catch (e) { console.error(\"etiuda: \" + e.message); return false; } /* plant:turn-again */\n", ""), "a desk that did not turn left so"],
   ["sa8", swap("cloud = \"icloud\"; /* plant:host-icloud */", "cloud = \"\"; /* plant:host-icloud */"), "an iCloud Drive folder taken for this computer's own"],
@@ -5080,7 +4739,7 @@ const PLANTS = [
   ["rs7", swap("    if (!sync.carried(keys.rt, ", "    if (fs.existsSync(storeSyncDir('mirror', keys.rt, 'desks', me.id, STORE_SYNC_FILE)) && !sync.carried(keys.rt, "), "a place that is not there taken as one held elsewhere"],
   ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
   ["ow1", swap("if (L.follows(\"k:\" + k)) clear[k] = null;", "clear[k] = null;"), "every key of the desk cleared, whose it is with them"],
-  ["ow1", swap("big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\"])", "big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"])"), "an earlier answer to whose desk it is brought back with the folder"],
+  ["ow1", swap("concat([\"eCatalog\", \"eKeptCatalogs\"], storeFlagKeys(keys))", "concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"], storeFlagKeys(keys))"), "an earlier answer to whose"],
   ["ow2", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "the first account's work left in its folder on its return"],
   ["ow3", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's content on the desk while the page starts again for the next"],
   ["ow4", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's catalogs and recents listed until the first look"],
@@ -5094,7 +4753,7 @@ const PLANTS = [
   ["z14", swap("(!!held.said || held.ask === true || signinRevokedHas(", "(!!held.said || signinRevokedHas("), "a lost refresh token read as nothing wrong"],
   ["z2r", swap("if (!leads.has(pub)) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */", "if (false) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */"), "the floors kept on the desk, so the next account's own edition is refused"],
   ["z2r", swap("if (!leads.has(pub)) { delete", "if (true) { delete"), "a team lead's floor taken aside with the account's"],
-  ["z5", swap("  if (!refresh) return { why: \"signin\" }; /* plant:token-no-refresh */", "  if (!refresh) return { why: \"consent\" }; /* plant:token-no-refresh */"), "a look with no refresh token to open says the organisation refused the folder"],
+  ["z5", swap("return !!h && h.ask !== true; }; /* plant:signin-renewable */", "return !!h; }; /* plant:signin-renewable */"), "a sign-in only the person can renew tried again by itself"],
   ["z5", swap(" || signinRevokedHas(held.revoked, held.cert)); /* plant:view-signin-revoked */", "); /* plant:view-signin-revoked */"), "a revoked certificate read as a lapse that resumes by itself"],
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
@@ -5119,7 +4778,7 @@ const PLANTS = [
   ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004)\\b/.test(said)); /* plant:picture-retry-any */"), "an administrator's pending approval read as the person's cancel and not asked again"],
   ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return false; /* plant:picture-retry-any */"), "no refusal asked again"],
   ["picr", swap("    if (!back.ok && typeof signinPictureRefused === \"function\" && signinPictureRefused(p, pending, query) && typeof loop.onward === \"function\") {", "    if (false) {"), "a sign-in refused for the picture's scope left refused"],
-  ["picr", swap("      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, true);", "      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, false);"), "the second request asks User.Read again and is refused again"],
+  ["picr", swap("io.rand, access, true);", "io.rand, access, false);"), "the second request asks"],
   ["picr", swap("      if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */\n", ""), "the refusal not remembered, so the next sign-in asks User.Read again"],
   ["picr", swap("  if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */\n", ""), "the refusal not read back at a start"],
   ["picr", swap("  io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */", "  io.pictureOff = st.pictureOff > 0; /* plant:picture-off-read */"), "the refusal kept for ever, so an organisation that approves User.Read later never shows the picture"],
@@ -5136,28 +4795,20 @@ const PLANTS = [
   ["picf", swap("    const bytes = res.status === 200 ? await signinPictureBytes(res) : null;", "    const bytes = res.status === 200 ? Buffer.from(await res.arrayBuffer()) : null;"), "the second request's answer read whole, past the cap"],
   ["picf", swap("/* plant:picture-fallback */\n", "/* plant:picture-fallback */\n    if (provider === \"microsoft\" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await ask(PICTURE_GRAPH_PLAIN);\n"), "a third request after the unsized address refused too"],
   ["pic", swap("picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */", "{}, /* plant:view-clock */ /* plant:view-picture */"), "the view carries no picture, so the desk shows the initial"],
-  ["n3", swap(" storeTurn(); } /* plant:store-renew */\n", " } /* plant:store-renew */\n"), "the look taken out of the renewal, so Drive switched off is never asked again"],
-  ["n2", swap("  io.folderFirst = p.id === \"google\" && storeOn() && signinStoreHeard(st); /* plant:folder-first */", "  io.folderFirst = false; /* plant:folder-first */"), "Google's folder asked apart whatever the desk has heard, two consents"],
-  ["n2", swap(" : typeof c.email === \"string\" ? c.email : \"\"; /* plant:folder-hint-email */", " : \"\"; /* plant:folder-hint-email */"), "Google's folder request naming no account, so Google asks for the account again"],
-  ["n2", swap("  if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */\n", ""), "a sign out forgets the offer heard"],
-  ["n2", swap("  if (d.storeHeard === true) out.storeHeard = true; /* plant:heard-file */\n", ""), "the offer heard not read back from signin.json"],
   ["n0", swap("    const storeOffer = j.storeOffer === true; /* plant:offer-read */", "    const storeOffer = true; /* plant:offer-read */"), "every answer read as an offer"],
-  ["n0", swap("    get store() { return storeOn() && storeOffered(); }, /* plant:io-store-offer */", "    get store() { return storeOn(); }, /* plant:io-store-offer */"), "the sign-in's folder step and the renewal's folder scope asked without the offer"],
   ["n0", swap("  if (!storeOffered()) { storeSyncStop(); return null; } /* plant:look-offer */", "  /* plant:look-offer */"), "a look without the offer"],
   ["n0", swap("held && storeOffered() && signinOffered()", "held && signinOffered()"), "the row shown without the offer"],
   ["z7", swap("  tellStore(); /* the page's sync bubbles close: no row stands signed out */ /* plant:signout-tell-store */", "  /* plant:signout-tell-store */"), "a sign out tells the page nothing of the store, so the account question stays open"],
   ["z10", swap("  if (out) storeOffAfter =", "  if (false) storeOffAfter ="), "Off acts on nothing while the first look is out, so its store stays live elsewhere and this computer stays listed"],
   ["z10", swap("&& storeWho(signinState().held) === who) storeOvertaken = {", "&& false) storeOvertaken = {"), "the overtaken look's keys not handed to the switch"],
   ["z6", swap("      const fresh = await storeSigninFresh(); /* plant:grant-signin-fresh */", "      const fresh = true; /* plant:grant-signin-fresh */"), "the grant asked with an hour-old sign-in, refused for a day"],
-  ["z6", swap("      return got && got.why === \"signin\" && !fresh ? { why: \"unreached\" } : got; /* plant:grant-signin-again */", "      return got; /* plant:grant-signin-again */"), "a refusal the renewal could not mend left for a day, the row saying refused"],
+  ["z6", swap("!fresh && renewable() ? { why: \"unreached\" } : got;", "false ? { why: \"unreached\" } : got;"), "a refusal the renewal could not"],
   ["z11", swap("storeSyncStop(); storeSyncCalm(); /* plant:forget-calm */", "storeSyncStop(); /* plant:forget-calm */"), "the merge armed before a sign out runs after it"],
   ["z11", swap(" && !!storeWho(signinState().held); /* plant:store-seated-merge */", "; /* plant:store-seated-merge */"), "a change made signed out arms the merge into the earlier account's sync state"],
-  ["z4", swap("  if (storeWho(signinState().held) !== storeWho(held)) return { why: \"offline\" }; /* plant:token-who */\n", ""), "the token kept for whoever is seated when it comes"],
-  ["z4", swap("  if (token.why) return ours() ? storeSettle(", "  if (token.why) return true ? storeSettle("), "a look whose token failed settles after a sign out, saying unavailable and arming a retry"],
   ["z2", swap("    if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */\n", ""), "what the sync took is not taken again once the page's write from a copy without it lands, so the next merge reads it as this computer's removal"],
   ["lg", swap(" row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */", " row.ledgered = false; } /* plant:store-view-ledgered */"), "the row never says a ledger exists"],
   ["lg", swap("  if (row.shown && storeState().ended === true) row.ledgered = false; /* plant:store-view-ended */\n", ""), "an ended store still reads as a ledger that will merge"],
-  ["lg", swap("    aside: s => storeSyncAside(s),\n", ""), "an adopted store takes the ended store's ledger along, so the Clear made meanwhile is published into it"],
+  ["lg", swap("    aside: s => storeSyncAside(s), away:", "    away:"), "an adopted store takes"],
   ["lg", swap("  if (keys) s.ended = true; /* plant:store-ended-set */\n", ""), "Off everywhere does not mark the store ended"],
   ["lg", swap("  if (sync && look.state === \"on\" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */\n", ""), "a store adopted again leaves the ended mark standing"],
   ["lw", swap(" s.full = false; /* plant:store-mine-ended */", " s.full = false; s.ended = false; /* plant:store-mine-ended */"), "an account taking store.json lets the ended mark go, so the ended store's ledger is carried into its store"],

@@ -324,8 +324,8 @@ function syncForkNotice(){
     joinAsk("fork-seen", team);
   });
 }
-/* Left behind by a handover to a key with a box of its own and the key change after it, as the shell keeps it. The
-   copywriter's words, the first sentence the notice's lead. */
+/* Left behind by a handover to a key with a box of its own and the key change after it, as the shell keeps it; a sign-in in the
+   browser brings the key. The copywriter's words, the first sentence the notice's lead. */
 let strandedUp="";
 const strandedDismissed=new Set();
 function syncStrandedNotice(){
@@ -336,12 +336,12 @@ function syncStrandedNotice(){
   if(up) dropNotice(up);
   strandedUp=want;
   if(!l) return;
-  eNotice("eTeamStranded", t("While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next."),
-    t("A new invitation from the team leader is required to rejoin."), ()=>{
+  eNotice("eTeamStranded", t("The team's keys were replaced while this computer was away, so it can no longer open the team's catalog."),
+    t("Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received."), ()=>{
       strandedDismissed.add(want);
       if(strandedUp===want) strandedUp="";
       joinAsk("stranded-seen", want);
-    });
+    }, {label:t("Sign in again"), run:()=>{ if(joinGate && typeof joinGate.again==="function") joinGate.again(); }});
 }
 /* The relay told this desk it is no longer on the team. The notice says so, and only for that: a roster that has
    dropped the desk already has its own sentence, and this one must not promise that the catalog opens by itself,
@@ -612,7 +612,7 @@ function joinParts(){
     if(j.invite.door===true && j.full===true) return {title:joiningTitle, /* plant:door-full-card */
       line:t("The team's door is full for the moment. This computer asks again by itself and joins once there is room."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
-    let relayWait=t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
+    let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
     return {title:joiningTitle,
       line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")
