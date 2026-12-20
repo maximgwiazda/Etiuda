@@ -413,12 +413,15 @@ async function countPending(url, how) {
   await stands();
   await page.evaluate(() => document.querySelector('#list .card [data-act="fav"]').click());
   await sleep(1700);
-  const r = await page.evaluate(async (how, out, back) => {
-    const desk = () => JSON.parse(sessionStorage.getItem("desk")), counts = () => JSON.stringify(Object.entries(desk()).filter(([k]) => /(^e|~)(Stats|Days)$/.test(k)));
-    const was = counts();
+  /* A copy is counted once the clipboard has answered, so the scene waits for that answer, and goes on before the count is written. */
+  const was = await page.evaluate(async () => {
+    const d = JSON.parse(sessionStorage.getItem("desk")), was = JSON.stringify(Object.entries(d).filter(([k]) => /(^e|~)(Stats|Days)$/.test(k)));
     document.querySelector("#list .card .txt").click();
-    /* A copy is counted once the clipboard has answered, so the scene waits for that answer and not for the write. */
     await new Promise(r => setTimeout(r, 100));
+    return was;
+  });
+  const r = await page.evaluate((how, out, back, was) => {
+    const desk = () => JSON.parse(sessionStorage.getItem("desk")), counts = () => JSON.stringify(Object.entries(desk()).filter(([k]) => /(^e|~)(Stats|Days)$/.test(k)));
     const held = counts() === was;
     if (how === "stop") { window.__say(out, ["signin"]); return { held, sent: counts() !== was }; }
     document.querySelector('#list .card [data-act="fav"]').click();
@@ -433,7 +436,7 @@ async function countPending(url, how) {
     /* Until the page has gone its timers still run. */
     const at = performance.now(); while (performance.now() - at < 1700);
     return { held, gone: Object.keys(gone).length, load: window.__load, was };
-  }, how, DOOR_VIEW(), SEATED_VIEW());
+  }, how, DOOR_VIEW(), SEATED_VIEW(), was);
   if (how !== "stop") {
     await page.waitForFunction(load => window.__load && window.__load !== load, { timeout: 20000 }, r.load);
     await sleep(300);
