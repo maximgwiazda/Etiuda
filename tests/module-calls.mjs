@@ -620,6 +620,49 @@ const eq = (got, want) => got === want ? true
              "D:\\desks\\desk.json|C:\\Users\\Anna\\desk.json"));
 }
 
+/* ------------------------------------------------------------------ facts.js, what a quit counts. A Quick facts edit typed and left
+   by a click outside the panel is kept as a draft in the page alone, so the window's close counts it among the unsaved editors, as it
+   counts one typed in the open panel; an edit typed back to the saved words, and one cancelled, is none. */
+{
+  const FA = await import(MOD("facts.js"));
+  const hadDoc = globalThis.document;
+  const node = id => {
+    const set = new Set();
+    return { id, hidden: false, value: "", style: {}, innerHTML: "", onclick: null, focus() {}, setSelectionRange() {}, setAttribute() {},
+      addEventListener() {}, removeEventListener() {},
+      classList: { contains: c => set.has(c), toggle: (c, on) => { if (on) set.add(c); else set.delete(c); }, add: c => set.add(c), remove: c => set.delete(c) } };
+  };
+  const byId = {};
+  ["factsPanel", "factsEdit", "factsEditBtn", "factsSaveBtn", "factsCancelBtn", "factsResetBtn", "factsBtn"].forEach(id => { byId["#" + id] = node(id); });
+  globalThis.document = { querySelector: s => byId[s] || null, getElementById: id => byId["#" + id] || null, querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {} };
+  const ev = { stopPropagation() {} };
+  await check("facts.js", "6a an interrupted Quick facts draft is counted for the quit's question, as an open edit is, and none once typed back or cancelled",
+    async () => {
+      if (typeof FA.factsUnsaved !== "function") return "no factsUnsaved";
+      const ta = byId["#factsEdit"], seen = [];
+      FA.wireFactsEditor();
+      byId["#factsEditBtn"].onclick(ev);
+      const was = ta.value;
+      seen.push(FA.factsUnsaved());
+      ta.value = was + " and a line more";
+      seen.push(FA.factsUnsaved());
+      FA.closeFactsPanel();
+      seen.push(FA.factsUnsaved());
+      byId["#factsEditBtn"].onclick(ev);
+      const resumed = ta.value === was + " and a line more";
+      ta.value = was;
+      seen.push(FA.factsUnsaved());
+      byId["#factsCancelBtn"].onclick(ev);
+      seen.push(FA.factsUnsaved());
+      return eq(seen.join(",") + "|" + resumed, "0,1,1,0,0|true");
+    });
+  if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+  const mainSrc = (await import("node:fs")).readFileSync(join(MODDIR, "..", "main.js"), "utf8");
+  check("facts.js", "6a the window's close question counts the Quick facts drafts with the editors",
+    () => eq(/unsavedEditors: \(\)=>dialog\.edUnsaved\(\)\+facts\.factsUnsaved\(\),/.test(mainSrc), true));
+}
+
 /* ------------------------------------------------------------------ desk-stats.js */
 {
   const D = await import(MOD("desk-stats.js"));

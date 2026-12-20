@@ -24772,6 +24772,7 @@ What is typed here stays in this browser.`;
     cancelFactsEdit: () => cancelFactsEdit,
     closeFactsPanel: () => closeFactsPanel,
     factsPanelOpen: () => factsPanelOpen,
+    factsUnsaved: () => factsUnsaved,
     renderFacts: () => renderFacts,
     syncFactsGeometry: () => syncFactsGeometry,
     toggleFactsPanel: () => toggleFactsPanel,
@@ -24972,6 +24973,14 @@ What is typed here stays in this browser.`;
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
     if (text != null && text !== was) factsDrafts.set(at, text);
     else factsDrafts.delete(at);
+  }
+  function factsUnsaved() {
+    const at = new Set(factsDrafts.keys()), panel = $("#factsPanel"), ta = $("#factsEdit");
+    if (factsTyped && panel && panel.classList.contains("editing") && ta) {
+      at.delete(factsTyped.at);
+      if (ta.value !== factsTyped.was) at.add(factsTyped.at);
+    }
+    return at.size;
   }
   function leaveFactsEdit() {
     const panel = $("#factsPanel"), ta = $("#factsEdit");
@@ -50387,7 +50396,7 @@ What is typed here stays in this browser.`;
       runShortcut,
       saveOwnWork,
       betweenConversations,
-      unsavedEditors: edUnsaved
+      unsavedEditors: () => edUnsaved() + factsUnsaved()
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();
