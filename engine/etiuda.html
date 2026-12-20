@@ -9766,10 +9766,9 @@ What is typed here stays in this browser.`;
     "The team leader has answered": "Jest decyzja lidera zespołu",
     "Left as it is.": "Bez zmian.",
     "The reply has been corrected.": "Odpowiedź poprawiono.",
-    "placeholder: The flag could not be saved on this computer, so it was not sent.": "placeholder: Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.",
-    /* words: placeholder */
-    "placeholder: The note could not be saved on this computer, so it was not sent.": "placeholder: Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano.",
-    /* words: placeholder */
+    "The flag could not be saved on this computer, so it was not sent.": "Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.",
+    "The note could not be saved on this computer, so it was not sent. The flag itself stands.": "Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano. Samo zgłoszenie pozostaje.",
+    "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
     "The note can be up to 500 characters long.": "Notatka może mieć najwyżej 500 znaków.",
     "The note holds a character it cannot keep, such as a line break or a tab.": "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
     "This desk has already sent as many flags on this catalog as it can, so this one was not sent.": "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",
@@ -25203,6 +25202,11 @@ What is typed here stays in this browser.`;
     if (done) done.onclick = () => close();
     return { el, close };
   }
+  function takeFlagBack(id) {
+    if (unflagCard(id)) return;
+    const f = cardFlag(id);
+    if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
+  }
   function showFlagSent(id) {
     const hint = t("What looks wrong (optional), then Enter");
     const b = flagBubble(
@@ -25220,7 +25224,7 @@ What is typed here stays in this browser.`;
       e.preventDefault();
       const got = flagNote(id, note.value);
       if (got && got.refused) {
-        const line = got.refused === "not-written" ? t("placeholder: The note could not be saved on this computer, so it was not sent.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
+        const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
         note.setAttribute("aria-invalid", "true");
         why.textContent = line;
         why.hidden = false;
@@ -25234,7 +25238,7 @@ What is typed here stays in this browser.`;
       why.textContent = "";
     });
     b.el.querySelector('[data-flag="back"]').onclick = () => {
-      unflagCard(id);
+      takeFlagBack(id);
       b.close();
     };
     try {
@@ -25298,7 +25302,7 @@ What is typed here stays in this browser.`;
     }
     if (f) {
       closeFlagBubbles();
-      unflagCard(id);
+      takeFlagBack(id);
       return;
     }
     sentOpen = id;
@@ -25308,7 +25312,7 @@ What is typed here stays in this browser.`;
       if (got && got.refused === "not-offered") offered = null;
       hooks.render();
       if (got && got.refused === "full") showFlagFull(id);
-      else if (got && got.refused === "not-written") toastRefusal(t("placeholder: The flag could not be saved on this computer, so it was not sent."));
+      else if (got && got.refused === "not-written") toastRefusal(t("The flag could not be saved on this computer, so it was not sent."));
       return;
     }
     showFlagSent(id);
@@ -30624,7 +30628,9 @@ What is typed here stays in this browser.`;
   }
   function writeFlags(list2, ns) {
     if (!list2.length) {
-      lsDel((ns || eLayer()) + LAYER_FLAGS);
+      const k = (ns || eLayer()) + LAYER_FLAGS;
+      if (lsGet(k) != null && lsSet(k, "[]", true) === false) return false;
+      lsDel(k);
       return true;
     }
     return lsSet((ns || eLayer()) + LAYER_FLAGS, JSON.stringify(list2), true) !== false;

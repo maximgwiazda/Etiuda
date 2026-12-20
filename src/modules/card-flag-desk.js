@@ -105,6 +105,12 @@ function flagBubble(id, html, origin, width, after){
   if(done) done.onclick=()=>close();
   return {el:el, close:close};
 }
+/* A flag that still stands after the press could not be withdrawn. */
+function takeFlagBack(id){
+  if(unflagCard(id)) return;
+  const f=cardFlag(id);
+  if(f && f.state==="sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
+}
 function showFlagSent(id){
   const hint=t("What looks wrong (optional), then Enter");
   const b=flagBubble(id,
@@ -122,7 +128,7 @@ function showFlagSent(id){
     e.preventDefault();
     const got=flagNote(id, note.value);
     if(got && got.refused){
-      const line=got.refused==="not-written" ? t("placeholder: The note could not be saved on this computer, so it was not sent.")
+      const line=got.refused==="not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.")
         : got.refused==="too-long" ? t("The note can be up to 500 characters long.")
         : t("The note holds a character it cannot keep, such as a line break or a tab.");
       note.setAttribute("aria-invalid","true");
@@ -133,7 +139,7 @@ function showFlagSent(id){
     b.close();
   });
   note.addEventListener("input",()=>{ note.removeAttribute("aria-invalid"); why.hidden=true; why.textContent=""; });
-  b.el.querySelector('[data-flag="back"]').onclick=()=>{ unflagCard(id); b.close(); };
+  b.el.querySelector('[data-flag="back"]').onclick=()=>{ takeFlagBack(id); b.close(); };
   try{ note.focus({preventScroll:true}); }catch(e){}
 }
 /* THE ANSWER IS ITS OUTCOME ALONE. Opening it is the agent having seen it. A card that is gone has nowhere to show it. */
@@ -170,7 +176,7 @@ function flagPressed(id){
   if(closeOpen && (sentOpen===id || fullOpen===id || (answerOpen && answerOpen.id===id))){ closeFlagBubbles(true); return; }
   const f=flagState(id);
   if(f && f.state==="answered"){ showFlagAnswer(id); return; }
-  if(f){ closeFlagBubbles(); unflagCard(id); return; }
+  if(f){ closeFlagBubbles(); takeFlagBack(id); return; }
   sentOpen=id;
   const got=flagCard(id);
   if(!got || got.refused){
@@ -178,7 +184,7 @@ function flagPressed(id){
     if(got && got.refused==="not-offered") offered=null;
     hooks.render();
     if(got && got.refused==="full") showFlagFull(id);
-    else if(got && got.refused==="not-written") toastRefusal(t("placeholder: The flag could not be saved on this computer, so it was not sent."));
+    else if(got && got.refused==="not-written") toastRefusal(t("The flag could not be saved on this computer, so it was not sent."));
     return;
   }
   showFlagSent(id);

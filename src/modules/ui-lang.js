@@ -1164,8 +1164,9 @@ UI_STRINGS.pl={
   "The team leader has answered":"Jest decyzja lidera zespołu",
   "Left as it is.":"Bez zmian.",
   "The reply has been corrected.":"Odpowiedź poprawiono.",
-  "placeholder: The flag could not be saved on this computer, so it was not sent.":"placeholder: Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.", /* words: placeholder */
-  "placeholder: The note could not be saved on this computer, so it was not sent.":"placeholder: Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano.", /* words: placeholder */
+  "The flag could not be saved on this computer, so it was not sent.":"Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.",
+  "The note could not be saved on this computer, so it was not sent. The flag itself stands.":"Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano. Samo zgłoszenie pozostaje.",
+  "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.":"Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
   "The note can be up to 500 characters long.":"Notatka może mieć najwyżej 500 znaków.",
   "The note holds a character it cannot keep, such as a line break or a tab.":"Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
   "This desk has already sent as many flags on this catalog as it can, so this one was not sent.":"To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",

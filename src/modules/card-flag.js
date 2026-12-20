@@ -72,8 +72,14 @@ function readFlags(ns){
   const v=readList(LAYER_FLAGS,ns);
   return Array.isArray(v) ? v.filter(x=>x&&typeof x==="object"&&typeof x.card==="string") : [];
 }
+/* A delete answers nothing, so the last flag's going is written as an empty list first: the caller hears whether it landed. */
 function writeFlags(list,ns){
-  if(!list.length){ lsDel((ns||eLayer())+LAYER_FLAGS); return true; }
+  if(!list.length){
+    const k=(ns||eLayer())+LAYER_FLAGS;
+    if(lsGet(k)!=null && lsSet(k,"[]",true)===false) return false;
+    lsDel(k);
+    return true;
+  }
   return lsSet((ns||eLayer())+LAYER_FLAGS,JSON.stringify(list),true)!==false; /* plant:flag-layer */
 }
 function readEnds(ns){
