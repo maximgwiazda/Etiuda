@@ -2615,7 +2615,7 @@ Var UninstallerFrom
     LangString TurnWelcomeTitle ${ID} "Witamy w Etiudzie Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk trzyma odpowiedzi zespołu pod ręką, gotowe do skopiowania do każdej rozmowy z klientem.$\r$\n$\r$\nEtiudę Desk można zainstalować dla tego konta Windows, bez uprawnień administratora w folderze proponowanym przez instalator, albo dla wszystkich użytkowników tego komputera, co ich wymaga. Jeśli Etiuda Desk jest otwarta, instalator najpierw poprosi o jej zamknięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
     LangString TurnUnWelcomeTitle ${ID} "Usuwanie: Etiuda Desk"
-    LangString TurnUnWelcomeText ${ID} "Program Etiuda Desk zostanie usunięty z tego komputera. Jego katalogi i ustawienia zostają na miejscu, więc po ponownej instalacji będą takie jak wcześniej.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
+    LangString TurnUnWelcomeText ${ID} "Program Etiuda Desk zostanie usunięty z tego komputera. Jego dane zostaną zachowane na potrzeby ponownej instalacji, chyba że na następnej stronie zostanie wybrane ich usunięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
 
 
     !ifndef BUILD_UNINSTALLER
@@ -2635,7 +2635,7 @@ Var UninstallerFrom
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
     LangString TurnUnWelcomeTitle ${ID} "Removing Etiuda Desk"
-    LangString TurnUnWelcomeText ${ID} "This removes Etiuda Desk from this computer. Its catalogs and settings stay where they are, so installing it again finds them as they were.$\r$\n$\r$\nPress Next to go on."
+    LangString TurnUnWelcomeText ${ID} "This removes Etiuda Desk from this computer. Its data is kept for a later installation, unless its removal is chosen on the next page.$\r$\n$\r$\nPress Next to go on."
 
 
     !ifndef BUILD_UNINSTALLER
