@@ -942,6 +942,19 @@ const CARD_B = {
       && typeof C.catSlot("shelf-a") === "number", true));
   check("cat-identity.js", "catIconKey answers a key for an unknown category rather than throwing",
     () => eq(typeof C.catIconKey("nosuch"), "string"));
+  /* A Polish name asks for its drawing before the English hints do, a stem at the start of a word and Polish letters counting as letters:
+     "Loteria" and "Pilot" hold "lot" and are no plane, "Lot" and "Loty zagraniczne" are; an earlier entry wins ("Parking lot" is a car, a split
+     before a booking); "niepełnosprawnych" holds "prawn" and is access; an English name that holds a Polish stem is drawn as before. */
+  check("cat-identity.js", "a Polish category name takes its drawing by the Polish stems, an English one as before",
+    () => eq(["Bagaż", "Bony podarunkowe", "RODO", "Zwroty i wymiany", "Płatności", "Reklamacje", "Rezerwacje", "Konto i newsletter", "Pożegnanie",
+      "Dzieci i rodziny", "Lot", "Loty zagraniczne", "Opóźnienia lotów", "Loteria", "Pilot", "Refunds", "Parking", "Delivery",
+      "Pomoc dla niepełnosprawnych", "Podział rezerwacji", "Powiązane rezerwacje", "Zmiana rezerwacji", "Parking lot", "A lot", "Terminal", "Terminology",
+      "Annotations", "Prawn", "Doradztwo prawne"]
+      .map((n) => n + "=" + C.catIconFor(n)).join(", "),
+      "Bagaż=bag, Bony podarunkowe=gift, RODO=lock, Zwroty i wymiany=undo, Płatności=card, Reklamacje=doc, Rezerwacje=calendar, Konto i newsletter=key,"
+      + " Pożegnanie=check, Dzieci i rodziny=child, Lot=plane, Loty zagraniczne=plane, Opóźnienia lotów=bolt, Loteria=null, Pilot=null, Refunds=undo,"
+      + " Parking=car, Delivery=null, Pomoc dla niepełnosprawnych=access, Podział rezerwacji=split, Powiązane rezerwacje=link, Zmiana rezerwacji=calendar,"
+      + " Parking lot=car, A lot=plane, Terminal=null, Terminology=note, Annotations=circles, Prawn=null, Doradztwo prawne=lock"));
 }
 
 /* ------------------------------------------------------------------ cat-roles.js */

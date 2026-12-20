@@ -1,6 +1,6 @@
 import { CATALOG_ROLES } from "./cat-roles.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { CAT_COLORS_CATALOG, CAT_ICONS, CAT_ICONS_CATALOG, CAT_ICON_HINTS, CAT_ICON_MUSIC,
+import { CAT_COLORS_CATALOG, CAT_ICONS, CAT_ICONS_CATALOG, CAT_ICON_HINTS, CAT_ICON_HINTS_PL, CAT_ICON_MUSIC,
   CAT_LABELS_PL, E_HUE_CYCLE, catIconInner } from "./icons.js";
 import { esc } from "./esc.js";
 import { BASE_CATS, pack, savePack } from "./pack.js";
@@ -99,10 +99,15 @@ function catIconAuto(id){
      the hash pool and the categories would change their marks on a language switch. */
   const label=String((pack&&pack.catLabels&&pack.catLabels[id]) || BASE_CATS[id]
                      || (pack&&pack.customCats&&pack.customCats[id]) || id);
-  for(let i=0;i<CAT_ICON_HINTS.length;i++){
-    if(CAT_ICON_HINTS[i][0].test(label)) return CAT_ICON_HINTS[i][1];
+  return catIconFor(label) || CAT_ICON_MUSIC[catHash(id)%CAT_ICON_MUSIC.length];
+}
+/* The drawing a category's name asks for, Polish stems first, then the English hints; null where none matches. */
+function catIconFor(label){
+  const name=String(label||"");
+  for(const list of [CAT_ICON_HINTS_PL,CAT_ICON_HINTS]){
+    for(let i=0;i<list.length;i++) if(list[i][0].test(name)) return list[i][1];
   }
-  return CAT_ICON_MUSIC[catHash(id)%CAT_ICON_MUSIC.length];
+  return null;
 }
 function catIconSvg(id,cls){
   const k=catIconKey(id);
@@ -124,6 +129,7 @@ export {
   catSlot,
   catSlotAuto,
   catIconAuto,
+  catIconFor,
   categoryIsOverridden,
   resetCategory,
   catIconKey,

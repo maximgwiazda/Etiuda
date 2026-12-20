@@ -196,6 +196,24 @@ const CAT_ICON_HINTS=[
   [/hold|wait|pause/i,"pause"],[/idle|time|remind/i,"clock"],
   [/change|amend|modif/i,"undo"]
 ];
+/* A Polish name's drawing, read before the English hints, first match wins. A stem matches at the start of a word, Polish letters counting as
+   letters (\b does not), and the order matters: a car before a plane, a split and a link before a booking. Studio holds the same list. */
+const CAT_ICON_HINTS_PL=[
+  [/(?<![\p{L}\p{N}])(?:bagaż|waliz)/iu,"bag"],[/(?<![\p{L}\p{N}])(?:prezent|upomin|bon podar|bony)/iu,"gift"],
+  [/(?<![\p{L}\p{N}])(?:miejsc)/iu,"seat"],[/(?<![\p{L}\p{N}])(?:rodo|prywatn|prawn[yaeiąę]|danych|dane osob)/iu,"lock"],
+  [/(?<![\p{L}\p{N}])(?:bezpiecz|weryfik|tożsam)/iu,"shield"],[/(?<![\p{L}\p{N}])(?:zwrot)/iu,"undo"],
+  [/(?<![\p{L}\p{N}])(?:płatn|faktur|rachun|opłat)/iu,"card"],[/(?<![\p{L}\p{N}])(?:nazwisk|paszport)/iu,"idcard"],
+  [/(?<![\p{L}\p{N}])(?:reklamac|skarg|dokument|formularz)/iu,"doc"],[/(?<![\p{L}\p{N}])(?:odpraw)/iu,"pass"],
+  [/(?<![\p{L}\p{N}])(?:podział|rozdziel)/iu,"split"],[/(?<![\p{L}\p{N}])(?:powiąz)/iu,"link"],
+  [/(?<![\p{L}\p{N}])(?:rezerwac)/iu,"calendar"],[/(?<![\p{L}\p{N}])(?:konto|konta|logowan|hasł)/iu,"key"],
+  [/(?<![\p{L}\p{N}])(?:profil|klient|pasażer)/iu,"person"],[/(?<![\p{L}\p{N}])(?:opóźn|odwoł|anulow|strajk|zakłóc)/iu,"bolt"],
+  [/(?<![\p{L}\p{N}])(?:samoch|parking|taks)/iu,"car"],[/(?<![\p{L}\p{N}])(?:samolot|podróż|(?:lot|loty|lotów|lotu)(?![\p{L}\p{N}]))/iu,"plane"],
+  [/(?<![\p{L}\p{N}])(?:asyst|niepełnospr|szczególn)/iu,"access"],[/(?<![\p{L}\p{N}])(?:powit|otwar|początk|wstęp)/iu,"bubble"],
+  [/(?<![\p{L}\p{N}])(?:zakończ|pożegn|zamkn)/iu,"check"],[/(?<![\p{L}\p{N}])(?:przepros|eskalac)/iu,"heart"],
+  [/(?<![\p{L}\p{N}])(?:notat|wewnętrzn|komentarz)/iu,"note"],[/(?<![\p{L}\p{N}])(?:partner|agencj|pośredni)/iu,"circles"],
+  [/(?<![\p{L}\p{N}])(?:dziec|niemowl|rodzin|małolet)/iu,"child"],[/(?<![\p{L}\p{N}])(?:oczekiw|czekan|wstrzym)/iu,"pause"],
+  [/(?<![\p{L}\p{N}])(?:przypomn|termin(?!al|olog)|godzin)/iu,"clock"],[/(?<![\p{L}\p{N}])(?:zmian)/iu,"undo"]
+];
 const ICON_STAR_ON=_svg("ic ic-fill",_STAR);
 const ICON_STAR_OFF=_svg("ic",_STAR);
 /* "This looks wrong": a pole and its pennant, the pennant filled where the flag is lit. */
@@ -297,7 +315,7 @@ export {
   ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_ROLE_ALWAYS, _svg, ICON_EDIT, ICON_TRASH, _STAR, _NOTE,
   ICON_ALL, catIconInner, CAT_ICONS, CAT_ICONS_CATALOG, CAT_COLORS_CATALOG, setCatalogCatLooks,
   CAT_LABELS_PL, CAT_LABELS_BY_LANG, setCatalogCatLabels, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_MUSIC, CAT_ICON_KEYS,
-  CAT_ICON_HINTS, ICON_STAR_ON, ICON_STAR_OFF, ICON_FLAG, ICON_INTENT_LINK, ICON_PLUS, fillProseIcons,
+  CAT_ICON_HINTS, CAT_ICON_HINTS_PL, ICON_STAR_ON, ICON_STAR_OFF, ICON_FLAG, ICON_INTENT_LINK, ICON_PLUS, fillProseIcons,
   ICON_CHEVRON_R, ICON_X, ICON_MIN, ICON_FOLDER, ICON_LOCK, ICON_LOCK_OPEN, ICON_TAB_X, ICON_TAB_ADD,
   ICON_AWAITING, ICON_LINT_WARNING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_SHIELD_SIGNED, ICON_SHIELD_NONE, ICON_SHIELD_CHANGED, ICON_PERSON, ICON_DOC,
   ICON_TEAM, ICON_STAMP, ICON_DESK, ICON_LOOK, ICON_SHARE,
