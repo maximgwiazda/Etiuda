@@ -7931,8 +7931,11 @@ function tabsFile() {
   return path.join(app.getPath("userData"), "tabs.json");
 }
 
-function writeSavedTabs(win) {
+/* `file` the set-aside folder's own (storeTabsAside), else the quit's. */
+function writeSavedTabs(win, file = tabsFile()) {
   /* plant:installer-keeps-draft */
+  /* The copy of whoever left stands in this file: nobody signed in has that copy kept already, and another person's are not written over it. */
+  if (file === tabsFile() && storeTabsLeftOther()) return storeTabsWait();
   try {
     const windowSessions = [];
     const seenIds = new Set();
@@ -7964,9 +7967,9 @@ function writeSavedTabs(win) {
     if (!branchSealable()) return false;
     const payload = JSON.stringify({ v: 1, windows: windowSessions });
     const sealed = safeStorage.encryptString(payload);
-    const file = tabsFile();
     const dir = path.dirname(file);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (file === tabsFile()) storeTabsCountAnew();
     writeReplacing(file, sealed);
     return true;
   } catch (e) {
@@ -7975,10 +7978,11 @@ function writeSavedTabs(win) {
   }
 }
 
-function readSavedTabs() {
+function readSavedTabs(file = tabsFile(), keep = false) {
   /* plant:installer-restores-draft */
+  /* The copy of whoever left is read by storeTabsBack alone, which knows whose it is. */
+  if (!keep && file === tabsFile() && storeTabsLeft()) return "";
   try {
-    const file = tabsFile();
     if (!fs.existsSync(file)) return "";
     const sealed = fs.readFileSync(file);
     let plain = "";
@@ -8017,7 +8021,7 @@ function readSavedTabs() {
       result = plain;
     }
     if (result) {
-      try { fs.unlinkSync(file); } catch (e) {}
+      if (!keep) try { fs.unlinkSync(file); } catch (e) {}
       return result;
     }
     return "";
@@ -8058,7 +8062,7 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
     }
     const m = sessionHeld.get(id);
     if (op === "get") out = m.has(key) ? m.get(key) : null;
-    else if (op === "set" && typeof value === "string") { m.set(key, value); out = true; }
+    else if (op === "set" && typeof value === "string") { m.set(key, value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
     else if (op === "del") { m.delete(key); out = true; }
     else if (op === "clear") { m.clear(); out = true; }
   }
@@ -8250,7 +8254,7 @@ function closeHeld(win, e) {
   if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
-  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : "close");
+  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : storeTabsWait() ? "close-sealed" : "close");
   return true;
 }
 /* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
@@ -8296,7 +8300,7 @@ function closeAnswered(win, a) {
   if (a === "stay") {
     clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false;
     /* Cancel keeps the program, so the seal the quit wrote must not outlive it to bring conversations back at a later close. */
-    if (win.etiudaQuitSealed) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
+    if (win.etiudaQuitSealed && !storeTabsLeft()) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
     win.etiudaQuitAsked = false; win.etiudaQuitSealed = false;
     return;
   }
@@ -8395,12 +8399,15 @@ ipcMain.on("etiuda:host", (e) => {
       pendingSavedTabs = "";
     }
   }
+  /* Before the session is read below: conversations set aside are handed back into it. */
+  const tabsToday = typeof storeTabsHost === "function" ? storeTabsHost(senderId) : {};
   const sessionEntries = sessionHeld.has(senderId) ? Object.fromEntries(sessionHeld.get(senderId)) : {};
   e.returnValue = {
     platform: process.platform,
     backdrop: hostBackdrop(),
     maximized: !!(win && win.isMaximized()),
     session: sessionEntries,
+    ...tabsToday,
     ...(testServiceOn ? { testService: true } : {}), /* plant:ts-host */
     ...(trayHostShown() ? {} : { trayShown: false }),
     // Whether the window is on screen yet, or never will be: a first load is answered before ready-to-show.
@@ -8880,7 +8887,12 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
   const owed = resetLeaveOwed();
   if (owed) {
-    try { resetLeaveAdd(owed); } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
+    try {
+      resetLeaveAdd(owed);
+      /* A Reset that then stops short keeps this computer's key, and it enrols again under it. Its sync is stopped first: a cycle ending before
+         the leave reaches the relay would send the place and let the note go. */
+      if (owed.store) { storeSyncStop(); storeAway((storeLocal() || storeLeaveKeys()).rt, "left"); }
+    } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
   const userData = app.getPath("userData");
@@ -12176,6 +12188,7 @@ function signinWorksNow() {
 }
 function tellSignin() {
   if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */
+  if (typeof storeTabsTurn === "function") storeTabsTurn();
   const win = theWindow;
   if (win && !win.isDestroyed()) win.webContents.send("etiuda:signin", signinView());
 }
@@ -12419,6 +12432,7 @@ function signinLeave(s, me, sent) {
   }
   if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */
   s.held = null;
+  if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
   if (typeof signinPictureKeep === "function") signinPictureKeep(null); /* plant:picture-forget-leave */
   if (typeof signinRelaySeatClear === "function") signinRelaySeatClear("out"); /* plant:relay-seat-leave */
@@ -12788,7 +12802,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
    the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Previous account; `apart` the catalog
    folder this account found holding another's catalogs, which its sync neither reads nor writes (storeApart); `left` when what came back to this
-   account was set aside (storeFileSaved); `turn` the catalog folder this account starts with, until the desk has turned to it (storeFolderTurn). */
+   account was set aside (storeFileSaved); `away` the store whose list this computer left or was taken off (storeAway); `turn` the catalog folder this account starts with, until the desk has turned to it (storeFolderTurn). */
 const STORE_FILE = "store.json";
 const STORE_ASIDE_RE = /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}(?: \(\d{1,6}\))?$/;
 function storeFileRead(text) {
@@ -12805,12 +12819,13 @@ function storeFileRead(text) {
     ended: ok && d.ended === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "",
     apart: ok && typeof d.apart === "string" ? d.apart.slice(0, 4000) : "", left: ok && Number.isSafeInteger(d.left) && d.left > 0 ? d.left : 0,
+    away: ok && typeof d.away === "string" && /^[0-9a-f]{32}:(left|owed)$/.test(d.away) ? d.away : "",
     turn: ok && typeof d.turn === "string" && path.isAbsolute(d.turn) ? d.turn.slice(0, 4000) : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
     s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.ended === true ? { ended: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
-    s.aside ? { aside: s.aside } : {}, s.apart ? { apart: s.apart } : {}, s.left > 0 ? { left: s.left } : {}, s.turn ? { turn: s.turn } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
+    s.aside ? { aside: s.aside } : {}, s.apart ? { apart: s.apart } : {}, s.left > 0 ? { left: s.left } : {}, s.turn ? { turn: s.turn } : {}, s.away ? { away: s.away } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
    takes it, a file kept before `who` existed losing its keys, leave and owed end. An account seated that is not the one last seated holds
@@ -13254,8 +13269,28 @@ function storeLeaveOwe(keys) {
   const s = storeState();
   storeLeaveHere = keys || null;
   s.leave = "";
+  if (keys) s.away = StoreLib().storeTag(keys.rt) + ":left";
   if (keys && sealsForReal(safeStorage, process.platform)) { try { s.leave = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { s.leave = ""; } }
   storeSave();
+}
+/* THIS COMPUTER IS OFF STORE `rt`'S LIST, left or taken off, and the relay no longer serves what it sent: "<store tag>:left" from before it can
+   enrol again, "owed" while its whole place goes once more, and gone once the relay has it all (sync.cjs placeAgain). */
+function storeAway(rt, word) {
+  const s = storeState(), next = word ? StoreLib().storeTag(rt) + ":" + word : "";
+  if ((s.away || "") !== next) { s.away = next; storeSave(); }
+}
+function storeAwayNow(rt) {
+  const [tag, word] = (storeState().away || "").split(":");
+  return word && rt && tag === StoreLib().storeTag(rt) ? word : "";
+}
+/* Asked to enrol with the person's On, or a policy's: first as every look asks, since On passes over a removal this desk has not heard of. */
+async function storeEnrolHere(keys, cert, me, on, ours) {
+  if (on === true && storeAwayNow(keys.rt) !== "left") {
+    const r = await storeRelayEnrol(keys, cert, me, false), off = r.why === "capped" || r.why === "taken-off";
+    if (!ours() || (!r.ok && !off)) return r.ok ? { ok: false, why: "relay" } : r;
+    if (off) storeAway(keys.rt, "left");
+  }
+  return storeRelayEnrol(keys, cert, me, on);
 }
 function storeLeaveNow(cert) {
   if (!storeOffered()) return Promise.resolve(false);
@@ -13485,6 +13520,9 @@ function storeFolderLeft(dir) { return !folderAnswers(dir) || storeFolderShared(
 
 /* What the page keeps of the catalog loaded beside the catalog itself: the one it took or refused, and the file it came from. */
 const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogFileAt"];
+/* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
+   seated, so they are whoever wrote them's and follow no sync. */
+function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds)$/.test(k)); }
 /* `begun` is called once the state files are copied and before anything moves; `owner` is the account whose content it is. {folder, kept}:
    the dated folder, or "" where nothing was set aside; `kept` where a set-aside failed and what could not be put back is still in that
    folder. The catalog files are the person's own folder's, a team's mirror never, and stay where others reach that folder. */
@@ -13499,6 +13537,7 @@ function storeSetAside(begun, owner) {
       const src = path.join(ud, name);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(aside, name));
     }
+    storeTabsAside(aside, owner); /* plant:tabs-aside */
     if (begun) begun();
     const sDir = storeSyncDir(), sDest = path.join(aside, "store");
     if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */
@@ -13529,6 +13568,7 @@ function storeSetAside(begun, owner) {
     if (hasKey("eCatalog")) clear.eCatalog = null; /* plant:aside-catalog */
     if (hasKey("eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
     for (const k of CATALOG_USE_KEYS) if (hasKey(k)) clear[k] = null; /* plant:aside-catalog-taken */
+    for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */
     /* Marked before the keys go, so a stop between the two leaves a copy that brings back nothing the desk does not already hold. */
     storeOwnerKeep(aside, { who: owner, at: at, keys: true }); /* plant:aside-keys-mark */
     if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error("desk.json could not be updated"); /* plant:answer-aside-clear */
@@ -13544,6 +13584,7 @@ function storeSetAside(begun, owner) {
     }
     if (floors) { persistDeskEnvelope(); syncJumpList(); }
     deskSyncedTell(clear, null, k => L.follows("k:" + k));
+    storeTabsTaken(aside);
     return { folder: aside, kept: false };
   } catch (e) {
     let back = true;
@@ -13592,7 +13633,7 @@ function storeAsideState(dir) {
   try { return storeFileRead(fs.readFileSync(path.join(dir, STORE_FILE), "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; return storeFileRead(""); }
 }
 /* The account's own choices and what it owes, as it left them: the store's keys, its refusals and its full room are read anew at the look. */
-const STORE_OWN_FIELDS = ["off", "owed", "marked", "markWhy", "ended", "told", "until", "made", "listed", "said"];
+const STORE_OWN_FIELDS = ["away", "off", "owed", "marked", "markWhy", "ended", "told", "until", "made", "listed", "said"];
 function storeBackOne(a) {
   const s = storeState(), raw = path.resolve(rawCatalogFolder()), at = Math.min(a.at, Date.now());
   const desk = storeAsideDesk(a.dir), store = path.join(a.dir, "store");
@@ -13651,7 +13692,7 @@ function storeBackKeys(desk, gone, legacy, at) {
     else if (has(now, "k:" + key) || has(add, "k:" + key)) whole = false; /* one of the two is no layer's text: they are not put together */
     else patch[key] = L.layerText(Object.assign({}, now, add), key); /* plant:back-layer */
   }
-  for (const key of big.map(keyOf).concat(["eCatalog", "eKeptCatalogs"])) {
+  for (const key of big.map(keyOf).concat(["eCatalog", "eKeptCatalogs"], storeFlagKeys(keys))) {
     if (typeof keys[key] !== "string") continue;
     if (!has(deskKeys, key)) patch[key] = keys[key]; /* plant:back-catalog */
     else if (deskKeys[key] !== keys[key]) whole = false;
@@ -13698,6 +13739,165 @@ function storeAsideRetire(dir) {
   } catch (e) { console.error("etiuda: " + dir + ", brought back in full, could not be removed - " + e.message); }
 }
 
+/* THE OPEN CONVERSATIONS GO ASIDE WITH THE PERSON, as tabs.json in the set-aside folder, sealed as a quit seals them (writeSavedTabs):
+   from the page's session, or the quit's own file where no page has read it yet. Where the system cannot seal, nothing is written and
+   they are lost with the page. They are no part of storeBackOne: the page blanks its session at the word of another account, so they are
+   handed over at its next load (storeTabsBack), and a folder that still holds them is not removed (storeAsideRetire).
+   A SIGN-IN THAT ENDS SEALS THEM THERE AND THEN, in the quit's own file with tabs-at.json beside it naming whose (storeTabsTurn); that one
+   copy is what a set-aside takes. The page goes on holding them, and what it holds is what the same person comes back to. */
+const STORE_TABS_FILE = "tabs.json";
+/* The conversations in a session's text that hold work, as the page judges one (tabs.js tabHasWork). */
+function tabsWork(text) {
+  let s = null;
+  try { s = JSON.parse(text); } catch { return []; }
+  const said = v => !!String(v || "").trim(), any = v => Array.isArray(v) && v.length > 0;
+  return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)));
+}
+/* Whose conversations the page holds, "" nobody's, undefined until asked; and whether it holds the ones the copy was made of. */
+let tabsWho, tabsIn = false;
+function storeTabsOpen() { return [...sessionHeld.values()].some(m => tabsWork(m.get("eSessionTabs")).length > 0); }
+/* The note on the copy of whoever left, or null where none stands; and the same where the account seated is not that person. */
+function storeTabsLeft() {
+  const note = storeTabsNote(app.getPath("userData"));
+  return note.who && !note.removed && fs.existsSync(tabsFile()) ? note : null;
+}
+function storeTabsLeftOther() { const left = storeTabsLeft(); return !!left && !tabsIn && left.who !== storeWho(signinState().held); }
+/* The sign-in has ended and the copy waits for its owner, so closing the desk loses no conversation: the page holds that copy's, or none.
+   Where the copy of someone before could not be put aside, what the page holds is another person's and is in no copy. */
+function storeTabsWait() { return !!storeTabsLeft() && !signinWorksNow() && (tabsIn || !storeTabsOpen()); }
+/* What a working desk's quit seals is no left copy: a count still standing from an earlier one goes first, save a removal not yet said. */
+function storeTabsCountAnew() {
+  const ud = app.getPath("userData");
+  if (signinWorksNow() && !(storeTabsNote(ud).removed > 0)) try { fs.unlinkSync(path.join(ud, STORE_TABS_AT)); } catch { /* none was there */ }
+}
+function storeTabsForget() {
+  tabsIn = false;
+  for (const f of [tabsFile(), path.join(app.getPath("userData"), STORE_TABS_AT)]) try { fs.unlinkSync(f); } catch { /* none was there */ }
+}
+/* At each word of the sign-in: one that has ended seals what its owner has open, once, and the owner seated again has the page's own. */
+function storeTabsTurn() {
+  const who = storeWho(signinState().held), s = storeState(), whose = s.who && s.last === s.who && !s.ask ? s.who : "", left = storeTabsLeft();
+  if (tabsWho === undefined) tabsWho = whose;
+  if (signinWorksNow()) {
+    if (!tabsWho) tabsWho = who;
+    if (left && left.who !== who) tabsIn = false;
+    else if (left && tabsIn) storeTabsForget();
+    return;
+  }
+  if (left || !tabsWho || tabsWho !== whose || !storeTabsOpen()) return;
+  try {
+    if (writeSavedTabs() !== true) return; /* plant:tabs-left */
+    storeTabsNoteKeep(app.getPath("userData"), { who: tabsWho, at: Date.now() });
+    tabsIn = true;
+  } catch (e) { console.error("etiuda: the open conversations could not be kept as the sign-in ended - " + e.message); }
+}
+/* The page's last save can follow the end of the sign-in: the copy takes it. */
+function storeTabsAgain() { if (tabsIn && !signinWorksNow() && storeTabsLeft() && storeTabsOpen()) writeSavedTabs(); }
+function storeTabsAside(dir, owner) {
+  const file = path.join(dir, STORE_TABS_FILE), note = storeTabsNote(app.getPath("userData"));
+  try {
+    if (note.who === owner) {
+      if (storeTabsLeft()) fs.copyFileSync(tabsFile(), file);
+      storeTabsNoteKeep(dir, note);
+      return;
+    }
+    if (tabsWho === owner && storeTabsOpen()) {
+      if (writeSavedTabs(null, file) !== true) console.error("etiuda: the open conversations could not be sealed, so they were not set aside");
+    } else if (pendingSavedTabs === null && fs.existsSync(tabsFile())) {
+      fs.copyFileSync(tabsFile(), file);
+      /* Reading takes the copy away, so one with no work in it leaves nothing to keep or to say; one that does not open stays. */
+      if (tabsWork(readSavedTabs(file)).length) fs.copyFileSync(tabsFile(), file);
+    }
+    if (fs.existsSync(file)) storeTabsNoteKeep(dir, { at: Date.now() });
+  } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
+}
+/* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. */
+function storeTabsTaken(dir) {
+  if (storeTabsNote(app.getPath("userData")).who) storeTabsForget();
+  if (pendingSavedTabs !== null || !fs.existsSync(path.join(dir, STORE_TABS_FILE))) return;
+  try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
+  pendingSavedTabs = "";
+}
+/* KEPT 30 DAYS, since they can hold customers' details: tabs-at.json beside them, {format: 1, at, who?, removed?}, `at` the
+   end of the sign-in, or the set-aside where none ended first. `removed` is when they went, for the page to say once its owner is back
+   (storeTabsUnsaid). Nothing else of a set has a limit. */
+const STORE_TABS_DAYS = 30;
+const STORE_TABS_AT = "tabs-at.json";
+function storeTabsNote(dir) {
+  try { const d = JSON.parse(fs.readFileSync(path.join(dir, STORE_TABS_AT), "utf8")); return d && d.format === 1 ? d : {}; } catch { return {}; }
+}
+function storeTabsNoteKeep(dir, note) { writeReplacing(path.join(dir, STORE_TABS_AT), JSON.stringify(Object.assign({ format: 1 }, note)) + "\n"); }
+/* Every person's, at each start, each page's load and through the day, whoever is signed in. A time that cannot be read or lies ahead is
+   written anew as now, so it neither removes at once nor keeps for good. */
+function storeTabsSweep() {
+  const root = path.join(app.getPath("userData"), "Previous account"), now = Date.now();
+  let found = [];
+  try { found = fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory() && STORE_ASIDE_RE.test(e.name)); } catch { /* nothing was set aside */ }
+  for (const dir of found.map(e => path.join(root, e.name)).concat(storeTabsLeft() ? app.getPath("userData") : [])) {
+    const file = path.join(dir, STORE_TABS_FILE);
+    if (!fs.existsSync(file)) continue;
+    try {
+      const note = storeTabsNote(dir), at = note.at;
+      if (!Number.isSafeInteger(at) || at <= 0 || at > now) storeTabsNoteKeep(dir, Object.assign({}, note, { at: now }));
+      else if (now - at >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) {
+        storeTabsNoteKeep(dir, Object.assign({}, note, { removed: now })); fs.unlinkSync(file);
+        if (file === tabsFile() && tabsIn) storeTabsDrop();
+      }
+    } catch (err) { console.error("etiuda: the conversations set aside in " + dir + " could not be judged by their age - " + err.message); }
+  }
+}
+/* The page puts down what it still holds of them. */
+function storeTabsDrop() {
+  tabsIn = false;
+  for (const m of sessionHeld.values()) m.delete("eSessionTabs");
+  if (theWindow && !theWindow.isDestroyed()) theWindow.webContents.send("etiuda:tabs-drop");
+}
+/* The folders of account `who` that hold conversations, or the word that they were removed. */
+function storeTabsOf(who) {
+  return storeAsides(who).concat(storeAsides(who, true)).filter(a => [STORE_TABS_FILE, STORE_TABS_AT].some(n => fs.existsSync(path.join(a.dir, n))));
+}
+function storeTabsDone(a) {
+  try { fs.unlinkSync(path.join(a.dir, STORE_TABS_AT)); } catch { /* none was written */ }
+  if (a.back && !a.kept) storeAsideRetire(a.dir);
+}
+/* Handed to the page loading in window `id`, beside any it has open, once the desk is this account's. The copy of whoever left
+   is given to a page that has none open, signed out too, and stays until they are back; what a page holds is never given an older text. */
+function storeTabsBack(id) {
+  storeTabsSweep();
+  storeTabsTurn();
+  const who = storeWho(signinState().held), m = sessionHeld.get(id), left = storeTabsLeft();
+  if (m && left && (!who || left.who === who) && !tabsWork(m.get("eSessionTabs")).length) {
+    const text = readSavedTabs(tabsFile(), true);
+    if (tabsWork(text).length) { m.set("eSessionTabs", text); tabsWho = left.who; tabsIn = true; storeTabsTurn(); }
+  }
+  if (!signinWorksNow()) return;
+  tabsWho = who;
+  if (!who || !m || storeHeld() || storeState().who !== who) return;
+  for (const a of storeTabsOf(who)) {
+    const file = path.join(a.dir, STORE_TABS_FILE), text = readSavedTabs(file), back = tabsWork(text);
+    if (back.length) {
+      const here = m.get("eSessionTabs"), open = tabsWork(here).filter(t => !back.some(b => b.id === t.id));
+      m.set("eSessionTabs", JSON.stringify({ v: 1, tabs: open.concat(back), activeTabId: JSON.parse(open.length ? here : text).activeTabId }));
+    }
+    if (fs.existsSync(file)) continue;
+    if (!(storeTabsNote(a.dir).removed > 0)) storeTabsDone(a);
+  }
+}
+/* What a page's load is told: whether the system can seal conversations, left out where the computer keeps no profile between sessions
+   and neither answer holds. */
+function storeTabsHost(id) {
+  storeTabsBack(id);
+  const m = signinState().managed;
+  return m && m.nonPersistent ? {} : { tabsSealed: sealsForReal(safeStorage, process.platform) };
+}
+/* The places a removal of the seated person's conversations is still to be said from; and when the last of them was, or 0. */
+function storeTabsUnsaid() {
+  const who = signinWorksNow() ? storeWho(signinState().held) : "", ud = app.getPath("userData");
+  return !who ? [] : storeTabsOf(who).concat(storeTabsNote(ud).who === who ? { dir: ud } : []).filter(a => storeTabsNote(a.dir).removed > 0 && !fs.existsSync(path.join(a.dir, STORE_TABS_FILE)));
+}
+ipcMain.on("etiuda:tabs-removed", (e) => { e.returnValue = fromEngine(e) ? Math.max(0, ...storeTabsUnsaid().map(a => storeTabsNote(a.dir).removed)) : 0; });
+ipcMain.on("etiuda:tabs-removed-seen", (e) => { if (fromEngine(e)) storeTabsUnsaid().forEach(storeTabsDone); });
+
 /* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated, an act of this computer alone, whether or not the
    service offers a store or sync is on: at that account's sign-in what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back
    in its place (storeBringBack), and the page is told once (storeAsideSay, "start"). store.json's `who` names whose content the desk holds
@@ -13742,7 +13942,7 @@ async function storeStartNow() {
       } /* plant:start-fresh */
       s.who = who; s.last = who; s.ask = who;
       s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:start-keys */
-      s.removed = ""; s.listed = ""; s.marked = ""; s.markWhy = ""; s.ended = false;
+      s.removed = ""; s.away = ""; s.listed = ""; s.marked = ""; s.markWhy = ""; s.ended = false;
       s.until = 0; delete s.off; s.said = ""; delete s.told; s.full = false; s.left = 0;
       s.apart = left && turn !== raw ? raw : ""; s.turn = turn !== raw ? turn : "";
       if (chosen) for (const k of STORE_OWN_FIELDS) s[k] = chosen[k]; /* plant:back-choices */
@@ -13928,7 +14128,7 @@ async function storeLookRun(p, held, me, pol) {
       return got && got.why === "signin" && !fresh ? { why: "unreached" } : got; /* plant:grant-signin-again */
     },
     relay: { create: async (k, g) => (ours() ? storeRelayCreate(k, g) : { ok: false, why: "relay" }), renew: async (k, g) => (ours() ? storeRelayRenew(k, g) : { ok: false, why: "relay" }),
-      enrol: async (keys, cert, on) => (ours() ? storeRelayEnrol(keys, cert, me, on) : { ok: false, why: "relay" }) }, /* plant:store-look-steps */
+      enrol: async (keys, cert, on) => (ours() ? storeEnrolHere(keys, cert, me, on, ours) : { ok: false, why: "relay" }) }, /* plant:store-look-steps */
     me: { id: me.id, pub: me.key, desk: me.id }, url: STORE_RELAY, rand: n => crypto.randomBytes(n), fresh: storeFresh, made: storeState().made, removed: storeState().removed || "", listed: storeState().listed || "",
     heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */
   let look = await L.storeLook(io);
@@ -13945,6 +14145,7 @@ async function storeLookRun(p, held, me, pol) {
   if (made !== storeState().made) { storeState().made = made; storeSave(); }
   /* Taken off by the relay ("<store tag>:<why>"), kept until a look is on, which only the person's own On brings (store.cjs storeLook). */
   const removed = look.state === "paused" && typeof look.removed === "string" ? look.removed : look.state === "on" ? "" : storeState().removed || "";
+  if (look.keys && removed.indexOf(StoreLib().storeTag(look.keys.rt) + ":") === 0) storeAway(look.keys.rt, "left");
   if (removed !== (storeState().removed || "")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */
   /* The relay's list revision last taken, so a list behind it is not taken (store.cjs storeLook). */
   if (look.state === "on" && typeof look.listed === "string" && look.listed !== storeState().listed) { storeState().listed = look.listed; storeSave(); }
@@ -13971,7 +14172,7 @@ function storeSyncOf() {
     channel: opts => C.createChannel(Object.assign(opts, { write: writeReplacing, request: relayRequest, connect: relayConnect,
       room: storeRoom, /* plant:store-room */
       /* The relay took this computer off: the channel stops (what it holds stays), and one look says why; it enrols again only at On. */
-      onRemoved: () => { storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */
+      onRemoved: () => { if (storeSyncing) storeAway(storeSyncing.state().rt, "left"); storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */
       seatRenew: () => storeTurn(), say: line => console.log("etiuda: the store's sync: " + line) })),
     io: mirror => C.diskIO(mirror, writeReplacing),
     load: () => { try { return JSON.parse(fs.readFileSync(storeSyncDir(STORE_SYNC_FILE), "utf8")); } catch { return null; } },
@@ -13982,7 +14183,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
-    aside: s => storeSyncAside(s),
+    aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway,
     restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
@@ -16109,6 +16310,9 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   app.whenReady().then(() => {
     dropSessionStorage(); hardenSession(); applyThemeSource();
     try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
+    storeTabsSweep();
+    const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */
+    if (tabsDaily && tabsDaily.unref) tabsDaily.unref();
     const dir = catalogFolder();
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);
