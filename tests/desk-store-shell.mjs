@@ -1782,6 +1782,7 @@ async function switchMidLookScene(src) {
 
 /* (f) THE SIGN-IN'S OWN FLOW, the browser a stand-in over real HTTP to the loopback. */
 const MS_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+const G_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 /* Before the account's picture TODAY_MS was "openid profile email offline_access". */
 const TODAY_MS = "openid profile email offline_access User.Read";
 const labOf = () => ({ service: STAGING, clientIds: { microsoft: MS_CLIENT, google: G_CLIENT }, root: rawPub(LAB_ROOT.publicKey) });

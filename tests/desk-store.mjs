@@ -366,15 +366,16 @@ async function main() {
   }
 
   /* E1: turned off everywhere, the row ended: a computer still holding K and S reads it, answers ended and writes nothing back; one the
-     person turned on there since (fresh) makes a new store over it. */
+     person turned on there since (fresh) makes a new store over it. A new computer, holding neither, is turned off by the row as well, though the
+     service would take its create. */
   async function endedScene() {
-    const w = worldOf(), a = computer(w, "a"), b = computer(w, "b");
+    const w = worldOf(), a = computer(w, "a"), b = computer(w, "b"), c = computer(w, "c");
     const la = await a.look(), lb = await b.look(), end = await a.keeper().end(w.f.row().rev);
-    const mark = JSON.stringify(w.f.row()), lb2 = await b.look(), kept = JSON.stringify(w.f.row());
+    const mark = JSON.stringify(w.f.row()), lb2 = await b.look(), lc = await c.look(), kept = JSON.stringify(w.f.row());
     const la2 = await a.look({ fresh: true }), fresh = w.f.row().keys;
-    const ok = la.state === "on" && lb.state === "on" && end.ok === true && lb2.state === "ended" && kept === mark
+    const ok = la.state === "on" && lb.state === "on" && end.ok === true && lb2.state === "ended" && lc.state === "ended" && !lc.keys && kept === mark
       && la2.state === "on" && la2.made === true && !!fresh && fresh.rt !== la.keys.rt && fresh.rt === la2.keys.rt;
-    return { ok, detail: brief({ end, b: lb2.state, markKept: kept === mark, fresh: la2.state, made: la2.made, newStore: !!fresh && !!la.keys && fresh.rt !== la.keys.rt }) };
+    return { ok, detail: brief({ end, b: lb2.state, newOne: lc.state, markKept: kept === mark, fresh: la2.state, made: la2.made, newStore: !!fresh && !!la.keys && fresh.rt !== la.keys.rt }) };
   }
 
   /* L1: this computer leaves by its own signed call to the relay alone, the row neither read nor written: refused, it is not done; taken,
