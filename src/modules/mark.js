@@ -2,7 +2,7 @@ import { intentEl, list } from "./dom.js";
 import { t, toast, TOAST_HAND_MS } from "./ui-lang.js";
 import { eHost } from "./host.js";
 import { cssEsc } from "./css-esc.js";
-import { scheduleTabSave } from "./tabs.js";
+import { scheduleTabSave, getActiveTabId } from "./tabs.js";
 import { scrollPageTop } from "./page-scroll.js";
 import { mgReduceMotion } from "./motion.js";
 import { railOrder, intentIdxs, setRailMarkUsed, setSemiKind, putEntrySel, entrySel, semiKind, railMarkUsed, railSel, railMarkIdx, railSettled, setRailSel, setRailMarkIdx } from "./app-state.js";
@@ -37,10 +37,12 @@ function noteCopy(){
   setRailMarkUsed(true); setSemiKind(null);
   hooks.railDecorate(false);
 }
-/* `took` runs once the clipboard holds the text, and not at all where it was refused: what counts a copy goes there. */
+/* `took` runs once the clipboard holds the text, and not at all where it was refused: what counts a copy goes there.
+   It is handed the tab in front when the copy was asked, since the clipboard may answer after a switch of tab. */
 function copy(text,msg,stamped,took){
   noteCopy();
-  const done=()=>{ if(took) took(); toast(msg,0,false,stamped); };
+  const tab=getActiveTabId();
+  const done=()=>{ if(took) took(tab); toast(msg,0,false,stamped); };
   if(navigator.clipboard && window.isSecureContext){
     navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
   } else fallback(text,done);

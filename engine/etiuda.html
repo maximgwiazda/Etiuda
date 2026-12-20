@@ -15224,7 +15224,8 @@ What is typed here stays in this browser.`;
     return !!e && typeof e.id === "string" && !!e.id && Number.isFinite(e.at) && typeof e.l === "string" && Number.isInteger(e.b) && e.b >= 0;
   }
   function tabPathStep(id, how) {
-    const tb = tabs.find((x) => x.id === activeTabId), at = String(id == null ? "" : id);
+    const tabId = how && how.tab != null ? how.tab : activeTabId;
+    const tb = tabs.find((x) => x.id === tabId), at = String(id == null ? "" : id);
     if (!tb || !at) return null;
     endPaxConversation(tb);
     const path = Array.isArray(tb.path) ? tb.path : [], prev = path.length ? path[path.length - 1] : null;
@@ -24782,8 +24783,9 @@ What is typed here stays in this browser.`;
   }
   function copy(text, msg, stamped, took) {
     noteCopy();
+    const tab = getActiveTabId();
     const done = () => {
-      if (took) took();
+      if (took) took(tab);
       toast(msg, 0, false, stamped);
     };
     if (navigator.clipboard && window.isSecureContext) {
@@ -30378,8 +30380,8 @@ What is typed here stays in this browser.`;
       txtEl.classList.add("just-picked");
       txtEl.addEventListener("pointerleave", () => txtEl.classList.remove("just-picked"), { once: true });
       withAgentName(ps[vi], () => {
-        copy(fill(ps[vi], m, 0, cl2), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), () => {
-          bumpUseCount(mid, cl2, vi);
+        copy(fill(ps[vi], m, 0, cl2), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
+          bumpUseCount(mid, cl2, vi, tab);
           eCopyFeedback(mid, vi, txtEl);
         });
       }, txtEl, m);
@@ -30407,12 +30409,12 @@ What is typed here stays in this browser.`;
     }
     return copiedToastMsg(m, l, vi, total);
   }
-  function bumpUseCount(id, lang2, vi) {
+  function bumpUseCount(id, lang2, vi, tab) {
     if (!id) return;
     bumpUse(pack, id);
     bumpLang(pack, lang2);
     bumpCardLang(pack, id, lang2);
-    const prev = tabPathStep(id, { l: lang2, b: vi });
+    const prev = tabPathStep(id, { l: lang2, b: vi, tab });
     if (prev) bumpPair(pack, prev, id);
     saveStats();
     useEditionMark(id);
@@ -46919,8 +46921,8 @@ What is typed here stays in this browser.`;
     }
     const id = entrySel.id;
     withAgentName(ps[vi], () => {
-      copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m), () => {
-        bumpUseCount(id, l, vi);
+      copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+        bumpUseCount(id, l, vi, tab);
         eCopyFeedback(id, vi);
       });
     }, document.querySelector("#list .txt.sel"), m);
@@ -46940,8 +46942,8 @@ What is typed here stays in this browser.`;
       return true;
     }
     withAgentName(ps[k], () => {
-      copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m), () => {
-        bumpUseCount(m.id, l, k);
+      copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
+        bumpUseCount(m.id, l, k, tab);
         eNoteRecent(m.id, k);
       });
     }, anchor, m);
@@ -49860,8 +49862,8 @@ What is typed here stays in this browser.`;
     withAgentName(ps[vi], () => {
       const text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
       if (text == null) return;
-      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), () => {
-        bumpUseCount(m.id, l, vi);
+      copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+        bumpUseCount(m.id, l, vi, tab);
         eNoteRecent(m.id, vi);
       });
     }, null, m);

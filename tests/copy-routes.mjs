@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 33;
+const EXPECTED = 34;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -553,6 +553,27 @@ try {
       check(kept === "c-a9,c-b9" && ended === "",
         "3q a window losing focus fires blur with the name field still active, and the conversation is kept; leaving the field ends it: " +
         JSON.stringify({ kept, ended }));
+      // 3r a copy whose clipboard answers after a switch of tab is a step of the tab it was copied in:
+      TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+      Dom.grabDom();
+      name.value = "guest one"; TB.scheduleTabSave();
+      const fromId = TB.tabs[0].id;
+      TB.addTab(); Dom.grabDom();
+      const toId = TB.tabs[1].id;
+      name.value = "guest two"; TB.scheduleTabSave();
+      TB.switchTab(fromId); Dom.grabDom();
+      let answer = null;
+      navigator.clipboard = { writeText: () => ({ then(ok) { answer = ok; } }) };
+      AS.putEntrySel({ id: "c-a9", vi: 0 });
+      CE.copyEntrySel(false);
+      navigator.clipboard = null;
+      TB.switchTab(toId); Dom.grabDom();
+      if (answer) answer();
+      const stepOf = id => ((TB.tabs.find(x => x.id === id) || {}).path || []).join(",");
+      const credited = { from: stepOf(fromId), to: stepOf(toId), answered: !!answer };
+      check(credited.answered && credited.from === "c-a9" && credited.to === "",
+        "3r a copy the clipboard takes after a switch of tab is a step of the tab it was copied in, not of the tab in front: " +
+        JSON.stringify(credited));
     } finally {
       ND.foldNextDock(); TB.watchTabPath(null);
       fabEl.remove(); delete els["#toast"]; HK.hooks.syncNextDock = hadSync;

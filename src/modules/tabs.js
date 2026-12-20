@@ -109,8 +109,10 @@ const TAB_LOG_MAX=200;
 function tabLogEntry(e){
   return !!e && typeof e.id==="string" && !!e.id && Number.isFinite(e.at) && typeof e.l==="string" && Number.isInteger(e.b) && e.b>=0;
 }
+/* `how.tab` names the conversation the copy was made in; without it, the tab in front. */
 function tabPathStep(id, how){
-  const tb=tabs.find(x=>x.id===activeTabId), at=String(id==null?"":id);
+  const tabId=how && how.tab!=null ? how.tab : activeTabId;
+  const tb=tabs.find(x=>x.id===tabId), at=String(id==null?"":id);
   if(!tb||!at) return null;
   endPaxConversation(tb);
   const path=Array.isArray(tb.path) ? tb.path : [], prev=path.length ? path[path.length-1] : null;

@@ -3249,7 +3249,7 @@ const CARD_B = {
   check("list-pointer.js", "814O every copy route of a card hands the toast the card's stamp",
     () => eq(["list-pointer.js", "copy-entry.js", "pick.js"].map(f => {
       const s = src(f);
-      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m), ()=>{").length - 1);
+      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m), tab=>{").length - 1);
     }).join(","), "list-pointer.js:1/1,copy-entry.js:2/2,pick.js:1/1"));
   check("card-body.js", "814P the stamp follows a reply's title before its badges, and a patched card files its badges after the stamp",
     () => {
