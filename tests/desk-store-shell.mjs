@@ -3934,7 +3934,8 @@ async function tabsLimitScene(src) {
 }
 /* (ct4) A SIGN-IN THAT ENDS SEALS THE OPEN CONVERSATIONS THERE AND THEN, and the 30 days run from it: a close that seals nothing loses none,
    the same person has what the page holds and no copy beside it, another person's set-aside takes the one copy with its count, the close
-   question does not name them, and the 30th day takes them from the page as well. */
+   question does not name them, and the 30th day takes them from the page as well. A count left from before is not a later quit's, and while
+   one person's copy cannot be put aside, the next one's conversations are asked about. */
 async function tabsLeftScene(src) {
   const DAY = 24 * 60 * 60 * 1000, r = await renewScene(src), w = r.world, UD = r.shell.UD, copy = path.join(UD, TABS_NAME), note = path.join(UD, "tabs-at.json");
   const atOf = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")).at; } catch { return 0; } }, sealed = () => fs.existsSync(copy) && fs.readFileSync(copy).indexOf("Ann") < 0;
@@ -3942,12 +3943,17 @@ async function tabsLeftScene(src) {
   r.shell.T.patchDesk(JSON.stringify({ ePack: packText("a1"), eQuitOnClose: "1" }));
   const A = { held: r.shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null }, out = {};
   pageStart(r.shell); pageTabs(r.shell, "Ann");
-  r.shell.T.signinOutNow();
+  fs.writeFileSync(note, JSON.stringify({ format: 1, who: r.shell.T.storeState().who, at: Date.now() - 31 * DAY }));
+  r.shell.T.signinSave();
+  const one = await quitAndStart(src, r.shell, w);
+  out.fresh = pageStart(one).pax === "Ann";
+  pageTabs(one, "Ann");
+  one.T.signinOutNow();
   out.left = sealed() && Math.abs(Date.now() - atOf(note)) < 60000;
   const asked = [], win = { isDestroyed: () => false, close() {}, webContents: { id: 1, send: (ch, how) => { if (ch === "etiuda:ask-close") asked.push(how); } } };
-  r.shell.T.closeHeld(win, { preventDefault() {} }); clearTimeout(win.etiudaCloseWait);
+  one.T.closeHeld(win, { preventDefault() {} }); clearTimeout(win.etiudaCloseWait);
   out.asked = asked.join() === "close-sealed";
-  const two = await closed(r.shell);
+  const two = await closed(one);
   out.shut = pageStart(two).pax === "Ann" && sealed();
   await seatOf(two.T, w, A, UD);
   pageStart(two);
@@ -3964,6 +3970,29 @@ async function tabsLeftScene(src) {
   if (fs.existsSync(note)) fs.writeFileSync(note, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(note, "utf8")), { at: Date.now() - 30 * DAY })));
   out.month = fs.existsSync(copy) && pageStart(two).pax === "" && !fs.existsSync(copy);
   const s = two.T.get().storeSyncing; if (s) s.stop();
+  /* A's set-aside fails, so A's copy stands through B's time here. */
+  let fail = false;
+  const fsWrap = real => new Proxy(real, { get(t, k) {
+    if (k === "renameSync") return (a, b) => { if (fail && /alpha\.ec$/i.test(String(a))) throw new Error("disk full"); return t.renameSync(a, b); };
+    const v = t[k];
+    return typeof v === "function" ? v.bind(t) : v;
+  } });
+  const q = await renewScene(src, { boot: { fsWrap } }), Q = q.shell.T, dir = Q.storeSyncFolder(), qCopy = path.join(q.shell.UD, TABS_NAME);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  Q.patchDesk(JSON.stringify({ ePack: packText("a1"), eQuitOnClose: "1" }));
+  const next = { held: anotherHeld(Q.signinState().held), file: null };
+  pageStart(q.shell); pageTabs(q.shell, "Ann");
+  Q.signinOutNow();
+  const annas = fs.existsSync(qCopy) && fs.readFileSync(qCopy, "utf8");
+  fail = true;
+  await seatOf(Q, q.world, next, q.shell.UD);
+  pageForAnother(q.shell); pageTabs(q.shell, "Bea");
+  Q.signinOutNow();
+  const qWin = Object.assign({}, win, { etiudaCloseAsking: false, etiudaCloseWait: null });
+  Q.closeHeld(qWin, { preventDefault() {} }); clearTimeout(qWin.etiudaCloseWait);
+  out.second = asked[1] === "close" && Q.writeSavedTabs() === false && !!annas && fs.readFileSync(qCopy, "utf8") === annas;
+  const qs = Q.get().storeSyncing; if (qs) qs.stop();
   return { ok: Object.values(out).every(Boolean), detail: brief(Object.assign(out, { how: asked.join() })) };
 }
 /* (fl1) FLAGS TO THE LEAD ARE THE PERSON'S: a desk's file names who is seated, so one left here would go out under the next one's name

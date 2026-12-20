@@ -7969,6 +7969,7 @@ function writeSavedTabs(win, file = tabsFile()) {
     const sealed = safeStorage.encryptString(payload);
     const dir = path.dirname(file);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (file === tabsFile()) storeTabsCountAnew();
     writeReplacing(file, sealed);
     return true;
   } catch (e) {
@@ -13735,8 +13736,14 @@ function storeTabsLeft() {
   return note.who && !note.removed && fs.existsSync(tabsFile()) ? note : null;
 }
 function storeTabsLeftOther() { const left = storeTabsLeft(); return !!left && !tabsIn && left.who !== storeWho(signinState().held); }
-/* The sign-in has ended and the copy waits for its owner, so closing the desk loses no conversation. */
-function storeTabsWait() { return !!storeTabsLeft() && !signinWorksNow(); }
+/* The sign-in has ended and the copy waits for its owner, so closing the desk loses no conversation: the page holds that copy's, or none.
+   Where the copy of someone before could not be put aside, what the page holds is another person's and is in no copy. */
+function storeTabsWait() { return !!storeTabsLeft() && !signinWorksNow() && (tabsIn || !storeTabsOpen()); }
+/* What a working desk's quit seals is no left copy: a count still standing from an earlier one goes first, save a removal not yet said. */
+function storeTabsCountAnew() {
+  const ud = app.getPath("userData");
+  if (signinWorksNow() && !(storeTabsNote(ud).removed > 0)) try { fs.unlinkSync(path.join(ud, STORE_TABS_AT)); } catch { /* none was there */ }
+}
 function storeTabsForget() {
   tabsIn = false;
   for (const f of [tabsFile(), path.join(app.getPath("userData"), STORE_TABS_AT)]) try { fs.unlinkSync(f); } catch { /* none was there */ }
