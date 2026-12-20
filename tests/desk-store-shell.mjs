@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 309;
+const EXPECTED = 316;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -282,7 +282,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave"];
+  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "writeSavedTabs"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -3274,6 +3274,95 @@ async function sharedComputerScene(src) {
   return { ok, detail: brief({ forB, forA, calls, folders: asidesOf(UD).length }) };
 }
 
+/* (ow) WHOSE DESK IT IS, the page's own key eDeskOwner, stays with the computer: the page judges the next account by it (src/modules/
+   signin.js deskChangedHands), so a set-aside neither clears it nor brings an earlier one back, whether the desk holds one or not, and no
+   tell names it. */
+const OWNER_KEY = "eDeskOwner", ownerOf = UD => keysOf(UD)[OWNER_KEY] || "";
+async function ownerStaysScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, named = [];
+  T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, text) => { if (ch === "etiuda:desk-synced") named.push(...Object.keys(JSON.parse(text))); } } });
+  T.patchDesk(JSON.stringify({ ePack: packText("a1"), [OWNER_KEY]: "A" }));
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  const b = await seatOf(T, w, B, UD), toB = ownerOf(UD);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1"), [OWNER_KEY]: "B" }));
+  const a = await seatOf(T, w, A, UD), toA = ownerOf(UD), back = cardsOf(UD);
+  T.patchDesk(JSON.stringify({ [OWNER_KEY]: null }));
+  await seatOf(T, w, B, UD);
+  const none = ownerOf(UD), backB = cardsOf(UD);
+  const ok = b.ok && a.ok && toB === "A" && toA === "B" && back === "a1" && none === "" && backB === "b1" && named.indexOf("ePack") >= 0 && named.indexOf(OWNER_KEY) < 0;
+  return { ok, detail: brief({ setAside: b.ok && a.ok, toB, toA, back, none, backB, told: named.indexOf(OWNER_KEY) >= 0 }) };
+}
+/* A quit seals the open conversations and the next start hands them to the page, with whose desk it is. */
+const pageEvent = () => ({ senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" }, returnValue: undefined, sender: { id: 1, once() {} } });
+function pageStart(shell) {
+  const e = pageEvent();
+  shell.ipc.on["etiuda:host"](e);
+  const tabs = String((e.returnValue.session || {}).eSessionTabs || "");
+  return { pax: (/"pax":"([^"]*)"/.exec(tabs) || ["", ""])[1], owner: ownerOf(shell.UD) };
+}
+const pageTabs = (shell, pax) => shell.ipc.on["etiuda:session"](pageEvent(), "set", "eSessionTabs", JSON.stringify({ tabs: [{ id: "t1", pax }], activeTabId: "t1" }));
+async function quitAndStart(src, shell, world) {
+  shell.T.writeSavedTabs();
+  const s = shell.T.get().storeSyncing, c = s && s.channel();
+  if (s) s.stop();
+  if (c) await c.stop();
+  return boot(src, { ud: shell.UD, world, lab: labOf() });
+}
+/* (ow2) A signs out, the desk is quit and started, B signs in; B quits and starts; A returns. At each start the page has whose conversations
+   they are beside them, A's work waits in A's folder and comes back, and B's own start sets nothing aside. */
+async function quitBetweenScene(src) {
+  const r = await renewScene(src), w = r.world, UD = r.shell.UD, dir = r.shell.T.storeSyncFolder(), root = path.join(UD, "Previous account");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "A's"));
+  r.shell.T.patchDesk(JSON.stringify({ ePack: packText("a1"), [OWNER_KEY]: "A" }));
+  const A = { held: r.shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  pageStart(r.shell); pageTabs(r.shell, "Ann");
+  r.shell.T.signinOutNow();
+  const two = await quitAndStart(src, r.shell, w), forB = pageStart(two);
+  const b = await seatOf(two.T, w, B, UD), aside = b.folder && JSON.parse(fs.readFileSync(path.join(b.folder, "desk.json"), "utf8")).keys;
+  const inB = { owner: ownerOf(UD), cards: cardsOf(UD), files: fs.readdirSync(dir).join(), asideCards: !!aside && aside.ePack === packText("a1"), asideFile: !!b.folder && fs.existsSync(path.join(b.folder, "alpha.ec")) };
+  two.T.patchDesk(JSON.stringify({ ePack: packText("b1"), [OWNER_KEY]: "B" }));
+  pageTabs(two, "Bea"); two.T.signinSave();
+  const three = await quitAndStart(src, two, w), again = pageStart(three);
+  await three.T.storeTurn();
+  const bStart = { signed: !!three.T.signinState().held, owner: ownerOf(UD), cards: cardsOf(UD), folders: asidesOf(UD).length };
+  await seatOf(three.T, w, A, UD);
+  const inA = { owner: ownerOf(UD), cards: cardsOf(UD), files: fs.readdirSync(dir).join(), waits: asidesOf(UD).map(n => storeOwnerOf(path.join(root, n))).join() === whoOf(A.held.provider, "sub-of-another-person") };
+  const s = three.T.get().storeSyncing; if (s) s.stop();
+  const ok = forB.pax === "Ann" && forB.owner === "A" && inB.owner === "A" && inB.cards === "" && inB.files === "" && inB.asideCards && inB.asideFile
+    && again.pax === "Bea" && again.owner === "B" && bStart.signed && bStart.owner === "B" && bStart.cards === "b1" && bStart.folders === 1
+    && inA.owner === "B" && inA.cards === "a1" && inA.files === "alpha.ec" && inA.waits;
+  return { ok, detail: brief({ forB, inB, again, bStart, inA }) };
+}
+const storeOwnerOf = dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, "owner.json"), "utf8")).who; } catch { return ""; } };
+/* (ow3) THE PAGE STARTS AGAIN AT THE WORD THAT ANOTHER ACCOUNT IS SEATED, so the desk is that account's by then: whatever the shell still has
+   to ask, the folder's consent in the browser above all, each word of a working seat finds the last account's content gone and this
+   one's back. */
+async function startBeforeToldScene(src) {
+  const r = await signinFlow(src, {}), T = r.shell.T, UD = r.shell.UD, told = [];
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const fileA = r.world.file;
+  T.setWindow({ isDestroyed: () => false, webContents: { id: 1, send: (ch, v) => { if (ch === "etiuda:signin") told.push(v.signedIn && v.works ? "works:" + cardsOf(UD) : v.signedIn ? "seatless" : "out"); } } });
+  const press = async (sub, file) => {
+    let go = null;
+    const from = told.length;
+    r.world.file = file; r.mode.sub = sub; r.b.atFolder = false;
+    r.mode.holdFolder = new Promise(a => { go = a; });
+    const done = pressAgain(r, "microsoft");
+    const asked = await until(() => r.b.atFolder, 8000);
+    await until(() => told.slice(from).lastIndexOf("out") >= 0 && /^works/.test(told[told.length - 1]), 2000);
+    const said = told.slice(from), words = said.slice(said.lastIndexOf("out") + 1);
+    go(); await done;
+    return { asked, words: Array.from(new Set(words)).join(" ") };
+  };
+  const b = await press("sub-of-another-person", null);
+  T.patchDesk(JSON.stringify({ ePack: packText("b1") }));
+  const a = await press(SUB, fileA);
+  const s = T.get().storeSyncing; if (s) s.stop();
+  const ok = b.asked && b.words === "works:" && a.asked && a.words === "works:a1";
+  return { ok, detail: brief({ b, a }) };
+}
+
 /* (x6r) After a restart the button's channel opens the desk's folder when it is the only dated one under Set aside, or Set aside
    itself when more than one dated folder (including a hand-made one beside the desk's) exists; all removed, it answers gone; a name
    in store.json of another shape is ignored and opens nothing. (Moved from "opens the desk's" to "opens Set aside holding both",
@@ -3838,6 +3927,9 @@ const LEGS = [
   ["sa5", waitingFilesScene, "the desk turned to a folder others reach while A was away: A's catalogs wait, never read as removed, and are back once the folder is A's own again"],
   ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
+  ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
+  ["ow2", quitBetweenScene, "a sign out, a quit and another account: the conversations come to the page with whose they are, the first account's work is in its folder and comes back, and the second's own start sets nothing aside"],
+  ["ow3", startBeforeToldScene, "another account's seat is told once the desk is its own, though the folder's consent is still out in the browser"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
@@ -4011,6 +4103,10 @@ const PLANTS = [
   ["sa6", swap("  if (!(auto && auto.name === name) && (name ||", "  if ((name ||"), "a name filled from the other account's sign-in brought back as this one's"],
   ["sa6", swap("    if (auto && auto.name === deskKeys.eAgent && hasKey(\"eAccountName\")) delete clear.eAgent; /* plant:aside-name-now */\n    else if", "    if"), "the name this account's sign-in just filled set aside with the earlier account's"],
   ["sa7", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "nothing set aside ever brought back"],
+  ["ow1", swap("if (L.follows(\"k:\" + k)) clear[k] = null;", "clear[k] = null;"), "every key of the desk cleared, whose it is with them"],
+  ["ow1", swap("big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\"])", "big.map(keyOf).concat([\"eCatalog\", \"eKeptCatalogs\", \"eDeskOwner\"])"), "an earlier answer to whose desk it is brought back with the folder"],
+  ["ow2", swap("    if (!storeBringBack(who) && held) return false; /* plant:start-back */", "    /* plant:start-back */"), "the first account's work left in its folder on its return"],
+  ["ow3", swap("        await storeStartSeated(); /* plant:start-before-told */\n", ""), "the last account's content on the desk while the page starts again for the next"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
   ["x6p", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    if (fs.existsSync(sDir)) { fs.renameSync(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */"), "storeSetAside moves userData/store with a bare fs.renameSync"],

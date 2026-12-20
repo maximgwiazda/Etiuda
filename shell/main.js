@@ -12273,6 +12273,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
+        await storeStartSeated(); /* plant:start-before-told */
         if (io.store === true && signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter(run, io, p, me.key, got); else storeTurn();
       } /* plant:store-signin */
       signinSaid = ans.ok ? "signin-done" : ans.reason;
@@ -13626,6 +13627,12 @@ async function storeStartNow() {
     if (set) storeAsideSay = "start";
     return !!set;
   } finally { storeStarting = false; tellStore(); }
+}
+/* The same at the sign-in itself, before the page is told of it and before the folder is asked in the browser: the page starts again at
+   that word and draws the desk it finds. A failure is taken up by the look. */
+async function storeStartSeated() {
+  if (harnessLaunch() && !signinLabHeld()) return false;
+  try { return await storeStartNow(); } catch { return false; }
 }
 /* THE LOOK, after each seated sign-in or renewal: one at a time, never on a harness start save the sign-in lab's, and only where sync
    may be on and a certificate of this desk stands. Where nothing seals for real, nothing is kept and the look is "unavailable" with no
