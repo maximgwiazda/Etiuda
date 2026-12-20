@@ -41589,7 +41589,7 @@ What is typed here stays in this browser.`;
     const name = String(file || ""), id = String(c && c.id || ""), pin = offerPin(c);
     return (files || []).some((f) => {
       if (!f || f.desk || f.builtIn) return false;
-      if (name && f.name === name) return true;
+      if (name && f.name === name && (!pin || !f.sha || f.sha === pin)) return true;
       return !!(id && pin && String(f.id || "") === id && f.sha === pin);
     });
   }

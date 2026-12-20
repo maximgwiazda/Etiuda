@@ -767,7 +767,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 143 + 6 + 11 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on; 1150gp and 1150hp with plants on */
+  const EXPECTED = 144 + 6 + 11 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 1); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on; 1150gp and 1150hp with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2460,6 +2460,15 @@ async function parent() {
       "82j a revision left waiting once the held catalog is no longer the team leader's loads nothing on a press, asks nothing, and the dot goes: "
       + JSON.stringify({ before: sw82[0].dot, after: sw82[1].dot, started: S82.reloaded, held: sd82.held === BODY1 ? "edition 1" : sd82.held,
         standing: sw82[1].offer, refused: sd82.refused, errors: errs82(...s82.setup, S82) }));
+    /* A file swapped by hand under the queued edition's name is a different file: the edition waiting for the gap is judged by what the
+       file holds, so it is dropped with its dot and the held edition stays. */
+    const s9k = teamEdition(ed2Signed());
+    fs.writeFileSync(path.join(s9k.lab, "catalogs", "lamp-swap.ec"), JSON.stringify(sign(ed1())), "utf8");
+    const S9K = run(s9k.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "fsop:rename,lamp-swap.ec,lamp.ec", "listing", "readwait", "free", "wait:2600", "readdesk"], false, Object.assign({ busy: true }, BAND));
+    const s9w = [wr(S9K, 0), wr(S9K, 1)], s9d = rd(S9K, "desk");
+    check(s9w[0].dot === true && s9w[1].dot === false && S9K.reloaded !== true && s9d.held === BODY1 && !errs82(...s9k.setup, S9K).length,
+      "82k a file swapped by hand under the queued edition's name drops that edition and its dot, and the held one stays: "
+      + JSON.stringify({ before: s9w[0].dot, after: s9w[1].dot, started: S9K.reloaded, held: s9d.held === BODY1 ? "edition 1" : s9d.held, errors: errs82(...s9k.setup, S9K) }));
     /* The question for the rest, as it stands: from outside the team, unsigned, and an older one found (held back) or opened. */
     const asked82 = o => o.shown === true;
     const o82 = teamEdition(ed2Signed());
@@ -2564,6 +2573,15 @@ async function parent() {
       const P8 = p8ok ? run(p8.lab, STALE82, false, Object.assign({ modRoot: p8.lab, busy: true }, BAND)) : null;
       check(!!P8 && P8.reloaded === true,
         "82p8 lifting plant:lead-still-due loads the stale revision on a press (FAIL 82j): " + (P8 ? JSON.stringify({ started: P8.reloaded }) : "plant line absent"));
+    }
+
+    if (!PLANTS_OFF) {
+      const p9 = teamEdition(ed2Signed());
+      fs.writeFileSync(path.join(p9.lab, "catalogs", "lamp-swap.ec"), JSON.stringify(sign(ed1())), "utf8");
+      const p9ok = lift82(p9.lab, "listing-pin", "    if(name && f.name===name) return true;");
+      const P9 = p9ok ? run(p9.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "fsop:rename,lamp-swap.ec,lamp.ec", "listing", "readwait", "free", "wait:2600", "readdesk"], false, Object.assign({ modRoot: p9.lab, busy: true }, BAND)) : null;
+      check(!!P9 && P9.reloaded === true,
+        "82p9 lifting plant:listing-pin installs the edition under a swapped file (FAIL 82k): " + (P9 ? JSON.stringify({ started: P9.reloaded }) : "plant line absent"));
     }
 
     {
