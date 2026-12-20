@@ -1399,7 +1399,7 @@ function keptTests() {
   const offerSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-offer.js"), "utf8");
   const stFile = fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8");
   const tplSrc = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
-  const NAMES = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "IntentsAside", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "Flags", "FlagEnds"];
+  const NAMES = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "IntentsAside", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
   const build = (fSrc, oSrc, world) => {
     const kv = world.kv;
     world.refused = []; world.undo = null; world.said = ""; world.painted = 0;
