@@ -626,7 +626,7 @@ function resetAsk(cls, html, first, stay){
    answer, "some" known to wait or "unknown" where it cannot tell. */
 const RESET_WARNS={
   on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
-  off:"This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.",
+  off:"This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
   "":"This cannot be undone. Joining the team again needs a new invitation from its team leader."
 };
 const RESET_WAITS={
