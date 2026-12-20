@@ -36341,17 +36341,12 @@ What is typed here stays in this browser.`;
     return keptWrite(all);
   }
   function sampleUntouched() {
-    const p = pack || {};
-    const noKeys = (o) => !o || Object.keys(o).length === 0;
-    const noItems = (a) => !Array.isArray(a) || a.length === 0;
-    return noKeys(p.overrides) && noItems(p.custom) && noItems(p.removed) && noItems(p.removedCats) && noItems(p.intentRemoved) && noKeys(p.catLabels) && noKeys(p.customCats) && noKeys(p.catRoles) && noKeys(p.intentOverrides) && noItems(p.intentCustom) && p.facts == null && p.who == null && /* Order is content, so a reordered sample is no longer the sample as shipped.
-       Reversible by construction: drag it back and this returns to true. */
-    cardOrderIsBase();
+    return !deskPackHolds();
   }
   function catalogEdited() {
-    return !sampleUntouched();
+    return deskPackHolds();
   }
-  function deskBranchHolds() {
+  function deskPackHolds() {
     const p = pack || {};
     const bare = (bag, k, read) => {
       const m = p[bag];
@@ -36379,11 +36374,14 @@ What is typed here stays in this browser.`;
       return Array.isArray(v) ? v.length > 0 : !!v && typeof v === "object" && Object.keys(v).length > 0;
     })) return true;
     const primary = CONTENT_LANGS[0] || "en";
-    if (CONTENT_LANGS.slice(1).some((l) => {
+    return CONTENT_LANGS.slice(1).some((l) => {
       const bag = catPackKey(l, primary);
       if (LOOSE_FIELDS.indexOf(bag) >= 0) return false;
       return differs(bag, (k) => catCatalogLabel(l, k));
-    })) return true;
+    });
+  }
+  function deskBranchHolds() {
+    if (deskPackHolds()) return true;
     return flagHolds();
   }
   function syncSampleMark() {

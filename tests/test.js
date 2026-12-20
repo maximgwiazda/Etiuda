@@ -2449,6 +2449,9 @@ function deskMarkTests() {
     cards: [{ id: "c-hello" }],
     pack: {},
     cardOrderIsBase: () => true,
+    LOOSE_FIELDS: JSON.parse(/const LOOSE_FIELDS=(\[[^\]]*\])/.exec(fileSrc)[1]),
+    CATS: {},
+    CONTENT_LANGS: ["en"],
     scheduleDeskBranch: () => {},
     catalogLoaded: () => false,
     storeCatalog: () => true,
@@ -2492,6 +2495,7 @@ function deskMarkTests() {
          "function placeDeskMark(", "function showDeskMark(", "function dropDeskMark(", "function deskMarkSentence("]
         .map(sliceFn).filter(Boolean).join("\n") + "\n"
       + extractDecl(fileSrc, "function deskMarkOf(") + "\n"
+      + extractDecl(fileSrc, "function deskPackHolds(") + "\n"
       + extractDecl(fileSrc, "function sampleUntouched(") + "\n"
       + extractDecl(fileSrc, "function takeCatalog(") + "\n"
       + extractDecl(fileSrc, "function syncSampleMark(") + "\n"

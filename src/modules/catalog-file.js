@@ -671,34 +671,23 @@ function putKept(r){
   all[r.id]=r;
   return keptWrite(all);
 }
-/** True while the sample is still, word for word, the one that shipped. The test is
- *  "would an export differ from the sample?" - edits, additions, deletions, renames,
- *  role and quick-facts changes all clear the watermark: you have started making it
- *  yours. Ordering, favourites and hiding change none of it - they say where an entry
- *  sits, not what is in the file - so they leave the warning alone. */
+/** True while the sample is still, word for word, the one that shipped: the desk holds none of its own
+ *  changes (deskPackHolds), so edits, additions, deletions, renames in any language, icons, colours, role
+ *  and quick-facts changes all clear the watermark. Favourites and hiding are not content and change none
+ *  of it. */
 function sampleUntouched(){
-  const p=pack||{};
-  const noKeys=o=>!o||Object.keys(o).length===0;
-  const noItems=a=>!Array.isArray(a)||a.length===0;
-  return noKeys(p.overrides) && noItems(p.custom) &&
-         noItems(p.removed) && noItems(p.removedCats) && noItems(p.intentRemoved) &&
-         noKeys(p.catLabels) && noKeys(p.customCats) && noKeys(p.catRoles) &&
-         noKeys(p.intentOverrides) && noItems(p.intentCustom) &&
-         p.facts==null && p.who==null &&
-         /* Order is content, so a reordered sample is no longer the sample as shipped.
-            Reversible by construction: drag it back and this returns to true. */
-         cardOrderIsBase();
+  return !deskPackHolds();
 }
 /** THE SAME QUESTION THE WATERMARK ASKS, ASKED OF ANY CATALOG: would an export differ from the
- *  file this catalog came out of? The test above reads the personal layer alone and never the
- *  sample, so one predicate serves the watermark and the Library's Export button both. */
-function catalogEdited(){ return !sampleUntouched(); }
-/* WHETHER THE LAYER HOLDS ANYTHING AN EXPORT WOULD CARRY, for the desk's own file: the fields are
-   LOOSE_FIELDS, read directly, and presence counts for all but three. The category editor writes the icon
-   and the colour on every save, so those and the Polish name count only where they differ from what the
-   category would show with no pick at all. A declared language whose bag is not already one of those
-   fields counts the same way. Order counts as sampleUntouched counts it. */
-function deskBranchHolds(){
+ *  file this catalog came out of? It reads the personal layer alone and never the sample, so one
+ *  predicate serves the watermark, the Library's Export button and the desk's own file. */
+function catalogEdited(){ return deskPackHolds(); }
+/* WHETHER THE LAYER HOLDS ANYTHING AN EXPORT WOULD CARRY: the fields are LOOSE_FIELDS, read directly,
+   and presence counts for all but three. The category editor writes the icon and the colour on every
+   save, so those and the Polish name count only where they differ from what the category would show with
+   no pick at all. A declared language whose bag is not already one of those fields counts the same way.
+   Order counts as the shipped order does: dragged back, it stops counting. */
+function deskPackHolds(){
   const p=pack||{};
   const bare=(bag,k,read)=>{
     const m=p[bag];
@@ -719,11 +708,15 @@ function deskBranchHolds(){
     return Array.isArray(v) ? v.length>0 : !!v && typeof v==="object" && Object.keys(v).length>0;
   })) return true;
   const primary=CONTENT_LANGS[0]||"en";
-  if(CONTENT_LANGS.slice(1).some(l=>{
+  return CONTENT_LANGS.slice(1).some(l=>{
     const bag=catPackKey(l,primary);
     if(LOOSE_FIELDS.indexOf(bag)>=0) return false;
     return differs(bag,k=>catCatalogLabel(l,k));
-  })) return true;
+  });
+}
+/* The desk's own file is held while the layer holds changes or a flag. */
+function deskBranchHolds(){
+  if(deskPackHolds()) return true;
   return flagHolds(); /* plant:flag-holds */
 }
 /** Watermark visibility. The flag is read from storage rather than the live catalog because it
