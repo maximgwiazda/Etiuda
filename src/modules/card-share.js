@@ -441,11 +441,20 @@ function openInboxBubble(){
       if(carried.length) entry.next=JSON.parse(JSON.stringify(carried)); else delete entry.next;
       if(!Array.isArray(pack.custom)) pack.custom=[];
       pack.custom.push(entry);
-      savePack([entry.id]);
-      hooks.rebuildCards();
-      await hooks.writeDeskBranch();
-      await shareKeptNote(cur.from, cur.card && cur.card.id);
-      await shareDropItem(cur.id);
+      /* A refused write keeps nothing: the reply stays in the inbox, which is its only copy. */
+      if(savePack([entry.id])===false){
+        pack.custom=pack.custom.filter(x=>x!==entry);
+        busy(false);
+        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
+        return;
+      }
+      /* From here it is kept: a fault in what follows is not the person's to be told, and the reply leaves the list. */
+      try{
+        hooks.rebuildCards();
+        await hooks.writeDeskBranch();
+        await shareKeptNote(cur.from, cur.card && cur.card.id);
+      }catch(_){}
+      try{ await shareDropItem(cur.id); }catch(_){}
       inboxItems=inboxItems.filter(x=>x.id!==cur.id);
       deferredIds.delete(cur.id);
       if(!inboxItems.length) close(); else renderItem();
