@@ -246,6 +246,9 @@ if (TEST_DOOR && process.env.ETIUDA_TEST_DOCUMENTS) {
 }
 function defaultDeskRoot() { return path.join(app.getPath("documents"), "Etiuda"); }
 function defaultCatalogFolder() { return path.join(defaultDeskRoot(), "catalogs"); }
+/* The desk's own catalog folder where the default is in a place others reach and the person seated is not whose it is (storeFolderTurn):
+   in the desk's data on this computer, so no client syncs it; chosen by the same setting as any other. */
+function ownCatalogFolder() { return path.join(app.getPath("userData"), "catalogs"); }
 function rawCatalogFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const set = deskKeys[CATALOG_FOLDER_KEY];
@@ -276,6 +279,8 @@ function desksOf(root) {
    they picked it, so making it again would quietly stand in for a share that has gone away. */
 function ensureCatalogFolder() {
   const dir = defaultCatalogFolder();
+  /* Named in full only for the page already open when the desk turned back to it (storeFolderTurn): named by nothing, it is the default again. */
+  if (deskKeys && deskKeys[CATALOG_FOLDER_KEY] === dir) deskDropOwn(CATALOG_FOLDER_KEY);
   console.log("etiuda: catalog folder " + catalogFolder());
   if (catalogFolder() !== dir || !folderAnswers(dir)) return;
   try { fs.mkdirSync(dir, { recursive: true }); }
@@ -308,7 +313,7 @@ function giveSamples() {
   deskSetOwn(GIVEN_KEY, "1");
 }
 function builtInFiles() {
-  if (catalogFolder() !== defaultCatalogFolder()) return [];
+  if (catalogFolder() !== defaultCatalogFolder() && catalogFolder() !== ownCatalogFolder()) return []; /* plant:own-built-in */
   const own = ecFilesIn(catalogFolder()).map(f => path.basename(f).toLowerCase());
   return ecFilesIn(BUILT_IN_DIR).filter(f => own.indexOf(path.basename(f).toLowerCase()) < 0);
 }
@@ -5946,6 +5951,10 @@ function folderHost(folder, env, opts) {
   else if (low.indexOf("\\dropbox\\") >= 0 || low.indexOf("\\dropbox ") >= 0 || low.endsWith("\\dropbox")) cloud = "dropbox";
   else if (low.indexOf("\\google drive\\") >= 0 || low.endsWith("\\google drive") || low.indexOf(":\\my drive") >= 0
       || low.indexOf(":\\shared drives") >= 0 || low.indexOf(":\\mój dysk") >= 0 || low.indexOf(":\\dyski współdzielone") >= 0) cloud = "gdrive";
+  else if (low.indexOf("\\iclouddrive\\") >= 0 || low.endsWith("\\iclouddrive") || low.indexOf("\\icloud drive\\") >= 0 || low.endsWith("\\icloud drive")
+      || low.indexOf("\\mobile documents\\com~apple~clouddocs") >= 0) cloud = "icloud"; /* plant:host-icloud */
+  else if (low.indexOf("\\box\\") >= 0 || low.endsWith("\\box") || low.indexOf("\\box sync\\") >= 0 || low.endsWith("\\box sync")
+      || low.indexOf("\\cloudstorage\\box-") >= 0) cloud = "box"; /* plant:host-box */
   else if (typeof e.USERPROFILE === "string" && typeof e.OneDriveCommercial === "string" && e.OneDriveCommercial) {
     const home = e.USERPROFILE.replace(/\//g, "\\").replace(/\\+$/, "");
     if (home && slash.toLowerCase().indexOf(home.toLowerCase() + "\\") === 0) {
@@ -12693,7 +12702,7 @@ function signinNameForget() {
    folder itself. */
 let storeLayer = null;
 function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dirname, "sync", "store.cjs"))); }
-/* store.json beside desk.json, read whole or not at all: {format: 1, keys, said, off?, told?, until?, owed?, leave?, org?, full?, who?, made?, removed?, listed?, last?, ask?, aside?, apart?, left?}. `keys` the store's keys sealed by
+/* store.json beside desk.json, read whole or not at all: {format: 1, keys, said, off?, told?, until?, owed?, leave?, org?, full?, who?, made?, removed?, listed?, last?, ask?, aside?, apart?, left?, turn?}. `keys` the store's keys sealed by
    safeStorage as base64, "" where none are kept; `said` the reason the desk last said (sayOnce); `off` the person's own switch, absent where on;
    `told` once this computer has had its first look with sync on (firstSay); `until` the last store certificate's end, for the pause;
    `owed` the relay team id of a store Turn off everywhere ended that the licence service has not yet answered, sealed as `keys`; `leave`
@@ -12702,7 +12711,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
    the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Previous account; `apart` the catalog
    folder this account found holding another's catalogs, which its sync neither reads nor writes (storeApart); `left` when what came back to this
-   account was set aside (storeFileSaved). */
+   account was set aside (storeFileSaved); `turn` the catalog folder this account starts with, until the desk has turned to it (storeFolderTurn). */
 const STORE_FILE = "store.json";
 const STORE_ASIDE_RE = /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}(?: \(\d{1,6}\))?$/;
 function storeFileRead(text) {
@@ -12718,12 +12727,13 @@ function storeFileRead(text) {
     full: ok && d.full === true,
     ended: ok && d.ended === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "",
-    apart: ok && typeof d.apart === "string" ? d.apart.slice(0, 4000) : "", left: ok && Number.isSafeInteger(d.left) && d.left > 0 ? d.left : 0 }; /* plant:store-aside-name */
+    apart: ok && typeof d.apart === "string" ? d.apart.slice(0, 4000) : "", left: ok && Number.isSafeInteger(d.left) && d.left > 0 ? d.left : 0,
+    turn: ok && typeof d.turn === "string" && path.isAbsolute(d.turn) ? d.turn.slice(0, 4000) : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
     s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.ended === true ? { ended: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
-    s.aside ? { aside: s.aside } : {}, s.apart ? { apart: s.apart } : {}, s.left > 0 ? { left: s.left } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
+    s.aside ? { aside: s.aside } : {}, s.apart ? { apart: s.apart } : {}, s.left > 0 ? { left: s.left } : {}, s.turn ? { turn: s.turn } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
    takes it, a file kept before `who` existed losing its keys, leave and owed end. An account seated that is not the one last seated holds
@@ -13357,6 +13367,7 @@ function storeAsideFiles(dir) {
 /* WHETHER OTHERS REACH A CATALOG FOLDER: a network host, or a place a client syncs, by its path and by its real one (a mapped letter reads
    as its share, a link as its target). The records are read without the registry, whose programs would hold the window at a sign-in. */
 function storeFolderShared(dir) {
+  if (path.resolve(dir) === path.resolve(ownCatalogFolder())) return false;
   const there = p => {
     const h = folderHost(p, process.env);
     if (h.host || h.cloud || (process.platform === "linux" && !h.local)) return true;
@@ -13371,9 +13382,26 @@ function storeFolderShared(dir) {
     catch { if (path.dirname(at) === at) return true; } /* no disk answers for it */
   }
 }
+/* THE DESK TURNS TO THE FOLDER THE ACCOUNT STARTS WITH (store.json `turn`): its own setting as it left it, or the desk's own folder in place
+   of one holding another account's catalogs, so the Library, the watch and the sync all read that one and the other is not touched. */
+function storeFolderTurn() {
+  const s = storeState(), own = ownCatalogFolder(), to = s.turn || (storeApart() ? own : "");
+  if (!to) return;
+  if (to === own) fs.mkdirSync(own, { recursive: true });
+  if (path.resolve(rawCatalogFolder()) !== path.resolve(to)) {
+    deskSetOwn(CATALOG_FOLDER_KEY, to); /* plant:folder-turn */
+    if (rawCatalogFolder() !== to) throw new Error("the catalog folder could not be set");
+    catalogFolderChanged();
+    deskSyncedTell({ [CATALOG_FOLDER_KEY]: to }, null);
+  }
+  s.turn = ""; s.apart = "";
+  storeSave();
+}
 /* Whether a set-aside leaves the catalog folder as it is: others reach it, or it does not answer. */
 function storeFolderLeft(dir) { return !folderAnswers(dir) || storeFolderShared(dir); }
 
+/* What the page keeps of the catalog loaded beside the catalog itself: the one it took or refused, and the file it came from. */
+const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogFileAt"];
 /* `begun` is called once the state files are copied and before anything moves; `owner` is the account whose content it is. {folder, kept}:
    the dated folder, or "" where nothing was set aside; `kept` where a set-aside failed and what could not be put back is still in that
    folder. The catalog files are the person's own folder's, a team's mirror never, and stay where others reach that folder. */
@@ -13413,18 +13441,21 @@ function storeSetAside(begun, owner) {
     /* The catalog loaded on the desk goes aside with the rest (in the copy of desk.json above), so the next account does not see it. */
     if (hasKey("eCatalog")) clear.eCatalog = null; /* plant:aside-catalog */
     if (hasKey("eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
+    for (const k of CATALOG_USE_KEYS) if (hasKey(k)) clear[k] = null; /* plant:aside-catalog-taken */
     /* Marked before the keys go, so a stop between the two leaves a copy that brings back nothing the desk does not already hold. */
     storeOwnerKeep(aside, { who: owner, at: at, keys: true }); /* plant:aside-keys-mark */
     if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error("desk.json could not be updated"); /* plant:answer-aside-clear */
     /* The floors that refuse an older edition go aside too (in the copy of desk.json above), so what the last account was handed never
        refuses the next one's own catalogs; a floor under a team lead's pinned key is the team's and stays. */
     const leads = new Set(Object.keys(teamPins).map(t => String(teamPins[t] && teamPins[t].public)));
-    let floors = false;
+    let floors = recentCatalogs.length > 0;
+    releaseOpened(); /* plant:aside-opened */
+    recentCatalogs = []; /* plant:aside-recents */
     for (const id of Object.keys(catalogRevs)) {
       for (const pub of Object.keys(catalogRevs[id] || {})) if (!leads.has(pub)) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */
       if (!Object.keys(catalogRevs[id] || {}).length) delete catalogRevs[id];
     }
-    if (floors) persistDeskEnvelope();
+    if (floors) { persistDeskEnvelope(); syncJumpList(); }
     deskSyncedTell(clear, null, k => L.follows("k:" + k));
     return { folder: aside, kept: false };
   } catch (e) {
@@ -13450,7 +13481,7 @@ function storeSetAside(begun, owner) {
    another form, or its sync's ledger names as removed since, stays in the folder. Each part leaves the folder as it is put in place, or is
    marked done, so a stop or a failure anywhere is taken up again at the next look and nothing is brought back twice. */
 function storeBackOwed(who) {
-  const shut = storeApart() || !folderAnswers(rawCatalogFolder());
+  const shut = !folderAnswers(rawCatalogFolder());
   return storeAsides(who).filter(a => !(a.files && shut));
 }
 function storeBringBack(who) {
@@ -13477,7 +13508,7 @@ function storeAsideState(dir) {
 const STORE_OWN_FIELDS = ["off", "owed", "marked", "markWhy", "ended", "told", "until", "made", "listed", "said"];
 function storeBackOne(a) {
   const s = storeState(), raw = path.resolve(rawCatalogFolder()), at = Math.min(a.at, Date.now());
-  const desk = storeAsideDesk(a.dir), was = storeAsideState(a.dir), store = path.join(a.dir, "store");
+  const desk = storeAsideDesk(a.dir), store = path.join(a.dir, "store");
   const own = fs.existsSync(store) && !fs.existsSync(storeSyncDir());
   /* An item this desk's own ledger names as removed was removed since, and is not brought back over it. */
   let ledger = {};
@@ -13489,8 +13520,7 @@ function storeBackOne(a) {
     a.keys = false;
     storeOwnerKeep(a.dir, a); /* plant:back-keys-once */
   }
-  /* Back in the folder they came from, though others reach it; in any other only where it is the person's own. */
-  const names = storeAsideFiles(a.dir), place = folderAnswers(raw) && (!storeApart() || (desk.raw === raw && was.apart !== raw)); /* plant:back-place */
+  const names = storeAsideFiles(a.dir), place = folderAnswers(raw); /* plant:back-place */
   if (place) for (const n of names) {
     const from = path.join(a.dir, n), to = path.join(raw, n);
     fs.mkdirSync(raw, { recursive: true });
@@ -13532,6 +13562,7 @@ function storeBackKeys(desk, gone, legacy, at) {
     if (!has(deskKeys, key)) patch[key] = keys[key]; /* plant:back-catalog */
     else if (deskKeys[key] !== keys[key]) whole = false;
   }
+  if (has(patch, "eCatalog")) for (const key of CATALOG_USE_KEYS) if (typeof keys[key] === "string" && !has(deskKeys, key)) patch[key] = keys[key];
   /* A name filled from a sign-in is whoever signed in last before the set-aside, so only a typed one, or one cleared, is this person's. */
   const name = typeof keys.eAgent === "string" ? keys.eAgent : "", auto = signinAgentAutoRead(keys.eAgentAuto), here = signinAgentAutoRead(deskKeys.eAgentAuto);
   if (!(auto && auto.name === name) && (name || (keys.eAgentAuto === "typed" && !legacy))) { /* plant:back-name */
@@ -13541,7 +13572,9 @@ function storeBackKeys(desk, gone, legacy, at) {
     } else if (deskKeys.eAgent !== name) whole = false;
   }
   for (const item of Object.keys(add).concat("k:eAgent")) times[item] = has(savedAt, item) ? savedAt[item] : at;
-  let floors = false;
+  const recent = (Array.isArray(desk.doc.recentCatalogs) ? desk.doc.recentCatalogs : []).filter(f => typeof f === "string" && f && recentCatalogs.indexOf(f) < 0);
+  let floors = recent.length > 0;
+  recentCatalogs = recentCatalogs.concat(recent).slice(0, RECENT_CATALOGS_MAX); /* plant:back-recents */
   const revs = desk.doc.catalogRevs, table = v => !!v && typeof v === "object" && !Array.isArray(v);
   for (const id of table(revs) ? Object.keys(revs) : []) {
     if (!CATALOG_ID_RE.test(id) || !table(revs[id])) continue;
@@ -13557,6 +13590,7 @@ function storeBackKeys(desk, gone, legacy, at) {
     try { if (!patchDesk(JSON.stringify(patch))) throw new Error("desk.json could not be updated"); } finally { deskSavedWas = null; }
     deskSyncedTell(patch, null);
   } else if (floors) persistDeskEnvelope();
+  if (recent.length) syncJumpList();
   return whole;
 }
 /* A folder brought back in full goes: the copies first and its owner's mark last, so one half gone is still known as done with. One that
@@ -13581,6 +13615,7 @@ async function storeStartNow() {
   if (storeStarting || !who || !storeOffered()) return false; /* plant:start-offer */
   if (!storeHeld() && !storeMine()) return false;
   for (const a of storeAsides(who, true)) if (!a.kept) storeAsideRetire(a.dir); /* plant:retire-again */
+  if (!storeHeld()) try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); return false; } /* plant:turn-again */
   if (!storeHeld() && !storeBackOwed(who).length) return false;
   storeStarting = true;
   try {
@@ -13595,6 +13630,10 @@ async function storeStartNow() {
       /* This account's own choices, read before anything moves and kept in the write that names it the owner, so no stop parts the two. */
       const mineWas = storeAsides(who).find(a => a.keys), chosen = mineWas ? storeAsideState(mineWas.dir) : null;
       const last = s.last, raw = path.resolve(rawCatalogFolder()), left = storeFolderLeft(raw), theirs = s.apart !== raw;
+      /* The catalog folder this account had, unless it held that one apart; a folder made before its owner was kept does not say whose the
+         catalogs in a place others reach are. A folder left where it is holds the earlier account's, so any other account turns from it. */
+      const had = mineWas ? chosen.turn || storeAsideDesk(mineWas.dir).raw : "", its = !!had && chosen.apart !== had && !(mineWas.legacy && left && theirs && had === raw); /* plant:start-folder */
+      const turn = its ? had : left ? ownCatalogFolder() : raw; /* plant:start-apart */
       set = storeSetAside(() => {
         /* This account is named the one last seated, and owing its start, only as its set-aside begins (after the copies of the earlier
            account's state, before the first move). */
@@ -13605,15 +13644,11 @@ async function storeStartNow() {
       if (set.folder) { s.aside = path.basename(set.folder); storeSave(); }
       if (set.kept) storeAsideSay = "kept";
       if (!set.folder || set.kept) return false;
-      /* A folder left where it is holds the earlier account's catalogs, unless that account held it apart and this one left it as its own. */
-      let apart = left;
-      const mine = left && !theirs ? storeAsides(who)[0] : null;
-      if (mine) try { apart = storeAsideDesk(mine.dir).raw !== raw || storeAsideState(mine.dir).apart === raw; } catch { apart = true; } /* plant:start-apart */
       s.who = who; s.last = who; s.ask = who;
       s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:start-keys */
       s.removed = ""; s.listed = ""; s.marked = ""; s.markWhy = ""; s.ended = false;
       s.until = 0; delete s.off; s.said = ""; delete s.told; s.full = false; s.left = 0;
-      s.apart = apart ? raw : "";
+      s.apart = left && turn !== raw ? raw : ""; s.turn = turn !== raw ? turn : "";
       if (chosen) for (const k of STORE_OWN_FIELDS) s[k] = chosen[k]; /* plant:back-choices */
       storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
       if (!storeAccess || storeAccess.who !== who) { storeAccess = null; s.org = false; }
@@ -13622,6 +13657,7 @@ async function storeStartNow() {
     storeSyncStop(); storeSyncing = null; /* plant:start-syncing */
     /* Nothing is brought back over a store.json that still names the earlier account as the owner of what the desk holds. */
     if (held && !storeSave()) return false; /* plant:start-owner-first */
+    if (held) try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); return false; }
     if (!storeBringBack(who) && held) return false; /* plant:start-back */
     if (held) { s.ask = ""; storeSave(); } /* plant:start-who */
     if (set) storeAsideSay = "start";
@@ -15976,6 +16012,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
      that is not there. */
   app.whenReady().then(() => {
     dropSessionStorage(); hardenSession(); applyThemeSource();
+    try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
     const dir = catalogFolder();
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);

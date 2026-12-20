@@ -200,6 +200,12 @@ try {
       mountsNull: lx(home, () => null) === false,
       cloud: api.folderHost("/home/alice/Dropbox/team", {}, io(tab())).cloud === "dropbox"
         && lx("/home/alice/Dropbox/team", tab()) === false,
+      icloud: ["C:\\Users\\alice\\iCloudDrive\\team", "D:\\iCloud Drive", "/Users/alice/Library/Mobile Documents/com~apple~CloudDocs/team"]
+        .every(f => api.folderHost(f, { SystemDrive: "C:" }, { platform: "win32" }).cloud === "icloud" && api.shareDropsWatch(f, { SystemDrive: "C:" }, { platform: "win32" })),
+      box: ["C:\\Users\\alice\\Box\\team", "C:\\Users\\alice\\Box", "C:\\Users\\alice\\Box Sync\\team", "/Users/alice/Library/CloudStorage/Box-Box/team"]
+        .every(f => api.folderHost(f, { SystemDrive: "C:" }, { platform: "win32" }).cloud === "box" && api.shareDropsWatch(f, { SystemDrive: "C:" }, { platform: "win32" })),
+      namedLike: ["C:\\Users\\alice\\iCloudDriven\\team", "C:\\Users\\alice\\Toolbox\\team", "C:\\Users\\alice\\Box files\\team"]
+        .every(f => api.folderHost(f, { SystemDrive: "C:" }, { platform: "win32" }).local === true),
       winSys: api.folderHost("C:\\Users\\alice\\catalogs", { SystemDrive: "C:" }, { platform: "win32" }).local === true,
       winOther: api.folderHost("D:\\catalogs", { SystemDrive: "C:" }, { platform: "win32" }).local === false,
       winUnc: api.folderHost("\\\\nas\\catalogs", { SystemDrive: "C:" }, { platform: "win32" }).host === "nas",
