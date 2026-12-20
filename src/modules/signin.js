@@ -231,6 +231,7 @@ function whenDoorLowers(fn){
 function tellFirstSigninClosed(){
   const w=firstSigninWaits; firstSigninWaits=[];
   w.forEach(fn=>fn());
+  tabsRemovedSay();
 }
 function firstSigninOpenNow(){ return !!firstSigninOpen; }
 function firstSigninMarkHtml(){
@@ -813,7 +814,9 @@ function doorLaterHtml(v, ds){
   }
   /* Where no order page is set the person with no seat is told what brings one. */
   const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
-  const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
+  /* A computer that keeps its account refuses a Sign out, so none is offered. */
+  const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
+  const quiet=managedFull ? [] : replaced ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
@@ -1524,6 +1527,25 @@ function syncSay(s){
   const h=eHost();
   try{ if(h && typeof h.storeSaid==="function") h.storeSaid(); }catch(e){ /* the shell has gone */ } /* plant:sync-said-told */
 }
+/* Conversations of this account's that were kept too long and removed: said each time the desk opens to it, until dismissed. */
+function tabsRemovedSay(){
+  const h=signinHost();
+  if(!h || typeof h.tabsRemoved!=="function") return;
+  setTimeout(()=>{
+    let at=0;
+    try{ at=h.tabsRemoved(); }catch(e){ /* the shell has gone */ }
+    if(!(at>0) || doorHolds()) return;
+    syncNoticeBubble("eTabsRemoved",
+      named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."),"{DATE}",syncDate(at)), "",
+      ()=>$("#signinBtn"), false, ()=>{ try{ h.tabsRemovedSeen(); }catch(e){ /* the shell has gone */ } });
+  },1400);
+}
+/* What a Sign out means for the open conversations, or "" where the shell does not say. */
+function signoutTabsWords(){
+  const h=signinHost();
+  return !h || typeof h.tabsSealed!=="boolean" ? "" : h.tabsSealed ? t("After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.")
+    : t("This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.");
+}
 /* The row's conflict line was painted where the person sees it: the shell stops counting the versions kept so far; they stay kept. */
 function syncOpened(){
   const h=eHost();
@@ -1569,6 +1591,7 @@ function wireSignin(){
   }, true);
   paintSigninButton();
   syncSay(syncNow());
+  if(!doorHolds()) tabsRemovedSay();
   syncInviteAsk();
 }
 
@@ -1624,6 +1647,7 @@ export {
   signinWaiting,
   signinWaitingWords,
   signinKeepsAccount,
+  signoutTabsWords,
   signinCapHolds,
   signinNow,
   signinOnChange,
