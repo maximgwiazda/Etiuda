@@ -324,6 +324,8 @@ function landDoor(){
 function raiseDoor(){
   if(!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
   try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */
+  /* What the person has open and typed is in the shell's session before anyone else can sign in, to go aside with them. */
+  try{ if(typeof hooks.saveSession==="function") hooks.saveSession(); }catch(e){}
   try{ const h=eHost(); if(h && typeof h.closePicker==="function") h.closePicker(); }catch(e){}
   if(signinOpen) closeSigninPanel(false);
   /* A shortcut being recorded would take the door's first key. */

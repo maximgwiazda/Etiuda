@@ -295,6 +295,16 @@ function boot(){
     saveOwnWork: catalogFile.saveOwnWork,
     betweenConversations: tabs.betweenConversations,
     unsavedEditors: ()=>dialog.edUnsaved()+facts.factsUnsaved(),
+    saveSession: tabs.saveTabSession,
+    heldTyping: ()=>({editors:dialog.edTypingNow(), facts:facts.factsTypingNow()}),
+    typingBack: t=>{
+      /* An entry no longer here is not opened: a reply, a scenario or a category by its id. */
+      dialog.edTypingBack(t.editors, {
+        card: id=>{ if(id==null || cardModel.findCard(id)) cardEditor.openCardEditor(id); },
+        intent: id=>{ const i=id==null ? null : intentId.intentIdxOfId(id); if(i==null || i>=0) editors.openIntentEditor(i); },
+        category: k=>{ if(k!=null && CATS[k]) editors.openCategoryEditor(k); }});
+      facts.factsTypingBack(t.facts);
+    },
   });
   /* The language this window last showed, which seeds the first tab; a first run starts in the
      interface's own, which follows the system. syncLangSeg clamps it to what the catalog speaks. */
@@ -462,6 +472,8 @@ function boot(){
 
   // The chrome's saved language, the first entry's focus, and the greeting watch
   onOpen.wireOnOpen();
+  /* Typing handed back with this person's session is given once the opening has landed and the desk works for them (tabs.js typingDue). */
+  launchMarkMod.whenLaunchLanded(()=>signin.whenDoorLowers(()=>tabs.giveTypingDue(hookSlots.hooks.typingBack)));
 
   // The tour wiring, and the sample mark
   tour.wireTourUi();

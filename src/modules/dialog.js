@@ -1367,6 +1367,42 @@ function closeAllDialogs(){
 }
 /* How many editors hold unsaved changes, for the question a quit asks. */
 function edUnsaved(){ return edDirtyWins().length; }
+/* THE TYPING OF EVERY EDITOR HOLDING UNSAVED CHANGES, as plain data that goes aside with its person (tabs.js heldTypingNow): the kind of
+   editor, its entry, what is typed, what the entry gave when it opened, and the entry's signature then. */
+function edTypingNow(){
+  const out=[];
+  edWins.forEach(r=>{
+    let st=null, typed=null;
+    if(r===edActiveWin){
+      if(edHeld){ if(edHeld.dirty){ st=edHeld; typed=edHeld.typed; } }
+      else if(edDirty()){ st={kind:edPlaceKind, entry:edEntry, baseTyped:edBaseTyped, sig:edSubjectSig}; typed=edTyped(); }
+    } else if(r.shell && r.state && r.state.baseline!==null && edFormState(r.shell)!==r.state.baseline){ st=r.state; typed=edTyped(r.shell); }
+    if(!st || !typed || ED_PLACE_KINDS.indexOf(st.kind)<0) return;
+    out.push({kind:st.kind, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null});
+  });
+  return out;
+}
+/* The typing given back to its person: each editor opened again on its entry by `open[kind]`, and the fields the person typed put back over
+   what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
+   entry changed elsewhere. An entry no longer here opens nothing. */
+function edTypingBack(list, open){
+  const same=(a,b)=>!!(a && b && Array.isArray(a.fields) && Array.isArray(b.fields) && a.fields.length===b.fields.length
+    && (a.segs||[]).length===(b.segs||[]).length && String(a.keys)===String(b.keys));
+  (Array.isArray(list) ? list : []).forEach(h=>{
+    if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+    const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]}, base=h.base;
+    try{ open[h.kind](h.entry); }catch(e){ return; }
+    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(h.entry==null ? "" : h.entry)) return;
+    let under=null;
+    if(same(base,was)){
+      const tf=was.fields.map((v,i)=>v!==base.fields[i]), ts=was.segs.map((v,i)=>v!==base.segs[i]), now=edTyped();
+      if(same(now,was)) under=now.fields.some((v,i)=>tf[i] && v!==base.fields[i] && v!==was.fields[i]) || now.segs.some((v,i)=>ts[i] && v!==base.segs[i] && v!==was.segs[i]);
+      edRetype(was, {f:i=>tf[i], s:i=>ts[i]});
+    } else edRetype(was);
+    const now=edSubjectNow();
+    if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(ED_LINES[h.kind].elsewhere); refreshDialogReset(); }
+  });
+}
 function edDirtyWins(){
   const out=[];
   edWins.forEach(r=>{
@@ -1426,5 +1462,5 @@ export {
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edMarkClean, edDirty, edUnsaved, edStepLang,
+  edNavHtml, edWireNav, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
 };

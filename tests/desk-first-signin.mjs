@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 82;
+const EXPECTED = 84;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -348,7 +348,7 @@ const ASKS = {
   },
 };
 /* WHO SIGNS IN OVER WHAT THE LAST PERSON LEFT: an editor typed in, a Quick facts edit typed and left by closing its panel, a conversation
-   named and one closed. The Quick facts draft is held as the editor's typing is: there for the same person, gone for another. The shell takes the account's
+   named and one closed. The Quick facts draft is held as the editor's typing is: there for the same person, out of another's sight. The shell takes the account's
    address off the desk as it signs out (`out`) and puts the next one's on before it says the sign-in, which it says twice. An empty
    `before` is a first account that gave no address; `restart` ends the desk while signed out and starts it again with its conversations, which a quit seals. What is left on the page once the second is seated, and whether the sign-in screen came down before the
    page started again. */
@@ -389,6 +389,53 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
   });
   await ctx.close();
   return Object.assign(r, { none: r.again && !r.editor && !r.open && !r.closed && !r.facts, all: !r.again && r.editor && r.open && r.closed && r.facts });
+}
+/* WHAT A PERSON HAD TYPED COMES BACK TO THEM: the session the shell hands this person's page at its load carries an editor's typing and
+   a Quick facts draft (shell/main.js storeTabsBack). The page typed both, its session was read, the page then put them down; at its next
+   load with that session handed back the editor stands open on that reply with the typing in it and Quick facts resumes the draft. With
+   `changed`, the reply was saved with other words in between, and the editor says so as it says a change made elsewhere. */
+async function typedBack(url, changed) {
+  const { ctx, page } = await workingDesk(browser, url, "");
+  const wait = ms => page.evaluate(ms => new Promise(r => setTimeout(r, ms)), ms);
+  const id = await page.evaluate(() => { const c = document.querySelector("#list .card"); c.querySelector('[data-act="edit"]').click(); return c.dataset.id; });
+  await page.waitForSelector("#modalCard textarea", { visible: true, timeout: 10000 });
+  await page.evaluate(() => {
+    const ta = document.querySelector("#modalCard textarea");
+    ta.value = "ZZZ " + ta.value; ta.dispatchEvent(new Event("input", { bubbles: true }));
+    toggleFactsPanel(); document.getElementById("factsEditBtn").click();
+    const f = document.getElementById("factsEdit"); f.value += " QQDRAFT"; f.dispatchEvent(new Event("input", { bubbles: true })); closeFactsPanel();
+  });
+  await wait(600);
+  const handed = await page.evaluate(() => sessionStorage.getItem("eSessionTabs") || "");
+  let saved = !changed;
+  await page.evaluate(() => closeAllDialogs());
+  if (changed) {
+    await page.evaluate(id => document.querySelector('#list .card[data-id="' + id + '"] [data-act="edit"]').click(), id);
+    await page.waitForSelector("#modalCard textarea", { visible: true, timeout: 10000 });
+    await page.evaluate(() => {
+      const ta = document.querySelector("#modalCard textarea");
+      ta.value = "Changed there " + ta.value; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("meSave").click();
+    });
+    await wait(600);
+    saved = await page.evaluate(id => /Changed there/.test(JSON.stringify(findCard(id))), id);
+    await page.evaluate(() => closeAllDialogs());
+  }
+  await page.evaluateOnNewDocument(h => { if (!sessionStorage.getItem("handedOnce")) { sessionStorage.setItem("handedOnce", "1"); sessionStorage.setItem("eSessionTabs", h); } }, handed);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch-out"), { timeout: 20000 });
+  await page.waitForFunction(() => !!document.querySelector("#modalCard textarea"), { timeout: 5000 }).catch(() => {});
+  await wait(400);
+  const r = await page.evaluate(() => {
+    const ta = document.querySelector("#modalCard textarea"), note = document.querySelector("#modal .modal-note");
+    const out = { editor: !!ta && /^ZZZ /.test(ta.value), elsewhere: !!note && /changed elsewhere/.test(note.textContent) };
+    if (!factsPanelOpen()) toggleFactsPanel();
+    const fp = document.getElementById("factsPanel");
+    out.facts = !!fp && fp.classList.contains("editing") && /QQDRAFT/.test(document.getElementById("factsEdit").value);
+    return out;
+  });
+  await ctx.close();
+  return Object.assign(r, { carried: /ZZZ/.test(handed) && /QQDRAFT/.test(handed), saved });
 }
 /* A copy counted and not yet written when the desk stops or goes to another account. `desk` is the file's keys; each patch is kept with the
    load that sent it. Before the word of a sign-in the shell takes the last person's keys off the desk and tells the page: `gone`. */
@@ -1010,10 +1057,17 @@ try {
     ["fs7e the same account signing in again finds its editor, its conversation and the closed one", { address: "First@example.invalid" }, r => r.all],
     ["fs7f a seat that lapsed and came back leaves them where they were, with no address to tell by", { before: "", out: false, stop: DOOR_VIEW({ signedIn: "microsoft", seat: "lapsed" }) }, r => r.all],
     ["fs7g nor does another account after the desk was quit signed out and started again, and whose it was is kept in no readable form", { restart: true, address: "second@example.invalid" }, r => r.none && !r.lowered && !r.readable],
-    ["fs7h the same account after such a start finds its conversation", { restart: true, address: "first@example.invalid" }, r => !r.again && r.open && !r.readable],
+    ["fs7h the same account after such a start finds its conversation, its editor's typing and its Quick facts draft", { restart: true, address: "first@example.invalid" }, r => !r.again && r.open && r.editor && r.facts && !r.readable],
     ["fs7i nor does another account of the same provider and display name, the second giving no address, told apart as the shell tells them", { name: "Ann Lee", address: "", first: SEATED_VIEW({ who: "a".repeat(32) }), view: SEATED_VIEW({ who: "b".repeat(32) }) }, r => r.none && !r.lowered]]) {
     const r = await nextPerson(ENGINE_URL, how).catch(e => ({ threw: e.message }));
     check(want(r) === true, label + " (" + JSON.stringify(r) + ")");
+  }
+
+  for (const [changed, label] of [
+    [false, "fs7j the page's session carries an editor's typing and a Quick facts draft, and handed back at a load it reopens the editor on that reply with the typing and resumes the draft"],
+    [true, "fs7k with the reply saved with other words in between, the editor given back keeps the typing and says the reply changed elsewhere"]]) {
+    const r = await typedBack(ENGINE_URL, changed).catch(e => ({ threw: e.message }));
+    check(r.carried === true && r.saved === true && r.editor === true && r.facts === true && r.elsewhere === changed, label + " (" + JSON.stringify(r) + ")");
   }
 
   for (const [how, label] of [

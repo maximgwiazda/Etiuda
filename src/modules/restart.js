@@ -23,7 +23,7 @@ import { rebuildCards } from "./rebuild.js";
 import { rebuildRailMQ, syncRailLayout, placeRailNow } from "./rail-panel.js";
 import { syncPillsCollapse } from "./pills-box.js";
 import { drawIntentRail } from "./rail-list.js";
-import { initTabs, drawPills, tabs, saveTabSession, dropConversations } from "./tabs.js";
+import { initTabs, drawPills, tabs, saveTabSession, dropConversations, dropTyping } from "./tabs.js";
 import { syncSampleMark } from "./catalog-file.js";
 import { paintCatNow, paintCatPrivate, paintCatWaiting } from "./catalog-offer.js";
 import { syncRoleWheel } from "./agent.js";
@@ -83,6 +83,7 @@ function restartDesk(){
    typed, in an editor, a bubble or a conversation, is in front of this one or can be called back. The shell has set the last person's work
    aside by now, so nothing this page still holds of it is written to the desk. */
 function startForAnother(){
+  try{ dropTyping(); }catch(e){}
   try{ dropConversations(); }catch(e){} /* plant:another-drops-conversations */
   eDeskHandOver(DESK_OWNER_KEY); /* plant:handed-over-silent */
   location.reload();
