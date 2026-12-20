@@ -1908,6 +1908,8 @@ export {
   watchTabPath,
   TAB_KEY,
   tabs,
+  snapshotActiveTab,
+  tabHasWork,
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,

@@ -534,7 +534,7 @@ try {
     /* The person's own switch for rewording says only that, turned off, nothing is sent by Reword or Your own words?; it is drawn only
        where the organisation's model is in force (db9). */
     const TRUE_WITH_ORG = ["Not sent. No model is named for the AI service.", "Asks the model for a one-word answer.",
-      "Paraphrase on a reply and Your own words? in Quick replies send the reply's text"];
+      "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction"];
     const found = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n")
       .map(l => /^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?\s*$/.exec(l)).filter(Boolean)
       .map(m => ({ en: JSON.parse("\"" + m[1] + "\""), pl: JSON.parse("\"" + m[2] + "\"") }))
@@ -808,21 +808,21 @@ try {
         both: "The organisation's model at api.openai.com ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.",
         search: "The organisation's model at api.openai.com ranks the search. The search text is sent there, with up to 12 short pieces of the replies being ranked.",
         suggest: "The organisation's model at api.openai.com ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the replies being ranked.",
-        R: "At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.",
+        R: "At your press, the text to paraphrase, correct or translate and the instruction go there too.",
         noneOff: "The organisation's model at api.openai.com is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.",
-        noneOn: "The organisation's model at api.openai.com is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.",
+        noneOn: "The organisation's model at api.openai.com is set. With both switches off, only the text to paraphrase, correct or translate and the instruction are sent to it, at your press.",
         rowOff: "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to api.openai.com, and nowhere else.",
-        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to api.openai.com and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.",
+        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to api.openai.com and nowhere else. So are the text to paraphrase, correct or translate and the instruction, when pressed.",
       },
       pl: {
         both: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi.",
         search: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi.",
         suggest: "Model organizacji pod adresem api.openai.com ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi.",
-        R: "Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+        R: "Po kliknięciu trafiają tam też tekst do sparafrazowania, poprawienia albo przetłumaczenia i polecenie.",
         noneOff: "Model organizacji pod adresem api.openai.com jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
-        noneOn: "Model organizacji pod adresem api.openai.com jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+        noneOn: "Model organizacji pod adresem api.openai.com jest ustawiony. Przy wyłączonych obu przełącznikach trafiają do niego tylko, po kliknięciu, tekst do sparafrazowania, poprawienia albo przetłumaczenia i polecenie.",
         rowOff: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do api.openai.com i nigdzie indziej.",
-        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafiają tam też tekst do sparafrazowania, poprawienia albo przetłumaczenia i polecenie.",
       },
     };
     /* The shell's state as each case has it: rewordOn true or false with an address, true with no address (no organisation's model to send to),
@@ -957,8 +957,8 @@ try {
      copywriter's words (section 4 of her file) in both languages, no quotation marks in them, off hiding Reword on every card and
      telling the shell, and the ordering's two switches left as they were. */
   const RW_LABEL = { en: "Paraphrasing and translation", pl: "Parafrazowanie i tłumaczenie" };
-  const RW_HINT = { en: "Paraphrase on a reply and Your own words? in Quick replies send the reply's text or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.",
-    pl: "Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają treść odpowiedzi albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane." };
+  const RW_HINT = { en: "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.",
+    pl: "Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają tekst i polecenie do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane." };
   const wireRw = (pg, at) => pg.evaluate(a => {
     window.__rw = { at: a, on: true, calls: [] };
     window.E_HOST.aiState = () => ({ model: true, org: !!window.__rw.at, reword: window.__rw.on ? window.__rw.at : "", rewordAt: window.__rw.at, rewordOn: window.__rw.on });
@@ -1037,7 +1037,7 @@ try {
      The stand-in's aiState flips between two reads (wireRw's reads the switch afresh), the person turns Rewording off and on in Settings, and
      this check never calls syncOrgMark itself and never reloads: the mark's tip and the AI section's lede carry the Rewording sentence only
      while the switch is on. */
-  const REWORD_SAID = "At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.";
+  const REWORD_SAID = "At your press, the text to paraphrase, correct or translate and the instruction go there too.";
   const rwMarkFollows = async (pg) => {
     const problems = [], ledeProblems = [];
     await pg.evaluate(() => { localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {} localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); });
@@ -1064,7 +1064,7 @@ try {
     await pg.evaluate(() => { try { closeScreenTab("settings"); } catch (e) {} });
     await pg.evaluate(() => openSettings("all")); await sleep(150);
     const rowSaid = () => pg.evaluate(() => (document.querySelector('[data-row="orgmodel"] .set-label small') || {}).textContent || "");
-    const ROW_SAID = "So are the words or reply to paraphrase, correct or translate, when pressed.";
+    const ROW_SAID = "So are the text to paraphrase, correct or translate and the instruction, when pressed.";
     if ((await rowSaid()).indexOf(ROW_SAID) < 0) ledeProblems.push("model row on at the start");
     await press("off");
     if ((await rowSaid()).indexOf(ROW_SAID) >= 0) ledeProblems.push("off: the model row's line still says it");
