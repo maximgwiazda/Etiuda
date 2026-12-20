@@ -576,9 +576,10 @@ function createStoreSync(o) {
   let ch = null, at = "", revNow = -1, keysNow = null, certNow = null, busy = false, reached = "";
   let state = (() => { const s = o.load(); return plain(s) && plain(s.ledger) && Array.isArray(s.kept) ? s : { rt: "", ledger: {}, kept: [] }; })();
   const mirrorOf = rt => path.join(o.mirrorRoot, rt);
-  function theirs(io, rt) {
+  const listed = rt => (keysNow && keysNow.rt === rt ? keysNow.devices : []);
+  function theirs(io, rt, devices) {
     const out = [], fileOf = {};
-    const ids = new Set((keysNow && keysNow.rt === rt ? keysNow.devices : []).map(d => d.id));
+    const ids = new Set((devices || listed(rt)).map(d => d.id));
     for (const rel of io.list()) {
       const m = /^desks\/(k-[0-9a-f]{16})\/sync\.json$/.exec(rel);
       if (!m || m[1] === o.me.id || !ids.has(m[1])) continue;
@@ -850,11 +851,12 @@ function createStoreSync(o) {
   }
   /* Whether another computer on the list holds all this one's place does, each item as it stands there or later. A computer that leaves the
      list is read by none after, so until then what it synced last is in no one else's reach. A place that does not read cannot be told, so it
-     is not carried; only a store this computer never synced to holds nothing of it. */
-  function carried(rt) {
+     is not carried; only a store this computer never synced to holds nothing of it. A computer still marked `back` is passed over: the relay may
+     not hold its place. `devices` is the list to judge on, the last look's where none is given. */
+  function carried(rt, devices) {
     const io = o.io(mirrorOf(rt)), b = io.read(syncRel(o.me.id));
     if (!b) return state.rt !== rt && !fs.existsSync(mirrorOf(rt));
-    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(io, rt).list;
+    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(io, rt, (devices || listed(rt)).filter(d => d.back !== true)).list; /* plant:carried-back */
     /* Its content there to be read: a setting's value, a catalog's bytes in some listed computer's place; a removal has none. */
     const whole = (i, e) => e.h === null || (i.startsWith("f:") ? list.some(q => { const f = io.read(fileRel(q.by, i)); return !!f && sha(f.toString("utf8")) === e.h; }) : typeof e.v === "string");
     return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i])) && whole(i, t.items[i])));
