@@ -39764,6 +39764,7 @@ What is typed here stays in this browser.`;
     }, null, from);
   }
   function mergeById(held2, now) {
+    if (now == null) return held2;
     const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
     if (Array.isArray(held2) && Array.isArray(now)) {
       const idOf = (x) => plain(x) && typeof x.id === "string" ? "o:" + x.id : typeof x === "string" ? "s:" + x : "j:" + JSON.stringify(x);

@@ -87,8 +87,9 @@ function clearLocalMemory(){
   offerUndo(syncClearKind() ? "Content changes cleared" : "Local changes cleared", ()=>{ if(clearedHold===was) clearedHold=null; putBack(was); }, null, from);
 }
 /* BRING BACK PUTS THE HELD LAYER INTO WHAT STANDS NOW, BY ID: a card, entry or member made since the clear stays beside what comes
-   back, and where both hold the same id the one made since stands. A list keeps the held order, then what is new. */
+   back, and where both hold the same id the one made since stands. A list keeps the held order, then what is new. A field a later save wrote as none does not stand over the held text. */
 function mergeById(held,now){
+  if(now==null) return held; /* plant:bring-back-null */
   const plain=v=>!!v && typeof v==="object" && !Array.isArray(v);
   if(Array.isArray(held) && Array.isArray(now)){
     const idOf=x=>plain(x) && typeof x.id==="string" ? "o:"+x.id : typeof x==="string" ? "s:"+x : "j:"+JSON.stringify(x);
