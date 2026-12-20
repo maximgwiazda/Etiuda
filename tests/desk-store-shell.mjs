@@ -1677,6 +1677,8 @@ async function answerStartRollbackScene(src) {
   const asideDir = path.join(UD, "Previous account");
   const leftovers = fs.existsSync(asideDir) ? fs.readdirSync(asideDir) : [];
   const view = T.storeView();
+  /* While A's work is still on the desk B's sign-in waits: the page is told of no working sign-in, and that it did not complete. */
+  const shown = T.signinView(), waits = shown.signedIn === "" && shown.works !== true && shown.said === "signin-state";
   /* The failed try leaves the desk held: store.json differs from what it was by the two names that say so. */
   const exAsk = t => { const j = JSON.parse(t); delete j.ask; delete j.last; return JSON.stringify(j); };
   const held = !!ans && ans.ok === false && storeTree(UD) === treeBefore
@@ -1690,9 +1692,9 @@ async function answerStartRollbackScene(src) {
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
   const named = st1.ask === whoB && st1.last === whoA && !merging;
   /* The next look tries again, and where the move now succeeds the desk starts from this account. */
-  const again = await startOf(T, UD);
-  const ok = held && named && again.ok === true && !fs.existsSync(path.join(catDir, "alpha.ec")) && T.storeView().line === "on";
-  return { ok, detail: brief({ ans, held, named, again: again.ok, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
+  const again = await startOf(T, UD), after = T.signinView(), seated = after.signedIn !== "" && after.works === true;
+  const ok = held && named && waits && again.ok === true && seated && !fs.existsSync(path.join(catDir, "alpha.ec")) && T.storeView().line === "on";
+  return { ok, detail: brief({ ans, held, named, waits, again: again.ok, seated, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
 }
 
 /* (x6w) After the set-aside, A's keys, leave and owed end still never reach B. */
@@ -4539,7 +4541,7 @@ const LEGS = [
   ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return finds its content where it was and sets none of it aside, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
   ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return sets B's content aside in its turn and brings A's back, its folder gone (before what was set aside came back, the second lay beside the first)"],
   ["x6sn", answerStartNewAccountScene, "a second account with no store yet: A's content is set aside and B's store is made empty with nothing of A's uploaded"],
-  ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so; the next look tries again and, the move now succeeding, starts from this account"],
+  ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so, and the page is told of no working sign-in while it is; the next look tries again and, the move now succeeding, starts from this account, its sign-in told"],
   ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave and owed store/end still never reach B"],
   /* RETIRED (etiuda:open-set-aside removed after the set-aside notice was dropped): x6o, x6r, x6l, x6a. */
   ["sa1", cameBackScene, "what was set aside of A's comes back when A is seated again, the relay unreached or not: catalogs, cards, settings, the loaded and kept catalogs, the floors; A's later edits from another computer stand over A's older unsent ones, kept as a version, and what was never sent reaches it; B and A in turn lose nothing, mix nothing and leave one folder"],
