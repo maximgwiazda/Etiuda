@@ -1553,7 +1553,15 @@
     "pl": "Dziękuję, {NAME_VOCATIVE}. Już to sprawdzam i za dwie, trzy minuty wracam z odpowiedzią."
    },
    "k": "chwila moment sprawdzam checking czekanie wait minuty minutes",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "next": [
+    {
+     "to": "c-holding-still-on-it"
+    },
+    {
+     "to": "c-holding-the-answer-by-email"
+    }
+   ]
   },
   {
    "id": "c-holding-asking-the-studio",
@@ -1581,7 +1589,12 @@
     "pl": "To zajmie trochę więcej czasu, {NAME_VOCATIVE}. Żeby nie trzeba było czekać na czacie, odpowiedź wyślę mailem jeszcze dziś. Czy adres z zamówienia jest właściwy?"
    },
    "k": "mail email później later odpowiedź answer adres address",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "next": [
+    {
+     "to": "c-closing-summary-by-email"
+    }
+   ]
   },
   {
    "id": "c-holding-the-maker-will-answer",
@@ -1986,7 +1999,8 @@
     "pl": "Nie dla rzeczy z personalizacją, której nie przyjmujemy z powodu zmiany zdania."
    },
    "k": "anulować cancel rezygnacja cancellation wysłane sent odesłać",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-orders-confirmation-sent-again",
@@ -2105,7 +2119,8 @@
     "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni jutro, bez żadnych opłat."
    },
    "k": "brak missing brakuje papier paper karton box niekompletne incomplete",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-orders-the-wrong-piece-sent",
@@ -2122,7 +2137,8 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni jutro, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pomyłka mistake zły wrong inny different wymiana swap kurier courier",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-orders-late-leaving-the-studio",
@@ -2368,7 +2384,12 @@
     "pl": "Przepraszam za to czekanie, {NAME_VOCATIVE}. Przewoźnik ma w tym tygodniu jednodniowe opóźnienie, a paczka czeka w kolejce w sortowni. Pilnuję jej i napiszę, gdy tylko ruszy dalej."
    },
    "k": "opóźnienie delay późno late sortownia depot kurier courier",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "next": [
+    {
+     "to": "c-delivery-tracking-standing-still"
+    }
+   ]
   },
   {
    "id": "c-delivery-tracking-standing-still",
@@ -2386,7 +2407,13 @@
     "pl": "Przepraszam, {NAME_VOCATIVE}. Gdy śledzenie stoi w miejscu dwa dni, czas zapytać, więc zgłaszam sprawę przewoźnikowi i napiszę, gdy tylko odpowie. Gdyby paczka zaginęła, wyślemy nową."
    },
    "k": "śledzenie tracking stoi stuck zaginęła lost reklamacja enquiry kurier courier",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true,
+   "next": [
+    {
+     "to": "c-delivery-marked-delivered-not-arrived"
+    }
+   ]
   },
   {
    "id": "c-delivery-marked-delivered-not-arrived",
@@ -2441,7 +2468,8 @@
     "pl": "Dla paczki, która jest już u kuriera; przed wysyłką adres zmienia się w samym zamówieniu."
    },
    "k": "adres address zmiana change przekierowanie redirect kurier courier",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-delivery-an-order-in-two-boxes",
@@ -2613,7 +2641,8 @@
     "pl": "Przykro mi, że karton miał tak ciężką drogę, {NAME_VOCATIVE}. Czy można go otworzyć i sprawdzić zawartość? Jeśli wszystko jest całe, to najważniejsze, i dziękuję za informację. Jeśli coś się stłukło, wystarczą dwa zdjęcia, rzeczy i kartonu, a przyślemy nową sztukę albo oddamy pieniądze, bez odsyłania czegokolwiek."
    },
    "k": "karton box zgnieciony crushed stłuczone smashed zdjęcia photos",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-delivery-a-label-for-sending-back",
@@ -2754,7 +2783,12 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo przykro mi, że paczka dotarła w takim stanie; zaraz to naprawimy. Proszę o dwa zdjęcia: uszkodzonej rzeczy i kartonu, w którym przyszła. Tylko tyle potrzebujemy do zgłoszenia u przewoźnika, a potłuczonych kawałków nie trzeba potem przechowywać."
    },
    "k": "stłuczone smashed pęknięte cracked zdjęcia photos kurier courier",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "next": [
+    {
+     "to": "c-damaged-a-new-one-or-the-money"
+    }
+   ]
   },
   {
    "id": "c-damaged-though-the-box-looked-fine",
@@ -2788,7 +2822,8 @@
     "pl": "Dobrze, że wszystko w środku jest całe. Dziękuję za informację o kartonie; przekazuję ją osobom, które pakują zamówienia. Gdyby później wyszło coś jeszcze, na przykład cienkie pęknięcie, wystarczy napisać, a wymienimy tę rzecz."
    },
    "k": "karton box zgnieciony crushed cały whole pakowanie packing",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-damaged-a-new-one-on-its-way",
@@ -2806,7 +2841,13 @@
     "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Nowy egzemplarz wyjedzie z pracowni jutro, zapakowany jeszcze staranniej. Nie trzeba za nic dopłacać ani niczego odsyłać. Link do śledzenia przesyłki przyjdzie mailem, gdy tylko paczka ruszy.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "nowa new wymiana replacement wysyłka dispatch śledzenie tracking",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true,
+   "next": [
+    {
+     "to": "c-closing-after-a-problem-put-right"
+    }
+   ]
   },
   {
    "id": "c-damaged-refund-instead",
@@ -2824,7 +2865,13 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Jeśli wygodniej będzie nie czekać na nowy egzemplarz, cała kwota razem z kosztem dostawy wróci jeszcze dziś na kartę; bank zwykle księguje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać."
    },
    "k": "pieniądze money refund karta card oddać",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true,
+   "next": [
+    {
+     "to": "c-damaged-the-refund-has-gone-out"
+    }
+   ]
   },
   {
    "id": "c-damaged-a-new-one-or-the-money",
@@ -2843,7 +2890,16 @@
     "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Co będzie lepsze: nowa sztuka z pracowni czy cała kwota razem z dostawą z powrotem na kartę? W obu przypadkach niczego nie trzeba odsyłać."
    },
    "k": "wybór choice nowa new pieniądze money wymiana replacement",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true,
+   "next": [
+    {
+     "to": "c-damaged-a-new-one-on-its-way"
+    },
+    {
+     "to": "c-damaged-refund-instead"
+    }
+   ]
   },
   {
    "id": "c-damaged-one-piece-of-a-set",
@@ -2899,7 +2955,8 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Cała kwota razem z kosztem dostawy wróciła dziś na kartę; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Bardzo żałuję, że ta rzecz nie dotarła na stół w całości. Mamy nadzieję, że następna przyjedzie dokładnie taka, jaka wyszła z pracowni.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pieniądze money refund karta card bank wysłane sent",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-damaged-a-crack-found-later",
@@ -2973,7 +3030,13 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Na zwrot jest 14 dni i nie trzeba podawać przyczyny. Etykietę zwrotną prześlę jeszcze dziś mailem, a pieniądze wrócą na kartę w ciągu trzech dni od chwili, gdy paczka do nas dotrze.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "refund oddać odesłać zwrócić",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true,
+   "next": [
+    {
+     "to": "c-returns-packing-the-piece"
+    }
+   ]
   },
   {
    "id": "c-returns-courier-collection",
@@ -3008,7 +3071,8 @@
     "pl": "Oczywiście. Można odesłać jedną rzecz, a resztę zatrzymać; wtedy zwracamy kwotę za tę jedną. Etykietę prześlę jeszcze dziś mailem, a pieniądze będą na karcie w ciągu trzech dni od chwili, gdy paczka do nas dotrze."
    },
    "k": "część partial jedna one reszta rest zamówienie order",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-packing-the-piece",
@@ -3026,7 +3090,12 @@
     "pl": "[step]\nRzecz najlepiej owinąć papierem, w którym przyszła, albo ściereczką kuchenną. Kubek podróżuje najbezpieczniej, gdy i do środka włoży się trochę papieru.\n\n[step]\nWolne miejsce w kartonie warto wypełnić tak, żeby przy lekkim potrząśnięciu nic się nie przesuwało. Zgnieciona gazeta sprawdzi się idealnie.\n\n[step]\nEtykietę zwrotną wystarczy nakleić na stary adres i paczka jest gotowa do drogi."
    },
    "k": "pakowanie packing karton box papier paper owinąć wrap",
-   "bodyShape": "steps"
+   "bodyShape": "steps",
+   "next": [
+    {
+     "to": "c-returns-status-refund-on-its-way"
+    }
+   ]
   },
   {
    "id": "c-returns-label-once-more",
@@ -3060,7 +3129,8 @@
     "pl": "Przykro mi, że czekanie poszło na marne, {NAME_VOCATIVE}. Wystarczy wskazać dzień roboczy, a zamówię nowy odbiór i osobiście go dopilnuję. Kurier znów przywiezie etykietę, więc paczkę wystarczy zapakować i mieć pod ręką."
    },
    "k": "kurier courier odbiór collection nie przyjechał missed",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-status-refund-on-its-way",
@@ -3077,7 +3147,13 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Paczka do nas dotarła i wszystko w niej jest w porządku. Pieniądze wracają już na kartę, którą opłacono zamówienie; bank zwykle pokazuje je w ciągu trzech dni roboczych."
    },
    "k": "status refund pieniądze money karta card bank",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true,
+   "next": [
+    {
+     "to": "c-returns-when-the-money-reaches-your-card"
+    }
+   ]
   },
   {
    "id": "c-returns-status-parcel-still-on-its-way",
@@ -3094,7 +3170,8 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za odesłanie. Paczka jest jeszcze u kuriera i powinna dotrzeć do pracowni w ciągu dnia lub dwóch. Zaraz po rozpakowaniu pieniądze zostaną zwrócone, a potwierdzenie przyjdzie mailem."
    },
    "k": "status paczka parcel kurier courier droga way",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-when-the-money-reaches-your-card",
@@ -3112,7 +3189,8 @@
     "pl": "Pieniądze wysyłamy w ciągu trzech dni od chwili, gdy paczka dotrze do pracowni, na kartę, którą opłacono zamówienie. Bank zwykle księguje je w ciągu kolejnych trzech dni roboczych, więc od dotarcia paczki mija najwyżej około tygodnia."
    },
    "k": "pieniądze money refund karta card bank termin kiedy when",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-the-credit-note",
@@ -3147,7 +3225,8 @@
     "pl": "Oczywiście. Zamiast zwrotu pieniędzy i nowego zamówienia wystarczy wskazać inny kolor albo wzór. Odłożę go jeszcze dziś i wyślę, gdy tylko pierwszy egzemplarz do nas wróci."
    },
    "k": "wymiana exchange kolor colour wzór pattern swap",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-exchange-colour-between-firings",
@@ -3203,7 +3282,8 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Prezent można odesłać w ciągu 14 dni, jak każdą rzecz z pracowni, i bez podawania przyczyny. Pieniądze wrócą jednak na kartę osoby, która za niego zapłaciła, więc jeśli sprawa ma zostać między nami, dyskretniej będzie wymienić go na inny kolor albo wzór. Które rozwiązanie będzie lepsze?"
    },
    "k": "prezent gift obdarowany recipient wymiana exchange dyskretnie",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-a-personalised-piece",
@@ -3271,7 +3351,8 @@
     "pl": "Tak, oczywiście. Rzeczy z drugiego gatunku można zwrócić tak samo jak każdą inną: w ciągu 14 dni, bez podawania przyczyny, a pieniądze wrócą na kartę w ciągu trzech dni od chwili, gdy paczka do nas dotrze. Drobny ślad z pieca to jedyne, co odróżnia je od pozostałych."
    },
    "k": "drugi gatunek seconds przecena discount ślad mark",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-wrong-piece-sent",
@@ -3288,7 +3369,8 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych, a tę drugą kurier odbierze spod drzwi na nasz koszt, w wybrany dzień roboczy, z gotową etykietą. Kiedy kurier może przyjechać?"
    },
    "k": "pomyłka mistake wrong inny zamiana swap koszt cost",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-broken-nothing-to-send-back",
@@ -3306,7 +3388,8 @@
     "pl": "Wystarczą dwa zdjęcia, {NAME_VOCATIVE}: uszkodzonej rzeczy i kartonu, w którym przyszła. Potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, a stłuczonej rzeczy nie trzeba nigdzie odsyłać. Skorupy świetnie sprawdzą się za to jako drenaż na dnie doniczki."
    },
    "k": "stłuczone broken zdjęcia photos skorupy shards drenaż",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-returns-a-fault-not-a-return",
@@ -3414,7 +3497,8 @@
     "pl": "Siateczka cienkich linii na szkliwie to spękania. Powstają, gdy szkliwo i glina pod nim kurczą się podczas stygnięcia w trochę innym tempie. W naczyniu, z którego się pije, to wada, a nie ozdoba, więc proszę o zdjęcie: jeśli to spękania, do wyboru jest nowy egzemplarz albo zwrot pieniędzy."
    },
    "k": "spękania crazing siateczka web linie lines szkliwo glaze",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-faults-crazing-a-test-with-tea",
@@ -3502,7 +3586,8 @@
     "pl": "Dziękuję za zdjęcie, {NAME_VOCATIVE}. To włoskowate pęknięcie w dnie, czyli wada po naszej stronie. Nowy kubek wyjedzie z pracowni w ciągu dwóch dni roboczych. Starego nie trzeba odsyłać: świetnie posłuży jako przybornik na długopisy albo, na podstawce, jako wazonik dla kilku kwiatków."
    },
    "k": "nowy replacement pęknięcie crack wymiana kubek mug",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-faults-handle-came-off",
@@ -3537,7 +3622,8 @@
     "pl": "Jeśli ucho było odłamane już po otwarciu paczki, {NAME_VOCATIVE}, traktujemy to jak uszkodzenie w transporcie, a wtedy wszystko idzie jeszcze prościej. Wystarczą dwa zdjęcia, kubka i kartonu, a potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, bez odsyłania czegokolwiek."
    },
    "k": "transport transit dostawa delivery karton box odłamane",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-faults-missing-from-the-parcel",
@@ -3723,7 +3809,8 @@
     "pl": "Pieniądze wracają tą samą drogą, którą przyszły: na kartę, jeśli płatność była kartą, a przy BLIKU i przelewie na konto bankowe, z którego zapłacono. Wysyłamy je w ciągu trzech dni od chwili, gdy paczka dotrze do pracowni, a faktura korygująca przychodzi w tej samej wiadomości, więc w papierach też wszystko się zgadza."
    },
    "k": "zwrot refund blik przelew transfer karta card konto account",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-payments-discount-code-not-accepted",
@@ -3808,7 +3895,8 @@
     "pl": "Gotowe, {NAME_VOCATIVE}: zamówienie jest anulowane, a cała kwota wraca dziś tą samą drogą, którą przyszła. Bank zwykle pokazuje ją w ciągu trzech dni roboczych. Do zobaczenia przy innej okazji."
    },
    "k": "anulowanie cancel zwrot refund kwota amount",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-payments-payment-received-the-confirmation",
@@ -3842,7 +3930,8 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Cała kwota razem z kosztem dostawy wróci na kartę jeszcze dziś; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać. Przykro mi, że ta rzecz nie zdążyła trafić na stół."
    },
    "k": "stłuczona broken zwrot refund dostawa delivery",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-payments-workshop-paying-for-a-place",
@@ -3961,7 +4050,8 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Proszę o pełną nazwę firmy, adres i NIP. Fakturę wystawię jeszcze dziś i prześlę mailem.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "firma company nip vat biuro office",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-invoices-a-trade-order",
@@ -4013,7 +4103,8 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Proszę o dane dokładnie w takiej postaci, w jakiej mają się znaleźć na fakturze: nazwę, adres, a w przypadku firmy także NIP. Faktura korygująca wyjdzie mailem jeszcze dziś i niczego nie trzeba odsyłać."
    },
    "k": "dane details nazwa name adres address nip vat",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-invoices-credit-note-for-a-refund",
@@ -4801,7 +4892,8 @@
     "pl": "Faktura przychodzi mailem przy każdym zapisie, tak jak przy każdym zamówieniu. Jeśli ma być wystawiona na firmę, proszę o nazwę, adres i NIP, a wystawię ją jeszcze dziś."
    },
    "k": "faktura invoice firma company nip vat",
-   "bodyShape": "plain"
+   "bodyShape": "plain",
+   "commits": true
   },
   {
    "id": "c-workshops-choosing-the-glaze",
@@ -5496,7 +5588,7 @@
    },
    "body": {
     "en": "The next batch in that glaze comes out of the kiln on [date], and a new piece will leave the studio for you within two working days of it. If that's longer than you'd like to wait, a piece in another glaze can leave within two working days instead, or the full price can go back to your card.",
-    "pl": "Kolejna partia w tym szkliwie wyjdzie z pieca [data], a nowa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych od tego dnia. Jeśli to zbyt długie czekanie, w tym samym czasie może wyjechać rzecz w innym szkliwie albo cała kwota może wrócić na kartę."
+    "pl": "Kolejna partia w tym szkliwie wyjdzie z pieca [data], a nowa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych od tego dnia. Jeśli to zbyt długie czekanie, rzecz w innym szkliwie może wyjechać w ciągu dwóch dni roboczych albo cała kwota może wrócić na kartę."
    },
    "k": "wymiana replacement partia batch czekanie wait wypał firing",
    "bodyShape": "plain"

@@ -253,7 +253,7 @@ function mtReadings(){
   row("state",S(()=>document.body.classList.contains("rail-on")?"docked":"hidden / overlay"));
   row("panel width cap",S(()=>railMaxWidth()+"px"));
   row("dock threshold",S(()=>RAIL_DOCK_MIN+"px window ("+(innerWidth>=RAIL_DOCK_MIN?"met":"not met - panel auto-hides")+")"));
-  sec("Personal state");
+  sec("Changes on this desk");
   row("shortcuts rebound",S(()=>{
     const raw=JSON.parse(lsGet("eShortcuts")||"null");
     return raw?Object.keys(raw).length:0;
@@ -576,7 +576,7 @@ const mtPages=()=>[
   {key:"catalog", icon:"categories", name:t("Catalog")},
   {key:"storage", icon:"data", name:t("Storage and desk")},
   {key:"layout", icon:"layout", name:t("Layout and scenario panel")},
-  {key:"state", icon:"user", name:t("Personal state")}
+  {key:"state", icon:"user", name:t("Changes on this desk")}
 ];
 const mtLede=()=>({
   engine:t("What runs Etiuda Desk here, and what the screen offers it."),

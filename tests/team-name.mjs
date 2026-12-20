@@ -217,7 +217,7 @@ const W = {
     seat: "A seat on the team Sales desk; it renews by itself.", seatNone: "A seat on a team; it renews by itself." },
   /* MOVED: "Zespół osoby Ada", the lead's full name; a team never renamed is named by the lead's first name, in Polish in the genitive. */
   pl: { of: "Zespół Ady", led: "Prowadzi Ada", tile: "Sales desk, prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
-    libNone: "Publikuje lider zespołu. Cały zespół korzysta z tej samej wersji.",
+    libNone: "Publikuje lider zespołu. Cały zespół korzysta z tego samego wydania.",
     seat: "Miejsce w zespole: Sales desk; odnawia się samo.", seatNone: "Miejsce w zespole; odnawia się samo." },
 };
 /* The team's own row of the Teams page (the one whose Leave names TEAM), and the label it opens with. */

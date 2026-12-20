@@ -216,8 +216,8 @@ try {
   ST.lsSet("eUiLang", "pl");
   const pl = [TR.trustMarkHtml(V2.V2_SIG_INVALID, true, ""), TR.trustOfferLine(V2.V2_SIG_UNKNOWN, false), TR.trustMarkHtml(V2.V2_SIG_NONE, true, "Ewa"), TR.trustMarkHtml(V2.V2_SIG_UNKNOWN, true, "")];
   ST.lsSet("eUiLang", "en");
-  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Zmieniono po podpisaniu\. Należy poprosić lidera zespołu o nową wersję\."/.test(pl[0])
-    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu\. Podpisaną wersję może przekazać lider zespołu: Ewa\."/.test(pl[2])
+  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Zmieniono po podpisaniu\. Należy poprosić lidera zespołu o nowe wydanie\."/.test(pl[0])
+    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu\. Podpisane wydanie może przekazać lider zespołu: Ewa\."/.test(pl[2])
     && /aria-label="Nieznany podpis" tabindex="0" data-tip="Ten komputer nie rozpoznaje podpisu\."/.test(pl[3]),
     "2f a desk that reads Polish is told in Polish, on both surfaces (MOVED: the key's names Podpisany and Niepodpisany)");
 
