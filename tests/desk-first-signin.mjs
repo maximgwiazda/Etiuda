@@ -413,10 +413,12 @@ async function countPending(url, how) {
   await stands();
   await page.evaluate(() => document.querySelector('#list .card [data-act="fav"]').click());
   await sleep(1700);
-  const r = await page.evaluate((how, out, back) => {
+  const r = await page.evaluate(async (how, out, back) => {
     const desk = () => JSON.parse(sessionStorage.getItem("desk")), counts = () => JSON.stringify(Object.entries(desk()).filter(([k]) => /(^e|~)(Stats|Days)$/.test(k)));
     const was = counts();
     document.querySelector("#list .card .txt").click();
+    /* A copy is counted once the clipboard has answered, so the scene waits for that answer and not for the write. */
+    await new Promise(r => setTimeout(r, 100));
     const held = counts() === was;
     if (how === "stop") { window.__say(out, ["signin"]); return { held, sent: counts() !== was }; }
     document.querySelector('#list .card [data-act="fav"]').click();
