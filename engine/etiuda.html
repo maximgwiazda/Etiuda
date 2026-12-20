@@ -4026,8 +4026,9 @@ body.e-first-signin #railHit,
 body.e-first-signin #intentRail,
 body.e-first-signin #lanes,
 body.e-first-signin .fills,
-body.e-first-signin #tabsWrap,
 body.e-first-signin .stage>.scroller>.shell{display:none!important}
+/* The tab strip leaves unseen and keeps its place: it gives the band its height, and the band is one height on every screen. */
+body.e-first-signin #tabsWrap{visibility:hidden!important} /* plant:door-band-height */
 body.e-first-signin header{padding-bottom:0;border-bottom:0}
 body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .fs-screen{grid-area:1/1;position:relative;z-index:2;min-height:0;background:var(--bg);color:var(--ink);overflow:auto;display:flex;flex-direction:column}

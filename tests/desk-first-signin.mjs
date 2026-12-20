@@ -307,7 +307,8 @@ try {
         listHidden: !!(scr && scr.querySelector("#fsMore") && scr.querySelector("#fsMore").hidden),
         bandVisible: !!bRect && bRect.height > 20,
         hasBrand: !!(band && band.querySelector(".brand[aria-label='Etiuda Desk']")),
-        chromeHidden: (!tabs || getComputedStyle(tabs).display === "none")
+        /* The strip stays laid out, for the band's height (opening-legs.mjs o17), with nothing of it drawn. */
+        chromeHidden: !!tabs && [tabs, ...tabs.querySelectorAll("*")].every(e => getComputedStyle(e).visibility === "hidden")
           && (!fills || getComputedStyle(fills).display === "none")
           && (!pills || getComputedStyle(pills).display === "none")
           && (!rail || getComputedStyle(rail).display === "none"),
