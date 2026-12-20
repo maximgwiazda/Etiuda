@@ -77,6 +77,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   minimize: () => ipcRenderer.send("etiuda:window", "minimize"),
   maximize: () => ipcRenderer.send("etiuda:window", "maximize"),
   close: () => ipcRenderer.send("etiuda:window", "close"),
+  quit: () => ipcRenderer.send("etiuda:window", "quit"),
   /* The shell asks before the window closes, and the page answers: "none", "asked", then "close" or "stay". */
   onAskClose: (fn) => ipcRenderer.on("etiuda:ask-close", () => fn()),
   closeAnswer: (a) => ipcRenderer.send("etiuda:close-answer", String(a || "")),

@@ -6006,7 +6006,8 @@ const CARD_B = {
     check("host.js", "1012c2 the desktop host's question reaches the conversations, and their answer goes back to the shell",
       () => eq([heardAsk.length, toShell.join()].join("|"), "1|none"));
 
-    /* The Menu's Close Etiuda Desk: hidden without a window to close, shown and pressed under the desktop host. */
+    /* The Menu's Quit Etiuda Desk: hidden without a window to quit, shown and pressed under the desktop host, where it asks
+       the shell to quit (never to close, which the tray setting may turn into a hide). */
     const HM = await import(MOD("header-menus.js"));
     const menu = el({ hidden: true }), quit = el({ hidden: true }), sep = el({ hidden: true });
     Object.assign(byId, { "#settingsBtn": el(), "#settingsMenu": menu, "#moreBtn": el(), "#moreMenu": el({ hidden: true }),
@@ -6015,14 +6016,23 @@ const CARD_B = {
     delete globalThis.window.E_HOST;
     HM.wireHeaderMenus();
     const browser = [quit.hidden, sep.hidden].join("/");
-    let quitPressed = 0;
-    globalThis.window.E_HOST = { close() { quitPressed++; } };
+    let quitPressed = 0, closePressed = 0;
+    globalThis.window.E_HOST = { close() { closePressed++; }, quit() { quitPressed++; } };
     HM.wireHeaderMenus();
     const desk = [quit.hidden, sep.hidden].join("/");
     menu.hidden = false;
     menu.onclick({ target: { closest: () => ({ dataset: { act: "quit" } }) } });
-    check("header-menus.js", "1012m1 the Menu's Close Etiuda Desk is hidden in a browser, and under the desktop host it shows, closes the Menu and closes the window as the band's button does",
-      () => eq([browser, desk, menu.hidden, quitPressed].join("|"), "true/true|false/false|true|1"));
+    check("header-menus.js", "1012m1 the Menu's Quit Etiuda Desk is hidden in a browser, and under the desktop host it shows, closes the Menu and asks the shell to quit, never to close",
+      () => eq([browser, desk, menu.hidden, quitPressed, closePressed].join("|"), "true/true|false/false|true|1|0"));
+    const tplMenu = (await import("node:fs")).readFileSync(join(MODDIR, "..", "template.html"), "utf8");
+    const quitLabel = (/id="menuQuit"[^>]*>([^<]*)</.exec(tplMenu) || [])[1];
+    const UQ = await import(MOD("ui-lang.js"));
+    const hadQ = UILANG_STORE.lsGet("eUiLang");
+    UILANG_STORE.lsSet("eUiLang", "pl");
+    const quitPl = UQ.t("Quit Etiuda Desk");
+    if (hadQ == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", hadQ);
+    check("header-menus.js", "1012m2 the Menu item reads Quit Etiuda Desk in English and Zakończ Etiudę Desk in Polish, the tray's own words, and stands where Close Etiuda Desk stood",
+      () => eq([quitLabel, quitPl, /menu-sep" id="menuQuitSep"[^>]*><\/div>\s*<button[^>]*id="menuQuit"/.test(tplMenu)].join("|"), "Quit Etiuda Desk|Zakończ Etiudę Desk|true"));
 
     /* ---- context-menu.js: each object's rows, and what each row presses. Stand-ins that answer closest() for the
        selectors the menus ask, and keep every click dispatched at them. */

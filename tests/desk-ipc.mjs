@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 175;
+const EXPECTED = 176;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -1893,6 +1893,68 @@ try {
     if (!d6Update) d6UpdateWhy = JSON.stringify({ hid: hid, hides: w.hides, prevented: w.lastPrevented, quits: appQuits - q0, second: typeof mainTest.onSecondInstance });
   } catch (e) { d6UpdateWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6Update, "D6-update-close an installer close of a window that had hidden still ends the process (" + d6UpdateWhy + ")");
+
+  /* The Menu's Quit Etiuda Desk goes down the window's own close, so it asks as the X does, and unlike the X it ignores the tray
+     setting: nothing hides, whichever way that setting stands, and the person's "stay" leaves the X as it was. */
+  let d6MenuQuit = false, d6MenuQuitWhy = "";
+  const wasFrom = RecWin.fromWebContents;
+  try {
+    const shape = {};
+    for (const quitOnClose of [false, true]) {
+      if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(quitOnClose);
+      const w = winFor();
+      w.hides = 0;
+      w.hide = () => { w.hides++; };
+      const heard = {};
+      w.on = (k, fn) => { heard[k] = fn; };
+      mainTest.wireHold(w, () => {});
+      w.close = function () {
+        this.closes++;
+        const ev = closeEv();
+        (heard.close || noop)(ev);
+        this.lastPrevented = ev.prevented;
+        if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
+      };
+      RecWin.fromWebContents = () => w;
+      const press = act => onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), act);
+      const q0 = appQuits;
+      press("quit");
+      const asked = w.sent.filter(ch => ch === "etiuda:ask-close").length;
+      mainTest.closeAnswered(w, "asked");
+      mainTest.closeAnswered(w, "stay");
+      const stayed = [appQuits - q0, w.hides, w.etiudaCloseAsking === false].join("/");
+      press("close");
+      const xAfterStay = quitOnClose ? appQuits - q0 : w.hides; /* off: the X asks and quits nothing yet; on: it hides */
+      mainTest.closeAnswered(w, "stay");
+      w.hides = 0;
+      press("quit");
+      mainTest.closeAnswered(w, "asked");
+      mainTest.closeAnswered(w, "close");
+      const gone = [appQuits - q0, w.hides].join("/");
+      shape[quitOnClose ? "off" : "on"] = [asked, stayed, xAfterStay, gone].join("|");
+    }
+    const bare = winFor();
+    bare.hides = 0; bare.hide = () => { bare.hides++; };
+    const heardB = {};
+    bare.on = (k, fn) => { heardB[k] = fn; };
+    mainTest.wireHold(bare, () => {});
+    bare.close = function () {
+      this.closes++;
+      const ev = closeEv();
+      (heardB.close || noop)(ev);
+      if (!ev.prevented && appOn["window-all-closed"]) appOn["window-all-closed"]();
+    };
+    RecWin.fromWebContents = () => bare;
+    if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(false);
+    const q1 = appQuits;
+    onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), "quit");
+    mainTest.closeAnswered(bare, "none");
+    const none = [appQuits - q1, bare.hides].join("/");
+    d6MenuQuit = shape.on === "1|0/0/true|1|1/0" && shape.off === "1|0/0/true|0|1/0" && none === "1/0";
+    if (!d6MenuQuit) d6MenuQuitWhy = JSON.stringify({ shape: shape, none: none });
+  } catch (e) { d6MenuQuitWhy = String(e && e.message || e).split("\n")[0]; }
+  finally { RecWin.fromWebContents = wasFrom; mainTest.setQuitting(false); }
+  check(d6MenuQuit, "D6-menu-quit the Menu's Quit asks as a close does, with the tray setting on or off hides nothing and quits when the page answers none or close, and stay leaves the quit unmade and the X as the setting says (" + d6MenuQuitWhy + ")");
 
   let d6Login = false, d6LoginWhy = "";
   try {

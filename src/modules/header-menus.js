@@ -65,8 +65,8 @@ function wireHeaderMenus(){
   wireUpdateOffer();
   wireOrgModel();
   wireSignin();
-  /* Close Etiuda stands in the Menu where there is a window to close, and closes it as the band's own button does. */
-  const host=eHost(), canClose=!!(host && typeof host.close==="function");
+  /* Quit Etiuda stands in the Menu where the shell can quit; it asks as a close does and never hides into the tray. */
+  const host=eHost(), canClose=!!(host && typeof host.quit==="function");
   ["#menuQuit","#menuQuitSep"].forEach(s=>{ const el=$(s); if(el) el.hidden=!canClose; });
   $("#settingsBtn").onclick=e=>{
     e.stopPropagation();
@@ -89,7 +89,7 @@ function wireHeaderMenus(){
     else if(act==="rail"){ toggleRail(); }
     else if(act==="pills"){ togglePills(); }
     else if(act==="picker"){ closeSettingsMenu(); eOpenPicker(); }
-    else if(act==="quit"){ closeSettingsMenu(); const h=eHost(); if(h && typeof h.close==="function") h.close(); }
+    else if(act==="quit"){ closeSettingsMenu(); const h=eHost(); if(h && typeof h.quit==="function") h.quit(); }
     else if(act==="update-see"){ closeSettingsMenu(); openUpdatePage(); }
     else if(act==="update-later"){ closeSettingsMenu(); updateLater(); }
   };

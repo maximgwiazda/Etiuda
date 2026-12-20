@@ -8131,8 +8131,8 @@ if (process.platform === "win32") {
   } catch (e) { console.error("etiuda: the accent watch could not be set - " + e.message); }
 }
 
-/* The three the band's own buttons ask for. One channel, one switch: a renderer that can name
-   an arbitrary method on the window is a wider door than three verbs need. */
+/* The three the band's own buttons ask for, and the Menu's quit. One channel, one switch: a renderer that can name
+   an arbitrary method on the window is a wider door than four verbs need. */
 ipcMain.on("etiuda:window", (e, act) => {
   if (!fromEngine(e)) return;
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -8140,6 +8140,7 @@ ipcMain.on("etiuda:window", (e, act) => {
   if (act === "minimize") win.minimize();
   else if (act === "maximize") { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
   else if (act === "close") win.close();
+  else if (act === "quit") { win.etiudaQuitAsked = true; win.close(); } /* the close's own question, with no hide */
 });
 
 /* CLOSING ASKS ONCE WHILE A CONVERSATION IS IN PROGRESS (desk-chrome-close-quits-forgets, 2026-10-12): the X, Alt+F4
@@ -8203,7 +8204,7 @@ function closeHeld(win, e) {
   let decision = "quit";
   try {
     decision = decideClose({
-      stayInTray: !readQuitOnClose(),
+      stayInTray: !readQuitOnClose() && !(win && win.etiudaQuitAsked),
       etiudaInstallerClose: !!(win && win.etiudaInstallerClose),
       sessionEnd: !!(win && win.etiudaSessionEnd),
       quitting: !!quitting,
@@ -8260,7 +8261,7 @@ function closeNow(win) {
 function closeAnswered(win, a) {
   if (!win || !win.etiudaCloseAsking) return;
   if (a === "asked") { clearTimeout(win.etiudaCloseWait); return; }
-  if (a === "stay") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseAsking = false; return; }
+  if (a === "stay") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseAsking = false; win.etiudaQuitAsked = false; return; }
   if (a === "none" || a === "close") closeNow(win);
 }
 ipcMain.on("etiuda:close-answer", (e, a) => {
