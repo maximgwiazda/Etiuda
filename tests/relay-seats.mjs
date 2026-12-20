@@ -2915,7 +2915,7 @@ async function main() {
     w.read = (s, rel, up) => W.fetch(new Request("https://relay.test/relay/v1/t/" + w.rt + "/" + rel, { method: "GET", headers: Object.assign({ authorization: "Bearer " + (s.json && s.json.session) }, up ? { upgrade: "websocket" } : {}) }), w.R.env);
     w.gets = async (s, id) => { const r = await w.read(s, "b/" + id); let j = null; try { j = JSON.parse(await r.text()); } catch { j = null; } return r.status === 200 ? 200 : j && j.error; };
     w.lists = async s => { const r = await w.read(s, "since/0"), j = await r.json(); return r.status === 200 ? j.map(x => x.meta.id) : j.error; };
-    w.listens = async s => { const r = await w.read(s, "socket", true), id = r.headers.get("x-stand-in-socket"); return id ? w.R.hubs.get(w.rt).byId(id) : null; };
+    w.listens = async s => { const r = await w.read(s, "socket", true), id = r.headers.get("x-stand-in-socket"); return id ? w.R.socket(w.rt, id) : null; };
     w.asks = async (person, lic) => {
       const k = Object.assign(keyPair(true), { place: "k-" + hex(8) }), cert = certFor(k.pub, lic || w.licence, w.R.clock.now, DAY, { person });
       const knock = await knockWith(w, k, cert), early = opened(knock) ? await w.lists(knock) : said(knock);
