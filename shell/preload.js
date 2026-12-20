@@ -74,6 +74,12 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* Present only where no tray shows (the shell's trayHostShown): Settings then shows Quit for a close. */
   ...(host.trayShown === false ? { trayShown: false } : {}),
   maximized: host.maximized,
+  /* When this account's conversations, kept too long, were removed, until the page says it was seen; the word to put down those the page
+     still holds; and whether this computer can seal them at all, undefined where the shell cannot say. */
+  tabsRemoved: () => ipcRenderer.sendSync("etiuda:tabs-removed"),
+  onTabsDrop: (fn) => ipcRenderer.on("etiuda:tabs-drop", () => fn()),
+  tabsRemovedSeen: () => ipcRenderer.send("etiuda:tabs-removed-seen"),
+  tabsSealed: host.tabsSealed,
   minimize: () => ipcRenderer.send("etiuda:window", "minimize"),
   maximize: () => ipcRenderer.send("etiuda:window", "maximize"),
   close: () => ipcRenderer.send("etiuda:window", "close"),
