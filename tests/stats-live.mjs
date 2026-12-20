@@ -85,7 +85,7 @@ function loadDesk(ud) {
   return { api, ask, said, ud, sent, win, setPage: fn => { page = fn; }, invoke };
 }
 /* A desk on a relay team's mirror (tests/relay-mirror-desk.mjs): `folder` is what stands for the relay's copy of the team, and the desk's
-   own catalog folder a folder beside it. It was a desk whose catalog folder setting was the team's shared folder. */
+   own catalog folder a folder beside it. */
 function newDesk(folder, pins) {
   const ud = path.join(LAB, "desk-" + (++seq));
   fs.mkdirSync(ud, { recursive: true });

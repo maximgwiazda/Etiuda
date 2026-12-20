@@ -111,9 +111,8 @@ function refused(detail, userData, roots, keep) {
   };
 }
 
-/* What the desk file says about the folders a reset may touch: the catalog folder setting, the team folders it names
-   (each held team's), and this desk's own ids under desks/ (its key now and every
-   key kept aside), read from desk.json or the newest backup that parses; empty where none does. */
+/* What the desk file says about the folders a reset may touch: the catalog folder setting, and this desk's own ids under desks/
+   (its key now and every key kept aside), read from desk.json or the newest backup that parses; empty where none does. */
 function deskFacts(user) {
   const names = ["desk.json"];
   for (let n = 1; n <= 9; n++) names.push("desk.bak" + n + ".json");
@@ -124,23 +123,20 @@ function deskFacts(user) {
     let keys = doc.keys;
     if (typeof keys === "string") { try { keys = JSON.parse(keys || "{}"); } catch (e) { keys = {}; } }
     const setting = keys && typeof keys === "object" && typeof keys.eCatalogFolder === "string" ? keys.eCatalogFolder : "";
-    const shares = [];
-    const shown = doc.teamShown && typeof doc.teamShown === "object" ? doc.teamShown : {};
-    Object.keys(shown).forEach(t => { const s = shown[t]; if (s && typeof s.folder === "string" && s.folder) shares.push(s.folder); });
     const ids = [];
     [doc.branch].concat(Array.isArray(doc.branchOld) ? doc.branchOld : []).forEach(b => {
       const pub = b && b.sign ? String(b.sign.pub) : "";
       if (/^[0-9a-f]{64}$/.test(pub)) ids.push("k-" + crypto.createHash("sha256").update(Buffer.from(pub, "hex")).digest("hex").slice(0, 16));
     });
-    return { setting: setting, shares: shares, ids: ids };
+    return { setting: setting, ids: ids };
   }
-  return { setting: "", shares: [], ids: [] };
+  return { setting: "", ids: [] };
 }
 
 /* The default catalog is a root only when the setting names it, or names nothing. A folder
-   the user chose is never a root, nor is a team's share, `shares`, even at the default's path.
-   The default, when it is itself a link, is skipped. Its desks/ sits in `defaultDeskRoot` where
-   one is given, a root with it unless that is a link, else in the default itself. */
+   the user chose is never a root. The default, when it is itself a link, is skipped. Its desks/
+   sits in `defaultDeskRoot` where one is given, a root with it unless that is a link, else in
+   the default itself. */
 function planReset(opts) {
   const o = opts || {};
   const rawUser = String(o.userData || "");
@@ -151,7 +147,6 @@ function planReset(opts) {
   if (userSt && !userSt.isDirectory()) return refused("the desk folder is not a folder", user);
   const setting = String(o.catalogSetting || "").trim();
   const rawDefault = String(o.defaultCatalog || "");
-  const shares = (Array.isArray(o.shares) ? o.shares : []).map(String).filter(s => path.isAbsolute(s));
   const ids = (Array.isArray(o.deskIds) ? o.deskIds : []).map(String).filter(id => /^k-[0-9a-f]{16}$/.test(id));
   const roots = [user];
   let catalog = "", desksAt = "";
@@ -159,8 +154,7 @@ function planReset(opts) {
     const def = path.resolve(rawDefault);
     const named = !setting || samePath(setting, def);
     const defSt = lstatOf(def);
-    const onShare = shares.some(s => within(s, def)); /* plant:reset-share-root */
-    if (named && !onShare && !(defSt && defSt.isSymbolicLink())) {
+    if (named && !(defSt && defSt.isSymbolicLink())) {
       catalog = def;
       if (!samePath(def, user)) roots.push(def);
       const rawTop = String(o.defaultDeskRoot || "");
@@ -403,7 +397,7 @@ function dropDone(user) {
 /* Dropped only when the pass completes, or the marker will not parse, or it names another
    folder. A failed pass leaves it held. Without the lock, nothing here is read. No folder the
    marker names is a root: the default is the caller's own (`defaultCatalog`, a path or a
-   function answering one), and the setting and the team folders are the desk file's. The
+   function answering one), and the setting is the desk file's. The
    marker's setting is read only where the desk file has none, and it can only keep the
    default from being a root. */
 function honourPendingReset(opts) {
@@ -435,8 +429,7 @@ function honourPendingReset(opts) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
-  let given = [], own = "";
-  try { given = typeof opts.shares === "function" ? opts.shares() : opts.shares; } catch (e) { given = []; }
+  let own = "";
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
   let ownTop = "";
   try { ownTop = String((typeof opts.defaultDeskRoot === "function" ? opts.defaultDeskRoot() : opts.defaultDeskRoot) || ""); } catch (e) { ownTop = ""; }
@@ -444,7 +437,6 @@ function honourPendingReset(opts) {
   const planOpts = {
     userData: user,
     defaultCatalog: own, defaultDeskRoot: ownTop, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
-    shares: facts.shares.concat(Array.isArray(given) ? given : []),
     deskIds: facts.ids
   };
   let done;

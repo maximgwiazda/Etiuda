@@ -3,7 +3,8 @@
  *   node tests/folder-removed-sweep.mjs      exit code is the number of failed checks, capped at 63
  *
  * The folder team (its syncer, mirror and outbox, its join by a folder, a check code and a pasted invitation, the move of a team to a
- * folder) and the shared catalog file (the lock, the shared read and write, the setting) are gone. A name is not the whole of a concept, so
+ * folder, a team file naming a folder as its channel, the Reset's skip of a team's share) and the shared catalog file (the lock, the shared
+ * read and write, the setting) are gone. A name is not the whole of a concept, so
  * this reads the concepts by the words they went under, in the sources the engine ships and in the built page: the shell, the page's
  * modules, the template, the relay and its channel, the README and the harness's own README and chain. A hit outside a named allowance
  * fails, and an allowance that matches nothing fails too, so the list cannot go stale. What an allowance names is a use that is still
@@ -41,6 +42,7 @@ const RULES = [
   ["drive-place", /placeKindOk|driveTops|placeSlash|placeLeaf|placeJoin|placeUnder|placeRest|syncRootsFrom|placeCandidates|placeResolve|placeKept|readSyncRecords|driveSeen|liveSyncIo|gdriveSeen/],
   ["fault", /outbox-unread|taken-back|data-ec-fault|shareRefused|askRefused|stillReading|teamReading/],
   ["tests-old", /folder-mirror\.mjs|syncer-outbox-unread|syncer-rename-busy|syncer-invariants|relay-desk-to-folder\.mjs/],
+  ["folder-channel", /kind(?::| ===) ?"folder"|folder-channel|resetShares|names a folder as the channel/],
 ];
 
 /* WHAT IS SCANNED: the engine's shipped sources and its built page, the README, and the harness's README and chain. */
@@ -68,12 +70,7 @@ function linesOf(file, text) {
 }
 
 /* THE ALLOWANCES, each a use that is live or a note of what went: [files, line pattern, reason, rule]. */
-const BUILT = "engine/etiuda.html";
 const ALLOW = [
-  /* MOVED, the folder-held team's removal: two allowances stood for the one sentence a desk said of a team it still held at a shared folder (its row and
-     notice) and for shell/main.js's folderHeld; no code says either now. */
-  [["shell/license_en.txt", BUILT], /instead of a shared folder/,
-    "the licence's privacy paragraph contrasts the relay with a shared folder; the licence's words are the owner's to change, not a sweep's", "folder-words"],
   [["README.md"], /a team's shared files/, "a relay team's files, which travel sealed: not the shared catalog file", "shared-file"],
   [["shell/relay/channel.cjs"], /is the outbox: the files of this program's own/, "the relay channel's own outbox of files waiting for the relay", "outbox"],
   [["shell/sync/sync.cjs"], /this computer's outbox|plant:outbox-kept/, "personal sync's own outbox, a person's store and not a team's folder", "outbox"],
@@ -102,7 +99,7 @@ try {
   /* frs1: the rules are not blind. */
   const samples = { syncer: "const x = folderMirrorOf(a);", move: "function pickMovedFolder() {}", "shared-file": "host.sharedWrite(a)", "folder-team": "a folder team's row",
     code: "const joinCode = 1;", "folder-words": "the team's shared folder", outbox: "owes the outbox", "drive-place": "function placeSlash(p) {}",
-    fault: "o.fault === \"outbox-unread\"", "tests-old": "node tests/folder-mirror.mjs" };
+    fault: "o.fault === \"outbox-unread\"", "tests-old": "node tests/folder-mirror.mjs", "folder-channel": "if (c.kind === \"folder\") return null;" };
   const blind = RULES.filter(([rid, re]) => !re.test(samples[rid] || "")).map(r => r[0]);
   const planted = scan([["src/x.js", Object.values(samples).join("\n")]], RULES, []);
   check(!blind.length && planted.hits.length >= RULES.length, "frs1 each of the " + RULES.length + " rules finds its own planted line: blind " + JSON.stringify(blind) + ", " + planted.hits.length + " hits on the scratch text");

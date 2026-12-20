@@ -872,39 +872,31 @@ function deskPair(lab, name, desk) {
   write(path.join(docs, "etiuda-ring.json"), "the team's ring");
   return { user: user, docs: docs };
 }
-function sharesLeg(mod, M, lab, name) {
-  /* 4r23a: the default folder is the team's share: its folder team names it, or machine policy does. */
-  const team = deskPair(lab, name + "-team", { teamShown: { "t-0123456789abcdef": { folder: "", lead: "Lamp lead" } } });
-  const env = JSON.parse(fs.readFileSync(path.join(team.user, "desk.json"), "utf8"));
-  env.teamShown["t-0123456789abcdef"].folder = team.docs;
-  write(path.join(team.user, "desk.json"), JSON.stringify(env));
-  M.stageReset({ userData: team.user, catalogSetting: "", defaultCatalog: team.docs });
-  const byTeam = M.honourPendingReset({ userData: team.user, holdsLock: true, defaultCatalog: team.docs });
-  const policy = deskPair(lab, name + "-policy");
-  M.stageReset({ userData: policy.user, catalogSetting: "", defaultCatalog: policy.docs });
-  const byPolicy = M.honourPendingReset({ userData: policy.user, holdsLock: true, defaultCatalog: policy.docs, shares: () => [policy.docs] });
-  const stays = d => ["shop.ec", "etiuda-team.json", "etiuda-ring.json"].every(n => fs.existsSync(path.join(d, n)));
-  return { team: !!byTeam && byTeam.ok === true && gone(path.join(team.user, "desk.json")) && stays(team.docs),
-    policy: !!byPolicy && byPolicy.ok === true && gone(path.join(policy.user, "desk.json")) && stays(policy.docs) };
+/* A relay team's mirror, <desk folder>/relay/<relay team id>, is the desk's own folder: a reset takes it with the rest, whether the desk
+   file shows it as the team's folder or not, and whether the default catalog sits beside it or is the mirror itself. */
+function mirrorLeg(M, lab, name, shown, asDefault) {
+  const RT = "ab".repeat(16), mirrorAt = path.join(lab, name, "user", "relay", RT);
+  const p = deskPair(lab, name, shown ? { teamShown: { "t-0123456789abcdef": { folder: mirrorAt, relay: "relay.example" } } } : {});
+  const mirror = path.join(p.user, "relay", RT), def = asDefault ? mirror : p.docs;
+  write(path.join(mirror, "etiuda-team.json"), "the team file");
+  write(path.join(mirror, "etiuda-ring.json"), "the ring");
+  write(path.join(mirror, "shop.ec"), "the team's catalog");
+  write(path.join(mirror, "desks", "k-0123456789abcdef", "shop-0a0b0c0d.ec"), "a desk's copy");
+  M.stageReset({ userData: p.user, catalogSetting: "", defaultCatalog: def });
+  const done = M.honourPendingReset({ userData: p.user, holdsLock: true, defaultCatalog: def });
+  return { done: !!done && done.ok === true, desk: gone(path.join(p.user, "desk.json")), mirror: gone(path.join(p.user, "relay")),
+    licence: fs.existsSync(path.join(p.user, "etiuda-license.js")), docs: gone(path.join(p.docs, "shop.ec")) };
 }
 function review23Leg(mod) {
   if (!mod) { check(false, "4r23 shell/desk-reset.cjs is not there"); return; }
   const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-reset-r23-"));
   try {
-    const f4 = sharesLeg(mod, mod, lab, "f4");
-    /* THE CONTROL: the same desk with no team and no policy loses the default folder's desk files, as 4d5 says. */
-    const plain = deskPair(lab, "f4-plain");
-    mod.stageReset({ userData: plain.user, catalogSetting: "", defaultCatalog: plain.docs });
-    mod.honourPendingReset({ userData: plain.user, holdsLock: true, defaultCatalog: plain.docs });
-    const control = gone(path.join(plain.docs, "shop.ec")) && gone(path.join(plain.docs, "etiuda-team.json"));
-    check(f4.team && f4.policy && control, "4r23a a default folder that is the team's share, by its folder team or by machine policy, is"
-      + " left whole by a reset that still takes the desk; the control, no team, loses its desk files: " + JSON.stringify({ f4: f4, control: control }));
-    if (!PLANTS) skip("4r23a lifting plant:reset-share-root takes the share as a root again (ETIUDA_PLANTS=off)");
-    else {
-      const L = liftedReset(lab, "plant:reset-share-root", "    const onShare = false;");
-      const lifted = L ? sharesLeg(mod, L, lab, "f4-lifted") : null;
-      check(!!lifted && !lifted.team && !lifted.policy, "4r23a lifting plant:reset-share-root takes the share as a root again: " + JSON.stringify(lifted));
-    }
+    const shown = mirrorLeg(mod, lab, "f4-shown", true, false), unshown = mirrorLeg(mod, lab, "f4-plain", false, false), itself = mirrorLeg(mod, lab, "f4-itself", true, true);
+    const taken = r => r.done && r.desk && r.mirror && r.licence;
+    check(taken(shown) && shown.docs && taken(unshown) && unshown.docs && JSON.stringify(shown) === JSON.stringify(unshown),
+      "4r23a a relay team's mirror under the desk folder goes with the desk whether the desk file shows it as the team's folder or not, and the default folder's desk files go as ever: " + JSON.stringify({ shown: shown, unshown: unshown }));
+    check(taken(itself) && !itself.docs,
+      "4r23a a default catalog that is the mirror itself is swept as part of the desk folder, and the Documents folder beside it is not touched: " + JSON.stringify(itself));
     /* 4r23b (finding 1): a marker naming another folder as the default, or as the setting, roots nothing there. The next
        start roots only the default it computes itself and the setting the desk file holds. */
     const markerRoots = (M, name) => {

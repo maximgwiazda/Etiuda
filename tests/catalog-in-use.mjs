@@ -127,8 +127,8 @@ const put = (dir, name, t) => {
   if (b) syncMirror(b);
 };
 const touch = (file, ms) => fs.utimesSync(file, ms / 1000, ms / 1000);
-/* The desk's own files land in its folder team's mirror, and the syncer's outbox carries them to the share (board 945 stage 3
-   (b) slice 2), so they are read where the desk writes them; a share no team box knows is read itself. */
+/* The desk's own files land in its team's relay mirror, so they are read where the desk writes them; a folder no team box knows is
+   read itself. */
 const ownDir = (share, id) => {
   const b = getBoxForDir(share);
   return b && b.team && b.D ? path.join(relayMirrorOf(b.D.ud, b.team), "desks", id) : path.join(share, "desks", id);
@@ -247,8 +247,8 @@ try {
     throw new Error("unterminated " + marker);
   };
 
-  /* ---- r16a: a folder team with no ring in its team file, and a ring file in the share written by someone else ----------
-     The share's ring maps the catalog and the lead's key id to another public, and a catalog signed by that key under the
+  /* ---- r16a: a team with no ring in its team file, and a ring file in the team's folder written by someone else ----------
+     That ring maps the catalog and the lead's key id to another public, and a catalog signed by that key under the
      lead's key id is opened: in-use.ec does not name the lead's key as its signer, and the rev floor does not move under that
      public (review 16, finding 5). */
   const forgedRing = async (name, src) => {
@@ -267,7 +267,7 @@ try {
   {
     const r = await forgedRing("ring-forge");
     check(r.took && r.signer === "" && !r.floored,
-      "r16a a catalog signed under the lead's key id by a key only the share's ring file names is recorded with no signer, and moves no rev floor: "
+      "r16a a catalog signed under the lead's key id by a key only the folder's ring file names is recorded with no signer, and moves no rev floor: "
       + JSON.stringify(r));
     /* r16b, MOVED, P4 (no ring file is believed for a team). It said: "rewriting plant:trusted-pub-lead to the ring's check names the lead as that catalog's signer
        (FAIL r16a)", on a ring FILE in the share that vouched for the lead's key id (r16a's forged ring). A relay team's ring is the signed team file's own, and a ring file in
@@ -2409,7 +2409,7 @@ try {
         const c1Id = box.me.id + "-63636363", otherDesk = "k-" + "ef".repeat(8);
         const fake = catalog(1, { id: c1Id, name: "Planted", card: B0_MARK, unsigned: true });
         fake.grew = { id: "quay-held", rev: 4, sha: pinV4(JSON.parse(leadEd)) };
-        /* Planted where the folder team's mirror carries the share's desk folders, as the syncer brings a teammate's files. */
+        /* Planted where the team's relay mirror carries its desk folders, as the channel brings a teammate's files. */
         const plantDir = mine === "top" ? relayMirrorOf(box.D.ud, box.team)
           : path.join(relayMirrorOf(box.D.ud, box.team), "desks", mine ? box.me.id : otherDesk);
         fs.mkdirSync(plantDir, { recursive: true });
@@ -2428,7 +2428,7 @@ try {
       };
       const fh = await forgedHop("s5u7"), fm = await forgedHop("s5u7-mine", undefined, true), ft = await forgedHop("s5u7-top", undefined, "top");
       check(fh.boxed && !fh.held && fm.boxed && !fm.held && ft.boxed && !ft.held,
-        "962s5u7 a forged intermediate in another desk's folder, unsigned in this desk's own, or unsigned at the top of the shared folder, leaves this desk's copy unlisted: it goes to the lead's box alone ("
+        "962s5u7 a forged intermediate in another desk's folder, unsigned in this desk's own, or unsigned at the top of the team's folder, leaves this desk's copy unlisted: it goes to the lead's box alone ("
         + JSON.stringify({ other: fh, mine: fm, top: ft }) + ")");
       if (PLANTS_OFF) {
         skip("962s5u8 lifting plant:s5-hop-own with plant:s5-hop-genuine reads the forged intermediate as listed");
