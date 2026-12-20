@@ -7935,7 +7935,7 @@ function tabsFile() {
 function writeSavedTabs(win, file = tabsFile()) {
   /* plant:installer-keeps-draft */
   /* The copy of whoever left stands in this file: nobody signed in has that copy kept already, and another person's are not written over it. */
-  if (file === tabsFile() && storeTabsLeftOther()) return !signinWorksNow();
+  if (file === tabsFile() && storeTabsLeftOther()) return storeTabsWait();
   try {
     const windowSessions = [];
     const seenIds = new Set();
@@ -8253,7 +8253,7 @@ function closeHeld(win, e) {
   if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
-  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : storeTabsLeft() && !signinWorksNow() ? "close-sealed" : "close");
+  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : storeTabsWait() ? "close-sealed" : "close");
   return true;
 }
 /* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
@@ -13735,6 +13735,8 @@ function storeTabsLeft() {
   return note.who && !note.removed && fs.existsSync(tabsFile()) ? note : null;
 }
 function storeTabsLeftOther() { const left = storeTabsLeft(); return !!left && !tabsIn && left.who !== storeWho(signinState().held); }
+/* The sign-in has ended and the copy waits for its owner, so closing the desk loses no conversation. */
+function storeTabsWait() { return !!storeTabsLeft() && !signinWorksNow(); }
 function storeTabsForget() {
   tabsIn = false;
   for (const f of [tabsFile(), path.join(app.getPath("userData"), STORE_TABS_AT)]) try { fs.unlinkSync(f); } catch { /* none was there */ }
@@ -13783,8 +13785,9 @@ function storeTabsTaken(dir) {
   try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
   pendingSavedTabs = "";
 }
-/* KEPT 30 DAYS, since they can hold customers' details: tabs-at.json beside them, {format: 1, at, who?, removed?}, written
-   with them, or from the end of the sign-in where that came first. `removed` is when they went, for the person's next load to say (storeTabsHost). Nothing else of a set has a limit. */
+/* KEPT 30 DAYS, since they can hold customers' details: tabs-at.json beside them, {format: 1, at, who?, removed?}, `at` the
+   end of the sign-in, or the set-aside where none ended first. `removed` is when they went, for the page to say once its owner is back
+   (storeTabsUnsaid). Nothing else of a set has a limit. */
 const STORE_TABS_DAYS = 30;
 const STORE_TABS_AT = "tabs-at.json";
 function storeTabsNote(dir) {
