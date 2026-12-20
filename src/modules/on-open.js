@@ -10,7 +10,7 @@ import { warmMenu } from "./header-menus.js";
 import { ssGet, ssSet } from "./storage.js";
 import { mgReduceMotion } from "./motion.js";
 import { launchMark, whenLaunchLanded } from "./launch-mark.js";
-import { bootFirstSignin, firstSigninStands, onFirstSigninClosed } from "./signin.js";
+import { bootFirstSignin, firstSigninKeys, firstSigninStands, onFirstSigninClosed } from "./signin.js";
 import { fifthPhase } from "./fifth.js";
 
 let eReadyDone=false;
@@ -54,8 +54,8 @@ function focusFirstEntryOnOpen(){
   if(!els.length){ focusEmptyLoadOnOpen(); return; }
   try{
     const a=document.activeElement;
-    // Never out of a dialog: the first-run questions take the keyboard before this runs.
-    if(a&&a!==document.body&&typeof a.blur==="function"&&!(a.closest&&a.closest(".modal"))) a.blur();
+    // Never out of a dialog or the sign-in screen: both take the keyboard before this runs.
+    if(a&&a!==document.body&&typeof a.blur==="function"&&!(a.closest&&a.closest(".modal,#firstSignin"))) a.blur();
   }catch(_){}
   const el=els[0];
   const card=el.closest(".card[data-id]");
@@ -97,7 +97,11 @@ function wireOnOpen(){
   // Re-assert after layout (paint / sticky chrome can steal focus)
   requestAnimationFrame(()=>requestAnimationFrame(focusFirstEntryOnOpen));
   /* Under a launch the Load button is hidden until the landing, which is when it takes the focus. */
-  formed(()=>{ if(firstSigninStands()) onFirstSigninClosed(focusEmptyLoadOnOpen); else focusEmptyLoadOnOpen(); });
+  formed(()=>{
+    if(!firstSigninStands()){ focusEmptyLoadOnOpen(); return; }
+    firstSigninKeys();
+    onFirstSigninClosed(focusEmptyLoadOnOpen);
+  });
   // A shift crosses 12:00 or 18:00 with the page still open - re-render on the boundary
   // so the greeting never goes stale mid-session.
   lastGreet=greeting();

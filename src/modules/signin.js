@@ -281,6 +281,11 @@ function openFirstSignin(){
   if(!(ask && ask.contains(document.activeElement))) doorKeys();
   doorWatch();
 }
+/* A door that stood before the opening's end takes the keyboard once the page is on show: nothing hidden can hold it. */
+function firstSigninKeys(){
+  const a=document.activeElement;
+  if(firstSigninOpen && (!a || a===document.body)) doorKeys();
+}
 function closeFirstSignin(){
   if(!firstSigninPending && !firstSigninOpen) return;
   firstSigninPending=false;
@@ -1580,6 +1585,7 @@ export {
   firstSigninDue,
   firstSigninOpenNow,
   firstSigninStands,
+  firstSigninKeys,
   onFirstSigninClosed,
   whenDoorLowers,
   paintFirstSignin,

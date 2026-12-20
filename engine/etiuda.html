@@ -31972,6 +31972,10 @@ What is typed here stays in this browser.`;
     if (!(ask2 && ask2.contains(document.activeElement))) doorKeys();
     doorWatch();
   }
+  function firstSigninKeys() {
+    const a = document.activeElement;
+    if (firstSigninOpen && (!a || a === document.body)) doorKeys();
+  }
   function closeFirstSignin() {
     if (!firstSigninPending && !firstSigninOpen) return;
     firstSigninPending = false;
@@ -34043,7 +34047,7 @@ What is typed here stays in this browser.`;
     }
     try {
       const a = document.activeElement;
-      if (a && a !== document.body && typeof a.blur === "function" && !(a.closest && a.closest(".modal"))) a.blur();
+      if (a && a !== document.body && typeof a.blur === "function" && !(a.closest && a.closest(".modal,#firstSignin"))) a.blur();
     } catch (_) {
     }
     const el = els[0];
@@ -34082,8 +34086,12 @@ What is typed here stays in this browser.`;
     focusFirstEntryOnOpen();
     requestAnimationFrame(() => requestAnimationFrame(focusFirstEntryOnOpen));
     formed(() => {
-      if (firstSigninStands()) onFirstSigninClosed(focusEmptyLoadOnOpen);
-      else focusEmptyLoadOnOpen();
+      if (!firstSigninStands()) {
+        focusEmptyLoadOnOpen();
+        return;
+      }
+      firstSigninKeys();
+      onFirstSigninClosed(focusEmptyLoadOnOpen);
     });
     lastGreet = greeting();
     setInterval(() => {
