@@ -1525,6 +1525,19 @@ function syncSay(s){
   const h=eHost();
   try{ if(h && typeof h.storeSaid==="function") h.storeSaid(); }catch(e){ /* the shell has gone */ } /* plant:sync-said-told */
 }
+/* Conversations of this account's that were set aside too long and removed: said once, until dismissed. */
+function tabsRemovedSay(h){
+  if(!(h.tabsRemoved>0)) return;
+  setTimeout(()=>whenDoorLowers(()=>syncNoticeBubble("eTabsRemoved",
+    named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."),"{DATE}",syncDate(h.tabsRemoved)), "",
+    ()=>$("#signinBtn"), false, ()=>{ try{ h.tabsRemovedSeen(); }catch(e){ /* the shell has gone */ } })),1400);
+}
+/* What a Sign out means for the open conversations, or "" where the shell does not say. */
+function signoutTabsWords(){
+  const h=signinHost();
+  return !h || typeof h.tabsSealed!=="boolean" ? "" : h.tabsSealed ? t("Open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.")
+    : t("This computer cannot encrypt open conversations, so signing out removes them.");
+}
 /* The row's conflict line was painted where the person sees it: the shell stops counting the versions kept so far; they stay kept. */
 function syncOpened(){
   const h=eHost();
@@ -1570,6 +1583,7 @@ function wireSignin(){
   }, true);
   paintSigninButton();
   syncSay(syncNow());
+  tabsRemovedSay(h);
   syncInviteAsk();
 }
 
@@ -1625,6 +1639,7 @@ export {
   signinWaiting,
   signinWaitingWords,
   signinKeepsAccount,
+  signoutTabsWords,
   signinCapHolds,
   signinNow,
   signinOnChange,

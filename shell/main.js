@@ -8394,13 +8394,15 @@ ipcMain.on("etiuda:host", (e) => {
       pendingSavedTabs = "";
     }
   }
-  if (typeof storeTabsBack === "function") storeTabsBack(senderId);
+  /* Before the session is read below: conversations set aside are handed back into it. */
+  const tabsToday = typeof storeTabsHost === "function" ? storeTabsHost(senderId) : {};
   const sessionEntries = sessionHeld.has(senderId) ? Object.fromEntries(sessionHeld.get(senderId)) : {};
   e.returnValue = {
     platform: process.platform,
     backdrop: hostBackdrop(),
     maximized: !!(win && win.isMaximized()),
     session: sessionEntries,
+    ...tabsToday,
     ...(testServiceOn ? { testService: true } : {}), /* plant:ts-host */
     ...(trayHostShown() ? {} : { trayShown: false }),
     // Whether the window is on screen yet, or never will be: a first load is answered before ready-to-show.
@@ -13635,7 +13637,12 @@ function storeTabsAside(dir) {
   try {
     if ([...sessionHeld.values()].some(m => tabsWork(m.get("eSessionTabs")).length)) {
       if (writeSavedTabs(null, file) !== true) console.error("etiuda: the open conversations could not be sealed, so they were not set aside");
-    } else if (pendingSavedTabs === null && fs.existsSync(tabsFile())) fs.copyFileSync(tabsFile(), file);
+    } else if (pendingSavedTabs === null && fs.existsSync(tabsFile())) {
+      fs.copyFileSync(tabsFile(), file);
+      /* Reading takes the copy away, so one with no work in it leaves nothing to keep or to say; one that does not open stays. */
+      if (tabsWork(readSavedTabs(file)).length) fs.copyFileSync(tabsFile(), file);
+    }
+    if (fs.existsSync(file)) storeTabsNoteKeep(dir, { at: Date.now() });
   } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
 }
 /* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. */
@@ -13644,23 +13651,67 @@ function storeTabsTaken(dir) {
   try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
   pendingSavedTabs = "";
 }
-/* The folders of account `who` whose conversations wait, with no limit on how long; a limit in days would judge `at` here. */
-function storeTabsOf(who) {
-  return storeAsides(who).concat(storeAsides(who, true)).filter(a => fs.existsSync(path.join(a.dir, STORE_TABS_FILE)));
+/* KEPT 30 DAYS FROM THEIR SET-ASIDE, since they can hold customers' details: tabs-at.json beside them, {format: 1, at, removed?}, written
+   with them. `removed` is when they went, for the person's next load to say (storeTabsHost). Nothing else of a set has a limit. */
+const STORE_TABS_DAYS = 30;
+const STORE_TABS_AT = "tabs-at.json";
+function storeTabsNote(dir) {
+  try { const d = JSON.parse(fs.readFileSync(path.join(dir, STORE_TABS_AT), "utf8")); return d && d.format === 1 ? d : {}; } catch { return {}; }
 }
-/* Handed to the page loading in window `id`, beside any it has open, once the desk is this account's. */
+function storeTabsNoteKeep(dir, note) { writeReplacing(path.join(dir, STORE_TABS_AT), JSON.stringify(Object.assign({ format: 1 }, note)) + "\n"); }
+/* Every person's, at each start, each page's load and through the day, whoever is signed in. A time that cannot be read or lies ahead is
+   written anew as now, so it neither removes at once nor keeps for good. */
+function storeTabsSweep() {
+  const root = path.join(app.getPath("userData"), "Previous account"), now = Date.now();
+  let found = [];
+  try { found = fs.readdirSync(root, { withFileTypes: true }); } catch { return; /* nothing was set aside */ }
+  for (const e of found) {
+    const dir = path.join(root, e.name), file = path.join(dir, STORE_TABS_FILE);
+    if (!e.isDirectory() || !STORE_ASIDE_RE.test(e.name) || !fs.existsSync(file)) continue;
+    try {
+      const at = storeTabsNote(dir).at;
+      if (!Number.isSafeInteger(at) || at <= 0 || at > now) storeTabsNoteKeep(dir, { at: now });
+      else if (now - at >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) { storeTabsNoteKeep(dir, { at: at, removed: now }); fs.unlinkSync(file); }
+    } catch (err) { console.error("etiuda: the conversations set aside in " + dir + " could not be judged by their age - " + err.message); }
+  }
+}
+/* The folders of account `who` that hold conversations, or the word that they were removed. */
+function storeTabsOf(who) {
+  return storeAsides(who).concat(storeAsides(who, true)).filter(a => [STORE_TABS_FILE, STORE_TABS_AT].some(n => fs.existsSync(path.join(a.dir, n))));
+}
+function storeTabsDone(a) {
+  try { fs.unlinkSync(path.join(a.dir, STORE_TABS_AT)); } catch { /* none was written */ }
+  if (a.back && !a.kept) storeAsideRetire(a.dir);
+}
+/* Handed to the page loading in window `id`, beside any it has open, once the desk is this account's. When some of theirs were removed and
+   not yet said, or 0. */
 function storeTabsBack(id) {
+  storeTabsSweep();
   const who = storeWho(signinState().held), m = sessionHeld.get(id);
-  if (!who || !m || storeHeld() || storeState().who !== who) return;
+  let removed = 0;
+  if (!who || !m || storeHeld() || storeState().who !== who) return removed;
   for (const a of storeTabsOf(who)) {
-    const text = readSavedTabs(path.join(a.dir, STORE_TABS_FILE)), back = tabsWork(text);
+    const file = path.join(a.dir, STORE_TABS_FILE), text = readSavedTabs(file), back = tabsWork(text);
     if (back.length) {
       const here = m.get("eSessionTabs"), open = tabsWork(here).filter(t => !back.some(b => b.id === t.id));
       m.set("eSessionTabs", JSON.stringify({ v: 1, tabs: open.concat(back), activeTabId: JSON.parse(open.length ? here : text).activeTabId }));
     }
-    if (a.back && !a.kept) storeAsideRetire(a.dir);
+    if (fs.existsSync(file)) continue;
+    const gone = storeTabsNote(a.dir).removed;
+    if (Number.isSafeInteger(gone) && gone > 0) removed = Math.max(removed, gone); else storeTabsDone(a);
   }
+  return removed;
 }
+/* What a page's load is told: the day of a removal not yet said, and whether the system can seal conversations, left out where the
+   computer keeps no profile between sessions and neither answer holds. */
+function storeTabsHost(id) {
+  const removed = storeTabsBack(id), m = signinState().managed;
+  return Object.assign(removed ? { tabsRemoved: removed } : {}, m && m.nonPersistent ? {} : { tabsSealed: sealsForReal(safeStorage, process.platform) });
+}
+ipcMain.on("etiuda:tabs-removed-seen", (e) => {
+  const who = fromEngine(e) ? storeWho(signinState().held) : "";
+  if (who) for (const a of storeTabsOf(who)) if (storeTabsNote(a.dir).removed > 0 && !fs.existsSync(path.join(a.dir, STORE_TABS_FILE))) storeTabsDone(a);
+});
 
 /* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated, an act of this computer alone, whether or not the
    service offers a store or sync is on: at that account's sign-in what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back
@@ -16071,6 +16122,9 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   app.whenReady().then(() => {
     dropSessionStorage(); hardenSession(); applyThemeSource();
     try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
+    storeTabsSweep();
+    const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */
+    if (tabsDaily && tabsDaily.unref) tabsDaily.unref();
     const dir = catalogFolder();
     return askFolder(dir).then(ok => {
       settleFolder(dir, ok);

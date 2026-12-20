@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 344;
+const EXPECTED = 346;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3510,6 +3510,29 @@ async function tabsUnopenedScene(src) {
   const sy = s.shell.T.get().storeSyncing; if (sy) sy.stop();
   return { ok: none === "" && stays && cards === "a1" && back === "Ann" && gone, detail: brief({ none, stays, cards, back, gone }) };
 }
+/* (ct3) CONVERSATIONS SET ASIDE ARE KEPT 30 DAYS: at 29 they come back, at 30 they alone are gone, the rest of the work back, and the
+   page is told the day they went until it says it was seen. A time that cannot be read, or lies ahead, counts from now. */
+async function tabsLimitScene(src) {
+  const DAY = 24 * 60 * 60 * 1000, out = {};
+  for (const [how, time] of [["29", () => Date.now() - 29 * DAY], ["30", () => Date.now() - 30 * DAY], ["unread", () => "soon"], ["ahead", () => Date.now() + DAY]]) {
+    const s = await tabsToB(src, false), dir = path.dirname(s.at[0] || s.UD), file = path.join(dir, "tabs-at.json"), T = s.shell.T;
+    fs.writeFileSync(file, JSON.stringify({ format: 1, at: time() }));
+    pageStart(s.shell); /* a load of B's page: the removal waits for nobody's return */
+    const left = fs.existsSync(path.join(dir, TABS_NAME)), at = JSON.parse(fs.readFileSync(file, "utf8")).at, anew = Math.abs(Date.now() - at) < 60000;
+    await seatOf(T, s.w, s.A, s.UD);
+    pageTabs(s.shell, "");
+    const e = pageEvent();
+    s.shell.ipc.on["etiuda:host"](e);
+    const pax = (/"pax":"([^"]*)"/.exec(String((e.returnValue.session || {}).eSessionTabs || "")) || ["", ""])[1], told = Math.abs(Date.now() - (e.returnValue.tabsRemoved || 0)) < 60000;
+    if (told) s.shell.ipc.on["etiuda:tabs-removed-seen"](pageEvent());
+    s.shell.ipc.on["etiuda:host"](e);
+    const sy = T.get().storeSyncing; if (sy) sy.stop();
+    const got = { left, pax, cards: cardsOf(s.UD), told, again: !!e.returnValue.tabsRemoved, gone: !fs.existsSync(dir), anew };
+    const stays = how !== "30";
+    out[how] = Object.assign({ ok: left === stays && pax === (stays ? "Ann" : "") && got.cards === "a1" && told === !stays && !got.again && got.gone && (how === "29" || how === "30" || anew) }, got);
+  }
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
 /* (fl1) FLAGS TO THE LEAD ARE THE PERSON'S: a desk's file names who is seated, so one left here would go out under the next one's name
    with the words of its writer. They and their answers go aside, over a catalog and loose, and come back. */
 async function flagsAsideScene(src) {
@@ -4154,6 +4177,7 @@ const LEGS = [
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
   ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
+  ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
   ["fl1", flagsAsideScene, "A's flags to the lead and their answers are off the desk once B is seated, and back when A is"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
@@ -4367,7 +4391,8 @@ const PLANTS = [
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
   ["ct1", swap("    storeTabsAside(aside); /* plant:tabs-aside */", "    /* plant:tabs-aside */"), "the open conversations not set aside"],
-  ["ct2", swap("files.indexOf(n) < 0 && !halfMark(n)))", "files.indexOf(n) < 0 && !halfMark(n) && n !== \"tabs.json\"))"), "a set removed with its conversations not handed back"],
+  ["ct2", swap("files.indexOf(n) < 0 && !halfMark(n)))", "files.indexOf(n) < 0 && !halfMark(n) && !/^tabs/.test(n)))"), "a set removed with its conversations not handed back"],
+  ["ct3", swap("const STORE_TABS_DAYS = 30;", "const STORE_TABS_DAYS = 31;"), "conversations set aside kept past their 30 days"],
   ["fl1", swap("    for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */", "    /* plant:aside-flags */"), "the last person's flags left to go out under the next one's name"],
   ["mk1", swap("    && !(st.held.released === true) /* plant:kept-released */", "    /* plant:kept-released */"), "a managed computer locked to an account the service ended"],
   ["n4", swap("if (storeStarting || !who) return false; /* plant:start-no-offer */", "if (storeStarting || !who || !storeOffered()) return false; /* plant:start-no-offer */"), "the last account's work left to the next wherever the service offers no store"],
