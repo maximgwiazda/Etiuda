@@ -686,6 +686,37 @@ function createStoreSync(o) {
     const mine = "desks/" + o.me.id + "/c/";
     for (const rel of io.list()) if (rel.startsWith(mine) && !has(own, rel)) io.remove(rel);
   }
+  /* The files of this computer's place whose bytes the relay has not taken, by the channel's own record of what it took, a removal it has
+     not heard among them; null where that cannot be told: no store yet, the desk's items unread, or the place unread. Asks nobody. */
+  function unsent() {
+    if (!state.rt || !merge()) return null;
+    const rt = state.rt, io = o.io(mirrorOf(rt)), mine = "desks/" + o.me.id + "/", names = io.list();
+    if (Array.isArray(names.unread) && names.unread.length) return null;
+    let took = null;
+    if (ch && at === rt) took = ch.program.state().sent;
+    else try { took = JSON.parse(fs.readFileSync(mirrorOf(rt) + ".json", "utf8")).sent; } catch (e) { if (e.code !== "ENOENT") return null; }
+    if (!plain(took)) took = {};
+    const here = names.filter(rel => rel.startsWith(mine)), out = here.filter(rel => {
+      const was = has(took, rel) ? took[rel] : null, b = io.read(rel);
+      return !was || was.del || was.owe === true || !b || was.sha !== crypto.createHash("sha256").update(b).digest("hex");
+    });
+    for (const rel of Object.keys(took)) if (rel.startsWith(mine) && !took[rel].del && here.indexOf(rel) < 0) out.push(rel);
+    return out;
+  }
+  /* What waits here, sent now for `ms` at most: cycles of the channel until nothing waits or one of them takes nothing more. */
+  async function send(ms) {
+    const end = Date.now() + ms;
+    let was = "";
+    while (ch && Date.now() < end) {
+      const left = unsent(), now = left ? left.join() : "unknown";
+      if (now === "" || now === was) return;
+      was = now;
+      let timer = null;
+      ch.kick();
+      await Promise.race([ch.idle(), new Promise(r => { timer = setTimeout(r, end - Date.now()); })]);
+      clearTimeout(timer);
+    }
+  }
   function stop() {
     const old = ch;
     ch = null; at = "";
@@ -771,7 +802,7 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
-  return { turn, merge, stop, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
+  return { turn, merge, stop, unsent, send, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,

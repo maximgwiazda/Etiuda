@@ -45,6 +45,12 @@ const GOES = "Reset removes every catalog file in Etiuda Desk's own folder, the 
 const GOES_SIGNED = "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.";
 const WARN = "This cannot be undone. Joining the team again needs a new invitation from its team leader.";
 const ASK = "Type RESET to confirm.";
+/* The question with sync: the sentence on other accounts' work, what a Confirm that found something not synced says, and the line with sync off. */
+const OTHERS = "Work kept on this computer for other accounts stays.", SENDING = "Sending the latest changes\u2026";
+const SOME = "Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const UNKNOWN = "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const OFF = "This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.";
+const GOES_OTHERS = () => GOES_SIGNED.replace(" This computer is", " " + OTHERS + " This computer is");
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
 const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
 const AGAIN = "Etiuda Desk is starting again as freshly installed.";
@@ -65,6 +71,11 @@ const UNFINISHED_PL = {
 const PL = {
   [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
+  [SENDING]: "Wysyłanie najnowszych zmian…",
+  [SOME]: "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [UNKNOWN]: "Etiuda Desk nie może sprawdzić, czy wszystkie zmiany są zsynchronizowane. Niezsynchronizowane zostaną utracone. To, co już zsynchronizowano, wróci po ponownym zalogowaniu z włączoną synchronizacją. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [OFF]: "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje i wróci po zalogowaniu i ponownym włączeniu synchronizacji. Wszystko, czego w niej nie ma, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [GOES_OTHERS()]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Praca przechowywana na tym komputerze dla innych kont zostaje. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
   [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
   [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
   [WARN]: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
@@ -245,6 +256,65 @@ function typeInto(el, text) {
   el.dispatchEvent({ type: "input", target: el });
 }
 
+/* THE QUESTION WITH SYNC: the first Confirm asks the shell to send what waits and removes nothing while something does; the line says which of
+   the two it is, and the next Confirm goes on, whatever it finds then. */
+async function syncedLeg(doc, row) {
+  const H = globalThis.E_HOST, settle = () => new Promise(r => setTimeout(r, 0)), got = [];
+  const view = o => Object.assign({ shown: true, line: "on", on: true, held: false, why: "", since: 0, say: "", aside: "", at: 0, ledgered: true }, o);
+  const was = { resetDesk: H.resetDesk }, ask = { at: null };
+  H.signinState = () => ({ offered: ["microsoft"], signedIn: "microsoft", code: "ABCDEFGHJKMNPQRS", seat: "held" });
+  H.resetDesk = read => { got.push(read); return Promise.resolve({ ok: true }); };
+  H.resetSend = () => new Promise((a, b) => { ask.at = { answer: w => a({ waits: w }), fail: () => b(new Error("gone")) }; });
+  const open = (v, others) => {
+    const c = doc.getElementById("mtResetCancel"); if (c) c.click();
+    for (let el; (el = doc.getElementById("eResetAsk"));) el.remove();
+    H.storeState = () => v; H.resetKeeps = () => others === true; got.length = 0; ask.at = null;
+    row.click();
+    const at = id => doc.getElementById(id);
+    typeInto(at("mtResetWord"), "reset");
+    return { el: at("eResetAsk"), go: at("mtResetGo"), cancel: at("mtResetCancel"), warn: at("mtResetWarn"), sends: at("mtResetSends") };
+  };
+  const press = (q, detail) => { if (!q.go.disabled) q.go.onclick({ type: "click", target: q.go, detail: detail || 1 }); };
+  const up = q => !!q.el && q.el.isConnected !== false && q.el.parentNode !== null;
+  try {
+    let q = open(view({}), true);
+    const lines = { others: q.el.textContent.indexOf(GOES_OTHERS()) >= 0, on: /synced across computers are kept/.test(q.warn.textContent) };
+    q = open(view({}), false);
+    lines.none = q.el.textContent.indexOf(OTHERS) < 0;
+    press(q); await settle();
+    const sending = q.sends.textContent === SENDING && q.go.disabled === true && q.go.textContent === "Confirm" && got.length === 0;
+    ask.at.answer(""); await settle(); await settle();
+    const arrived = sending && got.join() === "false";
+    check(lines.others && lines.on && lines.none && arrived, "4s1 the sentence on other accounts' work stands only where some lies here; while what waits is sent the press is off and says so beside it, and once all has"
+      + " arrived the Reset goes on: " + JSON.stringify({ lines, sending, got }));
+    const waits = {};
+    for (const [first, then, want] of [["some", "unknown", SOME], ["unknown", "some", UNKNOWN], ["fail", "", UNKNOWN]]) {
+      q = open(view({}), false);
+      press(q); await settle();
+      if (first === "fail") ask.at.fail(); else ask.at.answer(first);
+      await settle(); await settle();
+      const held = up(q) && got.length === 0 && q.warn.textContent === want && q.sends.textContent === "" && q.go.disabled === false;
+      press(q, 2); await settle();
+      const double = got.length === 0 && q.sends.textContent === "";
+      press(q); await settle(); ask.at.answer(then); await settle(); await settle();
+      waits[first] = { held, double, on: got.join() === "true" };
+    }
+    check(Object.values(waits).every(x => x.held && x.on), "4s2 with something not synced the first Confirm removes nothing and the line in place of today's says whether it is known to wait or cannot be told, an answer"
+      + " that fails among the latter; the second goes on, whatever it finds: " + JSON.stringify(waits));
+    q = open(view({}), false);
+    press(q); await settle(); q.cancel.click(); ask.at.answer(""); await settle(); await settle();
+    check(got.length === 0 && Object.values(waits).every(x => x.double), "4s3 cancelled while it sends, nothing is removed; the second click of a double one does not answer the line the first brought up");
+    const offs = {};
+    for (const [name, v, want] of [["here", view({ line: "off", on: false }), OFF], ["deleted", view({ line: "off", on: false, ledgered: false }), WARN], ["never", view({ line: "off", on: false, ledgered: false }), WARN]]) {
+      q = open(v, false);
+      const said = q.warn.textContent === want;
+      press(q); await settle();
+      offs[name] = said && ask.at === null && got.join() === "false";
+    }
+    check(Object.values(offs).every(Boolean), "4s4 with sync off and a synced copy kept the line says what it does not hold is lost; with no copy it says only that this cannot be undone; nothing is sent: " + JSON.stringify(offs));
+  } finally { delete H.signinState; delete H.storeState; delete H.resetSend; delete H.resetKeeps; H.resetDesk = was.resetDesk; }
+}
+
 async function uiLeg() {
   const doc = makeDocument();
   const mem = new Map();
@@ -337,6 +407,7 @@ async function uiLeg() {
       check(resets === before + 1 && toast && toast.textContent.indexOf(AGAIN) >= 0,
         "4d3 the enabled press asks the shell once and says the desk is starting again (" + resets + ")");
     } else check(false, "4d3 the confirm has no word field or press");
+    if (row) await syncedLeg(doc, row);
   } catch (e) {
     const why = e && e.stack ? e.stack.split("\n").slice(0, 4).join(" | ") : String(e);
     if (!opened) check(false, "Maintenance did not open: " + why);
@@ -450,7 +521,7 @@ function shellLeg(mod) {
   check(lockAt > 0 && honourAt > lockAt && between.indexOf("!theOnlyOne") >= 0 && between.indexOf("app.quit()") >= 0
     && call.indexOf("holdsLock: true") >= 0,
     "4d6 the shell takes the single-instance lock, and only the process that holds it honours a pending reset");
-  check(/ipcMain\.handle\(\s*"etiuda:desk-reset"[\s\S]{0,400}fromEngine\(/.test(main) && /resetDesk:\s*\(\)\s*=>\s*ipcRenderer\.invoke\(\s*"etiuda:desk-reset"\s*\)/.test(pre),
+  check(/ipcMain\.handle\(\s*"etiuda:desk-reset"[\s\S]{0,400}fromEngine\(/.test(main) && /resetDesk:\s*\(read\)\s*=>\s*ipcRenderer\.invoke\(\s*"etiuda:desk-reset",\s*read === true\s*\)/.test(pre),
     "4d6 the page asks the shell, and the shell answers only its own engine");
   lockLeg(mod);
 }

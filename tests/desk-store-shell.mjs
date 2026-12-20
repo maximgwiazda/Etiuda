@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 341;
+const EXPECTED = 346;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3501,6 +3501,78 @@ async function resetCopyScene(src) {
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
 
+/* (rs4) WHAT HAS NOT REACHED THE SYNCED COPY: the relay reached, the first Confirm sends it and the Reset goes on, the edit on the other computer;
+   unreached, or refusing it, it is "some"; a folder that does not answer, or a team's mirror in place of the person's catalogs, "unknown". In each
+   the shell removes nothing until the person has read it, and then goes on though it finds the other. Sync off, nothing is sent or held. */
+async function resetUnsentScene(src) {
+  const at = "function relayWorks() {\n", led = src.split(at).length === 2 ? src.replace(at, at + "  if (__test.relay) return __test.relay;\n") : null;
+  if (!led) return { ok: false, detail: "relayWorks is not in shell/main.js once" };
+  const marker = UD => fs.existsSync(path.join(UD, "reset-pending.json")), took = [];
+  const desk = async o => {
+    const r = await renewScene(led, o), T = r.shell.T, dir = T.storeSyncFolder(), ask = (ch, ...a) => r.shell.ipc.handle[ch](PAGE_EVENT, ...a);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "first"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T);
+    return { T, w: r.world, UD: r.shell.UD, dir, send: async () => { const t0 = Date.now(), a = await ask("etiuda:reset-send"); took.push(Date.now() - t0); return a.waits; }, reset: read => ask("etiuda:desk-reset", read) };
+  };
+  const stop = x => { const s = x.T.get().storeSyncing; if (s) s.stop(); clearTimeout(x.T.get().storeSyncTimer); };
+  const out = {};
+  /* Nothing waits: nothing is asked of the person. */
+  let x = await desk();
+  out.none = { waits: await x.send(), went: (await x.reset()).ok === true && marker(x.UD) };
+  stop(x);
+  /* An edit waits and the relay is there. */
+  x = await desk();
+  const two = boot(led, { world: x.w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  x.T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  fs.writeFileSync(path.join(x.dir, "late.ec"), ecText("late", "just now"));
+  const before = await x.reset();
+  out.sent = { first: before.ok === false && before.reason === "unsent" && !marker(x.UD), waits: await x.send(), went: (await x.reset()).ok === true };
+  stop(x);
+  await T2.storeTurn(); for (let i = 0; i < 3; i++) await roundOf(T2);
+  out.sent.there = cardsOf(two.UD) === "a1,late" && readIf(path.join(T2.storeSyncFolder(), "late.ec")) === ecText("late", "just now");
+  stop({ T: T2 });
+  /* Each case that holds: one Confirm removes nothing, read or not said alike; after the shell has said it, the next goes on. */
+  const holds = async (name, want, o, change, then) => {
+    const y = await desk(o);
+    await change(y);
+    const was = bytesUnder(y.UD + path.sep + "Etiuda"), unsaid = await y.reset(true), waits = await y.send(), first = await y.reset(), same = !marker(y.UD) && bytesUnder(y.UD + path.sep + "Etiuda") === was;
+    if (then) await then(y);
+    const again = then ? await y.send() : waits, second = await y.reset(true);
+    out[name] = { waits, held: unsaid.reason === "unsent" && first.ok === false && first.waits === want && same, again, went: second.ok === true && marker(y.UD) };
+    out[name].ok = waits === want && out[name].held && out[name].went;
+    y.T.setRelay(null); y.T.setDown("");
+    stop(y);
+  };
+  const edit = y => y.T.patchDesk(JSON.stringify({ ePack: packText("a1", "a2") }));
+  await holds("offline", "some", null, async y => { y.w.relayDown = true; edit(y); }, async y => y.T.setDown(y.dir));
+  await holds("removal", "some", null, async y => { y.w.relayDown = true; fs.unlinkSync(path.join(y.dir, "alpha.ec")); });
+  await holds("refused", "some", { limits: { teamMax: 64 * 1024 } }, async y => y.T.patchDesk(JSON.stringify({ eAgent: "a".repeat(160 * 1024) })));
+  await holds("unread", "some", null, async y => fs.writeFileSync(path.join(y.dir, "half.ec"), "{\"kind\":"));
+  await holds("shut", "unknown", null, async y => y.T.setDown(y.dir), async y => { y.T.setDown(""); y.w.relayDown = true; edit(y); });
+  await holds("team", "unknown", null, async y => y.T.setRelay({ team: "t".repeat(32), rt: "r".repeat(32), url: "", joining: false }));
+  /* Off: what the question says stands from the start, and nothing is sent or held. */
+  x = await desk();
+  const kind = () => { const v = x.T.storeView(); return v.ledgered !== true ? "" : v.on === true ? "on" : "off"; }, kinds = [kind()];
+  await x.T.storeSetNow("here"); kinds.push(kind());
+  edit(x);
+  out.off = { waits: await x.send(), went: (await x.reset()).ok === true };
+  stop(x);
+  /* The copy deleted, here or from another computer once this one looks, or sync never on: no copy is promised. */
+  x = await desk(); await x.T.storeSetNow("everywhere"); kinds.push(kind()); stop(x);
+  x = await desk(); x.w.file = JSON.stringify(Object.assign(JSON.parse(x.w.file), {})); await x.T.storeSetNow("here"); await x.T.storeSetNow("on"); if (x.T.get().storeFlight) await x.T.get().storeFlight; kinds.push(kind()); stop(x);
+  const never = boot(led, { world: worldOf(), held: true, store: { off: true }, lab: labOf() });
+  never.T.branchIdentity(true); await never.T.signinRenewNow(); x = { T: never.T }; kinds.push(kind());
+  out.kinds = kinds.join();
+  const ok = out.none.waits === "" && out.none.went && out.sent.first && out.sent.waits === "" && out.sent.went && out.sent.there && ["offline", "removal", "refused", "unread", "shut", "team"].every(k => out[k].ok)
+    && out.off.waits === "" && out.off.went && out.kinds === "on,off,,on," && took.every(t => t < 7000);
+  return { ok, detail: brief(Object.assign(out, { slowest: Math.max(...took) })) };
+}
+
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
    to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
 async function ownFolderScene(src) {
@@ -4105,6 +4177,7 @@ const LEGS = [
   ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
   ["rs2", resetSignedOutScene, "signed out the shell refuses a Reset: nothing is staged and nothing changes"],
   ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
+  ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
   ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
@@ -4300,6 +4373,10 @@ const PLANTS = [
   ["rs2", swap("  if (!signinState().held) return { ok: false, reason: \"signed-out\" }; /* plant:reset-signed-out */\n", ""), "a Reset taken with nobody signed in"],
   ["rs5", swap("  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */", "  if (keys) { /* plant:reset-copy-kept */"), "the computer leaving the list with the only copy"],
   ["rs5", swap("sync.state().rt !== rt || sync.carried();", "sync.state().rt !== rt;"), "a computer whose place another holds left on the list"],
+  ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
+  ["rs4", swap("  if (left === null || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
+  ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
+  ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],

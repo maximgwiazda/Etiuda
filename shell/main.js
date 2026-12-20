@@ -95,7 +95,7 @@ function notifyFirstClose(opts) {
   return notifyFirstCloseOf(opts);
 }
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
-const { honourPendingReset, stageReset, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
+const { honourPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
 /* THE EMBEDDED MODEL, where the package carries it beside the asar; a copy of the shell without these files suggests by words. */
 let embedLib = null;
@@ -8813,11 +8813,61 @@ function relaunchAfterReset() {
     } catch (err) { /* the marker still waits for the next start */ }
   });
 }
-ipcMain.handle("etiuda:desk-reset", async (e) => {
+/* WHAT A RESET WOULD LOSE OF WHAT IS NOT SYNCED: "" nothing, "some" where something is known to wait, "unknown" where the desk cannot tell,
+   which counts as waiting. Asked only with sync on and a copy it can reach (resetSyncOn). */
+const RESET_SEND_MS = 5000;
+let resetRead = "";
+function resetSyncOn() {
+  const v = storeView();
+  return v.shown === true && v.on === true && (v.ledgered === true || (!!storeSyncing && storeSyncing.running()));
+}
+function resetWaits() {
+  try { return resetWaitsNow(); }
+  catch (e) { console.error("etiuda: what waits to sync could not be told - " + e.message); return "unknown"; }
+}
+function resetWaitsNow() {
+  const sync = storeMine() ? storeSyncOf() : null, left = sync ? sync.unsent() : null;
+  if (!sync) return "unknown";
+  const raw = path.resolve(rawCatalogFolder()), goes = [defaultCatalogFolder(), ownCatalogFolder()].some(d => path.resolve(d) === raw);
+  const held = storeSyncHeld, here = goes && !storeApart() ? storeAsideFiles(raw) : [];
+  if ((left && left.length) || storeAsides(storeSeatedWho()).length || held.some(h => h.startsWith("k:") || here.indexOf(h.slice(2)) >= 0)) return "some";
+  /* A relay team's mirror is the catalog folder: the person's own catalogs, which the Reset takes, are not read for the sync. */
+  if (left === null || (held.indexOf("f:") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return "unknown"; /* plant:reset-unknown-waits */
+  return "";
+}
+/* The Reset's Confirm, sync on: what waits is sent for RESET_SEND_MS at most, and the page is told what still does. */
+async function resetSend() {
+  resetRead = "";
+  if (!signinState().held || !resetSyncOn()) return "";
+  const who = storeSeatedWho(), end = Date.now() + RESET_SEND_MS;
+  if (!storeSyncing || !storeSyncing.running()) {
+    let timer = null;
+    await Promise.race([storeTurn(), new Promise(r => { timer = setTimeout(r, RESET_SEND_MS); })]);
+    clearTimeout(timer);
+  }
+  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */
+  const waits = resetWaits();
+  if (waits) resetRead = who;
+  return waits;
+}
+ipcMain.handle("etiuda:reset-send", async (e) => {
+  if (!fromEngine(e)) return { waits: "unknown" };
+  return { waits: await resetSend() };
+});
+/* Whether another account's work lies here and stays through this person's Reset. */
+ipcMain.on("etiuda:reset-keeps", (e) => {
+  e.returnValue = false;
+  if (!fromEngine(e)) return;
+  try { e.returnValue = keepsOthers({ userData: app.getPath("userData"), who: storeSeatedWho(), ownerOf: storeOwnerName }); } catch { e.returnValue = true; }
+});
+ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
   /* Signed out, nobody is resetting. Whose Reset it is is read before anything is sent: what it sends signs this computer out. */
   if (!signinState().held) return { ok: false, reason: "signed-out" }; /* plant:reset-signed-out */
   const who = storeSeatedWho(); /* plant:reset-who-first */
+  /* Nothing goes while something still waits to sync, until the person has read that it will be lost (`read`, after resetSend said so). */
+  const waits = resetSyncOn() && !(read === true && !!who && resetRead === who) ? resetWaits() : "";
+  if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
   const owed = resetLeaveOwed();
   if (owed) {
     try { resetLeaveAdd(owed); } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
