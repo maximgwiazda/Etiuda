@@ -7,7 +7,7 @@ import { $ as $dom } from "./dom.js";
 const $=s=>typeof document==="undefined" ? null : $dom(s);
 import { eHost } from "./host.js";
 import { esc } from "./esc.js";
-import { t, uiLang, hugDottedGround } from "./ui-lang.js";
+import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
 import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
@@ -375,25 +375,12 @@ function doorWatch(){
 /* The trial the ask-your-lead panel names, from the certificate's end. */
 function signinOwnTrialWords(v){
   return [t("This account's own trial is running."),
-    named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", signinDay(v.trialUntil))];
+    named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", dateWords(v.trialUntil))];
 }
-/* A day as the panel says one: "27 Nov". */
-function signinDay(at){
-  return new Date(at).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"short"});
-}
-/* A day as the door's lines say one: "1 December", with the year when the date is in another year. */
-function doorDay(at, now){
-  const d=new Date(at), lang=uiLang()==="pl" ? "pl-PL" : "en-GB";
-  const opt={day:"numeric", month:"long"};
-  if(d.getFullYear()!==new Date(now>0?now:Date.now()).getFullYear()) opt.year="numeric"; /* plant:door-day-year */
-  return d.toLocaleDateString(lang, opt);
-}
+/* A day as the door's lines say one, against the desk's own clock `now` where it has one. */
+function doorDay(at, now){ return dateWords(at, {now:now}); } /* plant:door-day-year */
 function signinWhen(at){
-  if(!at) return "";
-  const d=new Date(at), now=new Date(), lang=uiLang()==="pl" ? "pl-PL" : "en-GB";
-  const time=d.toLocaleTimeString(lang,{hour:"2-digit", minute:"2-digit"});
-  if(d.toDateString()===now.toDateString()) return t("today, {TIME}").split("{TIME}").join(time);
-  return d.toLocaleDateString(lang,{day:"numeric", month:"short"})+", "+time;
+  return at ? dateWords(at, {time:true}) : "";
 }
 function signinTeam(){
   const l=teamLeads().find(x=>!x.removed);
@@ -1392,9 +1379,6 @@ function syncRemovedWords(why){
   return why==="cap" ? t("This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.")
     : t("This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.");
 }
-function syncDate(at){
-  return new Date(at).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"long"});
-}
 /* A passing failure's reason, which side was not reached, in words the person can check (the copywriter's section 15). */
 function syncPassingWords(why, refused){
   if(why==="stale") return t("this computer's clock is more than five minutes out"); /* plant:sync-stale */
@@ -1445,7 +1429,7 @@ function syncLine(s, provider){
   if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s);
   /* A lapse with no reason known. */
   if(s.line==="lapsed") return t("Sync paused while offline. Resumes when connected.");
-  if(s.line==="paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."),"{DATE}",syncDate(s.since));
+  if(s.line==="paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."),"{DATE}",dateWords(s.since));
   if(s.line==="conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
   if(s.line==="noseat") return t("Sync paused until this account holds a seat.");
@@ -1539,7 +1523,7 @@ function tabsRemovedSay(){
     try{ at=h.tabsRemoved(); }catch(e){ /* the shell has gone */ }
     if(!(at>0) || doorHolds()) return;
     syncNoticeBubble("eTabsRemoved",
-      named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."),"{DATE}",syncDate(at)), "",
+      named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."),"{DATE}",dateWords(at)), "",
       ()=>$("#signinBtn"), false, ()=>{ try{ h.tabsRemovedSeen(); }catch(e){ /* the shell has gone */ } });
   },1400);
 }

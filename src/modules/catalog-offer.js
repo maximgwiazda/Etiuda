@@ -18,7 +18,7 @@ import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
-import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
+import { catalogAwaitingLine, catalogCountsLine, dateWords, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
 import { statusEvent, statusProblem } from "./status-text.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
@@ -372,7 +372,7 @@ function ecMeta(stamp,f,split){
 /* THE EDITION CELL: the rev, and under it the dated edition; a catalog with no rev shows its dated edition, one with neither the file's
    own time. Its words are catalogStamp's one line, the parentheses drawn only where the row stacks, so the row reads the same edition. */
 function ecEdnHtml(n,mtime){
-  if(n.r==null) return esc(n.e || fileStamp(mtime));
+  if(n.r==null) return esc(n.e || dateWords(mtime,{time:true}));
   return esc(t("rev {R}")).split("{R}").join(esc(String(n.r))
     +(n.e?'<small class="ec-date"><span class="ec-par"> (</span>'+esc(n.e)+'<span class="ec-par">)</span></small>':''));
 }

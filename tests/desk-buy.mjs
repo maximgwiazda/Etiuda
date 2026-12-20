@@ -25,6 +25,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { shellText, fileOf, sectionOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/* The oracle's own month tables, never Intl: the year follows only where it is not this year's. */
+const SHOWN_MONTHS = { en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  pl: ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"] };
+const shownDay = (ms, lang) => { const d = new Date(ms); return d.getDate() + " " + SHOWN_MONTHS[/^pl/.test(lang) ? "pl" : "en"][d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()); };
 const MAIN = shellText(ROOT);
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
@@ -291,7 +295,7 @@ CASES.paysPage = async () => {
   storage.lsSet("eUiLang", "en");
   const yes = buyLineOf(await acctOf(withPays(true), OFFER)), no = buyLineOf(await acctOf(withPays(false), NO_OFFER));
   const plain = buyLineOf(await acctOf(signed, OFFER)), outRow = buyLineOf(await acctOf(Object.assign({}, signedOut, { buy: { pays: { provider: "stripe", portal: true } } }), OFFER));
-  const day = (lang) => new Date(Date.UTC(2026, 10, 22, 9)).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
+  const day = (lang) => shownDay(Date.UTC(2026, 10, 22, 9), lang);
   const lines = {};
   for (const k of ["already-pays", "managed", "review", "pending"]) lines[k] = words(heldLineOf(await acctOf(heldAt(k), OFFER)));
   const paddle = words(heldLineOf(await acctOf(heldAt("pending", "paddle"), OFFER)));
@@ -320,7 +324,7 @@ CASES.paidUntil = async () => {
   const storage = await import(MOD("storage.js"));
   const UNTIL = Date.UTC(2027, 2, 5, 9);
   const v = Object.assign({}, signed, { buy: { pays: { provider: "stripe", portal: false, previousOwner: true, until: UNTIL } } });
-  const day = lang => new Date(UNTIL).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
+  const day = lang => shownDay(UNTIL, lang);
   const S = shellOf({ lab: labWith({ order: ORDER }), code: CODE, signedIn: true, pays: { provider: "stripe", previousOwner: true, until: UNTIL } });
   const st = S.state(); S.click(); const opened = S.open();
   storage.lsSet("eUiLang", "en");

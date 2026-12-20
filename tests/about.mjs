@@ -5,7 +5,7 @@
  *
  * THE ORACLES. The words are the copywriter's draft, rows 1 to 17 and E1 to E5, copied into this
  * file by hand, so a change to a string on the screen is a difference here and not a new truth.
- * The date is formatted here from month tables of this file's own, never through Intl. The
+ * The date is formatted here from month tables of this file's own (short, the year only where it is not this year's), never through Intl. The
  * agreement is read from shell/license_en.txt and shell/license_pl.txt, the installer's files. The
  * vm has no fetch, no XMLHttpRequest and no WebSocket, so a screen that reached for the network
  * would throw rather than show the text. How anything LOOKS is the owner's to judge on the desk.
@@ -57,7 +57,7 @@ const ROWS = {
     e4: ["Up to 1.16.7.", "Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1."],
     back: "Back",
     reserve: "A program of its own.",
-    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   },
   pl: {
     name: "Etiuda Desk", x: "Zamknij",
@@ -81,12 +81,12 @@ const ROWS = {
     e4: ["Do wersji 1.16.7.", "Etiuda w jednym pliku, otwierana w przeglądarce, na licencji MIT. Ostatnia z nich, 1.16.7, wciąż otwiera się pod adresem etiuda.dev/v1."],
     back: "Wróć",
     reserve: "Osobny program.",
-    months: ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"],
+    months: ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"],
   },
 };
 const dayOf = (iso, lang) => {
   const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
-  return m ? (+m[3]) + " " + ROWS[lang].months[+m[2] - 1] + " " + m[1] : null;
+  return m ? (+m[3]) + " " + ROWS[lang].months[+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]) : null;
 };
 
 /* ---- the program, loaded ------------------------------------------------------------------- */

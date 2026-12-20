@@ -467,7 +467,11 @@ try {
       savePack();
       rebuildCards();
     }, FIRST_SHELF);
-    const dateOf = (p, iso) => p.evaluate((i) => new Date(i).toLocaleDateString(), iso);
+    /* The page's one form for a day, from the oracle's own month tables: no year in this year. */
+    const dateOf = async (p, iso) => { const d = new Date(iso);
+      const months = lang === "pl" ? ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
+        : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return d.getDate() + " " + months[d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()); };
     {
       const p = await boot(url, { lang, onTeam: true, kept: oneKept });
       await addOwn(p);

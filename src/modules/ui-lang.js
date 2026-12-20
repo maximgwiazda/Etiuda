@@ -1797,7 +1797,6 @@ UI_STRINGS.pl={
   "After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.":"Po wylogowaniu otwarte rozmowy zostają na tym komputerze w postaci zaszyfrowanej przez 30 dni i wracają, jeśli to konto zaloguje się tu w tym czasie.",
   "This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.":"Ten komputer nie może zaszyfrować otwartych rozmów. Po wylogowaniu zostaną utracone, gdy Etiuda Desk zakończy działanie albo zaloguje się inne konto.",
   "Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed.":"Otwarte rozmowy pozostawione na tym komputerze usunięto {DATE}, ponieważ są przechowywane przez 30 dni. Niczego innego nie usunięto.",
-  "today, {TIME}":"dziś, {TIME}",
   "No seat is free on the organisation's licence just now.":"W licencji organizacji nie ma teraz wolnego miejsca.",
   // The copywriter's, the four lines below
   "The organisation's Etiuda licence gives a seat to each person its team leaders add.":"Licencja Etiudy tej organizacji daje miejsce każdej osobie dodanej przez jej liderów zespołów.",
@@ -1910,8 +1909,6 @@ UI_STRINGS.pl={
   "Now":"Teraz",
   "One reply, {AGO}":"Jedna odpowiedź, {AGO}",
   "{N} replies since {TIME}, the last {AGO}":"{N} odpowiedzi od {TIME}, ostatnia {AGO}",
-  "just now":"przed chwilą",
-  "{N} min ago":"{N} min temu",
   "at {TIME}":"o {TIME}",
   "then":"potem",
   "To choose from next: {N}.":"Dalej do wyboru: {N}.",
@@ -2248,15 +2245,27 @@ function catalogAwaitingLine(n,lang){
   return counted(n,"{N} reply awaiting {LANG}","{N} replies awaiting {LANG}")
     .split("{LANG}").join(String(lang||"").toUpperCase());
 }
-/* A FILE'S OWN DATE AND TIME, formatted explicitly rather than by locale: toLocaleDateString
-   follows the machine rather than the interface language, so one file would read two ways on two
-   desks. Day first, both parts padded, and the time as well as the date because two catalogs
-   saved on the same day are told apart by nothing else. Empty for a file with no time. */
-function fileStamp(ms){
-  const n=+ms||0;
-  if(!n) return "";
-  const d=new Date(n), p=v=>String(v).padStart(2,"0");
-  return p(d.getDate())+"."+p(d.getMonth()+1)+"."+d.getFullYear()+" "+p(d.getHours())+":"+p(d.getMinutes());
+/* THE ONE FORM A DATE TAKES ON SCREEN: day and short month ("21 Dec", "21 gru"), the year added only for another year than `now`'s,
+   and the time after a comma where `time` asks. Today and yesterday are dates like any other, never a word. The month is Intl's own
+   form for the day-and-month case, so Polish keeps its genitive short forms. `utc` reads a calendar day written in UTC. Empty for no
+   date. A file written for a machine keeps its sortable date and does not come here. */
+const DATE_FORMATS={};
+function dateWords(at, o){
+  o=o||{};
+  const ms=at instanceof Date ? at.getTime() : typeof at==="string" ? Date.parse(at) : +at;
+  if(!ms || !Number.isFinite(ms)) return "";
+  const lang=(o.lang||uiLang())==="pl" ? "pl" : "en", utc=o.utc===true, key=lang+(utc?"u":"");
+  const d=new Date(ms), now=new Date(o.now>0 ? o.now : Date.now());
+  if(isNaN(d.getTime())) return "";
+  const f=DATE_FORMATS[key] || (DATE_FORMATS[key]=new Intl.DateTimeFormat(lang==="pl" ? "pl-PL" : "en-US",{day:"numeric", month:"short", timeZone:utc ? "UTC" : undefined}));
+  const parts=f.formatToParts(d), part=n=>(parts.find(x=>x.type===n)||{}).value||"";
+  const year=utc ? d.getUTCFullYear() : d.getFullYear(), same=year===(utc ? now.getUTCFullYear() : now.getFullYear());
+  let out=part("day")+" "+part("month")+(same ? "" : " "+year);
+  if(o.time){
+    const p=v=>String(v).padStart(2,"0");
+    out+=", "+(utc ? p(d.getUTCHours())+":"+p(d.getUTCMinutes()) : p(d.getHours())+":"+p(d.getMinutes()));
+  }
+  return out;
 }
 const I18N_ATTRS=["title","aria-label","placeholder"];
 /* data-i18n-skip marks CATALOG text - an intent clause, a card title, a category name.
@@ -2564,7 +2573,7 @@ export {
   counted,
   catalogCountsLine,
   catalogAwaitingLine,
-  fileStamp,
+  dateWords,
   translateTree,
   translateChrome,
   hugDottedGround,

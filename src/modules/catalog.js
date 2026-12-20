@@ -12,7 +12,7 @@ import { E_VERSION } from "./env.js";
 import { setCatalogGreet } from "./greeting.js";
 import { setCatalogVariables } from "./variables.js";
 import { setCatalogStop } from "./affinity.js";
-import { fileStamp, toastRefusal, t, langName, uiLang } from "./ui-lang.js";
+import { dateWords, toastRefusal, t, langName, uiLang } from "./ui-lang.js";
 
 /* ---- catalog: Etiuda ships empty - a catalog supplies cards, intents, categories and
    facts, playing the role built-in content used to, and personal edits layer on top.
@@ -375,7 +375,7 @@ function catalogVersionLabel(v){
    write time is still measured: the Newer tag is that and nothing else. */
 function catalogStamp(edition,mtime,rev){
   const n=editionNameOf({version:edition, rev:rev});
-  return (n.r!=null || n.e) ? editionLabel(n) : fileStamp(mtime);
+  return (n.r!=null || n.e) ? editionLabel(n) : dateWords(mtime,{time:true});
 }
 /* A CATALOG'S EDITION AS THE DESK NAMES IT: {r} its rev and {e} its dated edition, the rev first and the date beside it
    and less so. A label that is only a number is no date: with no rev it is that number as the rev, so

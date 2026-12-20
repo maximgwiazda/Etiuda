@@ -6,7 +6,7 @@ import { hangBubble } from "./bubble.js";
 import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
-import { t, toast } from "./ui-lang.js";
+import { t, toast, dateWords } from "./ui-lang.js";
 import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack } from "./pack.js";
@@ -41,10 +41,7 @@ function shareSenderName(m){
   const mate=st && Array.isArray(st.teammates) ? st.teammates.find(x=>x.id===m.from.desk) : null;
   return (mate && mate.name) ? String(mate.name) : String(m.from.desk);
 }
-function shareDateText(iso){
-  const d=iso ? new Date(iso) : new Date();
-  return isNaN(d.getTime()) ? new Date().toLocaleDateString() : d.toLocaleDateString();
-}
+function shareDateText(iso){ return dateWords(iso ? String(iso) : Date.now()) || dateWords(Date.now()); }
 function shareKeptOf(m){
   const st=teamShareState();
   const list=st && st.kept && m ? st.kept[String(m.id||"")] : null;

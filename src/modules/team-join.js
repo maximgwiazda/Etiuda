@@ -5,7 +5,7 @@
    joined over the relay, by an invitation to the person's address or at the team's door: no code is shown, typed or read out,
    and no invitation is pasted. */
 import { eHost, eOnCatalogCopy } from "./host.js";
-import { t, toast, uiLang } from "./ui-lang.js";
+import { t, toast, uiLang, dateWords } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { wholeThingEmpty } from "./app-state.js";
 import { agentName, accountName } from "./agent.js";
@@ -567,13 +567,8 @@ function wireJoinMore(root,moved){
     if(typeof moved==="function") moved();
   };
 }
-/* The day a desk left a team, in the interface's language, as About writes a day; the shell's ISO text where that fails. */
-function leftDay(iso){
-  const d=new Date(String(iso||"")), lang=uiLang();
-  if(isNaN(d.getTime())) return String(iso||"");
-  try{ return new Intl.DateTimeFormat(lang==="en"?"en-GB":lang,{day:"numeric",month:"long",year:"numeric"}).format(d); }
-  catch(e){ return String(iso).slice(0,10); }
-}
+/* The day a desk left a team; the shell's ISO text where it is no date. */
+function leftDay(iso){ return dateWords(String(iso||"")) || String(iso||""); }
 /* The title, the line under it, and the acts, for whichever state the request is in. */
 function joinParts(){
   if(joinMode==="confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);

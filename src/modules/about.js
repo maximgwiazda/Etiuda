@@ -2,7 +2,7 @@ import { accHtml } from "./dialog.js";
 import { hooks } from "./hooks.js";
 import { E_BUILT, E_VERSION } from "./env.js";
 import { formatActionChord } from "./shortcuts.js";
-import { t, uiLang } from "./ui-lang.js";
+import { t, uiLang, dateWords } from "./ui-lang.js";
 import { esc } from "./esc.js";
 
 /* About's mark: the header's cut byte for byte but for its mask's id, depth-about. A mask that sits in the header's
@@ -33,16 +33,10 @@ const ABOUT_NEW=[
   {title:"The timeline.", body:"Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back."},
   {title:"Next replies on {KEY1} to {KEY4}.", body:"After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."}
 ];
-/* A day as the interface's language writes it, empty for anything that is not a date, which is the
-   source before a build has stamped it. */
+/* The build day as the page writes a day, empty for anything that is not a date, which is the source before a build has stamped it. */
 function aboutDay(iso){
   const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso||""));
-  if(!m) return "";
-  const lang=uiLang();
-  try{
-    return new Intl.DateTimeFormat(lang==="en"?"en-GB":lang,{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
-      .format(Date.UTC(+m[1],m[2]-1,+m[3]));
-  }catch(e){ return m[0]; }
+  return m ? dateWords(Date.UTC(+m[1],m[2]-1,+m[3]),{utc:true}) : "";
 }
 function aboutItemHtml(it){
   const keyed=t(it.title).split("{KEY1}").join(formatActionChord("nextCopy1")).split("{KEY4}").join(formatActionChord("nextCopy4"));

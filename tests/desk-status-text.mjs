@@ -348,12 +348,12 @@ async function main() {
       await sleep(300);
       const first = await page.evaluate(() => ({ bubble: !!document.getElementById("eSaveWarn"), problems: document.querySelectorAll("#stxProblems .stx-bad").length,
         lead: (document.querySelector("#eSaveWarn b") || {}).textContent }));
-      check(first.bubble && first.problems === 0 && /^Changes since \d\d:\d\d are not saved\.$/.test(first.lead || ""),
+      check(first.bubble && first.problems === 0 && /^Changes since \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d are not saved\.$/.test(first.lead || ""),
         "st9 the first telling is the bubble, and the status text says nothing of it yet", first);
       await page.evaluate(() => { document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
       await sleep(300);
       const p = await problemLine(page), toast = (await line(page)).toast;
-      check(p && /^Changes since \d\d:\d\d are not saved\.$/.test(p.text) && p.glyph && toast === "" && !(await page.$("#eSaveWarn")),
+      check(p && /^Changes since \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d are not saved\.$/.test(p.text) && p.glyph && toast === "" && !(await page.$("#eSaveWarn")),
         "st9 once the bubble is dismissed the same words stand as a problem, and no green message says them", { p, toast });
       check(p && p.weight === "600" && p.color === "rgb(163, 74, 8)" && p.live === null,
         "st8 a problem: weight 600, the light ink #a34a08, and no live region of its own", p && { weight: p.weight, color: p.color, live: p.live });
@@ -412,7 +412,7 @@ async function main() {
       await sleep(300);
       const p = await problemLine(page);
       check(s.text === ARRIVED.pl && s.on && s.toast === "", "st10 in Polish, the arrival says the copywriter's Polish, in the status text", s);
-      check(p && p.color === "rgb(245, 166, 35)" && p.weight === "600" && /^Zmiany od \d\d:\d\d nie są zapisane\.$/.test(p.text),
+      check(p && p.color === "rgb(245, 166, 35)" && p.weight === "600" && /^Zmiany od \d{1,2} [a-zź]{3}, \d\d:\d\d nie są zapisane\.$/.test(p.text),
         "st10 in the dark theme a problem takes #f5a623, and says the Polish", p);
       await page.evaluate(() => { window.__desk.fail = false; window.lsSet("eProbeKey", "2"); });
       await sleep(300);
@@ -425,7 +425,7 @@ async function main() {
       await page.evaluate(() => { Map.prototype.set = window.__mapSet; document.querySelector("#eSaveWarn .tour-actions .btn:last-child").click(); });
       await sleep(300);
       const old = await problemLine(page);
-      check(old && /^Zmiany od \d\d\.\d\d\.\d{4} \d\d:\d\d nie są zapisane\.$/.test(old.text), "st10 a trouble from another day carries its date, in Polish", old);
+      check(old && /^Zmiany od \d{1,2} [a-zź]{3}, \d\d:\d\d nie są zapisane\.$/.test(old.text), "st10 a trouble from another day carries its date and time, in Polish", old);
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
   {

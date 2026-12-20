@@ -610,7 +610,7 @@ try {
     });
     if (got.rail.join("|").indexOf("Notifications|AI|Teams|Reset defaults|About") < 0 || got.rail.indexOf("Data and defaults") >= 0) problems.push("rail " + got.rail.join("|"));
     if (got.h2 !== "AI") problems.push("page " + got.h2);
-    for (const w of [FACTS.name, FACTS.maker, "4-bit", "270 million parameters", "Ready, on this computer", "9 November 2026"])
+    for (const w of [FACTS.name, FACTS.maker, "4-bit", "270 million parameters", "Ready, on this computer", "9 Nov" + (new Date().getFullYear() === 2026 ? "" : " 2026")])
       if (got.text.indexOf(w) < 0) problems.push("the card lacks " + w);
     for (const w of [Math.round(FACTS.bytes / 1e6) + " MB", "100+ languages", FACTS.licence]) if (got.facts.indexOf(w) < 0) problems.push("the facts lack " + w);
     if (!got.inCard) problems.push("the model choice is not in the card");
@@ -656,7 +656,7 @@ try {
     await page.evaluate(() => { localStorage.setItem("eUiLang", "pl"); try { setUiLang("pl"); } catch (e) {} });
     await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
     const pl = await page.evaluate(() => { const c = document.querySelector(".ai-card"); const r = [...document.querySelectorAll(".sx-nav .sx-sec")].map(b => b.textContent.trim()); return { card: c ? c.textContent : "", rail: r.join("|") }; });
-    for (const w of ["Gotowy, na tym komputerze", "9 listopada 2026", "Ponad 100 języków", "270 mln parametrów", "Apache 2.0"]) if (pl.card.indexOf(w) < 0) problems.push("Polish card lacks " + w);
+    for (const w of ["Gotowy, na tym komputerze", "9 lis" + (new Date().getFullYear() === 2026 ? "" : " 2026"), "Ponad 100 języków", "270 mln parametrów", "Apache 2.0"]) if (pl.card.indexOf(w) < 0) problems.push("Polish card lacks " + w);
     if (/Ready|Runs|Size|Licence|Converted|parameters|languages/.test(pl.card)) problems.push("English left in the Polish card " + JSON.stringify(pl.card.slice(0, 120)));
     if (pl.rail.indexOf("Powiadomienia|AI|") < 0 || pl.rail.indexOf("Przywróć domyślne|") < 0) problems.push("Polish rail " + pl.rail);
     await page.evaluate(() => { localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {} });

@@ -54,8 +54,10 @@ const PLANT = {
   tags: { "t-opening": "2026-10-20T11:00:00.000Z", "t-holding": "2026-11-10T10:00:00.000Z",
           "t-where-is-my-order": "2026-11-08T12:00:00.000Z" },
 };
-const DAY = { en: { "02": "2 Nov 2026", "09": "9 Nov 2026", "10": "10 Nov 2026", "08": "8 Nov 2026" },
-              pl: { "02": "2 lis 2026" } };
+/* The page writes a day without its year in the year it is; a planted day of 2026 carries 2026 in any other year. */
+const Y = new Date().getFullYear() === 2026 ? "" : " 2026";
+const DAY = { en: { "02": "2 Nov" + Y, "09": "9 Nov" + Y, "10": "10 Nov" + Y, "08": "8 Nov" + Y },
+              pl: { "02": "2 lis" + Y } };
 const OPENING = ["c-opening-name-and-welcome", "c-opening-the-order-in-hand", "c-opening-a-familiar-name"];
 
 const sample = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
@@ -144,7 +146,7 @@ try {
   const ih = await page.evaluate(() => [...document.querySelectorAll(".lw-ihead > *")].map(e => e.textContent.trim().toLowerCase()));
   check(heads.indexOf("date modified") === heads.length - 2 && ih.indexOf("date modified") === ih.length - 2,
     "d2 planted, both lists head the column \"Date modified\", before the buttons", { heads, ih, planted: plantedCount });
-  check(JSON.stringify(c2.cards) === JSON.stringify([DAY.en["02"], DAY.en["09"], "", "1 Nov 2026"]),
+  check(JSON.stringify(c2.cards) === JSON.stringify([DAY.en["02"], DAY.en["09"], "", "1 Nov" + Y]),
     "d3 a dated card's cell reads its day, an undated card's is empty", c2.cards);
   check(JSON.stringify(c2.cats) === JSON.stringify([DAY.en["09"], DAY.en["10"], ""]),
     "d4 a category reads the newest of its cards' and its own, and one with neither reads nothing", c2.cats);
@@ -312,7 +314,9 @@ try {
     const k = document.querySelector('.mg-cat[data-cat="t-closing"] > .mg-cat-row .lw-c.dt');
     return [c ? c.textContent : null, k ? k.textContent : null];
   }, ID);
-  const today = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(Date.parse(at1) || 0);
+  const at1d = new Date(Date.parse(at1) || 0), now1 = new Date();
+  const today = at1d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][at1d.getMonth()]
+    + (at1d.getFullYear() === now1.getFullYear() ? "" : " " + at1d.getFullYear());
   check(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(at1) && Math.abs(Date.parse(at1) - t0) < 60000
     && cells1[0] === today && cells1[1] === today,
     "d10 a desk edit of a catalog card dates the agent's edit now, in UTC, and its category reads that day", { ov1, cells1, today });

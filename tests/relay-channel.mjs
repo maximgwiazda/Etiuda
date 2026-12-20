@@ -300,9 +300,12 @@ function headWith(team, t, editions, v) {
 function headBody(team, t, edition, published) {
   return headWith(team, t, [{ catalog: "quay-board", rev: 2, edition: edition, published: published }]);
 }
-function dayStamp(ms) {
+/* The page's one form for a date and time, from the oracle's own month tables: day, short month, the year only where it is not this year's. */
+function dayStamp(ms, lang) {
   const d = new Date(ms), p = v => String(v).padStart(2, "0");
-  return p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  const months = lang === "pl" ? ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
+    : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return d.getDate() + " " + months[d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()) + ", " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
 const shownText = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const teamText = (rev, roster, more) => JSON.stringify(signDoc(Object.assign({ format: 1, kind: "etiuda-team", id: TEAM,
@@ -2064,8 +2067,8 @@ if (deskOn()) try {
       const oldNews = newsOf();
       const oldLeads = await leadsOf();
       const oldPage = await pageHtml(oldLeads);
-      const oldSentence = "Newest revision Quay two, published 1 March 2026. Team message: " + dayStamp(oldT);
-      const oldPl = "Najnowsze wydanie Quay two, opublikowane 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT);
+      const oldSentence = "Newest revision Quay two, published 1 March 2026. Team message: " + dayStamp(oldT, "en");
+      const oldPl = "Najnowsze wydanie Quay two, opublikowane 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT, "pl");
       const noteRel = "desks/" + me.id + "/note.ec";
       const note = "Desk Nine still writes while the team's news is old.\n";
       put(mirror, noteRel, note);
@@ -2088,10 +2091,10 @@ if (deskOn()) try {
       const freshLeads = await leadsOf();
       const freshPage = await pageHtml(freshLeads);
       const freshLead = teamLead(freshLeads);
-      const enFresh = freshPage.en.indexOf("Newest revision Quay three, published 2 March 2026. Team message: ") >= 0
-        && (freshPage.en.indexOf("Team message: just now") >= 0 || freshPage.en.indexOf("Team message: 1 min ago") >= 0);
-      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0
-        && (freshPage.pl.indexOf("Wiadomość zespołu: przed chwilą") >= 0 || freshPage.pl.indexOf("Wiadomość zespołu: 1 min temu") >= 0);
+      const enFresh = freshPage.en.indexOf("Newest revision Quay three, published 2 March 2026. Team message: " + dayStamp(freshT, "en")) >= 0
+        && !/Team message: (just now|\d+ min ago)/.test(freshPage.en);
+      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: " + dayStamp(freshT, "pl")) >= 0
+        && !/Wiadomość zespołu: (przed chwilą|\d+ min temu)/.test(freshPage.pl);
       check(freshLanded && freshNews && freshNews.shown === true && freshNews.blocked === false
         && freshNews.edition === "Quay three" && freshNews.published === "2 March 2026"
         && freshNews.ageMs >= 0 && freshNews.ageMs < 120000

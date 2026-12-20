@@ -14,7 +14,7 @@ import { lsGet, lsKeys, nsGet, E_NS, E_LS_OK, E_SS_OK, eDeskFileShown, eSaveTrou
   eDeskRefused } from "./storage.js";
 import { tabs } from "./tabs.js";
 import { mgSystemStill, M_STILL_Q } from "./motion.js";
-import { tc, fileStamp, t, toast, hugDottedGround, setGroundText } from "./ui-lang.js";
+import { tc, dateWords, t, toast, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hangBubble } from "./bubble.js";
 import { openScreenTab, registerScreen, screenFindChanged } from "./screen-tabs.js";
@@ -92,7 +92,7 @@ function mtSignature(){
 /* The desk-backup reading from the host's refused files: a restore's unreadable mark left the desk as it was, so it is no backup. */
 function mtDeskBackup(refused){
   const r=(refused||[]).filter(x=>x && x.restore!==true)[0]; /* plant:mt-restore-skip */
-  return r ? "restored"+(r.restored?" from "+fileStamp(r.restored):"") : "not needed";
+  return r ? "restored"+(r.restored?" from "+dateWords(r.restored,{time:true}):"") : "not needed";
 }
 function mtReadings(){
   const S=mtSafe, r=[];
@@ -205,8 +205,8 @@ function mtReadings(){
     const desk=S(()=>eDeskFileShown()), trouble=eSaveTrouble();
     if(desk!=="-") row("desk file",desk);
     else row("localStorage",lsBad?"IN-MEMORY ONLY - edits last only until this tab closes":"OK",lsBad);
-    row("last saved",S(()=>eLastSaved()?fileStamp(eLastSaved()):""));
-    if(trouble) row("not saved since",S(()=>fileStamp(trouble.since)),true);
+    row("last saved",S(()=>eLastSaved()?dateWords(eLastSaved(),{time:true}):""));
+    if(trouble) row("not saved since",S(()=>dateWords(trouble.since,{time:true})),true);
     row("sessionStorage",ssBad?"IN-MEMORY ONLY":"OK",ssBad);
   }
   /* EVERY key on this origin, not only ours: the quota belongs to the origin, and from
@@ -225,7 +225,7 @@ function mtReadings(){
   row("this start",S(()=>(eHost()&&eHost().recovering)?"after a crash":"ordinary"));
   row("last crash",S(()=>{
     const l=themeTrace().filter(x=>x[1]==="lost").pop();
-    return l ? fileStamp(l[4]||l[0])+", "+l[2]+(l[3]!=null?" ("+l[3]+")":"") : "";
+    return l ? dateWords(l[4]||l[0],{time:true})+", "+l[2]+(l[3]!=null?" ("+l[3]+")":"") : "";
   }));
   row("desk backup",S(()=>mtDeskBackup(eDeskRefused())),mtDeskBackup(eDeskRefused())!=="not needed");
   row("statistics",S(()=>{
@@ -336,10 +336,10 @@ function mtHealthCatalog(){
 function mtHealthSaving(){
   const trouble=eSaveTrouble();
   if(trouble){
-    const stamp=fileStamp(trouble.since);
+    const stamp=dateWords(trouble.since,{time:true});
     return stamp ? {v:stamp, warn:true} : {v:"-", warn:true};
   }
-  const stamp=eLastSaved() ? fileStamp(eLastSaved()) : "";
+  const stamp=eLastSaved() ? dateWords(eLastSaved(),{time:true}) : "";
   if(stamp) return {parts:[{en:"saved {TIME}", fill:{"{TIME}":stamp}}]};
   if(E_LS_OK===false) return {v:"IN-MEMORY ONLY", warn:true};
   return {v:"-"};
@@ -361,7 +361,7 @@ function mtTeamLine(leads){
     const at=l.head && +l.head.t || 0;
     if(at>newest) newest=at;
   });
-  const stamp=newest ? fileStamp(newest) : "";
+  const stamp=newest ? dateWords(newest,{time:true}) : "";
   if(stamp) parts.push({en:"synced {TIME}", fill:{"{TIME}":stamp}});
   if(!parts.length) return {v:"-", warn:false, parts:null, quiet:true};
   return {v:"", warn:warn, parts:parts};
@@ -374,7 +374,7 @@ function mtHealthStart(){
 function mtHealthCrash(){
   const l=themeTrace().filter(x=>x[1]==="lost").pop();
   if(!l) return {quiet:true};
-  const when=fileStamp(l[4]||l[0]);
+  const when=dateWords(l[4]||l[0],{time:true});
   const why=l[2]!=null ? String(l[2]) : "";
   const exit=l[3]!=null ? " ("+l[3]+")" : "";
   const text=[when, why].filter(Boolean).join(", ")+exit;

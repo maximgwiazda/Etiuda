@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 54, PLANTS = 71; /* + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 54, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -51,11 +51,12 @@ const T_STUDIO_END = Date.UTC(2026, 11, 9, 12, 0, 0);
 const T_UNTIL = Date.UTC(2026, 11, 17, 12, 0, 0);
 const T_ENDS = Date.UTC(2027, 10, 17, 12, 0, 0);
 
+/* The oracle's own month tables, never Intl; the year follows only where it is not the desk's clock's year. */
+const MONTHS = { en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  pl: ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"] };
 const dayOf = (at, lang) => {
   const d = new Date(at);
-  const opt = { day: "numeric", month: "long" };
-  if (d.getFullYear() !== new Date(T_NOW).getFullYear()) opt.year = "numeric";
-  return d.toLocaleDateString(lang === "pl" ? "pl-PL" : "en-GB", opt);
+  return d.getDate() + " " + MONTHS[lang === "pl" ? "pl" : "en"][d.getMonth()] + (d.getFullYear() === new Date(T_NOW).getFullYear() ? "" : " " + d.getFullYear());
 };
 const textOf = html => String(html || "")
   .replace(/<[^>]*>/g, " ")
@@ -819,19 +820,18 @@ CASES.noName = (pg = P) => {
     && plTeam.includes("Miejsce w zespole; odnawia si\u0119 samo") && plTeam.indexOf("zespole:") < 0;
 };
 
-/* Door lines say the month in full, and a date in another year keeps the year. The panel's own short day is unchanged. */
+/* Door lines and the panel say a day alike, day and short month, and a date in another year keeps the year. */
 CASES.doorDates = (pg = P) => {
   const en2 = textOf(doorHtml(pg, VIEWS.waiting, "en"));
   const pl2 = textOf(doorHtml(pg, VIEWS.waiting, "pl"));
   const en6 = textOf(panelHtml(pg, VIEWS.working("own"), "en"));
   const pl6 = textOf(panelHtml(pg, VIEWS.working("own"), "pl"));
   const band = bandInfo(pg, VIEWS.ended, "en");
-  const short = (s, token) => new RegExp("\\b" + token + "\\b").test(s);
-  return en2.includes("1 December") && !short(en2, "1 Dec")
-    && pl2.includes("1 grudnia") && !short(pl2, "1 gru")
-    && en6.includes("17 November 2027") && !short(en6, "17 Nov")
-    && pl6.includes("17 listopada 2027")
-    && !!band && band.text.includes("17 November") && band.text.includes("17 December")
+  return en2.includes("1 Dec") && !en2.includes("1 December")
+    && pl2.includes("1 gru") && !pl2.includes("1 grudnia")
+    && en6.includes("17 Nov 2027") && !en6.includes("17 November")
+    && pl6.includes("17 lis 2027")
+    && !!band && band.text.includes("17 Nov") && band.text.includes("17 Dec")
     && band.text.indexOf("2026") < 0 && band.text.indexOf("2027") < 0;
 };
 
@@ -1045,7 +1045,7 @@ const RUN_LIST = [
   ["dd21", "css", "template.html holds exact band, dot, offline box and way-out CSS measures"],
   ["dd27", "wayOn", "the way on is filled var(--accent) with white text and an accent border, and the fill is restated on hover and focus"],
   ["dd28", "bandFixed", "the band is flex 0 0 30px with a 30px minimum, so it cannot shrink to its text"],
-  ["dd29", "doorDates", "door lines use a long month, and a date in another year keeps the year"],
+  ["dd29", "doorDates", "door lines use the short month, and a date in another year keeps the year"],
   ["dd30", "noName", "an unknown lead uses the words file's no-name forms, in English and Polish, and draws no blank"],
   ["dd31", "panelRows", "state 4 puts the way on and Buy on one row, then Check now and Account settings on the next"],
   ["dd32", "offlineGlyph", "the offline box leads with an 18px crossed-signal glyph at 70% opacity"],
@@ -1196,10 +1196,7 @@ if (!PLANTS_OFF) {
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"ask\", label:t(\"Ask a team's lead…\"), solid:true}, {act:\"check\", label:t(\"Check now\")}, acct];"],
     "noAskPanel");
   await plant("ddp15", SIGNIN_PATH,
-    ["if(d.getFullYear()!==new Date(now>0?now:Date.now()).getFullYear()) opt.year=\"numeric\"; /* plant:door-day-year */", "if(false) opt.year=\"numeric\"; /* plant:door-day-year */"],
-    "doorDates");
-  await plant("ddp24n", SIGNIN_PATH,
-    ["const opt={day:\"numeric\", month:\"long\"};", "const opt={day:\"numeric\", month:\"short\"};"],
+    ["function doorDay(at, now){ return dateWords(at, {now:now}); } /* plant:door-day-year */", "function doorDay(at, now){ return dateWords(at, {now:at}); } /* plant:door-day-year */"],
     "doorDates");
   /* The no-name forms: each ternary on the lead's name, put back to the named sentence alone. The named sentences end in
      ": {LEAD}.", so a named sentence drawn with no name shows as "...: ." and the checks look for the colon. */

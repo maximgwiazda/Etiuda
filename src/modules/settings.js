@@ -3,7 +3,7 @@ import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
 import { lsGet, lsSet, lsDel, nsGet, nsSet, nsDel, nsKey } from "./storage.js";
 import { drawPills, drawTabs } from "./tabs.js";
-import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, fileStamp, counted, translateTree, hugDottedGround } from "./ui-lang.js";
+import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, dateWords, counted, translateTree, hugDottedGround } from "./ui-lang.js";
 import { setUiLang } from "./repaint.js";
 import { applyDefaultRailWidth, applyStoredRailWidth, railLocked, rebuildRailMQ, syncRailLayout, toggleRailLock } from "./rail-panel.js";
 import { esc } from "./esc.js";
@@ -156,17 +156,9 @@ function wireHotkeyRow(box){
     hotkeyTry(box,accel,t("Saved {KEY}").replace("{KEY}",hotkeyLabel(accel)));
   });
 }
-/* How old the team's news is, in the words the rest of the page already uses for a short age, and as a date once it is
-   old enough that a stopped relay should be visible. */
-function headAgeWords(at){
-  const min=Math.floor(Math.max(0, Date.now()-at)/60000);
-  if(min<1) return t("just now");
-  if(min<60) return t("{N} min ago").split("{N}").join(String(min));
-  return fileStamp(at);
-}
 function teamHeadNote(h){
   const said=t("Newest revision {E}, published {WHEN}. Team message: {AGE}.")
-    .split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(headAgeWords(h.t));
+    .split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(dateWords(h.t,{time:true}));
   let others=(h.editions||[]).filter(e=>e.catalog!==h.catalog);
   others=others.filter(e=>e.newer); /* plant:head-newer */
   if(!others.length) return said;
@@ -343,10 +335,9 @@ function accountCardHtml(v, you){
 function buyPays(v){ return !!(v && v.signedIn && v.buy && v.buy.pays); }
 const PAY_NAMES={stripe:"Stripe", paddle:"Paddle"};
 function payName(p){ return PAY_NAMES[p] || ""; }
-function payDay(at){ return new Date(at).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"short", year:"numeric"}); }
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
-  if(p.previousOwner) return row("buy","forward",t("This account's licence"),t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(payDay(p.until)),""); /* words: the designer's */
+  if(p.previousOwner) return row("buy","forward",t("This account's licence"),t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(dateWords(p.until)),""); /* words: the designer's */
   return p.portal
     ? row("buy","forward",t("This account's licence"),t("This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.").split("{PROVIDER}").join(who), /* words: the copywriter's */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')
@@ -362,7 +353,7 @@ const PAY_HELD_LINES={
 function payHeldRow(h){
   const line=PAY_HELD_LINES[h.kind];
   if(!line) return null;
-  return row("payment","forward",t("Payment") /* words: placeholder */,t(line).split("{DATE}").join(payDay(h.at)).split("{PROVIDER}").join(payName(h.provider)),"");
+  return row("payment","forward",t("Payment") /* words: placeholder */,t(line).split("{DATE}").join(dateWords(h.at)).split("{PROVIDER}").join(payName(h.provider)),"");
 }
 function buyRow(v){
   if(buyPays(v)) return buyPaysRow(v);
@@ -722,8 +713,8 @@ function aiCardHtml(st){
   const org=orgRanks(st), f=org || !aiBuiltinWorks() ? null : eAiFacts();
   if(!org && !aiBuiltinWorks()) return st ? '<div class="ai-model ai-gone" data-row="aimodel"><span class="ai-mark">'+sxIcon("ai")+'</span><div class="ai-name">'+esc(t("The built-in model is not available on this computer."))+'</div></div>' : "";
   if(!org && !f) return "";
-  const pl=uiLang()==="pl", host=String(st && st.host || "");
-  const lang=pl ? "pl-PL" : "en-GB", part=(k,v)=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>';
+  const host=String(st && st.host || "");
+  const part=(k,v)=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>';
   let name, small, by="", state, facts;
   if(org){
     name=String(st.model||"");
@@ -734,7 +725,7 @@ function aiCardHtml(st){
   else {
     const n=parseInt(f.parameters, 10), at=String(f.converted||"").split("-").map(Number);
     const params=t("{N} million").split("{N}").join(String(n||""));
-    const when=at.length===3 ? new Date(Date.UTC(at[0], at[1]-1, at[2])).toLocaleDateString(lang,{day:"numeric", month:"long", year:"numeric", timeZone:"UTC"}) : "";
+    const when=at.length===3 ? dateWords(Date.UTC(at[0], at[1]-1, at[2]),{utc:true}) : "";
     name=String(f.name||"");
     small=t("{BITS}-bit, {PARAMS} parameters, built into Etiuda Desk").split("{BITS}").join(String(f.bits)).split("{PARAMS}").join(params);
     by=t("{MAKER}. Converted for Etiuda Desk on {DATE}.").split("{MAKER}").join(String(f.maker||"")).split("{DATE}").join(when);
