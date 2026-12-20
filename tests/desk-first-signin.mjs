@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 73;
+const EXPECTED = 76;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -169,7 +169,8 @@ async function workingDesk(browser, url, open) {
     try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eNameAsked"]) localStorage.setItem(k, "1");
       if (!sessionStorage.getItem("named")) { sessionStorage.setItem("named", "1"); localStorage.setItem("eAccountAddress", "first@example.invalid"); } } catch (e) {}
     const heard = { store: [], signin: [] };
-    let view = seated;
+    /* `view` in the session is what a start of this page finds, where one is kept there. */
+    let view = JSON.parse(sessionStorage.getItem("view") || "null") || seated;
     window.__pickerShut = 0;
     window.__say = (v, words) => { view = v; words.forEach(w => heard[w].forEach(fn => fn(w === "store" ? true : v))); };
     window.__answers = []; window.__closing = [];
@@ -348,9 +349,9 @@ const ASKS = {
 };
 /* WHO SIGNS IN OVER WHAT THE LAST PERSON LEFT: an editor typed in, a conversation named and one closed. The shell takes the account's
    address off the desk as it signs out (`out`) and puts the next one's on before it says the sign-in, which it says twice. An empty
-   `before` is a first account that gave no address. What is left on the page once the second is seated, and whether the sign-in screen came down before the
+   `before` is a first account that gave no address; `restart` ends the desk while signed out and starts it again with its conversations, which a quit seals. What is left on the page once the second is seated, and whether the sign-in screen came down before the
    page started again. */
-async function nextPerson(url, { before = "first@example.invalid", out = true, stop = DOOR_VIEW(), address, view = SEATED_VIEW() }) {
+async function nextPerson(url, { before = "first@example.invalid", out = true, stop = DOOR_VIEW(), restart = false, address, view = SEATED_VIEW() }) {
   const { ctx, page } = await workingDesk(browser, url, "editor");
   await page.evaluate(before => {
     const put = name => { const p = document.getElementById("pax"); p.value = name; p.dispatchEvent(new Event("input", { bubbles: true })); };
@@ -362,6 +363,12 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
     if (out) await page.evaluate(() => localStorage.removeItem("eAccountAddress"));
     await stopsHeard(page, ["store", "signin"], stop);
   }
+  if (restart) {
+    await page.evaluate(v => sessionStorage.setItem("view", JSON.stringify(v)), stop);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && document.body.classList.contains("e-first-signin"), { timeout: 20000 });
+    await page.evaluate(() => { sessionStorage.removeItem("view"); window.__first = true; });
+  }
   await page.evaluate((address, v) => {
     new MutationObserver(() => { if (!document.body.classList.contains("e-first-signin")) sessionStorage.setItem("lowered", "1"); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     if (address) localStorage.setItem("eAccountAddress", address);
@@ -371,7 +378,7 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
   await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-first-signin"), { timeout: 20000 });
   const r = await page.evaluate(() => {
     const said = [...document.querySelectorAll("input, textarea")].map(x => x.value).join("\n") + document.body.innerText + sessionStorage.getItem("eSessionTabs");
-    return { again: !window.__first, lowered: sessionStorage.getItem("lowered") === "1", editor: /ZZZ/.test(said), open: /Ann/.test(said), closed: /Bea/.test(said) || reopenClosedTab() };
+    return { again: !window.__first, readable: /@|example/.test(localStorage.getItem("eDeskOwner") || "@"), lowered: sessionStorage.getItem("lowered") === "1", editor: /ZZZ/.test(said), open: /Ann/.test(said), closed: /Bea/.test(said) || reopenClosedTab() };
   });
   await ctx.close();
   return Object.assign(r, { none: r.again && !r.editor && !r.open && !r.closed, all: !r.again && r.editor && r.open && r.closed });
@@ -928,7 +935,9 @@ try {
     ["fs7c so does another account seated with no stop in between", { stop: null, address: "second@example.invalid" }, r => r.none],
     ["fs7d an account that gives neither address nor name is not taken for the one that signed out", { before: "" }, r => r.none && !r.lowered],
     ["fs7e the same account signing in again finds its editor, its conversation and the closed one", { address: "First@example.invalid" }, r => r.all],
-    ["fs7f a seat that lapsed and came back leaves them where they were, with no address to tell by", { before: "", out: false, stop: DOOR_VIEW({ signedIn: "microsoft", seat: "lapsed" }) }, r => r.all]]) {
+    ["fs7f a seat that lapsed and came back leaves them where they were, with no address to tell by", { before: "", out: false, stop: DOOR_VIEW({ signedIn: "microsoft", seat: "lapsed" }) }, r => r.all],
+    ["fs7g nor does another account after the desk was quit signed out and started again, and whose it was is kept in no readable form", { restart: true, address: "second@example.invalid" }, r => r.none && !r.lowered && !r.readable],
+    ["fs7h the same account after such a start finds its conversation", { restart: true, address: "first@example.invalid" }, r => !r.again && r.open && !r.readable]]) {
     const r = await nextPerson(ENGINE_URL, how).catch(e => ({ threw: e.message }));
     check(want(r) === true, label + " (" + JSON.stringify(r) + ")");
   }
@@ -1089,7 +1098,8 @@ try {
     ["fs4s lifting plant:another-person shows the next account the last one's editor and conversation", "another-person", lab => personRed(lab, "src/modules/signin.js", "another-person", { address: "second@example.invalid" })],
     ["fs4t lifting plant:person-at-boot takes the first account to sign in after a stop for the one before", "person-at-boot", lab => personRed(lab, "src/modules/signin.js", "person-at-boot", { address: "second@example.invalid" })],
     ["fs4u lifting plant:another-leaving lowers the sign-in screen over the last person's editor before the page has gone", "another-leaving", lab => personRed(lab, "src/modules/signin.js", "another-leaving", { address: "second@example.invalid" })],
-    ["fs4v lifting plant:another-drops-conversations hands the next account the last one's conversation", "another-drops-conversations", lab => personRed(lab, "src/modules/restart.js", "another-drops-conversations", { address: "second@example.invalid" })]
+    ["fs4v lifting plant:another-drops-conversations hands the next account the last one's conversation", "another-drops-conversations", lab => personRed(lab, "src/modules/restart.js", "another-drops-conversations", { address: "second@example.invalid" })],
+    ["fs4w lifting plant:person-across-start shows the next account the conversation a quit kept for the last one", "person-across-start", lab => personRed(lab, "src/modules/signin.js", "person-across-start", { restart: true, address: "second@example.invalid" })]
   ];
 
   const plantLab = PLANTS_OFF ? "" : fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-first-signin-plant-"));

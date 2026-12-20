@@ -7329,6 +7329,7 @@ What is typed here stays in this browser.`;
     flagNote: () => flagNote,
     flagOffered: () => flagOffered,
     flagSeen: () => flagSeen,
+    flagSha256: () => flagSha256,
     flagWordsHash: () => flagWordsHash,
     settleFlags: () => settleFlags,
     unflagCard: () => unflagCard
@@ -31645,6 +31646,25 @@ What is typed here stays in this browser.`;
     setLayer(layerNsOf(E_APPLIED));
   }
 
+  // src/modules/desk-owner.js
+  var DESK_OWNER_KEY = "eDeskOwner";
+  function deskOwnerKept() {
+    let o = null;
+    try {
+      o = JSON.parse(lsGet(DESK_OWNER_KEY) || "null");
+    } catch (e) {
+    }
+    const mark = (s) => s === "" || typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+    return o && typeof o.salt === "string" && o.salt && typeof o.by === "string" && mark(o.address) && mark(o.name) ? { salt: o.salt, by: o.by, address: o.address, name: o.name } : null;
+  }
+  function deskOwnerTake(by, salt) {
+    const s = salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const mark = (x) => x ? flagSha256(new TextEncoder().encode("etiuda-desk-owner\n" + s + "\n" + x)) : "";
+    const now = { salt: s, by, address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now);
+    if (lsGet(DESK_OWNER_KEY) !== text) lsSet(DESK_OWNER_KEY, text);
+    return now;
+  }
+
   // src/modules/signin.js
   var $2 = (s) => typeof document === "undefined" ? null : $(s);
   var SIGNIN_NAMES = { microsoft: "Microsoft", google: "Google", lab: "Lab" };
@@ -32953,19 +32973,22 @@ What is typed here stays in this browser.`;
     }
   }
   var deskWho = null;
+  var deskWhoLeft = false;
   var deskLeaving = false;
   function deskChangedHands() {
+    if (!deskWho) deskWho = deskOwnerKept();
     if (deskWho && !deskWorks()) {
-      if (!signinV.signedIn) deskWho.left = true;
+      if (!signinV.signedIn) deskWhoLeft = true;
       return false;
     }
     if (!signinV.signedIn) return false;
-    const was = deskWho, now = deskWho = { by: signinV.signedIn, address: accountAddress().toLowerCase(), name: accountName(), left: false };
+    const was = deskWho, left = deskWhoLeft, now = deskWho = deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+    deskWhoLeft = false;
     if (!was) return false;
     if (was.by !== now.by) return true;
     if (was.address && now.address) return was.address !== now.address;
     if (was.name && now.name) return was.name !== now.name;
-    return was.left;
+    return left;
   }
   function signinChanged(v, answered) {
     if (deskLeaving) return;

@@ -15,6 +15,7 @@ import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
 import { dismissNode } from "./motion.js";
 import { eDeskFlush } from "./storage.js";
+import { deskOwnerKept, deskOwnerTake } from "./desk-owner.js";
 import { scCaptureId, scRepaint, scStopCapture } from "./shortcuts-list.js";
 
 /* "lab" is offered only by the sign-in lab (shell/main.js signinLabRead), never by a desk installed or packaged. */
@@ -1176,19 +1177,21 @@ function closeSigninPanel(back){
   if(was && back && btn) try{ btn.focus({preventScroll:true}); }catch(e){}
   if(was && syncWaiting){ const again=syncWaiting; syncWaiting=null; again(); }
 }
-/* WHOSE DESK THIS IS: the account last seated since the page loaded, by its provider and address, or its name where no address was
-   given. Asked only at the shell's own word, which follows the names it puts on the desk; a view read in between may lack them.
-   True where another account is seated now. One that gave neither is the same one only where nobody signed out in between. */
-let deskWho=null, deskLeaving=false;
+/* WHETHER ANOTHER ACCOUNT IS SEATED NOW than the one last seated, in this run or before it (desk-owner.js): by provider and address, or
+   by name where no address was given. Asked only at the shell's own word, which follows the names it puts on the desk; a view read in
+   between may lack them. One that gave neither is the same one only where nobody signed out in between. */
+let deskWho=null, deskWhoLeft=false, deskLeaving=false;
 function deskChangedHands(){
-  if(deskWho && !deskWorks()){ if(!signinV.signedIn) deskWho.left=true; return false; }
+  if(!deskWho) deskWho=deskOwnerKept(); /* plant:person-across-start */
+  if(deskWho && !deskWorks()){ if(!signinV.signedIn) deskWhoLeft=true; return false; }
   if(!signinV.signedIn) return false;
-  const was=deskWho, now=deskWho={by:signinV.signedIn, address:accountAddress().toLowerCase(), name:accountName(), left:false};
+  const was=deskWho, left=deskWhoLeft, now=deskWho=deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+  deskWhoLeft=false;
   if(!was) return false;
   if(was.by!==now.by) return true;
   if(was.address && now.address) return was.address!==now.address;
   if(was.name && now.name) return was.name!==now.name;
-  return was.left;
+  return left;
 }
 /* The view changed: the button, the open panel, and Settings where it is open. The panel opens by itself only when a sign-in's
    answer comes back, never at start. */
