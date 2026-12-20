@@ -2199,7 +2199,7 @@ try {
     } else {
       const catDir = typeof mainTest.catalogFolder === "function" ? mainTest.catalogFolder() : UD;
       const filesCreated = [];
-      /* 1. Shared folder holds other files from colleagues/lead that this desk never opened */
+      /* 1. The catalog folder holds other files that this desk never opened */
       const colleagueFiles = [
         path.join(catDir, "colleague-lead.ec"),
         path.join(catDir, "colleague-team.ec"),
@@ -2276,7 +2276,7 @@ try {
       }
     }
   } catch (e) { d8JumpListWhy = String(e && e.message || e).split("\n")[0]; }
-  check(d8JumpList, "D8-jump-list on a folder team whose shared folder holds other files, the jump list lists only the files this desk opened, newest first, at most five; a file this desk opened and that is now gone drops out (" + d8JumpListWhy + ")");
+  check(d8JumpList, "D8-jump-list with a catalog folder that holds other files, the jump list lists only the files this desk opened, newest first, at most five; a file this desk opened and that is now gone drops out (" + d8JumpListWhy + ")");
 
   let d8Args = false, d8ArgsWhy = "";
   try {

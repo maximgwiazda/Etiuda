@@ -2382,11 +2382,9 @@ if (deskOn()) try {
           + detail + ", sha " + (back ? "restored" : "differs"));
         if (tookFn) tookFn({ leads: freshLeads });
       }
-      const shareH = path.join(LAB, "head-folder");
-      fs.mkdirSync(shareH, { recursive: true });
-      const TEAMH = "t-" + hex(8);
-      /* One desk that follows the relay team and also holds a folder team, as its record keeps them: the relay team's row carries
-         the head in its mirror, and the folder team's row none. */
+      const ownH = path.join(LAB, "head-folder");
+      fs.mkdirSync(ownH, { recursive: true });
+      /* A desk that follows the relay team: the team's row carries the head in its mirror. */
       {
         const udBoth = path.join(LAB, "head-both-desk"), mirrorBoth = path.join(udBoth, "relay", RT2);
         fs.mkdirSync(mirrorBoth, { recursive: true });
@@ -2395,22 +2393,19 @@ if (deskOn()) try {
         /* The row keeps only catalogs the team file lists (962 stage 5), so the record holds the team file the head is read against. */
         fs.writeFileSync(path.join(mirrorBoth, C.TEAM_NAME), read(mirror, C.TEAM_NAME));
         fs.writeFileSync(path.join(udBoth, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1,
-          keys: { eCatalogFolder: shareH, eUiLang: "en" },
-          teamPins: { [TEAM2]: { keyId: LEAD.keyId, public: LEAD.pub }, [TEAMH]: { keyId: INTR.keyId, public: INTR.pub } },
-          teamPinFrom: { [TEAM2]: "invite" }, teamChannel: { [TEAM2]: { kind: "relay", rt: RT2, url: URL2 } },
-          teamShown: { [TEAMH]: { folder: shareH } } }), "utf8");
+          keys: { eCatalogFolder: ownH, eUiLang: "en" },
+          teamPins: { [TEAM2]: { keyId: LEAD.keyId, public: LEAD.pub } },
+          teamPinFrom: { [TEAM2]: "invite" }, teamChannel: { [TEAM2]: { kind: "relay", rt: RT2, url: URL2 } } }), "utf8");
         const BD = await loadDesk(udBoth);
         await BD.ask("etiuda:branch-identity", true);
         const runBD = BD.api.relayRun();
         const bv = await BD.ask("etiuda:team-join", "leads");
         const bleads = bv && Array.isArray(bv.leads) ? bv.leads : [];
-        const relayRow = bleads.filter(l => l && l.team === TEAM2)[0], folderRow = bleads.filter(l => l && l.team === TEAMH)[0];
+        const relayRow = bleads.filter(l => l && l.team === TEAM2)[0];
         const relayHead = relayRow && relayRow.head ? relayRow.head.edition : "none";
-        const folderHead = folderRow ? (Object.prototype.hasOwnProperty.call(folderRow, "head") ? "present" : "absent") : "no row";
         if (runBD) await runBD.stop();
-        check(!!runBD && relayHead === "Quay six" && folderHead === "absent",
-          "948l one desk following the relay team and holding a folder team: the relay team's row shows the head, the folder team's row"
-          + " carries none: channel " + (runBD ? "running" : "none") + ", relay row " + relayHead + ", folder row's head " + folderHead);
+        check(!!runBD && relayHead === "Quay six",
+          "948l a desk following the relay team: the team's row shows the head: channel " + (runBD ? "running" : "none") + ", relay row " + relayHead);
       }
       /* 962s5g3, the relay, after 948l has read the head it shows: an entry below the rev this desk has loaded of that catalog is left off the row, though the channel took the head. */
       const belowS5 = await shownFor(headWith(TEAM2, tTwo + 2, [{ catalog: "quay-board", rev: 1, edition: "Quay one again", published: "1 March 2026" }]));
@@ -2659,16 +2654,14 @@ if (deskOn()) try {
 
       /* cfu1: the lead's own desk opens the team's edition, never the copy the channel kept beside it. In the relay mirror a
          conflict-named copy of a catalog loses to the file it is a copy of whatever its rev (the copy is the computer's own
-         parallel edition, and it never went to the team); in a folder a copy that leads still opens, and on a tie the canonical
-         name wins. The file the desk picks is read from the list pickEdition is given, in either order. */
+         parallel edition, and it never went to the team); in a person's own folder a copy that leads still opens, and on a tie the
+         canonical name wins. The file the desk picks is read from the list pickEdition is given, in either order. */
       const cfuName = "quay-board", cfuCopy = cfuName + " (conflicted copy 2026-11-22).ec", cfuCanon = cfuName + ".ec";
-      /* A desk that holds a team through a shared folder (a pin, no relay, no channel), P4's held folder team: the folder is where its files are and no relay mirror is
-         anywhere, so the channel's kept-copy rule has no place to apply. e6Desk("folder") is a relay desk now (P4 left its name), so the folder half is built here. */
+      /* A desk on a person's own folder (no team, no relay): no relay mirror is anywhere, so the channel's kept-copy rule has no place to apply. */
       const cfuFolderDesk = async src => {
-        const ud = path.join(LAB, "cfu-folder-" + hex(3)), share = path.join(LAB, "cfu-folder-share-" + hex(3)), team = "t-" + hex(8);
+        const ud = path.join(LAB, "cfu-folder-" + hex(3)), share = path.join(LAB, "cfu-folder-own-" + hex(3));
         fs.mkdirSync(share, { recursive: true }); fs.mkdirSync(ud, { recursive: true });
-        fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: share, eUiLang: "en" },
-          teamPins: { [team]: { keyId: LEAD.keyId, public: LEAD.pub } }, teamPinFrom: { [team]: "invite" }, teamShown: { [team]: { folder: share, lead: "Quay lead" } } }), "utf8");
+        fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: share, eUiLang: "en" } }), "utf8");
         const D = await loadDesk(ud, src);
         await D.ask("etiuda:branch-identity", true);
         return { D, mir: share };
@@ -2688,7 +2681,7 @@ if (deskOn()) try {
         "cfu1a in the relay mirror the lead's desk opens the team's edition and not the conflict copy beside it, the copy at rev 3 against the team's rev 2, and at the same rev, whichever the order: "
         + JSON.stringify({ lead: cu1.relayLead, tie: cu1.relayTie }));
       check(both(cu1.folderLead, cfuCopy) && both(cu1.folderTie, cfuCanon),
-        "cfu1b in a shared folder a conflict copy at the higher rev still opens, as before, and at the same rev the file named as the catalog does: "
+        "cfu1b in a person's own folder a conflict copy at the higher rev still opens, as before, and at the same rev the file named as the catalog does: "
         + JSON.stringify({ lead: cu1.folderLead, tie: cu1.folderTie }));
       if (PLANTS_OFF) {
         skip("cfu1c lifting plant:pick-copy-last opens the copy that leads in the relay mirror");
@@ -4264,10 +4257,10 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 939f, finding 3 (1), as it stands with the move to a shared folder removed: the lead puts the team file up at a higher rev naming a folder
-     channel, and the same file in its own mirror and in the folder the desk's catalog folder was before joining. The relay's channel judges a
-     team file by its pin, and a file that does not name this relay is no file of this team (plant:team-own), so the desk refuses it at the door
-     and stays on the relay. What is read back is the desk's mirror, its catalog folder and its team channel after a few rounds of catching up. */
+  /* 939f, finding 3 (1): the lead puts the team file up at a higher rev naming a folder as its channel, and the same file in its own
+     mirror and in the folder the desk's catalog folder was before joining. The relay's channel judges a team file by its pin, and a
+     file that does not name this relay is no file of this team (plant:team-own), so the desk refuses it at the door and stays on the
+     relay. What is read back is the desk's mirror, its catalog folder and its team channel after a few rounds of catching up. */
   async function toFolder(tag, app) {
     const out = { synced: false, folder: "", channel: "", mirrorRev: null, mirrorChannel: "" };
     const s = await relayDeskScene(tag, app);
@@ -4705,8 +4698,8 @@ if (deskOn()) try {
         + (zc.back ? "restored" : "differs"));
       const f = await run(toFolder, "939f");
       check(!!f.x && f.x.synced && f.x.folder === "the relay's mirror" && f.x.channel === "relay" && f.x.mirrorRev === 2 && f.x.mirrorChannel === "relay",
-        "939f a relay desk whose lead puts up a team file at a higher rev naming a shared folder refuses it as wrong-team and stays on the relay: its mirror's team file stays at rev 2 and names"
-        + " the relay, its catalog folder stays the relay's mirror and its team channel stays the relay (it was: the desk takes the folder): "
+        "939f a relay desk whose lead puts up a team file at a higher rev naming a folder as its channel refuses it as wrong-team and stays on the relay: its mirror's team file stays at rev 2 and names"
+        + " the relay, its catalog folder stays the relay's mirror and its team channel stays the relay: "
         + (f.x ? "synced " + f.x.synced + ", catalog folder " + f.x.folder + ", team channel " + f.x.channel + ", mirror team file rev " + f.x.mirrorRev + " channel " + f.x.mirrorChannel : "")
         + (f.err ? ", " + f.err : ""));
       const g = await liftApp("plant:team-own", async app => { const x = await toFolder("939g", app); return x.synced && x.mirrorRev === 3 && x.mirrorChannel === "folder"; });

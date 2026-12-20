@@ -93,7 +93,7 @@ try {
     "nsfe2 the bridge offers the history's list, read and put-back, and no shared read and no shared write ("
     + JSON.stringify({ list: typeof host.historyList, read: typeof host.historyRead, put: typeof host.historyPut, sharedRead: typeof host.sharedRead, sharedWrite: typeof host.sharedWrite }) + ")");
 
-  /* nsfe3: a put-back on a plain shared folder leaves the shared file byte for byte. The file holds bytes this desk only read, which
+  /* nsfe3: a put-back on a plain folder leaves the catalog file byte for byte. The file holds bytes this desk only read, which
      somebody else wrote, so the shell answers no and writes nothing, with another desk's lock file beside the catalog or none. */
   A.test.keepHist(SHOP, older);
   A.test.keepHist(SHOP, current);
@@ -107,7 +107,7 @@ try {
   fs.unlinkSync(LOCK);
   const free = await A.ask("etiuda:history-put", sha(Buffer.from(older)), SHOP);
   check(!!beside && beside.ok === false && !!free && free.ok === false && left && fs.readFileSync(SHOP, "utf8") === current && listing(FOLDER).join() === "shop.ec",
-    "nsfe3 a put-back on a plain shared folder, over bytes this desk did not write, leaves the shared file byte for byte, with another desk's lock beside it or none, and leaves that lock as it was ("
+    "nsfe3 a put-back on a plain folder, over bytes this desk did not write, leaves the catalog file byte for byte, with another desk's lock beside it or none, and leaves that lock as it was ("
     + JSON.stringify({ beside: beside, free: free, lockLeft: left, folder: listing(FOLDER) }) + ")");
 
   /* nsfe4: THE CONTROL: the history lists the older version, offers it, and opens it as its own catalog text; and the row says the file is not this desk's. */

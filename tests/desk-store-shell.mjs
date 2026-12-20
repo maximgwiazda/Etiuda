@@ -1550,7 +1550,7 @@ async function answerStartScene(src) {
   const relayLeak = w.relay.slice(relayFrom).some(buf => /Alice|ALPHA_CATALOG_BYTES|BETA_CATALOG_BYTES|Card A/.test(Buffer.from(buf).toString("utf8")));
   const ledgerLeak = !!(bLedger["f:alpha.ec"] || bLedger["f:beta.ec"] || bLedger["k:ePack"]) || (deskAfter.eAgent !== "Bob") || ("ePack" in deskAfter);
 
-  /* Team folder safety: when storeSyncFolder() is "" (team active), its .ec files are not moved. Was a folder join; now a relay
+  /* Team folder safety: when storeSyncFolder() is "" (team active), its .ec files are not moved. A relay
      join, a withdrawal still owed, is the team active. */
   const teamDir = path.join(UD, "team-dir");
   fs.mkdirSync(teamDir, { recursive: true });

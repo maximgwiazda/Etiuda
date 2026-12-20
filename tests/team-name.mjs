@@ -180,7 +180,7 @@ async function pageScene(lead, lang, mods, answer) {
   globalThis.window = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {},
     E_HOST: { signinState: () => PROFILE, buyState: () => ({ offer: false }), teamJoin: () => Promise.resolve(null), onTeamJoin: fn => { send = fn; } } };
   globalThis.document = { querySelector: () => null, getElementById: () => null, querySelectorAll: () => [], documentElement: { dataset: {}, classList: quiet, style: {} },
-    /* A notice the page raises (a relay elsewhere, a shared folder) is built of elements and text nodes; it is drawn nowhere here. */
+    /* A notice the page raises (a relay elsewhere) is built of elements and text nodes; it is drawn nowhere here. */
     body: { classList: quiet, children: [], appendChild: c => c },
     createElement: () => ({ style: {}, classList: quiet, children: [], attrs: {}, appendChild(c) { this.children.push(c); return c; }, setAttribute() {}, addEventListener() {}, remove() {} }),
     createTextNode: t => ({ textContent: String(t) }),
@@ -335,7 +335,7 @@ try {
   check(awaySaid(away).some(l => l.indexOf(ELSEWHERE_EN.split("{TEAM}").join("Sales desk")) >= 0) && awaySaid(awayNone).some(l => l.indexOf(ELSEWHERE_EN.split("{TEAM}").join("Ada's team")) >= 0),
     "tn15 the shell says a relay this desk does not use under the team's name, and under \"{LEAD}'s team\" where it has none: " + JSON.stringify([awaySaid(away)[0], awaySaid(awayNone)[0]]));
 
-  /* tn16 and tn17: the row's note for a relay elsewhere, and the join card once the roster leaves the desk off. MOVED: tn16 also held the row's note for a shared folder, "{TEAM} worked through a shared folder, which Etiuda no longer follows", gone with the folder-held team. */
+  /* tn16 and tn17: the row's note for a relay elsewhere, and the join card once the roster leaves the desk off. */
   /* The relay-elsewhere note is read from the page's own keys and the string table, never copied here. */
   const TABLE = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n");
   const inLang = (en, lang) => {

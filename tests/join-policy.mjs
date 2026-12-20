@@ -635,7 +635,7 @@ let templateDocs = null;
   /* What the template offers, each policy beside what reads it, so none is a setting nothing reads. All are machine policy
      under the one key both programs read; the registry compares keys without case.
      - The desk, shell/main.js: LeadKey (joinPolicyFacts), DeskNoUpdateCheck (policyNoUpdate); checked below against the shell's
-       own text. TeamFolder left with the shared folder: a team works over the relay only, and it is not offered again.
+       own text. TeamFolder is not offered: a team works over the relay only.
      - A managed installation (decision 49), read by both programs: Managed, SharedComputer, AllowPersonalAccounts, SigninProvider,
        SigninTenant and SupportContact (the desk's managedPolicyFrom, Studio's own reader of the same six); NonPersistent and
        NonPersistentNewDesk, the desk's alone (section 12).
@@ -1697,8 +1697,7 @@ function leadReads(shell) {
   const catOf = (who, priv) => signedBy(signedBytes, { kind: "etiuda-catalog", format: 2, id: "lamp-shop", rev: 3 }, who, priv);
   const catA = catOf(leadA, A.privateKey), catB = catOf(leadB, B.privateKey);
   const teamFile = signedBy(signedBytes, { format: 1, kind: "etiuda-team", id: T1, catalogs: ["lamp-shop"], lead: leadA, sealed: true, exportsSealed: false, epoch: 1, roster: [] }, leadA, A.privateKey);
-  /* Desks that joined under A: K pinned A for T1 with A's file in its folder; S the same with T1 a folder team here; R invited under A to
-     the relay team T2. */
+  /* Desks that joined under A: K pinned A for T1 with A's file in its folder; R invited under A to the relay team T2. */
   const folderWithFile = name => {
     const F = path.join(LAB, name + "-folder");
     fs.mkdirSync(F, { recursive: true });
@@ -1716,7 +1715,6 @@ function leadReads(shell) {
   };
   const withdrawing = D => D.peek("teamJoin = { team: " + JSON.stringify(T1) + ", invite: { relay: { rt: " + JSON.stringify(rtK)
     + ", url: 'https://etiuda.dev/relay/v1', withdrawing: true } } }; 0");
-  const S = name => { const F = folderWithFile(name); return { keys: { eCatalogFolder: F, eUiLang: "en" }, teamPins: { [T1]: leadA }, teamShown: { [T1]: { folder: F } } }; };
   const R = name => { const F = folderWithFile(name); return { keys: { eCatalogFolder: F, eUiLang: "en" }, teamPins: { [T2]: leadA }, teamPinFrom: { [T2]: "invite" },
     teamChannel: { [T2]: { kind: "relay", rt: rt, url: "https://etiuda.dev/relay/v1" } } }; };
   /* A desk with no pin at all, a ring in its folder naming A for the catalog; and one with A pinned and no team file in its folder. */
@@ -1746,8 +1744,6 @@ function leadReads(shell) {
       return { catA: catOk(D, catA), catB: catOk(D, catB), pageA: D.peek("leadsForPage()").some(k => k.public === leadA.public), lead: pl ? pl.public : "",
         pins: Object.keys(D.envelope().teamPins || {}).length + Object.keys(D.peek("teamPins")).length, told: (D.joinView().leads || []).filter(r => r.otherLead === true).length };
     });
-    /* Was folderTeamHere's team. Now no folder is a team's: the folder team S held reads its own folder, under any policy. */
-    out.folderTeam = desk(S, registry, D => (D.peek("catalogFolder()") === D.peek("rawCatalogFolder()") ? "" : D.peek("catalogFolder()")));
     out.relay = desk(R, registry, D => D.peek("relayFollowed(" + JSON.stringify(T2) + ")"));
     return out;
   };
@@ -1761,15 +1757,15 @@ function leadReads(shell) {
      catalog trusted by none either, A's team file in K's folder naming T1's lead. Now the policy lets K's withdrawal under A go, so
      K reads its own folder, where no team file is a team's, and B's catalog is the policy lead's, as with no pin at all (below). */
   for (const run of ["first", "restart"]) {
-    same(reads(policy(leadB)), { catA: "", catB: leadB.public, pageA: false, folderTeam: "", relay: false, lead: "", pins: 2, told: 1 }, "policy names B over pins of A (" + run + ")");
+    same(reads(policy(leadB)), { catA: "", catB: leadB.public, pageA: false, relay: false, lead: "", pins: 2, told: 1 }, "policy names B over pins of A (" + run + ")");
   }
   /* The controls: no policy, and a policy naming A itself, trust A on every path as the desk always did. pinnedLead is not
      compared there. */
-  const trusted = { catA: leadA.public, catB: "", pageA: true, folderTeam: "", relay: true, pins: 2, told: 0 };
+  const trusted = { catA: leadA.public, catB: "", pageA: true, relay: true, pins: 2, told: 0 };
   same(reads(null), trusted, "the control, no policy");
   same(reads(policy(leadA)), trusted, "the control, policy naming A");
   /* While policy has not answered, no lead is trusted on any reading path. */
-  same(reads("late"), { catA: "", catB: "", pageA: false, folderTeam: "", relay: false, lead: "", pins: 2, told: 0 }, "a read that failed over pins of A");
+  same(reads("late"), { catA: "", catB: "", pageA: false, relay: false, lead: "", pins: 2, told: 0 }, "a read that failed over pins of A");
   /* Whatever pin was kept includes none: policy naming B trusts B alone, the ring's word for A not read in its place. */
   same(one(ringed, policy(leadB)), { catA: "", catB: leadB.public }, "no pin, policy names B, a ring names A");
   same(one(ringed, null), { catA: leadA.public, catB: "" }, "the control, no pin and no policy: the ring decides");
@@ -1783,7 +1779,7 @@ function leadReads(shell) {
   try { problems = leadReads(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
   check(problems.length === 0, "19t a policy lead other than a kept pin's: catalogLeadOk, leadsForPage, relayFollowed and pinnedLead"
     + " trust nothing of the kept lead's, through a restart, the pins kept and the team rows told; no pin, the policy's lead alone; while"
-    + " policy has not answered, no lead; and a folder team held reads its own folder under any of them: " + (problems.join("; ") || "the policy's lead alone"));
+    + " policy has not answered, no lead: " + (problems.join("; ") || "the policy's lead alone"));
   if (PLANTS_OFF) skip("19t lifting each of the one place's guards turns 19t red (ETIUDA_PLANTS=off)");
   else {
     /* Not plant:folder-publics-trusted: whatever folderLeadPublics returns is filtered again through pinnedLeadKeys by both its callers,

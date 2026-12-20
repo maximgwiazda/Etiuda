@@ -2,7 +2,7 @@
  *
  *     node tests/desk-roster.mjs        exit code is the number of failed checks, capped at 63
  *
- * THE CRITERION. On a desk that belongs to a team, a desk file in the shared folder is listed, offered or opened for a
+ * THE CRITERION. On a desk that belongs to a team, a desk file in the team's folder is listed, offered or opened for a
  * colleague only when its signer is a member the colleague's team file admits, on the roster at the epoch the colleague
  * has accepted. A removed member's file, a file signed by a key the roster never held, and a file from a desk whose
  * membership predates a removal are not handed where nobody asked. Opened on purpose (the Library's Load, `asked`), such

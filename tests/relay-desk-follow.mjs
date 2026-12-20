@@ -317,8 +317,8 @@ async function launch(plan) {
   const rowFirst = await rowsNow();
   let rowLater = null;
   if (plan.teamLater) {
-    if (plan.relayStart) fs.mkdirSync(MIRROR, { recursive: true });
-    fs.writeFileSync(path.join(plan.relayStart ? MIRROR : SHARED, "etiuda-team.json"), plan.teamLater);
+    fs.mkdirSync(MIRROR, { recursive: true });
+    fs.writeFileSync(path.join(MIRROR, "etiuda-team.json"), plan.teamLater);
     await new Promise(r => setTimeout(r, 1500));
     rowLater = await rowsNow();
   }
@@ -397,7 +397,7 @@ function makeScenario(kind, extra = {}) {
   fs.mkdirSync(path.join(catalogs, "catalog-asks"), { recursive: true });
   fs.writeFileSync(path.join(catalogs, "catalog-asks", ownDesk.keyId + ".json"), JSON.stringify(askDoc));
 
-  const initialTeamDoc = {
+  const teamDoc = {
     format: 1,
     kind: "etiuda-team",
     id: teamId,
@@ -407,18 +407,14 @@ function makeScenario(kind, extra = {}) {
     exportsSealed: false,
     epoch: 1,
     rev: 1,
-    channel: { kind: "folder" },
     ring: { format: 1, kind: "etiuda-ring", keys: [{ catalog: "lamp", keyId: lead.keyId, alg: "Ed25519", public: lead.public }] },
     roster: [{ desk: { id: ownDesk.keyId, key: ownDesk.public, box: ownBox.public } }],
   };
 
-  const movedTeamDoc = JSON.parse(JSON.stringify(initialTeamDoc));
+  const movedTeamDoc = JSON.parse(JSON.stringify(teamDoc));
   movedTeamDoc.rev = 2;
   const relayUrl = extra.url !== undefined ? extra.url : BUILTIN_RELAY;
   movedTeamDoc.channel = { kind: "relay", rt, url: relayUrl };
-
-  const teamDocToWrite = extra.movedAtStart ? movedTeamDoc : initialTeamDoc;
-  fs.writeFileSync(path.join(catalogs, "etiuda-team.json"), JSON.stringify(signTeamDoc(teamDocToWrite, lead), null, 2));
 
   const env = {
     kind: "etiuda-desk",
@@ -443,7 +439,7 @@ function makeScenario(kind, extra = {}) {
     ...(extra.pinFrom || extra.relayStart ? { teamPinFrom: { [teamId]: extra.pinFrom || "invite" } } : {}),
     /* A relay start (the known-address scenes below): the desk is on the team over the relay, as a desk joined by invitation is: its channel
        kept at the built-in relay unless a scene says otherwise, the team shown with its mirror as the folder, and the team file arriving in
-       that mirror. It was a desk reading a team file in a shared folder, which followed it to the relay. */
+       that mirror. */
     ...(extra.keptChannel || extra.relayStart ? { teamChannel: { [teamId]: { kind: "relay", rt, url: extra.keptChannel || BUILTIN_RELAY } } } : {}),
     ...(extra.relayStart ? { teamShown: { [teamId]: { lead: "Lamp lead", folder: path.join(ud, "relay", rt), relay: new URL(extra.keptChannel || BUILTIN_RELAY).host } } } : {}),
     teamKeys: {
@@ -562,7 +558,7 @@ async function main() {
   }
 
   /* Scenario 7: the desk is told and it applies on a relay team (board 1014) */
-  /* 945s16 to 945s18 are rebased on a relay start: the desk is on the team over the relay (it started from a folder it followed to the relay). */
+  /* 945s16 to 945s18 are rebased on a relay start: the desk is on the team over the relay. */
   const s7 = makeScenario("rostered-follow", { relayStart: true });
   fs.mkdirSync(s7.mirrorFolder, { recursive: true });
   fs.writeFileSync(path.join(s7.mirrorFolder, "etiuda-team.json"), JSON.stringify(signTeamDoc(s7.movedTeamDoc, s7.lead), null, 2));
@@ -592,12 +588,11 @@ async function main() {
     check(turned && p.shaSame, "945s18 lifting plant:changed-held turns 945s17 red: turned=" + turned + ", shaSame=" + p.shaSame);
   }
 
-  /* A scenario whose team file names the relay, written where the desk reads it: the relay's mirror for a desk that starts on the relay. */
+  /* A scenario whose team file names the relay, written where the desk reads it: the relay's mirror. */
   const movedPlan = (kind, extra) => {
     const p = makeScenario(kind, extra);
-    const where = p.relayStart ? p.mirrorFolder : p.sharedFolder;
-    fs.mkdirSync(where, { recursive: true });
-    fs.writeFileSync(path.join(where, "etiuda-team.json"), JSON.stringify(signTeamDoc(p.movedTeamDoc, p.lead), null, 2));
+    fs.mkdirSync(p.mirrorFolder, { recursive: true });
+    fs.writeFileSync(path.join(p.mirrorFolder, "etiuda-team.json"), JSON.stringify(signTeamDoc(p.movedTeamDoc, p.lead), null, 2));
     return p;
   };
   /* Scenario 11: a team file's relay address is heeded only where it is a known relay address, the rule an invitation keeps
@@ -942,6 +937,21 @@ async function main() {
     const shaSame = shellText(ROOT) === mainNow;
     check(keptOk(kk2) && turned && shaSame, id + " lifting " + tag + " turns 945s34 red (" + what + "): turned=" + turned + ", shaSame=" + shaSame);
   }
+
+  /* THE DESK READS A RELAY CHANNEL ALONE: a later team file in a relay team's mirror that names no channel, or a folder as its channel, is
+     read as no channel, and nothing in it is used (nc1, nc2). */
+  const NOT_READ = "names a rev or a channel this desk does not read";
+  const laterNamed = (id, channel) => {
+    const p = movedPlan("no-channel-" + id, { relayStart: true });
+    const later = Object.assign(JSON.parse(JSON.stringify(p.movedTeamDoc)), { rev: (p.movedTeamDoc.rev || 0) + 1 });
+    if (channel) later.channel = channel; else delete later.channel;
+    const r = runScenario(Object.assign({}, p, { teamLater: JSON.stringify(signTeamDoc(later, p.lead), null, 2) }));
+    try { fs.rmSync(p.lab, { recursive: true, force: true }); } catch {}
+    return { notRead: r.said.some(l => l.includes(NOT_READ)), rows: r.rowLater ? r.rowLater.rows : 0, channel: r.channelCreated };
+  };
+  const nc1 = laterNamed("nc1"), nc2 = laterNamed("nc2", { kind: "folder" });
+  check([nc1, nc2].every(x => x.notRead && x.rows === 1 && x.channel),
+    "nc1 a later team file in a relay team's mirror that names no channel, and one that names a folder, are each read as no channel: nothing in it is used, the team's row and its relay channel stay: " + JSON.stringify({ none: nc1, folder: nc2 }));
 
   // Clean up scenario temp dirs
   [s7, s8].forEach(s => {

@@ -4163,10 +4163,10 @@ let teamKeys = {};                             // team id -> {epoch: the team ke
 let teamEpochSeen = {};                        // team id -> the highest epoch heeded, kept when teamKeys is empty
 let teamRoster = {};                           // team id -> {epoch, desks, entries}: the desk ids, and each desk whole {id, name, box, key}, of the file heeded at that epoch
 let teamRevSeen = {};                          // team id -> {lead public -> {epoch, rev}}: the highest rev heeded at that key's highest epoch; above 0, or 0 where a newer epoch with no rev raised a floor already kept
-let teamChannel = {};                          // team id -> {kind: "relay", rt, url}: the channel of the file heeded; none is the folder
+let teamChannel = {};                          // team id -> {kind: "relay", rt, url}: the channel of the file heeded
 let teamPinFrom = {};                          // team id -> "invite", "policy" or "answer": what pinned its lead; none is the file's own vouching
 let teamRingAt = null;                         // {root, relay, ring}: the channel and signed ring of the file last heeded at root; this run only
-let teamShown = {};                            // team id -> {lead?, folder?}: the lead's name an invitation gave, the folder its file was heeded in
+let teamShown = {};                            // team id -> {lead?, folder?}: the lead's name an invitation gave, the relay mirror its file was heeded in
 const teamElsewhere = new Set();               // team ids whose last file read names a relay this build does not use (heededChannelOf)
 const teamOpened = new Set();                  // catalog ids this desk has opened from an envelope, kept in the desk envelope
 const teamBarred = new Set();                  // teams whose lead the agent forgot: no first admission but by an answered request
@@ -4219,13 +4219,11 @@ function teamRevOf(doc) {
   if (doc.rev === undefined) return 0;
   return Number.isSafeInteger(doc.rev) && doc.rev >= 0 ? doc.rev : null;
 }
-/* A whole team file's channel: absent is the folder; null where it is neither the folder nor a relay named by its relay
-   team id and an https address, which nothing heeds. */
+/* A whole team file's channel: a relay named by its relay team id and an https address; null where it names none, or anything
+   else, which nothing heeds. */
 function teamChannelOf(doc) {
   const c = doc.channel;
-  if (c === undefined) return { kind: "folder" };
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
-  if (c.kind === "folder") return { kind: "folder" };
   if (c.kind !== "relay" || typeof c.rt !== "string" || !/^[0-9a-f]{32}$/.test(c.rt) || typeof c.url !== "string"
     || c.url.length > 512 || !/^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/?$/.test(c.url)) return null;
   return { kind: "relay", rt: c.rt, url: c.url };
@@ -4520,7 +4518,7 @@ function policyTake(text, unread) {
 }
 /* What of a read the running desk acts on, as one string: whether it waits, and its pins, switches and values. */
 function policyStamp(r) {
-  return JSON.stringify([r.unread === true && r.held !== true, r.folder, r.lead, r.noUpdate === true, r.values || null]);
+  return JSON.stringify([r.unread === true && r.held !== true, r.lead, r.noUpdate === true, r.values || null]);
 }
 /* The unasked look while no read in this run has answered, and none once one has. */
 function policyAgainArm() {
@@ -4976,8 +4974,8 @@ function readRingFile(root) {
   } catch { /* a missing ring vouches for nothing */ }
   return null;
 }
-/* The ring believed at `root` where its team is on the relay or carries its own ring: the one inside the signed team file heeded there, or null.
-   Undefined on a folder channel with no ring inside the team file. Before this run has heeded a file there, a pinned team kept as on the relay is no ring. */
+/* The ring believed at `root` where its team is on the relay: the one inside the signed team file heeded there, or null.
+   Undefined at a root no team is on. Before this run has heeded a file there, a pinned team kept as on the relay is no ring. */
 function relayRingAt(root) {
   if (teamRingAt && teamRingAt.root === root) return teamRingAt.relay ? teamRingAt.ring : (teamRingAt.ring || undefined); /* plant:team-ring-at */
   return Object.keys(teamChannel).some(t => !!teamPins[t] && ((teamChannel[t] && teamChannel[t].rt && relayMirrorOf(teamChannel[t].rt) === root) || (teamShown[t] || {}).folder === root)) ? null : undefined;
@@ -5105,9 +5103,6 @@ function heedTeam() {
     teamSay(used + " names a rev or a channel this desk does not read, so nothing in it is used");
     return;
   }
-  /* A team followed through a relay does not leave it for a file that names a folder: nothing in the file is used. */
-  const onRelay = teamChannel[r.team || doc.id];
-  if (channel.kind === "folder" && onRelay && onRelay.kind === "relay") { teamSay(used + " names a folder as the channel of a team this desk follows on a relay, so nothing in it is used"); return; } /* plant:folder-channel-unread */
   if (teamElsewhere.delete(r.team || doc.id)) sendJoin(theWindow); /* plant:elsewhere-clear */
   const floors = teamRevSeen[r.team] || {}, floor = floors[doc.lead.public];
   if (teamRevRefused(floor, r.epoch, rev)) {
@@ -5408,11 +5403,10 @@ function writeJoin(doc, at) {
    marks, the line and paragraph separators with the embeddings and overrides, the word joiner, the invisible operators
    and the isolates, and the byte-order mark. None is read in a name, a keyId or a folder a confirm shows. */
 const INVITE_HIDDEN_RE = /[\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/;
-/* A FOLDER TEAM'S PLACE, beside the absolute path the writer saw (board 945, item 4). The kind and the path
-   relative to a sync root come from the records Windows and the client keep, never from a folder's name: a
-   directory that is merely called OneDrive is not a root. The reader resolves the kind against its own root.
-   Where it has none, or the folder is not there, the absolute path stands, and the answer says which.
-   liveSyncIo is the only one of these that asks the machine; the rest are pure and take the records they are given. */
+/* A FOLDER'S PLACE, beside the absolute path the writer saw (board 945, item 4). No desk code calls this family, placeKindOk to
+   driveSeen: Studio's pin slices it (PLACE_DECLS), so it stays while the pin carries it. The kind and the path relative to a
+   sync root come from the records Windows and the client keep, never from a folder's name: a directory that is merely called
+   OneDrive is not a root. liveSyncIo is the only one of these that asks the machine; the rest are pure and take the records they are given. */
 function placeKindOk(kind) {
   return kind === "onedrive" || kind === "onedrive-business" || kind === "dropbox" || kind === "gdrive" || kind === "mapped" || kind === "unc";
 }
@@ -6646,11 +6640,10 @@ function forgetLead(team) {
 
 /* ---- the relay: the team folder as a mirror the channel layer keeps (board 900, relay slice 1, step 4) -----------------
    The desk follows a relay address only for a team whose lead was pinned by an invitation, machine policy or an answered
-   request (board 907): a wrapped key travels in a file anybody who can write the share may sign, so a desk that pinned its
-   lead by a file's own wrap is held to more. Its relay address is followed only when the lead-signed
-   roster names this desk, no machine policy names a folder, and the address is the built-in relay (board 945 stage 3 (a), which
-   widens 907 knowingly: whoever planted that first team file can move such a desk to a built-in relay team they lead). A folder
-   named by machine policy wins over any relay, and the desk says so. */
+   request (board 907): a wrapped key travels in a file anybody who can write the folder it is read from may sign, so a desk that
+   pinned its lead by a file's own wrap is held to more. Its relay address is followed only when the lead-signed roster names this
+   desk and the address is the built-in relay (board 945 stage 3 (a), which widens 907 knowingly: whoever planted that first team
+   file can move such a desk to a built-in relay team they lead). */
 const BUILTIN_RELAY_URL = "https://etiuda.dev/relay/v1";
 /* A test service build's second built-in relay, fixed here as the first is and never read from a file or the environment. */
 const STAGING_RELAY_URL = "https://etiuda.dev/relay-staging/v1";
@@ -8768,13 +8761,6 @@ ipcMain.handle("etiuda:catalog-delete", async (e, name, eject) => {
 });
 /* The page asks. The files stay until the next start: this process still holds them. The catalog
    folder is the setting in the desk file, not the live mirror, which can point somewhere else. */
-/* The team folders a reset never sweeps, whatever their path: every folder a team was held through. The desk file's own are
-   read again by the next start itself (shell/desk-reset.cjs deskFacts). */
-function resetShares() {
-  const out = [];
-  Object.keys(teamShown).forEach(t => { const s = teamShown[t]; if (s && typeof s.folder === "string" && s.folder) out.push(s.folder); });
-  return out;
-}
 /* The new process asks for the single-instance lock. Releasing it is what lets that process get it, and it is released
    at will-quit, once before-quit has drained every write, so no new start honours the marker while this one still writes
    in the desk folder; the marker waits if the new process never arrives. */
@@ -8803,7 +8789,7 @@ ipcMain.handle("etiuda:desk-reset", async (e) => {
     const keys = typeof env.keys === "string" ? JSON.parse(env.keys || "{}") : (env.keys || {});
     catalogSetting = String(keys[CATALOG_FOLDER_KEY] || "");
   } catch (err) { catalogSetting = ""; }
-  const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot(), shares: resetShares() });
+  const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot() });
   if (staged && staged.ok) {
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
@@ -11477,13 +11463,13 @@ function signinSign(bytes) {
   const key = signinPrivate();
   return key ? crypto.sign(null, bytes, key).toString("hex") : "";
 }
-/* Whether this desk has a team folder to write its seat into: a team whose lead it pinned. A request to join is made over the relay and
-   carries no seat beside it. */
+/* Whether this desk follows a team whose lead it pinned, so has a mirror to write its seat into. A request to join is made over the
+   relay and carries no seat beside it. */
 function signinTeamHere() {
   return pinnedLead();
 }
 /* The kept certificate written into this desk's own folder of its team's, once per certificate and folder, and again where the
-   file is gone; nothing where the desk has no team folder or it does not answer. */
+   file is gone; nothing where the desk follows no team or its folder does not answer. */
 function signinFlush() {
   const held = signinState().held, cert = held && held.cert, me = branchIdentity(false);
   if (!cert || !me || !signinTeamHere()) return false;
@@ -15677,7 +15663,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   app.quit();
 } else {
   try {
-    const honoured = honourPendingReset({ userData: app.getPath("userData"), holdsLock: true, defaultCatalog: defaultCatalogFolder, defaultDeskRoot: defaultDeskRoot, shares: resetShares });
+    const honoured = honourPendingReset({ userData: app.getPath("userData"), holdsLock: true, defaultCatalog: defaultCatalogFolder, defaultDeskRoot: defaultDeskRoot });
     if (honoured && honoured.ok) {
       try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     }

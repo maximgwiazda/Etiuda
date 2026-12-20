@@ -3,7 +3,8 @@
  *   node tests/folder-removed-sweep.mjs      exit code is the number of failed checks, capped at 63
  *
  * The folder team (its syncer, mirror and outbox, its join by a folder, a check code and a pasted invitation, the move of a team to a
- * folder) and the shared catalog file (the lock, the shared read and write, the setting) are gone. A name is not the whole of a concept, so
+ * folder, a team file naming a folder as its channel, the Reset's skip of a team's share) and the shared catalog file (the lock, the shared
+ * read and write, the setting) are gone. A name is not the whole of a concept, so
  * this reads the concepts by the words they went under, in the sources the engine ships and in the built page: the shell, the page's
  * modules, the template, the relay and its channel, the README and the harness's own README and chain. A hit outside a named allowance
  * fails, and an allowance that matches nothing fails too, so the list cannot go stale. What an allowance names is a use that is still
@@ -41,6 +42,7 @@ const RULES = [
   ["drive-place", /placeKindOk|driveTops|placeSlash|placeLeaf|placeJoin|placeUnder|placeRest|syncRootsFrom|placeCandidates|placeResolve|placeKept|readSyncRecords|driveSeen|liveSyncIo|gdriveSeen/],
   ["fault", /outbox-unread|taken-back|data-ec-fault|shareRefused|askRefused|stillReading|teamReading/],
   ["tests-old", /folder-mirror\.mjs|syncer-outbox-unread|syncer-rename-busy|syncer-invariants|relay-desk-to-folder\.mjs/],
+  ["folder-channel", /kind(?::| ===) ?"folder"|folder-channel|resetShares|names a folder as the channel/],
 ];
 
 /* WHAT IS SCANNED: the engine's shipped sources and its built page, the README, and the harness's README and chain. */
@@ -102,7 +104,7 @@ try {
   /* frs1: the rules are not blind. */
   const samples = { syncer: "const x = folderMirrorOf(a);", move: "function pickMovedFolder() {}", "shared-file": "host.sharedWrite(a)", "folder-team": "a folder team's row",
     code: "const joinCode = 1;", "folder-words": "the team's shared folder", outbox: "owes the outbox", "drive-place": "function placeSlash(p) {}",
-    fault: "o.fault === \"outbox-unread\"", "tests-old": "node tests/folder-mirror.mjs" };
+    fault: "o.fault === \"outbox-unread\"", "tests-old": "node tests/folder-mirror.mjs", "folder-channel": "if (c.kind === \"folder\") return null;" };
   const blind = RULES.filter(([rid, re]) => !re.test(samples[rid] || "")).map(r => r[0]);
   const planted = scan([["src/x.js", Object.values(samples).join("\n")]], RULES, []);
   check(!blind.length && planted.hits.length >= RULES.length, "frs1 each of the " + RULES.length + " rules finds its own planted line: blind " + JSON.stringify(blind) + ", " + planted.hits.length + " hits on the scratch text");
