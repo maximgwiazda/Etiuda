@@ -3,6 +3,7 @@ import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBa
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
+import { v2BracketLines } from "./catalog-v2.js";
 import { closeModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
@@ -11,7 +12,7 @@ import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocu
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { screenOn } from "./screen-tabs.js";
-import { t, counted, toast } from "./ui-lang.js";
+import { t, counted, toast, toastRefusal } from "./ui-lang.js";
 import { BASE_CATS, pack, savePack, ePackEpoch } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
 import { catIconSvg } from "./cat-identity.js";
@@ -267,6 +268,10 @@ function meKeysSummary(m){
   return n===1 ? t("1 word") : t("{N} words").replace("{N}",n);
 }
 function meFocusField(field,l){ langFocus(meFieldId(field,l),l); }
+function meRefuseMarker(at){
+  meFocusField("body",at.l);
+  toastRefusal(t("placeholder: The line {LINE} marks a step or an alternative, so a reply with one text cannot hold it.").replace("{LINE}",()=>at.line));
+}
 /* THE SAME LANDING AS A MISSING FIELD, for the one required thing that is not a field: open
    the fold hiding it, then mark it until a chip is chosen. */
 function meFocusCat(){
@@ -599,6 +604,10 @@ function openCardEditor(id, presetCat, fromManage){
     if(!c||!CATS[c]) need.push({msg:"Pick a category",
       mark:()=>markMissing($("#meCatPick"),"click"), land:meFocusCat});
     if(edReportMissing(need)) return;
+    /* A marker in a reply of one text is a catalog file no desk opens, so it is not saved; one left by a label once the alternatives
+       are unticked is the same. */
+    const marked=alt ? null : CONTENT_LANGS.map(l=>({l:l, line:v2BracketLines(text[cardFieldKey("body",l)],true)[0]})).find(x=>x.line); /* plant:plain-no-marker */
+    if(marked){ meRefuseMarker(marked); return; }
     // Linking is enough: categoriesForIntent() unions this card's category onto each intent.
     const intentsStored=storeIntentIds(intentIds);
     if(isNew || isCustom){

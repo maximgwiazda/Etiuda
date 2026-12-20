@@ -15,6 +15,8 @@
  *   deleted-scenario         a supplied scenario deleted here leaves every conversation that held it, fills nothing and is offered to
  *                            no reply, and its Undo gives it back to each; links a save draws no box for are kept; a deleted reply
  *                            is not copied again
+ *   plain-marker             Save refuses a marker line typed into a reply of one text and names it, and takes the same reply with
+ *                            an ordinary line in brackets
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -38,7 +40,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 19;
+const EXPECTED = 21;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -303,7 +305,31 @@ async function replyGone(file) {
 }
 const replyHeld = r => r.before && r.after === null;
 
+async function markerTyped(file) {
+  return scene(goneLab, file, async page => page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const id = cards.find(c => !c.alt).id;
+    const save = async words => {
+      openCardEditor(id); await wait(300);
+      const body = document.getElementById("me_body_" + CONTENT_LANGS[0]);
+      body.value = words; body.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("meSave").click(); await wait(400);
+      return { stored: (pack.overrides[id] || {}).en || null, typed: body.value, said: document.getElementById("toast").textContent };
+    };
+    const marker = await save("One.\n[step]\nTwo.");
+    edMarkClean(); closeModal(); await wait(300);
+    return { marker, text: await save("One.\n[Order number]\nTwo.") };
+  }));
+}
+const markerHeld = r => r.marker.stored === null && r.marker.typed === "One.\n[step]\nTwo." && r.marker.said.includes("[step]") && r.text.stored === "One.\n[Order number]\nTwo.";
+
 async function main() {
+  {
+    const r = await markerTyped("etiuda.html");
+    check(markerHeld(r), "plain-marker a marker line in a reply of one text is not saved and is named, its typing kept, and an ordinary line in brackets is saved", r);
+    await pagePlant(goneLab, "const marked = alt ? null : ", "const marked = true ? null : ",
+      markerTyped, r => !markerHeld(r), "p plain-marker taken as typed (card-editor.js meSave) turns it red");
+  }
   {
     const r = await scenarioGone("etiuda.html");
     check(goneHeld(r), "deleted-scenario a supplied scenario deleted here leaves the conversation in front and the one behind, fills no token and is offered to no reply", r);
