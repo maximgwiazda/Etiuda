@@ -8527,19 +8527,19 @@ const CARD_B = {
     const stamp = UL.fileStamp(1700000000000);
     const reach = MN.mtTeamLine([{ team: "qx", relay: "relay.example", head: { t: 1700000000000 } }]);
     const reachFill = (reach.parts || []).filter(p => p.en === "synced {TIME}")[0];
-    if (ens(reach).indexOf("relay reachable") < 0 || !reachFill || !reachFill.fill || reachFill.fill["{TIME}"] !== stamp || reach.warn || reach.quiet)
+    if (ens(reach).indexOf("servers reachable") < 0 || !reachFill || !reachFill.fill || reachFill.fill["{TIME}"] !== stamp || reach.warn || reach.quiet)
       return "reachable";
     const out = MN.mtTeamLine([{ team: "qx", relay: "relay.example", relayRemoved: true }]);
-    if (ens(out).indexOf("relay out of reach") < 0 || !out.warn) return "out of reach";
+    if (ens(out).indexOf("servers out of reach") < 0 || !out.warn) return "out of reach";
     const lapsed = MN.mtTeamLine([{ team: "qx", relay: "relay.example", lapse: { step: "lapsed" } }]);
-    if (ens(lapsed).indexOf("relay out of reach") < 0 || !lapsed.warn) return "lapsed";
+    if (ens(lapsed).indexOf("servers out of reach") < 0 || !lapsed.warn) return "lapsed";
     const grace = MN.mtTeamLine([{ team: "qx", relay: "relay.example", lapse: { step: "grace" } }]);
-    if (ens(grace).indexOf("relay reachable") < 0 || grace.warn) return "grace";
+    if (ens(grace).indexOf("servers reachable") < 0 || grace.warn) return "grace";
     const folder = MN.mtTeamLine([{ team: "qx", folder: "C:/qx", head: { t: 1700000000000 } }]);
-    if (ens(folder).indexOf("relay reachable") >= 0 || ens(folder).indexOf("relay out of reach") >= 0 || ens(folder).indexOf("synced {TIME}") < 0)
+    if (ens(folder).indexOf("servers reachable") >= 0 || ens(folder).indexOf("servers out of reach") >= 0 || ens(folder).indexOf("synced {TIME}") < 0)
       return "folder";
     const said = MN.mtHealthHtml({ team: () => MN.mtTeamLine([{ team: "qx", relay: "relay.example", relayRemoved: true }]) });
-    if (said.indexOf("relay out of reach") < 0 || said.indexOf('data-mt-h="team"') < 0 || said.indexOf("mt-bad") < 0)
+    if (said.indexOf("servers out of reach") < 0 || said.indexOf('data-mt-h="team"') < 0 || said.indexOf("mt-bad") < 0)
       return "tile words";
     if (said.indexOf("No team") >= 0) return "variant C words";
     const saved = MN.mtHealthHtml({ saving: () => ({ parts: [{ en: "saved {TIME}", fill: { "{TIME}": "01.01.2026 00:00" } }] }) });
