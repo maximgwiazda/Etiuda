@@ -122,9 +122,9 @@ If you enable this policy setting, a desk whose own key cannot be opened on this
 
 If you disable or do not configure this policy setting, such a desk is kept, Etiuda Desk says what happened, and no new desk is made.</string>
       <string id="PersonalStore">Set sync across computers</string>
-      <string id="PersonalStore_Explain">This policy setting decides whether Etiuda Desk keeps a person's own catalogs, edits and settings in step through Etiuda's servers, sealed, with the key in a folder of their own Microsoft or Google account, so that they follow the person to every computer they sign in on ("Sync across computers" in Etiuda Desk's Settings).
+      <string id="PersonalStore_Explain">This policy setting decides whether Etiuda Desk keeps a person's own catalogs, edits and settings in step through Etiuda's servers, encrypted, so that they follow the person to every computer they sign in on ("Sync across computers" in Etiuda Desk's Settings). Etiuda's licence service keeps the key with the person's account. A team leader's signing key, teams and lists of people follow the leader whatever this setting says.
 
-If you enable this policy setting, its value decides, and the person cannot change it: "off" turns sync off; "on" turns it on, with the key in the person's own account, and the copy stays theirs whatever happens to the licence; "company" turns it on with the key in the same folder, but ties the copy to the organisation's licence, so when the person is removed from the licence, sync ends at once and nothing on the computer is lost.
+If you enable this policy setting, its value decides, and the person cannot change it: "off" turns sync off; "on" turns it on, and the copy is kept for about 90 days after the person's seat ends; "company" turns it on and ties the copy to the organisation's licence, so when the person is removed from the licence, sync ends at once and nothing on the computer is lost.
 
 If you disable or do not configure this policy setting, sync is on from sign-in and the person can turn it off, except where "Manage the accounts on this computer for the organisation" is enabled: there sync is off.</string>
       <string id="PersonalStore_off">Off (off)</string>

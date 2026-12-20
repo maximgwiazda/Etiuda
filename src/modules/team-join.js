@@ -612,7 +612,7 @@ function joinParts(){
     if(j.invite.door===true && j.full===true) return {title:joiningTitle, /* plant:door-full-card */
       line:t("The team's door is full for the moment. This computer asks again by itself and joins once there is room."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
-    let relayWait=t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
+    let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
     return {title:joiningTitle,
       line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")

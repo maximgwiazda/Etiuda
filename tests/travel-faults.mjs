@@ -1,6 +1,6 @@
 /* CATALOGS TRAVELLING WITH THE ACCOUNT: two candidate faults, each a leg asserting the right behaviour beside a green control
  * on the same setup. shell/main.js is evaluated whole under stub electron as tests/desk-store-shell.mjs does, its network a
- * stand-in (the token address, a sign-in lab's licence service, OneDrive's App Folder and the relay in memory); nothing real is
+ * stand-in (the token address, a sign-in lab's licence service with the person's row of store keys, and the relay in memory); nothing real is
  * reached, no socket is opened, and every profile is a scratch folder in the system's temp. The page's half is
  * src/modules/signin.js, imported.
  *
@@ -33,6 +33,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
+const { rowStand } = nodeRequire("./store-keys-stand.cjs");
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The relay's channels poll, so no socket leaves this process; and node's own fetch reaches nothing. */
 globalThis.WebSocket = undefined;
@@ -93,20 +94,20 @@ function storeCertOf(desk, now) {
   return c;
 }
 
-/* ---- the world the shell's network meets: Microsoft's token address, the lab's service, the App Folder and the relay ---- */
+/* ---- the world the shell's network meets: Microsoft's token address, the lab's service with its store/keys, and the relay ---- */
 function worldOf() {
   const R = S.relayEnv({ roots: K.ROOTS });
   R.clock.now = Date.now();
-  const w = { R, access: "stand-in-folder-token-" + crypto.randomBytes(12).toString("hex"), service: [], relay: [], other: [], file: null, relayDown: false };
+  /* w.row is the row of whoever is signed in; a scene seats another person on a new one. */
+  const w = { R, service: [], relay: [], other: [], row: rowStand(), relayDown: false };
   const json = (status, o) => new Response(Buffer.from(JSON.stringify(o)), { status, headers: { "content-type": "application/json" } });
-  const GRAPH = "https://graph.microsoft.com/v1.0/me/drive/special/approot", FILE = GRAPH + ":/etiuda-store.json:/content";
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
     const raw = init && init.body !== undefined && init.body !== null ? Buffer.from(init.body) : null, body = raw ? raw.toString("utf8") : "";
     if (u === "https://login.microsoftonline.com/common/oauth2/v2.0/token") {
       const now = Date.now();
       return json(200, { token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: SUB, preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }),
-        refresh_token: "rt-next", access_token: w.access, expires_in: 3600 });
+        refresh_token: "rt-next", access_token: "stand-in-token", expires_in: 3600 });
     }
     if (u === STAGING + "signin/desk") {
       w.service.push(body);
@@ -129,18 +130,7 @@ function worldOf() {
       return new Response(Buffer.from(await res.arrayBuffer()), { status: res.status, headers: res.headers });
     }
     if (u.startsWith("https://graph.microsoft.com/v1.0/me/photo")) return json(404, { error: { code: "ImageNotFound" } });
-    if (u.startsWith(GRAPH)) {
-      if (headers.authorization !== "Bearer " + w.access) return json(401, { error: { code: "InvalidAuthenticationToken" } });
-      if (method === "GET" && u === GRAPH) return json(200, { id: "approot" });
-      if (method === "GET" && u === FILE) return w.file === null ? json(404, { error: { code: "itemNotFound" } }) : new Response(Buffer.from(w.file), { status: 200 });
-      if (method === "PUT" && u.startsWith(FILE)) {
-        if (/conflictBehavior=fail$/.test(u) && w.file !== null) return json(409, { error: { code: "nameAlreadyExists" } });
-        const was = w.file;
-        w.file = body;
-        return json(was === null ? 201 : 200, { id: "f" });
-      }
-      return json(400, { error: { code: "invalidRequest" } });
-    }
+    if (u === STAGING + "store/keys") { const r = await w.row.ask(JSON.parse(body)); return new Response(r.bytes, { status: r.status }); }
     w.other.push(method + " " + u);
     throw new TypeError("fetch failed");
   };
@@ -202,12 +192,12 @@ async function seatedA(src) {
   if (sy && sy.channel()) await sy.channel().idle();
   const dir = T.storeSyncFolder();
   fs.mkdirSync(dir, { recursive: true });
-  return { world, shell, T, dir, renewed, look: T.get().storeNow, heldA: T.signinState().held, aFile: world.file };
+  return { world, shell, T, dir, renewed, look: T.get().storeNow, heldA: T.signinState().held, aFile: world.row };
 }
 /* Another account on the same profile, as tests/desk-store-shell.mjs seatAnother puts it. */
 function seatB(T, w, heldA, extra) {
   T.signinState().held = Object.assign({}, heldA, { sub: xorSeal("sub-of-another-person"), refresh: xorSeal("rt-of-another-person") }, extra || {});
-  w.file = null;
+  w.row = rowStand();
 }
 async function lookNow(T) {
   await T.storeTurn();
@@ -253,7 +243,7 @@ async function historyScene(src) {
   /* B signs out and A signs back in: A's own earlier versions are still A's, listed and opened. */
   T.signinOutNow();
   T.signinState().held = a.heldA;
-  world.file = a.aFile;
+  world.row = a.aFile;
   await lookNow(T);
   const listA2 = row(await ask("etiuda:history-list")), openA2 = await ask("etiuda:history-read", sha(text), path.resolve(FILE));
   const returned = { listed: !!listA2, opens: !!openA2 && String(openA2.text || "").indexOf("A's own words") >= 0 };
@@ -316,7 +306,7 @@ async function signedOutScene(src, next) {
   const looseIndex = fs.existsSync(path.join(base, "index.json"));
   const listedSignedOut = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
   if (next === "B" || next === "BB") seatB(T, world, a.heldA);
-  else { T.signinState().held = a.heldA; world.file = a.aFile; }
+  else { T.signinState().held = a.heldA; world.row = a.aFile; }
   await lookNow(T);
   let listedAfter = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
   if (next === "BB") {
@@ -356,7 +346,7 @@ async function returnScene(src, b) {
   }
   world.relayDown = false;
   T.signinState().held = a.heldA;
-  world.file = a.aFile;
+  world.row = a.aFile;
   await lookNow(T);
   const row = T.storeView();
   const got = { relayTried: relayRefused > 0, b: bRow, draftInFolder: fs.existsSync(FILE) && fs.readFileSync(FILE, "utf8") === text,

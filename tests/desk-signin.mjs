@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 449; /* 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 448; /* 449 less dsnk6, the folder's; 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -409,8 +409,6 @@ CASES.deskMark = async s => {
   const badMarks = [want.toUpperCase(), want.slice(0, 63), want + "0", "z".repeat(64), 123, null]
     .every(bad => s.signinDeskBody("microsoft", token, DESK_KEY, seed, NOW, signWith(signKey), undefined, false, bad) === null);
   const wiredFirst = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*got\.accessToken,\s*got\.sub\)/.test(WIRING);
-  const consentFn = decl(MAIN, "async function storeConsentSignin(");
-  const wiredConsent = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*undefined,\s*got\.sub\)/.test(consentFn);
   /* Service request-vector.json parity (plain marked & unmarked), read from the one shared fixture. */
   const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
   /* No leg holds a whole 64-hex value of the vector file as a literal (a copy split across lines is not caught). */
@@ -433,7 +431,7 @@ CASES.deskMark = async s => {
   return firstMarked.mark === want && /^[0-9a-f]{64}$/.test(firstMarked.mark)
     && !("mark" in firstNull) && !("mark" in firstEmpty)
     && renewMarked.mark === want && !("mark" in renewNull)
-    && badMarks && wiredFirst && wiredConsent && vecOk && sigFirstOk && sigRenewOk;
+    && badMarks && wiredFirst && vecOk && sigFirstOk && sigRenewOk;
 };
 /* The request's body has the interface's names and no others, its signature verifies over the service's own bytes with this desk's
    key alone, and a first sign-in sends the seed where a renewal sends none. */
@@ -1043,7 +1041,7 @@ CASES.doorRequest = s => {
 const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept(", "function doorLeavesOwed(", "function signinDoorLeaves(", "function otherTeamsHeld(", "function teamPinStands("];
 const DOOR_STANDS = ["teamJoin", "signinState", "branchIdentity", "signinCertOk", "signinDoorRequest", "persistDeskEnvelope", "memberRequestDoc",
   "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew",
-  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf"];
+  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf", "teamHandedWaits"];
 /* `st`: {join, held, files (a Map of path to text), writes, persists, pins, roster, epochs, gone, forgot}; the door's two wiring functions with
    stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead left. `writeThrows` makes the
    write fail, and `forgetThrows` (a Set) the teams whose leaving throws. `steps`, where given, records each durable act in order:
@@ -1072,7 +1070,7 @@ function loadDoor(s, st, swap) {
     signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
     teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
     branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, teamRelayGone: st.gone || {}, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; if (st.steps) st.steps.push({ left: t }); },
-    relayMirrorOf: rt => path.join("/relay", rt) };
+    relayMirrorOf: rt => path.join("/relay", rt), teamHandedWaits: () => false };
   return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept, doorLeavesOwed: typeof doorLeavesOwed === \"function\" ? doorLeavesOwed : null };")(...DOOR_STANDS.map(n => vals[n]));
 }
 const doorJoin = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
@@ -1181,7 +1179,7 @@ const DOORJOIN_STANDS = ["init", "readDesk", "signinState", "branchIdentity", "s
   "newestEpoch", "teamPins", "teamPinFrom", "relayMirrorOf", "teamShown", "teamRelayGone", "relayCatalogNamed", "persistDeskEnvelope",
   "relayRun", "catalogFolderChanged", "leadPrint", "crypto", "URL", "Date", "signinDoorAddressOk", "SIGNIN_DESK_PACKED",
   "deskBranch", "branchIdOf", "teamRoster", "teamLeft", "teamBarred", "sayJoinPolicy", "path", "process", "signinDoorsSigned", "signinRevokedHas", "signinCertEarly",
-  "policyWaits", "SEALED_TEAM_RE", "forgetLead", "inviteStays", "heededChannelOf", "teamChannel", "teamKeys", "ecFactsRead", "relaySoon"];
+  "policyWaits", "SEALED_TEAM_RE", "forgetLead", "inviteStays", "heededChannelOf", "teamChannel", "teamKeys", "ecFactsRead", "relaySoon", "teamHandedWaits", "teamHanded", "teamEpochSeen"];
 /* The door's offer and its join with stand-ins, and Cancel's undo: `st` {held, pinned, join, pins, counts}; `forgot` the teams forgetLead was
    asked to leave, `policyTeams` the teams machine policy holds. */
 function loadDoorJoin(s, st, swap) {
@@ -1203,7 +1201,9 @@ function loadDoorJoin(s, st, swap) {
     signinCertEarly: s.signinCertEarly, policyWaits: () => false, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/,
     forgetLead: t => { st.forgot.push(t); delete st.pins[t]; },
     inviteStays: team => Object.keys(st.pins).some(t => t !== team && st.policyTeams.has(t)) ? "team-policy" : "",
-    heededChannelOf: c => (c && c.channel) || null, teamChannel: st.channel || {}, teamKeys: {}, ecFactsRead: new Set(), relaySoon: () => {} };
+    heededChannelOf: c => (c && c.channel) || null, teamChannel: st.channel || {}, teamKeys: {}, ecFactsRead: new Set(), relaySoon: () => {},
+    /* No key handed by a sign-in: tests/desk-store-shell.mjs holds that. */
+    teamHandedWaits: () => false, teamHanded: new Set(), teamEpochSeen: st.epochs || {} };
   const body = "let deskKeys = {}, teamJoin = init.join, teamStamp = \"x\", joinTold = true;\n" + text
     + "\nreturn { signinDoorsShown, signinDoorJoin, undoInvite: typeof undoInvite === \"function\" ? undoInvite : null, join: () => teamJoin };";
   return new Function(...DOORJOIN_STANDS, body)(...DOORJOIN_STANDS.map(n => vals[n]));
@@ -1988,8 +1988,8 @@ CASES.secretTree = () => {
 /* The shell around a real press with Microsoft configured: the view, the two press handlers and Cancel's, and signinIo, all sliced;
    the browser a stand-in that resolves and opens nothing, the loopback one that waits until closed and records the wait it was
    given; the provider, the service, a write and the network throw if reached. `storage` stands for safeStorage. */
-function waitStand(sec, swap, storage, branchId, platform, store) {
-  const st = { on: {}, handle: {}, out: 0, told: [], handed: [], waits: [], lands: [] };
+function waitStand(sec, swap, storage, branchId, platform) {
+  const st = { on: {}, handle: {}, out: 0, told: [], handed: [], waits: [] };
   const tryDecl = s => { try { return decl(MAIN, s); } catch { return ""; } };
   let text = [tryDecl("function keyringAbsent("), tryDecl("function signinIdentity("), tryDecl("function signinPrivate("),
     tryDecl("function signinView("), tryDecl("function signinIo("), ipcSlice('ipcMain.on("etiuda:signin-click"'),
@@ -2003,9 +2003,8 @@ function waitStand(sec, swap, storage, branchId, platform, store) {
     signinRun: sec.signinRun, signinLanding: sec.signinLanding, signinSeat: out, signinTake: out, signinFlush: out, signinSave: out,
     tellSignin: () => { st.told.push(st.view()); }, signinPageOk: sec.signinPageOk, sealsForReal: sec.sealsForReal,
     safeStorage: storage === undefined ? { isEncryptionAvailable: () => true } : storage, http: {}, SIGNIN_WAIT_MS: sec.SIGNIN_WAIT_MS,
-    signinListen: (h, pageFor, ms, takes, land) => {
+    signinListen: (h, pageFor, ms) => {
       st.waits.push(ms);
-      st.lands.push(land);
       let no = null;
       const caught = new Promise((yes, n) => { no = n; });
       caught.catch(() => {});
@@ -2014,10 +2013,7 @@ function waitStand(sec, swap, storage, branchId, platform, store) {
     handOut: url => { st.handed.push(url); return Promise.resolve(); },
     signinRequest: out, signinServiceAsk: out, signinSign: out, signinKeep: () => "", signinKept: () => "", signinPageHtml: () => "",
     SIGNIN_TRACE_ASKED: sec.SIGNIN_TRACE_ASKED, SIGNIN_DESK_PACKED: true,
-    /* signinIo's store answer, off, so the press asks today's scopes; its token hand-off never reached. */
-    storeOn: () => store === true, storeTokenTake: out,
-    /* Sync may be on where a leg says so (`store`): the folder asked apart, after the sign-in lands. */
-    storeOffered: () => true, signinStoreHeard: () => true, signinFolderApart: id => id === "microsoft" || id === "google", SIGNIN_FOLDER_LAND_MS: 12345, signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
+    storeOffered: () => true, signinStoreHeard: () => true, signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
     /* The system the shell runs on, stood in where a leg names one; the run's own key made as the shell makes it. */
     process: platform ? { platform } : process, crypto, rawPublic: rawPub, branchIdOf: sec.branchIdOf, deskBranch: null, openPrivate: out,
   };
@@ -2115,7 +2111,7 @@ CASES.linkPage = async () => {
     /* Board 1017 moved this: the code's Copy once copied the code too ([LINK_URL, CODE]); no code is copied now. */
     && JSON.stringify(copied) === JSON.stringify([LINK_URL]);
 };
-/* Finding 9: during the folder step (busy with no link, where Open the browser again does nothing), the button is not offered in the panel or Account. */
+/* Finding 9: while a sign-in waits with no page opened yet (busy with no link, where Open the browser again does nothing), the button is not offered in the panel or Account. */
 CASES.waitingAgain = async (s, page, setMod) => {
   const pg = page || P;
   if (!pg) return false;
@@ -2124,25 +2120,9 @@ CASES.waitingAgain = async (s, page, setMod) => {
   const panelWith = pg.signinPanelHtml(withLink), panelNo = pg.signinPanelHtml(noLink);
   const acctWith = page ? "" : await acctOf({ offered: ["microsoft"], busy: "microsoft", link: LINK_URL }, undefined, setMod);
   const acctNo = page ? "" : await acctOf({ offered: ["microsoft"], busy: "microsoft", link: "" }, undefined, setMod);
-  /* Verify with the shell's own signinFolderAfter + etiuda:signin-again: during the folder step, run.url is "" and signin-again answers false. */
-  const afterFn = tryDeclText("function signinFolderAfter("), viewFn = tryDeclText("function signinView("), againIpc = ipcSlice('ipcMain.handle("etiuda:signin-again",');
-  let hold = null, handed = 0, againFn = null;
-  const run = { loop: { onward: () => new Promise(() => {}), land: () => {} }, provider: "microsoft", url: LINK_URL };
-  const sh = new Function("signinState", "signinBusy", "signinPageOk", "handOut", "fromEngine", "ipcMain", "signinFolderAsk", "storeTurn", "storeTokenTake", "tellSignin",
-    "signinOffered", "signinPreviewing", "signinLapsed", "signinDoorsShown", "signinRelaySeat", "signinOutFlight", "sealsForReal", "safeStorage", "process", "deskStranded", "signinAccountKept", "SIGNIN_PROVIDERS", "signinSaid", "signinViewOf", "signinClockNow",
-    afterFn + "\n" + viewFn + "\n" + againIpc + "\nreturn { signinFolderAfter, signinView };")(
-    () => ({ held: { provider: "microsoft", code: CODE, seed: SEED }, managed: { any: false } }), run, s.signinPageOk, () => { handed++; }, () => true,
-    { handle: (ch, fn) => { againFn = fn; } }, () => new Promise(r => { hold = r; }), () => {}, () => {}, () => {},
-    () => [MS], () => false, () => false, () => [], () => "", null, () => true, {}, { platform: "win32" }, false, () => false, s.SIGNIN_PROVIDERS, "", s.signinViewOf, CLOCK_STAND);
-  sh.signinFolderAfter(run, { tokenAsk: async () => ({ status: 0 }) }, MS, DESK_KEY, { sub: "s-1" });
-  const duringView = sh.signinView(), againAns = await againFn({});
-  const folderDoor = pg.signinDoor(pg.signinRead(duringView));
-  if (hold) hold("");
   return withLink.acts.map(a => a.act).join() === "again,stop" && noLink.acts.map(a => a.act).join() === "stop"
     && /data-signin-act="again"/.test(panelWith) && !/data-signin-act="again"/.test(panelNo) && /data-signin-act="stop"/.test(panelNo)
-    && (page ? true : /data-signin-act="again"/.test(acctWith) && !/data-signin-act="again"/.test(acctNo) && /data-signin-act="stop"/.test(acctNo))
-    && duringView.busy === "microsoft" && duringView.link === "" && againAns === false && handed === 0
-    && !!folderDoor && folderDoor.acts.map(a => a.act).join() === "stop";
+    && (page ? true : /data-signin-act="again"/.test(acctWith) && !/data-signin-act="again"/.test(acctNo) && /data-signin-act="stop"/.test(acctNo));
 };
 /* As the product designer placed it: the line in the preview line's form, the field 6 px under it taking the width left, never
    wrapping, mono at the caption's size; the panel's block after a hairline 12 px above and below, Account's 12 px under its acts
@@ -2871,19 +2851,10 @@ const AIKEY_EN = "The AI service's key needs a keyring to be kept, and none is o
 const AIKEY_PL = "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany.";
 const SPKI_HEAD = Buffer.from("302a300506032b6570032100", "hex");
 /* The press goes ahead under a key made for the run, never the branch key; that key signs; the view and Account say the sign-in is
-   not kept, in English and Polish; with sync allowed, no folder is waited on after it; which systems count as having no keyring. */
+   not kept, in English and Polish; which systems count as having no keyring. */
 CASES.noKeyringLinux = async (s, swapOrPage, set) => {
   const swap = Array.isArray(swapOrPage) ? swapOrPage : undefined, pg = swapOrPage && typeof swapOrPage.signinDoor === "function" ? swapOrPage : P;
   if (!pg) return false;
-  /* With sync allowed: the time the browser's landing waits on the folder (SIGNIN_FOLDER_LAND_MS) where a keyring answers, none where none does. */
-  const landWith = async (storage, branchId) => {
-    const q = waitStand(s, swap, storage, branchId, "linux", true), on = q.press("microsoft");
-    await tick(40);
-    await q.handle["etiuda:signin-stop"]({});
-    await on;
-    return q.lands.length === 1 ? q.lands[0] : null;
-  };
-  const lands = [await landWith(LINUX_PLAIN, () => null), await landWith({ isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "gnome_libsecret" })];
   let made = 0;
   const st = waitStand(s, swap, LINUX_PLAIN, m => { if (m !== false) made++; return null; }, "linux");
   if (!st.identity || !st.priv) return false;
@@ -2912,9 +2883,8 @@ CASES.noKeyringLinux = async (s, swapOrPage, set) => {
     && !!run && !!me && me.key === run.key && me.box === "" && me.id === s.branchIdOf(me.key) && signs
     && !!during && during.busy === "microsoft" && during.noKeyring === true && during.keeps === false
     && !!ended && ended.said === "signin-cancelled"
-    && acctNo.indexOf(UNKEPT_EN) >= 0 && acctPl.indexOf(UNKEPT_PL) >= 0 && acctWin.indexOf(UNKEPT_EN) < 0 && panelEn.indexOf(UNKEPT_EN) >= 0 && panelPl.indexOf(UNKEPT_PL) >= 0
-    && lands[0] === undefined && lands[1] === 12345;
-  if (!ok && !swapOrPage && !set) console.log("  ds20c saw " + JSON.stringify({ lands, absent, before, made, out: st.out, waits: st.waits.length, handed: st.handed.length, run: !!run, signs,
+    && acctNo.indexOf(UNKEPT_EN) >= 0 && acctPl.indexOf(UNKEPT_PL) >= 0 && acctWin.indexOf(UNKEPT_EN) < 0 && panelEn.indexOf(UNKEPT_EN) >= 0 && panelPl.indexOf(UNKEPT_PL) >= 0;
+  if (!ok && !swapOrPage && !set) console.log("  ds20c saw " + JSON.stringify({ absent, before, made, out: st.out, waits: st.waits.length, handed: st.handed.length, run: !!run, signs,
     during: during && { busy: during.busy, noKeyring: during.noKeyring, keeps: during.keeps }, ended: ended && ended.said,
     acct: acctNo.indexOf(UNKEPT_EN), win: acctWin.indexOf(UNKEPT_EN), panel: panelEn.indexOf(UNKEPT_EN), pl: panelPl.indexOf(UNKEPT_PL) }));
   return ok;
@@ -3245,8 +3215,8 @@ CASES.cancelUnsent = (s, swap) => {
 const SWITCH_DECLS = ["function signinTake(", "function signinHeldIs(", "function signinAccountKept(", "function signinPolicyRefuses(", "function signinOtherHeld(", "function signinOutNow(",
   "function signinLeave(", "function signinOutWanted(", "async function signinSwitchOut(", "function signinOutSend(", "function signinOutAgain(", "function signinTeamHere(", "function signinFlush(", "async function signinRenewNow("];
 const SWITCH_STANDS = ["ipcMain", "fromEngine", "LINK_CLICK_MS", "signinState", "signinOffered", "signinPreviewing", "signinKnown", "tellSignin", "net",
-  "sealsForReal", "safeStorage", "process", "branchIdentity", "signinIdentity", "keyringAbsent", "signinIo", "storeOn", "signinFolderApart", "SIGNIN_FOLDER_LAND_MS", "signinAccessFor", "signinRun",
-  "signinSeat", "signinSeatAccess", "storeTokenTake", "storeEndAgain", "storeLeaveNow", "storeStartSeated", "signinFolderAfter", "storeTurn", "signinLanding", "signinSave",
+  "sealsForReal", "safeStorage", "process", "branchIdentity", "signinIdentity", "keyringAbsent", "signinIo", "storeOn", "signinAccessFor", "signinRun",
+  "signinSeat", "signinSeatAccess", "storeEndAgain", "storeLeaveNow", "storeStartSeated", "teamKeyTake", "storeTurn", "signinLanding", "signinSave",
   "signinKeep", "signinKept", "signinSame", "signinSettle", "harnessLaunch", "signinLabHeld", "teamJoin", "cancelJoin", "sendJoin", "theWindow", "pinnedLead",
   "unlinkOwn", "path", "catalogFolder", "SEAT_NAME", "storeForget", "signoutAsk", "signinCertEarly", "signinRevokedHas", "signinCertOk", "folderAnswers",
   "fs", "writeReplacing", "seatFileText", "console", "signinRenewHeld", "signinRevokedNext", "signinClaims", "signinPinOk",
@@ -3263,12 +3233,11 @@ function switchStand(s, o) {
     fromEngine: () => true, LINK_CLICK_MS: 2000, signinState: () => st.store, signinOffered: () => [MS], signinPreviewing: () => false, signinKnown: () => true,
     tellSignin: () => { st.tells++; }, net: { fetch: () => { throw new Error("no network in a leg"); } }, sealsForReal: () => true, safeStorage: {},
     process: { platform: "win32" }, branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY }), signinIdentity: m => st.branchIdentity(m), keyringAbsent: () => false,
-    signinIo: () => ({ store: false }), storeOn: () => false,
-    signinFolderApart: () => false, SIGNIN_FOLDER_LAND_MS: 0, signinAccessFor: opt.accessFor || s.signinAccessFor,
+    signinIo: () => ({}), storeOn: () => false, signinAccessFor: opt.accessFor || s.signinAccessFor,
     signinRun: async (io, p, key, now, access) => { st.runAccess.push(access); if (st.runGate) await st.runGate; return { ok: true, idToken: "id-" + st.sub, seed: "b".repeat(64), sub: st.sub, refreshToken: "rt-" + st.sub }; },
     signinSeat: async () => { st.order.push("signin/desk " + st.sub); return typeof st.answer === "function" ? st.answer() : st.answer; },
-    signinSeatAccess: null, storeTokenTake: () => {}, storeEndAgain: () => { st.ends++; return Promise.resolve(false); },
-    storeLeaveNow: () => { st.leaves++; return Promise.resolve(true); }, storeStartSeated: () => Promise.resolve(false), signinFolderAfter: () => {}, storeTurn: () => { st.turns++; },
+    signinSeatAccess: null, storeEndAgain: () => { st.ends++; return Promise.resolve(false); },
+    storeLeaveNow: () => { st.leaves++; return Promise.resolve(true); }, storeStartSeated: () => Promise.resolve(false), teamKeyTake: () => false, storeTurn: () => { st.turns++; },
     signinLanding: () => "landed", signinSave: () => { st.saves++; },
     signinKeep: (ss, pl, t) => (t ? "sealed:" + t : ""), signinKept: (ss, x) => String(x || "").replace(/^sealed:/, ""), signinSame: (a, b) => a === b,
     signinSettle: s.signinSettle, harnessLaunch: () => false, signinLabHeld: () => false, teamJoin: opt.join || null,
@@ -4306,7 +4275,7 @@ function landStand(sec, swap, serve, loopQ) {
     signinSign: () => "", signinKeep: () => "", signinKept: () => "", signinPageHtml: () => "",
     SIGNIN_TRACE_ASKED: false, SIGNIN_DESK_PACKED: true,
     /* The store off and its look after a seat counted, never run: tests/desk-store-shell.mjs holds them. */
-    storeOn: () => false, storeTokenTake: () => {}, storeTurn: () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeLeaveNow: () => Promise.resolve(true), storeStartSeated: () => Promise.resolve(false),
+    storeOn: () => false, teamKeyTake: () => false, storeTurn: () => { st.storeTurns = (st.storeTurns || 0) + 1; }, storeLeaveNow: () => Promise.resolve(true), storeStartSeated: () => Promise.resolve(false),
     storeEndAgain: () => Promise.resolve(false), signinViewOf: sec.signinViewOf, signinClockNow: CLOCK_STAND,
     /* One key for every account: tests/desk-store-shell.mjs holds each account's own. */
     deskTurnFor: () => null, storeWhoOf: () => "", deskSetTurn: async () => true, deskOwned: () => {}, resetLeaveClaim: async () => null, resetLeaveAdd: () => {},
@@ -5422,10 +5391,10 @@ CASES.settleClockIssued = async (s, swap) => {
   if (swap && ioSrc.split(swap[0]).length === 2) ioSrc = ioSrc.replace(swap[0], swap[1]);
   const ioFn = new Function("signinListen", "http", "SIGNIN_WAIT_MS", "signinPageOk", "tellSignin", "handOut", "signinRequest", "deskFetch",
     "signinServiceAsk", "signinSign", "signinKeep", "safeStorage", "process", "signinKept", "signinPageHtml", "SIGNIN_TRACE_ASKED",
-    "console", "SIGNIN_DESK_PACKED", "signinState", "storeOn", "storeOffered", "storeTokenTake", "signinClockNow",
+    "console", "SIGNIN_DESK_PACKED", "signinState", "storeOn", "storeOffered", "signinClockNow",
     ioSrc + "\nreturn signinIo;")(
     async () => ({}), {}, 1000, () => true, () => {}, () => {}, async () => ({}), () => {}, async () => ({}), () => "", () => "", {},
-    { platform: "win32" }, () => "", () => "", false, console, true, () => ({ managed: null }), () => false, () => false, () => {},
+    { platform: "win32" }, () => "", () => "", false, console, true, () => ({ managed: null }), () => false, () => false,
     () => ({ key: DESK_KEY, desk: clk.desk, last: c2.until, issued: clk.issued, online: true }));
   const wiredIo = ioFn({ loop: null });
   const rw = await s.signinRenewHeld(Object.assign({}, renewIo(answer({ id_token: jwt(msClaims(undefined, deskNow)), refresh_token: "rt-2" }), olderBody),
@@ -6810,7 +6779,7 @@ const LEGS = [
   ["ds13g", "secretTree", "no tracked file carries a client secret's prefix or a client secret written as a value, the search shown to find both"],
   ["ds14a", "linkWait", "with a browser call that resolves and opens nothing, the page is told the provider's page as it is handed out and the loopback waits SIGNIN_WAIT_MS as before; Cancel takes the link with the wait; no line written carries it"],
   ["ds14b", "linkPage", "the link block stands last in every waiting place, the panel after its acts and Account after Cancel, and nowhere outside a wait or in the preview's pressed state; Polish too; its Copy copies the link"],
-  ["ds14e", "waitingAgain", "review 9: during the folder step (waiting with no link, where Open the browser again returns false), Open the browser again is not offered in the panel or Account"],
+  ["ds14e", "waitingAgain", "review 9: while a sign-in waits with no page opened yet, Open the browser again is not offered in the panel or Account"],
   ["ds14c", "linkLook", "the link block as the designer placed it: the line in the preview line's form, the field 6 px under it, never wrapping, 12 px and a hairline in the panel, 12 px and 560 px in Account, no box; a click selects all"],
   ["ds14d", "previewSh", "tools/signin-preview.sh is outside the packaged files: the .deb's program unless an AppImage is named, --where starts nothing, one exec with the variable for that start alone"],
   ["ds14e", "keyringLine", "the view says whether the system seals for real, and Account's retired unkept line is gone"],
@@ -7678,7 +7647,6 @@ if (!PLANTS_OFF) {
   await plantWire("dsnk3", ["  if (runDesk || (make !== false && keyringAbsent(safeStorage, process.platform))) { /* plant:run-key-when */", "  if (runDesk) {"], "noKeyringLinux");
   await plantWire("dsnk4", ["  if (runDesk) return runDesk.priv; /* plant:run-private */", "  if (runDesk) return null;"], "noKeyringLinux");
   await plantWire("dsnk5", ["    typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */", "    {},"], "noKeyringLinux");
-  await plantWire("dsnk6", ["  if (absent) { Object.defineProperty(io, \"store\", { value: false }); io.folderFirst = false; delete run.landMs; } /* plant:keyring-no-folder */\n", ""], "noKeyringLinux");
   await plantWire("dsnk19", ["  const runHeld = typeof runDesk !== \"undefined\" && runDesk && keyOk && signinStore ? signinStore.held : null; /* plant:run-held-kept */", "  const runHeld = null;"], "noKeyringHeld");
   await plantWire("dsnk7", ["  return runDesk ? Object.assign({}, s, { held: null }) : s; /* plant:run-held-unwritten */", "  return s;"], "noKeyringKept");
   await plantWire("dsnk8", ["  if (typeof keyringAbsent === \"function\" && keyringAbsent(safeStorage, process.platform)) return { refused: \"keyring\" }; /* plant:join-keyring */\n", ""], "noKeyringJoin");

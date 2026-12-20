@@ -33,7 +33,7 @@ import { orgModel, orgRanks, orgSaid, rewordSent, syncOrgMark } from "./org-mode
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinInviteJoinHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount, signoutTabsWords,
-  signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncConsent,
+  signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncWantsSignin,
   firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
@@ -471,15 +471,13 @@ function syncRow(s, provider){
   /* The synced copy exists to delete only where sync is on and has made it here; policy holding the switch holds this too. */
   const canDelete=s.on===true && !s.held && s.line!=="unavailable" && s.line!=="first" && s.line!=="unconnected";
   let sw=noSwitch ? ""
-    /* Policy holds sync on and the folder was never allowed: the button asks the provider at the person's press alone (syncConsent). */
-    : s.line==="ungiven-held" ? '<button type="button" class="btn" data-e-open="store-on" data-sync-act="allow">'+esc(t("Allow\u2026"))+'</button>'
     : seg("sync",[{v:"off",t:t("Off")},{v:"on",t:t("On")}], s.on?"on":"off", s.held)
       +(s.held ? '<span class="sgn-lock">'+ICON_LOCK+esc(t("Set by your organisation"))+'</span>' : "");
-  /* Where the folder's consent was never given, On is the person's trusted click that opens the provider's page (syncConsent). */
-  if(s.line==="ungiven") sw=sw.replace('<button type="button" data-val="on"','<button type="button" data-e-open="store-on" data-val="on"');
   const words=syncStateWords(state), r=row("sync","teams",t("Sync across computers"),words,sw);
   r.hintHtml='<span class="sx-state" data-sync-state="'+state+'">'+esc(words)+'</span>'
     +(reason ? ' <button type="button" class="sx-why" data-sync-act="why" aria-expanded="false">'+esc(t("Details"))+'</button>' : "")
+    /* Only the person's sign-in in the browser brings the account's keys, or lets them be ended: the account's own button, here too. */
+    +(syncWantsSignin(s) ? '<span class="sx-line"><button type="button" class="sx-why" data-e-open="signin" data-e-provider="'+esc(provider)+'">'+esc(t("Sign in again"))+'</button></span>' : "")
     +(canDelete ? '<span class="sx-line"><button type="button" class="sx-why" data-sync-act="delete">'+esc(t("Delete the synced copy"))+'</button></span>' : "");
   return r;
 }
@@ -525,7 +523,7 @@ function askSyncDelete(){
   el.setAttribute("role","alertdialog");
   el.setAttribute("aria-labelledby","eSyncDeleteT");
   el.innerHTML='<h3 id="eSyncDeleteT">'+esc(t("Delete the synced copy?"))+'</h3>'
-    +'<p>'+esc(t("The synced copy on our service is deleted, and so is the key to it in your account. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."))+'</p>'
+    +'<p>'+esc(t("The synced copy on our service is deleted, and so is its key. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eSyncStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
@@ -553,7 +551,6 @@ function wireAccountRows(box){
   box.querySelectorAll("[data-signin-act]").forEach(b=>{ b.onclick=()=>signinAct(b.getAttribute("data-signin-act"), b); });
   box.querySelectorAll('[data-sync-act="delete"]').forEach(b=>{ b.onclick=()=>askSyncDelete(); });
   box.querySelectorAll('[data-sync-act="why"]').forEach(b=>{ b.onclick=()=>{ if(syncWhyShut) syncWhyClose(); else syncWhyOpen(b); }; });
-  box.querySelectorAll('[data-sync-act="allow"]').forEach(b=>{ b.onclick=()=>syncConsent().then(()=>{ if(document.getElementById("setBody")) paintSettings(); }); });
   box.querySelectorAll(".sgn-link-f").forEach(f=>{ f.onclick=()=>signinLinkSelect(f); });
   box.querySelectorAll('[data-e-open="buy"]').forEach(b=>{ b.onclick=()=>{
     const h=eHost();
@@ -1271,8 +1268,7 @@ function wirePage(box){
         /* Sync's Off is this computer, at once; the class moves only once the shell has acted. */
         if(seg==="sync"){
           if(b.classList.contains("on")) return;
-          if(on && syncNow().line==="ungiven") syncConsent().then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
-          else syncSet(on ? "on" : "here").then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
+          syncSet(on ? "on" : "here").then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
           return;
         }
         /* THE CLASS MOVES, THE ELEMENT STAYS: a rebuilt seg arrives with .on already on the right button, so

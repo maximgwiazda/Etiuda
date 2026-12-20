@@ -1,4 +1,4 @@
-/* FOUR FAULTS IN THE PERSON'S STORE AND THEIR MENDS, node only: each leg states the right behaviour, red while its fault stood and
+/* FAULTS IN THE PERSON'S STORE AND THEIR MENDS, node only: each leg states the right behaviour, red while its fault stood and
  * green with the mend. No window, no provider, no relay: shell/sync/sync.cjs's merge driven directly over its
  * entries, and shell/main.js evaluated whole under a stub electron, as tests/desk-store-shell.mjs does, with the reg stand in front of
  * the registry; every file it writes is under a temporary folder.
@@ -13,16 +13,10 @@
  *   sf2  an untouched sample removed on a joining computer before any other held it, then a file of that name made later and
  *        edited on the first computer: that file stands, or is kept as a version, on the computer that made it
  *   sf3  two versions kept aside in one merge for two items, written by one computer at one time (both removed): each is kept
- *   sf4  the key file of a Microsoft store read where OneDrive answers its content with a redirect to a download address, as
- *        Microsoft documents it: the file is read, and the folder's token goes nowhere but Microsoft Graph
- *   sf4t the same: the request to the download address carries no header of Graph's, the token above all
- *   sf4o a redirect to any other address (a look-alike host, another host, plain http, another port, a download host's name with no
- *        dot before it or more after it) is refused, nothing sent there; each plant names the addresses it lets through
- *   sf4w Graph answering the key file's write with a redirect: refused, nothing sent there, the token to Graph alone
  *   sf4f the shell's fetch through Electron's request (shell/proxy-net.cjs fetchThrough), asked for a manual redirect, answers the 302
  *        with its Location, as fetch's own manual mode does, and follows nothing
  *
- * On the npm test chain. sf4o is a guard, green before the mend as after, since nothing was followed then. Each mend's deciding
+ * On the npm test chain. Each mend's deciding
  * line carries a plant, put in another form in a copy of shell/main.js's text, shell/sync/sync.cjs or shell/proxy-net.cjs, which
  * turns its leg red; skipped under ETIUDA_PLANTS=off. */
 process.removeAllListeners("warning");
@@ -44,10 +38,9 @@ const SYNC_FILE = path.join(ROOT, "shell", "sync", "sync.cjs");
 let SY = nodeRequire(SYNC_FILE);
 const PROXY_FILE = path.join(ROOT, "shell", "proxy-net.cjs");
 let PN = nodeRequire(PROXY_FILE);
-const ST = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs"));
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "store-sync-faults-"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 26;
+const EXPECTED = 16;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -62,7 +55,7 @@ const sha = s => crypto.createHash("sha256").update(Buffer.from(String(s), "utf8
 const A = "k-" + "a".repeat(16), B = "k-" + "b".repeat(16);
 
 /* ---- the shell, evaluated whole under a stub electron; `world` answers its network ---- */
-const TAIL_NAMES = ["storeSyncLocal", "storeSyncApply", "storeSyncFolder", "patchDesk", "rememberFolder", "storeAsk", "storeSyncMovedTaken"];
+const TAIL_NAMES = ["storeSyncLocal", "storeSyncApply", "storeSyncFolder", "patchDesk", "rememberFolder", "storeSyncMovedTaken"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", held: () => storeSyncHeld, moved: () => (typeof storeSyncMoved === \"undefined\" ? [] : storeSyncMoved) };";
 function boot(world, src = MAIN) {
@@ -222,89 +215,8 @@ async function keptScene(src) {
   return { ok, detail: brief({ copies: a3.copies.map(c => c.item + " " + c.by.slice(0, 4) + " t" + c.t + " " + (c.h ? "bytes" : "removed")), keptInState: a3.state.kept.length, records }) };
 }
 
-/* sf4: OneDrive answers a file's content with 302 Found to a pre-authenticated download address. The stand-in keeps fetch's own
-   redirect modes: "error" throws, "manual" hands the 302 back, "follow" goes on, the headers carried. `to` is where the 302 points. */
-const DOWNLOAD = "https://public.dm.files.1drv.com/y4m-stand-in/" + ST.KEY_FILE;
-async function redirectAt(src, to) {
-  const GRAPH = ST.GRAPH, FILE = GRAPH + ":/" + ST.KEY_FILE + ":/content";
-  const KEYS = JSON.stringify({ kind: "stand-in key file" }), TOKEN = "folder-access-token", sent = [], asked = [];
-  const json = (status, o) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
-  const answer = u => {
-    if (u === GRAPH) return json(200, { id: "approot" });
-    if (u === FILE) return new Response(null, { status: 302, headers: { location: to } });
-    if (u === to) return new Response(KEYS, { status: 200 });
-    return json(404, {});
-  };
-  const world = async (u, init) => {
-    const headers = new Headers((init && init.headers) || {});
-    const note = at => { sent.push(at.replace(/\?.*$/, "") + (headers.get("authorization") ? " with token" : "")); asked.push({ at, headers: [...headers.keys()] }); };
-    note(u);
-    let r = answer(u);
-    const mode = (init && init.redirect) || "follow";
-    if (r.status >= 300 && r.status < 400 && r.headers.get("location")) {
-      if (mode === "error") throw new TypeError("fetch failed: redirect mode is error");
-      if (mode === "follow") { const at = r.headers.get("location"); note(at); r = answer(at); }
-    }
-    return r;
-  };
-  const { T } = boot(world, src);
-  const folder = ST.folderFor("microsoft", { ask: T.storeAsk, token: () => TOKEN });
-  const read = await folder.read();
-  return { read, sent, asked, KEYS, tokenAway: sent.some(x => !x.startsWith(GRAPH) && /with token$/.test(x)) };
-}
-async function redirectScene(src) {
-  const { read, sent, KEYS, tokenAway } = await redirectAt(src, DOWNLOAD);
-  const ok = read.ok === true && read.text === KEYS && !tokenAway;
-  return { ok, detail: brief({ read, sent, tokenAway }) };
-}
-async function bareScene(src) {
-  const { read, asked } = await redirectAt(src, DOWNLOAD);
-  const there = asked.filter(a => a.at === DOWNLOAD);
-  const ok = read.ok === true && there.length === 1 && there[0].headers.length === 0;
-  return { ok, detail: brief({ read: read.ok, toDownload: there }) };
-}
-/* The addresses sf4o refuses, by name, so a plant can say which of them it lets through. */
-const AWAY = {
-  lookalike: "https://public.dm.files.1drv.com.example.net/", other: "https://example.net/", http: "http://public.dm.files.1drv.com/",
-  port: "https://public.dm.files.1drv.com:8443/", nodotSp: "https://evil-sharepoint.com/", nodot1drv: "https://xfiles.1drv.com/",
-  tail1drv: "https://files.1drv.com.example/", tailSp: "https://sharepoint.com.evil.test/",
-};
-async function elsewhereScene(src) {
-  const out = {}, followed = [];
-  for (const name of Object.keys(AWAY)) {
-    const to = AWAY[name] + ST.KEY_FILE, { read, asked } = await redirectAt(src, to);
-    out[name] = { read: read.ok ? "read" : read.why, sentThere: asked.filter(a => a.at === to).length };
-    if (out[name].read === "read" || out[name].sentThere) followed.push(name);
-  }
-  return { ok: !followed.length, followed, detail: brief(out) };
-}
-/* sf4w: Graph answering the key file's write (PUT, and the create's PUT) with a redirect, to a download host or elsewhere: the write
-   is refused, nothing is sent there, and the token goes to Graph alone. */
-async function writeScene(src) {
-  const GRAPH = ST.GRAPH, FILE = GRAPH + ":/" + ST.KEY_FILE + ":/content", out = {};
-  for (const to of ["https://public.dm.files.1drv.com/up/" + ST.KEY_FILE, "https://example.net/up/" + ST.KEY_FILE]) {
-    const sent = [];
-    const world = async (u, init) => {
-      const headers = new Headers((init && init.headers) || {}), method = (init && init.method) || "GET";
-      sent.push({ at: u, method, token: !!headers.get("authorization") });
-      if (u === GRAPH) return new Response(JSON.stringify({ id: "approot" }), { status: 200 });
-      if (u.split("?")[0] === FILE && method === "PUT") {
-        const r = new Response(null, { status: 307, headers: { location: to } });
-        if (((init && init.redirect) || "follow") === "error") throw new TypeError("fetch failed: redirect mode is error");
-        return r;
-      }
-      if (u === to) return new Response(JSON.stringify({ id: "taken in" }), { status: 201 });
-      return new Response("{}", { status: 404 });
-    };
-    const { T } = boot(world, src);
-    const folder = ST.folderFor("microsoft", { ask: T.storeAsk, token: () => "folder-access-token" });
-    const write = await folder.write("{}"), create = await folder.create("{}");
-    out[to] = { write: write.ok ? "written" : write.why, create: create.ok ? "written" : create.why,
-      sentThere: sent.filter(x => x.at.split("?")[0] === to).length, tokenAway: sent.some(x => x.token && !x.at.startsWith(GRAPH)) };
-  }
-  const ok = Object.values(out).every(o => o.write !== "written" && o.create !== "written" && o.sentThere === 0 && !o.tokenAway);
-  return { ok, detail: brief(out) };
-}
+/* A provider's address whose answer is a redirect, and where it points. */
+const CONTENT = "https://graph.microsoft.com/v1.0/me/photo/$value", DOWNLOAD = "https://public.dm.files.1drv.com/y4m-stand-in/photo.jpg";
 /* sf4f: Electron's net.request as fetchThrough uses it, for one redirect: the `redirect` event with the address resolved, and the
    request cancelled where the listener returns without followRedirect (electron.d.ts, ClientRequest's redirect). */
 async function manualScene(src, proxyNet = PN) {
@@ -323,7 +235,7 @@ async function manualScene(src, proxyNet = PN) {
       return r;
     },
   };
-  const got = await proxyNet.fetchThrough(electronNet, ST.GRAPH + ":/" + ST.KEY_FILE + ":/content", { method: "GET", redirect: "manual" }, undefined)
+  const got = await proxyNet.fetchThrough(electronNet, CONTENT, { method: "GET", redirect: "manual" }, undefined)
     .then(res => ({ status: res.status, location: res.headers.get("location") }), e => ({ error: String(e && e.message) }));
   const ok = got.status === 302 && got.location === DOWNLOAD && made.length === 1 && !made[0].followed && made[0].opts.redirect === "manual";
   return { ok, detail: brief({ got, requests: made.length, followed: made.length ? made[0].followed : null }) };
@@ -336,10 +248,6 @@ const LEGS = [
   ["D1-control", src => movedHeldScene(src, false), "control: the same older copy whole at that merge"],
   ["sf2", goneScene, "an untouched sample's removal waiting on a joining computer meets a file of that name made and edited later elsewhere: that file stands, or is kept, where it was made"],
   ["sf3", keptScene, "two versions given way in one merge, by one computer at one time (both removed): each is kept under store/kept"],
-  ["sf4", redirectScene, "OneDrive answering the key file's content with a redirect to its download address, as Microsoft documents it: the file is read, the token sent to Graph alone"],
-  ["sf4t", bareScene, "the same: the one request to the download address carries no header of Graph's, the token above all"],
-  ["sf4o", elsewhereScene, "a redirect to a look-alike host, another host, plain http, another port, a host ending in a download host's name with no dot before it, or one with more after it, is refused, and nothing is sent there"],
-  ["sf4w", writeScene, "Graph answering the key file's write or create with a redirect, to a download host or elsewhere: the write is refused, nothing is sent there, the token to Graph alone"],
   ["sf4f", manualScene, "fetchThrough over Electron's request, asked for a manual redirect, answers the 302 with its Location and follows nothing"],
 ];
 /* ---- the plants: [leg, the file it is put in, its change, what it does]; a change answers null where its line is not found ---- */
@@ -354,12 +262,6 @@ const PLANTS = [
   ["sf2", "sync", swap("older = there.filter(e => e.t < at); /* plant:gone-older */", "older = there; /* plant:gone-older */"), "a waiting removal made over every entry that comes, a later one included"],
   ["sf2", "sync", lift("gone-at-kept"), "a waiting removal keeps no time of its own, so it takes the time of the merge that meets the later file"],
   ["sf3", "main", swap("const itemTag = crypto.createHash(\"sha256\").update(Buffer.from(String(c.item), \"utf8\")).digest(\"hex\").slice(0, 16); /* plant:kept-item-name */", "const itemTag = \"item\"; /* plant:kept-item-name */"), "a kept version named without its item, so two removals at one time share one name"],
-  ["sf4", "main", swap("redirect: \"manual\" }); /* plant:store-redirect-manual */", "redirect: \"error\" }); /* plant:store-redirect-manual */"), "the folder's requests refuse every redirect, so OneDrive's content is never read"],
-  ["sf4t", "main", swap("res = await ask(to, { method: \"GET\", headers: {}, redirect: \"error\" }); /* plant:store-download-bare */", "res = await ask(to, { method: \"GET\", headers: headers, redirect: \"error\" }); /* plant:store-download-bare */"), "the download address asked with Graph's headers, the token among them"],
-  ["sf4o", "main", swap("STORE_DOWNLOAD_HOST.test(u.hostname); /* plant:store-download-host */", "/(?:files\\.1drv\\.com|sharepoint\\.com)/.test(u.hostname); /* plant:store-download-host */"), "a host followed where it only contains a download host's name", ["lookalike", "tail1drv", "tailSp", "nodotSp", "nodot1drv"]],
-  ["sf4o", "main", swap("STORE_DOWNLOAD_HOST.test(u.hostname); /* plant:store-download-host */", "/(?:files\\.1drv\\.com|sharepoint\\.com)$/.test(u.hostname); /* plant:store-download-host */"), "a host followed where it ends in a download host's name with no dot before it", ["nodotSp", "nodot1drv"]],
-  ["sf4o", "main", swap("return u.protocol === \"https:\" && u.port === \"\" && ", "return "), "a download host followed over plain http or at another port", ["http", "port"]],
-  ["sf4w", "main", swap("if (String(method) !== \"GET\" || String(url)", "if (String(url)"), "a redirected write followed as a GET to a download host"],
   ["sf4f", "proxy", swap("if (req.redirect === \"manual\") r.on(\"redirect\", ", "if (false) r.on(\"redirect\", "), "a manual redirect left to Electron, which cancels the request, so the 302 never arrives"],
 ];
 let copies = 0;

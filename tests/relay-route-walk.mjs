@@ -14,6 +14,7 @@ import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
+const { rowStand } = require("./store-keys-stand.cjs");
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-route-walk-"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHAPES = process.argv.includes("--shapes");
@@ -49,7 +50,7 @@ const CANARY = {
   email: "wren.ashdown@harbour.invalid",
   sub: "Zq7XbP2mLw9sTc4VnR8yKd1HfG6jAe3U",
   displayName: "Wren Ashdown-Pellow",
-  folderToken: "EwCFolder.9xJm2Qv7Lr4Ns8Tb1Wc6Yd3Ze5Ga0Hk",
+  refreshToken: "EwCRefresh.9xJm2Qv7Lr4Ns8Tb1Wc6Yd3Ze5Ga0Hk",
   machinePath: "Q:\\Lanterns\\wharf-desk\\catalogs",
   hostName: "WHARF-LANTERN-07",
 };
@@ -94,7 +95,7 @@ function sliceMain(whole) {
   }
   return parts.join("\n");
 }
-const STANDS = ["fetch", "net", "deskFetch", "WebSocket", "session", "proxyNet", "crypto", "Buffer", "StoreLib", "signinSign", "SIGNIN_DESK_PACKED", "Date", "storeAccess", "signinState"];
+const STANDS = ["fetch", "net", "deskFetch", "WebSocket", "session", "proxyNet", "crypto", "Buffer", "StoreLib", "signinSign", "SIGNIN_DESK_PACKED", "Date", "signinState"];
 function shellOf(text, stands) {
   const fn = new Function(...STANDS, text + "\nreturn { signinDoorAddressOk, relayRequest, relayConnect, storeRelayAt, storeRelayCreate, storeRelayRenew, storeRelayEnrol, storeRelayWhole, storeRelayLeave };");
   return fn(...STANDS.map(n => stands[n]));
@@ -104,7 +105,7 @@ function shellOf(text, stands) {
 function worldOf(variant) {
   const R = S.relayEnv({ roots: K.ROOTS });
   R.clock.now = T0;
-  const w = { R, variant, traffic: [], foreign: [], phase: "start", phases: {}, grants: new Set(), certs: new Set(), folderTexts: [], desks: [], pings: [], rows: new Map(), root: path.join(WORK, "w" + crypto.randomBytes(4).toString("hex"), "Lantern Wharf desk") };
+  const w = { R, variant, traffic: [], foreign: [], phase: "start", phases: {}, grants: new Set(), certs: new Set(), rowTexts: [], desks: [], pings: [], rows: new Map(), root: path.join(WORK, "w" + crypto.randomBytes(4).toString("hex"), "Lantern Wharf desk") };
   fs.mkdirSync(w.root, { recursive: true });
   return w;
 }
@@ -134,24 +135,10 @@ async function serviceEnds(w, rt) {
   n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
   return harnessCall(w, "POST", "/t/" + rt + "/notice", { notice: n });
 }
-/* OneDrive's App Folder, as tests/desk-sync.mjs stands it in; every text written is kept, so each store's K and S become canaries. */
-function folderOf(w) {
-  const f = { text: null };
-  f.ask = async (method, url, headers, body) => {
-    const json = (status, o) => ({ status, bytes: Buffer.from(JSON.stringify(o)) });
-    if (!/^Bearer \S+$/.test(String(headers && headers.authorization))) return json(401, { error: { code: "InvalidAuthenticationToken" } });
-    if (method === "GET" && url === ST.GRAPH) return json(200, { id: "approot" });
-    const file = ST.GRAPH + ":/" + ST.KEY_FILE + ":/content";
-    if (method === "GET" && url === file) return f.text === null ? json(404, { error: { code: "itemNotFound" } }) : { status: 200, bytes: Buffer.from(f.text) };
-    if (method === "PUT" && url.startsWith(file)) {
-      if (/conflictBehavior=fail$/.test(url) && f.text !== null) return json(409, { error: { code: "nameAlreadyExists" } });
-      const was = f.text;
-      f.text = Buffer.from(body).toString("utf8");
-      w.folderTexts.push(f.text);
-      return json(was === null ? 201 : 200, { id: "f" });
-    }
-    return json(400, { error: { code: "invalidRequest" } });
-  };
+/* The person's row at the licence service; every text put in it is kept, so each store's K and S become canaries. */
+function rowOf(w) {
+  const f = rowStand(), ask = f.ask;
+  f.ask = async body => { const r = await ask(body); if (body.act !== "read" && f.text) w.rowTexts.push(f.text); return r; };
   return f;
 }
 
@@ -209,13 +196,12 @@ function recorder(w, label) {
 }
 
 /* ---- a computer of the person: its key, its desk (canaries in keys that follow and keys that never do), its slice of the shell, its sync ---- */
-function deskOf(w, label, folder) {
+function deskOf(w, label, row) {
   const me = keyPair(), rec = recorder(w, label);
   const stands = {
     fetch: rec.fetch, net: undefined, deskFetch: rec.fetch, WebSocket: rec.WebSocket, session: undefined, proxyNet: undefined, crypto, Buffer,
     StoreLib: () => ST, signinSign: bytes => signWith(me.privateKey, bytes), SIGNIN_DESK_PACKED: true, Date: { now: () => w.R.clock.now },
-    storeAccess: { token: CANARY.folderToken, who: "microsoft:" + CANARY.sub },
-    signinState: () => ({ held: { provider: "microsoft", email: CANARY.email, sub: CANARY.sub, name: CANARY.displayName } }),
+    signinState: () => ({ held: { provider: "microsoft", email: CANARY.email, sub: CANARY.sub, name: CANARY.displayName, refresh: CANARY.refreshToken } }),
   };
   const shell = shellOf(w.variant.mainText, stands);
   const shellMe = { id: me.id, key: me.pub };
@@ -224,7 +210,7 @@ function deskOf(w, label, folder) {
       eAgent: CANARY.settingValue, eTheme: "dark", eUiLang: "en",
       "e3f9a1~Pack": JSON.stringify({ overrides: { c1: { t: CANARY.catalogText } }, notes: { c2: CANARY.displayName + " " + CANARY.email } }),
       eSigninHeld: JSON.stringify({ email: CANARY.email, sub: CANARY.sub, name: CANARY.displayName }),
-      eCatalogFolder: CANARY.machinePath, eHostSeen: CANARY.hostName, eFolderAccess: CANARY.folderToken,
+      eCatalogFolder: CANARY.machinePath, eHostSeen: CANARY.hostName, eFolderAccess: CANARY.refreshToken,
     },
     files: { [CANARY.catalogName]: JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "lanterns", cards: [{ id: "c1", t: { en: CANARY.catalogText + " " + CANARY.hostName } }] }) },
   };
@@ -247,7 +233,7 @@ function deskOf(w, label, folder) {
     label, me, desk, shell, sync, sealed, st, removed: () => removedTold,
     /* One look as storeLookRun makes it, and its answer kept and handed to the sync as storeSettle does. */
     async look(fresh) {
-      const io = { folder: ST.folderFor("microsoft", { ask: folder.ask, token: () => CANARY.folderToken }), local: () => sealed.keys, keep: k => { sealed.keys = clone(k); },
+      const io = { keeper: ST.keeper({ kind: "own", ask: row.ask }), local: () => sealed.keys, keep: k => { sealed.keys = clone(k); },
         grant: async (rt, sPub) => { const g = await service(w, rt, sPub); return { grant: g.grant, store: g.cert(me.pub) }; },
         relay: { create: (k, g) => shell.storeRelayCreate(k, g), renew: (k, g) => shell.storeRelayRenew(k, g), enrol: (k, cert, on) => shell.storeRelayEnrol(k, cert, shellMe, on) },
         me: { id: me.id, pub: me.pub, desk: me.id }, url: STORE_URL, rand: n => crypto.randomBytes(n), fresh: fresh === true, made: st.made, removed: st.removed, listed: st.listed };
@@ -281,7 +267,7 @@ async function walk(variant) {
   global.setInterval = (fn, ms, ...rest) => { const h = realSet(fn, ms, ...rest); if (ms === 30e3) w.pings.push({ fn, h }); return h; };
   global.clearInterval = h => { for (const p of w.pings) if (p.h === h) p.cleared = true; return realClear(h); };
   try {
-    const home = folderOf(w);
+    const home = rowOf(w);
     const a = deskOf(w, "a", home), b = deskOf(w, "b", home), c = deskOf(w, "c", home);
     const P = w.phases;
     /* A look: the first computer makes the store; the second joins it; the first takes the list again; edits, both ways, a ping each. */
@@ -325,13 +311,13 @@ async function walk(variant) {
     w.phase = "off-here";
     const left = await c.leave();
     P.left = left.ok === true && !w.R.stores.get(keys.rt).get("dev:" + c.me.id);
-    /* Turn off everywhere, from the first computer: the service ends the store (its notice) and the folder holds the ended mark. The next
+    /* Turn off everywhere, from the first computer: the service ends the store (its notice) and the row. The next
        look turns off and asks the relay nothing; the person's On makes a new store over the mark, and the first computer fills it. */
     w.phase = "everywhere";
     await a.stop();
     snap(w);
     P.noticed = (await serviceEnds(w, keys.rt)).status === 200;
-    home.text = ST.endedText(keys.rt);
+    home.text = home.ended(keys.rt);
     const aBefore = sentBy(w, "a");
     P.ended = (await a.look()).state;
     P.endedQuiet = sentBy(w, "a") === aBefore;
@@ -349,15 +335,15 @@ async function walk(variant) {
     await a.cycle();
     await turnOff();
     P.outQuiet = sentBy(w, "a") === aOut;
-    /* A key file naming a relay this build does not trust: the look asks it nothing, and nor do the store's calls asked of it directly. */
+    /* A row naming a relay this build does not trust: the look asks it nothing, and nor do the store's calls asked of it directly. */
     w.phase = "untrusted";
     const ADDRS = ["https://relay.example.test/relay/v1", "https://etiuda.dev.example.net/relay/v1", "https://etiuda.dev/relay-staging/v1", "https://etiuda.dev/relay/v2"];
     P.untrustedStates = [];
     for (const url of ADDRS) {
-      const own = folderOf(w), d = deskOf(w, "d" + P.untrustedStates.length, own);
+      const own = rowOf(w), d = deskOf(w, "d" + P.untrustedStates.length, own);
       const k = ST.freshKeys(n => crypto.randomBytes(n), url);
       own.text = ST.keyText(k);
-      w.folderTexts.push(own.text);
+      w.rowTexts.push(own.text);
       P.untrustedStates.push((await d.look()).state);
       const g = await service(w, k.rt, ST.pubOf(k.s));
       await d.shell.storeRelayCreate(k, g.grant);
@@ -398,9 +384,9 @@ function canaryForms(w) {
     forms.push(...formsOf(label, Buffer.from(v, "utf8")));
     if (label === "machinePath" || label === "workPath") forms.push(...formsOf(label, Buffer.from(v.replace(/\\/g, "/"), "utf8")));
   }
-  /* Each store's K and S, as the folder holds them (hex) and as their bytes. */
+  /* Each store's K and S, as the row holds them (hex) and as their bytes. */
   const seen = new Set();
-  for (const text of w.folderTexts) {
+  for (const text of w.rowTexts) {
     const k = ST.keyRead(text);
     if (!k) continue;
     for (const [label, hex] of [["K", k.k], ["S", k.s]]) {
@@ -613,7 +599,7 @@ function printShapes(w) {
 const swapIn = (text, from, to) => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["canary", "K in the enrol body", "main", "mine, seat: cert }", "mine, seat: cert, k: keys.k }"],
-  ["canary", "the folder token in a header", "main", "relayRequest(\"POST\", url, { \"content-type\": \"application/json\" }", "relayRequest(\"POST\", url, { \"content-type\": \"application/json\", \"x-folder\": String(storeAccess.token) }"],
+  ["canary", "the sign-in's token in a header", "main", "relayRequest(\"POST\", url, { \"content-type\": \"application/json\" }", "relayRequest(\"POST\", url, { \"content-type\": \"application/json\", \"x-token\": String(signinState().held.refresh) }"],
   ["sealed", "a blob PUT unsealed", "blob", "const ciphertext = Buffer.concat([cipher.update(frame({ kind: kind, path: o.path, body: body })), cipher.final(), cipher.getAuthTag()]);",
     "const ciphertext = Buffer.concat([frame({ kind: kind, path: o.path, body: body }), Buffer.alloc(TAG_BYTES)]);"],
   ["bodies", "an extra name field in the enrol body", "main", "mine, seat: cert }", "mine, seat: cert, name: \"desk\" }"],

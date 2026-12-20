@@ -1345,7 +1345,7 @@ function signinClicks(root){
 /* ---- sync across computers: what the shell's storeRow answers (shell/sync/store.cjs), the row's words and the one bubble ---------
    The page is told a line (SYNC_LINES), the switch, whether policy holds it, the
    reason, the pause's start and what to say once; never a key, a store or a token. */
-const SYNC_LINES=["on","off","ending","marking","ungiven","ungiven-held","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask","removed"];
+const SYNC_LINES=["on","off","ending","marking","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask","removed"];
 function syncRead(v){
   const o=v && typeof v==="object" ? v : {};
   if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", aside:"", at:0, ledgered:false};
@@ -1358,31 +1358,19 @@ function syncNow(){
   if(!h || typeof h.storeState!=="function") return syncRead(null);
   try{ return syncRead(h.storeState()); }catch(e){ return syncRead(null); }
 }
-/* The reason a folder could not be reached that the person cannot mend, in the copywriter's words. "no-drive" is OneDrive missing on
-   Microsoft and Drive switched off on Google; "app" Drive not yet switched on for Etiuda itself; "consent" the organisation's refusal; "" a system that seals nothing for real. A folder
-   consent never given is the row's "ungiven"; a reason not named here is read as the provider's refusal, retried at each renewal. */
-function syncWhyWords(why, provider){
-  if(why==="no-drive") return provider==="google" ? t("your organisation has switched off Google Drive for it") : t("the account has no OneDrive");
-  if(why==="app") return t("Google Drive is not yet switched on for Etiuda"); /* Google's alone: store.cjs driveWhy */
-  if(why==="full") return t("the account's storage is full");
-  if(why==="consent") return t("your organisation has not allowed it; its IT department decides");
-  if(why==="") return t("this computer cannot keep it locked for this Windows account");
-  return t("the account's provider turned down Etiuda's request; it tries again each time Etiuda Desk opens, and about once a day while it stays open");
-}
-/* Why the ended mark of Off everywhere was not written to the person's folder (the copywriter's section 16). */
+/* Why a Turn off everywhere has not reached the person's other computers (the copywriter's section 16). */
 function syncMarkWords(why, provider){
-  if(why==="refused") return t("the account's folder refused the change");
-  if(why==="failed") return t("the change could not be written to the account's folder");
+  if(why==="refused") return t("our service turned down this computer's last request");
+  if(why==="unreached") return t("this computer cannot reach our service");
   return named(t("your {PROVIDER} account is not signed in here or could not be reached"),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
 }
+/* Whether the account's keys wait for a sign-in in the browser on this computer: the row's own button asks for it. */
+function syncWantsSignin(s){ return !!s && (s.line==="refused" || s.line==="marking") && s.why==="browser"; }
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
-function syncUnavailable(why, provider, alone){
+function syncUnavailable(why, alone){
   if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available."); /* plant:sync-keyring */
-  /* Etiuda's own side, not the account's: said without "on this account". */
-  if(why==="app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda Desk tries again each time it opens, and about once a day while it stays open.")
-    : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda Desk tries again each time it opens, and about once a day while it stays open."),"{REASON}",syncWhyWords(why, provider));
   return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.")
-    : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",syncWhyWords(why, provider));
+    : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",t("this computer cannot keep it locked for this Windows account"));
 }
 /* Taken off the account's list by the relay: "cap" (64 at most, this one longest without use) or "other" (another computer of the account). */
 function syncRemovedWords(why){
@@ -1393,26 +1381,25 @@ function syncDate(at){
   return new Date(at).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"long"});
 }
 /* A passing failure's reason, which side was not reached, in words the person can check (the copywriter's section 15). */
-function syncPassingWords(why, provider, refused){
+function syncPassingWords(why, refused){
   if(why==="stale") return t("this computer's clock is more than five minutes out"); /* plant:sync-stale */
   if(refused) return t("our service turned down this computer's last request");
-  if(why==="offline") return named(t("this computer cannot reach the {PROVIDER} account"),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(why==="rate") return t("our service is busy");
   return t("this computer cannot reach our service");
 }
-function syncPassing(s, provider){
+function syncPassing(s){
   const frame=s.line==="spent" || s.line==="refused" ? t("Sync paused: {REASON}. Retries on next start and daily.")
     : s.at ? named(t("Sync paused: {REASON}. Retries at {TIME}."),"{TIME}",
       new Date(s.at).toLocaleTimeString(uiLang()==="pl" ? "pl-PL" : "en-GB",{hour:"2-digit", minute:"2-digit"}))
     : t("Sync paused: {REASON}. Retries automatically.");
-  return named(frame,"{REASON}",syncPassingWords(s.why, provider, s.line==="refused"));
+  return named(frame,"{REASON}",syncPassingWords(s.why, s.line==="refused"));
 }
 /* THE ROW'S THREE STATES, from the line the shell answers: "syncing" while changes flow, "stopped" while nothing flows though nothing
    is switched off, "off" where the person (or the organisation) has it off. The lines stay the shell's; the page draws these three. */
 const SYNC_RUNNING=["on","conflict","first","checking","anew","resuming"];
 function syncState(s){
   if(!s || s.shown!==true) return "";
-  if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking" || s.line==="ungiven"))) return "off";
+  if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking"))) return "off";
   return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
 }
 /* WHAT A CLEAR MADE NOW DOES TO THE ACCOUNT'S OTHER COMPUTERS: "on" where sync is on and this account's sync state holds a ledger that
@@ -1432,14 +1419,14 @@ function syncLine(s, provider){
   if(s.line==="on" || s.line==="off" || s.line==="first" || s.line==="checking" || s.line==="resuming") return "";
   if(s.line==="org-off") return t("Your organisation has not turned this on.");
   if(s.line==="ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
+  if(s.line==="marking" && s.why==="browser") return t("placeholder: Off on this computer, but not yet everywhere: ending it needs a new sign-in in the browser.");
   if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda Desk tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
-  if(s.line==="ungiven") return named(t("Turning sync on asks for permission to keep the key to your synced copy in the {PROVIDER} account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
-  if(s.line==="ungiven-held") return named(t("Your organisation has turned this on, and {PROVIDER} has not yet let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
-  if(s.line==="unavailable") return syncUnavailable(s.why, provider);
+  if(s.line==="unavailable") return syncUnavailable(s.why);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
   if(s.line==="unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
   if(s.line==="signin-refused") return t("Sync paused while sign-in is refused.");
-  if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s, provider);
+  if(s.line==="refused" && s.why==="browser") return t("placeholder: Sync waits for a new sign-in in the browser, which brings the key to the synced copy to this computer."); /* plant:sync-browser */
+  if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s);
   /* A lapse with no reason known. */
   if(s.line==="lapsed") return t("Sync paused while offline. Resumes when connected.");
   if(s.line==="paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."),"{DATE}",syncDate(s.since));
@@ -1518,7 +1505,7 @@ function syncSay(s){
   if(wantSay){
     const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
       : s.say==="capped" || s.say==="taken-off" ? syncRemovedWords(s.say==="capped" ? "cap" : "other")
-      : syncUnavailable(s.say, signinV.signedIn, true);
+      : syncUnavailable(s.say, true);
     const i=words.indexOf(". ");
     /* Where policy holds the switch, the line's last sentence, which says it can be turned off, is not said. */
     const tail=(i<0 || (s.say==="on" && s.held===true)) ? "" : " "+words.slice(i+2); /* plant:say-held */
@@ -1563,13 +1550,6 @@ function syncSet(what){
   const h=eHost();
   if(!h || typeof h.storeSet!=="function") return Promise.resolve(syncNow());
   try{ return Promise.resolve(h.storeSet(what)).catch(()=>null).then(()=>syncNow()); }catch(e){ return Promise.resolve(syncNow()); }
-}
-/* On where the folder's consent was never given: the shell opens the provider's page for it at once, for the trusted click the
-   preload saw on the switch's On (data-e-open="store-on"). Resolves the shell's answer, or "none". */
-function syncConsent(){
-  const h=eHost();
-  if(!h || typeof h.storeConsent!=="function") return Promise.resolve("none");
-  try{ return Promise.resolve(h.storeConsent()).catch(()=>"none"); }catch(e){ return Promise.resolve("none"); }
 }
 function wireSignin(){
   const h=signinHost();
@@ -1665,7 +1645,7 @@ export {
   signinWhen,
   syncClearKind,
   syncChanged,
-  syncConsent,
+  syncWantsSignin,
   syncLine,
   syncNow,
   syncOnChange,

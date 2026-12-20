@@ -38,6 +38,7 @@ function skip(line) { skipped++; console.log("  NOT RUN  " + line); }
 const SYNC_PATH = path.join(ROOT, "shell", "sync", "sync.cjs");
 const REF = require(SYNC_PATH);
 let ST = require(path.join(ROOT, "shell", "sync", "store.cjs"));
+const { rowStand, isEnded } = require("./store-keys-stand.cjs");
 /* The module the walk runs; REF stays the product's own, so a plant never judges itself. */
 let SY = REF;
 
@@ -941,17 +942,17 @@ function plants(green) {
   }
 }
 
-/* ======== LAYER 2, ENROLMENT: shell/sync/store.cjs storeLook on two or three computers at once, over one folder stand-in, the licence
+/* ======== LAYER 2, ENROLMENT: shell/sync/store.cjs storeLook on two or three computers at once, over one row stand-in, the licence
    service standing in, and the relay itself in memory (relay/worker.mjs on relay/test/stand-ins.cjs, as tests/desk-store.mjs runs it).
    Every request a look makes waits at a gate, and a seeded scheduler lets one through at a time, so the looks interleave at every
    await. The look is run as storeLookRun runs it (shell/main.js): each step asked only while the look's account and switch stand
-   (ours), and `made` kept by its rule. Seeded faults: a folder request unreached, the switch moved during a look. After the racing
+   (ours), and `made` kept by its rule. Seeded faults: a request for the row unreached, the switch moved during a look. After the racing
    looks, each computer still on looks once more alone, as its next renewal would; then three invariants:
    (g) believed enrolled: a look that says on finds its computer enrolled at the relay as it answers, and after the calm looks every
        computer on is enrolled at the relay and named on its own look's roster (before the relay's list was the store's: "and listed in
        the folder's key file");
    (h) the switch: no look writes keys, keeps keys or asks the service or relay after the switch moved under it;
-   (i) made kept: a computer whose fresh key file stands in the folder keeps it as made until a look of its own finds it on. ---- */
+   (i) made kept: a computer whose fresh keys stand in the row keeps them as made until a look of its own finds it on. ---- */
 let RC = null, RS = null, RK = null, RW = null;
 async function relayLoad() {
   RC = require(path.join(ROOT, "relay", "core.cjs"));
@@ -1003,29 +1004,21 @@ async function grantOp(e, c, rt, sPub, extra) {
   cert.sig.value = signWith(RK.DELEGATE.privateKey, RC.storeCertBytes(cert));
   return { grant: g, store: cert };
 }
-/* OneDrive's App Folder, as tests/desk-store.mjs stands it in: no token is no answer, a create over a file is refused. */
-function folderAsk(e, c, method, url, headers, body, late) {
-  const json = (status, o) => ({ status, bytes: Buffer.from(JSON.stringify(o)) });
-  if (e.faulty && e.r.chance(e.faultP)) { e.trace.push("c" + c.i + " folder " + method + " unreached"); throw new TypeError("fetch failed"); }
-  if (!/^Bearer \S+$/.test(String(headers && headers.authorization))) return json(401, { error: { code: "InvalidAuthenticationToken" } });
-  if (method === "GET" && url === ST.GRAPH) return json(200, { id: "approot" });
-  const file = ST.GRAPH + ":/" + ST.KEY_FILE + ":/content";
-  if (method === "GET" && url === file) { e.trace.push("c" + c.i + " folder read " + folderSays(e.folder.text)); return e.folder.text === null ? json(404, { error: { code: "itemNotFound" } }) : { status: 200, bytes: Buffer.from(e.folder.text) }; }
-  if (method === "PUT" && url.startsWith(file)) {
-    if (/conflictBehavior=fail$/.test(url) && e.folder.text !== null) { e.trace.push("c" + c.i + " folder create refused"); return json(409, { error: { code: "nameAlreadyExists" } }); }
-    const was = e.folder.text, text = Buffer.from(body).toString("utf8"), k = ST.keyRead(text);
-    e.folder.text = text;
-    e.trace.push("c" + c.i + " folder write " + folderSays(text));
-    if (k && !e.seenRts.has(k.rt)) e.madeBy.set(k.rt, c.i);
-    if (k) e.seenRts.add(k.rt);
-    if (late) e.effects.push("c" + c.i + " wrote the key file after the switch moved");
-    return json(was === null ? 201 : 200, { id: "f" });
-  }
-  return json(400, { error: { code: "invalidRequest" } });
+/* The licence service's row, as tests/store-keys-stand.cjs stands it in, with the walk's faults and its trace of who wrote what. */
+async function rowAsk(e, c, body, late) {
+  if (e.faulty && e.r.chance(e.faultP)) { e.trace.push("c" + c.i + " row " + body.act + " unreached"); throw new TypeError("fetch failed"); }
+  const res = await e.row.ask(body), took = res.status === 200;
+  e.trace.push("c" + c.i + " row " + body.act + " " + (took ? rowSays(e.row.text) : "refused"));
+  if (!took || body.act === "read") return res;
+  const k = ST.keyRead(e.row.text);
+  if (k && !e.seenRts.has(k.rt)) e.madeBy.set(k.rt, c.i);
+  if (k) e.seenRts.add(k.rt);
+  if (late) e.effects.push("c" + c.i + " wrote the row after the switch moved");
+  return res;
 }
-function folderSays(text) {
+function rowSays(text) {
   if (text === null) return "none";
-  if (ST.endedRead(text)) return "ended";
+  if (isEnded(text)) return "ended";
   const k = ST.keyRead(text);
   return k ? k.rt.slice(0, 6) : "unreadable";
 }
@@ -1041,8 +1034,11 @@ async function lookRun(e, c) {
     return r;
   };
   const io = {
-    folder: ST.folderFor("microsoft", { ask: (m, u, h, b) => { const late = moved(); return gated(e, c, "folder " + m, () => folderAsk(e, c, m, u, h, b, late)); },
-      token: () => (!MODEL2.lookOurs || ours() ? "access-" + c.i : "") }),
+    keeper: ST.keeper({ kind: "own", ask: async body => {
+      if (MODEL2.lookOurs && !ours()) throw new Error("the look was overtaken");
+      const late = moved();
+      return gated(e, c, "row " + body.act, () => rowAsk(e, c, body, late));
+    } }),
     local: () => clone(c.sealed),
     keep: k => { if (MODEL2.lookOurs && !ours()) return; if (moved()) e.effects.push("c" + c.i + " kept keys after the switch moved"); c.sealed = clone(k); },
     grant: step("grant", async (rt, sPub, extra) => { const g = await grantOp(e, c, rt, sPub, extra); e.trace.push("c" + c.i + " grant " + rt.slice(0, 6) + (extra && extra.replace ? " replacing" : "")); return g; }, { why: "unreached" }),
@@ -1070,9 +1066,9 @@ function afterLook(e, c, look) {
     const row = e.R.stores.get(look.keys.rt);
     if (!row || !row.get("dev:" + c.me.id)) e.fails.push({ inv: "g", detail: "c" + c.i + "'s look says on for " + look.keys.rt.slice(0, 6) + " and the relay does not hold it enrolled" });
   }
-  const k = e.folder.text ? ST.keyRead(e.folder.text) : null;
+  const k = e.row.text ? ST.keyRead(e.row.text) : null;
   for (const [rt, by] of e.madeBy) if (by === c.i && k && k.rt === rt && !c.onFor.has(rt) && c.made !== rt)
-    e.fails.push({ inv: "i", detail: "c" + c.i + " made " + rt.slice(0, 6) + ", which stands in the folder, and its look answered " + look.state + (look.why ? " " + look.why : "") + " keeping made as " + JSON.stringify(c.made.slice(0, 6)) });
+    e.fails.push({ inv: "i", detail: "c" + c.i + " made " + rt.slice(0, 6) + ", which stands in the row, and its look answered " + look.state + (look.why ? " " + look.why : "") + " keeping made as " + JSON.stringify(c.made.slice(0, 6)) });
 }
 async function race(e, cs) {
   let live = cs.length, idle = 0;
@@ -1094,7 +1090,7 @@ async function enrolWalk(seed) {
   const r = rngOf((seed * 2654435761) >>> 0);
   const R = RS.relayEnv({ roots: RK.ROOTS });
   R.clock.now = T0;
-  const e = { seed, r, R, folder: { text: null }, pending: [], effects: [], fails: [], trace: [], madeBy: new Map(), seenRts: new Set(), svcKept: new Set(),
+  const e = { seed, r, R, row: rowStand(), pending: [], effects: [], fails: [], trace: [], madeBy: new Map(), seenRts: new Set(), svcKept: new Set(),
     faulty: false, faultP: 0, ops: 0, switchOp: -1, switchWho: 0, comps: [] };
   const n = 2 + r.int(2);
   for (let i = 0; i < n; i++) e.comps.push({ i, me: keyFrom(Buffer.from(sha("enrol " + seed + " " + i), "hex")), sealed: null, made: "", switchNo: 0, on: true, fresh: false, onFor: new Set(), last: null });
@@ -1104,18 +1100,18 @@ async function enrolWalk(seed) {
     await race(e, [e.comps[0]]);
     if (e.scenario === "ended" && n > 2) await race(e, [e.comps[1]]);
     if (e.scenario === "ended") {
-      const k = ST.keyRead(e.folder.text);
-      e.folder.text = ST.endedText(k.rt);
+      const k = ST.keyRead(e.row.text);
+      e.row.text = e.row.ended(k.rt);
       for (const c of e.comps) c.fresh = r.chance(0.5);
       e.trace.push("turned off everywhere; fresh here: " + (e.comps.filter(c => c.fresh).map(c => "c" + c.i).join(",") || "none"));
     }
   }
   if (e.scenario === "gone") {
     const k = ST.freshKeys(nb => Buffer.from(Array.from({ length: nb }, () => r.int(256))), "https://relay.test/relay/v1");
-    e.folder.text = ST.keyText(k);
+    e.row.text = ST.keyText(k);
     e.seenRts.add(k.rt);
     for (const c of e.comps.slice(0, 2)) c.sealed = clone(k);
-    e.trace.push("a store the relay swept: " + folderSays(e.folder.text));
+    e.trace.push("a store the relay swept: " + rowSays(e.row.text));
   }
   e.faulty = true;
   e.faultP = [0, 0.1, 0.25][r.int(3)];
@@ -1129,7 +1125,7 @@ async function enrolWalk(seed) {
     if (!c.on || !c.last || c.last.state !== "on") continue;
     const rt = c.last.keys.rt, row = R.stores.get(rt);
     if (!row || !row.get("dev:" + c.me.id)) e.fails.push({ inv: "g", detail: "after the calm looks c" + c.i + " says on for " + rt.slice(0, 6) + " and the relay does not hold it enrolled" });
-    if (!(c.last.keys.devices || []).some(d => d.pub === c.me.pub)) e.fails.push({ inv: "g", detail: "after the calm looks c" + c.i + " says on for " + rt.slice(0, 6) + " and its roster does not name it (" + folderSays(e.folder.text) + ")" });
+    if (!(c.last.keys.devices || []).some(d => d.pub === c.me.pub)) e.fails.push({ inv: "g", detail: "after the calm looks c" + c.i + " says on for " + rt.slice(0, 6) + " and its roster does not name it (" + rowSays(e.row.text) + ")" });
   }
   return e;
 }
