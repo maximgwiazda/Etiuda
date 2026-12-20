@@ -860,6 +860,30 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   own("Mine body, later."); land(adopting);
   check("51 and the agent's words written since the proposal stay, as the agent's edit of that card",
     ownIds() === 1 && bodyOf("u:own1") === "Mine body, later." && !PK.pack.custom.length, bodyOf("u:own1"));
+  /* AN EDIT KEEPS ITS OWN SHAPE: labelled alternatives the agent edited, then an edition that makes the reply one text and renames it. Red with
+     the edit's words left in a reply of one text, whose export no desk reads. Then the team's text taken, a single text edited before
+     the edition makes it steps, and an edit an earlier build left without its shape. */
+  const LAB_B = "[alt: Short]\nB.\n\n[alt: Long]\nB body.", MY_B = "[alt: Short]\nMine, short.\n\n[alt: Long]\nMine, long.\nSecond line.";
+  const shapedB = (shape, body, title) => next(d => { Object.assign(d.cards[1], { bodyShape: shape, body: { en: body } }); if (title) d.cards[1].title.en = title; });
+  const onB = (d, words) => { PK.resetPack(); land(d); PK.pack.overrides["c-b"] = { en: words }; RB.rebuildCards(); };
+  const cardB = () => { const c = AP.cards.find(x => x.id === "c-b") || {}; return [c.t, c.alt ? (c.seq ? "steps" : "alts") : "plain", c.en].join("|"); };
+  const backB = async () => { written = null; await exportScoped();
+    try { const c = CT.parseCatalogFile(written).cards.find(x => x.id === "c-b"); return [c.t, c.alt ? (c.seq ? "steps" : "alts") : "plain", c.en].join("|"); } catch (e) { return "unreadable"; } };
+  const oneText = shapedB("plain", "One text.", "B, renamed");
+  onB(shapedB("alts", LAB_B), MY_B); land(oneText);
+  const keptShape = [cardB(), await backB()];
+  onB(shapedB("alts", LAB_B), MY_B);
+  { const taken = read(oneText); CC.takeTeamText(taken, "c-b", true); CC.carryCardLayer(taken); CT.eApplyCatalog(taken); PK.pack.baseCards = null; RB.rebuildCards(); }
+  const tookShape = [cardB(), ovB()];
+  onB(doc(), "Mine.\n\nStill mine."); land(shapedB("steps", "[step]\nOne.\n\n[step]\nTwo."));
+  const plainKept = [cardB(), await backB()];
+  onB(oneText, MY_B); CC.carryAtBoot(); RB.rebuildCards();
+  const olderEdit = [cardB(), await backB()];
+  const MINE_B = "B, renamed|alts|" + MY_B, PLAIN_B = "B|plain|Mine.\n\nStill mine.";
+  check("51a an edition that changes the shape of a reply the agent edited leaves the edit its own, words and labels, with the edition's title, and its export reads back whole; the team's text taken brings the edition's shape; a single text stays one; labels alone tell an older edit's shape",
+    JSON.stringify([keptShape, tookShape, plainKept, olderEdit])
+      === JSON.stringify([[MINE_B, MINE_B], ["B, renamed|plain|One text.", "null"], [PLAIN_B, PLAIN_B], [MINE_B, MINE_B]]),
+    JSON.stringify([keptShape, tookShape, plainKept, olderEdit]));
   /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
      text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
      drives host.js with a `from` the test supplies. Here the real exportCatalog() reaches a host, from a catalog stored

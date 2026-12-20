@@ -2068,8 +2068,8 @@ const CARD_B = {
         M.reorderMacroBlocks("c-reorder", 2, 0);
         const o = P.pack.overrides["c-reorder"] || {};
         P.BASE_M.splice(P.BASE_M.indexOf(base), 1); delete P.pack.overrides["c-reorder"];
-        // The reorder is the agent's edit of the card, so the override is dated (board 982).
-        return eq(Object.keys(o).sort().join(",") + "|" + o["body:de"], "body:de,changedAt,en,pl|" + three("D3", "D1", "D2"));
+        // The reorder is the agent's edit of the card, so the override is dated, and an edit of a shaped reply's words names their shape.
+        return eq(Object.keys(o).sort().join(",") + "|" + o.alt + o.seq + "|" + o["body:de"], "alt,body:de,changedAt,en,pl,seq|10|" + three("D3", "D1", "D2"));
       });
   } finally {
     CM.setContentLangs(hadLangs); AS.putLang(hadLang); AS.setCards(hadCards);
