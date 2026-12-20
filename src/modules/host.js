@@ -582,10 +582,10 @@ function wireHost(){
   if(typeof h.onAccent==="function") h.onAccent(eSetAccent);
   /* The shell asks before the window closes; the conversations answer (tabs.js). */
   if(typeof h.onAskClose==="function" && typeof h.closeAnswer==="function")
-    h.onAskClose(()=>askClose(a=>{
+    h.onAskClose(how=>askClose(a=>{
       if(a==="none"||a==="close") sendStats(true);
       try{ h.closeAnswer(a); }catch(e){}
-    }));
+    }, how));
   /* The tray's Settings item. The same open the menu uses, registered on hooks at boot. */
   if(typeof h.onTrayGo==="function") h.onTrayGo(kind=>{
     if(kind==="settings"){ try{ hooks.openSettings(); }catch(e){} }

@@ -1011,11 +1011,15 @@ UI_STRINGS.pl={
   "Close this tab":"Zamknij tę rozmowę",
   "Close the other tabs":"Zamknij pozostałe rozmowy",
   "Reopen the last closed tab":"Przywróć ostatnio zamkniętą rozmowę",
-  "Close Etiuda Desk":"Zamknij Etiudę Desk",
+  "Quit Etiuda Desk":"Zakończ Etiudę Desk",
   "Close Etiuda Desk?":"Zamknąć Etiudę Desk?",
+  "Quit Etiuda Desk?":"Zakończyć Etiudę Desk?",
+  "Quit ##button":"Zakończ",
   "A conversation in progress will be lost.":"Trwająca rozmowa zostanie utracona.",
   "Conversations in progress will be lost: {N}.":"Trwające rozmowy zostaną utracone: {N}.",
-  "Close Etiuda Desk; it asks first while a conversation is in progress":"Zamyka Etiudę Desk; gdy jakaś rozmowa jest w toku, najpierw pyta",
+  "Unsaved changes in the open editor will be lost.":"Niezapisane zmiany w otwartym edytorze zostaną utracone.",
+  "Unsaved changes in {N} editors will be lost.":"Niezapisane zmiany w {N} edytorach zostaną utracone.",
+  "Ends Etiuda Desk completely, not to the tray":"Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika",
   "no text yet":"jeszcze bez tekstu",
   "Copy the report: counts and environment only, never your content":"Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
   "All tabs closed":"Zamknięto wszystkie rozmowy",
@@ -2046,7 +2050,8 @@ function uiLang(){
    what i18n-scan.js reports, loudly rather than silently. */
 function t(en){
   const tab=UI_STRINGS[uiLang()];
-  return (tab && tab[en]!=null) ? tab[en] : en;
+  /* A key may end " ##word" to tell two Polish words of one English word apart; the English never shows it. */
+  return (tab && tab[en]!=null) ? tab[en] : en.replace(/ ##\w+$/,"");
 }
 /* A language's name in the interface language with its first letter capitalised, the code in capitals where the browser has no name
    for it. The Quick replies window draws the same rule from its own page (shell/picker-host.cjs rwName). */

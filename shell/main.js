@@ -8131,8 +8131,8 @@ if (process.platform === "win32") {
   } catch (e) { console.error("etiuda: the accent watch could not be set - " + e.message); }
 }
 
-/* The three the band's own buttons ask for. One channel, one switch: a renderer that can name
-   an arbitrary method on the window is a wider door than three verbs need. */
+/* The three the band's own buttons ask for, and the Menu's quit. One channel, one switch: a renderer that can name
+   an arbitrary method on the window is a wider door than four verbs need. */
 ipcMain.on("etiuda:window", (e, act) => {
   if (!fromEngine(e)) return;
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -8140,6 +8140,7 @@ ipcMain.on("etiuda:window", (e, act) => {
   if (act === "minimize") win.minimize();
   else if (act === "maximize") { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
   else if (act === "close") win.close();
+  else if (act === "quit") trayQuit(); /* the tray's own Quit, the one way the program is quit from inside it */
 });
 
 /* CLOSING ASKS ONCE WHILE A CONVERSATION IS IN PROGRESS (desk-chrome-close-quits-forgets, 2026-10-12): the X, Alt+F4
@@ -8203,7 +8204,7 @@ function closeHeld(win, e) {
   let decision = "quit";
   try {
     decision = decideClose({
-      stayInTray: !readQuitOnClose(),
+      stayInTray: !readQuitOnClose() && !(win && win.etiudaQuitAsked),
       etiudaInstallerClose: !!(win && win.etiudaInstallerClose),
       sessionEnd: !!(win && win.etiudaSessionEnd),
       quitting: !!quitting,
@@ -8226,11 +8227,14 @@ function closeHeld(win, e) {
     return true;
   }
   if (win && (win.etiudaInstallerClose || win.etiudaSessionEnd || win.etiudaRefusalClose)) return false;
-  if (win.etiudaCloseOk || win.etiudaCloseAsking || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
+  if (win.etiudaCloseOk || quitting || PLACED_ASIDE || (lost && !lost.back)) return false;
   e.preventDefault();
+  /* A close while the question is up is held too: a live page answers "asked" again and keeps its one bubble, and a page
+     that hung after asking says nothing, so the wait ends it. */
+  if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
-  win.webContents.send("etiuda:ask-close");
+  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : "close");
   return true;
 }
 /* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
@@ -8253,14 +8257,33 @@ function closeFromRefusal(win) {
 }
 function closeNow(win) {
   clearTimeout(win.etiudaCloseWait);
+  win.etiudaCloseWait = null;
   try { flushHeldStats(); } catch { /* the last sealed answer stays */ }
   win.etiudaCloseOk = true;
+  /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. The seal is written again first,
+     for the screen may have moved since the question; where that write fails the first seal stands. */
+  if (win.etiudaQuitAsked) {
+    if (win.etiudaQuitSealed) {
+      try { if (writeSavedTabs(win) === "empty") fs.unlinkSync(tabsFile()); } catch { /* the first seal stands */ }
+    }
+    quitting = true; try { app.quit(); } catch { /* already leaving */ } return;
+  }
   if (!win.isDestroyed()) win.close();
 }
 function closeAnswered(win, a) {
   if (!win || !win.etiudaCloseAsking) return;
-  if (a === "asked") { clearTimeout(win.etiudaCloseWait); return; }
-  if (a === "stay") { clearTimeout(win.etiudaCloseWait); win.etiudaCloseAsking = false; return; }
+  if (a === "asked") {
+    clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null;
+    if (win.etiudaQuitAsked) showDesk(win); /* a quit asks over a window that may be in the tray */
+    return;
+  }
+  if (a === "stay") {
+    clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false;
+    /* Cancel keeps the program, so the seal the quit wrote must not outlive it to bring conversations back at a later close. */
+    if (win.etiudaQuitSealed) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
+    win.etiudaQuitAsked = false; win.etiudaQuitSealed = false;
+    return;
+  }
   if (a === "none" || a === "close") closeNow(win);
 }
 ipcMain.on("etiuda:close-answer", (e, a) => {
@@ -15459,21 +15482,23 @@ function trayToastTrace(o) {
   }
   return { electron: { Notification: Stand, app: standApp }, end };
 }
-/* Quit from the tray seals open conversations the way an installer close does, then leaves without asking.
-   Where the seal fails, the window comes back and the page is asked, and the process stays. */
+/* Quit, from the tray and from the Menu, seals open conversations the way an installer close does, then closes the window as a quit
+   (no hide, whatever the tray setting): the held close asks the page, which names only what the seal did not keep, and none ends it
+   with the window never shown. Where the seal fails the window comes back first and the question names the conversations too. */
 function trayQuit() {
   const win = deskWindow();
   const saved = writeSavedTabs(win);
-  if (saved === false) {
-    showDesk(win);
-    try {
-      if (win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:ask-close");
-    } catch { /* the page is gone */ }
-    return false;
+  if (!win) {
+    if (saved === false) return false;
+    quitting = true;
+    try { app.quit(); } catch { /* already leaving */ }
+    return true;
   }
-  quitting = true;
-  try { app.quit(); } catch { /* already leaving */ }
-  return true;
+  win.etiudaQuitAsked = true;
+  win.etiudaQuitSealed = saved !== false;
+  if (saved === false) showDesk(win);
+  try { win.close(); } catch { /* the window is gone */ }
+  return saved !== false;
 }
 function repliesLabel(w) {
   return w.trayReplies;

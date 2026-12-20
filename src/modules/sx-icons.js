@@ -17,6 +17,7 @@ const SX_ICONS={
   "people":'<circle cx="9" cy="9" r="3.2"/><circle class="tt-a" stroke-width="2.1" cx="17" cy="10" r="2.6"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><path class="tt-a" stroke-width="2.1" d="M16 14.8c2.6 0 4.4 1.5 5 4.7"/>',
   "code":'<rect x="3.5" y="6.5" width="18" height="12" rx="2.4"/><path class="tt-a" stroke-width="2.1" d="M7.5 12.5h2M11.5 12.5h2M15.5 12.5h2"/>',
   "check":'<path d="M5 13l4.5 4.5L20 7"/>',
+  "close":'<path d="M6.5 6.5l12 12M18.5 6.5l-12 12"/>',
   "clock":'<circle cx="12.5" cy="12.5" r="8"/><path class="tt-a" stroke-width="2.1" d="M12.5 7.5v5l3.3 2.4"/>',
   "translate":'<path d="M4.5 19.5l4-10 4 10M6 15.5h5"/><path class="tt-a" stroke-width="2.1" d="M14.5 8.5h6M18.5 6.5l2 2-2 2M20.5 15.5h-6M16.5 13.5l-2 2 2 2"/>',
   "expand":'<path d="M14.5 4.5h6v6M20.5 4.5l-6 6M10.5 20.5h-6v-6M4.5 20.5l6-6"/>',

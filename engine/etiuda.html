@@ -5549,9 +5549,9 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           <div class="menu-sep"></div>
           <button type="button" role="menuitem" data-act="tour" title="The tour of Etiuda Desk's controls, one at a time">Show tour…</button>
           <button type="button" role="menuitem" data-act="about" title="This version of Etiuda Desk, what is new in it, and its licence">About Etiuda Desk</button>
-          <!-- Only where there is a window to close: under the desktop host (header-menus.js). -->
+          <!-- Only under the desktop host, where the shell can quit (header-menus.js). -->
           <div class="menu-sep" id="menuQuitSep" hidden></div>
-          <button type="button" role="menuitem" data-act="quit" id="menuQuit" hidden title="Close Etiuda Desk; it asks first while a conversation is in progress">Close Etiuda Desk</button>
+          <button type="button" role="menuitem" data-act="quit" id="menuQuit" hidden title="Ends Etiuda Desk completely, not to the tray">Quit Etiuda Desk</button>
         </div>
       </div>
     </div>
@@ -7447,7 +7447,8 @@ What is typed here stays in this browser.`;
     "currentCatalog",
     "storedCatalog",
     "saveOwnWork",
-    "betweenConversations"
+    "betweenConversations",
+    "unsavedEditors"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
   function wireHooks(map) {
@@ -9586,11 +9587,15 @@ What is typed here stays in this browser.`;
     "Close this tab": "Zamknij tę rozmowę",
     "Close the other tabs": "Zamknij pozostałe rozmowy",
     "Reopen the last closed tab": "Przywróć ostatnio zamkniętą rozmowę",
-    "Close Etiuda Desk": "Zamknij Etiudę Desk",
+    "Quit Etiuda Desk": "Zakończ Etiudę Desk",
     "Close Etiuda Desk?": "Zamknąć Etiudę Desk?",
+    "Quit Etiuda Desk?": "Zakończyć Etiudę Desk?",
+    "Quit ##button": "Zakończ",
     "A conversation in progress will be lost.": "Trwająca rozmowa zostanie utracona.",
     "Conversations in progress will be lost: {N}.": "Trwające rozmowy zostaną utracone: {N}.",
-    "Close Etiuda Desk; it asks first while a conversation is in progress": "Zamyka Etiudę Desk; gdy jakaś rozmowa jest w toku, najpierw pyta",
+    "Unsaved changes in the open editor will be lost.": "Niezapisane zmiany w otwartym edytorze zostaną utracone.",
+    "Unsaved changes in {N} editors will be lost.": "Niezapisane zmiany w {N} edytorach zostaną utracone.",
+    "Ends Etiuda Desk completely, not to the tray": "Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika",
     "no text yet": "jeszcze bez tekstu",
     "Copy the report: counts and environment only, never your content": "Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
     "All tabs closed": "Zamknięto wszystkie rozmowy",
@@ -10614,7 +10619,7 @@ What is typed here stays in this browser.`;
   }
   function t(en) {
     const tab = UI_STRINGS[uiLang()];
-    return tab && tab[en] != null ? tab[en] : en;
+    return tab && tab[en] != null ? tab[en] : en.replace(/ ##\w+$/, "");
   }
   function langName(code, ui) {
     const c = String(code == null ? "" : code), u = ui || uiLang();
@@ -14156,6 +14161,7 @@ What is typed here stays in this browser.`;
     "people": '<circle cx="9" cy="9" r="3.2"/><circle class="tt-a" stroke-width="2.1" cx="17" cy="10" r="2.6"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><path class="tt-a" stroke-width="2.1" d="M16 14.8c2.6 0 4.4 1.5 5 4.7"/>',
     "code": '<rect x="3.5" y="6.5" width="18" height="12" rx="2.4"/><path class="tt-a" stroke-width="2.1" d="M7.5 12.5h2M11.5 12.5h2M15.5 12.5h2"/>',
     "check": '<path d="M5 13l4.5 4.5L20 7"/>',
+    "close": '<path d="M6.5 6.5l12 12M18.5 6.5l-12 12"/>',
     "clock": '<circle cx="12.5" cy="12.5" r="8"/><path class="tt-a" stroke-width="2.1" d="M12.5 7.5v5l3.3 2.4"/>',
     "translate": '<path d="M4.5 19.5l4-10 4 10M6 15.5h5"/><path class="tt-a" stroke-width="2.1" d="M14.5 8.5h6M18.5 6.5l2 2-2 2M20.5 15.5h-6M16.5 13.5l-2 2 2 2"/>',
     "expand": '<path d="M14.5 4.5h6v6M20.5 4.5l-6 6M10.5 20.5h-6v-6M4.5 20.5l6-6"/>',
@@ -15763,15 +15769,27 @@ What is typed here stays in this browser.`;
     toast("All tabs closed");
     activeHeard();
   }
-  function askClose(answer) {
+  var askQuitting = false;
+  function askClose(answer, how) {
     snapshotActiveTab();
-    const n = tabs.filter(tabHasWork).length;
-    if (!n) {
+    const quit = how === "quit" || how === "quit-sealed";
+    const n = how === "quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
+    const m = quit && typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
+    askQuitting = quit;
+    if (!n && !m) {
+      if (quit) saveTabSession();
       answer("none");
       return;
     }
     answer("asked");
-    if (document.getElementById("eCloseAsk")) return;
+    const body = () => (n ? "<p>" + esc(n === 1 ? t("A conversation in progress will be lost.") : t("Conversations in progress will be lost: {N}.").replace("{N}", String(n))) + "</p>" : "") + (m ? "<p>" + esc(m === 1 ? t("Unsaved changes in the open editor will be lost.") : t("Unsaved changes in {N} editors will be lost.").replace("{N}", String(m))) + "</p>" : "");
+    const up = document.getElementById("eCloseAsk");
+    if (up) {
+      up.querySelector("#eCloseAskT").textContent = t(quit ? "Quit Etiuda Desk?" : "Close Etiuda Desk?");
+      up.querySelector("#eCloseAskBody").innerHTML = body();
+      up.querySelector("#eCloseGo").textContent = t(quit ? "Quit ##button" : "Confirm");
+      return;
+    }
     const undo = $("#eUndo");
     if (undo) undo.hidden = true;
     const el = document.createElement("div");
@@ -15780,10 +15798,11 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "alertdialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eCloseAskT");
-    el.innerHTML = '<h3 id="eCloseAskT">' + esc(t("Close Etiuda Desk?")) + "</h3><p>" + esc(n === 1 ? t("A conversation in progress will be lost.") : t("Conversations in progress will be lost: {N}.").replace("{N}", String(n))) + '</p><div class="tour-actions"><button type="button" class="btn" id="eCloseGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eCloseStay">' + esc(t("Cancel")) + "</button></div>";
+    el.innerHTML = '<h3 id="eCloseAskT">' + esc(t(quit ? "Quit Etiuda Desk?" : "Close Etiuda Desk?")) + '</h3><div id="eCloseAskBody">' + body() + '</div><div class="tour-actions"><button type="button" class="btn" id="eCloseGo">' + esc(t(quit ? "Quit ##button" : "Confirm")) + '</button><button type="button" class="btn primary" id="eCloseStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("winClose"));
     const done = (a) => {
+      if (a === "close" && askQuitting) saveTabSession();
       dismissNode(el);
       if (undo && a === "stay") undo.hidden = false;
       answer(a);
@@ -18580,13 +18599,13 @@ What is typed here stays in this browser.`;
     }
     if (typeof h.onAccent === "function") h.onAccent(eSetAccent);
     if (typeof h.onAskClose === "function" && typeof h.closeAnswer === "function")
-      h.onAskClose(() => askClose((a) => {
+      h.onAskClose((how) => askClose((a) => {
         if (a === "none" || a === "close") sendStats(true);
         try {
           h.closeAnswer(a);
         } catch (e) {
         }
-      }));
+      }, how));
     if (typeof h.onTrayGo === "function") h.onTrayGo((kind) => {
       if (kind === "settings") {
         try {
@@ -22815,6 +22834,7 @@ What is typed here stays in this browser.`;
     edCanSave: () => edCanSave,
     edCatalogTaken: () => edCatalogTaken,
     edDirty: () => edDirty,
+    edDirtyWins: () => edDirtyWins,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
     edKeys: () => edKeys,
@@ -33381,7 +33401,8 @@ What is typed here stays in this browser.`;
     rail: "intents",
     pills: "tag",
     tour: "forward",
-    about: "about"
+    about: "about",
+    quit: "close"
   };
   function paintMenuIcons() {
     const menu = $("#settingsMenu");
@@ -33416,7 +33437,7 @@ What is typed here stays in this browser.`;
     wireUpdateOffer();
     wireOrgModel();
     wireSignin();
-    const host = eHost(), canClose = !!(host && typeof host.close === "function");
+    const host = eHost(), canClose = !!(host && typeof host.quit === "function");
     ["#menuQuit", "#menuQuitSep"].forEach((s) => {
       const el = $(s);
       if (el) el.hidden = !canClose;
@@ -33447,7 +33468,7 @@ What is typed here stays in this browser.`;
       } else if (act === "quit") {
         closeSettingsMenu();
         const h = eHost();
-        if (h && typeof h.close === "function") h.close();
+        if (h && typeof h.quit === "function") h.quit();
       } else if (act === "update-see") {
         closeSettingsMenu();
         openUpdatePage();
@@ -49415,7 +49436,8 @@ What is typed here stays in this browser.`;
       takeSyncedDesk,
       runShortcut,
       saveOwnWork,
-      betweenConversations
+      betweenConversations,
+      unsavedEditors: () => edDirtyWins().length
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();

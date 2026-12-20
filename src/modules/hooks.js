@@ -72,6 +72,7 @@ const SLOTS = [
   "storedCatalog",
   "saveOwnWork",
   "betweenConversations",
+  "unsavedEditors",
 ];
 
 const hooks = Object.create(null);
