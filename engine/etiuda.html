@@ -7446,6 +7446,7 @@ What is typed here stays in this browser.`;
     "keepPoolAcross",
     "restartDesk",
     "takeSyncedDesk",
+    "startForAnother",
     "scheduleDeskBranch",
     "writeDeskBranch",
     "currentCatalog",
@@ -14113,6 +14114,7 @@ What is typed here stays in this browser.`;
     drawPills: () => drawPills,
     drawTabList: () => drawTabList,
     drawTabs: () => drawTabs,
+    dropConversations: () => dropConversations,
     escCloseAllTabsStep: () => escCloseAllTabsStep,
     escapeHeld: () => escapeHeld,
     escapeHoldBegins: () => escapeHoldBegins,
@@ -15777,6 +15779,13 @@ What is typed here stays in this browser.`;
     saveTabSession();
     toast("All tabs closed");
     activeHeard();
+  }
+  function dropConversations() {
+    closeAllScreenTabs();
+    tabs = [blankTab()];
+    applyTab(tabs[0]);
+    clearTimeout(tabSaveTimer);
+    saveTabSession();
   }
   var askQuitting = false;
   function askClose(answer, how) {
@@ -32943,9 +32952,30 @@ What is typed here stays in this browser.`;
       again();
     }
   }
+  var deskWho = null;
+  var deskLeaving = false;
+  function deskChangedHands() {
+    if (deskWho && !deskWorks()) {
+      if (!signinV.signedIn) deskWho.left = true;
+      return false;
+    }
+    if (!signinV.signedIn) return false;
+    const was = deskWho, now = deskWho = { by: signinV.signedIn, address: accountAddress().toLowerCase(), name: accountName(), left: false };
+    if (!was) return false;
+    if (was.by !== now.by) return true;
+    if (was.address && now.address) return was.address !== now.address;
+    if (was.name && now.name) return was.name !== now.name;
+    return was.left;
+  }
   function signinChanged(v, answered) {
+    if (deskLeaving) return;
     signinV = signinRead(v);
     signinHasView = true;
+    if (deskChangedHands() && typeof hooks.startForAnother === "function") {
+      deskLeaving = true;
+      hooks.startForAnother();
+      return;
+    }
     paintSigninButton();
     signinLeftSay(signinV);
     if (firstSigninOpen || firstSigninPending) {
@@ -33419,6 +33449,7 @@ What is typed here stays in this browser.`;
     const h = signinHost();
     if (!h) return;
     signinLeftSay(signinNow());
+    deskChangedHands();
     firstSigninPending = firstSigninDue();
     if (typeof h.onSignin === "function") h.onSignin((v) => signinChanged(v, false));
     if (typeof h.onStore === "function") h.onStore(() => syncChanged());
@@ -48466,6 +48497,7 @@ What is typed here stays in this browser.`;
   var restart_exports = {};
   __export(restart_exports, {
     restartDesk: () => restartDesk,
+    startForAnother: () => startForAnother,
     takeSyncedDesk: () => takeSyncedDesk
   });
   function restartDesk() {
@@ -48514,6 +48546,14 @@ What is typed here stays in this browser.`;
     tourAfterRestart();
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
+  }
+  function startForAnother() {
+    try {
+      dropConversations();
+    } catch (e) {
+    }
+    eDeskFlush();
+    location.reload();
   }
   function takeSyncedDesk(keys) {
     if (keys.indexOf(E_CATALOG_STORE) > -1) {
@@ -49538,6 +49578,7 @@ What is typed here stays in this browser.`;
       offerPickedCatalog: eOfferPickedCatalog,
       restartDesk,
       takeSyncedDesk,
+      startForAnother,
       runShortcut,
       saveOwnWork,
       betweenConversations,

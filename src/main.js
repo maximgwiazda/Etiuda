@@ -290,6 +290,7 @@ function boot(){
     offerPickedCatalog: catalogOffer.eOfferPickedCatalog,
     restartDesk: restart.restartDesk,
     takeSyncedDesk: restart.takeSyncedDesk,
+    startForAnother: restart.startForAnother,
     runShortcut: runShortcut.runShortcut,
     saveOwnWork: catalogFile.saveOwnWork,
     betweenConversations: tabs.betweenConversations,

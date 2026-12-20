@@ -1176,11 +1176,28 @@ function closeSigninPanel(back){
   if(was && back && btn) try{ btn.focus({preventScroll:true}); }catch(e){}
   if(was && syncWaiting){ const again=syncWaiting; syncWaiting=null; again(); }
 }
+/* WHOSE DESK THIS IS: the account last seated since the page loaded, by its provider and address, or its name where no address was
+   given. Asked only at the shell's own word, which follows the names it puts on the desk; a view read in between may lack them.
+   True where another account is seated now. One that gave neither is the same one only where nobody signed out in between. */
+let deskWho=null, deskLeaving=false;
+function deskChangedHands(){
+  if(deskWho && !deskWorks()){ if(!signinV.signedIn) deskWho.left=true; return false; }
+  if(!signinV.signedIn) return false;
+  const was=deskWho, now=deskWho={by:signinV.signedIn, address:accountAddress().toLowerCase(), name:accountName(), left:false};
+  if(!was) return false;
+  if(was.by!==now.by) return true;
+  if(was.address && now.address) return was.address!==now.address;
+  if(was.name && now.name) return was.name!==now.name;
+  return was.left;
+}
 /* The view changed: the button, the open panel, and Settings where it is open. The panel opens by itself only when a sign-in's
    answer comes back, never at start. */
 function signinChanged(v, answered){
+  if(deskLeaving) return; /* plant:another-leaving */
   signinV=signinRead(v);
   signinHasView=true;
+  /* The door stays up until the page has gone: the shell says a sign-in more than once. */
+  if(deskChangedHands() && typeof hooks.startForAnother==="function"){ deskLeaving=true; hooks.startForAnother(); return; } /* plant:another-person */
   paintSigninButton();
   signinLeftSay(signinV);
   if(firstSigninOpen || firstSigninPending){
@@ -1528,6 +1545,7 @@ function wireSignin(){
   const h=signinHost();
   if(!h) return;
   signinLeftSay(signinNow());
+  deskChangedHands(); /* plant:person-at-boot */
   firstSigninPending=firstSigninDue();
   if(typeof h.onSignin==="function") h.onSignin(v=>signinChanged(v, false));
   if(typeof h.onStore==="function") h.onStore(()=>syncChanged());

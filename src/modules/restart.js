@@ -12,7 +12,7 @@ import { forgetRowNaturals } from "./shed.js";
 import { eForgetRecency } from "./recency.js";
 import { forgetLookEdits } from "./desk-look.js";
 import { rearmTrustRecheck } from "./catalog-trust.js";
-import { lsGet, eLayer, LAYER_KEYS } from "./storage.js";
+import { lsGet, eLayer, eDeskFlush, LAYER_KEYS } from "./storage.js";
 import { uiLang, translateChrome, t } from "./ui-lang.js";
 import { statusEvent } from "./status-text.js";
 import { applyBootCatalog } from "./catalog-boot.js";
@@ -26,7 +26,7 @@ import { rebuildCards } from "./rebuild.js";
 import { rebuildRailMQ, syncRailLayout, placeRailNow } from "./rail-panel.js";
 import { syncPillsCollapse } from "./pills-box.js";
 import { drawIntentRail } from "./rail-list.js";
-import { initTabs, drawPills, tabs, saveTabSession } from "./tabs.js";
+import { initTabs, drawPills, tabs, saveTabSession, dropConversations } from "./tabs.js";
 import { syncSampleMark } from "./catalog-file.js";
 import { paintCatNow, paintCatPrivate, paintCatWaiting } from "./catalog-offer.js";
 import { forgetEditionMarks } from "./edition-marks.js";
@@ -93,6 +93,15 @@ function restartDesk(){
   if(teamJoinShown()) paintJoin();
 }
 
+/* ANOTHER ACCOUNT TAKES THE DESK (signin.js deskChangedHands): the page starts again whole, so nothing the last person left open or
+   typed, in an editor, a bubble or a conversation, is in front of this one or can be called back. What is saved is the shell's to set
+   aside, so it is handed over first. */
+function startForAnother(){
+  try{ dropConversations(); }catch(e){} /* plant:another-drops-conversations */
+  eDeskFlush();
+  location.reload();
+}
+
 /* WHAT ANOTHER COMPUTER PUT ON THIS DESK, through the store's sync, shown where the person is with nothing started again: the layer
    in view read again and drawn, the preferences applied, the screen in front drawn again unless a field on it holds the keyboard,
    then once it lets go. An editor open over an entry that changed keeps its typing and says so (dialog.js edSubjectCheck). */
@@ -143,5 +152,6 @@ function drawScreenSynced(){
 
 export {
   restartDesk,
+  startForAnother,
   takeSyncedDesk
 };
