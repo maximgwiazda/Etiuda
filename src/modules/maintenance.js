@@ -625,16 +625,19 @@ function resetAsk(cls, html, first, stay){
 /* What the question says of what comes back, and what it says instead once a Confirm found something not synced: RESET_WAITS by the shell's
    answer, "some" known to wait or "unknown" where it cannot tell. */
 const RESET_WARNS={
-  on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept, and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader.",
-  off:"This cannot be undone on this computer. The synced copy is kept, and turning sync on again after signing in brings it back. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Joining the team again needs a new invitation from its team leader.",
+  on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
+  off:"This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
   "":"This cannot be undone. Joining the team again needs a new invitation from its team leader."
 };
 const RESET_WAITS={
-  some:"Some changes could not be synced and will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
-  unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced comes back when you sign in again with sync on. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
+  some:"Some changes could not be synced and will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
+  unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
 };
 /* Nothing reset: another account's work could not be put aside first. */
 const RESET_OTHERS="Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
+/* Nothing reset: the list of the account's computers moved each time this one was to leave it. */
+const RESET_MOVED="The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
+const RESET_STOPS={others:RESET_OTHERS, "list-moved":RESET_MOVED};
 /* What goes and what stays, the line on other accounts' work only where some lies here. */
 function resetGoes(){
   const h=eHost(), signed=signinNow().signedIn;
@@ -659,7 +662,7 @@ function openResetConfirm(waits){
   const word=el.querySelector("#mtResetWord"), go=el.querySelector("#mtResetGo"), warn=el.querySelector("#mtResetWarn"), sends=el.querySelector("#mtResetSends");
   const ready=()=>/^reset$/i.test(String(word.value||"").trim());
   let sending=false, read=false;
-  const hold=why=>{ if(why==="others"){ warn.textContent=t(RESET_OTHERS); return; } read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
+  const hold=why=>{ if(RESET_STOPS[why]){ warn.textContent=t(RESET_STOPS[why]); return; } read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
   const busy=on=>{ sending=on; go.disabled=on || !ready(); sends.textContent=on ? t("Sending the latest changes…") : ""; };
   sends.style.marginRight="auto";
   if(waits) hold(waits);
@@ -670,7 +673,7 @@ function openResetConfirm(waits){
     let answer=null;
     try{ answer=h.resetDesk(read); }catch(e){ return; }
     const say=()=>{ try{ toast(t("Etiuda Desk is starting again as freshly installed.")); }catch(e){} };
-    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); else if(r && r.reason==="others") openResetConfirm("others"); };
+    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); else if(r && RESET_STOPS[r.reason]) openResetConfirm(r.reason); };
     if(answer && typeof answer.then==="function") answer.then(take,()=>{});
     else take(answer);
   };
