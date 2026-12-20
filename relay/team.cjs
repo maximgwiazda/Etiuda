@@ -31,11 +31,11 @@ const HELD_PATH = "/etiuda/held";
 const HELD_MARK = "etiuda-held";
 /* One leading slash, one segment, then /v1/ and a trailing slash. A ".." cannot occur in that shape. */
 const PREFIX_RE = /^\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
-const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|invites|door|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
+const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|whole|invites|door|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
 const HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 /* The methods each route answers, in one table the Worker and the object both ask, so that a path or a method no route answers
    is missing before any object is woken to say so. `since` and `b` are the two routes whose names carry an argument. */
-const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], invites: ["POST"], door: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
+const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], whole: ["POST"], invites: ["POST"], door: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
   since: ["GET"], b: ["GET", "PUT"] };
 /* The one path this Worker answers under. API_PREFIX names it where set; with none, the path is /relay/v1/. A value of any
    other shape is not a prefix, and the Worker answers unavailable rather than /relay/v1/. */
@@ -477,6 +477,7 @@ function teamObject(deps) {
       if (r.ok && r.withdrawn.length) { closeWhere(a => r.withdrawn.indexOf(a.key) > -1, "removed"); await arm(); }
       return answer(r, x => (what === "enrol" ? { ok: true, rev: x.rev, keys: x.keys } : { ok: true }));
     }
+    if (what === "whole") return answer(c.whole(rt, body), r => ({ ok: true, rev: r.rev }));
     if (what === "devices") {
       const r = c.devices(rt, body);
       if (r.ok) closeWhere(a => r.withdrawn.indexOf(a.key) > -1, "removed"); /* plant:withdraw-sockets */

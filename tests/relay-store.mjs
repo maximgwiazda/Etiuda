@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 83;
+const EXPECTED = 88;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -133,6 +133,12 @@ function leaveOf(w, name, o) {
   const opts = o || {}, d = w.desks[name], t = opts.t !== undefined ? opts.t : w.R.clock.now;
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/leave", { json: Object.assign({ key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, C.leaveBytes(w.rt, t, d.keyId, opts.rev)) },
     opts.rev === undefined && opts.sentRev === undefined ? {} : { rev: opts.sentRev !== undefined ? opts.sentRev : opts.rev }) });
+}
+/* A computer says the relay holds its whole place (the whole route), signed by its own key (`o.signer` in its place). */
+function wholeOf(w, name, o) {
+  const opts = o || {}, d = w.desks[name], t = opts.t !== undefined ? opts.t : w.R.clock.now;
+  const bytes = opts.bytes || Buffer.from("etiuda-relay-store-whole\n" + w.rt + "\n" + t + "\n" + d.keyId, "utf8");
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/whole", { json: { key: d.keyId, pub: d.pub, t, sig: signHex(opts.signer || d, bytes) } });
 }
 const newDesk = (w, name) => { w.desks[name] = Object.assign(keyPair(true), { place: "k-" + hex(8) }); return w.desks[name]; };
 const enrolledIds = w => w.R.stores.get(w.rt).list("dev:").map(([k]) => k.slice(4));
@@ -445,6 +451,42 @@ async function main() {
     return { ok, detail: brief({ rev, shifted: said(shifted), shaped: said(shaped), unsigned: said(unsigned), held, first: said(first), second: said(second), told: second.json && second.json.rev, bStays,
       twice: said(twice), reread: reread.rev, third: said(third), bare: said(bare) }) };
   }
+  /* A computer put back on the list after it was taken off is marked back in the list every computer reads, until it says by its own key that
+     the relay holds its whole place. The mark stands through its later enrolments, setting and clearing it each move the list, and a leave
+     decided on the list before is refused. Another key's word, one over a leave's bytes, one signed before the return, and one from a
+     computer not listed clear nothing; a repeat is done and moves nothing. A computer new to the list is never marked; one an older desk's
+     own list puts back is. */
+  async function backScene() {
+    const w = await storeTeam(), a = w.desks.a, b = w.desks.b, later = () => { w.R.clock.now += MIN; };
+    const read = async () => { later(); const j = (await enrolOf(w, "a")).json; return { rev: j.rev, back: j.keys.filter(k => k.back === true).map(k => k.id).join() }; };
+    later();
+    await enrolOf(w, "b");
+    newDesk(w, "n");
+    await enrolOf(w, "n");
+    const start = await read();
+    await leaveOf(w, "b");
+    const off = await read(), notListed = await wholeOf(w, "b");
+    later();
+    const early = w.R.clock.now;
+    later();
+    const answer = await enrolOf(w, "b"), own = (answer.json.keys.find(k => k.id === b.keyId) || {}).back;
+    const marked = await read(), decided = marked.rev;
+    later();
+    await enrolOf(w, "b");
+    const through = await read();
+    const t = w.R.clock.now, forged = await wholeOf(w, "b", { signer: a }), asLeave = await wholeOf(w, "b", { t, bytes: C.leaveBytes(w.rt, t, b.keyId) }), before = await wholeOf(w, "b", { t: early });
+    const still = await read();
+    const whole = await wholeOf(w, "b"), clear = await read(), twice = await wholeOf(w, "b"), after = await read(), late = await leaveOf(w, "a", { rev: decided });
+    await leaveOf(w, "b");
+    later();
+    await devicesOf(w, listOf(w, ["a", "b"]), { by: b });
+    const older = await read();
+    const ok = start.back === "" && off.back === "" && refused(notListed, "removed") && own === true && marked.back === b.keyId && marked.rev === off.rev + 1 && through.back === b.keyId
+      && refused(forged, "bad-signature") && refused(asLeave, "bad-signature") && said(before) === "nonce-stale" && still.back === b.keyId && still.rev === decided
+      && whole.status === 200 && whole.json.rev === decided + 1 && clear.back === "" && clear.rev === decided + 1 && twice.status === 200 && after.rev === decided + 1 && said(late) === "list-moved" && older.back === b.keyId;
+    return { ok, detail: brief({ start: start.back, notListed: said(notListed), own, revs: [off.rev, marked.rev, still.rev, clear.rev, after.rev], through: through.back === b.keyId, forged: said(forged), asLeave: said(asLeave),
+      before: said(before), whole: said(whole), cleared: clear.back === "", twice: said(twice), late: said(late), olderWayMarked: older.back === b.keyId }) };
+  }
   /* An older desk's whole list adds nobody but its poster: a list naming x, posted by a, does not enrol x; and leaving itself out takes the
      poster off alone. Each is answered ok, so the older desk keeps its copy. */
   async function oldListScene() {
@@ -660,6 +702,7 @@ async function main() {
     ["st6c", seenScene, "a computer's seen day is kept under day:, never seen:, written at its hello only when the day changes"],
     ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello, an enrolment signed before its leave changes nothing, and it enrols itself again"],
     ["st6f", leaveRevScene, "two leaves decided on one list revision: the first is taken, the second is refused list-moved with the present revision, stays listed with its files, and leaves once it has read the list again; a repeat of a leave taken is done, a revision unsigned or out of shape is refused, and a leave naming none is taken"],
+    ["st6g", backScene, "a computer put back on the list is marked back in the list every computer reads, through its later enrolments, until its own key says the relay holds its whole place; another key's word, a leave's bytes, one signed before the return and one from a computer not listed clear nothing; setting and clearing each move the list, and a repeat moves nothing"],
     ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok; the poster enrolling itself afterwards gains S's entry signature and moves the list"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
@@ -740,6 +783,10 @@ async function main() {
     ["core", "store-seen", "st6c", "a hello marks no day"],
     ["core", "leave-sig", "st6d", "another key's leave takes a computer off"],
     ["core", "leave-rev", "st6f", "a leave decided on a list that has moved since is taken"],
+    ["core", "store-back", "st6g", "a computer put back is on the list as if it had never left"],
+    ["core", "whole-sig", "st6g", "another key's word clears the mark"],
+    ["core", "whole-after-enrol", "st6g", "a word signed before the return clears the mark"],
+    ["core", "whole-moves", "st6g", "clearing the mark leaves the list's revision where it was"],
     ["core", "leave-after-enrol", "st6d", "a leave signed before the enrolment takes the computer off"],
     ["core", "enrol-after-leave", "st6d", "an enrolment signed before the leave puts the computer back"],
     ["core", "store-devices-from", "st2g", "a list's from rides outside the computer's signature"],
