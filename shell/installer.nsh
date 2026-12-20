@@ -2730,8 +2730,8 @@ Var RemoveDataBox
       Pop $R1
       Pop $R0
   FunctionEnd
-  # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder) or a team
-  # (teamShown, whose folder may hold the default), is there and cannot be read, or the search could not run; "0" where none does. Any
+  # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder), is there
+  # and cannot be read, or the search could not run; "0" where none does. Any
   # naming counts as chosen, the default's own path included, so a chosen folder is never taken.
   !define /redef ETIUDA_DESK_FILES `"$APPDATA\${APP_FILENAME}\desk.json" "$APPDATA\${APP_FILENAME}\desk.bak*.json"`
   !ifdef APP_PRODUCT_FILENAME
@@ -2765,7 +2765,7 @@ Var RemoveDataBox
       StrCmp $R0 "read" 0 unChosenYes
     !endif
     StrCmp $R1 "after" unChosenNo
-    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`
+    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:eCatalogFolder ${ETIUDA_DESK_FILES}`
     Pop $R0
     StrCmp $R0 "1" 0 unChosenYes
     # A file locked while findstr searched reads "not found" too: the files are looked at again after its answer.

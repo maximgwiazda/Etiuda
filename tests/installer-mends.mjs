@@ -1824,7 +1824,7 @@ const docsHold = nsh => {
   const first = clear[0] === "!if \"${APP_ID}\" == \"app.etiuda.desktop\"" && clear[1] === "Call un.ClearDeskDocs";
   const guarded = /\n[ \t]*!if "\$\{APP_ID\}" == "app\.etiuda\.desktop"\n[ \t]*Function un\.ClearDeskDocs\n/.test("\n" + nsh);
   const chooser = code(fnIn(nsh, "un.DeskFolderChosen")).join("\n");
-  const asks = chooser.includes("nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:eCatalogFolder /C:teamShown ${ETIUDA_DESK_FILES}`")
+  const asks = chooser.includes("nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:eCatalogFolder ${ETIUDA_DESK_FILES}`")
     && chooser.includes("Pop $R0\nStrCmp $R0 \"1\" 0 unChosenYes\n");
   const ok = takes && stays && emptied && chosenKept && topLink && catLink && named && first && guarded && asks;
   return { ok, why: JSON.stringify({ takes, stays, emptied, chosenKept, topLink, catLink, named, first, guarded, asks }) };
