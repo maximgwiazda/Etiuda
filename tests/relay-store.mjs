@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 83;
+const EXPECTED = 81;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -141,7 +141,7 @@ async function storeTeam(o) {
   const R = envOf();
   R.clock.now = opts.at || T0;
   const w = { R, rt: hex(16), lead: keyPair(false), rev: 0, desks: {}, mark: opts.mark || MARK, teamKey: crypto.randomBytes(32) };
-  w.made = await createAs(R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, R.clock.now));
+  w.made = await createAs(R, w.rt, w.lead, storeGrant(w.lead.pub, w.mark, R.clock.now, { fields: opts.grant }));
   for (const n of ["a", "b"]) w.desks[n] = Object.assign(keyPair(true), { place: "k-" + hex(8) });
   w.enrolled = await devicesOf(w, listOf(w, ["a", "b"]));
   const second = await devicesOf(w, listOf(w, ["a", "b"]), { by: w.desks.b });
@@ -594,35 +594,31 @@ async function main() {
     check(r.ok === true, id + " " + line + ": " + r.detail);
     return r;
   };
-  /* st5: a store's own schedule. A store made sixty days before the person's seat goes, renewed once a day by the service's grant rule
-     (store/grant: ending at the trial's or the paid licence's end and at most the relay's longest span on, paid where it is no trial, none
-     once the seat is gone), its alarm rung each day as the runtime rings it. `days` from the seat going to the instant the row says it is
-     swept, `emptied` the day the row was found gone. */
-  const L5 = 60;
-  async function scheduleRun(seat) {
-    const R = envOf();
-    R.clock.now = T0;
-    const L = T0 + L5 * DAY, s = seat(L), trial = s.trialEnds != null, lead = keyPair(false), rt = hex(16);
-    const grantAt = at => storeGrant(lead.pub, MARK, at, { fields: { until: Math.min(trial ? s.trialEnds : s.paidUntil, at + C.GRANT_MAX_MS), paid: !trial } });
-    const made = await createAs(R, rt, lead, grantAt(T0));
-    if (made.status !== 200) throw new Error("the store was not made: " + said(made));
-    let renewed = 0;
-    for (let d = 1; T0 + d * DAY < L; d++) {
-      R.clock.now = T0 + d * DAY;
-      const r = await call(R, "POST", "/relay/v1/t/" + rt + "/grant", { json: { grant: grantAt(R.clock.now) } });
-      if (r.status === 200) renewed++;
-      await R.ring(rt);
+  /* st5: a store is never swept by the clock. A store holding a blob, its grant's end passed and 400 days gone with its alarm rung each day as
+     the runtime rings it, keeps its row and its object, is told lapsed with no instant of a sweep, and refuses a read; a grant then taken gives
+     it back, the blob read again. `paid` the kind of its last grant; `old` a row as it stood while the relay counted a sweep from the last
+     grant's issue, its alarm still set for that instant. */
+  async function keptScene(paid, old) {
+    const w = await storeTeam({ grant: { paid } }), st = () => w.R.stores.get(w.rt);
+    const s = await hello(w, w.desks.a, w.desks.a.cert), up = await upload(w, "a", s.json && s.json.session), objects = objectsOf(w).join();
+    if (old) {
+      st().put("team", Object.assign({}, st().get("team"), { storeIssued: T0, storePaid: paid }));
+      w.R.alarms.set(w.rt, T0 + 90 * DAY);
     }
-    const row = () => (R.stores.get(rt) ? R.stores.get(rt).get("team") : null);
-    const at = row(), swept = at ? C.lapseOf(at, L).swept : null;
-    let emptied = null;
-    for (let d = 1; d <= 200 && emptied === null; d++) { R.clock.now = L + d * DAY; await R.ring(rt); if (!row()) emptied = d; }
-    return { renewed, days: swept === null ? null : (swept - L) / DAY, emptied };
+    let rung = 0;
+    for (let d = 1; d <= 400; d++) { w.R.clock.now = T0 + d * DAY; if (await w.R.ring(w.rt)) rung++; }
+    const row = st().get("team"), l = row ? C.lapseOf(row, w.R.clock.now) : {}, kept = !!row && objectsOf(w).join() === objects && objects.length > 0;
+    const certNow = () => storeCert(w.desks.a.pub, w.mark, w.R.clock.now, DAY);
+    const shut = await hello(w, w.desks.a, certNow());
+    const shutRead = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + up.id, { token: shut.json && shut.json.session });
+    const renewed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: { grant: storeGrant(w.lead.pub, w.mark, w.R.clock.now) } });
+    const lapse = (renewed.json && renewed.json.lapse) || {}, again = await hello(w, w.desks.a, certNow());
+    const read = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + up.id, { token: again.json && again.json.session });
+    const counted = st().get("team") ? Object.keys(st().get("team")).filter(k => k === "storeIssued" || k === "storePaid") : ["no row"];
+    const ok = up.r.status === 200 && kept && l.state === "lapsed" && l.swept === null && shutRead.status !== 200 && renewed.status === 200 && lapse.state === "working" && lapse.swept === null
+      && opened(again) && read.status === 200 && !counted.length && rung >= 1;
+    return { ok, detail: brief({ upload: up.r.status, rung, kept, state: l.state, swept: l.swept, readLapsed: shutRead.status, renewed: said(renewed), lapse: lapse.state, readAgain: read.status, counted }) };
   }
-  const schedule = (seat, want) => async () => {
-    const r = await scheduleRun(seat);
-    return { ok: r.renewed === L5 - 1 && r.days === want && r.emptied === want, detail: brief(r) };
-  };
   const LEGS = [
     ["st1a", opensScene, "a store made by a store grant: a desk with a current store certificate for the person's code opens a session, uploads, lists and reads"],
     /* C11, before a list enrolled only its poster: "a key enrolled with the folder's S, holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens" */
@@ -645,10 +641,9 @@ async function main() {
     ["st4a", endScene, "the service's store-end deletes every object before it answers, leaves only the ended mark, and the id is never made again"],
     ["st4c", endKeptScene, "a store the service ended keeps its ended mark a year on and past the alarm, and its id is made again by neither its lead nor another"],
     ["st4b", noticeRefusedScene, "a notice of another kind, an unknown kind, another id, stale, older than the store, under a delegation that may not grant, forged, revoked, for another person, carrying the person's code, a freed notice, a team-end, or for a lead's team, is refused and the store stays whole"],
-    ["st5t", schedule(L => ({ trialEnds: L }), 29), "a trial that ends: the store is swept 30 days after its last grant was issued, the day before, so 29 days on"],
-    ["st5u", schedule(L => ({ trialEnds: L + 40 * DAY }), 40), "a trial seat freed 40 days before the trial would end: swept at its last grant's end, 40 days on, the one case past 30 days after the last grant"],
-    ["st5p", schedule(L => ({ paidUntil: L }), 89), "a paid licence that ends: swept 90 days after the last grant was issued, 89 days on"],
-    ["st5f", schedule(L => ({ paidUntil: L + 365 * DAY }), 89), "a paid seat freed with the licence running: swept 90 days after the last grant was issued, 89 days on"],
+    ["st5t", () => keptScene(false), "a trial's store 400 days on, its alarm rung daily: kept whole, lapsed with no sweep told, and read again once a grant is taken"],
+    ["st5p", () => keptScene(true), "a paid person's store 400 days on, its alarm rung daily: kept whole, lapsed with no sweep told, and read again once a grant is taken"],
+    ["st5o", () => keptScene(true, true), "a store whose row and alarm were set while the relay counted a sweep: its alarm rings, it is kept whole, and the next grant drops what was counted from"],
   ];
   for (const [id, scene, line] of LEGS) await leg(id, scene, line);
 
@@ -745,8 +740,7 @@ async function main() {
     ["core", "notice-after-store", "st4b", "a notice older than the store ends it"],
     ["core", "notice-freed-store", "st4b", "a freed notice is taken by a person's store"],
     ["core", "team-end-store", "st4b", "a team-end is taken by a person's store"],
-    ["core", "store-schedule", "st5f", "a store swept by the team rule, 90 days after its last grant's end"],
-    ["core", "store-issue-renew", "st5p", "a renewal that moves nothing else keeps the first issue, so the store goes sooner than 90 days after the last"],
+    ["core", "store-schedule", "st5p", "a store swept by the team rule, 90 days after its last grant's end"],
   ];
   for (const [file, tag, id, what] of PLANTS) {
     const line = "p " + id + " lifting plant:" + tag + " in a copy of relay/" + file + ".cjs turns " + id + " red (" + what + "), and the product file is never written";

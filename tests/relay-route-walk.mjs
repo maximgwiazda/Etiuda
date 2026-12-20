@@ -493,7 +493,7 @@ const PATH_RE = /^\/relay\/v1\/(?:teams|t\/[0-9a-f]{32}\/(?:enrol|leave|grant|he
 /* THE STORED ROWS, by kind: what the relay keeps of a person's store, field by field (an object's fields; a scalar's type), read from
    relay/core.cjs's writes; a kind not named here fails. `secret` is the relay's own, under which it keeps the person's mark as a keyed hash. */
 const ROWS = {
-  "team": ["rt", "lead", "epoch", "until", "paid", "paidUntil", "made", "secret", "store", "storeAt", "storeIssued", "storePaid", "ended"],
+  "team": ["rt", "lead", "epoch", "until", "paid", "paidUntil", "made", "secret", "store", "storeAt", "ended"],
   "dev:": ["pub", "desk", "t", "sig", "on", "at"], "gone:": ["pub", "desk", "t", "sig", "on", "at", "ord", "cap", "by"],
   "ses:": ["key", "inv", "bound", "until", "seat", "withdraw", "removed"], "chu:": ["at", "inv", "key", "door"],
   "blob:": ["seq", "id", "supersedes", "epoch", "writer", "counter", "del", "size", "sig", "nonce", "place", "pub", "box", "obj", "at"],
