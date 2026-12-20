@@ -799,11 +799,13 @@ function closeActiveTab(){
    so a stray press must not reach it. The second press has to land while the toast that
    asked for it is still up, so the window is the toast's own life. */
 let tabWipeArmedAt=0, tabWipeToast=-1;
+/* A name given and a history of replies copied are work too; the shell judges the same (shell/main.js tabsWork). */
 function tabHasWork(tb){
   if(!tb) return false;
   return !!(String(tb.pax||"").trim() || String(tb.intentBox||"").trim()
     || String(tb.intentText||"").trim() /* plant:role-not-work */
-    || (tb.cats&&tb.cats.length) || (tb.intentIdxs&&tb.intentIdxs.length));
+    || (tb.cats&&tb.cats.length) || (tb.intentIdxs&&tb.intentIdxs.length)
+    || String(tb.customName||"").trim() || (Array.isArray(tb.path)&&tb.path.length) || (Array.isArray(tb.log)&&tb.log.length));
 }
 /* BETWEEN CONVERSATIONS, for a change the desk makes on its own: no conversation holds work (tabHasWork, the test closing the
    window asks by), no screen is in front, and no dialog or editor is open, a minimised one included. */

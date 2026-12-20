@@ -5,7 +5,7 @@ import { parseMacrosData } from "./macros-json.js";
 import { M, normWhoList, setCatalogFacts, setCatalogWho } from "./stock.js";
 import { lsGet, lsSet, nsKey, E_LS_OK, eDeskFileShown } from "./storage.js";
 import { BASE_CATS } from "./pack.js";
-import { dropCatalogTables } from "./catalog-scope.js";
+import { dropCatalogTables } from "./catalog-tables.js";
 import { hueIsOffered } from "./cat-identity.js";
 import { catalogFromV2, isV2, v2CatKey, v2NeedsEngine, v2ChangedAt, v2RetiredTokens } from "./catalog-v2.js";
 import { E_VERSION } from "./env.js";

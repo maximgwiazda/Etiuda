@@ -7,7 +7,7 @@
  *   st1  a change that arrived from another computer is said in the status text, in the copywriter's words, and the green message
  *        stays down: none is said in both
  *   st2  the place and the type: from the window's left margin (20px), 7px from its bottom, 12.5px on 17px, over the side list
- *   st3  behind the words only: a ::before 8px beyond them above and below and 16px at the sides, blur(2.5px), --bg at 26 per
+ *   st3  behind the words only: a ::before 8px beyond them above and below and 16px at the sides, blur(2.5px), --bg at 84 per
  *        cent, masked on all four sides by two gradients intersected, no border; the words carry the two-step shadow
  *   st4  it takes no pointer; the round buttons stay at 22px from the bottom, and nothing of the text moves them
  *   st5  the lists end 28px or more below their last row
@@ -255,8 +255,8 @@ async function main() {
         && Math.abs(g.before.w - (g.w + 32)) < 1 && Math.abs(g.before.h - (g.h + 16)) < 1 && g.before.border === "0px/0px",
         "st3 the patch is 8px beyond the words above and below and 16px at the sides, with no border", g.before);
       const alpha = /(?:\/\s*|,\s*)([\d.]+)\)$/.exec(g.before.color);
-      check(g.before.filter === "blur(2.5px)" && alpha && Math.abs(+alpha[1] - 0.26) < 0.005,
-        "st3 it blurs by 2.5px and lays --bg at 26 per cent", { filter: g.before.filter, color: g.before.color });
+      check(g.before.filter === "blur(2.5px)" && alpha && Math.abs(+alpha[1] - 0.84) < 0.005,
+        "st3 it blurs by 2.5px and lays --bg at 84 per cent", { filter: g.before.filter, color: g.before.color });
       check(g.before.composite.split(/,\s*/).every(v => v === "intersect") && (g.before.mask.match(/linear-gradient\(/g) || []).length === 2 && /rgba\(0, 0, 0, 0\)/.test(g.before.mask),
         "st3 it fades on all four sides: two gradients, intersected", { composite: g.before.composite, mask: g.before.mask.slice(0, 120) });
       check((g.shadow.match(/rgb/g) || []).length === 2 && /0px 0px 2px/.test(g.shadow) && /0px 0px 4px/.test(g.shadow) && g.shadow.indexOf(g.bg) >= 0,

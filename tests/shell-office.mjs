@@ -1293,8 +1293,10 @@ try {
     if (out.split(SENDER[k]).length !== 2) throw new Error("shell/main.js does not hold " + SENDER[k] + " exactly once");
     return out.replace(SENDER[k], SENDER[k] + " (e.__asked = e.__asked || []).push(" + JSON.stringify(k) + ");");
   }, src);
-  /* Three channels refuse with a neutral answer their caller can read as one: the host's empty description, and the picker's "null" for a find and for a name. */
+  /* Some channels refuse with a neutral answer their caller can read as one: the host's empty description, the picker's "null", no tab
+     removed, and a Reset's wait that is not known. */
   const NEUTRAL = { "etiuda:host": v => !!v && v.catalogFolder === "" && v.catalogFile === "" && v.backdrop === null,
+                    "etiuda:tabs-removed": v => v === 0, "etiuda:reset-send": v => !!v && JSON.stringify(v) === '{"waits":"unknown"}',
                     "etiuda:pick-find": v => v === "null", "etiuda:pick-intent": v => v === "null", "etiuda:pick-lang": v => v === "null", "etiuda:pick-rows": v => v === "null", "etiuda:pick-tab": v => v === "null", "etiuda:pick-who": v => v === "null" };
   const refusal = (v, ch) => v === undefined || v === null || v === false || v === "" || v === "[]"
     || (Array.isArray(v) && v.length === 0) || (!!v && typeof v === "object" && v.ok === false)

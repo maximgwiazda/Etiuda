@@ -582,6 +582,20 @@ function f10(how) {
   check(JSON.stringify(lost) === JSON.stringify(how.say), "f10 deleting " + how.what + " says " + (how.say.length ? how.say[0] : "nothing of conversations") + ": " + brief({ text }));
 }
 
+/* (f11) A CONVERSATION NAMED, OR HOLDING ONLY THE REPLIES COPIED IN IT, IS WORK: the page's judgement (tabs.js tabHasWork), which a
+   revision waits on, and the shell's (tabsWork), by which an account's end seals the conversations and its return brings them back, agree. */
+function f11() {
+  const tabsSrc = textOf("src/modules/tabs.js"), main = textOf("shell/main.js");
+  const page = new Function(extractDecl(tabsSrc, "function tabHasWork(") + "\nreturn tabHasWork;")();
+  const shell = new Function(extractDecl(main, "function tabsWork(") + "\nreturn tabsWork;")();
+  const named = { id: "t1", customName: "Order 4471", pax: "", path: [], log: [] };
+  const copied = { id: "t2", pax: "", path: ["c1"], log: [{ id: "c1", at: 1, l: "en", b: 0 }] };
+  const blank = { id: "t3", pax: "", customName: " ", path: [], log: [] };
+  const pageSays = [named, copied, blank].map(page), shellSays = shell(JSON.stringify({ v: 1, tabs: [named, copied, blank] })).map(t => t.id);
+  check(pageSays.join() === "true,true,false" && shellSays.join() === "t1,t2",
+    "f11 a conversation with a name of its own, or only replies copied in it, is work to the page and to the shell, and a blank one is not: " + brief({ pageSays, shellSays }));
+}
+
 /* (f5) A RESET THAT CANNOT DISARM: the pass completes but the pending marker will not unlink that once. Today the pass answers done,
    the marker stays, and the next start runs the whole reset again over the desk made since. Stop the reset, the same. */
 function f5(how) {
@@ -640,7 +654,7 @@ function r5(how) {
 const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 facts", f4facts], ["f10 one", () => f10({ what: "the loaded catalog with one conversation working", loaded: true, working: [true, false], say: ["A conversation in progress will be lost."] })],
   ["f10 two", () => f10({ what: "the loaded catalog with two conversations working", loaded: true, working: [true, true], say: ["Conversations in progress will be lost: 2."] })],
   ["f10 none", () => f10({ what: "the loaded catalog with no conversation working", loaded: true, working: [false, false], say: [] })],
-  ["f10 other", () => f10({ what: "a catalog that is not loaded", loaded: false, working: [true, true], say: [] })],
+  ["f10 other", () => f10({ what: "a catalog that is not loaded", loaded: false, working: [true, true], say: [] })], ["f11", f11],
   ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["R5", () => r5("done")], ["R5 stop", () => r5("stop")], ["R5 stub", () => r5("stub")], ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)],
   ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
