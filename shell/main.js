@@ -8882,8 +8882,9 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   if (owed) {
     try {
       resetLeaveAdd(owed);
-      /* A Reset that then stops short keeps this computer's key, and it enrols again under it. */
-      if (owed.store) storeAway((storeLocal() || storeLeaveKeys()).rt, "left");
+      /* A Reset that then stops short keeps this computer's key, and it enrols again under it. Its sync is stopped first: a cycle ending before
+         the leave reaches the relay would send the place and let the note go. */
+      if (owed.store) { storeSyncStop(); storeAway((storeLocal() || storeLeaveKeys()).rt, "left"); }
     } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
