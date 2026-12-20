@@ -9149,7 +9149,7 @@ const CARD_B = {
         const look = [tpl.indexOf(".modal.ed-rest:not([hidden]) .modal-bg{animation:none;opacity:0;transition:opacity var(--m-fly) ease}") >= 0,
           tpl.indexOf(".modal.ed-rest{z-index:56;pointer-events:none}") >= 0,
           tpl.indexOf(".modal .modal-card.ed-min{display:none}") >= 0,
-          tpl.indexOf("body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest)){background:var(--bg)}") >= 0,
+          tpl.indexOf("body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest):not(.e-under-door)){background:var(--bg)}") >= 0,
           tpl.indexOf("body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app-region:no-drag}") >= 0].join(",");
         return eq(["not under " + okUnder.join("/"), "not over " + okOver.join("/"), rise > rest, look].join(" | "),
           "not under  | not over  | true | true,true,true,true,true");

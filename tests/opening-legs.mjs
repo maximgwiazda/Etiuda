@@ -27,6 +27,9 @@
  *       100, 125 and 150 per cent and at 110 and 137.5, where the band's foot falls between two pixels: in the frames
  *       the compositor made, in device pixels, no row of the band changes and the mark's centre and size hold to the
  *       end, with a catalog loaded and with none, and the header row's box never changes in layout
+ *   o17 the same on a start signed out, at each Size of 75, 90, 100 and 125 on a display of 100, 125 and 150 per cent: under
+ *       the opening, on the sign-in screen, signed in and signed out again the band is one height, as painted and as
+ *       published, and its mark stands at one place; its plant takes the tab strip out of the layout on the sign-in screen
  *   o16 the name's second word stands at 72 per cent of the ink and its first at the whole of it, on the band and in
  *       About, light and dark: that tone from the first frame of the opening to the last, the two words never moving
  *       against one another, and the name as wide as the same words set as one run, to the 1/64 px the browser lays a run out in
@@ -396,14 +399,27 @@ async function blendRun(browser, decoder, theme, press, when) {
    column left of the tile, every row of it and none below; the last frame is what each is held to. The
    mark turns, so it is its centre and its spread that are held, from the first frame after the flight's end. */
 const HOLD_SCALES = [1, 1.25, 1.5, 1.1, 1.375];
+const DOOR_SCALES = [...new Set([0.75, 0.9, 1, 1.25].flatMap(size => [1, 1.25, 1.5].map(display => size * display)))];
 const HOLD_LEVELS = 6, HOLD_PLACE = 0.2, HOLD_SIZE = 0.015, HOLD_FRAMES = 15;
 const SAMPLE = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8");
-async function holdRun(browser, decoder, scale, theme, catalog) {
+const DOOR_OUT = { offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true };
+const DOOR_IN = { offered: ["microsoft", "google"], signedIn: "microsoft", seat: "held", works: true, registered: true, online: true, reached: true };
+/* `door`: the start is signed out, and the page then signs in and out again; `sheet`: rules laid over the page's own. The header's
+   ground ends at the band's foot and tints the pixel row the two share at a fractional scale; the sign-in screen has none there. */
+const DOOR_LEVELS = 12;
+async function holdRun(browser, decoder, scale, theme, catalog, door, sheet) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
-  await page.evaluateOnNewDocument(theme => {
+  await page.evaluateOnNewDocument((theme, out, sheet) => {
     try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eFirstSigninSeen", "eNameAsked"]) localStorage.setItem(k, "1"); localStorage.setItem("eTheme", theme); } catch (e) {}
     window.E_HOST = { platform: "win32", backdrop: "acrylic" };
+    if (out) {
+      let view = out;
+      const heard = [];
+      Object.assign(window.E_HOST, { signinState: () => view, onSignin: fn => { heard.push(fn); } });
+      window.__view = v => { view = v; heard.forEach(fn => fn(v)); };
+    }
+    if (sheet) addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = sheet; document.head.appendChild(s); });
     window.__hold = [];
     const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(" "); };
     const tick = ts => {
@@ -411,11 +427,12 @@ async function holdRun(browser, decoder, scale, theme, catalog) {
       const row = document.querySelector(".row"), tile = document.querySelector(".brand-tile");
       const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
       if (row && tile) window.__hold.push({ t: performance.timeOrigin + ts, row: box(row), tile: box(tile),
+        band: document.documentElement.style.getPropertyValue("--band-h"), door: document.body.classList.contains("e-first-signin"),
         landed: document.body.classList.contains("e-launch-landed"), done: !!(s && s.ended) && !document.querySelector(".e-launch-veil") });
     };
     requestAnimationFrame(tick);
-  }, theme);
-  await seatPage(page);
+  }, theme, door ? DOOR_OUT : null, sheet || "");
+  if (!door) await seatPage(page);
   if (catalog) {
     await E.seedCatalog(page, SAMPLE);
     await page.goto("file://" + ENGINE_HTML);
@@ -435,6 +452,7 @@ async function holdRun(browser, decoder, scale, theme, catalog) {
   if (catalog) await page.reload(); else await page.goto("file://" + ENGINE_HTML);
   await waitLaunchGone(page);
   await sleep(600);
+  if (door) for (const v of [DOOR_IN, DOOR_OUT]) { await page.evaluate(v => window.__view(v), v); await sleep(500); }
   await cdp.send("Page.stopScreencast");
   await cdp.detach();
   const log = await page.evaluate(() => window.__hold);
@@ -444,6 +462,10 @@ async function holdRun(browser, decoder, scale, theme, catalog) {
   if (Math.abs(at.dpr - scale) > 0.001) why.push("the page ran at " + at.dpr);
   if (catalog !== at.cards > 0) why.push(at.cards + " cards drawn");
   for (const k of ["row", "tile"]) if (new Set(log.map(e => e[k])).size !== 1) why.push("the " + k + "'s box takes " + new Set(log.map(e => e[k])).size + " values");
+  const told = new Set(log.map(e => e.band).filter(Boolean));
+  if (told.size !== 1) why.push("the band's published height takes " + ([...told].join(" and ") || "none"));
+  const turns = log.filter((e, i) => i > 0 && e.door !== log[i - 1].door).length;
+  if (turns !== (door ? 3 : 0)) why.push("the sign-in screen came or went " + turns + " times");
   const landing = (log.find(e => e.landed) || {}).t || 0;
   if (!landing) { why.push("no landing was read"); return { why }; }
   const [bl, bt, bw, bh] = log[0].tile.split(" ").map(Number), foot = log[0].row.split(" ").map(Number);
@@ -478,7 +500,7 @@ async function holdRun(browser, decoder, scale, theme, catalog) {
     worst.place = Math.max(worst.place, Math.hypot(m.cx - last.cx, m.cy - last.cy));
     worst.size = Math.max(worst.size, Math.abs(m.spread / last.spread - 1));
   }
-  if (worst.band > HOLD_LEVELS) why.push("the band's row " + worst.row + " of " + last.col.length / 3 + " changes by " + worst.band + " levels at " + worst.at + " ms");
+  if (worst.band > (door ? DOOR_LEVELS : HOLD_LEVELS)) why.push("the band's row " + worst.row + " of " + last.col.length / 3 + " changes by " + worst.band + " levels at " + worst.at + " ms");
   if (worst.place > HOLD_PLACE) why.push("the mark moves by " + worst.place.toFixed(2) + " px");
   if (worst.size > HOLD_SIZE) why.push("the mark's size changes by " + (100 * worst.size).toFixed(1) + " per cent");
   return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
@@ -1115,6 +1137,26 @@ async function run() {
         seen.push([theme + (catalog ? ", a catalog loaded" : ", no catalog"), await holdRun(own, decoder, scale, theme, catalog)]);
       check(seen.every(([, r]) => !r.why.length), "o15 at " + +(100 * scale).toFixed(1) + " per cent the band and its mark stand at their final height and place from the first frame ("
         + seen.map(([k, r]) => k + ": " + (r.why.length ? r.why.join("; ") : r.said)).join("; ") + ")");
+    } finally {
+      await own.close();
+    }
+  }
+
+  /* -------------------------------------------------------------------------
+   * o17: the same through the sign-in screen, at each Size on each display
+   * ------------------------------------------------------------------------- */
+  for (const scale of DOOR_SCALES) {
+    const own = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, defaultViewport: null,
+      args: ["--no-sandbox", "--disable-gpu", "--window-size=1280,800", "--force-device-scale-factor=" + scale] });
+    try {
+      const decoder = await own.newPage(), r = await holdRun(own, decoder, scale, "light", false, true);
+      check(!r.why.length, "o17 at " + +(100 * scale).toFixed(2) + " per cent a start signed out, then signed in and out again, keeps the band's one height and its mark's one place ("
+        + (r.why.length ? r.why.join("; ") : r.said) + ")");
+      if (scale === 1 && process.env.ETIUDA_PLANTS !== "off") {
+        const p = await holdRun(own, decoder, scale, "light", false, true, "body.e-first-signin #tabsWrap{display:none!important}");
+        check(["the row's box", "the tile's box", "the band's published height", "the mark moves"].every(k => p.why.some(w => w.startsWith(k))),
+          "o17 plant: the tab strip out of the layout on the sign-in screen is caught (" + p.why.join("; ") + ")");
+      }
     } finally {
       await own.close();
     }

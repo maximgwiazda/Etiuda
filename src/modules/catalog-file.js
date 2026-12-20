@@ -12,7 +12,7 @@ import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
 import { FACTS, normWhoList } from "./stock.js";
-import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, nsGet, nsSet, nsDel, layerNsOf, eLayer, eLayers, lyGet, lySet, eDeskHome, eHomeless } from "./storage.js";
+import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, nsGet, nsSet, nsDel, layerNsOf, eLayer, eLayers, lyGet, lySet, eDeskHome, eHomeless, eDeskHolds } from "./storage.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { esc } from "./esc.js";
 import { newCatalogId } from "./ids.js";
@@ -462,6 +462,7 @@ function writeDeskBranch(){
   });
   return branchBusy;
 }
+eDeskHolds(null, ()=>clearTimeout(branchTimer));
 function scheduleDeskBranch(){
   if(!eHasBranch()) return;
   clearTimeout(branchTimer);

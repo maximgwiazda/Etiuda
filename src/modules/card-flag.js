@@ -244,6 +244,7 @@ function settleFlags(catalog,doc,ns){
 }
 
 export {
+  flagSha256,
   flagOffered,
   flagCard,
   flagNote,

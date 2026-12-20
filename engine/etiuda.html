@@ -705,7 +705,7 @@ body.e-backdrop{background:transparent}
    band pixel the tint leaves uncovered arrives sharp however heavy the scrim. Measured with a
    dialog up, band alpha .93 against 1.00 over the cards and 3.0x their edge energy. The floor
    goes back under the whole window while one is open, the tint above it unchanged. */
-body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest)){background:var(--bg)}
+body.e-backdrop:has(.modal:not([hidden]):not(.ed-rest):not(.e-under-door)){background:var(--bg)}
 body.e-backdrop .dotfield{background:var(--bg)}
 body.e-backdrop header{
   background:linear-gradient(var(--header-bg) 0 0) no-repeat left bottom/100% calc(100% - var(--band-h,36px));
@@ -4026,10 +4026,14 @@ body.e-first-signin #railHit,
 body.e-first-signin #intentRail,
 body.e-first-signin #lanes,
 body.e-first-signin .fills,
-body.e-first-signin #tabsWrap,
+body.e-first-signin #sampleMark,
 body.e-first-signin .stage>.scroller>.shell{display:none!important}
+/* The tab strip leaves unseen and keeps its place: it gives the band its height, and the band is one height on every screen. */
+body.e-first-signin #tabsWrap{visibility:hidden!important} /* plant:door-band-height */
 body.e-first-signin header{padding-bottom:0;border-bottom:0}
 body.e-first-signin .stage>.dotfield{content-visibility:hidden}
+/* What stood open when the door rose over the desk (signin.js, doorCover): kept as it was, not drawn, not reached. */
+.e-under-door,.e-under-door *{visibility:hidden!important;pointer-events:none!important}
 .fs-screen{grid-area:1/1;position:relative;z-index:2;min-height:0;background:var(--bg);color:var(--ink);overflow:auto;display:flex;flex-direction:column}
 .fs-screen[hidden]{display:none!important}
 .fs-grid{display:grid;grid-template-columns:1fr 1fr;flex:1 1 auto;min-height:100%}
@@ -7325,6 +7329,7 @@ What is typed here stays in this browser.`;
     flagNote: () => flagNote,
     flagOffered: () => flagOffered,
     flagSeen: () => flagSeen,
+    flagSha256: () => flagSha256,
     flagWordsHash: () => flagWordsHash,
     settleFlags: () => settleFlags,
     unflagCard: () => unflagCard
@@ -7342,6 +7347,8 @@ What is typed here stays in this browser.`;
     eDeskFile: () => eDeskFile,
     eDeskFileShown: () => eDeskFileShown,
     eDeskFlush: () => eDeskFlush,
+    eDeskHandOver: () => eDeskHandOver,
+    eDeskHolds: () => eDeskHolds,
     eDeskHome: () => eDeskHome,
     eDeskNewer: () => eDeskNewer,
     eDeskRefused: () => eDeskRefused,
@@ -7442,6 +7449,7 @@ What is typed here stays in this browser.`;
     "keepPoolAcross",
     "restartDesk",
     "takeSyncedDesk",
+    "startForAnother",
     "scheduleDeskBranch",
     "writeDeskBranch",
     "currentCatalog",
@@ -7608,7 +7616,25 @@ What is typed here stays in this browser.`;
     if (eDeskDue || pending || eUnsaved) deskSave();
   }
   function eDeskFlush() {
+    eDeskLate.forEach((l) => {
+      if (l.send) l.send();
+    });
     if (E_DESK) deskFlush();
+  }
+  var eDeskLate = [];
+  function eDeskHolds(send, drop) {
+    eDeskLate.push({ send, drop });
+  }
+  function eDeskHandOver(own) {
+    eDeskLate.forEach((l) => l.drop());
+    [...eDeskOwed].forEach((k) => {
+      if (k !== own) eDeskOwed.delete(k);
+    });
+    [...eDeskCarried.keys()].forEach((k) => {
+      if (k !== own) eDeskCarried.delete(k);
+    });
+    if (E_DESK) deskFlush();
+    eWiping = eHandedOver = true;
   }
   function deskArm() {
     if (eDeskArmed) return;
@@ -7742,6 +7768,7 @@ What is typed here stays in this browser.`;
     }
   }
   var eWiping = false;
+  var eHandedOver = false;
   function eResetClear() {
     eWiping = true;
     if (!E_DESK) return false;
@@ -7784,6 +7811,7 @@ What is typed here stays in this browser.`;
     return ok;
   }
   function lsDel(k) {
+    if (eHandedOver) return;
     if (E_DESK && E_DESK.unread) {
       noteSave(false, k);
       return;
@@ -12011,7 +12039,8 @@ What is typed here stays in this browser.`;
     return ok;
   }
   function takePack() {
-    flushStats();
+    if (lyGet("Pack") == null) dropStats();
+    else flushStats();
     loadPack();
     ePackEpoch++;
   }
@@ -12030,6 +12059,11 @@ What is typed here stays in this browser.`;
       addEventListener("beforeunload", flushStats);
     }
   }
+  function dropStats() {
+    clearTimeout(eStatsT);
+    eStatsT = 0;
+  }
+  eDeskHolds(flushStats, dropStats);
   function flushStats() {
     if (!eStatsT) return false;
     clearTimeout(eStatsT);
@@ -13929,6 +13963,7 @@ What is typed here stays in this browser.`;
     drawPills: () => drawPills,
     drawTabList: () => drawTabList,
     drawTabs: () => drawTabs,
+    dropConversations: () => dropConversations,
     escCloseAllTabsStep: () => escCloseAllTabsStep,
     escapeHeld: () => escapeHeld,
     escapeHoldBegins: () => escapeHoldBegins,
@@ -15789,6 +15824,13 @@ What is typed here stays in this browser.`;
     saveTabSession();
     toast("All tabs closed");
     activeHeard();
+  }
+  function dropConversations() {
+    closeAllScreenTabs();
+    tabs = [blankTab()];
+    applyTab(tabs[0]);
+    clearTimeout(tabSaveTimer);
+    saveTabSession();
   }
   var askQuitting = false;
   function askClose(answer, how) {
@@ -18636,7 +18678,6 @@ What is typed here stays in this browser.`;
     edCanSave: () => edCanSave,
     edCatalogTaken: () => edCatalogTaken,
     edDirty: () => edDirty,
-    edDirtyWins: () => edDirtyWins,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
     edKeys: () => edKeys,
@@ -18653,6 +18694,7 @@ What is typed here stays in this browser.`;
     edSubjectSoon: () => edSubjectSoon,
     edToDesk: () => edToDesk,
     edToFront: () => edToFront,
+    edUnsaved: () => edUnsaved,
     edWireNav: () => edWireNav,
     mfSec: () => mfSec,
     modalFront: () => modalFront,
@@ -20248,6 +20290,9 @@ What is typed here stays in this browser.`;
     if (!kept.length) return;
     offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
   }
+  function edUnsaved() {
+    return edDirtyWins().length;
+  }
   function edDirtyWins() {
     const out = [];
     edWins.forEach((r) => {
@@ -20296,7 +20341,7 @@ What is typed here stays in this browser.`;
     return null;
   }
   function openCover() {
-    const all = document.querySelectorAll("body > .modal:not(#modal):not(.e-gone)");
+    const all = document.querySelectorAll("body > .modal:not(#modal):not(.e-gone):not(.e-under-door)");
     return all.length ? all[all.length - 1] : null;
   }
 
@@ -32832,6 +32877,25 @@ What is typed here stays in this browser.`;
     setLayer(layerNsOf(E_APPLIED));
   }
 
+  // src/modules/desk-owner.js
+  var DESK_OWNER_KEY = "eDeskOwner";
+  function deskOwnerKept() {
+    let o = null;
+    try {
+      o = JSON.parse(lsGet(DESK_OWNER_KEY) || "null");
+    } catch (e) {
+    }
+    const mark = (s) => s === "" || typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+    return o && typeof o.salt === "string" && o.salt && typeof o.by === "string" && mark(o.address) && mark(o.name) ? { salt: o.salt, by: o.by, address: o.address, name: o.name } : null;
+  }
+  function deskOwnerTake(by, salt) {
+    const s = salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const mark = (x) => x ? flagSha256(new TextEncoder().encode("etiuda-desk-owner\n" + s + "\n" + x)) : "";
+    const now = { salt: s, by, address: mark(accountAddress().toLowerCase()), name: mark(accountName()) }, text = JSON.stringify(now);
+    if (lsGet(DESK_OWNER_KEY) !== text) lsSet(DESK_OWNER_KEY, text);
+    return now;
+  }
+
   // src/modules/signin.js
   var $2 = (s) => typeof document === "undefined" ? null : $(s);
   var SIGNIN_NAMES = { microsoft: "Microsoft", google: "Google", lab: "Lab" };
@@ -33023,6 +33087,7 @@ What is typed here stays in this browser.`;
       signinV = signinRead(null);
       signinHasView = false;
     }
+    if (doorLand && signinHasView && !deskWorks() && !firstSigninStands()) queueMicrotask(raiseDoor);
     return signinV;
   }
   function deskWorks(v) {
@@ -33050,6 +33115,7 @@ What is typed here stays in this browser.`;
   var firstSigninPending = false;
   var firstSigninOpen = false;
   var firstSigninWaits = [];
+  var doorLand = null;
   function firstSigninStands() {
     return !!(firstSigninPending || firstSigninOpen);
   }
@@ -33133,13 +33199,24 @@ What is typed here stays in this browser.`;
       el.setAttribute("aria-hidden", "false");
     }
     paintFirstSignin();
-    if (el) doorFocus(el, "");
+    const ask2 = doorAsk();
+    if (!(ask2 && ask2.contains(document.activeElement))) doorKeys();
+    doorWatch();
+  }
+  function firstSigninKeys() {
+    const a = document.activeElement;
+    if (firstSigninOpen && (!a || a === document.body)) doorKeys();
   }
   function closeFirstSignin() {
     if (!firstSigninPending && !firstSigninOpen) return;
     firstSigninPending = false;
     firstSigninOpen = false;
     doorMoreOpen = false;
+    doorCover(false);
+    if (doorWatching) {
+      doorWatching.disconnect();
+      doorWatching = null;
+    }
     if (typeof document !== "undefined") {
       document.body.classList.remove("e-first-signin");
       const el = $2("#firstSignin");
@@ -33152,6 +33229,11 @@ What is typed here stays in this browser.`;
     tellFirstSigninClosed();
   }
   function bootFirstSignin(land) {
+    const now = (fn) => fn();
+    doorLand = typeof land === "function" ? land : now;
+    if (doorLand !== now) land(() => {
+      doorLand = now;
+    });
     if (!firstSigninPending && !firstSigninOpen && !firstSigninDue()) return;
     if (!firstSigninDue()) {
       if (firstSigninOpen) closeFirstSignin();
@@ -33159,16 +33241,75 @@ What is typed here stays in this browser.`;
       tellFirstSigninClosed();
       return;
     }
+    landDoor();
+  }
+  function landDoor() {
     firstSigninPending = true;
-    const run = () => {
+    doorLand(() => {
       if (!firstSigninDue()) {
         closeFirstSignin();
         return;
       }
       openFirstSignin();
-    };
-    if (typeof land === "function") land(run);
-    else run();
+    });
+  }
+  function raiseDoor() {
+    if (!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
+    try {
+      eDeskFlush();
+    } catch (e) {
+    }
+    try {
+      const h = eHost();
+      if (h && typeof h.closePicker === "function") h.closePicker();
+    } catch (e) {
+    }
+    if (signinOpen) closeSigninPanel(false);
+    if (scCaptureId) {
+      scStopCapture();
+      if (scRepaint) scRepaint();
+    }
+    doorCover(true);
+    landDoor();
+    return true;
+  }
+  var DOOR_LEAVES = "header,#doorBand,#main,#toast,#eSay,#stx,#eProxyAsk,#eCloseAsk,#eRescue,#eTestBand,.e-launch-veil";
+  function doorCover(on) {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    if (!on) {
+      document.querySelectorAll(".e-under-door").forEach((el) => el.classList.remove("e-under-door"));
+      return;
+    }
+    Array.prototype.forEach.call(document.body.children || [], (el) => {
+      if (!el.hidden && !el.matches(DOOR_LEAVES)) el.classList.add("e-under-door");
+    });
+    const undo = document.getElementById("eUndo");
+    if (undo) undo.classList.add("e-under-door");
+  }
+  var DOOR_ASK = "body > .bub:not(.e-under-door):not(.e-gone):not([hidden])";
+  function doorAsk(at) {
+    if (at !== void 0) return at && typeof at.closest === "function" ? at.closest(DOOR_ASK) : null;
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return null;
+    const all = document.querySelectorAll(DOOR_ASK);
+    return all.length ? all[all.length - 1] : null;
+  }
+  function doorKeys() {
+    const ask2 = doorAsk(), el = $2("#firstSignin");
+    if (ask2 && ask2.getAttribute("role") !== "alert") {
+      doorFocus(ask2, "input, .btn.primary");
+      return;
+    }
+    if (el) doorFocus(el, "");
+  }
+  var doorWatching = null;
+  function doorWatch() {
+    if (doorWatching || typeof MutationObserver !== "function") return;
+    doorWatching = new MutationObserver((ms) => {
+      if (!ms.some((m) => m.type === "attributes" ? m.target.inert : m.target === document.body && m.removedNodes.length > 0)) return;
+      const at = document.activeElement;
+      if (!at || at === document.body || at.closest("[inert]")) doorKeys();
+    });
+    doorWatching.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
   }
   function signinOwnTrialWords(v) {
     return [
@@ -34066,10 +34207,33 @@ What is typed here stays in this browser.`;
       again();
     }
   }
+  var deskWho = null;
+  var deskWhoLeft = false;
+  var deskLeaving = false;
+  function deskChangedHands() {
+    if (!deskWho) deskWho = deskOwnerKept();
+    if (deskWho && !deskWorks()) {
+      if (!signinV.signedIn) deskWhoLeft = true;
+      return false;
+    }
+    if (!signinV.signedIn) return false;
+    const was = deskWho, left = deskWhoLeft, now = deskWho = deskOwnerTake(signinV.signedIn, was ? was.salt : "");
+    deskWhoLeft = false;
+    if (!was) return false;
+    if (was.by !== now.by) return true;
+    if (was.address && now.address) return was.address !== now.address;
+    if (was.name && now.name) return was.name !== now.name;
+    return left;
+  }
   function signinChanged(v, answered) {
-    const wasWorking = signinHasView && deskWorks();
+    if (deskLeaving) return;
     signinV = signinRead(v);
     signinHasView = true;
+    if (deskChangedHands() && typeof hooks.startForAnother === "function") {
+      deskLeaving = true;
+      hooks.startForAnother();
+      return;
+    }
     paintSigninButton();
     signinLeftSay(signinV);
     if (firstSigninOpen || firstSigninPending) {
@@ -34082,18 +34246,7 @@ What is typed here stays in this browser.`;
       signinTell();
       return;
     }
-    if (wasWorking && !deskWorks()) {
-      try {
-        eDeskFlush();
-      } catch (e) {
-      }
-      try {
-        const h = eHost();
-        if (h && typeof h.closePicker === "function") h.closePicker();
-      } catch (e) {
-      }
-      if (signinOpen) closeSigninPanel(false);
-      openFirstSignin();
+    if (raiseDoor()) {
       signinTell();
       return;
     }
@@ -34554,6 +34707,7 @@ What is typed here stays in this browser.`;
     const h = signinHost();
     if (!h) return;
     signinLeftSay(signinNow());
+    deskChangedHands();
     firstSigninPending = firstSigninDue();
     if (typeof h.onSignin === "function") h.onSignin((v) => signinChanged(v, false));
     if (typeof h.onStore === "function") h.onStore(() => syncChanged());
@@ -35124,7 +35278,7 @@ What is typed here stays in this browser.`;
     }
     try {
       const a = document.activeElement;
-      if (a && a !== document.body && typeof a.blur === "function" && !(a.closest && a.closest(".modal"))) a.blur();
+      if (a && a !== document.body && typeof a.blur === "function" && !(a.closest && a.closest(".modal,#firstSignin"))) a.blur();
     } catch (_) {
     }
     const el = els[0];
@@ -35150,7 +35304,9 @@ What is typed here stays in this browser.`;
   }
   function wireOnOpen() {
     deskLaunch();
-    bootFirstSignin(whenLaunchLanded);
+    let land = whenLaunchLanded;
+    if (mgReduceMotion()) land = null;
+    bootFirstSignin(land);
     markEReady();
     const formed = (fn) => whenLaunchLanded(fn);
     const MENU_WARM_MS = 900;
@@ -35161,8 +35317,12 @@ What is typed here stays in this browser.`;
     focusFirstEntryOnOpen();
     requestAnimationFrame(() => requestAnimationFrame(focusFirstEntryOnOpen));
     formed(() => {
-      if (firstSigninStands()) onFirstSigninClosed(focusEmptyLoadOnOpen);
-      else focusEmptyLoadOnOpen();
+      if (!firstSigninStands()) {
+        focusEmptyLoadOnOpen();
+        return;
+      }
+      firstSigninKeys();
+      onFirstSigninClosed(focusEmptyLoadOnOpen);
     });
     lastGreet = greeting();
     setInterval(() => {
@@ -36907,6 +37067,7 @@ What is typed here stays in this browser.`;
     });
     return branchBusy;
   }
+  eDeskHolds(null, () => clearTimeout(branchTimer));
   function scheduleDeskBranch() {
     if (!eHasBranch()) return;
     clearTimeout(branchTimer);
@@ -45549,6 +45710,7 @@ What is typed here stays in this browser.`;
   var sxEscWired = false;
   function onSectionEscape(e) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
+    if (firstSigninOpenNow()) return;
     if (screenOn !== "settings" || !sxOn || sxOn === "all" || String(sxQuery || "").trim()) return;
     if (scCaptureId || hkListening) return;
     const target = e.target, tag = target && target.tagName;
@@ -47548,7 +47710,9 @@ What is typed here stays in this browser.`;
           const doorEsc = e.key === "Escape" || eventMatchesAction(e, "escape");
           const doorCopy = inDoor && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (act.tagName || "").toLowerCase() === "input" && (e.key === "c" || e.key === "C" || e.key === "a" || e.key === "A");
           const doorQuit = e.altKey && e.key === "F4";
-          if (!doorTab && !doorPress2 && !doorEsc && !doorCopy && !doorQuit && (e.key === "Control" || e.key === "Meta" || targetOutside)) {
+          let asked = false;
+          if (targetOutside && doorAsk(e.target)) asked = true;
+          if (!doorTab && !doorPress2 && !doorEsc && !doorCopy && !doorQuit && (e.key === "Control" || e.key === "Meta" || targetOutside && !asked)) {
             e.preventDefault();
             if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
             else e.stopPropagation();
@@ -47613,8 +47777,12 @@ What is typed here stays in this browser.`;
       let doorLock = false;
       if (firstSigninOpenNow() && !openCover()) doorLock = true;
       if (doorLock) {
+        let ask2 = null;
+        ask2 = doorAsk(e.target || null);
         if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
-          const to = tabTargetIn($("#firstSignin"), e.shiftKey);
+          const door = $("#firstSignin"), next = ask2 ? null : doorAsk();
+          let to = tabTargetIn(ask2 || door, e.shiftKey);
+          if (to && next && door.contains(document.activeElement)) to = tabTargetIn(next, e.shiftKey) || to;
           if (to) {
             e.preventDefault();
             try {
@@ -47625,6 +47793,7 @@ What is typed here stays in this browser.`;
           }
           return;
         }
+        if (ask2) return;
         const fs = $("#firstSignin"), act = document.activeElement;
         const targetOutside = !!(e.target && e.target !== window && e.target !== document && e.target !== document.body && e.target !== document.documentElement && (!fs || typeof fs.contains !== "function" || !fs.contains(e.target)));
         const inDoor = !targetOutside && !!(fs && act && typeof fs.contains === "function" && fs.contains(act));
@@ -48518,6 +48687,7 @@ What is typed here stays in this browser.`;
   var restart_exports = {};
   __export(restart_exports, {
     restartDesk: () => restartDesk,
+    startForAnother: () => startForAnother,
     takeSyncedDesk: () => takeSyncedDesk
   });
   function restartDesk() {
@@ -48557,6 +48727,14 @@ What is typed here stays in this browser.`;
     tourAfterRestart();
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
+  }
+  function startForAnother() {
+    try {
+      dropConversations();
+    } catch (e) {
+    }
+    eDeskHandOver(DESK_OWNER_KEY);
+    location.reload();
   }
   function takeSyncedDesk(keys) {
     if (keys.indexOf(E_CATALOG_STORE) > -1) {
@@ -49382,6 +49560,7 @@ What is typed here stays in this browser.`;
   }
   function proxyAskTyping() {
     const a = document.activeElement;
+    if (a && (a.readOnly || typeof a.closest === "function" && a.closest("[inert]"))) return false;
     return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable));
   }
   function proxyAskOpen(q) {
@@ -49581,10 +49760,11 @@ What is typed here stays in this browser.`;
       offerPickedCatalog: eOfferPickedCatalog,
       restartDesk,
       takeSyncedDesk,
+      startForAnother,
       runShortcut,
       saveOwnWork,
       betweenConversations,
-      unsavedEditors: () => edDirtyWins().length
+      unsavedEditors: edUnsaved
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();

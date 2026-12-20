@@ -18,7 +18,7 @@ import { closeNotePane } from "./note-pane.js";
 import { eHost } from "./host.js";
 import { closeMoreMenu, closeSettingsMenu } from "./header-menus.js";
 import { closeTabList, escapeHoldBegins } from "./tabs.js";
-import { firstSigninOpenNow } from "./signin.js";
+import { doorAsk, firstSigninOpenNow } from "./signin.js";
 import { hooks } from "./hooks.js";
 
 /* Reaching for the search box dismisses the loose overlays: quick facts and the settings
@@ -68,7 +68,9 @@ function wireCaptureKeydown(){
         const doorEsc=e.key==="Escape" || eventMatchesAction(e,"escape");
         const doorCopy=inDoor && (e.ctrlKey||e.metaKey) && !e.altKey && !e.shiftKey && (act.tagName||"").toLowerCase()==="input" && (e.key==="c"||e.key==="C"||e.key==="a"||e.key==="A");
         const doorQuit=e.altKey && e.key==="F4";
-        if(!doorTab && !doorPress && !doorEsc && !doorCopy && !doorQuit && (e.key==="Control" || e.key==="Meta" || targetOutside)){
+        let asked=false;
+        if(targetOutside && doorAsk(e.target)) asked=true; /* plant:door-ask-typed */
+        if(!doorTab && !doorPress && !doorEsc && !doorCopy && !doorQuit && (e.key==="Control" || e.key==="Meta" || (targetOutside && !asked))){
           e.preventDefault();
           if(typeof e.stopImmediatePropagation==="function") e.stopImmediatePropagation();
           else e.stopPropagation();
@@ -128,15 +130,21 @@ function wireGlobalKeydown(){
     if(scCaptureId) return;
 
     /* THE DOOR HOLDS THE KEYBOARD: Tab walks #firstSignin's controls and Enter/Space reach a focused one as the
-       browser gives them; Escape, Ctrl+Z's standing undo and every action key or chord are held back here. */
+       browser gives them; Escape, Ctrl+Z's standing undo and every action key or chord are held back here. A question standing
+       over the door has its own keys, Tab staying within it, and Tab past the door's last control reaches one. */
     let doorLock=false;
     if(firstSigninOpenNow() && !openCover()) doorLock=true; /* plant:door-key-lock */
     if(doorLock){
+      let ask=null;
+      ask=doorAsk(e.target||null); /* plant:door-ask-keys */
       if(e.key==="Tab" && !e.ctrlKey && !e.altKey && !e.metaKey){
-        const to=tabTargetIn($("#firstSignin"), e.shiftKey);
+        const door=$("#firstSignin"), next=ask ? null : doorAsk();
+        let to=tabTargetIn(ask||door, e.shiftKey);
+        if(to && next && door.contains(document.activeElement)) to=tabTargetIn(next, e.shiftKey)||to; /* plant:door-ask-reached */
         if(to){ e.preventDefault(); try{ to.focus({preventScroll:true}); }catch(x){ to.focus(); } }
         return;
       }
+      if(ask) return;
       const fs=$("#firstSignin"), act=document.activeElement;
       const targetOutside=!!(e.target && e.target!==window && e.target!==document && e.target!==document.body && e.target!==document.documentElement
         && (!fs || typeof fs.contains!=="function" || !fs.contains(e.target)));
