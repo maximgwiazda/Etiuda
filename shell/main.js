@@ -12400,7 +12400,8 @@ function signinOutAgain() {
   return signinOutSend(s.out); /* plant:out-again */
 }
 /* RESET SIGNS OUT FIRST. The reset removes this desk's key, so what the key owes is settled before: where an account is held or a sign
-   out is owed, its signout/desk, and where a store's keys are held, the store's leave at its relay. What does not reach is kept in
+   out is owed, its signout/desk, and where a store's keys are held, the store's leave at its relay, unless the person's synced copy has no
+   other holder (storeCarried). What does not reach is kept in
    RESET_LEAVE_NAME, which the reset keeps, with the old key still sealed, and sent after the reset (resetLeaveAgain). */
 const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8;
 function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
@@ -12426,8 +12427,14 @@ function resetLeaveOwed() {
   const out = signinOutWanted(s, me) || (!s.held && s.out === me.key);
   const keys = storeLocal() || storeLeaveKeys();
   let store = "";
-  if (keys) { try { store = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { store = ""; } }
+  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */ try { store = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { store = ""; } }
   return out || store ? { desk: me.key, priv: deskBranch.sign.priv, out: out, store: store } : null;
+}
+/* Whether this computer may leave store `rt` with nothing lost: another computer holds all it synced there (sync.cjs carried). Where none does
+   it stays on the relay's list, so the person signing in again, on this computer or another, finds the copy. */
+function storeCarried(rt) {
+  const sync = storeSyncOf();
+  return !sync || sync.state().rt !== rt || sync.carried();
 }
 /* What a reset owes, sent under the key it was owed for, each part taken off once it is taken. Resolves whether nothing is owed now. */
 let resetLeaveFlight = null;

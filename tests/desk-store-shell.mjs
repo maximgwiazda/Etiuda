@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 338;
+const EXPECTED = 341;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3464,6 +3464,43 @@ async function resetApartScene(src) {
   return { ok: !!ans && ans.ok === true && out.done && out.alpha && control, detail: brief({ ans, out, control }) };
 }
 
+/* (rs5) THE SYNCED COPY OUTLASTS THE RESET: on the person's only computer, and where another has not yet taken the last of it, the computer
+   stays on the relay's list, so the person signing in on the new desk has it all back and the other computer takes what it lacked; where the
+   other holds everything, the computer leaves the list as it goes. */
+async function resetCopyScene(src) {
+  const run = async how => {
+    const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, dir = T.storeSyncFolder();
+    fs.mkdirSync(dir, { recursive: true });
+    let two = null;
+    const other = async () => { await two.storeTurn(); await roundOf(two); await roundOf(two); };
+    if (how !== "alone") {
+      two = boot(src, { world: w, held: true, lab: labOf() }).T;
+      two.branchIdentity(true);
+      await two.signinRenewNow();
+      if (two.get().storeFlight) await two.get().storeFlight;
+      await T.storeTurn();
+    }
+    fs.writeFileSync(path.join(dir, "alpha.ec"), ecText("alpha", "synced"));
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T);
+    if (how === "held") { await other(); await roundOf(T); }
+    const A = { held: T.signinState().held, file: w.file }, from = w.relayAt.length;
+    const ans = await r.shell.ipc.handle["etiuda:desk-reset"](PAGE_EVENT, true);
+    const left = w.relayAt.slice(from).filter(x => /\/leave$/.test(x)).length;
+    for (const s of [T.get().storeSyncing]) if (s) s.stop();
+    clearTimeout(T.get().storeSyncTimer);
+    const n = await startedFor(src, w, UD, A);
+    for (let i = 0; i < 3; i++) { await roundOf(n.T); if (two) await other(); }
+    const out = { went: !!ans && ans.ok === true, fresh: n.fresh.cards === "" && n.fresh.lists === "", left, cards: cardsOf(UD), alpha: readIf(path.join(n.T.storeSyncFolder(), "alpha.ec")) === ecText("alpha", "synced"),
+      other: !two || readIf(path.join(two.storeSyncFolder(), "alpha.ec")) === ecText("alpha", "synced"), line: n.T.storeView().line };
+    for (const x of [n.T, two]) { const s = x && x.get().storeSyncing; if (s) s.stop(); }
+    out.ok = out.went && out.fresh && out.cards === "a1" && out.alpha && out.other && out.line === "on" && left === (how === "held" ? 1 : 0);
+    return out;
+  };
+  const out = { alone: await run("alone"), late: await run("late"), held: await run("held") };
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
+
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
    to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
 async function ownFolderScene(src) {
@@ -4067,6 +4104,7 @@ const LEGS = [
   ["sa13", ownFolderScene, "catalogs an account left in the desk's own folder before it chose another go aside with it, show to nobody else and come back there, another's Reset in between included"],
   ["rs1", resetKeepsScene, "B's Reset, the sign-in gone while it waits and its first pass stopped partway, keeps A's set-aside work and versions and whatever names no owner, and takes B's own earlier set; A signing in on the fresh desk has it all back, and A's unsent work syncs"],
   ["rs2", resetSignedOutScene, "signed out the shell refuses a Reset: nothing is staged and nothing changes"],
+  ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
   ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
@@ -4260,6 +4298,8 @@ const PLANTS = [
   ["rs1", swap("who: who, apart: storeApart()", "who: storeSeatedWho(), apart: storeApart()"), "whose Reset it is read after the sign-out it sends"],
   ["rs1", swap("  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */\n", ""), "A's sync taken up without its ledger, so its own unsent edit reads as a conflict"],
   ["rs2", swap("  if (!signinState().held) return { ok: false, reason: \"signed-out\" }; /* plant:reset-signed-out */\n", ""), "a Reset taken with nobody signed in"],
+  ["rs5", swap("  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */", "  if (keys) { /* plant:reset-copy-kept */"), "the computer leaving the list with the only copy"],
+  ["rs5", swap("sync.state().rt !== rt || sync.carried();", "sync.state().rt !== rt;"), "a computer whose place another holds left on the list"],
   ["rs3", swap(" && o.apart !== true; /* plant:reset-apart */", "; /* plant:reset-apart */"), "another account's catalogs in the default folder removed"],
   /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],

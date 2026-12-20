@@ -1188,7 +1188,7 @@ async function leaveScene(main, M, swap) {
     const stand = {
       app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, writeReplacing: (p, s) => fs.writeFileSync(p, s),
       signinState: () => ({ held: w.held ? { provider: "microsoft" } : null, out: w.out }), branchIdentity: () => ({ id: "k-" + crypto.createHash("sha256").update(Buffer.from(w.branch.sign.pub, "hex")).digest("hex").slice(0, 16), key: w.branch.sign.pub }),
-      signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, StoreLib: () => ST,
+      signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, storeCarried: () => true, StoreLib: () => ST,
       harnessLaunch: () => false, signinLabHeld: () => false, net: { fetch() {} },
       signinIo: () => ({ serviceAsk: async (url, body) => { if (!w.online) throw new Error("offline"); w.posted.push({ url, body }); return { status: 200, bytes: Buffer.from("{\"ok\":true}") }; } }),
       storeRelayAt: () => keys.url, storeRelayPost: async (url, body) => { if (!w.online) return { ok: false, why: "relay" }; w.relay.push({ url, body }); return { ok: true }; },

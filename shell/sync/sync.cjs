@@ -756,6 +756,14 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
+  /* Whether another computer on the list holds all this one's place does, each item as it stands there or later. A computer that leaves the
+     list is read by none after, so until then what it synced last is in no one else's reach. */
+  function carried() {
+    const b = state.rt ? o.io(mirrorOf(state.rt)).read(syncRel(o.me.id)) : null;
+    if (!b) return true;
+    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(o.io(mirrorOf(state.rt)), state.rt).list;
+    return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i]))));
+  }
   /* The person has opened the notice of the versions kept: each kept now is marked so, and only the desk counts it; the copies stay. */
   function opened() {
     if (!state.kept.some(k => !k.opened)) return false;
@@ -763,7 +771,7 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
-  return { turn, merge, stop, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated };
+  return { turn, merge, stop, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,
