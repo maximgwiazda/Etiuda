@@ -196,6 +196,23 @@ const CAT_ICON_HINTS=[
   [/hold|wait|pause/i,"pause"],[/idle|time|remind/i,"clock"],
   [/change|amend|modif/i,"undo"]
 ];
+/* A Polish name's drawing, read before the English hints, first match wins, stems without regard to case. The order matters (a bag before
+   a plane, a payment before a document). A whole word counts Polish letters as letters, which \b does not. Studio holds the same list. */
+const CAT_ICON_HINTS_PL=[
+  [/bagaż|waliz/iu,"bag"],[/prezent|upomin|bon podar|bony/iu,"gift"],[/miejsc/iu,"seat"],
+  [/rodo|prywatn|prawn|danych|dane osob/iu,"lock"],[/bezpiecz|weryfik|tożsam/iu,"shield"],
+  [/zwrot/iu,"undo"],[/płatn|faktur|rachun|opłat/iu,"card"],[/nazwisk|paszport/iu,"idcard"],
+  [/reklamac|skarg|dokument|formularz/iu,"doc"],[/odpraw/iu,"pass"],[/rezerwac/iu,"calendar"],
+  [/konto|konta|logowan|hasł/iu,"key"],[/profil|klient|pasażer/iu,"person"],
+  [/opóźn|odwoł|anulow|strajk|zakłóc/iu,"bolt"],
+  [/samolot|podróż|(?<![\p{L}\p{N}])(?:lot|loty|lotów|lotu)(?![\p{L}\p{N}])/iu,"plane"],
+  [/samoch|parking|taks/iu,"car"],[/asyst|niepełnospr|szczególn/iu,"access"],
+  [/powit|otwar|początk|wstęp/iu,"bubble"],[/zakończ|pożegn|zamkn/iu,"check"],
+  [/przepros|eskalac/iu,"heart"],[/notat|wewnętrzn|komentarz/iu,"note"],
+  [/partner|agencj|pośredni/iu,"circles"],[/podział|rozdziel/iu,"split"],
+  [/dziec|niemowl|rodzin|małolet/iu,"child"],[/powiąz/iu,"link"],[/oczekiw|czekan|wstrzym/iu,"pause"],
+  [/przypomn|termin|godzin/iu,"clock"],[/zmian/iu,"undo"]
+];
 const ICON_STAR_ON=_svg("ic ic-fill",_STAR);
 const ICON_STAR_OFF=_svg("ic",_STAR);
 /* "This looks wrong": a pole and its pennant, the pennant filled where the flag is lit. */
@@ -297,7 +314,7 @@ export {
   ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_ROLE_ALWAYS, _svg, ICON_EDIT, ICON_TRASH, _STAR, _NOTE,
   ICON_ALL, catIconInner, CAT_ICONS, CAT_ICONS_CATALOG, CAT_COLORS_CATALOG, setCatalogCatLooks,
   CAT_LABELS_PL, CAT_LABELS_BY_LANG, setCatalogCatLabels, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_MUSIC, CAT_ICON_KEYS,
-  CAT_ICON_HINTS, ICON_STAR_ON, ICON_STAR_OFF, ICON_FLAG, ICON_INTENT_LINK, ICON_PLUS, fillProseIcons,
+  CAT_ICON_HINTS, CAT_ICON_HINTS_PL, ICON_STAR_ON, ICON_STAR_OFF, ICON_FLAG, ICON_INTENT_LINK, ICON_PLUS, fillProseIcons,
   ICON_CHEVRON_R, ICON_X, ICON_MIN, ICON_FOLDER, ICON_LOCK, ICON_LOCK_OPEN, ICON_TAB_X, ICON_TAB_ADD,
   ICON_AWAITING, ICON_LINT_WARNING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_SHIELD_SIGNED, ICON_SHIELD_NONE, ICON_SHIELD_CHANGED, ICON_PERSON, ICON_DOC,
   ICON_TEAM, ICON_STAMP, ICON_DESK, ICON_LOOK, ICON_SHARE,
