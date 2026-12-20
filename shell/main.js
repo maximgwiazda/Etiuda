@@ -8273,6 +8273,8 @@ function closeAnswered(win, a) {
   }
   if (a === "stay") {
     clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false;
+    /* Cancel keeps the program, so the seal the quit wrote must not outlive it to bring conversations back at a later close. */
+    if (win.etiudaQuitSealed) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
     win.etiudaQuitAsked = false; win.etiudaQuitSealed = false;
     return;
   }

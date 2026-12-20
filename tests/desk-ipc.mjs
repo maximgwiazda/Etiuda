@@ -1909,7 +1909,7 @@ try {
       mainTest.closeAnswered(dw, "asked");
       const shown = dw.shows;
       mainTest.closeAnswered(dw, "stay");
-      const afterStay = [q() - q0, dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked && !dw.etiudaQuitSealed].join("/");
+      const afterStay = [q() - q0, dw.etiudaCloseAsking === false && !dw.etiudaQuitAsked && !dw.etiudaQuitSealed, fs.existsSync(mainTest.tabsFile()) ? "seal kept" : "seal gone"].join("/");
       trigger();
       mainTest.closeAnswered(dw, "asked");
       mainTest.closeAnswered(dw, "close");
@@ -1947,7 +1947,7 @@ try {
     try {
       const on = await quitTrace(via, false), off = await quitTrace(via, true);
       const same = k => on[k] === off[k];
-      ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true|1" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
+      ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true/seal gone|1" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
         && same("s1") && same("s2") && same("s3") && on.x === "1/0" && off.x === "0/close";
       if (!ok) why = JSON.stringify({ on, off });
     } catch (e) { why = String(e && e.message || e).split("\n")[0]; }
