@@ -1801,6 +1801,8 @@ async function lookOutScene(src) {
 async function switchMidLookScene(src) {
   const hold = w => { let open = null; w.grantGate = new Promise(a => { open = a; }); const at = new Promise(a => { w.onGrant = a; }); return { at, open: () => open() }; };
   const r = await renewScene(src), T = r.shell.T, w = r.world, me = r.me;
+  /* The sync's first cycle done, so only the look's own calls are counted. */
+  await roundOf(T);
   const g = hold(w);
   const flight = T.storeTurn();
   await g.at;
