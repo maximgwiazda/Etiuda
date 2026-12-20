@@ -56,6 +56,7 @@ const SAME = {
   ".mg-cat-body .mg-card-lab": ".mg-card-lab",
   ".sx.lm-lib .mg-intents .manage-row.mg-int.chips-open .lw-chip": ".mg-int.chips-open .lw-chip",
   ".sx.lm-lib .mg-intents .manage-row.mg-int .lw-date": ".lw-date",
+  ".eh-row .ec-name b": ".ec-name b",
 };
 /* Boxes that clip a line and are not a line a reader is meant to finish. */
 const NOT_TEXT = {
