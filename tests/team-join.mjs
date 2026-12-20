@@ -2059,7 +2059,7 @@ try {
   /* F3: a relay desk waiting on its invitation, through the shell's own state. Before it holds a key it says what it waits for;
      once it holds the key, the shell names the team's catalog in the mirror, the page opens it on the empty
      desk with nothing pressed, and only then does the line say the catalogs are open. */
-  const OPEN_EN = "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.";
+  const OPEN_EN = "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.";
   const WAIT_EN = "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.";
   const WAIT_PL = "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.";
   const openKey = crypto.randomBytes(32);
@@ -2478,8 +2478,8 @@ try {
   put(leaveYard, "lamps.ec", P.sealCatalog(KL1, TEAM, 1, A1));
   const inL = await Dl.join("state");
   const onPage = async D => { await pageOn(D); return TJ.teamJoinEmptyHtml(); };
-  /* MOVED: "Lamp lead's team", the lead's full name; a team never renamed is named by the lead's first name. */
-  const NO_LONGER = "Lamp&#39;s team no longer includes this desk";
+  /* A team never renamed is named by its lead's full name: "Lamp lead's team", and in a Polish sentence the name in quotation marks. */
+  const NO_LONGER = "Lamp lead&#39;s team no longer includes this desk";
 
   await legTry("15bn", async () => {
     const l = leadIn(inL), again = leadIn(await loadDesk(Dl.ud).join("state"));
@@ -2509,11 +2509,11 @@ try {
       restarted: !!restarted && restarted.removed === true,
       told: en.indexOf(NO_LONGER) >= 0 && en.indexOf("is sealed for its team") < 0 && !/data-join="ask"/.test(en) && /data-join="load"/.test(en)
         && en.indexOf("The catalog opens automatically once the team leader accepts this desk again.") >= 0,
-      polish: pl.indexOf("To stanowisko nie należy już do zespołu Lampa") >= 0 && pl.indexOf("no longer includes") < 0,
+      polish: pl.indexOf("To stanowisko nie należy już do zespołu \u201ELamp lead\u201D") >= 0 && pl.indexOf("no longer includes") < 0,
       onTeam: htmlOnTeam.indexOf("no longer includes") < 0,
       never: never.indexOf("lamps.ec is sealed for its team") >= 0 && never.indexOf("no longer includes") < 0 };
     check(Object.keys(f).every(k => f[k]),
-      "15bo left off the roster at a newer epoch, the desk is told \"Lamp's team no longer includes this desk\" in place of the"
+      "15bo left off the roster at a newer epoch, the desk is told \"Lamp lead's team no longer includes this desk\" in place of the"
       + " sealed catalog's line, in English and in Polish and after a restart, with no Ask to join (P2: the card offers Load another catalog file; the lead lets the desk in again); while it is on the roster nothing says so, and a desk"
       + " never on the team over the same folder still sees the sealed line: " + JSON.stringify(f)
       + (f.never ? "" : " (that desk's page: " + JSON.stringify(never.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 160)) + ")"));
@@ -2533,10 +2533,10 @@ try {
   await legTry("15bq", async () => {
     const en = await settingsAt(Dl, "en"), pl = await settingsAt(Dl, "pl");
     const groups = printOf(LEAD.public).replace(/(.{4})(?=.)/g, "$1 ");
-    const f = { name: en.indexOf("Lamp&#39;s team") >= 0, relay: en.indexOf("Relay:") < 0 && en.indexOf("etiuda.dev") < 0 && en.indexOf("Folder:") < 0,
+    const f = { name: en.indexOf("Lamp lead&#39;s team") >= 0, relay: en.indexOf("Relay:") < 0 && en.indexOf("etiuda.dev") < 0 && en.indexOf("Folder:") < 0,
       key: en.indexOf(groups) < 0 && en.indexOf("e-lead-key") < 0, leave: new RegExp('data-leave-team="' + TEAM + '"[^>]*>Leave this team<').test(en),
       noForget: en.indexOf("Forget this lead") < 0 && en.indexOf("data-forget-lead") < 0 && en.indexOf("Team lead&#39;s key") < 0,
-      polish: pl.indexOf("Zespół Lampa") >= 0 && />Opuść ten zespół</.test(pl) && pl.indexOf("Leave this team") < 0 };
+      polish: pl.indexOf("Zespół: Lamp lead") >= 0 && />Opuść ten zespół</.test(pl) && pl.indexOf("Leave this team") < 0 };
     check(Object.keys(f).every(k => f[k]),
       /* 15bq, moved: "and the folder" (Folder: <the invited folder>); a relay team's row shows Relay: {HOST} and never the folder (15dp). */
       "15bq Settings shows the team by the lead's name, with neither the relay nor the key beside it (MOVED: the relay and the key beside them), with Leave this team and no Forget"
@@ -2955,7 +2955,7 @@ try {
       exportsSealed: false, epoch: 2, roster: [entry(meH, KH2, 2)], handover: [step], channel: relayChannelOf(TEAM) }, next.privateKey, NEXT.keyId)); /* names its channel, as teamAt does: a desk ignores a team file without one */
     const after = leadIn(await Dh.join("state")), html = await settingsAt(Dh, "en");
     check(!!before && before.lead === "Lamp lead" && !!after && after.print === printOf(NEXT.public) && after.lead === ""
-        && after.folder === relayMirrorOf(Dh.ud, TEAM) && html.indexOf("Lamp&#39;s team") < 0 && html.indexOf('<div class="set-label">Team<small>') >= 0,
+        && after.folder === relayMirrorOf(Dh.ud, TEAM) && html.indexOf("Lamp lead&#39;s team") < 0 && html.indexOf('<div class="set-label">Team<small>') >= 0,
       "15bv a handover moves the pin to another lead, and the name the invitation gave the former lead goes with it, so Settings"
       + " says Team: " + JSON.stringify([before && before.lead, after && after.lead, after && after.print]));
   });
@@ -3901,7 +3901,7 @@ try {
   await legTry("b3a2-door-waits", async () => {
     const SGN = await import(MOD("signin.js"));
     const mainSrc = fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8");
-    const mainWired = /teamJoin\.wireTeamJoin\(\{\s*holds:\s*signin\.doorHolds,\s*whenOpen:\s*signin\.whenDoorLowers\s*\}\)/.test(mainSrc);
+    const mainWired = /teamJoin\.wireTeamJoin\(\{\s*holds:\s*signin\.doorHolds,\s*whenOpen:\s*signin\.whenDoorLowers,\s*again:\s*signin\.signinAgain\s*\}\)/.test(mainSrc);
     const runDoorJoin = async (mod) => {
       const hostWas = window.E_HOST, loadWas = HK.hooks.loadCatalogFromFolder, renderWas = HK.hooks.render;
       const cardsWas = AS.cards.slice();

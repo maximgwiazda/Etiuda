@@ -1762,7 +1762,6 @@ Module.prototype._compile = function (content, filename) {
 {
   const NOT_GATES = {
     "engine.js": "the library every gate requires, not a gate",
-    "privacy-sends.mjs": "legs against the privacy clause; its key-file legs are held red until mended or ruled, so not a gate yet (chain-split names it the same)",
     "relay-mirror-desk.mjs": "the helper that puts a desk on a relay team's mirror and stands for the relay between desks, which the team legs import, not a gate",
     "deadcode.js": "a report: a hit is a candidate to read, not a verdict; its scanner is held by tests/text-scan-selftest.js",
     "css-dead.js": "a report, as deadcode.js; its scanner is held by tests/text-scan-selftest.js",

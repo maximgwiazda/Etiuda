@@ -58,7 +58,7 @@ try {
     lineOf("const MANAGED_TENANT_ID ="), lineOf("const MANAGED_TENANT_DOMAIN ="), lineOf("const MANAGED_CONTACT_MAX ="),
     (R => R.slice(once(R, "\nconst MANAGED_NAMES =") + 1, R.indexOf("]);", once(R, "\nconst MANAGED_NAMES =")) + 3))(fileOf(MAIN, "\nconst MANAGED_NAMES =")),
     fnOf("function managedPolicyFrom("), lineOf("function managedStrands("), lineOf("function rawPublic("), fnOf("function branchIdOf("),
-    fnOf("function branchIdentity("), tableOf(), lineOf("function signinKnown("),
+    fnOf("function branchPairNew("), fnOf("function branchIdentity("), tableOf(), lineOf("function signinKnown("),
     lineOf("const SIGNIN_ACCESS_MAX ="), lineOf("const SIGNIN_DESK_LINE ="), lineOf("function signinTokenHash("), fnOf("function signinDeskBytes("),
     lineOf("const SIGNIN_DESK_MANAGED_LINE ="), fnOf("function signinDeskManagedBytes("), fnOf("function signinDeskManagedBody("),
     lineOf("const SIGNIN_DESK_POOLED_LINE ="), lineOf("const SIGNIN_DESK_MANAGED_POOLED_LINE ="), fnOf("function signinDeskPooledBytes("),
@@ -74,7 +74,8 @@ function shellOf(swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the slice once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
   }
-  const body = "let deskKeys = {}, deskBranch = null, deskBranchOld = [], deskNewer = null, deskWritten = false, deskStranded = false;\n" + text
+  const body = "let deskKeys = {}, deskBranch = null, deskBranchOld = [], deskNewer = null, deskWritten = false, deskStranded = false, deskPlace = \"\";\n"
+    + "const deskOthers = () => new Set();\n" + text
     + "\nreturn { managedPolicyFrom, policyValues, managedStrands, branchIdentity, branchIdOf, signinDeskBody, signinDeskPooledBytes, signinSeat,"
     + " set: (b, old) => { deskBranch = b; deskBranchOld = old || []; deskStranded = false; }, get: () => ({ branch: deskBranch, old: deskBranchOld, stranded: deskStranded }) };";
   const st = { saved: 0, opens: new Set(), policy: null, said: [] };
@@ -93,7 +94,8 @@ function viewShellOf(swap) {
     src = src.replace(swap[0], swap[1]);
   }
   const fnIn = start => { const f = fileOf(src, "\n" + start), at = once(f, "\n" + start) + 1; return f.slice(at, f.indexOf("\n}", at) + 2); };
-  const body = "let deskKeys = {}, deskBranch = null, deskBranchOld = [], deskNewer = null, deskWritten = false, deskStranded = false, deskStrandedFor = \"\";\n"
+  const body = "let deskKeys = {}, deskBranch = null, deskBranchOld = [], deskNewer = null, deskWritten = false, deskStranded = false, deskStrandedFor = \"\", deskPlace = \"\";\n"
+    + "const deskOthers = () => new Set();\n"
     + "let signinBusy = null, signinSaid = \"\";\n"
     + [(R => R.slice(once(R, "\nconst MANAGED_NAMES =") + 1, R.indexOf("]);", once(R, "\nconst MANAGED_NAMES =")) + 3))(fileOf(src, "\nconst MANAGED_NAMES =")),
       (R => R.slice(once(R, "\nconst POLICY_KEY =") + 1, R.indexOf("\n", once(R, "\nconst POLICY_KEY =") + 1)))(fileOf(src, "\nconst POLICY_KEY =")),
@@ -106,7 +108,7 @@ function viewShellOf(swap) {
       fnIn("function managedPolicyFrom("),
       (R => R.slice(once(R, "\nfunction managedStrands(") + 1, R.indexOf("\n", once(R, "\nfunction managedStrands(") + 1)))(fileOf(src, "\nfunction managedStrands(")),
       (R => R.slice(once(R, "\nfunction rawPublic(") + 1, R.indexOf("\n", once(R, "\nfunction rawPublic(") + 1)))(fileOf(src, "\nfunction rawPublic(")),
-      fnIn("function branchIdOf("), fnIn("function branchIdentity("),
+      fnIn("function branchIdOf("), fnIn("function branchPairNew("), fnIn("function branchIdentity("),
       fnIn("function deskKeyStranded("), fnIn("function keyringAbsent("), fnIn("function signinView("), fnIn("function signinViewOf("), fnIn("function signinWorks("),
       fnIn("function signinWorksOf("), fnIn("function signinSaidOf(")].join("\n")
     + "\nreturn { branchIdentity, signinView, set: (b) => { deskBranch = b; deskBranchOld = []; deskStranded = false; deskStrandedFor = \"\"; }, get: () => ({ branch: deskBranch, stranded: deskStranded }) };";

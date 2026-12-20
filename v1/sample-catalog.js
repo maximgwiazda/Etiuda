@@ -3670,7 +3670,7 @@ window.PB_SAMPLE={
    "t": "Availability, a replacement to wait for",
    "tPl": "Dostępność, wymiana z kolejnej partii",
    "en": "The next batch in that glaze comes out of the kiln on [date], and a new piece will leave the studio for you within two working days of it. If that's longer than you'd like to wait, a piece in another glaze can leave within two working days instead, or the full price can go back to your card.",
-   "pl": "Kolejna partia w tym szkliwie wyjdzie z pieca [data], a nowa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych od tego dnia. Jeśli to zbyt długie czekanie, w tym samym czasie może wyjechać rzecz w innym szkliwie albo cała kwota może wrócić na kartę.",
+   "pl": "Kolejna partia w tym szkliwie wyjdzie z pieca [data], a nowa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych od tego dnia. Jeśli to zbyt długie czekanie, rzecz w innym szkliwie może wyjechać w ciągu dwóch dni roboczych albo cała kwota może wrócić na kartę.",
    "k": "wymiana replacement partia batch czekanie wait wypał firing",
    "intents": [
     20
