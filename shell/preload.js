@@ -282,6 +282,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   deskAiTest: () => ipcRenderer.invoke("etiuda:desk-ai-test"),
   /* A card's reword: the four strings alone, answered {ok, text} or {ok, why}. */
   reword: (o) => ipcRenderer.invoke("etiuda:desk-reword", rewordOf(o)),
+  /* Whether the picker stands on screen, said at each show and hide: its rows were made from the catalog held then. */
+  onPickStanding: (fn) => ipcRenderer.on("etiuda:pick-standing", (_e, on) => { try { fn(on === true); } catch { /* the page has gone */ } }),
   onAiRanking: (fn) => ipcRenderer.on("etiuda:ai-ranking", (_e, v) => {
     const s = v && typeof v === "object" ? v : {};
     try {

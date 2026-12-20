@@ -523,7 +523,7 @@ async function launch(plan) {
     // The held catalog no longer the team leader's, as a settled answer leaves it, with the revision still waiting.
     unled: () => { ST.nsDel("CatalogLed"); },
     /* One thing that is no gap held in place of the last, in one turn, and the held catalog read just before the swap:
-       the sign-in door, a tour, the timeline, a question standing, an Undo standing, or none. */
+       the sign-in door, a tour, the timeline, a question standing, an Undo standing, the picker standing as the shell says it, or none. */
     hold: what => {
       (obs.read.holds = obs.read.holds || []).push({ was: obs.holding || "", held: bodyOf(CAT.storedCatalog(), "c-b") });
       const b = doc.body, gone = id => { const n = doc.getElementById(id); if (n) n.remove(); };
@@ -534,6 +534,7 @@ async function launch(plan) {
       gone("holdAsk"); gone("eUndo");
       if (what === "ask") { const n = doc.createElement("div"); n.id = "holdAsk"; n.className = "bub-ask"; b.appendChild(n); }
       if (what === "undo") { const n = doc.createElement("div"); n.id = "eUndo"; b.appendChild(n); }
+      if (what === "picker" || obs.holding === "picker") (rendererOn["etiuda:pick-standing"] || []).forEach(fn => fn({}, what === "picker"));
       obs.holding = what;
     },
     /* A double-click, as offerFile sends it: the page is asked, and it answers. */
@@ -2524,16 +2525,16 @@ async function parent() {
       return true;
     };
     /* Each thing that is no gap holds the revision by itself once the conversations are over: the sign-in door, a tour, the
-       timeline, a question standing and an Undo standing, each in turn for longer than the gap is looked for; with none left it
-       loads. */
-    const HOLDS82 = ["door", "tour", "lanes", "ask", "undo"];
+       timeline, a question standing, an Undo standing and the picker standing (its rows were found in the catalog held), each in turn
+       for longer than the gap is looked for; with none left it loads. */
+    const HOLDS82 = ["door", "tour", "lanes", "ask", "undo", "picker"];
     const HOLD82 = ["desk", "boot", "settle"].concat(...HOLDS82.map((h, i) => (i ? [] : ["hold:" + h, "free"]).concat(i ? ["hold:" + h] : [], ["wait:2600"])), ["hold:none", "wait:2600"]);
     const q82 = teamEdition(ed2Signed());
     const Q82 = run(q82.lab, HOLD82, false, Object.assign({ busy: true }, BAND));
     const qh82 = (Q82.read || {}).holds || [];
     check(qh82.length === HOLDS82.length + 1 && qh82.every(h => h.held === BODY1) && same(qh82.slice(1).map(h => h.was), HOLDS82)
       && Q82.reloaded === true && TOLD82.test(Q82.toast || "") && !errs82(...q82.setup, Q82).length,
-      "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing and an Undo standing each hold the revision, and with none it loads: "
+      "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing, an Undo standing and the picker standing each hold the revision, and with none it loads: "
       + JSON.stringify({ held: qh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: Q82.reloaded, told: Q82.toast, errors: errs82(...q82.setup, Q82) }));
     /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed loads nothing and is
        asked about once at most. */

@@ -15153,7 +15153,9 @@ function ensurePicker() {
   win.webContents.on("will-navigate", e => e.preventDefault());
   countTouches(win.webContents, () => { pickTouches++; });
   win.on("blur", () => hidePicker(false));
-  win.on("closed", () => { if (pickWin === win) { pickWin = null; pickLoaded = null; } });
+  win.on("show", () => pickStandingTell(true));
+  win.on("hide", () => pickStandingTell(false));
+  win.on("closed", () => { pickStandingTell(false); if (pickWin === win) { pickWin = null; pickLoaded = null; } });
   pickLoaded = new Promise(done => win.webContents.once("did-finish-load", () => done(true)));
   win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(pickerDoc()));
   return pickLoaded;
@@ -15166,6 +15168,11 @@ function hidePicker(handBack) {
   if (handBack) pickWin.blur();
   pickWin.hide();
   if (pickTour) { const go = pickTourGo || "next"; pickTour = false; pickTourGo = ""; askDesk("tour", { go: go }); }
+}
+/* The desk's page told whether the picker stands: a copy from it names a reply by its id, so the page keeps the catalog its rows were made from. */
+function pickStandingTell(on) {
+  const win = theWindow;
+  if (win && !win.isDestroyed()) try { win.webContents.send("etiuda:pick-standing", on === true); } catch { /* the page has gone */ }
 }
 /* The desk's own window, forward and focused: where a reply needs the agent's name first, and where
    the hotkey lands while the page cannot answer. */
