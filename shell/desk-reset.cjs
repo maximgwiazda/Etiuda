@@ -21,6 +21,12 @@ const DONE_RE = /^reset-done-[0-9a-f]{16}\.json$/;
    Linux writes the other three, each a link. None of them is the desk's. */
 const LOCK_FILES = ["lockfile", "SingletonLock", "SingletonCookie", "SingletonSocket"];
 const OWNED = ["etiuda-ring.json", "etiuda-team.json"];
+/* Where the desk keeps more than one account's work: what it set aside, a dated folder each, and the catalogs' earlier versions, a
+   folder named for each account with scoped.json beside, naming whose the loose ones are (shell/main.js storeSetAside, historyDir). */
+const ASIDE_DIR = "Previous account", HISTORY_DIR = "catalog-history", HISTORY_SCOPE = "scoped.json";
+const WHO_RE = /^[0-9a-f]{32}$/;
+/* What says whose a set-aside folder is, removed last, so a stop partway leaves the rest still known as its owner's. */
+const OWNER_FILES = ["owner.json", "store.json"];
 const BUSY = { EPERM: 1, EBUSY: 1, EACCES: 1 };
 const PAUSE = new Int32Array(new SharedArrayBuffer(4));
 
@@ -133,9 +139,52 @@ function deskFacts(user) {
   return { setting: "", ids: [] };
 }
 
-/* The default catalog is a root only when the setting names it, or names nothing. A folder
-   the user chose is never a root. The default, when it is itself a link, is skipped. Its desks/
-   sits in `defaultDeskRoot` where one is given, a root with it unless that is a link, else in
+const whoOf = v => (WHO_RE.test(String(v || "")) ? String(v) : "");
+const isDir = p => { const st = lstatOf(p); return !!st && st.isDirectory() && !st.isSymbolicLink(); };
+/* ONE PERSON'S RESET NEVER REMOVES ANOTHER'S WORK. Of those two folders, what is the resetting person's own (`who`, the store's account
+   key), in the order it goes, and what stays: another's, and whatever names no owner or cannot be read; with `who` "", all of it.
+   `ownerOf` answers the account a set-aside folder names, or "". A link names none. */
+function splitWork(user, who, ownerOf) {
+  const own = [], stays = [];
+  const owner = dir => { try { return whoOf(ownerOf(dir)); } catch (e) { return ""; } };
+  const inside = (dir, take) => {
+    if (!lstatOf(dir)) return;
+    let names = null;
+    try { names = isDir(dir) ? namesOf(dir) : null; } catch (e) { names = null; }
+    if (names === null) { stays.push(dir); return; }
+    const was = stays.length;
+    take(dir, names);
+    if (stays.length === was) own.push(dir);
+  };
+  inside(path.join(user, ASIDE_DIR), (dir, names) => names.forEach(name => {
+    const at = path.join(dir, name);
+    if (!who || !isDir(at) || owner(at) !== who) { stays.push(at); return; } /* plant:reset-keep-others */
+    namesOf(at).forEach(n => { if (OWNER_FILES.indexOf(n) < 0) own.push(path.join(at, n)); }); /* plant:reset-owner-last */
+    own.push(at);
+  }));
+  inside(path.join(user, HISTORY_DIR), (dir, names) => {
+    const scope = path.join(dir, HISTORY_SCOPE);
+    let mark = null, loose = false;
+    try { mark = JSON.parse(fs.readFileSync(scope, "utf8")); } catch (e) { mark = null; }
+    names.filter(n => n !== HISTORY_SCOPE).forEach(n => {
+      const at = path.join(dir, n), whose = WHO_RE.test(n) && isDir(at) ? n : whoOf(mark && mark.loose);
+      const mine = !!who && whose === who; /* plant:reset-keep-versions */
+      if (!mine && whose !== n) loose = true;
+      (mine ? own : stays).push(at);
+    });
+    if (names.indexOf(HISTORY_SCOPE) >= 0) (loose ? stays : own).push(scope);
+  });
+  return { own: own, stays: stays };
+}
+/* Whether work that is not `who`'s lies here and would stay through a Reset. */
+function keepsOthers(opts) {
+  const o = opts || {};
+  return splitWork(path.resolve(String(o.userData || "")), whoOf(o.who), typeof o.ownerOf === "function" ? o.ownerOf : () => "").stays.length > 0;
+}
+
+/* The default catalog is a root only when the setting names it, or names nothing, and it holds
+   no other account's catalogs (`apart`). A folder the user chose is never a root. The default,
+   when it is itself a link, is skipped. Its desks/ sits in `defaultDeskRoot` where one is given, a root with it unless that is a link, else in
    the default itself. */
 function planReset(opts) {
   const o = opts || {};
@@ -152,7 +201,7 @@ function planReset(opts) {
   let catalog = "", desksAt = "";
   if (path.isAbsolute(rawDefault)) {
     const def = path.resolve(rawDefault);
-    const named = !setting || samePath(setting, def);
+    const named = (!setting || samePath(setting, def)) && o.apart !== true; /* plant:reset-apart */
     const defSt = lstatOf(def);
     if (named && !(defSt && defSt.isSymbolicLink())) {
       catalog = def;
@@ -168,7 +217,11 @@ function planReset(opts) {
   const remove = [];
   const keep = [];
   const seen = new Set();
+  const work = splitWork(user, whoOf(o.who), typeof o.ownerOf === "function" ? o.ownerOf : () => "");
+  work.stays.forEach(p => { const abs = remember(seen, p); if (abs) keep.push(abs); });
+  work.own.forEach(p => { const abs = remember(seen, p); if (abs) remove.push(abs); });
   namesOf(user).forEach(name => {
+    if (samePath(name, ASIDE_DIR) || samePath(name, HISTORY_DIR)) return;
     if (name.toLowerCase() === MARKER_NAME.toLowerCase()) return;
     if (isLockName(name)) return;
     const at = path.join(user, name);
@@ -353,7 +406,7 @@ function stageReset(opts) {
   const user = plan.userData;
   const marker = path.join(user, MARKER_NAME);
   if (pathOutside([user], marker)) return { ok: false, reason: "refused", changed: false };
-  const body = JSON.stringify({ v: 1, userData: user, catalogSetting: String((opts && opts.catalogSetting) || ""), attempts: 0, nonce: crypto.randomBytes(8).toString("hex") });
+  const body = JSON.stringify({ v: 1, userData: user, catalogSetting: String((opts && opts.catalogSetting) || ""), attempts: 0, who: whoOf(opts && opts.who), apart: !!opts && opts.apart === true, nonce: crypto.randomBytes(8).toString("hex") });
   const tmp = marker + ".tmp";
   try {
     fs.writeFileSync(tmp, body);
@@ -399,7 +452,8 @@ function dropDone(user) {
    marker names is a root: the default is the caller's own (`defaultCatalog`, a path or a
    function answering one), and the setting is the desk file's. The
    marker's setting is read only where the desk file has none, and it can only keep the
-   default from being a root. */
+   default from being a root. The marker says who is resetting, since the sign-in goes in the
+   pass itself; one that does not say keeps every account's work. */
 function honourPendingReset(opts) {
   if (!opts || opts.holdsLock !== true) return { pending: false, changed: false };
   const raw = String((opts && opts.userData) || "");
@@ -429,6 +483,12 @@ function honourPendingReset(opts) {
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
+  /* Another account's desk since an unfinished pass: the Reset ends there, and nothing of that account's goes. */
+  const now = deskWho(user);
+  if (whoOf(doc.who) && now && now !== whoOf(doc.who)) {
+    retireMarker(marker, user, bytes);
+    return { pending: false, changed: false };
+  }
   let own = "";
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
   let ownTop = "";
@@ -437,7 +497,7 @@ function honourPendingReset(opts) {
   const planOpts = {
     userData: user,
     defaultCatalog: own, defaultDeskRoot: ownTop, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
-    deskIds: facts.ids
+    deskIds: facts.ids, who: whoOf(doc.who), apart: doc.apart === true, ownerOf: opts.ownerOf
   };
   let done;
   if (Array.isArray(doc.owed) && doc.owed.length) {
@@ -457,6 +517,11 @@ function honourPendingReset(opts) {
     return { pending: true, ok: true, changed: true };
   }
   return rememberOwed(user, doc, done);
+}
+
+/* Whose desk store.json names now, or "". It goes last in a pass, so while a Reset is unfinished it still names the person resetting. */
+function deskWho(user) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(user, "store.json"), "utf8")); return whoOf(s.who) || whoOf(s.last); } catch (e) { return ""; }
 }
 
 function noticePaths(blocked) {
@@ -495,6 +560,8 @@ function rememberOwed(user, doc, done) {
     userData: user,
     catalogSetting: String(doc.catalogSetting || ""),
     attempts: (doc.attempts || 0) + 1,
+    who: whoOf(doc.who), /* plant:reset-who-kept */
+    apart: doc.apart === true,
     owed: done.owed,
     unlisted: Array.isArray(done.unlisted) ? done.unlisted : [],
     owedAt: doc.owedAt || new Date().toISOString(),
@@ -568,6 +635,7 @@ function wouldStartNew(dir) {
 
 module.exports = {
   planReset: planReset,
+  keepsOthers: keepsOthers,
   applyReset: applyReset,
   commitReset: commitReset,
   stageReset: stageReset,
