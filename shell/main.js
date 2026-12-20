@@ -95,7 +95,7 @@ function notifyFirstClose(opts) {
   return notifyFirstCloseOf(opts);
 }
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
-const { honourPendingReset, stageReset, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
+const { honourPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
 /* THE EMBEDDED MODEL, where the package carries it beside the asar; a copy of the shell without these files suggests by words. */
 let embedLib = null;
@@ -8814,8 +8814,70 @@ function relaunchAfterReset() {
     } catch (err) { /* the marker still waits for the next start */ }
   });
 }
-ipcMain.handle("etiuda:desk-reset", async (e) => {
+/* WHAT A RESET WOULD LOSE OF WHAT IS NOT SYNCED: "" nothing, "some" where something is known to wait, "unknown" where the desk cannot tell,
+   which counts as waiting. Asked only with sync on and a copy it can reach (resetSyncOn). */
+const RESET_SEND_MS = 5000;
+/* Another account's work still in place on the desk, its set-aside not done: nobody else's Reset takes it. */
+function resetOthersHere() {
+  const s = storeState(), owner = s.who || s.last;
+  return storeHeld() && !!owner && owner !== storeSeatedWho();
+}
+let resetRead = "";
+function resetSyncOn() {
+  const v = storeView();
+  return v.shown === true && v.on === true && (v.ledgered === true || (!!storeSyncing && storeSyncing.running()));
+}
+function resetWaits() {
+  try { return resetWaitsNow(); }
+  catch (e) { console.error("etiuda: what waits to sync could not be told - " + e.message); return "unknown"; }
+}
+function resetWaitsNow() {
+  const sync = storeMine() ? storeSyncOf() : null, left = sync ? sync.unsent() : null;
+  if (!sync) return "unknown";
+  const raw = path.resolve(rawCatalogFolder()), goes = [defaultCatalogFolder(), ownCatalogFolder()].some(d => path.resolve(d) === raw);
+  /* Catalogs left in the desk's own folder with another in use go with the Reset, and no sync reads them there. */
+  const own = path.resolve(ownCatalogFolder()), leftOwn = own !== raw && storeAsideFiles(own).some(n => !isTheSample(path.join(own, n)));
+  const held = storeSyncHeld, here = goes && !storeApart() ? storeAsideFiles(raw) : [];
+  if ((left && left.length) || leftOwn || storeAsides(storeSeatedWho()).length || held.some(h => h.startsWith("k:") || here.indexOf(h.slice(2)) >= 0)) return "some";
+  /* A relay team's mirror is the catalog folder: the person's own catalogs, which the Reset takes, are not read for the sync. */
+  if (left === null || (held.indexOf("f:") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return "unknown"; /* plant:reset-unknown-waits */
+  return "";
+}
+/* The Reset's Confirm, sync on: what waits is sent for RESET_SEND_MS at most, and the page is told what still does. */
+async function resetSend() {
+  resetRead = "";
+  if (!signinState().held || resetOthersHere() || !resetSyncOn()) return "";
+  const who = storeSeatedWho(), end = Date.now() + RESET_SEND_MS;
+  if (!storeSyncing || !storeSyncing.running()) {
+    let timer = null;
+    await Promise.race([storeTurn(), new Promise(r => { timer = setTimeout(r, RESET_SEND_MS); })]);
+    clearTimeout(timer);
+  }
+  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */
+  const waits = resetWaits();
+  if (waits) resetRead = who;
+  return waits;
+}
+ipcMain.handle("etiuda:reset-send", async (e) => {
+  if (!fromEngine(e)) return { waits: "unknown" };
+  return { waits: await resetSend() };
+});
+/* Whether another account's work lies here and stays through this person's Reset. */
+ipcMain.on("etiuda:reset-keeps", (e) => {
+  e.returnValue = false;
+  if (!fromEngine(e)) return;
+  try { e.returnValue = keepsOthers({ userData: app.getPath("userData"), who: storeSeatedWho(), ownerOf: storeOwnerName }); } catch { e.returnValue = true; }
+});
+ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
+  /* Signed out, nobody is resetting. Whose Reset it is is read before anything is sent: what it sends signs this computer out. */
+  if (!signinState().held) return { ok: false, reason: "signed-out" }; /* plant:reset-signed-out */
+  const who = storeSeatedWho(); /* plant:reset-who-first */
+  if (resetOthersHere()) await storeStartNow().catch(() => false);
+  if (resetOthersHere()) return { ok: false, reason: "others" }; /* plant:reset-others-here */
+  /* Nothing goes while something still waits to sync, until the person has read that it will be lost (`read`, after resetSend said so). */
+  const waits = resetSyncOn() && !(read === true && !!who && resetRead === who) ? resetWaits() : "";
+  if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
   const owed = resetLeaveOwed();
   if (owed) {
     try { resetLeaveAdd(owed); } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
@@ -8828,7 +8890,7 @@ ipcMain.handle("etiuda:desk-reset", async (e) => {
     const keys = typeof env.keys === "string" ? JSON.parse(env.keys || "{}") : (env.keys || {});
     catalogSetting = String(keys[CATALOG_FOLDER_KEY] || "");
   } catch (err) { catalogSetting = ""; }
-  const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot() });
+  const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot(), who: who, apart: storeApart(), ownerOf: storeOwnerName });
   if (staged && staged.ok) {
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
@@ -12406,7 +12468,8 @@ function signinOutAgain() {
   return signinOutSend(s.out); /* plant:out-again */
 }
 /* RESET SIGNS OUT FIRST. The reset removes this desk's key, so what the key owes is settled before: where an account is held or a sign
-   out is owed, its signout/desk, and where a store's keys are held, the store's leave at its relay. What does not reach is kept in
+   out is owed, its signout/desk, and where a store's keys are held, the store's leave at its relay, unless the person's synced copy has no
+   other holder (storeCarried). What does not reach is kept in
    RESET_LEAVE_NAME, which the reset keeps, with the old key still sealed, and sent after the reset (resetLeaveAgain). */
 const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8;
 function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
@@ -12432,8 +12495,14 @@ function resetLeaveOwed() {
   const out = signinOutWanted(s, me) || (!s.held && s.out === me.key);
   const keys = storeLocal() || storeLeaveKeys();
   let store = "";
-  if (keys) { try { store = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { store = ""; } }
+  if (keys && storeCarried(keys.rt)) { /* plant:reset-copy-kept */ try { store = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { store = ""; } }
   return out || store ? { desk: me.key, priv: deskBranch.sign.priv, out: out, store: store } : null;
+}
+/* Whether this computer may leave store `rt` with nothing lost: another computer holds all it synced there (sync.cjs carried). Where none does
+   it stays on the relay's list, so the person signing in again, on this computer or another, finds the copy. */
+function storeCarried(rt) {
+  const sync = storeSyncOf();
+  return !!sync && sync.carried(rt);
 }
 /* What a reset owes, sent under the key it was owed for, each part taken off once it is taken. Resolves whether nothing is owed now. */
 let resetLeaveFlight = null;
@@ -12746,7 +12815,8 @@ function storeFileText(s) {
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
    takes it, a file kept before `who` existed losing its keys, leave and owed end. An account seated that is not the one last seated holds
    the store, the first account back after another included: nothing reads that state, nothing is looked at, uploaded or merged (storeHeld)
-   until the desk's earlier content is set aside and the account's own brought back (storeStartNow). `last` names the account last seated,
+   until the desk's earlier content is set aside and the account's own brought back (storeStartNow); so does one seated on a desk that
+   names nobody, a Reset's, while what was set aside of its waits. `last` names the account last seated,
    `ask` the one whose start has not finished. Signed out, nothing is anyone's. */
 let storeWhoMemo = { sealed: "", who: "" };
 function storeWho(held) {
@@ -12763,6 +12833,7 @@ function storeHeld() {
   const last = s.last || s.who;
   let held = false;
   held = !!last && (last !== who || s.ask === who); /* plant:store-held */
+  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */
   return held;
 }
 function storeMine() {
@@ -13243,7 +13314,7 @@ function tellStore() {
   if (win && !win.isDestroyed()) win.webContents.send("etiuda:store", true);
 }
 /* THE SWITCH: "on" turns sync on here and looks at once; "here" turns it off on this computer, which forgets the store's keys and
-   its last look; "everywhere" also ends the store at the licence service, which deletes the relay's copy, and leaves the ended mark
+   its last look, and leaves the store's list only where another computer holds all it synced (storeCarried); "everywhere" also ends the store at the licence service, which deletes the relay's copy, and leaves the ended mark
    in the person's folder, so no other computer writes the key back. Policy that holds the switch refuses all three. */
 let storeSwitchNo = 0;
 async function storeSetNow(what) {
@@ -13266,7 +13337,8 @@ async function storeSetNow(what) {
     storeTurn();
     return storeView();
   }
-  const keys = what === "everywhere" ? storeLocal() : null, leaving = what === "here" ? storeLocal() : null;
+  const keys = what === "everywhere" ? storeLocal() : null, mine = what === "here" ? storeLocal() : null;
+  const leaving = mine && storeCarried(mine.rt) ? mine : null; /* plant:off-copy-kept */
   const cert = storeNow && storeNow.store ? storeNow.store : null;
   if (leaving) storeLeaveOwe(leaving);
   s.off = true;
@@ -13301,6 +13373,7 @@ async function storeOffOvertaken(what, at, ended, left) {
   const me = branchIdentity(false);
   if (!me || !o.keys.devices.some(d => d.pub === me.key)) return false;
   if (left && left.rt === o.keys.rt && o.keys.rev <= left.rev) return false; /* the list Off already left */
+  if (!storeCarried(o.keys.rt)) return false;
   storeLeaveOwe(o.keys);
   return storeLeaveNow(o.store);
 }
@@ -13333,7 +13406,7 @@ function storeMoveFile(from, to) {
 /* WHOSE A SET-ASIDE FOLDER IS: owner.json in it, {format: 1, kind, who, at, keys?, files?, kept?, back?}, written before the folder holds
    anything. `who` as store.json names an account, `at` when; `keys` once the desk's keys were taken into it and not yet brought back;
    `files` where its catalogs alone wait for a folder of the person's own; `kept` where something in it stays; `back` once it is done with. */
-const STORE_OWNER_FILE = "owner.json", STORE_OWNER_KIND = "etiuda-set-aside";
+const STORE_OWNER_FILE = "owner.json", STORE_OWNER_KIND = "etiuda-set-aside", STORE_OWN_DIR = "catalogs";
 function storeOwnerKeep(dir, o) {
   const marks = {};
   for (const k of ["keys", "files", "kept", "back"]) if (o[k] === true) marks[k] = true;
@@ -13356,6 +13429,8 @@ function storeOwnerOf(dir) {
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2})\.(\d{2})/.exec(path.basename(dir));
   return { who: named[0], at: new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], 59, 999).getTime(), keys: true, files: false, kept: false, back: false, legacy: true };
 }
+/* The account a set-aside folder names, or "", for the Reset (shell/desk-reset.cjs splitWork). */
+function storeOwnerName(dir) { const o = STORE_ASIDE_RE.test(path.basename(dir)) ? storeOwnerOf(dir) : null; return o ? o.who : ""; }
 /* The folders set aside for account `who`, those done with or those not, the latest first; a link is none (Dirent names it no directory). */
 function storeAsides(who, done) {
   const root = path.join(app.getPath("userData"), "Previous account"), out = [];
@@ -13427,17 +13502,21 @@ function storeSetAside(begun, owner) {
     if (begun) begun();
     const sDir = storeSyncDir(), sDest = path.join(aside, "store");
     if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */
-    const catDir = rawCatalogFolder(), L = SyncLib();
-    if (!storeFolderLeft(catDir) && fs.existsSync(catDir)) { /* plant:aside-left */
-      for (const name of fs.readdirSync(catDir)) {
+    const catDir = rawCatalogFolder(), ownDir = ownCatalogFolder(), L = SyncLib();
+    const filesAside = (from, to) => {
+      for (const name of fs.readdirSync(from)) {
         if (!L.CATALOG_RE.test(name)) continue;
-        const src = path.join(catDir, name);
+        const src = path.join(from, name);
         if (!fs.statSync(src).isFile()) continue;
-        const dest = path.join(aside, name);
+        const dest = path.join(to, name);
+        fs.mkdirSync(to, { recursive: true });
         storeMoveFile(src, dest);
         movedFiles.push({ from: src, to: dest });
       }
-    }
+    };
+    if (!storeFolderLeft(catDir) && fs.existsSync(catDir)) filesAside(catDir, aside); /* plant:aside-left */
+    /* What this account left in the desk's own folder before it chose another, so that folder never holds two accounts' catalogs. */
+    if (path.resolve(catDir) !== path.resolve(ownDir) && fs.existsSync(ownDir)) filesAside(ownDir, path.join(aside, STORE_OWN_DIR)); /* plant:aside-own-folder */
     const clear = {}, hasKey = k => Object.prototype.hasOwnProperty.call(deskKeys || {}, k);
     if (deskKeys === undefined) deskKeys = readDesk();
     for (const k of Object.keys(deskKeys || {})) if (L.follows("k:" + k)) clear[k] = null;
@@ -13529,13 +13608,20 @@ function storeBackOne(a) {
     storeOwnerKeep(a.dir, a); /* plant:back-keys-once */
   }
   const names = storeAsideFiles(a.dir), place = folderAnswers(raw); /* plant:back-place */
-  if (place) for (const n of names) {
-    const from = path.join(a.dir, n), to = path.join(raw, n);
-    fs.mkdirSync(raw, { recursive: true });
-    if (fs.existsSync(to)) { if (!fs.readFileSync(to).equals(fs.readFileSync(from))) a.kept = true; } /* plant:back-file-differs */
-    else if (gone("f:" + n)) a.kept = true;
-    else storeMoveFile(from, to);
-  }
+  const filesBack = (src, list, dir) => {
+    for (const n of list) {
+      const from = path.join(src, n), to = path.join(dir, n);
+      fs.mkdirSync(dir, { recursive: true });
+      if (fs.existsSync(to)) { if (!fs.readFileSync(to).equals(fs.readFileSync(from))) a.kept = true; } /* plant:back-file-differs */
+      else if (dir === raw && gone("f:" + n)) a.kept = true;
+      else storeMoveFile(from, to);
+    }
+  };
+  if (place) filesBack(a.dir, names, raw);
+  /* What was in the desk's own folder, which always answers, goes back there. */
+  const ownSet = path.join(a.dir, STORE_OWN_DIR), ownDir = ownCatalogFolder();
+  filesBack(ownSet, storeAsideFiles(ownSet), path.resolve(ownDir)); /* plant:back-own-folder */
+  try { fs.rmdirSync(ownSet); } catch { /* none there, or something in it stays */ }
   if (own) {
     renamePatiently(store, storeSyncDir()); /* plant:back-store */
     /* The catalogs came along to another folder, so the sync reads that one as the folder it last read. */
@@ -13615,8 +13701,8 @@ function storeAsideRetire(dir) {
 /* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated, an act of this computer alone, whether or not the
    service offers a store or sync is on: at that account's sign-in what is here goes to the dated folder under Previous account (storeSetAside), what was set aside of that account's comes back
    in its place (storeBringBack), and the page is told once (storeAsideSay, "start"). store.json's `who` names whose content the desk holds
-   throughout, so a stop or a failure at any step leaves each part in one place, under its owner's name; the desk stays held (`ask`) and the
-   next look goes on. "kept" where a set-aside failed and something stays in its folder. True where the desk now starts from this account. */
+   throughout, "" on a new desk, which has nothing to set aside, so a stop or a failure at any step leaves each part in one place, under its
+   owner's name; the desk stays held (`ask`) and the next look goes on. "kept" where a set-aside failed and something stays in its folder. True where the desk now starts from this account. */
 let storeStarting = false, storeAsideSay = "";
 async function storeStartNow() {
   const who = storeWho(signinState().held);
@@ -13642,16 +13728,18 @@ async function storeStartNow() {
          catalogs in a place others reach are. A folder left where it is holds the earlier account's, so any other account turns from it. */
       const had = mineWas ? chosen.turn || storeAsideDesk(mineWas.dir).raw : "", its = !!had && chosen.apart !== had && !(mineWas.legacy && left && theirs && had === raw); /* plant:start-folder */
       const turn = its ? had : left ? ownCatalogFolder() : raw; /* plant:start-apart */
-      set = storeSetAside(() => {
-        /* This account is named the one last seated, and owing its start, only as its set-aside begins (after the copies of the earlier
-           account's state, before the first move). */
-        if (s.ask !== who || s.last !== who) { s.ask = who; s.last = who; if (!storeSave()) throw new Error("store.json could not be written"); } /* plant:store-ask */
-      }, owner);
-      /* Everything put back: the content is the earlier account's whole, so it is again the one last seated and finds it as it left it. */
-      if (!set.folder && s.last !== last) { s.last = last; storeSave(); } /* plant:start-last-back */
-      if (set.folder) { s.aside = path.basename(set.folder); storeSave(); }
-      if (set.kept) storeAsideSay = "kept";
-      if (!set.folder || set.kept) return false;
+      if (owner) {
+        set = storeSetAside(() => {
+          /* This account is named the one last seated, and owing its start, only as its set-aside begins (after the copies of the earlier
+             account's state, before the first move). */
+          if (s.ask !== who || s.last !== who) { s.ask = who; s.last = who; if (!storeSave()) throw new Error("store.json could not be written"); } /* plant:store-ask */
+        }, owner);
+        /* Everything put back: the content is the earlier account's whole, so it is again the one last seated and finds it as it left it. */
+        if (!set.folder && s.last !== last) { s.last = last; storeSave(); } /* plant:start-last-back */
+        if (set.folder) { s.aside = path.basename(set.folder); storeSave(); }
+        if (set.kept) storeAsideSay = "kept";
+        if (!set.folder || set.kept) return false;
+      } /* plant:start-fresh */
       s.who = who; s.last = who; s.ask = who;
       s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:start-keys */
       s.removed = ""; s.listed = ""; s.marked = ""; s.markWhy = ""; s.ended = false;
@@ -16005,7 +16093,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   app.quit();
 } else {
   try {
-    const honoured = honourPendingReset({ userData: app.getPath("userData"), holdsLock: true, defaultCatalog: defaultCatalogFolder, defaultDeskRoot: defaultDeskRoot });
+    const honoured = honourPendingReset({ userData: app.getPath("userData"), holdsLock: true, defaultCatalog: defaultCatalogFolder, defaultDeskRoot: defaultDeskRoot, ownerOf: storeOwnerName });
     if (honoured && honoured.ok) {
       try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     }
