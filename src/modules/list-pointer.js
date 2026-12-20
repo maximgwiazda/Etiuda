@@ -488,7 +488,7 @@ function wireListPointer(){
     txtEl.classList.add("just-picked");
     txtEl.addEventListener("pointerleave", ()=>txtEl.classList.remove("just-picked"), {once:true});
     withAgentName(ps[vi],()=>{
-      copy(fill(ps[vi],m), manualToastMsg(m, cl, vi, ps.length), cardCommits(m), ()=>{
+      copy(fill(ps[vi],m,0,cl), manualToastMsg(m, cl, vi, ps.length), cardCommits(m), ()=>{
         bumpUseCount(mid, cl, vi);
         eCopyFeedback(mid, vi, txtEl);
       });

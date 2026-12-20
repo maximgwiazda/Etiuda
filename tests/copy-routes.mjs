@@ -196,7 +196,11 @@ try {
   const CM = await import(MOD("content-model.js"));
   const keepCards = AS.cards.slice(), keepLangs = CM.CONTENT_LANGS.slice();
   CM.setContentLangs(["en", "pl"]);
-  AS.setCards([{ id: "c-both", c: "orders", t: "Both", en: "English words.", pl: "Polish words." }]);
+  /* A token in each block: the words the desk writes into it are the shown block's language too. */
+  AS.setCards([{ id: "c-both", c: "orders", t: "Both", en: "{GREET}. English words.", pl: "{GREET}. Polish words." }]);
+  const GR = await import(MOD("greeting.js"));
+  const wantBoth = GR.greeting("en") + ". English words.|" + GR.greeting("pl") + ". Polish words.";
+  const twoGreetings = GR.greeting("en") !== GR.greeting("pl");
   AS.putLang("pl");
   const clickShown = shownIn => {
     const l2 = new El("div", { id: "list" });
@@ -211,7 +215,7 @@ try {
   };
   const midSwitch = [clickShown("en"), clickShown("pl")].join("|");
   AS.putLang("en"); CM.setContentLangs(keepLangs); AS.setCards(keepCards.map(c => Object.assign({}, c)));
-  check(midSwitch === "English words.|Polish words.", "1c2 a click copies the language its block shows, also while the language toggle already names the other: " + midSwitch);
+  check(midSwitch === wantBoth && twoGreetings, "1c2 a click copies the language its block shows, its greeting included, also while the language toggle already names the other: " + midSwitch);
   const picked = PICK.answerPick("copy", JSON.stringify({ id: "c-where", vi: 0 }));
   check(!!picked && picked.text === WHERE && !("need" in picked),
     "1d the picker is answered with the text itself, never with anything to fill: " + JSON.stringify(picked));
