@@ -50,10 +50,10 @@ function rowStandIn() {
     const json = (status, o) => ({ status, bytes: Buffer.from(JSON.stringify(o)) }), no = (status, reason) => json(status, { ok: false, reason });
     if (st.status) return no(st.status, st.reason || "unavailable");
     if (st.torn) return no(503, "unavailable");
-    const r = st.rows[body.kind], said = x => ({ ok: true, rev: x ? x.rev : 0, rt: x ? x.rt : "", ended: !!x && x.ended });
+    const r = st.rows[body.kind], said = x => ({ ok: true, rev: x ? x.rev : 0, rt: x ? x.rt : null, ended: !!x && x.ended });
     if (body.act === "read") return json(200, Object.assign(said(r), !r || r.ended ? {} : fresh() ? { keys: r.keys } : { sealed: true }));
     if (body.act === "create") { if (r && !r.ended) return no(409, "taken"); }
-    else { if (!fresh()) return no(403, "signin"); if (!r || body.base !== r.rev) return no(409, "moved"); }
+    else { if (!fresh()) return no(403, "fresh"); if (!r || body.base !== r.rev) return no(409, "moved"); }
     st.rows[body.kind] = body.act === "end" ? { rev: r.rev + 1, rt: r.rt, ended: true, keys: null } : { rev: (r ? r.rev : 0) + 1, rt: body.keys.rt, ended: false, keys: JSON.parse(JSON.stringify(body.keys)) };
     if (st.lose) { st.lose = false; throw new TypeError("the answer was lost"); }
     return json(200, said(st.rows[body.kind]));
@@ -792,8 +792,8 @@ async function main() {
       && same(ST.leaveBytes(rt, t, key.id), C.leaveBytes(rt, t, key.id)) && !same(ST.enrolBytes(rt, t, key, true), ST.enrolBytes(rt, t, key, false));
     const of = more => ST.keysBytes(Object.assign({ from: "desk", key: "a".repeat(64), kind: "own", act: "read", t: T0 }, more)).toString("utf8"), keys = { k: "1".repeat(64), s: "2".repeat(64), rt, url: "https://relay.test/relay/v1" };
     const head = act => ["etiuda-licence-store-keys", "desk", "a".repeat(64), "own", act, T0].join("\n");
-    const row = of() === head("read") && of({ act: "end", base: 4 }) === head("end") + "\n4" && of({ act: "replace", base: 4, keys }) === head("replace") + "\n4\n" + [keys.k, keys.s, rt, keys.url].join("\n")
-      && of({ act: "create", keys }) === head("create") + "\n" + [keys.k, keys.s, rt, keys.url].join("\n");
+    const row = of() === head("read") && of({ act: "end", base: 4 }) === head("end") + "\nbase:4" && of({ act: "replace", base: 4, keys }) === head("replace") + "\nkeys:" + [keys.k, keys.s, rt, keys.url].join("\n") + "\nbase:4"
+      && of({ act: "create", keys }) === head("create") + "\nkeys:" + [keys.k, keys.s, rt, keys.url].join("\n");
     return { ok: ok && row, detail: brief({ enrol: typeof ST.enrolBytes, leave: typeof ST.leaveBytes, row }) };
   }
 
@@ -884,7 +884,7 @@ async function main() {
     ["row-from-own", "K2", swap("const mine = local || Object", "const mine = Object"), "keys from before left aside, so a new store is made"],
     ["lead-never-replaced", "K3", lift("lead-never-replaced"), "a leader's store the relay holds no more is replaced by a new one"],
     ["lead-ends-none", "K3", swap("{ replace: made && !lead });", "{ replace: made });"), "a leader's grant ends the store the row names"],
-    ["replace-asks", "K4", swap("why: a.why === \"signin\" && body.act !== \"create\" ? \"browser\" : a.why }; /* plant:replace-asks */", "why: a.why }; /* plant:replace-asks */"), "a replace refused for its sign-in reads as no seat or no sign-in at all"],
+    ["replace-asks", "K4", swap("return { why: \"browser\" }; /* plant:replace-asks */", "return { why: \"unreached\" }; /* plant:replace-asks */"), "a replace refused for its sign-in read as the service not answering, and tried again by itself"],
     ["keys before the row", "E8", swap("    if (made && !gone) io.keep(mine);\n", ""), "new keys asked for before they are sealed here, so an answer lost loses them"],
     ["say-once", "C3", lift("say-once"), "a reason is said at every look"],
     ["made-named", "M1", lift("made-named"), "the store this computer made is forgotten at the next look"],

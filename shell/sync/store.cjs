@@ -17,13 +17,15 @@ const SPKI = Buffer.from("302a300506032b6570032100", "hex"), PKCS8 = Buffer.from
    read() answers {ok: true, rev, rt, ended, keys, sealed}: rt "" where there is no row, keys null where the row ended or where the service
    keeps them back (sealed: this computer's sign-in in the browser is older than an hour). create(keys) writes where no live row is,
    replace(keys, base) and end(base) only over the revision named: {ok: true, rev}, or {ok: false, why}, "taken" or "moved" where the row is
-   another by now. `why` else is "browser" where a replace or an end wants a sign-in in the browser within the hour (a create does not), the
+   another by now. `why` else is "browser" where a replace or an end wants a sign-in in the browser within the hour (a create does not), "teams" where a
+   leader's row is asked to end while a team of theirs stands, the
    service's own "signin", "store" or "stale", "refused" for a request it never takes, or "unreached", a row it cannot open included. */
 const KINDS = ["own", "company", "lead"];
 const KEYS_LINE = "etiuda-licence-store-keys";
-/* The bytes a store/keys body is signed over: its line, from, key, kind, act and t, then base, then k, s, rt and url, each where the act has it. */
+/* The bytes a store/keys body is signed over, the service's own (requests.mjs storeKeysBytes): its line, from, key, kind, act and t, then
+   "keys:" and k, s, rt and url, then "base:" and the revision, each where the act has it. */
 function keysBytes(b) {
-  return Buffer.from([KEYS_LINE, b.from, b.key, b.kind, b.act, b.t].concat(b.base === undefined ? [] : [b.base], b.keys ? [b.keys.k, b.keys.s, b.keys.rt, b.keys.url] : [])
+  return Buffer.from([KEYS_LINE, b.from, b.key, b.kind, b.act, b.t].concat(b.keys === undefined ? [] : ["keys:" + b.keys.k, b.keys.s, b.keys.rt, b.keys.url], b.base === undefined ? [] : ["base:" + b.base])
     .map(String).join("\n"), "utf8");
 }
 const keysOnly = k => ({ k: k.k, s: k.s, rt: k.rt, url: k.url });
@@ -34,13 +36,14 @@ function keeper(o) {
     try { j = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { j = null; }
     if (!j || typeof j !== "object" || Array.isArray(j)) return { why: "unreached" };
     if (res.status === 200 && j.ok === true && Number.isSafeInteger(j.rev) && j.rev >= 0) return { j };
-    if (res.status === 409 && (j.reason === "taken" || j.reason === "moved")) return { why: j.reason };
+    if (res.status === 409 && ["taken", "moved", "teams"].indexOf(j.reason) >= 0) return { why: j.reason };
+    if (res.status === 403 && j.reason === "fresh") return { why: "browser" }; /* plant:replace-asks */
     if ((res.status === 401 || res.status === 403) && ["signin", "store", "stale"].indexOf(j.reason) >= 0) return { why: j.reason };
     return { why: res.status === 400 ? "refused" : "unreached" };
   }
   const put = async body => {
     const a = await asked(body);
-    return !a.why ? { ok: true, rev: a.j.rev } : { ok: false, why: a.why === "signin" && body.act !== "create" ? "browser" : a.why }; /* plant:replace-asks */
+    return !a.why ? { ok: true, rev: a.j.rev } : { ok: false, why: a.why };
   };
   return {
     kind: o.kind,
@@ -267,13 +270,11 @@ function pausedLine(cert, now, signinRefused) {
    last store certificate's end), now, signinRefused, conflicts (cards kept in two versions), say (what waits to be said once), owed
    (a Turn off everywhere the licence service has not answered yet), seatless (the account's seat refused at its last renewal), full
    (the store's room at the relay refused a write, roomNext), again (when the look is tried again by itself, 0 where no try is set),
-   looking (a look runs now), ever (a look has found sync on on this computer before), anew (a new store made here over another
-   computer's ended mark, policy holding sync on), marked (why the ended mark of a Turn off everywhere was not written to the folder:
-   "signin", "refused" or "failed", "" where nothing waits; line "marking", said after "ending").
+   looking (a look runs now), ever (a look has found sync on on this computer before), anew (a new store made here over a
+   row another computer ended, policy holding sync on), marked (why the person's row was not ended by a Turn off everywhere:
+   "signin", "browser", "refused" or "unreached", "" where nothing waits; line "marking", said after "ending").
    Answers {shown, line, on, held, why, since, say, at}: line "org-off" where policy keeps sync off, "off" where the person turned it off,
-   "ungiven" where the folder's consent was never given (off, the switch the person's own way to ask for it; "ungiven-held" where policy
-   holds the switch, the row's own button asking instead), "unavailable" where
-   the folder could not be reached for a reason the person cannot mend (never offline), "noseat", "anew", "first" and "checking" (a look
+   "unavailable" where this computer keeps no key (its `why`: "keyring", or "" where it seals nothing for real), "noseat", "anew", "first" and "checking" (a look
    running), "signin-refused", "again" and "spent" (a passing failure, `why` its reason), "refused" (`why` "signin", "store", "stale",
    "browser", the person's own sign-in being what brings the keys, or "relay"),
    "paused" after PAUSE_SAY_MS, "lapsed" before it, "unconnected" (no look yet in this run, none had sync on here before), "resuming" (the same, one had), "full", "conflict" (a version kept aside),
@@ -287,7 +288,6 @@ function storeRow(o) {
   if (!pol.on) return { shown: true, line: pol.held ? "org-off" : "off", on: false, held: pol.held === true, why: "", since: 0, say: "" };
   const base = { shown: true, on: true, held: pol.held === true, why: "", since: 0, say };
   const look = o.look;
-  if (look && look.state === "unavailable" && look.why === "ungiven") return Object.assign(base, { line: pol.held === true ? "ungiven-held" : "ungiven", on: false, say: "" }); /* plant:row-ungiven */
   if (look && look.state === "unavailable" && look.why !== "offline") return Object.assign(base, { line: "unavailable", why: String(look.why || "") });
   if (o.seatless === true) return Object.assign(base, { line: "noseat" }); /* plant:row-noseat */
   /* A look running: "first" where none has had sync on here yet (ever), else "checking"; "anew" where it makes a new store over an ended
