@@ -2581,12 +2581,17 @@ async function parent() {
     put82(s82n, noted(5, "2026-09-23", "Fifth."));
     const S4 = run(s82n.lab, START82, false, BAND);
     const S5 = run(s82n.lab, START82.concat(["readnote", "closenote", "wait:2600", "readnote"]), false, BAND);
+    /* Rev 3 opened on purpose after rev 5's note was closed: rev 5 loads by itself again, and its note with it. */
+    fs.writeFileSync(path.join(s82n.lab, "lamp-3.ec"), JSON.stringify(sign(noted(3, "2026-09-21", "Third."))), "utf8");
+    const S6 = run(s82n.lab, ["desk", "wire", "click:lamp-3.ec", "settle", "offer", "yes", "settle"], false, BAND);
+    const S7 = run(s82n.lab, START82, false, BAND);
     const heads = o => ((o.noteAtEnd || {}).revs || []).map(x => [x[0], x[x.length - 1]]);
     const R2 = ["rev 2 (2026-09-20)", NOTE2], R3 = [TITLE82("3 (2026-09-21)"), "Third."], R5 = [TITLE82("5 (2026-09-23)"), "Fifth."];
     check(S1.reloaded !== true && !(S1.noteAtEnd || {}).up && same(heads(S2), [R3, R2]) && same(heads(S3), [R3, R2]) && /^Rev 4 \(2026-09-22\) loaded from the team leader/.test(S3.toast || "")
-      && same(heads(S4), [R5, R3, R2]) && same(notesOf(S5).map(x => x.up), [true, false]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5).length,
-      "82n the notes nobody closed stand in one bubble, newest first, with that of a revision seen here and passed over; a revision without a note says its line; Close closes them all: "
-      + JSON.stringify({ waiting: S1.reloaded, second: heads(S2), third: heads(S3), said: S3.toast, fourth: heads(S4), closed: notesOf(S5).map(x => x.up), errors: errs82(...s82n.setup, S1, S2, S3, S4, S5) }));
+      && same(heads(S4), [R5, R3, R2]) && same(notesOf(S5).map(x => x.up), [true, false])
+      && S6.heldRev === 3 && S7.heldRev === 5 && same(heads(S7), [R5]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
+      "82n the notes nobody closed stand in one bubble, newest first, with that of a revision seen here and passed over; a revision without a note says its line; Close closes them all, and an older revision opened on purpose brings the notes after it back: "
+      + JSON.stringify({ waiting: S1.reloaded, second: heads(S2), third: heads(S3), said: S3.toast, fourth: heads(S4), closed: notesOf(S5).map(x => x.up), older: S6.heldRev, again: [S7.heldRev, heads(S7)], errors: errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7) }));
     if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p8 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press, plant:gap-held and plant:lead-still-due (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());

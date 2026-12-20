@@ -8,7 +8,7 @@ import { editionCountWords } from "./edition-panel.js";
 import { catalogLangs } from "./content-model.js";
 import { hangNotice } from "./pack.js";
 import { dismissNode } from "./motion.js";
-import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
+import { hooks } from "./hooks.js";
 import { t, uiLang } from "./ui-lang.js";
 
 const LEAD_NOTES="LeadNotes";
@@ -40,9 +40,11 @@ function leadNoteLoads(c,counts){
   mine.counts=counts;
   keepNotes(c,rec);
 }
-/* A revision a person loaded was read in its offer, so the notes it passed go, but for those of revisions that had loaded by themselves. */
+/* A revision a person loaded was read in its offer, so the notes it passed go, but for those of revisions that had loaded by themselves.
+   An older one loaded on purpose brings the notes after it back to be read. */
 function leadNotesAsked(c){
   const rec=notesOf(c);
+  if(rec.seen>+c.rev) rec.seen=+c.rev;
   rec.list=rec.list.filter(x=>x.rev>+c.rev || !!x.counts);
   keepNotes(c,rec);
 }
@@ -58,7 +60,6 @@ const NOTE_EVERY_MS=2000;
 const noteUp=()=>!!noteEl && noteEl.isConnected;
 /* Whether the bubble on the page holds that revision's note. */
 function leadNoteShown(rev){ return noteUp() && leadNotesDue().some(x=>x.rev===+rev); }
-function talking(){ snapshotActiveTab(); return tabs.some(tabHasWork); }
 const onPage=()=>{ setTimeout(()=>{ if(noteUp() && noteAgain) noteAgain(); },0); };
 function takeNoteDown(){
   if(noteUp()) dismissNode(noteEl);
@@ -116,8 +117,8 @@ function openLeadNotes(pressed){
   hangNotice(el,"#catNow",{width:380});
   ["input","click"].forEach(n=>document.addEventListener(n,onPage));
 }
-/* Says whether notes wait folded in the dot. Opened at a gap, the bubble folds away once a conversation starts; opened by a press it stands
-   through the one it was pressed in. The catalog's question hangs from the same name, so the bubble gives it the place. */
+/* Says whether notes wait folded in the dot. Opened at a gap, the bubble folds away once a conversation starts or an editor or a screen is in
+   front; opened by a press it stands through the one it was pressed in. The catalog's question hangs from the same name, so the bubble gives it the place. */
 function syncLeadNotes(atGap,asked,again){
   noteAgain=again;
   clearTimeout(noteTimer); noteTimer=0;
@@ -126,7 +127,7 @@ function syncLeadNotes(atGap,asked,again){
   noteTimer=setTimeout(again,NOTE_EVERY_MS);
   if(noteTimer && noteTimer.unref) noteTimer.unref();
   if(noteUp()){
-    const busy=talking();
+    const busy=!hooks.betweenConversations();
     if(!busy) notePressed=false;
     if(asked() || (busy && !notePressed)) takeNoteDown();
     else {
