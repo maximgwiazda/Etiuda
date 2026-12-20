@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 309;
+const EXPECTED = 313;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3192,6 +3192,20 @@ async function leftFolderScene(src) {
   return { ok: cloud.ok && mapped.ok, detail: brief({ cloud, mapped }) };
 }
 
+/* (sa8), (sa9) A FOLDER iCLOUD DRIVE OR BOX SYNCS is left as it is: moved out, its catalogs would leave the person's other computers. */
+async function syncedPlaceScene(src, ...at) {
+  const ud = fs.mkdtempSync(path.join(WORK, "ud-")), dir = path.join(ud, ...at), alpha = ecText("alpha", "A's");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: dir } }));
+  const r = await renewScene(src, { boot: { ud } }), T = r.shell.T, w = r.world;
+  fs.writeFileSync(path.join(dir, "alpha.ec"), alpha);
+  await roundOf(T);
+  const b = await seatOf(T, w, { held: anotherHeld(T.signinState().held), file: null }, ud);
+  if (T.get().storeSyncing) T.get().storeSyncing.stop();
+  const got = { started: b.ok, there: readIf(path.join(dir, "alpha.ec")) === alpha, aside: !!b.folder && fs.existsSync(path.join(b.folder, "alpha.ec")) };
+  return { ok: got.started && got.there && !got.aside, detail: brief(got) };
+}
+
 /* (sa5) CATALOGS WAIT WHERE THE FOLDER IS NOT THE PERSON'S: the desk turned to a folder others reach while A was away: A back finds the
    rest, and A's catalogs wait in the set-aside folder, read as removed by no merge; the folder A's own again, they are back and the
    set-aside folder is gone. */
@@ -3835,6 +3849,8 @@ const LEGS = [
   ["sa2", olderFoldersScene, "folders made before their owner was kept: one naming A alone comes back, an older one of A's adds what the desk lacks and keeps what differs, once; one naming two accounts, none, one damaged and another account's stay byte for byte"],
   ["sa3", everyStepScene, "a stop or a failure at each write of A's content going aside and B's coming back: whichever account is seated next, each in turn finds all of its own, its switch as it left it and nothing of the other's"],
   ["sa4", leftFolderScene, "a catalog folder others reach, by its path or its real place, is left as it is: B's sync takes none of it and puts none into it, B's edits still sync, A back syncs it again"],
+  ["sa8", src => syncedPlaceScene(src, "iCloudDrive", "cats"), "catalogs in a folder iCloud Drive syncs stay there when another account is seated"],
+  ["sa9", src => syncedPlaceScene(src, "Box", "cats"), "catalogs in a folder Box syncs stay there when another account is seated"],
   ["sa5", waitingFilesScene, "the desk turned to a folder others reach while A was away: A's catalogs wait, never read as removed, and are back once the folder is A's own again"],
   ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
@@ -4006,6 +4022,8 @@ const PLANTS = [
   ["sa4", swap("    try { return there(real(at)); } /* plant:shared-real */", "    try { real(at); return false; } /* plant:shared-real */"), "a mapped letter not read as the share it is"],
   ["sa4", swap("  if (storeApart()) return \"\"; /* plant:store-apart */\n", ""), "the next account's sync takes the folder's catalogs as its own"],
   ["sa4", swap(" || storeAsideState(mine.dir).apart === raw; } catch { apart = true; } /* plant:start-apart */", " || true; } catch { apart = true; } /* plant:start-apart */"), "the folder's own account held apart from it on its return"],
+  ["sa8", swap("cloud = \"icloud\"; /* plant:host-icloud */", "cloud = \"\"; /* plant:host-icloud */"), "an iCloud Drive folder taken for this computer's own"],
+  ["sa9", swap("cloud = \"box\"; /* plant:host-box */", "cloud = \"\"; /* plant:host-box */"), "a Box folder taken for this computer's own"],
   ["sa5", swap("(!storeApart() || (desk.raw === raw && was.apart !== raw)); /* plant:back-place */", "true; /* plant:back-place */"), "A's catalogs put into a folder others reach"],
   ["sa5", swap(" if (found.indexOf(n) < 0) held.push(\"f:\" + n); /* plant:waiting-held */", " ; /* plant:waiting-held */"), "a catalog still waiting read as removed"],
   ["sa6", swap("  if (!(auto && auto.name === name) && (name ||", "  if ((name ||"), "a name filled from the other account's sign-in brought back as this one's"],

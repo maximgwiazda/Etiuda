@@ -5946,6 +5946,10 @@ function folderHost(folder, env, opts) {
   else if (low.indexOf("\\dropbox\\") >= 0 || low.indexOf("\\dropbox ") >= 0 || low.endsWith("\\dropbox")) cloud = "dropbox";
   else if (low.indexOf("\\google drive\\") >= 0 || low.endsWith("\\google drive") || low.indexOf(":\\my drive") >= 0
       || low.indexOf(":\\shared drives") >= 0 || low.indexOf(":\\mój dysk") >= 0 || low.indexOf(":\\dyski współdzielone") >= 0) cloud = "gdrive";
+  else if (low.indexOf("\\iclouddrive\\") >= 0 || low.endsWith("\\iclouddrive") || low.indexOf("\\icloud drive\\") >= 0 || low.endsWith("\\icloud drive")
+      || low.indexOf("\\mobile documents\\com~apple~clouddocs") >= 0) cloud = "icloud"; /* plant:host-icloud */
+  else if (low.indexOf("\\box\\") >= 0 || low.endsWith("\\box") || low.indexOf("\\box sync\\") >= 0 || low.endsWith("\\box sync")
+      || low.indexOf("\\cloudstorage\\box-") >= 0) cloud = "box"; /* plant:host-box */
   else if (typeof e.USERPROFILE === "string" && typeof e.OneDriveCommercial === "string" && e.OneDriveCommercial) {
     const home = e.USERPROFILE.replace(/\//g, "\\").replace(/\\+$/, "");
     if (home && slash.toLowerCase().indexOf(home.toLowerCase() + "\\") === 0) {
