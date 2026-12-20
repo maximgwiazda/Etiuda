@@ -6127,7 +6127,8 @@ const CARD_B = {
 
     /* 1012c4: what the question names follows what will happen. The X, which the shell only asks once the window will close, names
        conversations in progress and editors holding unsaved changes. Quit after the shell has sealed the conversations names the
-       editors alone, and asks nothing where there are none; Quit that could not seal names both. */
+       editors alone, and asks nothing where there are none; Quit that could not seal names both. Where the sign-in has ended the shell
+       keeps the conversations and the editors' typing sealed for whoever left, so the X names neither. */
     {
       const HK = (await import(MOD("hooks.js"))).hooks;
       const askHow = how => T.askClose(a => answers.push(a), how);
@@ -6146,10 +6147,10 @@ const CARD_B = {
         run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit"), run(true, 0, "close-sealed"), run(true, 2, "close-sealed")];
       delete HK.unsavedEditors;
       const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
-      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both; where the sign-in ended and the shell sealed them, the editors alone",
+      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both; where the sign-in ended and the shell sealed them, neither",
         () => eq(r.join("|"),
           ["asked:A conversation in progress will be lost. // " + WN, "asked:" + WN, "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
-            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "asked:" + WN].join("|")));
+            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "none:-"].join("|")));
     }
 
     /* 1012c5: for a quit the page hands the shell its session again before it answers "none" and before it answers "close", so the seal

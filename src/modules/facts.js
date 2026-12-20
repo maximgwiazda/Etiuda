@@ -83,6 +83,21 @@ function factsUnsaved(){
   }
   return at.size;
 }
+/* The drafts as plain data, by layer, the open edit's included, to go aside with their person; and given back, each where its layer
+   holds none on this page. */
+function factsTypingNow(){
+  const out={};
+  factsDrafts.forEach((v,k)=>{ out[k]=v; });
+  const panel=$("#factsPanel"), ta=$("#factsEdit");
+  if(factsTyped && panel && panel.classList.contains("editing") && ta){
+    if(ta.value!==factsTyped.was) out[factsTyped.at]=ta.value; else delete out[factsTyped.at];
+  }
+  return out;
+}
+function factsTypingBack(drafts){
+  if(!drafts || typeof drafts!=="object") return;
+  Object.keys(drafts).forEach(k=>{ if(typeof drafts[k]==="string" && !factsDrafts.has(k)) factsDrafts.set(k,drafts[k]); });
+}
 /* An edit left standing over a catalog that is no longer the one in use: interrupted, its words kept for the one they were typed over. */
 function leaveFactsEdit(){
   const panel=$("#factsPanel"), ta=$("#factsEdit");
@@ -287,6 +302,8 @@ export {
   cancelFactsEdit,
   closeFactsPanel,
   factsUnsaved,
+  factsTypingNow,
+  factsTypingBack,
   toggleFactsPanel,
   renderFacts,
   wireFactsCopy,

@@ -74,6 +74,9 @@ const SLOTS = [
   "saveOwnWork",
   "betweenConversations",
   "unsavedEditors",
+  "heldTyping",
+  "typingBack",
+  "saveSession",
 ];
 
 const hooks = Object.create(null);

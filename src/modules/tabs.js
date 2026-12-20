@@ -286,7 +286,45 @@ function tabSessionPayload(){
   const convTabs=tabs.filter(t=>!t.id.startsWith("screen-") && t.id!=="maintenance");
   const active=screenOn ? (convTabs[0] ? convTabs[0].id : activeTabId) : activeTabId;
   const curScreens = typeof screens !== "undefined" && Array.isArray(screens) ? screens.slice() : [];
-  return {v:1, tabs:convTabs, activeTabId:active, order:getTabOrder().slice(), screens:curScreens};
+  const out={v:1, tabs:convTabs, activeTabId:active, order:getTabOrder().slice(), screens:curScreens};
+  const typing=heldTypingNow();
+  if(typing) out.typing=typing;
+  return out;
+}
+/* WHAT THE PERSON HAS TYPED AND NOT SAVED rides in the session beside the conversations, so it goes aside sealed with them when another
+   account takes the desk (shell/main.js storeTabsAside) and comes back to its person alone: the editors' typing and the Quick facts drafts
+   (hooks.heldTyping), and what was handed back at this page's load and not yet given (typingDue). Read from the session at the page's
+   first load only; put down for good at the word of another account (dropTyping), before this page goes. */
+let typingDue=null, typingRead=false, typingDropped=false;
+function heldTypingNow(){
+  if(typingDropped) return null;
+  let now=null;
+  try{ now=typeof hooks.heldTyping==="function" ? hooks.heldTyping() : null; }catch(e){ now=null; }
+  const due=typingDue||{}, eds=(now && Array.isArray(now.editors) ? now.editors : []).concat(Array.isArray(due.editors) ? due.editors : []);
+  const facts=Object.assign({}, due.facts && typeof due.facts==="object" ? due.facts : {}, now && now.facts && typeof now.facts==="object" ? now.facts : {});
+  return eds.length || Object.keys(facts).length ? {editors:eds, facts:facts} : null;
+}
+/* Handed to `back` once, then the session says what stands. */
+function giveTypingDue(back){
+  const t=typingDue;
+  typingDue=null;
+  if(t && typeof back==="function") back(t);
+  clearTimeout(tabSaveTimer);
+  tabSaveTimer=setTimeout(saveTabSession, 250);
+}
+function dropTyping(){ typingDropped=true; typingDue=null; }
+/* Typing in an editor or in Quick facts, and a press there, is said to the session soon. */
+let typingWired=false;
+function wireTypingSave(){
+  if(typingWired || typeof document==="undefined" || typeof document.addEventListener!=="function") return;
+  typingWired=true;
+  const soon=e=>{
+    const tg=e.target;
+    if(!tg || typeof tg.closest!=="function" || !tg.closest("#modal, #factsPanel")) return;
+    clearTimeout(tabSaveTimer);
+    tabSaveTimer=setTimeout(saveTabSession, 250);
+  };
+  ["input","change","click"].forEach(n=>document.addEventListener(n, soon, true));
 }
 function saveTabSession(){
   try{
@@ -419,6 +457,7 @@ function syncTabLang(){
 function loadTabSession(){
   try{
     const data=JSON.parse(ssGet(TAB_KEY)||"null");
+    if(!typingRead){ typingRead=true; typingDue=data && data.typing && typeof data.typing==="object" ? data.typing : null; }
     if(!data||!Array.isArray(data.tabs)||!data.tabs.length) return false;
     /* Restored state is validated against the catalog that is loaded NOW - sessionStorage
        is per origin, and on file:// that means per folder, so a standalone build picks up
@@ -853,11 +892,12 @@ let askQuitting=false;
 function askClose(answer, how){
   snapshotActiveTab();
   /* The shell asks only where the window will really close, so the X names the conversations in progress and the editors holding
-     unsaved changes. A quit it has sealed the conversations for ("quit-sealed") names the editors alone, as does "close-sealed", where
-     the sign-in has ended and the shell keeps them sealed for whoever left; a quit it could not seal ("quit") names both. */
+     unsaved changes. A quit it has sealed the conversations for ("quit-sealed") names the editors alone; "close-sealed", where the
+     sign-in has ended and the shell keeps the conversations and the typing sealed for whoever left, names neither; a quit it could not
+     seal ("quit") names both. */
   const quit=how==="quit"||how==="quit-sealed";
   const n=how==="quit-sealed"||how==="close-sealed" ? 0 : tabs.filter(tabHasWork).length;
-  const m=typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
+  const m=how==="close-sealed" ? 0 : typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
   askQuitting=quit;
   if(!n && !m){ if(quit) saveTabSession(); answer("none"); return; }
   answer("asked");
@@ -1907,11 +1947,14 @@ function initTabs(){
   activeHeard();
   // Once per page: the desk may start again in place, and a second listener would save twice.
   if(!tabSaveWired){ tabSaveWired=true; addEventListener("beforeunload", saveTabSession); }
+  wireTypingSave();
 }
 let tabSaveWired=false;
 
 export {
   saveTabSession,
+  giveTypingDue,
+  dropTyping,
   tabSessionPayload,
   scheduleTabSave,
   noteActive,

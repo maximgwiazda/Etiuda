@@ -6453,7 +6453,7 @@ What is typed here stays in this browser.`;
   // src/modules/content-model.js
   var content_model_exports = {};
   __export(content_model_exports, {
-    CATS: () => CATS,
+    CATS: () => CATS2,
     CONTENT_LANGS: () => CONTENT_LANGS,
     INTENT_BLANK_CLEARS: () => INTENT_BLANK_CLEARS,
     INTENT_FIELD_KEY: () => INTENT_FIELD_KEY,
@@ -6485,7 +6485,7 @@ What is typed here stays in this browser.`;
     tagChangedAt: () => tagChangedAt
   });
   var STARTER_CATS = Object.freeze({ gen: "General" });
-  var CATS = Object.assign({}, STARTER_CATS);
+  var CATS2 = Object.assign({}, STARTER_CATS);
   var STARTER_DESK = true;
   function starterDesk() {
     return STARTER_DESK;
@@ -6572,10 +6572,10 @@ What is typed here stays in this browser.`;
     return COMMENT_LANG || CONTENT_LANGS[0];
   }
   function resetContent() {
-    Object.keys(CATS).forEach((k) => {
-      delete CATS[k];
+    Object.keys(CATS2).forEach((k) => {
+      delete CATS2[k];
     });
-    Object.assign(CATS, STARTER_CATS);
+    Object.assign(CATS2, STARTER_CATS);
     STARTER_DESK = true;
     setContentLangs([]);
     Object.keys(SW_STORE).forEach((k) => {
@@ -7516,7 +7516,10 @@ What is typed here stays in this browser.`;
     "storedCatalog",
     "saveOwnWork",
     "betweenConversations",
-    "unsavedEditors"
+    "unsavedEditors",
+    "heldTyping",
+    "typingBack",
+    "saveSession"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
   function wireHooks(map) {
@@ -11843,7 +11846,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/pack.js
-  var BASE_CATS = Object.assign({}, CATS);
+  var BASE_CATS = Object.assign({}, CATS2);
   var BASE_M = [];
   function catalogCardId(m) {
     if (m && m.id) return m.id;
@@ -13543,10 +13546,10 @@ What is typed here stays in this browser.`;
     return !!k && ALWAYS_CATS.indexOf(k) > -1;
   }
   function refreshCatRoles() {
-    const real = (k) => !!(k && CATS[k]);
+    const real = (k) => !!(k && CATS2[k]);
     const over = pack && pack.catRoles || {};
     const always = [];
-    Object.keys(CATS).forEach((k) => {
+    Object.keys(CATS2).forEach((k) => {
       if (!real(k)) return;
       const o = over[k];
       const on = o && typeof o.always === "boolean" ? o.always : CATALOG_ROLES.always.indexOf(k) > -1;
@@ -13555,7 +13558,7 @@ What is typed here stays in this browser.`;
     ALWAYS_CATS = always;
   }
   function setCatAlways(k, on) {
-    if (!k || !CATS[k]) return;
+    if (!k || !CATS2[k]) return;
     if (!pack.catRoles) pack.catRoles = {};
     if (!pack.catRoles[k]) pack.catRoles[k] = {};
     pack.catRoles[k].always = !!on;
@@ -13563,7 +13566,7 @@ What is typed here stays in this browser.`;
     refreshCatRoles();
   }
   function eApplyRoles(roles) {
-    const real = (k) => !!(k && CATS[k]);
+    const real = (k) => !!(k && CATS2[k]);
     const want = roles && Array.isArray(roles.always) ? roles.always.map(String) : [];
     const dropped = want.filter((k) => !real(k));
     CATALOG_ROLES = { always: want.filter(real) };
@@ -13914,7 +13917,7 @@ What is typed here stays in this browser.`;
   function intentTagCats(i) {
     const want = intentIdAt(i), out = [], seen = {};
     (cards || []).forEach((m) => {
-      if (!m || !m.c || !CATS[m.c] || seen[m.c]) return;
+      if (!m || !m.c || !CATS2[m.c] || seen[m.c]) return;
       if (normalizeCardIntents(m).indexOf(want) < 0) return;
       seen[m.c] = 1;
       out.push(m.c);
@@ -13922,12 +13925,12 @@ What is typed here stays in this browser.`;
     return out;
   }
   function primaryCatLabel(i) {
-    return intentTagCats(i).map((k) => CATS[k] || k).filter(Boolean).join(" · ");
+    return intentTagCats(i).map((k) => CATS2[k] || k).filter(Boolean).join(" · ");
   }
   function primaryCatKeys() {
     const per = /* @__PURE__ */ new Map();
     (cards || []).forEach((m) => {
-      if (!m || !m.c || !CATS[m.c]) return;
+      if (!m || !m.c || !CATS2[m.c]) return;
       new Set(normalizeCardIntents(m)).forEach((id) => {
         let n = per.get(id);
         if (!n) {
@@ -13937,7 +13940,7 @@ What is typed here stays in this browser.`;
         n[m.c] = (n[m.c] || 0) + 1;
       });
     });
-    const keys = Object.keys(CATS), out = /* @__PURE__ */ new Map();
+    const keys = Object.keys(CATS2), out = /* @__PURE__ */ new Map();
     per.forEach((n, id) => {
       let best = "", most = 0;
       keys.forEach((k) => {
@@ -14078,6 +14081,7 @@ What is typed here stays in this browser.`;
     drawTabList: () => drawTabList,
     drawTabs: () => drawTabs,
     dropConversations: () => dropConversations,
+    dropTyping: () => dropTyping,
     escCloseAllTabsStep: () => escCloseAllTabsStep,
     escapeHeld: () => escapeHeld,
     escapeHoldBegins: () => escapeHoldBegins,
@@ -14087,6 +14091,7 @@ What is typed here stays in this browser.`;
     fitTabLabels: () => fitTabLabels,
     getActiveTabId: () => getActiveTabId,
     getTabOrder: () => getTabOrder,
+    giveTypingDue: () => giveTypingDue,
     initTabs: () => initTabs,
     moveTab: () => moveTab,
     noteActive: () => noteActive,
@@ -14778,22 +14783,22 @@ What is typed here stays in this browser.`;
     }
     setCatOrder(catOrder.map((k) => k === "bp" ? "cin" : k).filter((k, i, a) => a.indexOf(k) === i));
     applyCatsToGlobal();
-    setCatOrder(catOrder.filter((k) => CATS[k]));
+    setCatOrder(catOrder.filter((k) => CATS2[k]));
   }
   function applyCatsToGlobal() {
     const gone = new Set(pack.removedCats || []);
-    Object.keys(CATS).forEach((k) => {
-      if (gone.has(k) || !BASE_CATS[k] && !(pack.customCats && pack.customCats[k])) delete CATS[k];
+    Object.keys(CATS2).forEach((k) => {
+      if (gone.has(k) || !BASE_CATS[k] && !(pack.customCats && pack.customCats[k])) delete CATS2[k];
     });
     const primary = CONTENT_LANGS[0] || "en", u = uiLang(), bag = u !== primary ? catPackKey(u, primary) : "";
     const starter = starterDesk();
     Object.keys(BASE_CATS).forEach((k) => {
       if (gone.has(k)) return;
-      CATS[k] = bag && (pack[bag] && pack[bag][k] || catCatalogLabel(u, k)) || pack.catLabels[k] || (starter && BASE_CATS[k] === STARTER_CATS[k] ? t(BASE_CATS[k]) : BASE_CATS[k]);
+      CATS2[k] = bag && (pack[bag] && pack[bag][k] || catCatalogLabel(u, k)) || pack.catLabels[k] || (starter && BASE_CATS[k] === STARTER_CATS[k] ? t(BASE_CATS[k]) : BASE_CATS[k]);
     });
     Object.keys(pack.customCats || {}).forEach((k) => {
       if (gone.has(k)) return;
-      CATS[k] = bag && pack[bag] && pack[bag][k] || pack.catLabels[k] || pack.customCats[k] || k;
+      CATS2[k] = bag && pack[bag] && pack[bag][k] || pack.catLabels[k] || pack.customCats[k] || k;
     });
     refreshCatRoles();
   }
@@ -14866,7 +14871,7 @@ What is typed here stays in this browser.`;
     const dec = CAT_COLORS_CATALOG[id];
     if (hueIsOffered(dec)) return dec | 0;
     if (pack && pack.customCats && pack.customCats[id] != null) return E_HUE_CYCLE[catHash(id) % E_HUE_CYCLE.length];
-    const i = Object.keys(CATS).indexOf(id);
+    const i = Object.keys(CATS2).indexOf(id);
     return E_HUE_CYCLE[(i > -1 ? i : catHash(id)) % E_HUE_CYCLE.length];
   }
   function categoryIsOverridden(k) {
@@ -14924,7 +14929,7 @@ What is typed here stays in this browser.`;
     return '<svg class="' + (cls || "cat-ic") + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(k) + "</svg>";
   }
   function catMarkHtml(id) {
-    const k = id || "", lab = k ? CATS[k] || k : "";
+    const k = id || "", lab = k ? CATS2[k] || k : "";
     return '<span class="cat-slot" data-i18n-skip' + (lab ? ' title="' + esc(lab) + '"' : "") + ">" + (k ? catIconSvg(k, "cat-ic") : "") + "</span>";
   }
 
@@ -15443,7 +15448,48 @@ What is typed here stays in this browser.`;
     const convTabs = tabs.filter((t2) => !t2.id.startsWith("screen-") && t2.id !== "maintenance");
     const active = screenOn ? convTabs[0] ? convTabs[0].id : activeTabId : activeTabId;
     const curScreens = typeof screens !== "undefined" && Array.isArray(screens) ? screens.slice() : [];
-    return { v: 1, tabs: convTabs, activeTabId: active, order: getTabOrder().slice(), screens: curScreens };
+    const out = { v: 1, tabs: convTabs, activeTabId: active, order: getTabOrder().slice(), screens: curScreens };
+    const typing = heldTypingNow();
+    if (typing) out.typing = typing;
+    return out;
+  }
+  var typingDue = null;
+  var typingRead = false;
+  var typingDropped = false;
+  function heldTypingNow() {
+    if (typingDropped) return null;
+    let now = null;
+    try {
+      now = typeof hooks.heldTyping === "function" ? hooks.heldTyping() : null;
+    } catch (e) {
+      now = null;
+    }
+    const due = typingDue || {}, eds = (now && Array.isArray(now.editors) ? now.editors : []).concat(Array.isArray(due.editors) ? due.editors : []);
+    const facts = Object.assign({}, due.facts && typeof due.facts === "object" ? due.facts : {}, now && now.facts && typeof now.facts === "object" ? now.facts : {});
+    return eds.length || Object.keys(facts).length ? { editors: eds, facts } : null;
+  }
+  function giveTypingDue(back) {
+    const t2 = typingDue;
+    typingDue = null;
+    if (t2 && typeof back === "function") back(t2);
+    clearTimeout(tabSaveTimer);
+    tabSaveTimer = setTimeout(saveTabSession, 250);
+  }
+  function dropTyping() {
+    typingDropped = true;
+    typingDue = null;
+  }
+  var typingWired = false;
+  function wireTypingSave() {
+    if (typingWired || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+    typingWired = true;
+    const soon = (e) => {
+      const tg = e.target;
+      if (!tg || typeof tg.closest !== "function" || !tg.closest("#modal, #factsPanel")) return;
+      clearTimeout(tabSaveTimer);
+      tabSaveTimer = setTimeout(saveTabSession, 250);
+    };
+    ["input", "change", "click"].forEach((n) => document.addEventListener(n, soon, true));
   }
   function saveTabSession() {
     try {
@@ -15466,7 +15512,7 @@ What is typed here stays in this browser.`;
   function activeWords(was, now) {
     const newTab = now.tab !== was.tab, out = [];
     const intentsSaid = () => intentIdxs.length ? hooks.intentPickedLine() : t("No scenario chosen");
-    const catsSaid = () => cats.length ? cats.map((k) => CATS[k] || k).join(", ") : t("All categories");
+    const catsSaid = () => cats.length ? cats.map((k) => CATS2[k] || k).join(", ") : t("All categories");
     if (newTab) {
       const tb = tabs.find((x) => x.id === now.tab);
       if (tb) out.push(tabLabel(tb));
@@ -15574,8 +15620,12 @@ What is typed here stays in this browser.`;
   function loadTabSession() {
     try {
       const data = JSON.parse(ssGet(TAB_KEY) || "null");
+      if (!typingRead) {
+        typingRead = true;
+        typingDue = data && data.typing && typeof data.typing === "object" ? data.typing : null;
+      }
       if (!data || !Array.isArray(data.tabs) || !data.tabs.length) return false;
-      const catOk = (k) => !!CATS[k];
+      const catOk = (k) => !!CATS2[k];
       const intentOk = (i) => Number.isInteger(i) && i >= 0 && i < intentCount() && !intentIsAway(i);
       tabs = data.tabs.map((t2) => Object.assign(blankTab(), t2, {
         // Honour a stored language code (a catalog may hold any pair, so the shape is checked, not a list of two); a record
@@ -15642,7 +15692,7 @@ What is typed here stays in this browser.`;
     putHandGender(tb.gender);
     setIntentIdxs(Array.isArray(tb.intentIdxs) ? tb.intentIdxs.slice().filter((i) => Number.isInteger(i) && i >= 0 && i < intentCount() && !intentIsAway(i)) : []);
     setIntentText(tb.intentText || "");
-    const keptCats = Array.isArray(tb.cats) ? tb.cats.filter((k) => CATS[k]) : [];
+    const keptCats = Array.isArray(tb.cats) ? tb.cats.filter((k) => CATS2[k]) : [];
     tb.cats = keptCats;
     setCats(keptCats.slice());
     if (tb.entrySel && tb.entrySel.id != null) {
@@ -15960,7 +16010,7 @@ What is typed here stays in this browser.`;
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
     const n = how === "quit-sealed" || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
-    const m = typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
+    const m = how === "close-sealed" ? 0 : typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
     askQuitting = quit;
     if (!n && !m) {
       if (quit) saveTabSession();
@@ -16868,6 +16918,7 @@ What is typed here stays in this browser.`;
       tabSaveWired = true;
       addEventListener("beforeunload", saveTabSession);
     }
+    wireTypingSave();
   }
   var tabSaveWired = false;
 
@@ -17519,7 +17570,7 @@ What is typed here stays in this browser.`;
     if (m) {
       st = cardStaticHay(m);
       live = cardLiveHay(m, st);
-      label2 = CATS[m.c] || m.c || "";
+      label2 = CATS2[m.c] || m.c || "";
       if (st.idx && st.idxLive === live && st.idxLabel === label2) return st.idx;
     }
     const fields = cardSearchFields(m, st, live, label2);
@@ -17773,7 +17824,7 @@ What is typed here stays in this browser.`;
     Object.keys(BASE_CATS).forEach((k) => {
       delete BASE_CATS[k];
     });
-    Object.assign(BASE_CATS, CATS);
+    Object.assign(BASE_CATS, CATS2);
     setCatalogCatLabels({});
     setCatalogCatLooks({}, {});
     setCatalogGreet(null);
@@ -18051,8 +18102,8 @@ What is typed here stays in this browser.`;
       while (cat.intents.cat.length < n) cat.intents.cat.push(Object.keys(cat.categories)[0] || "gen");
     }
     if (!Object.keys(cat.categories).length) {
-      Object.keys(CATS).forEach((k) => {
-        cat.categories[k] = CATS[k];
+      Object.keys(CATS2).forEach((k) => {
+        cat.categories[k] = CATS2[k];
       });
     }
     if (!cat.intents) {
@@ -18133,14 +18184,14 @@ What is typed here stays in this browser.`;
   function eApplyCatalog(c) {
     if (!c) return false;
     if (c.categories && typeof c.categories === "object") {
-      Object.keys(CATS).forEach((k) => {
-        delete CATS[k];
+      Object.keys(CATS2).forEach((k) => {
+        delete CATS2[k];
       });
       Object.keys(BASE_CATS).forEach((k) => {
         delete BASE_CATS[k];
       });
       Object.keys(c.categories).forEach((k) => {
-        CATS[k] = c.categories[k];
+        CATS2[k] = c.categories[k];
         BASE_CATS[k] = c.categories[k];
       });
       setStarterDesk(false);
@@ -21122,7 +21173,7 @@ What is typed here stays in this browser.`;
   function categoriesForIntent(i) {
     const out = [], seen = {};
     const add = (k) => {
-      if (k && !seen[k] && CATS[k]) {
+      if (k && !seen[k] && CATS2[k]) {
         seen[k] = 1;
         out.push(k);
       }
@@ -21137,7 +21188,7 @@ What is typed here stays in this browser.`;
   function intentCatSets() {
     const per = /* @__PURE__ */ new Map(), every = /* @__PURE__ */ new Set();
     (cards || []).forEach((m) => {
-      if (!m || !m.c || !CATS[m.c]) return;
+      if (!m || !m.c || !CATS2[m.c]) return;
       const l = cardIntentLinks(m);
       if (l === true) every.add(m.c);
       else if (l) l.forEach((id) => {
@@ -21422,7 +21473,7 @@ What is typed here stays in this browser.`;
   function catRelIdx(c) {
     if (!intentIdxs.length) return catSortIdx(c);
     const band = intentBandOn();
-    const key = (band ? "b|" : "p|") + intentIdxs.join(",") + "|" + catOrder.length + "|" + Object.keys(CATS).length;
+    const key = (band ? "b|" : "p|") + intentIdxs.join(",") + "|" + catOrder.length + "|" + Object.keys(CATS2).length;
     if (eCatRelKey !== key || !eCatRel) {
       eCatRel = /* @__PURE__ */ new Map();
       const hc = intentCats();
@@ -21732,7 +21783,7 @@ What is typed here stays in this browser.`;
     const L = pickLang(CONTENT_LANGS.find((x) => v2Card.body && v2Card.body[x]) || primary);
     const title = v2Card.title && (v2Card.title[L] || v2Card.title[primary]) || "";
     const body = v2Card.body && (v2Card.body[L] || v2Card.body[primary]) || "";
-    const shelf = v2Card.shelf && CATS[v2Card.shelf] ? CATS[v2Card.shelf] : "";
+    const shelf = v2Card.shelf && CATS2[v2Card.shelf] ? CATS2[v2Card.shelf] : "";
     return '<div class="e-share-preview"><div class="e-share-phead"><span class="e-share-ptitle" data-i18n-skip>' + esc(title) + "</span>" + (shelf ? '<span class="e-share-pshelf">' + esc(shelf) + "</span>" : "") + '</div><div class="e-share-pbody" data-i18n-skip><span class="tag">' + esc(L.toUpperCase()) + "</span> " + esc(body) + "</div></div>";
   }
   function openInboxBubble() {
@@ -23114,6 +23165,8 @@ What is typed here stays in this browser.`;
     edSubjectSoon: () => edSubjectSoon,
     edToDesk: () => edToDesk,
     edToFront: () => edToFront,
+    edTypingBack: () => edTypingBack,
+    edTypingNow: () => edTypingNow,
     edUnsaved: () => edUnsaved,
     edWireNav: () => edWireNav,
     mfSec: () => mfSec,
@@ -24713,6 +24766,53 @@ What is typed here stays in this browser.`;
   function edUnsaved() {
     return edDirtyWins().length;
   }
+  function edTypingNow() {
+    const out = [];
+    edWins.forEach((r) => {
+      let st = null, typed2 = null;
+      if (r === edActiveWin) {
+        if (edHeld) {
+          if (edHeld.dirty) {
+            st = edHeld;
+            typed2 = edHeld.typed;
+          }
+        } else if (edDirty()) {
+          st = { kind: edPlaceKind, entry: edEntry, baseTyped: edBaseTyped, sig: edSubjectSig };
+          typed2 = edTyped();
+        }
+      } else if (r.shell && r.state && r.state.baseline !== null && edFormState(r.shell) !== r.state.baseline) {
+        st = r.state;
+        typed2 = edTyped(r.shell);
+      }
+      if (!st || !typed2 || ED_PLACE_KINDS.indexOf(st.kind) < 0) return;
+      out.push({ kind: st.kind, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null });
+    });
+    return out;
+  }
+  function edTypingBack(list2, open) {
+    const same = (a, b) => !!(a && b && Array.isArray(a.fields) && Array.isArray(b.fields) && a.fields.length === b.fields.length && (a.segs || []).length === (b.segs || []).length && String(a.keys) === String(b.keys));
+    (Array.isArray(list2) ? list2 : []).forEach((h) => {
+      if (!h || !open || typeof open[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] }, base = h.base;
+      try {
+        open[h.kind](h.entry);
+      } catch (e) {
+        return;
+      }
+      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(h.entry == null ? "" : h.entry)) return;
+      let under = null;
+      if (same(base, was)) {
+        const tf = was.fields.map((v, i) => v !== base.fields[i]), ts = was.segs.map((v, i) => v !== base.segs[i]), now2 = edTyped();
+        if (same(now2, was)) under = now2.fields.some((v, i) => tf[i] && v !== base.fields[i] && v !== was.fields[i]) || now2.segs.some((v, i) => ts[i] && v !== base.segs[i] && v !== was.segs[i]);
+        edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
+      } else edRetype(was);
+      const now = edSubjectNow();
+      if (h.sig != null && now != null && now !== h.sig && under !== false) {
+        edSayLine(ED_LINES[h.kind].elsewhere);
+        refreshDialogReset();
+      }
+    });
+  }
   function edDirtyWins() {
     const out = [];
     edWins.forEach((r) => {
@@ -24772,6 +24872,8 @@ What is typed here stays in this browser.`;
     cancelFactsEdit: () => cancelFactsEdit,
     closeFactsPanel: () => closeFactsPanel,
     factsPanelOpen: () => factsPanelOpen,
+    factsTypingBack: () => factsTypingBack,
+    factsTypingNow: () => factsTypingNow,
     factsUnsaved: () => factsUnsaved,
     renderFacts: () => renderFacts,
     syncFactsGeometry: () => syncFactsGeometry,
@@ -24981,6 +25083,24 @@ What is typed here stays in this browser.`;
       if (ta.value !== factsTyped.was) at.add(factsTyped.at);
     }
     return at.size;
+  }
+  function factsTypingNow() {
+    const out = {};
+    factsDrafts.forEach((v, k) => {
+      out[k] = v;
+    });
+    const panel = $("#factsPanel"), ta = $("#factsEdit");
+    if (factsTyped && panel && panel.classList.contains("editing") && ta) {
+      if (ta.value !== factsTyped.was) out[factsTyped.at] = ta.value;
+      else delete out[factsTyped.at];
+    }
+    return out;
+  }
+  function factsTypingBack(drafts) {
+    if (!drafts || typeof drafts !== "object") return;
+    Object.keys(drafts).forEach((k) => {
+      if (typeof drafts[k] === "string" && !factsDrafts.has(k)) factsDrafts.set(k, drafts[k]);
+    });
   }
   function leaveFactsEdit() {
     const panel = $("#factsPanel"), ta = $("#factsEdit");
@@ -25518,7 +25638,7 @@ What is typed here stays in this browser.`;
       if (!box || !q) return;
       hits = nextHits(q.value, self, new Set(nextIdsOf(rows)));
       if (marked >= hits.length) marked = 0;
-      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked ? "true" : "false") + '" data-to="' + esc(m.id) + '"><span>' + nextHitHtml(cardTitle(m), q.value) + "</span><small>" + esc(CATS[m.c] || "") + "</small></div>").join("");
+      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked ? "true" : "false") + '" data-to="' + esc(m.id) + '"><span>' + nextHitHtml(cardTitle(m), q.value) + "</span><small>" + esc(CATS2[m.c] || "") + "</small></div>").join("");
       markCutText(box);
       q.setAttribute("aria-expanded", hits.length ? "true" : "false");
       if (hits.length) q.setAttribute("aria-activedescendant", "meNextHit" + marked);
@@ -28114,11 +28234,11 @@ What is typed here stays in this browser.`;
       cards.push(c);
     });
     hooks.syncFavouritesMeta();
-    setCatOrder(catOrder.filter((k) => CATS[k]));
-    Object.keys(CATS).forEach((k) => {
+    setCatOrder(catOrder.filter((k) => CATS2[k]));
+    Object.keys(CATS2).forEach((k) => {
       if (catOrder.indexOf(k) < 0) catOrder.push(k);
     });
-    if (cats.some((k) => !CATS[k])) setCats(cats.filter((k) => CATS[k]));
+    if (cats.some((k) => !CATS2[k])) setCats(cats.filter((k) => CATS2[k]));
     drawPills();
     hooks.render();
   }
@@ -28486,15 +28606,15 @@ What is typed here stays in this browser.`;
     mk("", t("All"), PN(""), false);
     pills.firstChild.title = t("Show all categories; double-click to reset their order");
     pills.firstChild.ondblclick = () => animateReorder(() => {
-      setCatOrder(Object.keys(CATS));
+      setCatOrder(Object.keys(CATS2));
       lyDel("CatOrder");
     });
     const edN = editionMarkedCount();
     if (editionView && !edN) setEditionView(false);
     if (edN) pills.appendChild(editionPill(edN));
     displayCatOrder(hc).forEach((k) => {
-      if (!CATS[k]) return;
-      mk(k, CATS[k], PN(k), true);
+      if (!CATS2[k]) return;
+      mk(k, CATS2[k], PN(k), true);
     });
     const add = document.createElement("button");
     add.type = "button";
@@ -30875,7 +30995,7 @@ What is typed here stays in this browser.`;
   // src/modules/pill-state.js
   function syncPillOrder() {
     if (!pills || typeof dragState !== "undefined" && dragState) return;
-    const want = displayCatOrder(intentCats()).filter((k) => CATS[k]);
+    const want = displayCatOrder(intentCats()).filter((k) => CATS2[k]);
     const have = listPillKeys().filter(Boolean);
     if (!have || !have.length || want.join(" ") === have.join(" ")) {
       writePillCounts();
@@ -32440,7 +32560,7 @@ What is typed here stays in this browser.`;
           sepH += '<div class="list-sep e-favsep"><span><svg class="e-favstar" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + _STAR + "</svg>" + esc(t("Favourites")) + "</span>" + collapseCtrlHtml(COLLAPSE_FAV, groupN[COLLAPSE_FAV] || 0) + "</div>";
         } else if (!band2 && !fav2 && (!prevM || prevBand || prevFav || prevM.c !== m.c)) {
           const _sl = catSlot(m.c);
-          sepH += '<div class="list-sep e-catsep"><span data-k="' + esc(m.c || "") + '"' + (_sl >= 0 ? ' data-ec="' + _sl + '"' : "") + ">" + catIconSvg(m.c) + esc(CATS[m.c] || m.c || "") + "</span>" + collapseCtrlHtml(String(m.c || ""), groupN[String(m.c || "")] || 0) + "</div>";
+          sepH += '<div class="list-sep e-catsep"><span data-k="' + esc(m.c || "") + '"' + (_sl >= 0 ? ' data-ec="' + _sl + '"' : "") + ">" + catIconSvg(m.c) + esc(CATS2[m.c] || m.c || "") + "</span>" + collapseCtrlHtml(String(m.c || ""), groupN[String(m.c || "")] || 0) + "</div>";
         }
       }
       if (groupList && !soloCat && isCollapsed(groupKeyOf(m)))
@@ -33363,6 +33483,10 @@ What is typed here stays in this browser.`;
     if (!doorLand || !signinHasView || deskWorks() || firstSigninStands()) return false;
     try {
       eDeskFlush();
+    } catch (e) {
+    }
+    try {
+      if (typeof hooks.saveSession === "function") hooks.saveSession();
     } catch (e) {
     }
     try {
@@ -37467,11 +37591,11 @@ What is typed here stays in this browser.`;
     return { key: c, first, pl, name: uiLang() === "pl" && pl || first };
   }
   function herCatHere(hc) {
-    if (CATS[hc.key]) return hc.key;
+    if (CATS2[hc.key]) return hc.key;
     const names = [hc.first, hc.pl].filter(Boolean).map((n) => n.toLowerCase());
-    return Object.keys(CATS).find((k) => names.indexOf(String(CATS[k]).toLowerCase()) > -1) || "";
+    return Object.keys(CATS2).find((k) => names.indexOf(String(CATS2[k]).toLowerCase()) > -1) || "";
   }
-  var deskCatName = (k) => String(CATS[k] || k);
+  var deskCatName = (k) => String(CATS2[k] || k);
   function deskTakeNew(it, hers, to) {
     const h = cardIn(hers, it.id);
     if (!h || it.kind !== "new" || deskNewTaken(it, hers)) return false;
@@ -37488,7 +37612,7 @@ What is typed here stays in this browser.`;
         if (hue != null) pack.catColors[key] = hue;
       }
     }
-    if (!key || !CATS[key]) return false;
+    if (!key || !CATS2[key]) return false;
     const own = {}, live = new Set(BASE_M.map((m) => String(m.id)).concat((pack.custom || []).map((m) => String(m && m.id))));
     Object.keys(h).forEach((k) => {
       if (k.charAt(0) !== "_" && TAKE_LEFT.indexOf(k) < 0) own[k] = h[k];
@@ -37532,7 +37656,7 @@ What is typed here stays in this browser.`;
   function lkOptions(hers, it, q) {
     const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = String(q || "").trim().toLowerCase();
     const fits = (n) => !want || String(n).toLowerCase().indexOf(want) > -1;
-    const mine = catOrder.filter((k) => CATS[k] && fits(CATS[k])).map((k) => ({ to: k, name: deskCatName(k) }));
+    const mine = catOrder.filter((k) => CATS2[k] && fits(CATS2[k])).map((k) => ({ to: k, name: deskCatName(k) }));
     return herCatHere(hc) ? mine : mine.concat(fits(hc.name) ? [{ to: "", name: hc.name, add: true }] : []);
   }
   function deskPlaceHtml(it, hers) {
@@ -37832,13 +37956,13 @@ What is typed here stays in this browser.`;
     CONTENT_LANGS.slice(1).forEach((code) => {
       if (code === "pl") return;
       const m = Object.assign({}, CAT_LABELS_BY_LANG[code] || {}), ov = pack[catPackKey(code, primary)] || {};
-      Object.keys(CATS).forEach((k) => {
+      Object.keys(CATS2).forEach((k) => {
         if (ov[k]) m[k] = ov[k];
       });
       if (Object.keys(m).length) catsOther[v2CatKey(code, primary)] = m;
     });
-    Object.keys(CATS).forEach((k) => {
-      cats2[k] = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || CATS[k];
+    Object.keys(CATS2).forEach((k) => {
+      cats2[k] = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || CATS2[k];
       const plName = pack.catLabelsPl && pack.catLabelsPl[k] || CAT_LABELS_PL[k];
       if (plName) catsPl[k] = plName;
     });
@@ -38505,7 +38629,7 @@ What is typed here stays in this browser.`;
     };
     const differs = (bag, read) => {
       const m = p[bag] || {};
-      return Object.keys(CATS).some((k) => m[k] != null && m[k] !== "" && m[k] !== bare(bag, k, read));
+      return Object.keys(CATS2).some((k) => m[k] != null && m[k] !== "" && m[k] !== bare(bag, k, read));
     };
     if (LOOSE_FIELDS.some((f) => {
       const v = p[f];
@@ -39245,7 +39369,7 @@ What is typed here stays in this browser.`;
     if (edName && edName.r != null) row2("rev", String(edName.r));
     if (!edName || edName.e || edName.r == null) row2("date", edName === void 0 ? "unavailable" : edName && edName.e || "-");
     row2("replies / texts", S(() => cards.length + " / " + catalogMacroCount({ cards })));
-    row2("scenarios / categories", S(() => intentOrder.length + " / " + Object.keys(CATS).length));
+    row2("scenarios / categories", S(() => intentOrder.length + " / " + Object.keys(CATS2).length));
     row2("content languages", S(() => CONTENT_LANGS.join(", ") + " (primary " + CONTENT_LANGS[0] + ")"));
     row2("showing", S(() => lang));
     row2("replies in one language", S(() => {
@@ -40042,14 +40166,14 @@ What is typed here stays in this browser.`;
       place: "category",
       entry: k,
       again: () => openCategoryEditor(k, fromPill),
-      subject: () => CATS[k] == null ? null : JSON.stringify([
-        CATS[k],
+      subject: () => CATS2[k] == null ? null : JSON.stringify([
+        CATS2[k],
         catIconKey(k),
         catSlot(k),
         isAlwaysCat(k),
         CONTENT_LANGS.map((l) => (pack[catPackKey(l, primary)] || {})[k] || "")
       ]),
-      name: () => CATS[k] || "",
+      name: () => CATS2[k] || "",
       resettable: () => !isCustomCat && categoryIsOverridden(k),
       resetOn: "Discard your changes and restore the catalog's category.",
       resetOff: isCustomCat ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
@@ -40176,7 +40300,7 @@ What is typed here stays in this browser.`;
       edMarkClean();
     };
     edWireNav(
-      (typeof catOrder !== "undefined" ? catOrder : []).filter((x) => CATS[x]),
+      (typeof catOrder !== "undefined" ? catOrder : []).filter((x) => CATS2[x]),
       k,
       (kk) => openCategoryEditor(kk, fromPill)
     );
@@ -40353,9 +40477,9 @@ What is typed here stays in this browser.`;
   });
   function cardCatPickHtml(selected) {
     const sel = String(selected || "");
-    const chips = Object.keys(CATS).sort((a, b) => catSortIdx(a) - catSortIdx(b)).map((k) => {
+    const chips = Object.keys(CATS2).sort((a, b) => catSortIdx(a) - catSortIdx(b)).map((k) => {
       const on = k === sel;
-      return '<button type="button" class="cat-chip' + (on ? " on" : "") + '" data-k="' + esc(k) + '" aria-pressed="' + (on ? "true" : "false") + '">' + catIconSvg(k, "cat-ic") + esc(CATS[k]) + "</button>";
+      return '<button type="button" class="cat-chip' + (on ? " on" : "") + '" data-k="' + esc(k) + '" aria-pressed="' + (on ? "true" : "false") + '">' + catIconSvg(k, "cat-ic") + esc(CATS2[k]) + "</button>";
     }).join("");
     return chips + '<button type="button" class="cat-chip cat-chip-add" title="' + esc(t("Add a category")) + '" aria-label="' + esc(t("Add a category")) + '">' + ICON_PLUS + "</button>";
   }
@@ -40373,7 +40497,7 @@ What is typed here stays in this browser.`;
   function cardEditorRefresh(nx, root) {
     const box = edScopeEl(root, "meCatPick");
     if (box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root)));
-    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said2 = k ? catIconSvg(k, "cat-ic") + esc(CATS[k] || k) : "";
+    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said2 = k ? catIconSvg(k, "cat-ic") + esc(CATS2[k] || k) : "";
     if (sum && said2 && sum._drawn !== said2) {
       sum.innerHTML = said2;
       sum._drawn = said2;
@@ -40585,14 +40709,14 @@ What is typed here stays in this browser.`;
   function libraryOpenCat() {
     const open = document.querySelectorAll('#screenHost .lib-list details.manage-sec[data-mg="catmac"]:not([hidden]) .mg-cat.is-open:not([hidden])[data-cat]');
     const k = open.length === 1 ? open[0].getAttribute("data-cat") : "";
-    return k && CATS[k] ? k : null;
+    return k && CATS2[k] ? k : null;
   }
   function syncAddFab() {
     const b = document.getElementById("addCardFab");
     if (!b) return;
     const inLib = screenOn === "library";
-    const one = inLib ? libraryOpenCat() : cats.length === 1 && CATS[cats[0]] ? cats[0] : null;
-    b.hidden = !Object.keys(CATS).length || !!screenOn && !inLib;
+    const one = inLib ? libraryOpenCat() : cats.length === 1 && CATS2[cats[0]] ? cats[0] : null;
+    b.hidden = !Object.keys(CATS2).length || !!screenOn && !inLib;
     syncCornerClass();
     const ask2 = !inLib && !!one && !cardCounts[one];
     if (ask2 && b.dataset.nudged !== one) {
@@ -40602,7 +40726,7 @@ What is typed here stays in this browser.`;
     b.classList.toggle("nudge", ask2);
     if (ask2) b.dataset.nudged = one;
     else delete b.dataset.nudged;
-    b.title = one ? t("Create a reply in {CAT}").replace("{CAT}", CATS[one]) : t("Create a reply");
+    b.title = one ? t("Create a reply in {CAT}").replace("{CAT}", CATS2[one]) : t("Create a reply");
     b.setAttribute("aria-label", b.title);
     b.onclick = () => openCardEditor(null, one, inLib);
   }
@@ -40613,7 +40737,7 @@ What is typed here stays in this browser.`;
     const existing = id ? findCard(id) : null;
     const base = id ? baseCard(id) : null;
     const isCustom = !base && (!!(existing && existing._custom) || id && String(id).indexOf("u:") === 0);
-    const startCat = presetCat && CATS[presetCat] ? presetCat : "";
+    const startCat = presetCat && CATS2[presetCat] ? presetCat : "";
     const m = existing || { t: "", c: startCat, en: "", pl: "", note: "", k: "", alt: 0, intents: [] };
     const linked = normalizeCardIntents(m);
     const nx = nextReplies(existing, base, base ? pack.overrides[id] : null);
@@ -40692,7 +40816,7 @@ What is typed here stays in this browser.`;
         mfSec({
           key: "cat",
           label: "Parent category",
-          sum: m.c && CATS[m.c] ? catIconSvg(m.c, "cat-ic") + esc(CATS[m.c]) : esc(t("none")),
+          sum: m.c && CATS2[m.c] ? catIconSvg(m.c, "cat-ic") + esc(CATS2[m.c]) : esc(t("none")),
           sumId: "meCatSum",
           sumSkip: true,
           body: '<div class="cat-pick pick-one" id="meCatPick">' + cardCatPickHtml(m.c) + "</div>"
@@ -40847,7 +40971,7 @@ What is typed here stays in this browser.`;
     if (meCatBox) {
       meCatBox._onPick = (k) => {
         const sum = $("#meCatSum");
-        if (sum) sum.innerHTML = catIconSvg(k, "cat-ic") + esc(CATS[k] || k || "");
+        if (sum) sum.innerHTML = catIconSvg(k, "cat-ic") + esc(CATS2[k] || k || "");
         refreshMeIntentList(readMeIntentIds());
       };
       bindCatPick(meCatBox, true);
@@ -40893,7 +41017,7 @@ What is typed here stays in this browser.`;
       });
       if (!t2) need.push(fld("t", "Title is required"));
       if (!text[cardFieldKey("body", primary)]) need.push(fld("body", "Text is required"));
-      if (!c || !CATS[c]) need.push({
+      if (!c || !CATS2[c]) need.push({
         msg: "Pick a category",
         mark: () => markMissing($("#meCatPick"), "click"),
         land: meFocusCat
@@ -40974,10 +41098,10 @@ What is typed here stays in this browser.`;
   }
   function ensureCustomCat(name) {
     applyCatsToGlobal();
-    const hit = Object.keys(CATS).find((k) => CATS[k].toLowerCase() === name.toLowerCase());
+    const hit = Object.keys(CATS2).find((k) => CATS2[k].toLowerCase() === name.toLowerCase());
     if (hit) return hit;
     let key = slugCat(name);
-    if (CATS[key] || BASE_CATS[key] || pack.customCats && pack.customCats[key]) key = uid("uc_");
+    if (CATS2[key] || BASE_CATS[key] || pack.customCats && pack.customCats[key]) key = uid("uc_");
     pack.customCats[key] = name;
     pack.catLabels[key] = name;
     savePack();
@@ -41745,7 +41869,7 @@ What is typed here stays in this browser.`;
       (cards || []).length,
       totalMacroCount(),
       liveIntentCount(),
-      Object.keys(CATS).length
+      Object.keys(CATS2).length
     );
     const parts2 = [ver || stamp, counts2].filter(Boolean).map(esc);
     const all = parts2.concat(ecAwaitingHtml(liveAwaiting()));
@@ -43676,7 +43800,7 @@ What is typed here stays in this browser.`;
         if (s > maxCardSent) maxCardSent = s;
       }
     });
-    const known = Object.keys(CATS);
+    const known = Object.keys(CATS2);
     known.sort((a, b) => catSortIdx(a) - catSortIdx(b));
     const byCat = {};
     known.forEach((k) => {
@@ -43723,7 +43847,7 @@ What is typed here stays in this browser.`;
       }
       return '<div class="mg-cat' + (op ? " is-open" : "") + '" data-cat="' + esc(k) + '"><div class="mg-cat-row"' + (k === "__orphan" ? "" : ' data-crow="' + esc(k) + '" title="Drag to reorder"') + '><span class="lw-nm"><button type="button" class="mg-tw" data-toggle="' + esc(key) + '" aria-expanded="' + (op ? "true" : "false") + '" title="' + esc(t(op ? "Collapse" : "Expand")) + '" aria-label="' + esc(t(op ? "Collapse" : "Expand")) + " " + esc(label2) + '">' + ICON_CHEVRON_R + "</button>" + name + '<span class="mg-cat-n" role="img" title="' + nTip + '" aria-label="' + nTip + '">' + n + '</span></span><span class="lw-c op lw-h-op"></span><span class="lw-c lg lw-h-lg"></span><span class="lw-c st lw-h-st"></span><span class="lw-c in lw-h-in">' + (alwaysOn ? '<i class="lw-src">' + esc(t("every scenario")) + "</i>" : "") + '</span><span class="lw-c us lw-h-us"' + catSentTip + ">" + catSentBar + (catSent ? catSent : "") + '</span><span class="lw-c sr lw-h-sr"></span>' + (mgDatesOn ? '<span class="lw-c dt lw-h-dt" data-i18n-skip>' + esc(mgDay(mgCatAt(k, rows))) + "</span>" : "") + '<span class="mg-cat-acts">' + editc + roles + add + x + '</span></div><div class="mg-cat-body"' + (op ? "" : " hidden") + ">" + (n ? order(rows) : '<div class="manage-empty">' + esc(t("Empty.")) + "</div>") + "</div></div>";
     };
-    const groups = known.map((k) => group(k, byCat[k], false, CATS[k])).join("");
+    const groups = known.map((k) => group(k, byCat[k], false, CATS2[k])).join("");
     const stray = orphans.length ? group("__orphan", orphans, true, t("Uncategorised")) : "";
     const treeContent = groups + stray ? mgTreeHeadHtml() + groups + stray : '<div class="manage-empty">' + esc(t("No categories.")) + "</div>";
     return '<div class="mg-tree' + (mgDatesOn ? " has-dates" : "") + '">' + treeContent + "</div>";
@@ -43836,7 +43960,7 @@ What is typed here stays in this browser.`;
     return true;
   }
   function mgMoveCardToCategory(id, catKey) {
-    if (!id || !catKey || catKey === "__orphan" || !CATS[catKey]) return false;
+    if (!id || !catKey || catKey === "__orphan" || !CATS2[catKey]) return false;
     const m = findCard(id);
     if (!m || m.c === catKey) return false;
     if (m._custom) {
@@ -44012,7 +44136,7 @@ What is typed here stays in this browser.`;
         render();
         drawPills();
         paintLibrary();
-        toast(t("Moved to") + " " + (CATS[dropCat] || dropCat));
+        toast(t("Moved to") + " " + (CATS2[dropCat] || dropCat));
       }
       return;
     }
@@ -44623,7 +44747,7 @@ What is typed here stays in this browser.`;
     const intentListRows = mgIntentIdxs.map((i) => mgIntentRow(i, catOf, linked)).join("") || '<div class="manage-empty">' + esc(t("No scenarios.")) + "</div>";
     mgIntentCardsCache = null;
     const headingRow = '<div class="lw-ihead" aria-hidden="true"><span class="lw-ih-int">' + esc(t("Scenario")) + '</span><span class="lw-ih-cards">' + esc(t("Linked replies")) + "</span>" + (mgIntentDatesOn ? '<span class="lw-ih-date">' + esc(t("Date modified")) + "</span>" : "") + '<span class="lw-ih-acts"></span></div>';
-    const catCount = Object.keys(CATS).length;
+    const catCount = Object.keys(CATS2).length;
     const hiddenCardCount = (cards || []).filter((m) => m && m._hidden).length;
     const hiddenIntentCount = mgIntentIdxs.filter((i) => isIntentHiddenIdx(i)).length;
     let relayLead = null;
@@ -45025,7 +45149,7 @@ What is typed here stays in this browser.`;
           rebuildCards();
           drawPills();
           render();
-          toast((CATS[k] || k) + " " + t(isAlwaysCat(k) ? "is now a supporting category" : "is an ordinary category"));
+          toast((CATS2[k] || k) + " " + t(isAlwaysCat(k) ? "is now a supporting category" : "is an ordinary category"));
         });
       };
     });
@@ -45127,7 +45251,7 @@ What is typed here stays in this browser.`;
     });
     page.querySelectorAll(".mg-cat-lab2[data-rename]").forEach((inp) => {
       const k = inp.getAttribute("data-rename");
-      const orig = () => CATS[k] || k;
+      const orig = () => CATS2[k] || k;
       const apply = () => {
         const name = inp.value.replace(/\s+/g, " ").trim();
         if (!name || name === orig()) {
@@ -48852,7 +48976,7 @@ What is typed here stays in this browser.`;
         cancelLangChunks();
         list.querySelectorAll(".list-sep.e-catsep span[data-k]").forEach((sp) => {
           const k = sp.getAttribute("data-k");
-          sp.innerHTML = catIconSvg(k) + esc(CATS[k] || k || "");
+          sp.innerHTML = catIconSvg(k) + esc(CATS2[k] || k || "");
         });
         const vh = (window.innerHeight || 900) + 240;
         const els = list.querySelectorAll(".card[data-id]");
@@ -49366,6 +49490,10 @@ What is typed here stays in this browser.`;
     if (teamJoinShown()) paintJoin();
   }
   function startForAnother() {
+    try {
+      dropTyping();
+    } catch (e) {
+    }
     try {
       dropConversations();
     } catch (e) {
@@ -50401,7 +50529,24 @@ What is typed here stays in this browser.`;
       runShortcut,
       saveOwnWork,
       betweenConversations,
-      unsavedEditors: () => edUnsaved() + factsUnsaved()
+      unsavedEditors: () => edUnsaved() + factsUnsaved(),
+      saveSession: saveTabSession,
+      heldTyping: () => ({ editors: edTypingNow(), facts: factsTypingNow() }),
+      typingBack: (t2) => {
+        edTypingBack(t2.editors, {
+          card: (id) => {
+            if (id == null || findCard(id)) openCardEditor(id);
+          },
+          intent: (id) => {
+            const i = id == null ? null : intentIdxOfId(id);
+            if (i == null || i >= 0) openIntentEditor(i);
+          },
+          category: (k) => {
+            if (k != null && CATS[k]) openCategoryEditor(k);
+          }
+        });
+        factsTypingBack(t2.facts);
+      }
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();
@@ -50498,6 +50643,7 @@ What is typed here stays in this browser.`;
     drawIntentRail();
     initTabs();
     wireOnOpen();
+    whenLaunchLanded(() => whenDoorLowers(() => giveTypingDue(hooks.typingBack)));
     wireTourUi();
     syncSampleMark();
     paintCatNow();

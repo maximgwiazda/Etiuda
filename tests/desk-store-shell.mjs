@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 346;
+const EXPECTED = 347;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3805,6 +3805,44 @@ async function tabsLeftScene(src) {
   const qs = Q.get().storeSyncing; if (qs) qs.stop();
   return { ok: Object.values(out).every(Boolean), detail: brief(Object.assign(out, { how: asked.join() })) };
 }
+/* (ct6) WHAT A PERSON HAD TYPED GOES ASIDE WITH THEM: an editor's unsaved typing and a Quick facts draft ride in the page's session beside
+   the conversations (src/modules/tabs.js heldTypingNow), sealed into the person's folder. B's page is handed none of it and A back is
+   handed it, with the desk quit and started before each sign-in or not; a session holding the typing alone goes aside too. A quit while
+   signed in seals the conversations without the typing, as the close question says. */
+const TYPED = { editors: [{ kind: "card", entry: "c1", typed: { fields: ["ZZZ"], keys: ["meT"], segs: [] }, base: { fields: [""], keys: ["meT"], segs: [] }, sig: "s" }], facts: { "e~": "QQDRAFT" } };
+const pageTyped = (shell, pax) => shell.ipc.on["etiuda:session"](pageEvent(), "set", "eSessionTabs", JSON.stringify({ tabs: [{ id: "t1", pax }], activeTabId: "t1", typing: TYPED }));
+const typedAt = shell => { const e = pageEvent(); shell.ipc.on["etiuda:host"](e); const t = String((e.returnValue.session || {}).eSessionTabs || ""); return /ZZZ/.test(t) && /QQDRAFT/.test(t); };
+async function typingAsideScene(src) {
+  const out = {};
+  for (const quit of [false, true]) {
+    const r = await renewScene(src), w = r.world, UD = r.shell.UD;
+    let shell = r.shell;
+    shell.T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    const A = { held: shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+    pageStart(shell); pageTyped(shell, "");
+    shell.T.signinOutNow();
+    if (quit) { shell = await quitAndStart(src, shell, w); pageStart(shell); }
+    await seatOf(shell.T, w, B, UD);
+    pageTabs(shell, "");
+    const forB = typedAt(shell), plain = tabsWaiting(UD).some(n => fs.readFileSync(path.join(UD, "Previous account", n, TABS_NAME)).indexOf("ZZZ") >= 0);
+    pageTabs(shell, "Bea");
+    shell.T.signinOutNow();
+    if (quit) { shell = await quitAndStart(src, shell, w); pageStart(shell); }
+    await seatOf(shell.T, w, A, UD);
+    pageTabs(shell, "");
+    const forA = typedAt(shell);
+    const sy = shell.T.get().storeSyncing; if (sy) sy.stop();
+    out[quit ? "quit" : "open"] = { ok: !forB && !plain && forA, forB, plain, forA };
+  }
+  const q = await renewScene(src);
+  pageStart(q.shell); pageTyped(q.shell, "Ann");
+  const after = await quitAndStart(src, q.shell, q.world), e = pageEvent();
+  after.ipc.on["etiuda:host"](e);
+  const text = String((e.returnValue.session || {}).eSessionTabs || "");
+  out.seatedQuit = { ok: /Ann/.test(text) && !/ZZZ|QQDRAFT/.test(text), kept: /Ann/.test(text), typed: /ZZZ|QQDRAFT/.test(text) };
+  const sq = after.T.get().storeSyncing; if (sq) sq.stop();
+  return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
+}
 /* (ct5) THE COPY OF WHOEVER LEFT IS FORGOTTEN ONLY ONCE IT IS SET ASIDE WHOLE: A signs out with a conversation open, sealed there; B is
    seated and the copy into A's folder fails, every other write succeeding. B is handed none of it, and A back finds the conversation. */
 async function tabsCopyFailScene(src) {
@@ -4561,6 +4599,7 @@ const LEGS = [
   ["sa6", replyNameScene, "the reply name filled from one account's sign-in is never the other's, and a typed one comes back to the person who typed it"],
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
   ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
+  ["ct6", typingAsideScene, "an editor's unsaved typing and a Quick facts draft go aside sealed with their person, B's page is handed none of it and A back is handed it, a quit between or not; a quit while signed in keeps the conversations and not the typing"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
   ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
   ["ct4", tabsLeftScene, "a sign-in that ends seals the open conversations at once: a close loses none, the same person has the page's own, another's set-aside takes the one copy and its count, the close question leaves them out, and the 30th day takes them from the page"],
