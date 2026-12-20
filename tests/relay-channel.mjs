@@ -3487,7 +3487,7 @@ if (deskOn()) try {
 
         /* (e) the team ended on its relay, this desk not moved: the team has no leader to be notified, so the line's first sentence alone, on
            the row and once as a notice. */
-        const ENDED_EN = "This team has ended. Its members were moved to another team leader.", ENDED_PL = "Ten zespół został zakończony. Jego członków przeniesiono do innego lidera zespołu.";
+        const ENDED_EN = "This team has ended. Its members were moved to another team leader.", ENDED_PL = "Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.";
         const madeE = lapseMade;
         await hand(await viewWith(paid, { moveHeld: undefined, lapse: { step: "ended", until: null, readOnly: null, swept: null, seen: false } }));
         const endedNotice = notice(), endedEn = settings("en"), endedPl = settings("pl");

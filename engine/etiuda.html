@@ -8846,13 +8846,14 @@ What is typed here stays in this browser.`;
     "In use": "W użyciu",
     "Published by the team leader. The whole team uses the same revision.": "Publikuje lider zespołu. Cały zespół korzysta z tego samego wydania.",
     "{TEAM}, led by {LEAD}: everyone on the team works from the same revision.": "{TEAM}, prowadzi {LEAD}: cały zespół pracuje na tym samym wydaniu.",
+    "{LEAD}'s team: everyone on the team works from the same revision.": "Zespół, który prowadzi {LEAD}: wszyscy pracują na tym samym wydaniu.",
     "{TEAM}: everyone on the team works from the same revision.": "{TEAM}: cały zespół pracuje na tym samym wydaniu.",
     "Your own; one marked Private is never sent to the team.": "Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
     "Signed by the team leader": "Podpis lidera zespołu",
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
     "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
-    "This team has ended. Its members were moved to another team leader.": "Ten zespół został zakończony. Jego członków przeniesiono do innego lidera zespołu.",
+    "This team has ended. Its members were moved to another team leader.": "Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.",
     "This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.": "Zespół ma teraz innego lidera zespołu, ale zasady IT organizacji zatrzymują ten komputer przy poprzednim. Zmienić to może dział IT organizacji.",
     "This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.": "Zespół ma teraz innego lidera zespołu, a ten komputer nie został jeszcze przyjęty. Należy poprosić nowego lidera zespołu o przyjęcie.",
     "Signed by {DESK}. Only that team member can change this file.": "Podpis: {DESK}. Ten plik może zmienić tylko ten członek zespołu.",
@@ -10127,6 +10128,7 @@ What is typed here stays in this browser.`;
     "Join this team?": "Dołączyć do tego zespołu?",
     "Join {TEAM}?": "Dołączyć do zespołu {TEAM}?",
     "{LEAD} invites this account.": "{LEAD} zaprasza to konto.",
+    "{LEAD} invites this account to their team.": "{LEAD} zaprasza to konto do swojego zespołu.",
     "This account is invited.": "To konto otrzymało zaproszenie.",
     "The team and its team leader are shown once the team leader confirms this account's address.": "Zespół i jego lider zostaną pokazani po potwierdzeniu adresu tego konta przez lidera zespołu.",
     "What {LEAD} will see": "Co zobaczy lider zespołu",
@@ -10157,8 +10159,8 @@ What is typed here stays in this browser.`;
     "Hide": "Ukryj",
     "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.": "Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
     "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}": "Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",
-    /* A team's default name until it is renamed; {FIRST} is its leader's first name, in Polish in the genitive. */
-    "{FIRST}'s team": "Zespół {FIRST}",
+    /* A team's default name until it is renamed, where it stands alone; inside a Polish sentence only the leader's name is said (team-join.js teamSaid). */
+    "{LEAD}'s team": "Zespół: {LEAD}",
     "Leave this team": "Opuść ten zespół",
     // One team at a time: an invitation opened on a desk already on a team asks to leave it first. Placeholders for the copywriter.
     "Confirm": "Potwierdź",
@@ -10174,13 +10176,13 @@ What is typed here stays in this browser.`;
     "Sign in with a work or personal account to use its licence or start a 14-day trial.": "Logowanie kontem służbowym lub osobistym daje dostęp do jego licencji albo rozpoczyna 14-dniowy okres próbny.",
     "One person, on up to three computers.": "Jedna osoba, najwyżej na trzech komputerach.",
     "What signing in does": "Co daje logowanie",
-    "The team leaders and administrator of the licence see the account's name and email address.": "Liderzy zespołów i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
+    "The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name and email address. Other team leaders and people on the same team see the name only.": "Imię, nazwisko i adres e-mail z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "If the account has no licence, signing in starts a 14-day trial.": "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
     "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.": "Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, katalog zespołu otworzy się automatycznie.",
     "The licence works on up to three computers signed in to this account. Signing out on one makes its place available.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.",
     "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.": "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     "One person, up to three computers. Shared computers count as one.": "Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
-    "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.": "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy w organizacji. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
+    "The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in.": "Imię, nazwisko i adres służbowy widzą administrator Etiudy w organizacji i lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
     "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.": "Licencja należy do organizacji. Dostęp nadaje jej dział IT, przypisując kontu rolę Etiudy.",
     "The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Komputery współdzielone liczą się jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.",
     "A work, school or personal account.": "Konto służbowe, szkolne lub osobiste.",
@@ -10271,7 +10273,7 @@ What is typed here stays in this browser.`;
     "Signed out. This computer's clock is more than five minutes wrong. Correcting it completes the sign-out.": "Wylogowano. Zegar tego komputera różni się o ponad pięć minut. Po jego poprawieniu wylogowanie zostanie dokończone.",
     "this computer's clock is more than five minutes out": "zegar tego komputera różni się o ponad pięć minut",
     "Nothing changed: this computer is not signed in, and Etiuda Desk works as before.": "Nic się nie zmieniło: ten komputer nie jest zalogowany, a Etiuda Desk działa jak dotąd.",
-    "{TEAM} has no free seat just now.": "{TEAM} nie ma teraz wolnego miejsca.",
+    "{TEAM} has no free seat just now.": "Zespół {TEAM} nie ma teraz wolnego miejsca.",
     "Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}.": "Zalogowano. Ten komputer automatycznie zajmie miejsce, gdy któreś się zwolni. Lider zespołu: {LEAD}.",
     "This account is signed in on three computers already.": "To konto jest już zalogowane na trzech komputerach.",
     "A seat holds three computers. Signing out on one of the others makes its place available, and this computer checks again by itself.": "Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie.",
@@ -10406,8 +10408,8 @@ What is typed here stays in this browser.`;
     "On up to three computers; this is one of them.": "Na najwyżej trzech komputerach; to jeden z nich.",
     "Last checked": "Ostatnie sprawdzenie",
     "Sign out": "Wyloguj się",
-    "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko i adres e-mail z tego konta i pokazuje je tylko liderom zespołów i administratorowi licencji, do której konto prosi o dołączenie.",
-    "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza.",
+    "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko i adres e-mail z tego konta. Widzą je właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
+    "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see the account's name and address. Other team leaders and people on the same team see the name only.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.": "Po wylogowaniu otwarte rozmowy zostają na tym komputerze w postaci zaszyfrowanej przez 30 dni i wracają, jeśli to konto zaloguje się tu w tym czasie.",
     "This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.": "Ten komputer nie może zaszyfrować otwartych rozmów. Po wylogowaniu zostaną utracone, gdy Etiuda Desk zakończy działanie albo zaloguje się inne konto.",
     "Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed.": "Otwarte rozmowy pozostawione na tym komputerze usunięto {DATE}, ponieważ są przechowywane przez 30 dni. Niczego innego nie usunięto.",
@@ -10465,7 +10467,8 @@ What is typed here stays in this browser.`;
     "On this network the team's updates arrive about once a minute, not live.": "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.": "Ta sieć blokuje połączenie na żywo. Etiuda Desk sprawdza aktualizacje mniej więcej co minutę.",
     /* The copywriter's words, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
-    "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.": "{TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
+    "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.": "Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
+    "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.": "Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
     "Ask the team leader for a new invitation.": "Należy poprosić lidera zespołu o nowe zaproszenie.",
     "Another catalog of the team has a newer revision.": "Inny katalog zespołu ma nowsze wydanie.",
     "Other catalogs of the team with a newer revision: {N}.": "Inne katalogi zespołu z nowszym wydaniem: {N}.",
@@ -10552,8 +10555,8 @@ What is typed here stays in this browser.`;
     "Drop it on one of your categories, or on + to add {CAT}.": "Upuść odpowiedź na jedną ze swoich kategorii albo na +, aby dodać kategorię {CAT}.",
     "That team member's replies match the team's revision.": "Odpowiedzi tego członka zespołu są takie same jak w wydaniu zespołu.",
     "The name on this desk": "Imię na tym stanowisku",
-    "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.": "{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem, a lider zespołu widzi pod nią to stanowisko. Można ją zmienić tutaj w dowolnej chwili.",
-    "{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.": "{NAME} to nazwa z konta. Ta nazwa trafia do odpowiedzi podpisywanych imieniem, a lider zespołu widzi pod nią to stanowisko. Można ją zmienić tutaj w dowolnej chwili.",
+    "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it. It can be changed here at any time.": "{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
+    "{NAME} is the name on your account. Replies that sign with your name use it. It can be changed here at any time.": "{NAME} to nazwa z konta. Trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
     "Etiuda Desk starts with a sign-in.": "Etiuda Desk zaczyna się od zalogowania.",
     "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.": "Należy zalogować się kontem Microsoft lub Google, aby korzystać z miejsca w zespole, jeśli to konto zostało już przyjęte, albo rozpocząć 14-dniowy okres próbny. Tutaj pojawi się zaproszenie od lidera zespołu.",
     "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.": "Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",
@@ -25395,10 +25398,12 @@ What is typed here stays in this browser.`;
     closeTeamBubble: () => closeTeamBubble,
     forgetTeamLead: () => forgetTeamLead,
     inviteHeld: () => inviteHeld,
+    isDefaultName: () => isDefaultName,
     joinStands: () => joinStands,
     joinTook: () => joinTook,
     keptApartNotes: () => keptApartNotes,
     lapseNote: () => lapseNote,
+    leadFull: () => leadFull,
     leadKeyText: () => leadKeyText,
     leadsNow: () => leadsNow,
     markCatalogPrivate: () => markCatalogPrivate,
@@ -25426,6 +25431,7 @@ What is typed here stays in this browser.`;
     teamLeads: () => teamLeads,
     teamNameOf: () => teamNameOf,
     teamPolicySaid: () => teamPolicySaid,
+    teamSaid: () => teamSaid,
     teamShareState: () => teamShareState,
     teamTitle: () => teamTitle,
     tellLibrary: () => tellLibrary,
@@ -25593,26 +25599,28 @@ What is typed here stays in this browser.`;
   function teamNameOf(l) {
     let ok = false;
     ok = !!l && v2TeamNameWhy(l.name) === "";
-    return ok ? l.name : "";
+    return ok && !isDefaultName(l.name, l.lead) ? l.name : "";
   }
-  function leadFirstName(lead) {
+  function leadFull(lead) {
     const s = String(lead || "").replace(/\s+/g, " ").trim(), comma = s.indexOf(",");
-    return (comma > 0 ? s.slice(comma + 1).trim() : s).split(" ")[0] || "";
+    return comma > 0 ? (s.slice(comma + 1).trim() + " " + s.slice(0, comma).trim()).trim() : s;
   }
-  function leadFirstSaid(first) {
-    return uiLang() === "pl" ? plGenitive(plFirstName(first)) : first;
+  function isDefaultName(name, lead) {
+    const who = leadFull(lead), first = who.split(" ")[0];
+    return !!first && [who + "'s team", "Zespół: " + who, first + "'s team", "Zespół " + plGenitive(plFirstName(first)), "Zespół " + first].includes(String(name).trim());
   }
   function teamDefaultName(lead) {
-    const first = leadFirstName(lead);
-    return first ? t("{FIRST}'s team").split("{FIRST}").join(leadFirstSaid(first)) : "";
+    const who = leadFull(lead);
+    return who ? t("{LEAD}'s team").split("{LEAD}").join(who) : "";
   }
-  var AFTER_ZESPOL_RE = /(zesp\p{L}*) \{TEAM\}/gu;
+  function teamSaid(name, lead) {
+    const who = leadFull(lead);
+    const drawn2 = who && uiLang() === "pl" ? "„" + who + "”" : teamDefaultName(lead);
+    return name || drawn2;
+  }
   function teamFill(s, name, lead) {
-    const first = leadFirstName(lead);
-    if (!name && !first) return "";
-    let out = String(s);
-    if (!name && uiLang() === "pl") out = out.replace(AFTER_ZESPOL_RE, (m, z) => z + " " + leadFirstSaid(first));
-    return out.split("{TEAM}").join(name || teamDefaultName(lead));
+    const said2 = teamSaid(name, lead);
+    return said2 ? String(s).split("{TEAM}").join(said2) : "";
   }
   function teamTitle(l) {
     return teamNameOf(l) || teamDefaultName(l && l.lead) || t("Team");
@@ -25813,8 +25821,13 @@ What is typed here stays in this browser.`;
     );
   }
   function relayElsewhereWords(l) {
-    const team = teamTitle(l);
-    return { lead: t("{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body: t("Ask the team leader for a new invitation.") };
+    const name = teamNameOf(l);
+    const w = {
+      lead: teamFill(t("{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates."), name, l && l.lead),
+      body: t("Ask the team leader for a new invitation.")
+    };
+    if (!w.lead) w.lead = t("This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.");
+    return w;
   }
   function relayElsewhereNote(l) {
     const w = relayElsewhereWords(l);
@@ -25990,7 +26003,7 @@ What is typed here stays in this browser.`;
   }
   var SEALED_ID_RE = /^t-[0-9a-f]{16}$/;
   function confirmTeamName(o) {
-    const said2 = typeof o.name === "string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name) === "" ? o.name : "";
+    const said2 = typeof o.name === "string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name) === "" && !isDefaultName(o.name, o.lead) ? o.name : "";
     if (said2) return said2;
     const known = teamLeads().filter((l) => l.team === o.team)[0];
     return known ? teamNameOf(known) : "";
@@ -26001,7 +26014,7 @@ What is typed here stays in this browser.`;
     return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
   }
   function joinConfirmParts(o) {
-    const lead = String(o.lead || "").trim(), team = confirmTeamName(o), email = o.email === true;
+    const lead = String(o.lead || "").trim(), team = confirmTeamName(o) || (o.team && !o.passed ? teamSaid("", o.lead) : ""), email = o.email === true;
     let title = team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
     if (o.left) title = (team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
     const line = "", acts = [["back", t("Cancel")], ["invite", t("Confirm"), false, "primary"]];
@@ -26047,7 +26060,7 @@ What is typed here stays in this browser.`;
   }
   function joinParts2() {
     if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
-    const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = agentName() || t("this desk");
+    const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = accountName() || agentName() || t("this desk");
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name || who).split("{TIME}").join(joinTime(j.asked))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
       const lead = String(j.invite.lead || "").trim() || t("the team leader");
@@ -34451,7 +34464,7 @@ What is typed here stays in this browser.`;
         return signinTrialFullWords();
       case "waiting":
       case "full":
-        return p && p.team && p.team.lead ? [named(t("{TEAM} has no free seat just now."), "{TEAM}", p.teamName), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."), "{LEAD}", p.team.lead)] : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
+        return p && p.team && p.team.lead ? [named(t("{TEAM} has no free seat just now."), "{TEAM}", teamSaid(p.team.name, p.team.lead)), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."), "{LEAD}", p.team.lead)] : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
       case "asklead":
         return [
           t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
@@ -34739,12 +34752,12 @@ What is typed here stays in this browser.`;
   function doorPoints(v) {
     if (signinManaged(v)) return [
       t("The sign-in is checked at etiuda.dev."),
-      t("Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in."),
+      t("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in."),
       t("The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.")
     ];
     return [
       t("The sign-in is checked at etiuda.dev."),
-      t("The team leaders and administrator of the licence see the account's name and email address."),
+      t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name and email address. Other team leaders and people on the same team see the name only."),
       t("If the account has no licence, signing in starts a 14-day trial."),
       t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")
     ];
@@ -34940,7 +34953,7 @@ What is typed here stays in this browser.`;
         line: t("Sign in to use your licence on this computer."),
         providers: v.offered,
         cap: signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "",
-        privacy: t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join."),
+        privacy: t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only."),
         foot: ""
       };
     }
@@ -35019,7 +35032,7 @@ What is typed here stays in this browser.`;
       /* plant:panel-desk-only */
       acts: [{ act: "check", label: t("Check now") }, acct]
     };
-    const out = { moment: "signed", ident, team: p.team ? p.teamName + (p.team.lead ? " · " + named(t("Led by {LEAD}"), "{LEAD}", p.team.lead) : "") : t("No team yet"), acts: [acct] };
+    const out = { moment: "signed", ident, team: p.team ? p.teamName + (p.team.name && p.team.lead ? " · " + named(t("Led by {LEAD}"), "{LEAD}", p.team.lead) : "") : t("No team yet"), acts: [acct] };
     if (!v.reached) {
       out.moment = "offline";
       out.say = signinSay("offline", v);
@@ -35059,11 +35072,15 @@ What is typed here stays in this browser.`;
     if (x.ended) return "";
     return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="' + esc(String(x.n)) + '">' + esc(t("Join")) + "</button>";
   }
+  function signinInvitedTeam(x) {
+    const own = x.team && !isDefaultName(x.team, x.lead) ? x.team : "";
+    return own || (x.id && !x.passed ? teamSaid("", x.lead) : "");
+  }
   function signinOfferedLine(x) {
-    const day = x.until ? doorDay(x.until, Date.now()) : "";
-    if (x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."), "{TEAM}", x.team) : t("The time to join ended on {DATE}."), "{DATE}", day);
+    const day = x.until ? doorDay(x.until, Date.now()) : "", team = signinInvitedTeam(x);
+    if (x.ended) return named(team ? named(t("The time to join {TEAM} ended on {DATE}."), "{TEAM}", team) : t("The time to join ended on {DATE}."), "{DATE}", day);
     if (x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."), "{OWNER}", x.lead) : t("The request to join now goes to the licence owner. Select Join to send it.");
-    const line = x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."), "{LEAD}", x.lead) : t("The team leader has accepted the request to join {TEAM}."), "{TEAM}", x.team) : x.lead ? named(t("{LEAD} has accepted this account's request."), "{LEAD}", x.lead) : t("The team leader has accepted this account's request.");
+    const line = team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."), "{LEAD}", x.lead) : t("The team leader has accepted the request to join {TEAM}."), "{TEAM}", team) : x.lead ? named(t("{LEAD} has accepted this account's request."), "{LEAD}", x.lead) : t("The team leader has accepted this account's request.");
     return day ? line + " " + named(t("Join by {DATE}."), "{DATE}", day) : line;
   }
   function signinInviteHeading(rows) {
@@ -35073,8 +35090,9 @@ What is typed here stays in this browser.`;
   }
   function signinInvitedLine(x) {
     if (x.offered) return signinOfferedLine(x);
-    if (!x.lead && !x.team) return x.until ? t("This account is invited to join a team.") + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
-    const line = named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."), "{LEAD}", x.lead) : t("This account is invited to join {TEAM} by its team leader."), "{TEAM}", x.team || t("Team"));
+    const team = signinInvitedTeam(x);
+    if (!x.lead && !team) return x.until ? t("This account is invited to join a team.") + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
+    const line = x.lead && x.id && team !== x.team ? named(t("{LEAD} invites this account to their team."), "{LEAD}", x.lead) : !team ? named(t("{LEAD} invites this account."), "{LEAD}", x.lead) : named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."), "{LEAD}", x.lead) : t("This account is invited to join {TEAM} by its team leader."), "{TEAM}", team);
     return x.until ? line + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : line;
   }
   function signinJoinRefusedHtml(kind) {
@@ -35626,7 +35644,7 @@ What is typed here stays in this browser.`;
   function signinLeftLines(v) {
     return v.left.map((x) => {
       if (x.why === "no-seat") return signinTrialFullWords().join(" ");
-      const l = x.team ? teamLeads().find((y) => y.team === x.team) : null, name = l ? teamNameOf(l) || teamDefaultName(l.lead) : "";
+      const l = x.team ? teamLeads().find((y) => y.team === x.team) : null, name = l ? teamSaid(teamNameOf(l), l.lead) : "";
       return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."), "{TEAM}", name) : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
     });
   }
@@ -42529,7 +42547,8 @@ What is typed here stays in this browser.`;
     const on = teamLeads().filter((l) => l && !l.removed);
     let name = "";
     name = on.length === 1 ? teamNameOf(on[0]) : "";
-    if (!name) return t(EC_GROUP_SENTENCE.get("Team catalogs"));
+    const who = on.length === 1 ? leadFull(on[0].lead) : "";
+    if (!name) return who ? t("{LEAD}'s team: everyone on the team works from the same revision.").split("{LEAD}").join(who) : t(EC_GROUP_SENTENCE.get("Team catalogs"));
     const lead = String(on[0].lead || "");
     return (lead ? t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision.") : t("{TEAM}: everyone on the team works from the same revision.")).replace(/\{TEAM\}|\{LEAD\}/g, (m) => m === "{TEAM}" ? name : lead);
   }
@@ -45325,7 +45344,7 @@ What is typed here stays in this browser.`;
     } else h += signinIdentHtml({ initial: "", name: t("Not signed in"), sub: "" });
     h += accountManagedHtml(v);
     if (v.outOwed) h += '<p class="sgn-cap" data-signin-out-owed>' + esc(v.outStale ? t("Signed out. This computer's clock is more than five minutes wrong. Correcting it completes the sign-out.") : t("Signed out.")) + "</p>";
-    if (v.offered.length) h += "<div>" + (v.said === "signin-preview" ? "" : signinPreviewHtml(v)) + signinProvidersHtml(v.offered, true) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.")) + "</p>" : "") + '<p class="sgn-cap">' + esc(t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join.")) + "</p></div>";
+    if (v.offered.length) h += "<div>" + (v.said === "signin-preview" ? "" : signinPreviewHtml(v)) + signinProvidersHtml(v.offered, true) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.")) + "</p>" : "") + '<p class="sgn-cap">' + esc(t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only.")) + "</p></div>";
     if (choosing && v.signedIn) h += '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="keep">' + esc(t("Cancel")) + "</button></span>";
     return h + "</div>";
   }
@@ -46290,8 +46309,8 @@ What is typed here stays in this browser.`;
     if (!note) return;
     if (document.getElementById("eAgentNote")) return;
     markAgentNameNoteSeen();
-    let tpl = t("{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.");
-    if (note.form === "whole") tpl = t("{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.");
+    let tpl = t("{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it. It can be changed here at any time.");
+    if (note.form === "whole") tpl = t("{NAME} is the name on your account. Replies that sign with your name use it. It can be changed here at any time.");
     const el = document.createElement("div");
     el.className = "bub bub-ask";
     el.id = "eAgentNote";

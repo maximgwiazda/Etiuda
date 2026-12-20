@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -453,7 +453,7 @@ function signinSay(reason, v, p){
       return signinTrialFullWords();
     case "waiting": case "full": /* plant:wait-say */
       return p && p.team && p.team.lead
-        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."),"{LEAD}",p.team.lead)]
+        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",teamSaid(p.team.name, p.team.lead)), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."),"{LEAD}",p.team.lead)]
         : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
     case "asklead":
       return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
@@ -699,10 +699,10 @@ const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 /* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
 function doorPoints(v){
   if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev."),
-    t("Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in."),
+    t("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in."),
     t("The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.")];
   return [t("The sign-in is checked at etiuda.dev."),
-    t("The team leaders and administrator of the licence see the account's name and email address."),
+    t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name and email address. Other team leaders and people on the same team see the name only."),
     t("If the account has no licence, signing in starts a 14-day trial."),
     t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
 }
@@ -901,7 +901,7 @@ function signinDoorOf(v){
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
       line:t("Sign in to use your licence on this computer."),
-      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join."),
+      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only."),
       foot:""};
   }
   const told=signinTold(v), toldDoor=()=>({moment:told.kind, ident, say:told.say, providers:told.providers ? v.offered : undefined, acts:told.acts.concat([acct])});
@@ -953,7 +953,7 @@ function signinDoorOf(v){
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:t("Working without a team"),
     line:t("This computer holds a seat. Etiuda Desk works with its own catalog."), /* plant:panel-desk-only */
     acts:[{act:"check", label:t("Check now")}, acct]};
-  const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
+  const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.name && p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
   else if(v.seat==="lapsed"){ out.moment="lapsed"; out.say=signinSay("lapsed", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
   return out;
@@ -998,14 +998,20 @@ function signinInviteJoinHtml(x){
   if(x.ended) return ""; /* plant:offered-no-join */
   return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
 }
+/* The team in a row's sentence: its own name, else the default from the lead who invites or accepted. A row naming no team has none, and one
+   passed on names the licence's owner as its lead, who gives the team no name. */
+function signinInvitedTeam(x){
+  const own=x.team && !isDefaultName(x.team, x.lead) ? x.team : "";
+  return own || (x.id && !x.passed ? teamSaid("", x.lead) : ""); /* plant:invited-default */
+}
 /* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. One passed to
    the licence's owner (`passed`) says its Join sends the request to the owner, whom it names, and no end: the press is what sends it. One on
    no team names none. Nothing stands in for a missing team. */
 function signinOfferedLine(x){
-  const day=x.until ? doorDay(x.until, Date.now()) : "";
-  if(x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",x.team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
+  const day=x.until ? doorDay(x.until, Date.now()) : "", team=signinInvitedTeam(x);
+  if(x.ended) return named(team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
   if(x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:offered-passed-line */
-  const line=x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",x.team)
+  const line=team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",team)
     : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
   return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
 }
@@ -1019,9 +1025,11 @@ function signinInviteHeading(rows){
 function signinInvitedLine(x){
   if(x.offered) return signinOfferedLine(x); /* plant:offered-line */
   /* An address not yet confirmed brings neither name: the nameless line. */
-  if(!x.lead && !x.team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
+  const team=signinInvitedTeam(x);
+  if(!x.lead && !team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
-  const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
+  const line=x.lead && x.id && team!==x.team ? named(t("{LEAD} invites this account to their team."),"{LEAD}",x.lead) /* plant:invite-unnamed */
+    : !team ? named(t("{LEAD} invites this account."),"{LEAD}",x.lead) : named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",team); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
 /* `kind` the shell's refusal, "stale" where the service refused the request's time, or "full" where no desk seat is free, or "signin" where the desk's seat was freed; in each case the invitation stays for another Join. */
@@ -1448,7 +1456,7 @@ function syncLine(s, provider){
 function signinLeftLines(v){
   return v.left.map(x=>{
     if(x.why==="no-seat") return signinTrialFullWords().join(" "); /* plant:left-no-seat-say */
-    const l=x.team ? teamLeads().find(y=>y.team===x.team) : null, name=l ? (teamNameOf(l) || teamDefaultName(l.lead)) : "";
+    const l=x.team ? teamLeads().find(y=>y.team===x.team) : null, name=l ? teamSaid(teamNameOf(l), l.lead) : "";
     return name ? named(t("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts."),"{TEAM}",name) /* plant:left-team-name */
       : t("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.");
   });

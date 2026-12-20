@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
@@ -1357,12 +1357,13 @@ function ecGroupHtml(word,marks){
   return '<div class="ec-group"><span>'+esc(t(word))+'</span>'+lead.map(s=>'<small>'+esc(s)+'</small>').join("")
     +hints.map(s=>'<small class="ec-privhint">'+esc(s)+'</small>').join("")+'</div>';
 }
-/* The team group's sentence names the team where the desk is on one team whose lead signed it a name, with the lead beside it. */
+/* The team group's sentence names the team where the desk is on one team: by its own name with the lead beside it, else by its lead alone. */
 function ecTeamSentence(){
   const on=teamLeads().filter(l=>l&&!l.removed);
   let name="";
   name=on.length===1?teamNameOf(on[0]):""; /* plant:library-team-name */
-  if(!name) return t(EC_GROUP_SENTENCE.get("Team catalogs"));
+  const who=on.length===1 ? leadFull(on[0].lead) : "";
+  if(!name) return who ? t("{LEAD}'s team: everyone on the team works from the same revision.").split("{LEAD}").join(who) : t(EC_GROUP_SENTENCE.get("Team catalogs"));
   const lead=String(on[0].lead||"");
   return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision."):t("{TEAM}: everyone on the team works from the same revision."))
     .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);

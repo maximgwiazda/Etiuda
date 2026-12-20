@@ -28,7 +28,7 @@ const UI_LANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"),
 const SETTINGS_SRC = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 52; /* 48, and an5k with its three plants (an5l to an5n), the account's address */
+const EXPECTED = 53; /* 48, an5k with its three plants (an5l to an5n), the account's address, and an5q */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -48,14 +48,14 @@ function notRun(line) {
 /* The copywriter's words for the desk's name and the managed notes. */
 const COPY_EN = {
   "title": "The name on this desk",
-  "initial": "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.",
-  "whole": "{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.",
+  "initial": "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it. It can be changed here at any time.",
+  "whole": "{NAME} is the name on your account. Replies that sign with your name use it. It can be changed here at any time.",
   "close": "Done"
 };
 const COPY_PL = {
   "title": "Imię na tym stanowisku",
-  "initial": "{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem, a lider zespołu widzi pod nią to stanowisko. Można ją zmienić tutaj w dowolnej chwili.",
-  "whole": "{NAME} to nazwa z konta. Ta nazwa trafia do odpowiedzi podpisywanych imieniem, a lider zespołu widzi pod nią to stanowisko. Można ją zmienić tutaj w dowolnej chwili.",
+  "initial": "{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
+  "whole": "{NAME} to nazwa z konta. Trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
   "close": "Gotowe"
 };
 
@@ -86,6 +86,7 @@ function loadShell(swap, opt) {
     "function signinCanFillAgentName(",
     "function signinNameTake(",
     "function signinNameForget(",
+    "function deskTitle(",
   ];
   let body = names.map(d => decl(MAIN, d)).join("\n");
   if (swap) {
@@ -100,7 +101,7 @@ function loadShell(swap, opt) {
   };
   const code = "let deskKeys = " + (o.desk === undefined ? "{}" : JSON.stringify(o.desk)) + ", deskWritten = false;\n"
     + body + "\n"
-    + "return { signinClaims, signinAgentNameFromClaims, signinAccountNameFromClaims, signinAccountAddressFromClaims, signinCanFillAgentName, signinNameTake, signinNameForget, "
+    + "return { signinClaims, signinAgentNameFromClaims, signinAccountNameFromClaims, signinAccountAddressFromClaims, signinCanFillAgentName, signinNameTake, signinNameForget, deskTitle, "
     + "getDesk: () => deskKeys, setDesk: d => { deskKeys = d; } };";
   const fn = new Function("readDesk", "saveDeskFile", "deskText", "deskSyncedTell", "console", code);
   const api = fn(
@@ -562,6 +563,13 @@ try {
       "an5f the account card's heading is the account's full name while the reply name field keeps the abbreviated one", info);
     check(info.label === "Name customers see",
       "an5g the reply name field is labelled Name customers see", info);
+    /* The team knows a person by the account's full name; a customer reads the reply name alone. */
+    const team = d => { const s = loadShell(null, { desk: d }); return s.api.deskTitle(); };
+    const names = sh ? [team({ eAgent: "Marek Z.", eAccountName: "Marek Zieli\u0144ski" }), team({ eAgent: "Marek Z." }),
+      team({ eAgent: "Marek Z.", eAccountName: "marek@harbour.example" }), team({ eAgent: "marek@harbour.example" })] : [];
+    const signed = await page.evaluate(() => fill("Regards, {AGENT} ({INIT})", { en: "Regards, {AGENT} ({INIT})" }, false, "en"));
+    check(names.join("|") === "Marek Zieli\u0144ski|Marek Z.|Marek Z.|" && signed === "Regards, Marek Z. (mz)",
+      "an5q the desk's sealed files name the signed-in account in full, a desk not signed in by the typed name, never by an address, while the reply still signs with the short name", { names, signed });
     await ctx.close();
   }
   {

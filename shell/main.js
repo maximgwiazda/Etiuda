@@ -3262,6 +3262,8 @@ function writeBranch(stem, text) {
     const sealed = doc ? branchSealStep(doc, toLead, at.root) : { seal: null };
     if (!sealed) return branchHold(stem, text);
     seal = sealed.seal;
+    /* The account's full name goes only into a file sealed for the team or its lead; one written in the clear keeps the page's name. */
+    if (doc && (toLead || seal) && deskTitle()) doc.desk.name = deskTitle();
     const same = ownFilesWithId(at.dir, id);
     /* A file this desk did not sign does not raise the rev. The share is anybody's to write. */
     const lastRev = same.reduce((hi, e) => (branchGenuine(e.doc) ? Math.max(hi, +e.doc.rev || 0) : hi), branchRevs[id] || 0);
@@ -3432,9 +3434,11 @@ function catalogTitleClean(name) {
 function catalogSignerOf(doc) {
   return catalogTrustedPub(doc) && doc.sig && typeof doc.sig.keyId === "string" ? String(doc.sig.keyId) : "";
 }
+/* What a desk's person goes by on their team, in the files this desk seals for it: the signed-in account's full name, else the name typed
+   here. An address is never a name, so one kept in a name's place is passed over. */
 function deskTitle() {
-  const n = deskKeys && typeof deskKeys.eAgent === "string" ? deskKeys.eAgent.trim().slice(0, 120) : "";
-  return n;
+  const of = k => (deskKeys && typeof deskKeys[k] === "string" ? deskKeys[k].trim().slice(0, 120) : "");
+  return [of("eAccountName"), of("eAgent")].find(n => n && !/\S@\S/.test(n)) || "";
 }
 /* The newest team key this desk can seal with. The catalog in use need not be one the team file names.
    stale: the team file's epoch is not that key, or the key is behind an epoch already seen, so nothing
@@ -4404,8 +4408,8 @@ function heededChannelOf(doc) {
    names a known one again; the address is not said or handed on. */
 function relayElsewhereSay(team) {
   const w = shellWords(), shown = teamShown[team] || {}, lead = shown.lead;
-  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : w.teamUnnamed; /* plant:elsewhere-team-name */
-  teamSay(w.relayElsewhere.split("{TEAM}").join(name));
+  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : ""; /* plant:elsewhere-team-name */
+  teamSay(name ? w.relayElsewhere.split("{TEAM}").join(name) : w.relayElsewhereNone);
   if (teamElsewhere.has(team)) return;
   teamElsewhere.add(team); /* plant:elsewhere-fact */
   sendJoin(theWindow);
@@ -4425,9 +4429,9 @@ function rosterIdsOf(doc) {
   const roster = Array.isArray(doc && doc.roster) ? doc.roster : [];
   return deskIdsOnce(roster.map(x => (x && x.desk && typeof x.desk === "object" ? x.desk.id : "")));
 }
-/* A name the lead or a desk gave: a bounded printable string, else "". */
+/* A name the lead or a desk gave: a bounded printable string and no address, else "". */
 function rosterNameOf(v) {
-  return typeof v === "string" && v.length <= 120 && !/[\u0000-\u001f\u007f]/.test(v) ? v.trim() : "";
+  return typeof v === "string" && v.length <= 120 && !/[\u0000-\u001f\u007f]/.test(v) && !/\S@\S/.test(v) ? v.trim() : "";
 }
 /* Each admitted desk a whole team file's roster lists, whole: its id, its name (the lead's, else the desk's own), its box and its key.
    A desk whose id, key or box fails today's patterns is left out here, and its id stays in rosterIdsOf. Sorted by id, once each. */
@@ -10883,8 +10887,9 @@ const signinInvitedWords = list => Array.isArray(list) && list.length ? { invite
 function signinOfferedView(view, list, now) {
   return view.map((v, i) => list[i] && list[i].offered ? Object.assign({}, v, { offered: true }, list[i].passed ? { passed: true } : {}, now >= list[i].until ? { ended: true } : {}) : v); /* plant:offered-view */
 }
+/* A team with no name of its own goes to the page with none, never as its id: the page draws the default from the lead. */
 function signinInvitedView(list) {
-  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
+  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
 }
 /* The lead a Join answered "waiting" waits on ("-" for a lead with no name), kept across an answer only while that answer still names an
    open request to them; the nameless one while the answer seats the person on no team, organisation or licence of their own. */
@@ -11830,8 +11835,9 @@ function signinDoorsShown(held, now) {
 /* A JOIN AT A DOOR the person pressed (the door-finding): the join A4's knock already serves, `door: true` with the lead's key and
    box from the door, which came from the licence service over its own address, never from the relay. The lead is pinned as an
    invitation pins it, kept with what the desk had before so Cancel puts it back; nothing is written now, since the request is
-   written once the relay names it (signinDoorKept). Refused alike, with nothing changed, where the door is not one offered now. */
-function signinDoorJoin(n) {
+   written once the relay names it (signinDoorKept). Refused alike, with nothing changed, where the door is not one offered now.
+   `chose`: the person pressed for this team, and only then does the request carry their name. */
+function signinDoorJoin(n, chose) {
   if (typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform)) return Object.assign({}, joinView(), { refused: "keyring" }); /* plant:door-join-keyring */
   if (deskKeys === undefined) deskKeys = readDesk();
   const held = signinState().held, shown = signinDoorsShown(held, Date.now());
@@ -11845,7 +11851,7 @@ function signinDoorJoin(n) {
   const before = inviteBeforeFor(d.team, teamJoin);
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
     handed: teamHanded.has(d.team) || newestEpoch(d.team) > (teamEpochSeen[d.team] || 0),
-    name: "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: !teamPins[d.team], before: before,
+    name: chose === true ? deskTitle() : "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: !teamPins[d.team], before: before,
       relay: { rt: d.rt, url: d.url, door: true, box: d.box } } }; /* plant:door-join-box */
   if (!teamPins[d.team]) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; }
   teamPinFrom[d.team] = "invite";
@@ -11894,7 +11900,7 @@ function teamKeyTake(k) {
 }
 ipcMain.handle("etiuda:signin-door", (e, n) => {
   if (!fromEngine(e)) return null;
-  const r = signinDoorJoin(Number(n));
+  const r = signinDoorJoin(Number(n), true);
   tellSignin();
   sendJoin(theWindow);
   return r;
@@ -11930,7 +11936,7 @@ function signinJoinKnockNow() {
   if (k.n < 0) return false;
   s.held = k.held;
   signinSave();
-  signinDoorJoin(k.n);
+  signinDoorJoin(k.n, true);
   sendJoin(theWindow);
   return true;
 }
@@ -14859,8 +14865,9 @@ const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
         addWord: "Add to dictionary", gone: "Etiuda Desk stopped unexpectedly.", hung: "Etiuda Desk is not responding.",
         restart: "Restart", close: "Close Etiuda Desk", wait: "Wait",
+        relayElsewhereNone: "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         relayElsewhere: "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
-        teamOfLead: "{LEAD}'s team", teamUnnamed: "Team",
+        teamOfLead: "{LEAD}'s team",
         trayOpen: "Open Etiuda Desk",
         trayReplies: "Quick replies",
         trayNotesOn: "Notifications: on",
@@ -14881,8 +14888,9 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda Desk niespodziewanie się zatrzymała.",
         hung: "Etiuda Desk nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę Desk", wait: "Czekaj",
-        relayElsewhere: "{TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
-        teamOfLead: "Zespół osoby {LEAD}", teamUnnamed: "Zespół",
+        relayElsewhereNone: "Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
+        relayElsewhere: "Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
+        teamOfLead: "\u201E{LEAD}\u201D",
         trayOpen: "Otwórz Etiudę Desk",
         trayReplies: "Szybkie odpowiedzi",
         trayNotesOn: "Powiadomienia: wł.",

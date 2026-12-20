@@ -2564,7 +2564,7 @@ const WAIT_TEAM_EN = ["Ada's team has no free seat just now.",
   "Signed in. This computer takes a seat automatically when one is free. Team leader: Ada."];
 const WAIT_PL = ["W licencji organizacji nie ma teraz wolnego miejsca.",
   "Zalogowano. Ten komputer automatycznie zajmie miejsce, gdy któreś się zwolni."];
-const WAIT_TEAM_PL = ["Ada's team nie ma teraz wolnego miejsca.",
+const WAIT_TEAM_PL = ["Zespół „Ada” nie ma teraz wolnego miejsca.",
   "Zalogowano. Ten komputer automatycznie zajmie miejsce, gdy któreś się zwolni. Lider zespołu: Ada."];
 /* The answer read and settled: "waiting" is a wait, kept as the said reason with the refresh token, asking nobody; an answer of none
    without it stays no licence; the certificate that follows ends the wait; a 409 "full" reads and settles as before. */

@@ -197,7 +197,7 @@ function teamRowHtml(l,status,bar){
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),
     tip:t("This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
-  /* A team with its own name carries its lead beside it; one never renamed is named "{FIRST}'s team" from its lead. */
+  /* A team with its own name carries its lead beside it; one never renamed is named "{LEAD}'s team". */
   const named=teamNameOf(l);
   if(named && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead)); /* plant:team-name-lead */
   return '<div class="set-row"><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
@@ -333,7 +333,7 @@ function accountCardHtml(v, you){
     : t("Signed out."))+'</p>';
   if(v.offered.length) h+='<div>'+(v.said==="signin-preview" ? "" : signinPreviewHtml(v))+signinProvidersHtml(v.offered, true)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account."))+'</p>' : '') /* plant:card-cap */
-    +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */
+    +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only."))+'</p></div>'; /* plant:account-privacy-full */
   if(choosing && v.signedIn) h+='<span class="sgn-acts"><button type="button" class="btn" data-signin-act="keep">'+esc(t("Cancel"))+'</button></span>';
   return h+'</div>';
 }
@@ -404,7 +404,7 @@ function accountTeamTile(v, p){
   /* A press at a door the shell refused is said on the team's tile, where it was pressed. */
   const doorSaid=signinDoorRefusedNow() ? signinSay(signinDoorRefusedNow()==="keyring" ? "keyring-team" : "door", v).join(" ").trim() : "";
   /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
-  /* A team with no name of its own is already named by its lead ("{FIRST}'s team"), so the lead is not said again. */
+  /* A team with no name of its own is already named by its lead ("{LEAD}'s team"), so the lead is not said again. */
   if(p.team) return row("team","people",t("Team"),doorSaid,
     p.team.name ? '<span class="sgn-val">'+(p.team.lead ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map(x=>esc(acctFill(x,"{LEAD}",p.team.lead))).join('<span data-i18n-skip>'+esc(p.teamName)+'</span>')+'</span>' /* plant:account-name-skip */
       : val(p.teamName));
@@ -1164,8 +1164,8 @@ function syncAgentNameBubble(box){
   if(!note) return;
   if(document.getElementById("eAgentNote")) return;
   markAgentNameNoteSeen(); /* plant:agent-note-once */
-  let tpl=t("{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.");
-  if(note.form==="whole") tpl=t("{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time."); /* plant:agent-note-form */
+  let tpl=t("{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it. It can be changed here at any time.");
+  if(note.form==="whole") tpl=t("{NAME} is the name on your account. Replies that sign with your name use it. It can be changed here at any time."); /* plant:agent-note-form */
   const el=document.createElement("div");
   el.className="bub bub-ask";
   el.id="eAgentNote";

@@ -1557,7 +1557,7 @@ function adoptedTests() {
   const build = (oSrc, world) => {
     const kv = world.kv;
     world.shown = 0; world.offered = [];
-    const own = { t: x => x, esc: htmlEsc, sxIcon: n => "<i-" + n + ">", teamLeads: () => world.leads || [], teamNameOf: l => (l && typeof l.name === "string" ? l.name : ""),
+    const own = { t: x => x, esc: htmlEsc, sxIcon: n => "<i-" + n + ">", teamLeads: () => world.leads || [], teamNameOf: l => (l && typeof l.name === "string" ? l.name : ""), leadFull: l => String(l || ""),
       lsGet: k => (kv.has(k) ? kv.get(k) : null), nsGet: n => (kv.has("e" + n) ? kv.get("e" + n) : null),
       lyGet: n => (kv.has("e" + n) ? kv.get("e" + n) : null), lySet: () => true, newCatalogId: () => "loose-new",
       storedCatalog: () => { const v = kv.get("eCatalog"); return v ? JSON.parse(v) : null; },
@@ -1654,7 +1654,7 @@ function adoptedTests() {
       + (share && word === "Personal catalogs" ? "" : "<small>" + said + "</small>") + (share && word !== "Team catalogs" ? HINTS : "")
       + "</div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Revision</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
       + rows.join("") + "</div></section>";
-    const TEAM_SAID = "Published by the team leader. The whole team uses the same revision.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
+    const TEAM_SAID = htmlEsc("Jan Kowalski's team: everyone on the team works from the same revision."), OWN_SAID = "Your own; one marked Private is never sent to the team.";
     chk("the Library's panels: Team catalogs and Personal catalogs, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
       [top("T1", true), top("P1", false), top("T2", true, true)], [["d1"], [], []], ["alone"], true, true),
       [pn("Team catalogs", TEAM_SAID, true, ["T2", "T1", "d1"]), pn("Personal catalogs", OWN_SAID, true, ["P1", "alone"])]);
