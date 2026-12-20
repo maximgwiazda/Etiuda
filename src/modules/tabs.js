@@ -819,12 +819,19 @@ function closeAllTabs(){
    goes back at once: "none" where nothing would be lost, else "asked", then the person's "close" or "stay". Cancel is
    the focused button, so Enter and Escape both keep the window. It hangs from the band's close button however the close
    was asked, and a standing Undo waits hidden until it is answered. */
-function askClose(answer){
+function askClose(answer, how){
   snapshotActiveTab();
   const n=tabs.filter(tabHasWork).length;
   if(!n){ answer("none"); return; }
   answer("asked");
-  if(document.getElementById("eCloseAsk")) return;
+  const quit=how==="quit";
+  const up=document.getElementById("eCloseAsk");
+  /* A question already up keeps its one bubble and takes the words of whichever asked last. */
+  if(up){
+    up.querySelector("#eCloseAskT").textContent=t(quit?"Quit Etiuda Desk?":"Close Etiuda Desk?");
+    up.querySelector("#eCloseGo").textContent=t(quit?"Quit ##button":"Confirm");
+    return;
+  }
   const undo=$("#eUndo");
   if(undo) undo.hidden=true;
   const el=document.createElement("div");
@@ -833,10 +840,10 @@ function askClose(answer){
   el.setAttribute("role","alertdialog");
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eCloseAskT");
-  el.innerHTML='<h3 id="eCloseAskT">'+esc(t("Close Etiuda Desk?"))+'</h3>'
+  el.innerHTML='<h3 id="eCloseAskT">'+esc(t(quit?"Quit Etiuda Desk?":"Close Etiuda Desk?"))+'</h3>'
     +'<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
       : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>'
-    +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t("Confirm"))+'</button>'
+    +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t(quit?"Quit ##button":"Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eCloseStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
   hangBubble(el, ()=>document.getElementById("winClose"));

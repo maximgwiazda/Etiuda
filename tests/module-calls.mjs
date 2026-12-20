@@ -5995,6 +5995,39 @@ const CARD_B = {
       () => eq([nothing, typedOnly, shown, stayFocused, back, answers.join(), asking().length].join("|"),
         "none/0|asked|1/alertdialog/Conversations in progress will be lost: 2./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
 
+    /* 1012c3: the question's words follow where it came from. The X, Alt+F4 and the taskbar keep Close Etiuda Desk? and Confirm; Quit
+       says Quit Etiuda Desk? and Quit; a question already up takes the words of whichever asked last, and stays one bubble. */
+    {
+      const askHow = how => T.askClose(a => answers.push(a), how);
+      const said = n => { const h = /<h3 id="eCloseAskT">([^<]*)<\/h3>/.exec(n.innerHTML), g = /id="eCloseGo">([^<]*)</.exec(n.innerHTML); return [(h || [])[1], (g || [])[1]].join("/"); };
+      const dismiss = () => { const n = asking()[0]; if (n) (n.btns["#eCloseStay"].onclick || (() => {}))(); };
+      start([["dp-a", "Anna"]], "dp-a");
+      answers.length = 0;
+      askHow("close"); const fromX = said(asking()[0]); dismiss();
+      askHow(); const fromNone = said(asking()[0]); dismiss();
+      askHow("quit"); const fromQuit = said(asking()[0]); dismiss();
+      UILANG_STORE.lsSet("eUiLang", "pl");
+      askHow("close"); const plX = said(asking()[0]); dismiss();
+      askHow("quit"); const plQuit = said(asking()[0]); dismiss();
+      UILANG_STORE.lsDel("eUiLang");
+      askHow("close"); askHow("quit");
+      const one = asking(), nowQuit = [one.length, (one[0].btns["#eCloseAskT"] || {}).textContent, (one[0].btns["#eCloseGo"] || {}).textContent].join("/");
+      askHow("close");
+      const backX = [asking().length, (one[0].btns["#eCloseAskT"] || {}).textContent, (one[0].btns["#eCloseGo"] || {}).textContent].join("/");
+      dismiss();
+      /* host.js hands the shell's word to the question */
+      const HO3 = await import(MOD("host.js"));
+      const hostWas3 = globalThis.window.E_HOST, heard3 = [];
+      globalThis.window.E_HOST = { onAskClose: fn => heard3.push(fn), closeAnswer: () => {} };
+      HO3.wireHost();
+      heard3.forEach(fn => fn("quit"));
+      const viaHost = said(asking()[0]); dismiss();
+      if (hostWas3 === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hostWas3;
+      check("tabs.js", "1012c3 the question says Close Etiuda Desk? and Confirm from the X, and Quit Etiuda Desk? and Quit from the Menu's Quit, in both languages; asked again with the other word it keeps one bubble and takes that word's",
+        () => eq([fromX, fromNone, fromQuit, plX, plQuit, nowQuit, backX, viaHost].join("|"),
+          "Close Etiuda Desk?/Confirm|Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit|Zamknąć Etiudę Desk?/Potwierdź|Zakończyć Etiudę Desk?/Zakończ|1/Quit Etiuda Desk?/Quit|1/Close Etiuda Desk?/Confirm|Quit Etiuda Desk?/Quit"));
+    }
+
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
     const HO = await import(MOD("host.js"));
     const hostWas = globalThis.window.E_HOST, heardAsk = [], toShell = [];
@@ -6033,6 +6066,15 @@ const CARD_B = {
     if (hadQ == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", hadQ);
     check("header-menus.js", "1012m2 the Menu item reads Quit Etiuda Desk in English and Zakończ Etiudę Desk in Polish, the tray's own words, and stands where Close Etiuda Desk stood",
       () => eq([quitLabel, quitPl, /menu-sep" id="menuQuitSep"[^>]*><\/div>\s*<button[^>]*id="menuQuit"/.test(tplMenu)].join("|"), "Quit Etiuda Desk|Zakończ Etiudę Desk|true"));
+    const closeGlyphQ = (await import(MOD("sx-icons.js"))).sxIcon("close");
+    const hmSrcQ = (await import("node:fs")).readFileSync(join(MODDIR, "header-menus.js"), "utf8");
+    const quitTitle = (/id="menuQuit"[^>]*title="([^"]*)"/.exec(tplMenu) || [])[1];
+    UILANG_STORE.lsSet("eUiLang", "pl");
+    const quitTitlePl = UQ.t(quitTitle);
+    if (hadQ == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", hadQ);
+    check("header-menus.js", "1012m3 the Menu item's hover says it ends the program completely and does not go to the tray, in both languages, and carries the quit icon like the rows above it",
+      () => eq([quitTitle, quitTitlePl, /\bquit:"close"/.test(hmSrcQ), /<svg/.test(closeGlyphQ)].join("|"),
+        "Ends Etiuda Desk completely, not to the tray|Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika|true|true"));
 
     /* ---- context-menu.js: each object's rows, and what each row presses. Stand-ins that answer closest() for the
        selectors the menus ask, and keep every click dispatched at them. */

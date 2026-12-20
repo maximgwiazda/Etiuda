@@ -20,9 +20,8 @@ import { openUpdatePage, syncUpdateOffer, updateLater, wireUpdateOffer } from ".
 import { syncOrgMark, wireOrgModel } from "./org-model.js";
 import { wireSignin } from "./signin.js";
 
-/* The glyph Settings already uses for the same idea. Quit has none: the set has no close mark,
-   and the delete mark is a different act. The picker takes expand, the nearest mark for a window
-   brought forward. */
+/* The glyph Settings already uses for the same idea. The picker takes expand, the nearest mark for a
+   window brought forward. */
 const MENU_ICON={
   manage:"cards",
   settings:"general",
@@ -31,7 +30,8 @@ const MENU_ICON={
   rail:"intents",
   pills:"tag",
   tour:"forward",
-  about:"about"
+  about:"about",
+  quit:"close"
 };
 function paintMenuIcons(){
   const menu=$("#settingsMenu");

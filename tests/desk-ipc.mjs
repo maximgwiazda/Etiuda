@@ -1461,7 +1461,7 @@ try {
   if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(true);
   const winFor = () => {
     const id = madeWins.length + 1;
-    const w = { sent: [], closes: 0, webContents: { id, send: ch => w.sent.push(ch), etiudaLost: null },
+    const w = { sent: [], sentArgs: [], closes: 0, webContents: { id, send: (ch, ...a) => { w.sent.push(ch); w.sentArgs.push([ch].concat(a).join(":")); }, etiudaLost: null },
       isDestroyed: () => false, close() { w.closes++; } };
     madeWins.push(w);
     return w;
@@ -1931,7 +1931,7 @@ try {
       mainTest.closeAnswered(w, "asked");
       mainTest.closeAnswered(w, "close");
       const gone = [appQuits - q0, w.hides].join("/");
-      shape[quitOnClose ? "off" : "on"] = [asked, stayed, xAfterStay, gone].join("|");
+      shape[quitOnClose ? "off" : "on"] = [asked, stayed, xAfterStay, gone, w.sentArgs.join(",")].join("|");
     }
     const bare = winFor();
     bare.hides = 0; bare.hide = () => { bare.hides++; };
@@ -1950,7 +1950,8 @@ try {
     onHandlers["etiuda:window"](eventFor(ENGINE_FRAME), "quit");
     mainTest.closeAnswered(bare, "none");
     const none = [appQuits - q1, bare.hides].join("/");
-    d6MenuQuit = shape.on === "1|0/0/true|1|1/0" && shape.off === "1|0/0/true|0|1/0" && none === "1/0";
+    d6MenuQuit = shape.on === "1|0/0/true|1|1/0|etiuda:ask-close:quit,etiuda:ask-close:quit"
+      && shape.off === "1|0/0/true|0|1/0|etiuda:ask-close:quit,etiuda:ask-close:close,etiuda:ask-close:quit" && none === "1/0";
     if (!d6MenuQuit) d6MenuQuitWhy = JSON.stringify({ shape: shape, none: none });
   } catch (e) { d6MenuQuitWhy = String(e && e.message || e).split("\n")[0]; }
   finally { RecWin.fromWebContents = wasFrom; mainTest.setQuitting(false); }
@@ -2815,13 +2816,14 @@ try {
   ipcRenderer.on = (ch, fn) => { heardOn[ch] = fn; };
   ipcRenderer.send = (ch, ...args) => { answered.push(ch + ":" + args.join()); };
   let askedHere = 0;
+  const askedHow = [];
   try {
-    REAL_HOST.onAskClose(() => { askedHere++; });
-    if (heardOn["etiuda:ask-close"]) heardOn["etiuda:ask-close"]({}, "ignored");
+    REAL_HOST.onAskClose((how) => { askedHere++; askedHow.push(how); });
+    if (heardOn["etiuda:ask-close"]) heardOn["etiuda:ask-close"]({}, "quit");
     REAL_HOST.closeAnswer("stay");
   } finally { ipcRenderer.on = wasOn; ipcRenderer.send = wasSend; }
-  check(askedHere === 1 && answered.join() === "etiuda:close-answer:stay" && typeof onHandlers["etiuda:close-answer"] === "function",
-    "1012d3 the preload hands the page the shell's question and sends its answer on the channel main listens to ("
+  check(askedHere === 1 && askedHow.join() === "quit" && answered.join() === "etiuda:close-answer:stay" && typeof onHandlers["etiuda:close-answer"] === "function",
+    "1012d3 the preload hands the page the shell's question, with the word that says where it came from, and sends its answer on the channel main listens to ("
     + askedHere + ", " + JSON.stringify(answered) + ")");
 
   /* 952g. THE CHOSEN THEME SURVIVES A RESTART. A page is copies of theme.js and its four neighbours in a folder of its own,

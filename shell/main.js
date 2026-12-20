@@ -8231,7 +8231,7 @@ function closeHeld(win, e) {
   e.preventDefault();
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
-  win.webContents.send("etiuda:ask-close");
+  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? "quit" : "close");
   return true;
 }
 /* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
