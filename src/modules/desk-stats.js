@@ -217,15 +217,16 @@ function statsLift(n){
 /* HELD FOR THE DAY, per pack object: copies made while the agent works change no order until the
    date turns. A pack is replaced, never emptied, when a layer is loaded, so a new object is counted afresh. */
 const STATS_RECENT=new WeakMap();
-/** Copies per card id over the `windowDays` (default STATS_USE_DAYS) days ending `today`, summed from the day buckets. */
-function statsRecentUse(pack, today, windowDays){
+/** Copies per card id over the `windowDays` (default STATS_USE_DAYS) days ending `today`, summed from the day buckets.
+ *  `fresh` counts them again and holds nothing: the Library's figure, which has no order to keep still. */
+function statsRecentUse(pack, today, windowDays, fresh){
   const out=new Map();
   if(!pack||typeof pack!=="object") return out;
   const day=STATS_YMD.test(String(today||"")) ? String(today) : statsYmd();
   const w=(typeof windowDays==="number" && windowDays>0) ? windowDays : STATS_USE_DAYS;
   let held=STATS_RECENT.get(pack);
   if(!held || held.day!==day) { held = { day: day, byW: new Map() }; STATS_RECENT.set(pack, held); }
-  if(held.byW.has(w)) return held.byW.get(w);
+  if(!fresh && held.byW.has(w)) return held.byW.get(w);
   const days=(pack.days&&typeof pack.days==="object"&&!Array.isArray(pack.days)) ? pack.days : {};
   const ids=Array.isArray(pack.dayIds) ? pack.dayIds : [];
   const from=statsDayBefore(day, w-1);
@@ -236,7 +237,7 @@ function statsRecentUse(pack, today, windowDays){
       if(id!=null&&n>0) out.set(String(id),(out.get(String(id))||0)+n);
     });
   });
-  held.byW.set(w, out);
+  if(!fresh) held.byW.set(w, out);
   return out;
 }
 const STATS_PAIR_DAYS=28;

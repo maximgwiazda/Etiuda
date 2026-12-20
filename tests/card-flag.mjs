@@ -26,8 +26,8 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 87;
-const PLANT_CHECKS = 12;
+const EXPECTED = 88;
+const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
 let checks = 0, fails = 0, notRun = 0, done = false;
@@ -329,6 +329,13 @@ async function runPlants() {
   Settle.flagCard("c-a");
   check(Settle.settleFlags({ cards: [{ id: "c-a", t: "Hello", en: "Changed." }] }, null) === false && Settle.cardFlag("c-a").state === "sent", "plant:flag-settle-words a change of the words no longer ends the flag");
 
+  const Shown = await loadFlag("plant:flag-shown-lang", (l) => l.replace("cardLang(card)", '"pl"'));
+  St0.setLayer("eshown~");
+  As0.putLang("pl");
+  const shownPl = Shown.flagCard("c-a");
+  As0.putLang("en");
+  check(shownPl.lang === "pl", "plant:flag-shown-lang naming a language the reply was not shown in records that one");
+
   const v2Src = fs.readFileSync(path.join(dir, "catalog-v2.js"), "utf8");
   const loadV2 = async (marker, edit) => {
     fs.writeFileSync(path.join(dir, "catalog-v2.js"), v2Src);
@@ -427,6 +434,13 @@ try {
   const again = F.flagCard("c-b");
   check(again.r === made.r && again.seen === made.seen && scheduled === s0 + 1, "a card already flagged answers the same flag");
   check(CF.deskBranchHolds() === true, "a flag alone is something the desk holds");
+
+  AS.putLang("pl");
+  const onPolish = F.flagCard("c-a");
+  F.unflagCard("c-a");
+  AS.putLang("en");
+  check(onPolish && onPolish.lang === "en" && onPolish.seen === seenOf(AS.cards.find((m) => m.id === "c-a"), "en"),
+    "a flag made on a Polish tab of a reply that has no Polish records English, the language it was shown in, and hashes those words");
 
   const note500 = "n".repeat(500);
   const noted = F.flagNote("c-b", note500);

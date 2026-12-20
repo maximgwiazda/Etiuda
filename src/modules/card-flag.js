@@ -4,8 +4,7 @@
    with the moment it was learned, and never enters the file. Where the file would not reach a
    lead, no flag is made. */
 import { eLayer, lsGet, lsSet, lsDel } from "./storage.js";
-import { findCard } from "./card-model.js";
-import { lang } from "./app-state.js";
+import { cardLang, findCard } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { v2Canonical, v2Mark } from "./catalog-v2.js";
 import { eHasBranch, eBranchReach } from "./host.js";
@@ -140,7 +139,7 @@ function flagCard(cardId){
   const had=list.filter(f=>f.card===id)[0];
   if(had) return copyFlag(had);
   if(list.length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
-  const code=String(lang||"en");
+  const code=cardLang(card); /* plant:flag-shown-lang */
   const rec={card:id, lang:code, seen:flagWordsHash(card,code), r:flagHex(flagRandomBytes())};
   list.push(rec);
   if(!writeFlags(list)) return {refused:"not-written"};

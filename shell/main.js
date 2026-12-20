@@ -15454,6 +15454,8 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
       return true;
     }
     if (v && v.ask) { hidePicker(false); focusDesk(); askDesk("ask", v.ask); }
+    /* A copy the desk will not make is said in the picker, which stays open and pastes nothing. */
+    if (v && typeof v.say === "string") return { say: v.say.slice(0, 200) };
     return false;
   }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });

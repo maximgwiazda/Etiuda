@@ -101,7 +101,7 @@ function cardBodyHtml(m,i,ctx){
         const tag=word+(label?" "+label:(many?" "+(vi+1)+"/"+ps.length:""));
         // role=button tells assistive tech these blocks act, not just read. No tabindex on
         // purpose: 200+ stops would swamp the tab order, and ↑↓/Enter already drive them.
-        return '<div class="txt'+cls+on+'" role="button" data-v="'+vi+'"'+(many?' title="'+esc(t("Click to copy, or drag to reorder these"))+'"':' title="'+esc(t("Click to copy"))+'"')+'>'+
+        return '<div class="txt'+cls+on+'" role="button" data-v="'+vi+'" data-l="'+esc(_L)+'"'+(many?' title="'+esc(t("Click to copy, or drag to reorder these"))+'"':' title="'+esc(t("Click to copy"))+'"')+'>'+
         '<span class="tag">'+esc(tag)+'</span>'+
         (tag.length>4?'<i class="troom" style="--n:'+tag.length+'"></i>':'')+
         (edDiff&&edDiff[vi]!=null?edDiff[vi]:escFilled(fill(p,m,true)))+'</div>';

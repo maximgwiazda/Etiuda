@@ -433,7 +433,7 @@ function updateTreeHoverTitles(root, scope){
  *  <summary>: a summary hijacks every click inside it (an inline rename field could not
  *  take a caret) and is not a sane thing to drag. Disclosure lives in mgOpen either way. */
 function mgCatTree(){
-  mgSent30Map = statsRecentUse(pack, undefined, 30);
+  mgSent30Map = statsRecentUse(pack, undefined, 30, true);
   let maxCardSent = 0;
   (cards || []).forEach(m => {
     if(m){
