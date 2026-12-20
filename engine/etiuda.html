@@ -1406,6 +1406,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .set-label small .sx-why:hover,.set-label small .sx-why:focus-visible{color:var(--accent);text-decoration:underline}
 .set-label small .sx-line{display:block;margin-top:2px}
 .sgn-top{padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 12px}
+.sgn-top .sgn-under{max-width:none;padding-left:57px} /* the round initial and its gap: the line starts under the name */
 .sgn-top-row{display:flex;gap:14px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .sgn-top.col{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .sgn-top .sgn-id small{max-width:44em}
@@ -10395,7 +10396,9 @@ What is typed here stays in this browser.`;
     "Sign out": "Wyloguj się",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko i adres e-mail z tego konta i pokazuje je tylko liderom zespołów i administratorowi licencji, do której konto prosi o dołączenie.",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza.",
-    "Signing out makes this computer's place available on the account.": "Wylogowanie zwalnia miejsce tego komputera na koncie.",
+    "After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.": "Po wylogowaniu otwarte rozmowy zostają na tym komputerze w postaci zaszyfrowanej przez 30 dni i wracają, jeśli to konto zaloguje się tu w tym czasie.",
+    "This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.": "Ten komputer nie może zaszyfrować otwartych rozmów. Po wylogowaniu zostaną utracone, gdy Etiuda Desk zakończy działanie albo zaloguje się inne konto.",
+    "Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed.": "Otwarte rozmowy pozostawione na tym komputerze usunięto {DATE}, ponieważ są przechowywane przez 30 dni. Niczego innego nie usunięto.",
     "today, {TIME}": "dziś, {TIME}",
     "No seat is free on the organisation's licence just now.": "W licencji organizacji nie ma teraz wolnego miejsca.",
     // The copywriter's, the four lines below
@@ -15815,8 +15818,9 @@ What is typed here stays in this browser.`;
     toast("All tabs closed");
     activeHeard();
   }
-  function dropConversations() {
-    closeAllScreenTabs();
+  function dropConversations(screensStay) {
+    if (screensStay !== true) closeAllScreenTabs();
+    closedTabs.length = 0;
     tabs = [blankTab()];
     applyTab(tabs[0]);
     clearTimeout(tabSaveTimer);
@@ -15826,7 +15830,7 @@ What is typed here stays in this browser.`;
   function askClose(answer, how) {
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
-    const n = how === "quit-sealed" ? 0 : tabs.filter(tabHasWork).length;
+    const n = how === "quit-sealed" || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
     const m = typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
     askQuitting = quit;
     if (!n && !m) {
@@ -18660,6 +18664,7 @@ What is typed here stays in this browser.`;
       });
     }
     if (typeof h.onAccent === "function") h.onAccent(eSetAccent);
+    if (typeof h.onTabsDrop === "function") h.onTabsDrop(() => dropConversations(true));
     if (typeof h.onAskClose === "function" && typeof h.closeAnswer === "function")
       h.onAskClose((how) => askClose((a) => {
         if (a === "none" || a === "close") sendStats(true);
@@ -31992,6 +31997,7 @@ What is typed here stays in this browser.`;
     const w = firstSigninWaits;
     firstSigninWaits = [];
     w.forEach((fn) => fn());
+    tabsRemovedSay();
   }
   function firstSigninOpenNow() {
     return !!firstSigninOpen;
@@ -32642,7 +32648,8 @@ What is typed here stays in this browser.`;
       if (!checkFilled && !freed) acts += doorPress(t("Check now"), !buyOffered(), "check");
     }
     const note = buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.")) + "</p>";
-    const quiet = managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")];
+    const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
+    const quiet = managedFull ? [] : replaced ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
     const out = ds.state !== "waiting" && !managedFull;
     const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
@@ -33512,6 +33519,35 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  function tabsRemovedSay() {
+    const h = signinHost();
+    if (!h || typeof h.tabsRemoved !== "function") return;
+    setTimeout(() => {
+      let at = 0;
+      try {
+        at = h.tabsRemoved();
+      } catch (e) {
+      }
+      if (!(at > 0) || doorHolds()) return;
+      syncNoticeBubble(
+        "eTabsRemoved",
+        named(t("Open conversations left on this computer were removed on {DATE}, because they are kept for 30 days. Nothing else was removed."), "{DATE}", syncDate(at)),
+        "",
+        () => $2("#signinBtn"),
+        false,
+        () => {
+          try {
+            h.tabsRemovedSeen();
+          } catch (e) {
+          }
+        }
+      );
+    }, 1400);
+  }
+  function signoutTabsWords() {
+    const h = signinHost();
+    return !h || typeof h.tabsSealed !== "boolean" ? "" : h.tabsSealed ? t("After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.") : t("This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.");
+  }
   function syncOpened() {
     const h = eHost();
     try {
@@ -33580,6 +33616,7 @@ What is typed here stays in this browser.`;
     }, true);
     paintSigninButton();
     syncSay(syncNow());
+    if (!doorHolds()) tabsRemovedSay();
     syncInviteAsk();
   }
 
@@ -36264,6 +36301,7 @@ What is typed here stays in this browser.`;
   var branchTimer = 0;
   var branchBusy = null;
   var branchAgain = false;
+  var branchLeft = false;
   function looseOrigin(make) {
     let id = String(lyGet("LooseId") || "");
     if (!id && make) {
@@ -36283,7 +36321,7 @@ What is typed here stays in this browser.`;
     if (loose ? !origin && !holds : !origin || !origin.id || !/^sha256:[0-9a-f]{64}$/.test(String(origin.pin || ""))) return Promise.resolve(false);
     const stemOf = (o) => catalogFileStem(catalogNameOfFile(catalogFileName())) + "-" + branchHex(o);
     const own = () => holds ? eBranchIdentity().then((who) => {
-      if (!who || eLayer() !== layer || loose && catalogLoaded()) return { ok: false };
+      if (!who || branchLeft || eLayer() !== layer || loose && catalogLoaded()) return { ok: false };
       if (!origin) origin = looseOrigin(true);
       return origin ? eWriteBranch(stemOf(origin), JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who, origin))))) : { ok: false };
     }) : eWriteBranch(origin ? stemOf(origin) : "", "");
@@ -36297,7 +36335,11 @@ What is typed here stays in this browser.`;
     });
     return branchBusy;
   }
-  eDeskHolds(null, () => clearTimeout(branchTimer));
+  eDeskHolds(null, () => {
+    clearTimeout(branchTimer);
+    branchAgain = false;
+    branchLeft = true;
+  });
   function scheduleDeskBranch() {
     if (!eHasBranch()) return;
     clearTimeout(branchTimer);
@@ -44748,6 +44790,8 @@ What is typed here stays in this browser.`;
       else if (v.ask) h2 += say(signinSay("ask", v)) + signinProvidersHtml(v.offered, true);
       else if (told && told.kind !== "pressed") h2 += say(told.say) + (told.providers ? signinProvidersHtml(v.offered, true) : "");
       if (v.noKeyring) h2 += '<p class="sgn-cap" data-signin-unkept>' + esc(t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.") + " " + t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")) + "</p>";
+      const tabsLine = keeps ? "" : signoutTabsWords();
+      if (tabsLine) h2 += '<p class="sgn-cap sgn-under" data-signout-tabs>' + esc(tabsLine) + "</p>";
       if (you) h2 += '<div class="sgn-you">' + you + "</div>";
       return h2 + "</div>";
     }

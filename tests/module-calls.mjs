@@ -6046,13 +6046,13 @@ const CARD_B = {
         return r;
       };
       const r = [run(true, 2, "close"), run(false, 2, "close"), run(true, 0, "quit-sealed"), run(false, 0, "quit-sealed"), run(false, 2, "quit-sealed"),
-        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit")];
+        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit"), run(true, 0, "close-sealed"), run(true, 2, "close-sealed")];
       delete HK.unsavedEditors;
       const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
-      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both",
+      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both; where the sign-in ended and the shell sealed them, the editors alone",
         () => eq(r.join("|"),
           ["asked:A conversation in progress will be lost. // " + WN, "asked:" + WN, "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
-            "asked:A conversation in progress will be lost. // " + W1, "none:-"].join("|")));
+            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "asked:" + WN].join("|")));
     }
 
     /* 1012c5: for a quit the page hands the shell its session again before it answers "none" and before it answers "close", so the seal

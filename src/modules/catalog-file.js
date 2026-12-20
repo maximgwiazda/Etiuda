@@ -400,7 +400,7 @@ function undatedBranch(doc){
   return doc;
 }
 const BRANCH_WAIT_MS=1500;
-let branchTimer=0, branchBusy=null, branchAgain=false;
+let branchTimer=0, branchBusy=null, branchAgain=false, branchLeft=false;
 /* A CATALOG MADE FROM NOTHING: the empty desk's own catalog id, minted at its first write and kept with the loose layer,
    so a load that erases the layer leaves the file in the share and the desk stops writing it. It stands in for the
    grown-from id, and the file has no grew. Null where none is kept, or where one could not be kept. */
@@ -422,7 +422,7 @@ function writeDeskBranch(){
     ? eBranchIdentity().then(who=>{
         /* A catalog taken while the identity was asked is not this write's: its content would land under the stem and
            grew read before. A catalog with no id keeps the empty desk's layer, so the loose case is asked apart. */
-        if(!who || eLayer()!==layer || (loose && catalogLoaded())) return {ok:false};
+        if(!who || branchLeft || eLayer()!==layer || (loose && catalogLoaded())) return {ok:false};
         if(!origin) origin=looseOrigin(true);
         return origin ? eWriteBranch(stemOf(origin),JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who,origin))))) : {ok:false};
       })
@@ -434,7 +434,8 @@ function writeDeskBranch(){
   });
   return branchBusy;
 }
-eDeskHolds(null, ()=>clearTimeout(branchTimer));
+/* Another account has the desk: a write waiting on its time or on the desk's identity is the last person's, and is not made. */
+eDeskHolds(null, ()=>{ clearTimeout(branchTimer); branchAgain=false; branchLeft=true; });
 function scheduleDeskBranch(){
   if(!eHasBranch()) return;
   clearTimeout(branchTimer);
