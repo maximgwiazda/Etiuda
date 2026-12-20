@@ -1486,8 +1486,9 @@ function createCore(deps) {
     for (const [k, s] of store.list("ses:")) if (s.key && ids.indexOf(s.key) > -1) store.put(k, Object.assign({}, s, { removed: true }));
     storeListMoved();
   }
-  /* A computer put on a store's list, the least recently seen taken off first while the list is full. One put back after it was taken off is
-     marked `back` until its own word clears it (whole), as what the others hold of its place may be older. Answers the ids taken off. */
+  /* A computer put on a store's list, the least recently seen taken off first while the list is full. It is
+     marked `back`, new to the store or put back alike, until its own word clears it (whole), as what the relay holds of its place may be
+     nothing yet, or older. A row kept since before the mark carries none. Answers the ids taken off. */
   function storeAdd(id, entry) {
     let out = [];
     store.atomic(() => {
@@ -1498,7 +1499,7 @@ function createCore(deps) {
       out = listed.slice(0, Math.max(0, over)).map(x => x.id);
       storeWithdraw(out, { cap: true });
       let back = {};
-      if (store.get("gone:" + id) !== undefined) back = { back: true }; /* plant:store-back */
+      back = { back: true }; /* plant:store-back */
       store.put("dev:" + id, Object.assign({}, entry, { at: clock() }, back));
       store.del("gone:" + id);
       for (const [k, s] of store.list("ses:")) if (s.key === id && s.removed) store.del(k);
@@ -1508,8 +1509,8 @@ function createCore(deps) {
     });
     return out;
   }
-  /* The store's list as enrol answers it: each entry with S's signature over its enrolment, where it was enrolled so, and `back` on one put
-     back and not yet whole, which is the relay's own word and under no signature. */
+  /* The store's list as enrol answers it: each entry with S's signature over its enrolment, where it was enrolled so, and `back` on one
+     newly listed and not yet whole, which is the relay's own word and under no signature. */
   function storeList() {
     return store.list("dev:").map(([k, v]) => Object.assign({ id: k.slice(4), pub: v.pub, desk: v.desk },
       Number.isSafeInteger(v.t) && is(HEX128, v.sig) ? { t: v.t, sig: v.sig } : {}, v.on === true ? { on: true } : {}, v.back === true ? { back: true } : {}));
@@ -1575,7 +1576,7 @@ function createCore(deps) {
     store.atomic(() => storeWithdraw([b.key], { by: b.pub, t: b.t }));
     return { ok: true, withdrawn: [b.key] };
   }
-  /* A computer put back says, by its own key, that the relay holds its whole place: its mark goes and the list moves. A word signed before
+  /* A computer newly listed says, by its own key, that the relay holds its whole place: its mark goes and the list moves. A word signed before
      its enrolment changes nothing; a repeat, and one from a computer never marked, is done and moves nothing. The relay cannot judge the
      word, since all it holds is sealed. */
   function whole(rt, body) {
