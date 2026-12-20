@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 365;
+const EXPECTED = 367;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3638,6 +3638,30 @@ async function offCopyScene(src) {
   for (const how of ["new", "again", "reset", "held"]) out[how] = await run(how);
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
+/* (rs10) A COMPUTER THAT LEFT THE LIST AND CAME BACK sends its whole place again, the relay having let its files go with it: the other
+   computer turned off after that, a new one finds the cards and the catalog, with nothing changed in between. */
+async function comeBackScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, rt = JSON.parse(w.file).rt, all = [T];
+  const on = async X => { if (X.get().storeFlight) await X.get().storeFlight; for (let i = 0; i < 3; i++) await roundOf(X); };
+  const another = async () => { const X = boot(src, { world: w, held: true, lab: labOf() }).T; all.push(X); X.branchIdentity(true); await X.signinRenewNow(); await on(X); return X; };
+  fs.mkdirSync(T.storeSyncFolder(), { recursive: true });
+  fs.writeFileSync(path.join(T.storeSyncFolder(), "alpha.ec"), ecText("alpha", "synced"));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const two = await another();
+  await T.storeTurn(); await roundOf(T);
+  await T.storeSetNow("here");
+  const left = enrolled(w, rt);
+  await T.storeSetNow("on"); await on(T);
+  const back = enrolled(w, rt);
+  await two.storeTurn(); await on(two);
+  await two.storeSetNow("here");
+  const alone = enrolled(w, rt), three = await another();
+  const has = { cards: JSON.stringify(three.storeSyncLocal()).indexOf("a1") >= 0, alpha: readIf(path.join(three.storeSyncFolder(), "alpha.ec")) === ecText("alpha", "synced") };
+  for (const x of all) { const s = x.get().storeSyncing; if (s) s.stop(); clearTimeout(x.get().storeSyncTimer); }
+  return { ok: left === 1 && back === 2 && alone === 1 && has.cards && has.alpha, detail: brief({ left, back, alone, has }) };
+}
+
 /* (rs7) A PLACE THAT CANNOT BE READ IS NOT TAKEN AS HELD ELSEWHERE: another computer holding everything, this one's own place missing, or its
    sync state lost with it, keeps it on the list; so does a catalog the other names without holding its bytes. */
 async function offUnreadScene(src) {
@@ -4498,6 +4522,7 @@ const LEGS = [
   ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
+  ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
   ["rs3", resetApartScene, "a default folder holding another account's catalogs is not emptied by this person's Reset; the same folder theirs, it is"],
   ["mk1", managedEndedScene, "a managed computer nobody shares refuses another account through a lapse, a licence ended and a service not reached, and takes one once the service ended the sign-in, freed, without a role or removed: the first one's work aside, and back with it"],
   ["ow1", ownerStaysScene, "whose desk it is stays with the computer: not cleared by a set-aside, not brought back over the one that stands or where none does, and named in no tell"],
@@ -4561,7 +4586,7 @@ const PLANTS = [
   ["d4g", swap("  storeEndAgain().catch(() => false); /* plant:store-end-again */\n", ""), "the owed store/end is never posted again"],
   ["d4h", swap("  if (leaving) await storeLeaveNow(cert); /* plant:store-leave */\n", ""), "This computer leaves nothing"],
   ["d4h", swap("relay: { leave: k => storeRelayLeave(k, me) } });", "relay: { leave: async () => ({ ok: true }) } });"), "the leave never reaches the relay, and is taken as done"],
-  ["rm1", swap("      onRemoved: () => { storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */\n", ""), "a removal neither stops the channel nor says why"],
+  ["rm1", swap("      onRemoved: () => { if (storeSyncing) storeAway(storeSyncing.state().rt, \"left\"); storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */\n", ""), "a removal neither stops the channel nor says why"],
   ["rm2", swap("    heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */", "    heldOn: false }; /* plant:store-held-on */"), "a held policy never stands for the person's On, so the computer stays off for good"],
   ["rm3", swap("  if (storeState().removed) { storeState().removed = \"\"; storeSave(); } /* plant:signout-removed */\n", ""), "a removal kept across a sign out"],
   ["rm1", swap("  if (removed !== (storeState().removed || \"\")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */\n", ""), "a removal forgotten, so the next look enrols again"],
@@ -4650,6 +4675,7 @@ const PLANTS = [
   ["x1", swap("  await storeStartNow(); /* plant:start-auto */\n", ""), "another account seated keeps the earlier account's content on the desk, held"],
   ["x1", swap("  if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */", "  /* plant:store-view-aside */"), "the page is never told the content was set aside"],
   ["x6j", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    /* plant:aside-store-patient */"), "the earlier account's sync state left where it was, so its ledger and kept list reach the new account's store"],
+  ["rs10", swap("  if (keys) s.away = StoreLib().storeTag(keys.rt) + \":left\";\n", ""), "a computer that left the list forgets it did, so on its return the relay is sent nothing again"],
   ["x3", swap("for (const k of STORE_OWN_FIELDS) s[k] = chosen[k]; /* plant:back-choices */", "; /* plant:back-choices */"), "the account back starts with its switch on, whatever it chose"],
   ["x6s", swap("  if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error(\"desk.json could not be updated\"); /* plant:answer-aside-clear */", "  /* plant:answer-aside-clear */"), "Start from my account does not clear synced desk keys before the new store syncs"],
   ["x6sn", swap("  storeSyncStop(); storeSyncing = null; /* plant:start-syncing */", "  storeSyncStop(); /* plant:start-syncing */"), "the set-aside keeps the old sync instance in memory"],

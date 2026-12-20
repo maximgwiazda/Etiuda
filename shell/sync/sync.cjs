@@ -696,7 +696,8 @@ function createStoreSync(o) {
     if (ch && at === rt) took = ch.program.state().sent;
     else try { took = JSON.parse(fs.readFileSync(mirrorOf(rt) + ".json", "utf8")).sent; } catch (e) { if (e.code !== "ENOENT") return null; }
     if (!plain(took)) took = {};
-    const here = names.filter(rel => rel.startsWith(mine)), out = here.filter(rel => {
+    const all = away(rt) === "left", here = names.filter(rel => rel.startsWith(mine)), out = here.filter(rel => {
+      if (all) return true;
       const was = has(took, rel) ? took[rel] : null, b = io.read(rel);
       return !was || was.del || was.owe === true || !b || was.sha !== crypto.createHash("sha256").update(b).digest("hex");
     });
@@ -722,6 +723,26 @@ function createStoreSync(o) {
     ch = null; at = "";
     if (old) old.stop().catch(() => {}); /* plant:outbox-kept */
   }
+  /* A COMPUTER BACK ON THE LIST IT LEFT, OR WAS TAKEN OFF, OWES ITS WHOLE PLACE: the relay let its files go with it. o.away(rt) says "left"
+     until each file its record shows sent is owed again, then "owed" until the relay has them all; o.awayKept(rt, word) keeps the word. */
+  const away = rt => (typeof o.away === "function" ? o.away(rt) : "");
+  /* After a cycle that reached the relay and the merge of what it brought, so what goes again is what this computer holds now. */
+  function placeAgain(rt) {
+    const due = away(rt);
+    if (due === "left") {
+      const sent = ch.program.state().sent, mine = "desks/" + o.me.id + "/";
+      /* A file of its own it took back from the relay is owed too, which the channel's resend alone passes over. */
+      for (const rel of Object.keys(sent)) if (rel.startsWith(mine)) delete sent[rel].taken;
+      ch.program.resendEpoch(1);
+      o.awayKept(rt, "owed");
+      ch.kick();
+    } else if (due === "owed") {
+      const left = unsent();
+      if (left && !left.length) placeWhole(rt);
+    }
+  }
+  /* The relay has taken this computer's whole place, catalogs included. */
+  function placeWhole(rt) { o.awayKept(rt, ""); }
   /* A look's answer: on starts or keeps the channel for its store, with the certificate it carries; anything else stops it. */
   function turn(look) {
     if (!look || look.state !== "on" || !look.keys || !look.store) { stop(); return; }
@@ -750,7 +771,9 @@ function createStoreSync(o) {
     fs.mkdirSync(mirrorOf(look.keys.rt), { recursive: true });
     /* After each cycle that reached the relay, what came is merged in. */
     const rt = look.keys.rt;
-    ch = o.channel(Object.assign(storeChannelOptions(look.keys, o.me, () => certNow, o.mirrorRoot, o.pubOf), { onHere: () => { reached = rt; merge(); } }));
+    const mine = o.channel(Object.assign(storeChannelOptions(look.keys, o.me, () => certNow, o.mirrorRoot, o.pubOf),
+      { onHere: () => { reached = rt; if (merge() && ch === mine) placeAgain(rt); } }));
+    ch = mine;
     at = look.keys.rt; revNow = look.keys.rev;
     ch.program.loadTeamFile(storeTeamDoc(look.keys, o.pubOf, o.canonBytes));
     merge();
