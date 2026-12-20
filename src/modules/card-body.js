@@ -10,7 +10,7 @@ import { escFilled, fill, FILL_A, FILL_B, FILL_M_A, FILL_M_B } from "./intent-te
 import { cardFieldKey } from "./card-fields.js";
 import { editionMarkOf, editionWasText, editionDiffHtml } from "./edition-marks.js";
 import { editionSaid } from "./catalog.js";
-import { intentOrder, isIntentHiddenIdx } from "./intent-id.js";
+import { intentOrder, intentIsAway } from "./intent-id.js";
 import { movedCardIds } from "./card-order.js";
 import { railActive } from "./rail-panel.js";
 import { t } from "./ui-lang.js";
@@ -111,7 +111,7 @@ function cardBodyHtml(m,i,ctx){
       cardH+='<div class="miss">'+esc(t("No {LANG} version for this reply").replace("{LANG}",_L.toUpperCase()))
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
-    if(rw) cardH+=rewordAnswersHtml();
+    if(rw) cardH+=rewordAnswersHtml(rw);
     // In-card chips only when the side rail is off - otherwise the left panel is the list.
     const sws=(lang==="pl"?(m.swpl||m.sw):(m.sw||m.swpl));
     if(sws && !railActive()) cardH+=swapStripHtml(sws);
@@ -136,7 +136,7 @@ function swapStripHtml(sws){
   // How-to on the tooltip: this strip sits inside a card the agent is reading at speed
   return '<div class="swap" title="'+esc(t("Click to pick, again to clear, and hold Ctrl for several"))+'"><b>'
     +esc(t("Scenario:"))+'</b> '+
-    intentOrder.filter(si=>!isIntentHiddenIdx(si)).map(si=>{
+    intentOrder.filter(si=>!intentIsAway(si)).map(si=>{
       const s=sws[si]; if(s==null) return "";
       return '<code'+(intentIdxs.indexOf(si)>-1?' class="on"':'')+' data-si="'+si+'">'+
         esc(s)+'</code>';

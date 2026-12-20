@@ -12,6 +12,7 @@ import { t, toast } from "./ui-lang.js";
 import { toggleFavourite } from "./favourites.js";
 import { listCardsOrdered, markEntrySel } from "./entry-walk.js";
 import { cssEsc } from "./css-esc.js";
+import { eCopyFeedback } from "./pops.js";
 import { list } from "./dom.js";
 import { setEntrySel, copy } from "./mark.js";
 import { pickIntent } from "./intent-pick.js";
@@ -487,8 +488,10 @@ function wireListPointer(){
     txtEl.classList.add("just-picked");
     txtEl.addEventListener("pointerleave", ()=>txtEl.classList.remove("just-picked"), {once:true});
     withAgentName(ps[vi],()=>{
-      copy(fill(ps[vi],m), manualToastMsg(m, cl, vi, ps.length), cardCommits(m));
-      bumpUseCount(mid, cl, vi);
+      copy(fill(ps[vi],m), manualToastMsg(m, cl, vi, ps.length), cardCommits(m), ()=>{
+        bumpUseCount(mid, cl, vi);
+        eCopyFeedback(mid, vi, txtEl);
+      });
     },txtEl,m);
   });
 }

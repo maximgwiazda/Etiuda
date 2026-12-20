@@ -1746,7 +1746,7 @@ function v2Fns(src = sourceText()) {
     "function v2Str(", "function v2Codes(", "function isV2(",
     "function v2Canonical(", "function v2ContentHash(",
     "function v2SigFold(", "function v2SignedBytes(",
-    "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2IsBracketLine(",
+    "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2BracketLines(",
     "const V2_GREET_PARTS=", "function v2BodyProblems(", "const V2_LANG_RE=", "function v2LangProblems(",
     "const V2_SHA_RE=", "function v2Missing(", "function v2FlagProblem(", "function v2NextProblems(",
     "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(", "function v2ScenarioForm(",
@@ -1883,9 +1883,18 @@ function v2ValidationTests() {
   eq("v2 a shape disagreeing with the opening marker is named",
      first(c => { c.cards[0].bodyShape = "steps"; c.cards[0].body.en = "[alt]\nOne."; }),
      "card c-hello (en): bodyShape is steps and the body opens with [alt]");
-  eq("v2 a bracket line that is not a marker is named",
-     first(c => { c.cards[0].bodyShape = "steps"; c.cards[0].body.en = "[step]\nOne.\n\n[stpe]\nTwo."; }),
-     "card c-hello (en): [stpe] is a line in brackets that is not a marker");
+  /* Only a marker's own shape divides a body: any other line in brackets is text, counted as no block and kept as typed. */
+  const bracketed = base();
+  bracketed.cards[0].bodyShape = "steps";
+  bracketed.cards[0].body = { en: "[step]\nOne.\n[Order number]\n\n[step]\nTwo.", pl: "[step]\nRaz.\n\n[step]\nDwa." };
+  eq("v2 a line in brackets that is no marker is text: nothing to report, and the same words after a reading and a writing",
+     [V.v2Problems(bracketed), V.catalogFromV2(bracketed).cards[0].en, V.catalogToV2(V.catalogFromV2(bracketed)).cards[0].body.en],
+     [[], "One.\n[Order number]\n\nTwo.", bracketed.cards[0].body.en]);
+  eq("v2 and in a plain body too",
+     bent(c => { c.cards[0].body.en = "Hello.\n[Order number]\nBye."; }), []);
+  eq("v2 and it opens no shaped body",
+     first(c => { c.cards[0].bodyShape = "steps"; c.cards[0].body.en = "[Order number]\n[step]\nOne."; }),
+     "card c-hello (en): bodyShape is steps and the body does not open with a marker");
   eq("v2 a labelled step is named",
      first(c => { c.cards[0].bodyShape = "steps"; c.cards[0].body.en = "[step: first]\nOne."; }),
      "card c-hello (en): [step: first] labels a step, and only an alternative takes a label");
@@ -7223,6 +7232,14 @@ function lintCatalogTests() {
      [0, "pl: 1 card(s) lacking text", 1,
       'card 1 ("Hello"): 2 EN blocks vs 1 PL blocks - copies at the same index will diverge']);
 
+  /* A marker mistyped is text to the reader, so the lint asks about a line in brackets where markers stand, and in a plain reply about none. */
+  const stepsOf = (en, shape) => { const c = toy(); c.langs = [{ code: "en", label: "EN" }]; c.cards[0].bodyShape = shape; c.cards[0].body.en = en; return lintCatalog(c); };
+  const mistyped = stepsOf("[step]\nOne.\n\n[stpe]\nTwo.", "steps"), marked = stepsOf("[alt: by post]\nOne.\n\n[alt]\nTwo.", "alts"),
+    blank = stepsOf("Hello.\n[Order number]", "plain");
+  eq("lint a line in brackets that is no marker warns in a reply of steps, and neither a marker nor such a line in a plain reply does",
+     [mistyped.errors, mistyped.warnings, marked.errors.concat(marked.warnings), blank.errors.concat(blank.warnings)],
+     [[], ["card c-hello (en): [stpe] is a line in brackets that is not a marker"], [], []]);
+
   /* A TOKEN NO DESK FILLS IS COPIED AS WRITTEN. The known forms are listed here by hand rather
      than read from TOKEN_CANARY, which is what the rule reads, so a token dropped from the
      canary while fill() still fills it reddens the control instead of passing with the rule. */
@@ -8031,6 +8048,10 @@ function lintCatalog(c, at) {
         return raw;
       });
     });
+    /* A line in brackets is text to the reader. Where markers divide the body it may be one mistyped, and then two blocks are one. */
+    if (m.alt) declared.forEach(code => String(m[BODY_OF[code]] || "").split("\n").map(s => s.trim())
+      .filter(s => /^\[.+\x5d$/.test(s) && !/^\[(step|alt)(:[^\x5d]*)?\x5d$/.test(s))
+      .forEach(s => warn("card " + (m.id || place(ix)) + " (" + code + "): " + s + " is a line in brackets that is not a marker")));
     if (m.seq && !m.alt) warn(where + ": seq without alt does nothing (blocks only split when alt is set)");
     /* THE BLOCK COUNTS, AND ONLY WHERE THERE ARE TWO COPIES TO DIVERGE, spec 2.7 and board item
        511. This compared en against pl unconditionally, so a card carrying no Polish at all - the

@@ -1,5 +1,5 @@
 import { dropLabelStats } from "./affinity.js";
-import { BASE_N, BASE_STORE, intentIdAt, intentOrderLoaded, loadIntentOrder, setIntentOrder, setIntentOrderLoaded, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
+import { BASE_N, BASE_STORE, intentIdAt, intentOrderLoaded, loadIntentOrder, setIntentOrder, setIntentOrderLoaded, intentOrder, intentIsAway } from "./intent-id.js";
 import { pack, rebuildBaseCards, BASE_M } from "./pack.js";
 import { INTENT_TEXT_FIELDS, CONTENT_LANGS, intentFieldKey, INTENT_BLANK_CLEARS, SW_STORE, intentStoreKeys, intentCount, CATS } from "./content-model.js";
 import { syncIntentInput } from "./intent-clear.js";
@@ -29,8 +29,8 @@ function rebuildIntents(){
   }
   setIntentOrder(intentOrder.filter(i=>Number.isInteger(i)&&i>=0&&i<n));
   for(let i=0;i<n;i++) if(intentOrder.indexOf(i)<0) intentOrder.push(i);
-  // Drop selection of hidden intents; keep full order for Manage list position
-  setIntentIdxs(intentIdxs.filter(i=>intentOrder.indexOf(i)>-1 && !isIntentHiddenIdx(i)));
+  // Drop selection of hidden and deleted intents; keep full order for Manage list position
+  setIntentIdxs(intentIdxs.filter(i=>intentOrder.indexOf(i)>-1 && !intentIsAway(i)));
   // Favourites first, then regulars (rail + dropdown share intentOrder)
   hooks.syncIntentOrder();
   syncIntentInput();

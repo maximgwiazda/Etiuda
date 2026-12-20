@@ -7,10 +7,9 @@ import { t, toastRefusal, offerUndo, fileStamp, catalogCountsLine } from "./ui-l
 import { esc } from "./esc.js";
 import { originOf } from "./dom.js";
 import { hooks } from "./hooks.js";
-import { parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, editionNameOf, editionLabel, eCatalogSignature, E_CATALOG_KEY } from "./catalog.js";
+import { parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, editionNameOf, editionLabel, eCatalogSignature } from "./catalog.js";
 import { activateCatalog, exportCatalogCopy } from "./catalog-file.js";
 import { eOfferCatalogDialog, toastIfSameCatalog } from "./catalog-offer.js";
-import { lsSet } from "./storage.js";
 import { hangBubble } from "./bubble.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { markCutText } from "./cut-text.js";
@@ -89,7 +88,7 @@ function historyOpen(v){
     const shown=eOfferCatalogDialog(c,{ file:name, force:true, asked:true, direct:!offTeam, offTeam:offTeam,
       foundHtml:esc(t("{FILE} as it was on {WHEN}, kept on this desk.")).split("{FILE}").join('<code>'+esc(name)+'</code>')
         .split("{WHEN}").join(esc(fileStamp(v.first))),
-      accept:sig=>{ hooks.openManage(true); lsSet(E_CATALOG_KEY,sig); return activateCatalog(c,{from:name}); } });
+      accept:sig=>{ hooks.openManage(true); return activateCatalog(c,{sig:sig, from:name}); } });
     if(!shown) toastIfSameCatalog(c);
   }).catch(()=>{});
 }
@@ -124,8 +123,7 @@ function historyPutBack(v, from){
     let c=null;
     try{ c=parseCatalogFile(String(got&&got.text||"")); }catch(e){ refuse(); return; }
     hooks.openManage(true);
-    lsSet(E_CATALOG_KEY,eCatalogSignature(c));
-    if(activateCatalog(c,{from:String(got.name||v.name||"")})===false) refuse();
+    if(activateCatalog(c,{sig:eCatalogSignature(c), from:String(got.name||v.name||"")})===false) refuse();
     else historyRepaint();
   }).catch(refuse);
 }

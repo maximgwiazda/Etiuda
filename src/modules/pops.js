@@ -21,8 +21,8 @@ function eWashOver(el){
 
 /* Keyboard copies answer the same way - copyEntrySel calls this after a successful copy, so
    Enter (or any rebound copy key) washes the selected block exactly like a click. */
-function eCopyFeedback(id,vi){
-  const sel=document.querySelector(".txt.sel");
+function eCopyFeedback(id,vi,block){
+  const sel=block || document.querySelector(".txt.sel");
   if(sel) eWashOver(sel);
   eNoteRecent(id,vi);
 }
@@ -96,10 +96,9 @@ function wirePops(){
   document.addEventListener("click",e=>{
     if(Math.hypot(e.clientX-eWashDownX,e.clientY-eWashDownY)>5) return;
     const t=e.target&&e.target.closest&&e.target.closest(".txt");
-    if(!t) return;
+    // A card's own block is answered by its copy, once the clipboard has it (list-pointer.js).
+    if(!t || t.closest(".card[data-id]")) return;
     eWashOver(t);
-    const card=t.closest(".card[data-id]");
-    if(card) eNoteRecent(card.dataset.id,+t.dataset.v);
   });
 }
 

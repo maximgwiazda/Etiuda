@@ -4,14 +4,10 @@
    stay. Reached through hooks; tests/swap.mjs holds the result to a fresh start from the same
    storage, so a step added to boot() that reads any of the three belongs here too. */
 import { closeNotePane } from "./note-pane.js";
-import { resetPack, loadPack, takePack } from "./pack.js";
-import { resetAppState, putLang, lang, intentIdxs, setIntentIdxs } from "./app-state.js";
-import { resetIntentIds, snapshotBaseIntents, setIntentOrderLoaded, intentOrder, setIntentOrder, intentIdAt, intentIdxFromId } from "./intent-id.js";
-import { dropCardPool } from "./card-pool.js";
-import { forgetRowNaturals } from "./shed.js";
-import { eForgetRecency } from "./recency.js";
-import { forgetLookEdits } from "./desk-look.js";
-import { rearmTrustRecheck } from "./catalog-trust.js";
+import { loadPack, takePack } from "./pack.js";
+import { putLang, lang, intentIdxs, setIntentIdxs } from "./app-state.js";
+import { snapshotBaseIntents, setIntentOrderLoaded, intentOrder, setIntentOrder, intentIdAt, intentIdxFromId } from "./intent-id.js";
+import { dropCatalogMemory } from "./catalog-scope.js";
 import { lsGet, eLayer, eDeskHandOver, LAYER_KEYS } from "./storage.js";
 import { DESK_OWNER_KEY } from "./desk-owner.js";
 import { uiLang, translateChrome, t } from "./ui-lang.js";
@@ -30,8 +26,6 @@ import { drawIntentRail } from "./rail-list.js";
 import { initTabs, drawPills, tabs, saveTabSession, dropConversations } from "./tabs.js";
 import { syncSampleMark } from "./catalog-file.js";
 import { paintCatNow, paintCatPrivate, paintCatWaiting } from "./catalog-offer.js";
-import { forgetEditionMarks } from "./edition-marks.js";
-import { forgetFlagOffered } from "./card-flag-desk.js";
 import { syncRoleWheel } from "./agent.js";
 import { applyPrefs, repaintScreen } from "./settings.js";
 import { focusFirstEntryOnOpen } from "./on-open.js";
@@ -49,16 +43,7 @@ function restartDesk(){
   const u=document.getElementById("eUndo");
   if(u) u.remove();
   closeNotePane();
-  resetPack();
-  resetAppState();
-  resetIntentIds();
-  dropCardPool();
-  forgetRowNaturals();
-  eForgetRecency();
-  forgetEditionMarks();
-  forgetFlagOffered();
-  forgetLookEdits();
-  rearmTrustRecheck();
+  dropCatalogMemory();
   putLang(lsGet("eLang") || uiLang());
   applyBootCatalog();
   syncLangSeg();

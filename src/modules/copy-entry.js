@@ -26,9 +26,10 @@ function copyEntrySel(otherLang){
   if(vi>=ps.length){ toast(missingBlockMsg(m,l,vi)); return true; }
   const id=entrySel.id;
   withAgentName(ps[vi],()=>{
-    copy(fill(ps[vi],m,0,l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
-    bumpUseCount(id, l, vi);
-    eCopyFeedback(id,vi);   // wash the selected block + recency trace, same as a click
+    copy(fill(ps[vi],m,0,l), manualToastMsg(m, l, vi, ps.length), cardCommits(m), ()=>{
+      bumpUseCount(id, l, vi);
+      eCopyFeedback(id,vi);   // wash the selected block + recency trace, same as a click
+    });
   },document.querySelector("#list .txt.sel"),m);
   return true;
 }
@@ -44,9 +45,10 @@ function copyCardPart(id, vi, anchor, other){
   if(k>=ps.length){ toast(missingBlockMsg(m,l,k)); return true; }
   withAgentName(ps[k],()=>{
     // The copy is made before the step, which the lanes and the action button answer with motion.
-    copy(fill(ps[k],m,0,l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
-    bumpUseCount(m.id, l, k);
-    eNoteRecent(m.id,k);
+    copy(fill(ps[k],m,0,l), manualToastMsg(m, l, k, ps.length), cardCommits(m), ()=>{
+      bumpUseCount(m.id, l, k);
+      eNoteRecent(m.id,k);
+    });
   },anchor,m);
   return true;
 }

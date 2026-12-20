@@ -39,6 +39,12 @@ function intentIdxOfId(id){
   return -1;
 }
 function isIntentHiddenIdx(i){ return isIntentHiddenId(intentIdAt(i)); }
+/* OUT OF USE: hidden, or deleted. A supplied scenario that is deleted keeps its slot and its words, since every position after it
+   counts on them, so whatever fills, suggests, lists or selects scenarios asks this and never the slot alone. */
+function intentIsAway(i){
+  const id=intentIdAt(i);
+  return isIntentHiddenId(id) || (pack.intentRemoved||[]).indexOf(id)>-1; /* plant:deleted-intent-away */
+}
 function intentIsCustom(i){ return i>=BASE_N; }
 function intentIsOverridden(i){
   return i<BASE_N && !!(pack.intentOverrides&&pack.intentOverrides[intentIdAt(i)]);
@@ -83,6 +89,7 @@ export {
   intentIdAt,
   intentIdxOfId,
   isIntentHiddenIdx,
+  intentIsAway,
   intentIsCustom,
   intentIsOverridden,
   intentIdxFromId,

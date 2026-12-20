@@ -1,10 +1,11 @@
 import { eApplyRoles } from "./cat-roles.js";
-import { intentStoreKeys, intentFieldKey, intentCount, catalogLangs, setContentLangs, setCommentLang, setIntentIds, setTagDates, resetContent, setStarterDesk, CATS, SW_STORE } from "./content-model.js";
+import { intentStoreKeys, intentFieldKey, intentCount, catalogLangs, setContentLangs, setCommentLang, setIntentIds, setTagDates, setStarterDesk, CATS, SW_STORE } from "./content-model.js";
 import { CAT_ICONS, setCatalogCatLooks, setCatalogCatLabels } from "./icons.js";
 import { parseMacrosData } from "./macros-json.js";
-import { M, normWhoList, setCatalogFacts, setCatalogWho, resetStock } from "./stock.js";
+import { M, normWhoList, setCatalogFacts, setCatalogWho } from "./stock.js";
 import { lsGet, lsSet, nsKey, E_LS_OK, eDeskFileShown } from "./storage.js";
 import { BASE_CATS } from "./pack.js";
+import { dropCatalogTables } from "./catalog-scope.js";
 import { hueIsOffered } from "./cat-identity.js";
 import { catalogFromV2, isV2, v2CatKey, v2NeedsEngine, v2ChangedAt, v2RetiredTokens } from "./catalog-v2.js";
 import { E_VERSION } from "./env.js";
@@ -322,9 +323,11 @@ function normaliseCatalog(data){
   if(!Object.keys(cat.categories).length){
     Object.keys(CATS).forEach(k=>{ cat.categories[k]=CATS[k]; });
   }
+  /* Likewise a file that says nothing of scenarios: one whose list is there and empty has none. */
   if(!cat.intents){
     cat.intents={};
-    intentStoreKeys().forEach(key=>{ cat.intents[key]=(SW_STORE[key]||[]).slice(); });
+    const noneListed=!!i && typeof i==="object"; /* plant:scope-no-intents */
+    intentStoreKeys().forEach(key=>{ cat.intents[key]=noneListed ? [] : (SW_STORE[key]||[]).slice(); });
   }
   /* Last and only when there is one, since eCatalogSignature hashes this object's JSON: a catalog with no date keeps
      the signature it had. */
@@ -489,15 +492,7 @@ let E_CATALOG_VERSION=null, E_CATALOG_REV=null;
 /* THE EMPTY DESK, which every restart applies before its catalog: a catalog that leaves a field
    out then leaves the default, never the field of the catalog before it. */
 function eResetCatalog(){
-  resetContent();
-  Object.keys(BASE_CATS).forEach(k=>{ delete BASE_CATS[k]; });
-  Object.assign(BASE_CATS,CATS);
-  setCatalogCatLabels({});
-  setCatalogCatLooks({},{});
-  setCatalogGreet(null);
-  setCatalogStop(null);
-  eApplyRoles(null);
-  resetStock();
+  dropCatalogTables();
   E_CATALOG_VERSION=null;
   E_CATALOG_REV=null;
 }

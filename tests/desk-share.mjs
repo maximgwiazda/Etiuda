@@ -737,7 +737,7 @@ try {
     const redNx = nxp ? await keepNext(nxp, nextInbox()) : null;
     check(!!nxp && !!redNx && JSON.stringify(redNx.next) !== JSON.stringify([FIRST_ID]), "1013nxp lifting the carried-links filter keeps a link to a reply the recipient lacks", { located: !!nxp, redNx });
     const nfp = plant("failed-keep", /await keepIt\(\);\s*\} catch \(_\) \{/, "await keepIt(); } catch (_) { throw _;");
-    const ksp = plant("save-checked", /if \(savePack\(\[entry\.id\]\) === false\) \{/, "if (false) {");
+    const ksp = plant("save-checked", /if \(saved === false \|\| eSaveTrouble\(\)\) \{/, "if (false) {");
     const redKs = ksp ? await keepRefusedWrite(ksp) : null;
     check(!!ksp && !!redKs && (redKs.inReplies || redKs.dropped), "1013ksp lifting the save check keeps and drops a reply whose write was refused", { located: !!ksp, redKs });
     const noBodyP = nextInbox(); noBodyP[0].card.body = { en: "" };

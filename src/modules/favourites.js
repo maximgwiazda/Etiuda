@@ -3,7 +3,7 @@ import { intentCount } from "./content-model.js";
 import { pack, savePack, packSnapshot, packUndoFor, ePackEpoch, retiredCards } from "./pack.js";
 import { drawIntentRail } from "./rail-list.js";
 import { toast, offerUndo } from "./ui-lang.js";
-import { drawPills, saveTabSession, tabs } from "./tabs.js";
+import { getActiveTabId, drawPills, saveTabSession, tabs } from "./tabs.js";
 import { intentIdAt, intentIdxFromId, intentIsCustom, intentOrder, isIntentHiddenIdx, saveIntentOrder, setIntentOrder } from "./intent-id.js";
 import { recountMacros } from "./card-counts.js";
 import { statsForgetCards } from "./desk-stats.js";
@@ -123,7 +123,8 @@ function removeIntent(id, from){
   /* Undo puts back what a custom's removal shifts as well: the order, the selection, every tab's,
      by undoing the shift, so a choice made in between stands. */
   const was=packSnapshot(), wasOrder=intentOrder.slice(), wasIdxs=intentIdxs.slice(),
-        wasTabs=(Array.isArray(tabs)?tabs:[]).map(tb=>tb&&Array.isArray(tb.intentIdxs)?tb.intentIdxs.slice():null);
+        wasTabs=(Array.isArray(tabs)?tabs:[]).map(tb=>tb&&Array.isArray(tb.intentIdxs)?tb.intentIdxs.slice():null),
+        wasActive=getActiveTabId(), wasHeld=new Map((Array.isArray(tabs)?tabs:[]).map((tb,i)=>[tb&&tb.id,wasTabs[i]]));
   if(isCustom){
     pack.intentCustom=(pack.intentCustom||[]).filter(x=>x&&x.id!==id);
     shiftIntentIdxAfterRemoval(idx);
@@ -151,6 +152,15 @@ function removeIntent(id, from){
         if(tb && Array.isArray(tb.intentIdxs) && wasTabs[i]) tb.intentIdxs=unshift(tb.intentIdxs,wasTabs[i]);
       });
       saveTabSession(); saveIntentOrder();
+    } else {
+      // A supplied one kept its slot, so nothing shifted: each conversation that held it, where it still stands, holds it again.
+      const again=(now,then)=>{
+        const at=then ? then.indexOf(idx) : -1;
+        return at<0 || now.indexOf(idx)>-1 ? now : now.slice(0,at).concat(idx,now.slice(at));
+      };
+      if(getActiveTabId()===wasActive) setIntentIdxs(again(intentIdxs,wasIdxs)); /* plant:deleted-intent-undo */
+      (Array.isArray(tabs)?tabs:[]).forEach(tb=>{ if(tb && Array.isArray(tb.intentIdxs)) tb.intentIdxs=again(tb.intentIdxs,wasHeld.get(tb.id)); });
+      saveTabSession();
     }
     refreshAfterIntents();
     if(document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();

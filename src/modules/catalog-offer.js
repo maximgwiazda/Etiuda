@@ -4,7 +4,7 @@ import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
   listKept, keptCatalog, dropKept, putKept, importCatalogHere, tellDeclined } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
-import { E_CATALOG_KEY, catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
+import { catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
   eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog,
   parseCatalogFile, catalogDocOf, eCatalogRefusedNames, eRefuseCatalogFile, eNeedsNewerLine,
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
@@ -12,7 +12,7 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
-import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
+import { lsGet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
@@ -24,13 +24,13 @@ import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
 import { cardFieldKey } from "./card-fields.js";
-import { CATS, CONTENT_LANGS } from "./content-model.js";
+import { CATS, CONTENT_LANGS, catalogLangs } from "./content-model.js";
 import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
 import { leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
-import { V2_SIG_VALID, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
+import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
@@ -86,9 +86,8 @@ function eOfferCatalog(given,name,where,force,asked,builtIn,offTeam){
     /* Only an off-roster note changes this offer: it is asked about, even on an empty desk. A file
        with no note keeps the direct the caller omitted, so a folder watch does not load at once. */
     ...(offTeam ? { direct:false, offTeam:true } : {}),
-    accept:sig=>{ lsSet(E_CATALOG_KEY,sig);
-      return activateCatalog(c,{file:mine?file:"", from:file,
-                                fileAt:(mine&&!given)?eCatalogMtime():0}); }
+    accept:sig=>activateCatalog(c,{sig:sig, file:mine?file:"", from:file,
+                                   fileAt:(mine&&!given)?eCatalogMtime():0})
   });
   if(asked && !shown) toastIfSameCatalog(c);
   return shown;
@@ -149,8 +148,7 @@ function loadCatalogFromFolder(name,mtime){
     const shown=eOfferCatalogDialog(c,{
       file:got.name, foundHtml:eFoundHtml(got.name,eCatalogFolder()),
       refusedKey:"CatalogNo", force:true, asked:true, direct:!offTeam, offTeam:offTeam, fromList:true,
-      accept:sig=>{ lsSet(E_CATALOG_KEY,sig);
-        return activateCatalog(c,{file:got.name, fileAt:+mtime||0}); }
+      accept:sig=>activateCatalog(c,{sig:sig, file:got.name, fileAt:+mtime||0})
     });
     if(!shown) toastIfSameCatalog(c);
   });
@@ -732,6 +730,18 @@ function offerPlainly(wrap,lower){
   if(no) no.textContent=t("Keep current");
   if(yes) yes.textContent=t("Confirm");
 }
+/* A LINE IN BRACKETS THAT IS NO MARKER, in an arriving file's replies of steps or alternatives: it may be a marker mistyped, so the offer
+   names the first with its reply and counts the rest. It is text all the same, and the file loads. */
+function bracketNoteHtml(c){
+  const langs=catalogLangs(c), found=[];
+  (c.cards||[]).forEach(m=>{
+    if(m && m.alt) langs.forEach(l=>v2BracketLines(m[cardFieldKey("body",l)],false).forEach(s=>found.push({title:m[cardFieldKey("t",langs[0])]||"", line:s}))); /* plant:bracket-note */
+  });
+  if(!found.length) return "";
+  return '<p class="ec-note ec-bracket">'+esc(t("In the reply “{TITLE}”, the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.")
+      .replace("{TITLE}",()=>found[0].title).replace("{LINE}",()=>found[0].line))
+    +(found.length>1 ? ' '+esc(t("Other such lines: {N}.").replace("{N}",String(found.length-1))) : '')+'</p>';
+}
 /* The edition beside the offered catalog's name: its rev, and the dated edition after it in the bubble's own dim, smaller
    type (.ec-ed); a catalog with no rev shows its dated edition plainly; one with neither, nothing. */
 function offerEditionHtml(name){
@@ -864,6 +874,7 @@ function eOfferCatalogDialog(c,src){
     +'<p class="ec-sub">'+src.foundHtml
     +(updating?' '+esc(t("Your own replies and edits are kept.")):'')+'</p>'
     +(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
+    +bracketNoteHtml(c)
     +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)))
     // Only a file nobody asked for, which may arrive mid-chat: the promise that the chat can go on.
     +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')
@@ -1305,7 +1316,7 @@ function loadKept(id){
   if(!r) return;
   const c=r.catalog, name=String(r.from||"");
   const shown=eOfferCatalogDialog(c,{file:name, foundHtml:name ? eFoundHtml(name,"") : "", force:true, asked:true, direct:true,
-    accept:sig=>{ lsSet(E_CATALOG_KEY,sig); return activateCatalog(c,{from:name}); }});
+    accept:sig=>activateCatalog(c,{sig:sig, from:name})});
   if(!shown) toastIfSameCatalog(c);
 }
 /* REMOVE FROM LIST on a kept row, which is not in use: the catalog goes from the list, its edits stay, and Undo puts it back. */

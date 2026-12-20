@@ -9388,7 +9388,10 @@ ipcMain.handle("etiuda:write-catalog-save", async (e, text, from) => {
     }
     await writeReplacingAsync(p.file, out);
     historyKeep(p.file, out, true);
-    return out === String(text || "") ? { name: path.basename(p.file), ok: true } : { name: path.basename(p.file), ok: true, sealed: true };
+    /* `back` is the file as it now stands on the disk, opened as an import opens one: what the page may rest on before it lets go of what it exported. */
+    let back = "";
+    try { back = catalogTextOf(fs.readFileSync(p.file, "utf8")); } catch { back = ""; }
+    return out === String(text || "") ? { name: path.basename(p.file), ok: true, back: back } : { name: path.basename(p.file), ok: true, sealed: true, back: back };
   } catch (err) {
     console.error("etiuda: " + p.file + " could not be written - " + err.message);
     return { name: path.basename(p.file), ok: false };

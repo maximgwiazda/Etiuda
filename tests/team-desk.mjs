@@ -517,6 +517,8 @@ try {
     const exportAs = async (D, name, from, bytes) => {
       await D.ask("etiuda:choose-catalog-save", "Export", name, "Catalogs");
       const r = await D.ask("etiuda:write-catalog-save", bytes === undefined ? made : bytes, from);
+      // The file's text read again from the disk is a saved file's answer alone, and these checks read the file themselves.
+      if (r) delete r.back;
       const at = path.join(SAVED, name);
       return { r: r, text: fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null };
     };
@@ -654,12 +656,12 @@ try {
     /* The page's half: host.js hands the host the catalog the export was made from, and the host's sealed answer back. */
     const H = await import(MOD("host.js"));
     const realWrite = D1.invoke["etiuda:write-catalog-save"], got = [];
-    D1.invoke["etiuda:write-catalog-save"] = (e, t, from) => { got.push(from); return { name: "Page.ec", ok: true, sealed: from !== null }; };
+    D1.invoke["etiuda:write-catalog-save"] = (e, t, from) => { got.push(from); return { name: "Page.ec", ok: true, sealed: from !== null, back: t }; };
     const viaPage = [await H.eSaveCatalogFile("Export", "Page.ec", "Catalogs", () => made, { id: "lamp-shop", sha: lampFrom.sha, extra: 1 }),
       await H.eSaveCatalogFile("Export", "Page.ec", "Catalogs", () => made)];
     D1.invoke["etiuda:write-catalog-save"] = realWrite;
     check(said(got) === said([{ id: "lamp-shop", sha: lampFrom.sha }, null])
-      && said(viaPage) === said([{ name: "Page.ec", ok: true, sealed: true }, { name: "Page.ec", ok: true, sealed: false }]),
+      && said(viaPage) === said([{ name: "Page.ec", ok: true, sealed: true, back: made }, { name: "Page.ec", ok: true, sealed: false, back: made }]),
       "14aq the page's save hands the host the catalog an export was made from, as {id, sha} and nothing else, or null, and"
       + " reads back whether the host sealed it: " + said(got) + ", " + said(viaPage));
 

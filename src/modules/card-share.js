@@ -7,6 +7,7 @@ import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { t, toast } from "./ui-lang.js";
+import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack } from "./pack.js";
 import { CONTENT_LANGS, CATS } from "./content-model.js";
@@ -441,9 +442,13 @@ function openInboxBubble(){
       if(carried.length) entry.next=JSON.parse(JSON.stringify(carried)); else delete entry.next;
       if(!Array.isArray(pack.custom)) pack.custom=[];
       pack.custom.push(entry);
-      /* A refused write keeps nothing: the reply stays in the inbox, which is its only copy. */
-      if(savePack([entry.id])===false){
+      /* On the disk before anybody is told: a refused write keeps nothing, and the reply stays in the inbox, which is its only copy. */
+      const saved=savePack([entry.id]);
+      eDeskFlush();
+      if(saved===false || eSaveTrouble()){
         pack.custom=pack.custom.filter(x=>x!==entry);
+        savePack([entry.id]);
+        hooks.rebuildCards();
         busy(false);
         if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
         return;

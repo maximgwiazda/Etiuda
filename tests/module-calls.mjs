@@ -3232,7 +3232,7 @@ const CARD_B = {
   check("list-pointer.js", "814O every copy route of a card hands the toast the card's stamp",
     () => eq(["list-pointer.js", "copy-entry.js", "pick.js"].map(f => {
       const s = src(f);
-      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m));").length - 1);
+      return f + ":" + (s.match(/\bcopy\((?:fill\(|text, copiedToastMsg\()/g) || []).length + "/" + (s.split("), cardCommits(m), ()=>{").length - 1);
     }).join(","), "list-pointer.js:1/1,copy-entry.js:2/2,pick.js:1/1"));
   check("card-body.js", "814P the stamp follows a reply's title before its badges, and a patched card files its badges after the stamp",
     () => {
@@ -3255,8 +3255,9 @@ const CARD_B = {
      or local memory cleared, must not leave an edit behind for a take to give back. restartDesk is not callable in node. */
   check("desk-look.js", "26b1 the desk starting again in place has Look forget the edits it kept, once, before the catalog is read",
     () => {
-      const r = src("restart.js"), at = r.indexOf("  forgetLookEdits();");
-      return eq([r.split("forgetLookEdits();").length - 1, at > r.indexOf("function restartDesk()"), at < r.indexOf("applyBootCatalog();")].join(","), "1,true,true");
+      const r = src("restart.js"), at = r.indexOf("  dropCatalogMemory();"), d = src("catalog-scope.js"), all = d.split("forgetLookEdits();").length - 1;
+      const own = d.slice(d.indexOf("function dropCatalogMemory()"), d.indexOf("function dropCatalogTables()"));
+      return eq([all, own.indexOf("  forgetLookEdits();") > -1, at > r.indexOf("function restartDesk()"), at < r.indexOf("applyBootCatalog();")].join(","), "1,true,true,true");
     });
 }
 
@@ -3826,7 +3827,8 @@ const CARD_B = {
       H.hooks.railDecorate = () => {};
       const hadSec = globalThis.window.isSecureContext, hadClip = navigator.clipboard;
       globalThis.window.isSecureContext = true;
-      navigator.clipboard = { writeText: () => new Promise(() => {}) };
+      // A copy counts once the clipboard holds it, so this one answers at once; the toast that follows has no element here.
+      navigator.clipboard = { writeText: () => ({ then(ok) { try { ok(); } catch (e) {} } }) };
       const hadAll = lanesBox.querySelectorAll;
       const rowClasses = new Set();
       const mockRow = {
