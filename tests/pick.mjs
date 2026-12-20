@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 204 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 206 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1208,7 +1208,55 @@ try {
         + J({ before, up, after }));
     } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
 
-    const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.indexOf("function caretPaste("), pEnd = PASTE_SRC.indexOf("\n}\n", pAt);
+    /* cr14, cr15: A REWORDED TEXT PUT BY ENTER KEEPS THE SAME RULES. Its one timer, the wait before the selection is read again, is
+       held here by its length, so a second opening and its copy come inside it on any machine. */
+    if (WIN) {
+      const SEL15 = "hi we look in to it", OUT15 = "Hi, we are looking into it.", RW15 = SH.pickClipText(OUT15, process.platform);
+      const overWith = async (id, sel) => { caret.sel = sel; await over(id); caret.sel = null; };
+      caret.hold = [];
+      await shut(); await over("4242");
+      s0 = since();
+      await copyOf("c-lamp");
+      await overWith("5252", SEL15);
+      SH.__rw.result(OUT15);
+      caret.sel = SEL15;
+      const putLate = pickerPage.E_PICK.put();
+      await tick(60);
+      const before14 = did(s0);
+      const release14 = caret.hold.splice(0);
+      caret.hold = null;
+      release14.forEach(fn => fn());
+      const got14 = await putLate, after14 = did(s0);
+      check(before14.written === 1 && J(before14.pasted) === J(["4242"]) && got14 === true && after14.written === 2 && clip[clip.length - 1] === RW15
+        && J(after14.pasted) === J(["4242", "5252"]),
+        "cr14 a reworded text put while the last paste is still out leaves the clipboard alone until that paste has answered: " + J({ before: before14, got: got14, after: after14 }));
+
+      await shut(); await overWith("4242", SEL15);
+      await tick(5);
+      SH.__rw.result(OUT15);
+      s0 = since();
+      const timerWas = globalThis.setTimeout, timers = [];
+      globalThis.setTimeout = (fn, ms, ...a) => (ms === 150 ? (timers.push(fn), 0) : timerWas(fn, ms, ...a));
+      const putOut = pickerPage.E_PICK.put();
+      await tick(5);
+      globalThis.setTimeout = timerWas;
+      const waits = timers.length;
+      await over("5252");
+      caret.sel = SEL15;
+      const next = copyOf("c-lamp");
+      await tick(60);
+      const before15 = did(s0), clip15 = clip[clip.length - 1];
+      timers.forEach(fn => fn());
+      const got15 = await putOut;
+      const next15 = await next, after15 = did(s0);
+      check(waits === 1 && before15.written === 1 && clip15 === RW15 && got15 === false && next15 === true && after15.written === 2
+        && J(after15.pasted) === J(["5252"]) && /lamp/.test(clip[clip.length - 1]),
+        "cr15 a copy from a second opening inside a put's own wait writes nothing until the put has finished, and the put then pastes nothing over the newer opening: "
+        + J({ waits, before: before15, put: got15, copy: next15, after: after15 }));
+      caret.sel = null;
+    } else { check(true, "cr14 not Windows: no helper, so no paste to wait for"); check(true, "cr15 not Windows: a put there has no wait of its own"); }
+
+    const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.search(/function (holdPasted|caretPaste)\(/), pEnd = PASTE_SRC.indexOf("\n}\n", PASTE_SRC.indexOf("function caretPaste("));
     const freed = await new Function("caretTool", "execFile", "CARET_PASTE_MS", "CARET_FREE_MS", "let pickPasted = null;\n" + PASTE_SRC.slice(pAt, pEnd + 2)
       + "\ncaretPaste('1', () => {});\nreturn pickPasted && Promise.race([pickPasted.then(() => 'free'), new Promise(go => setTimeout(() => go('held'), 1000))]);")(
       () => "caret.exe", () => {}, 1, 20);
@@ -1558,9 +1606,9 @@ try {
       const runPut = async src => {
         const ran = [];
         const fn = new Function("e", "fromPicker", "pickerWorks", "pickReworded", "pickClipText", "pickSelectedNow", "pickTarget", "clipboard", "hidePicker",
-          "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", src);
+          "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", "pickPress", "pickStands", "pickCopyOut", "pickPasted", "holdPasted", "CARET_SELECTION_MS", "CARET_FREE_MS", src);
         const got = await fn({}, () => true, () => true, RW_OUT, t => t, RW_SEL, "4242", { writeText: () => ran.push("write") }, () => ran.push("hide"),
-          p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"));
+          p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"), 1, () => true, 0, Promise.resolve(), () => () => {}, 1, 1);
         return { got, ran };
       };
       const lines = body.split("\n").filter(l => l.indexOf("plant:reword-put-same") >= 0);
@@ -2368,7 +2416,7 @@ try {
   const writes = shellCode.match(/clipboard\s*\.\s*write\w*\s*\(/g) || [];
   /* Three places: the desk's own copy, the reword's result the shell itself kept (pickReworded), and Copy the path on a
      catalog's row, which writes the path of a file in the catalog folder. */
-  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget;pickReworded="";clipboard\.writeText\(text\);hidePicker\(true\);/.test(shellCode);
+  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget;const press=pickPress;if\(!pickStands\(press\)\|\|pickCopyOut===press\)return false;pickReworded="";pickCopyOut=press;return pickPasted\.then\(\(\)=>\{if\(!pickStands\(press\)\)return false;clipboard\.writeText\(text\);/.test(shellCode);
   const pathSite = /const file=path\.join\(catalogFolder\(\),base\);[^]*?else clipboard\.writeText\(file\);/.test(shellCode);
   check(writes.length === 3 && /clipboard\.writeText\(pickClipText\(v\.text,\s*process\.platform\)\)/.test(shellCode) && putSite && pathSite
     && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 3,
@@ -2642,7 +2690,7 @@ try {
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
   const pasteAfterWrite = /clipboard\.writeText\(pickClipText\(v\.text,process\.platform\)\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
-  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,showPickNote\);else showPickNote\(false\);/.test(shellCode);
+  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\);else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
     "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's: "
     + pasteNames + " mention(s) of caretPaste, " + (pasteAfterWrite ? "after the write" : "NOT after the write"));

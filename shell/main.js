@@ -14456,20 +14456,23 @@ function caretSelection() {
     });
   });
 }
-/* The last paste, for the next copy to wait on, since the helper presses Ctrl+V on whatever the clipboard holds by then. Free once
-   the helper has answered, and after CARET_FREE_MS if it never does, so it cannot hold up every later copy. */
+/* The last paste, for the next write to wait on, since the helper presses Ctrl+V on whatever the clipboard holds by then. Held
+   until the call handed back is made, and at most `ms`, so a helper that never answers cannot hold up every later copy. */
 let pickPasted = Promise.resolve();
+function holdPasted(ms) {
+  let free = null;
+  pickPasted = new Promise(go => { free = go; });
+  const late = setTimeout(free, ms);
+  return () => { clearTimeout(late); free(); };
+}
 /* Started while the picker is still in front: Windows lets a program started by the window in front
    hand the front to another, and to nothing else. The reply is on the clipboard whatever it answers, and `done` hears
    whether Ctrl+V was pressed. */
 function caretPaste(target, done) {
   const tool = caretTool();
   if (!tool || !target) { setImmediate(() => done(false)); return; }
-  let free = null;
-  pickPasted = new Promise(go => { free = go; });
-  const late = setTimeout(free, CARET_FREE_MS);
+  const free = holdPasted(CARET_FREE_MS);
   execFile(tool, ["paste", target], { windowsHide: true, timeout: CARET_PASTE_MS }, err => {
-    clearTimeout(late);
     free();
     if (err) console.error("etiuda: the caret helper answered " + (err.code != null ? err.code : err.message)
       + ", so the reply waits on the clipboard");
@@ -14592,22 +14595,31 @@ ipcMain.handle("etiuda:pick-reword", (e, a) => {
 });
 /* ENTER AFTER A REWORD: the result goes on the clipboard, the picker steps aside, and the helper reads the selection again as at
    the opening; only where the words selected at this opening are still the ones selected does it press its one key. Otherwise
-   the result waits on the clipboard and the note says so. */
+   the result waits on the clipboard and the note says so. It keeps the copy's rules (THE COPY below): it waits for the last paste,
+   belongs to its opening, and holds the clipboard from its write until its own paste has answered; a newer opening ends it unpasted. */
 const REWORD_PUT_WAIT_MS = 150;
 ipcMain.handle("etiuda:pick-put", (e) => {
   if (!fromPicker(e) || !pickReworded) return false;
   if (!pickerWorks()) { pickReworded = ""; return false; }
   const text = pickClipText(pickReworded, process.platform), was = pickSelectedNow, target = pickTarget;
+  const press = pickPress;
+  if (!pickStands(press) || pickCopyOut === press) return false;
   pickReworded = "";
-  clipboard.writeText(text);
-  hidePicker(true);
-  const lf = s => String(s || "").replace(/\r\n/g, "\n");
-  if (!was || !target) { showPickNote(false); return false; }
-  return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection()).then(got => {
-    const same = !!(got && got.words) && lf(got.words) === lf(was); /* plant:reword-put-same */
-    if (same) caretPaste(target, showPickNote); else showPickNote(false);
-    return same;
-  });
+  pickCopyOut = press;
+  return pickPasted.then(() => {
+    if (!pickStands(press)) return false;
+    clipboard.writeText(text);
+    const free = holdPasted(REWORD_PUT_WAIT_MS + CARET_SELECTION_MS + CARET_FREE_MS);
+    hidePicker(true);
+    const lf = s => String(s || "").replace(/\r\n/g, "\n");
+    if (!was || !target) { free(); showPickNote(false); return false; }
+    return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection()).then(got => {
+      if (press !== pickPress) { free(); return false; }
+      const same = !!(got && got.words) && lf(got.words) === lf(was); /* plant:reword-put-same */
+      if (same) caretPaste(target, pasted => { free(); showPickNote(pasted); }); else { free(); showPickNote(false); }
+      return same;
+    });
+  }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });
 /* A BUBBLE OF THE ROW IN THE PICKER'S OWN WINDOW: while it stands the window is taller by what it needs, under the row or above it
    (shell/picker-host.cjs pickerBubblePlan), and back to the bounds it had when it closes or the picker hides. The page's measures arrive
@@ -14845,6 +14857,8 @@ ipcMain.on("etiuda:pick-show", (e) => {
    A COPY BELONGS TO THE OPENING IT WAS PRESSED IN: one at a time in it, and once that picker has gone or opened again its
    answer writes, pastes and hides nothing. */
 let pickCopyOut = 0;
+/* Whether the opening of that number is the one standing now. */
+function pickStands(press) { return press === pickPress && !!pickWin && !pickWin.isDestroyed() && pickWin.isVisible(); }
 ipcMain.handle("etiuda:pick-copy", (e, what) => {
   if (!fromPicker(e)) return false;
   if (!pickerWorks()) return false;
@@ -14852,12 +14866,12 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
   try { pick = JSON.parse(String(what || "")) || {}; } catch { pick = {}; }
   const arg = pick.last ? { last: true } : { id: String(pick.id || ""), vi: pick.vi | 0 };
   if (!pick.last && pick.of) arg.of = String(pick.of).slice(0, 80);
-  const press = pickPress, here = () => press === pickPress && !!pickWin && !pickWin.isDestroyed() && pickWin.isVisible();
-  if (!here() || pickCopyOut === press) return false;
+  const press = pickPress;
+  if (!pickStands(press) || pickCopyOut === press) return false;
   pickCopyOut = press;
   if (pick.other) arg.other = 1;
   return askDesk("copy", arg).then(v => (v && typeof v.text === "string" ? pickPasted.then(() => v) : v)).then(v => {
-    if (!here()) return false;
+    if (!pickStands(press)) return false;
     if (v && typeof v.text === "string") {
       clipboard.writeText(pickClipText(v.text, process.platform));
       caretPaste(pickTarget, showPickNote);
