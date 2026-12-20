@@ -738,7 +738,7 @@ function bracketNoteHtml(c){
     if(m && m.alt) langs.forEach(l=>v2BracketLines(m[cardFieldKey("body",l)],false).forEach(s=>found.push({title:m[cardFieldKey("t",langs[0])]||"", line:s}))); /* plant:bracket-note */
   });
   if(!found.length) return "";
-  return '<p class="ec-note ec-bracket">'+esc(t("In the reply “{TITLE}”, the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.")
+  return '<p class="ec-note ec-bracket">'+esc(t("In the reply \"{TITLE}\", the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.")
       .replace("{TITLE}",()=>found[0].title).replace("{LINE}",()=>found[0].line))
     +(found.length>1 ? ' '+esc(t("Other such lines: {N}.").replace("{N}",String(found.length-1))) : '')+'</p>';
 }
