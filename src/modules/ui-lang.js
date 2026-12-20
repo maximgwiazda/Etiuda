@@ -497,7 +497,7 @@ UI_STRINGS.pl={
   "Built on {DATE}":"z {DATE}",
   "New in this version":"Co nowego w tej wersji",
   "The team's catalog in revisions.":"Nowe wydania katalogu.",
-  "When the catalog changes, the desk offers the new revision and shows, reply by reply, what changed, before anything is loaded.":"Gdy pojawi się nowe wydanie katalogu zespołu, stanowisko je proponuje i jeszcze przed wczytaniem pokazuje, odpowiedź po odpowiedzi, co się zmieniło.",
+  "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed.":"Gdy lider zespołu opublikuje nowe wydanie, wczytuje się ono między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło.",
   "Signed by the team leader.":"Podpis lidera zespołu.",
   "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing.":"Etiuda Desk sprawdza podpis lidera zespołu na każdym wydaniu i oznacza plik zmieniony po podpisaniu.",
   "The timeline.":"Oś czasu.",

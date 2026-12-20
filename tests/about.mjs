@@ -40,7 +40,7 @@ const ROWS = {
     cap: "the version on this computer", built: "Built on {DATE}",
     head: "New in this version",
     items: [
-      ["The team's catalog in revisions.", "When the catalog changes, the desk offers the new revision and shows, reply by reply, what changed, before anything is loaded."],
+      ["The team's catalog in revisions.", "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed."],
       ["Signed by the team leader.", "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing."],
       ["The timeline.", "Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back."],
       ["Next replies on {KEY1} to {KEY4}.", "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."],
@@ -64,7 +64,7 @@ const ROWS = {
     cap: "wersja na tym komputerze", built: "z {DATE}",
     head: "Co nowego w tej wersji",
     items: [
-      ["Nowe wydania katalogu.", "Gdy pojawi się nowe wydanie katalogu zespołu, stanowisko je proponuje i jeszcze przed wczytaniem pokazuje, odpowiedź po odpowiedzi, co się zmieniło."],
+      ["Nowe wydania katalogu.", "Gdy lider zespołu opublikuje nowe wydanie, wczytuje się ono między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło."],
       ["Podpis lidera zespołu.", "Etiuda Desk sprawdza podpis lidera zespołu na każdym wydaniu i oznacza plik zmieniony po podpisaniu."],
       ["Oś czasu.", "Spacja przenosi od odpowiedzi do osi czasu bieżącej rozmowy: widać, co już wysłano, ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi."],
       ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
