@@ -1555,8 +1555,8 @@ function createCore(deps) {
     return { ok: true, rev: store.get("listrev") || 0, keys: storeList(), withdrawn };
   }
   /* A store's list as it stands is not the one the computer decided on: the refusal carries the present revision, so it reads the list
-     again. Its word is said here, as a computer that names no revision never meets it. */
-  const listMoved = rev => ({ ok: false, reason: "list-moved", said: "placeholder: This account's list of computers has changed since it was read.", served: false, rev });
+     again. */
+  const listMoved = rev => Object.assign(no("list-moved"), { rev });
   /* A computer leaves a store by itself, signed by its own key; a leave signed before its enrolment changes nothing. Done where it is on
      no list, so a repeat of one already taken is done. One naming a list revision is taken only while that revision stands. */
   function leave(rt, body) {

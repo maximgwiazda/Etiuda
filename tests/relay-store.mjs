@@ -445,7 +445,7 @@ async function main() {
     const reread = (await enrolOf(w, "b")).json, third = await leaveOf(w, "b", { rev: reread.rev });
     w.R.clock.now += MIN;
     const back = await enrolOf(w, "b"), bare = await leaveOf(w, "b");
-    const moved = second.status === 409 && !!second.json && second.json.error === "list-moved" && second.json.rev === rev + 1;
+    const moved = second.status === 409 && !!second.json && second.json.error === "list-moved" && second.json.rev === rev + 1 && second.json.said === B.REASONS["list-moved"] && /^The account's list of synced computers /.test(second.json.said);
     const ok = up.r.status === 200 && rev === revB && [shifted, shaped, unsigned].every(r => refused(r, "bad-signature")) && held && first.status === 200 && moved && bStays && twice.status === 200
       && reread.rev === rev + 1 && third.status === 200 && back.status === 200 && bare.status === 200 && !on(b);
     return { ok, detail: brief({ rev, shifted: said(shifted), shaped: said(shaped), unsigned: said(unsigned), held, first: said(first), second: said(second), told: second.json && second.json.rev, bStays,
