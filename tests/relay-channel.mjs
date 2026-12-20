@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 513; /* 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 519; /* 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -6456,6 +6456,57 @@ async function rmoRace(mod) {
   await a.ch.stop(); await b.ch.stop(); await dK.ch.stop(); await dY.ch.stop();
   return out;
 }
+/* A member's file met under a key later set aside: A's epoch-2 file stands, and B, on its own epoch-2 key and roster, fetches what K and Y sent
+   under A's and can open none of it. K's first file, and one of the lead's, is sealed under a key nobody holds. B's Studio sets its key aside
+   for A's, twice over; the relay refuses the first fetch of A's team file after that, and Y's late file is listed meanwhile. The lead's own
+   copy is missing, as from a Studio that sends none, so A's roster comes to B with that team file alone. */
+async function rmoMember(mod) {
+  const w = await rmoTeam(mod, "m"), { K, X, Y, k1 } = w;
+  const k2a = crypto.randomBytes(32), k2b = crypto.randomBytes(32);
+  let between = null, refuse = "", refused = 0;
+  const none = (status, error) => ({ status, header: () => null, bytes: Buffer.from(JSON.stringify({ error })) });
+  const a = w.lead("rmm-a", new Map([[1, k1]]));
+  const b = w.lead("rmm-b", new Map([[1, k1]]), async (t, method, url, headers, body) => {
+    if (refuse && method === "GET" && url.endsWith("/b/" + refuse)) { refuse = ""; refused++; return none(503, "unavailable"); }
+    if (method === "GET" && blobsOn(w.tm.rt, LEAD.keyId).some(m => m.epoch === 2 && m.place && url.endsWith("/b/" + m.id))) return none(404, "missing");
+    if (between && method === "PUT") { const f = between; between = null; await f(); }
+    return t.request(method, url, headers, body);
+  });
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X, Y]));
+  a.ch.start(); await settle(a);
+  b.ch.start(); await settle(b);
+  const dK = w.desk(K, "rmm-k"), dY = w.desk(Y, "rmm-y");
+  dK.ch.start(); dY.ch.start(); await settle(dK, dY);
+  a.keys.set(2, k2a);
+  put(a.mirror, C.TEAM_NAME, w.docAt(2, 2, k2a, [K, Y]));
+  b.keys.set(2, k2b);
+  put(b.mirror, C.TEAM_NAME, w.docAt(2, 2, k2b, [K, X]));
+  between = () => settle(a);
+  await once(b);
+  await settle(dK, dY);
+  const of = (d, name) => "desks/" + d.k.keyId + "/" + name, BODY = "{\"note\":\"a member's\"}\n";
+  const sends = async (d, D, name) => { put(d.mirror, of(D, name), BODY); await settle(d); const r = blobsOn(w.tm.rt, D.k.keyId); return r.sort((p, q) => q.seq - p.seq)[0].id; };
+  dK.held.set(2, crypto.randomBytes(32));
+  const never = await sends(dK, K, "never.json");
+  dK.held.set(2, k2a);
+  const good = await sends(dK, K, "proposal.json"), goodY = await sends(dY, Y, "proposal.json");
+  const teamA = blobsOn(w.tm.rt, LEAD.keyId).find(m => m.epoch === 2 && !m.place).id;
+  a.keys.set(2, crypto.randomBytes(32)); put(a.mirror, "lost.ec", BODY); await settle(a); a.keys.set(2, k2a);
+  await settle(b);
+  const asked = id => b.t.log.filter(l => l === "GET b/" + id).length, holds = (D, name) => read(b.mirror, of(D, name)) === BODY;
+  const out = { before: { asked: [never, good, goodY].map(asked), holds: [holds(K, "proposal.json"), holds(Y, "proposal.json")], step: w.inStep(b) } };
+  const lateY = await sends(dY, Y, "late.json");
+  b.keys.set(2, k2a); refuse = teamA;
+  b.prog.resendEpoch(2);
+  await settle(b);
+  out.after = { refused, asked: [never, good, goodY, lateY].map(asked), holds: [holds(K, "proposal.json"), holds(Y, "proposal.json"), holds(Y, "late.json"), holds(K, "never.json")],
+    lost: b.prog.pending().length, step: w.inStep(b), file: w.teamOf(b.mirror) };
+  b.prog.resendEpoch(2);
+  await settle(b);
+  out.again = [never, good, goodY, lateY].map(asked);
+  await a.ch.stop(); await b.ch.stop(); await dK.ch.stop(); await dY.ch.stop();
+  return out;
+}
 /* The test architect's pWW, every interleaving that matters: A offline takes X off ("same": epoch 2; "higher": epochs 2 and 3), B
    online takes Y off (epoch 2, its own key), goes up and posts its device list. A reconnects. Its Studio is modelled as the ruling
    has it: a removal is kept as pending until the relay's current team file lacks the person; the key of an epoch this computer
@@ -6567,6 +6618,19 @@ if (partOn("pRmo")) {
       check(x.offlineAtK && x.relayEpochAtReconnect === 2,
         tag + "f (" + v + ") an edition the first computer published offline after its move is held while it is behind the relay's file and goes, under the key that stands, once it is in step: the remaining desk reads it, and the relay's epoch is never moved by it: "
         + JSON.stringify({ offlineAtK: x.offlineAtK, relayEpochAtReconnect: x.relayEpochAtReconnect }));
+    }
+    const mb = await rmoMember(C);
+    check(JSON.stringify(mb.before) === JSON.stringify({ asked: [1, 1, 1], holds: [false, false], step: false })
+      && mb.after.refused === 1 && mb.after.lost === 1 && mb.after.holds.join() === "true,true,true,false" && mb.after.step === true && !!mb.after.file && mb.after.file.names === "KY"
+      && JSON.stringify(mb.after.asked) === "[2,2,2,2]" && JSON.stringify(mb.again) === "[2,2,2,2]",
+      "rmo8a files two members sent under the key that stands, met by the lead's other computer under its own, open once that key is set aside, though the relay refuses the first fetch of the lead's team file and another file of the lead's never opens; one that never opens is asked for again once, however often the key is set aside: "
+        + JSON.stringify(mb));
+    if (PLANTS_OFF) { skip("rmo8b lifting plant:unread-kept loses the members' files"); skip("rmo8c lifting plant:unread-team-first judges a member against the roster set aside"); skip("rmo8d lifting plant:unread-once asks again at every call"); skip("rmo8e lifting plant:relist-lead-first lists again before the lead's file landed"); skip("rmo8f lifting plant:relist-lead-tried waits for ever on the lead's file that never opens"); }
+    else for (const [id, tag, what, red] of [["rmo8b", "plant:unread-kept", "loses the members' files", y => !y.after.holds[0]],
+      ["rmo8c", "plant:unread-team-first", "leaves the list read again a cycle late or for good", y => JSON.stringify(y.after) !== JSON.stringify(mb.after)], ["rmo8d", "plant:unread-once", "asks again at every call", y => y.again[0] > 2], ["rmo8e", "plant:relist-lead-first", "lists again before the lead's file landed", y => !y.after.holds[1]],
+      ["rmo8f", "plant:relist-lead-tried", "waits for ever on the lead's file that never opens", y => !y.after.holds[0]]]) {
+      const q = await liftChannel(tag, async mod => red(await rmoMember(mod)));
+      check(q.turned && q.back, id + " lifting " + tag + " " + what + ", and the product file is never written: " + q.detail + ", sha " + (q.back ? "restored" : "differs"));
     }
     if (PLANTS_OFF) skip("rmo5b lifting plant:lead-own-fresh leaves a restored profile with no team file");
     else {

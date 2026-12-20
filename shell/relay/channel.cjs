@@ -487,7 +487,7 @@ function freshState() {
   return { kind: STATE_KIND, v: 1, seq: 0, counters: {}, revs: {}, trust: {}, applied: {}, taken: {}, sent: {}, sentInv: {},
     refused: {}, own: 0, bytes: 0, leadEpoch: 0, pending: [], gone: {}, tokenUsed: false, invited: false,
     tokenUsedIds: {}, invitedIds: {}, replyLostIds: {}, lostBlobs: {}, withdrawLostIds: {}, unkeptIds: {}, headT: null, heldHead: null, heldItem: null, lapse: null, skew: 0, made: null, suspect: false, afresh: null, rootId: null,
-    pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {} };
+    pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {}, unread: {} };
 }
 
 /* A state read back, field by field: what is not its shape is dropped, so a damaged file costs that field and no more. */
@@ -506,6 +506,10 @@ function stateOf(x, now) {
   if (Number.isSafeInteger(x.listed)) s.listed = x.listed;
   if (Number.isSafeInteger(x.listedAsked)) s.listedAsked = x.listedAsked;
   for (const k of ["stranger", "relistFrom", "relistTo"]) if (count(x[k])) s[k] = x[k];
+  if (table(x.unread)) for (const e of Object.keys(x.unread)) {
+    const u = x.unread[e];
+    if (/^[1-9]\d{0,15}$/.test(e) && table(u) && count(u.to)) s.unread[e] = Object.assign({ to: u.to }, count(u.from) ? { from: u.from } : {}, u.due === true ? { due: true } : {});
+  }
   s.lapse = lapseKept(x.lapse);
   if (Number.isSafeInteger(x.skew)) s.skew = x.skew;
   if (typeof x.made === "string" && MADE_RE.test(x.made)) s.made = x.made;
@@ -1439,11 +1443,38 @@ function createProgram(opts) {
     const held = heldTeam(), top = held ? held.epoch : 0;
     return !st.pending.some(p => isLeadKey(p.writer) && p.epoch > top);
   }
+  /* A member's file this program could not take under the key and the roster it holds for the file's epoch names its place, the first such an
+     epoch: should that key be set aside (resendEpoch), it is `due` and the list is read again from there (relist). Up to `to` it was read
+     again once, and names none. */
+  function keepUnread(it, reason) {
+    const m = it.meta, e = String(m.epoch);
+    if (["bad-signature", "not-roster", "removed"].indexOf(reason) < 0 || isLeadKey(m.writer) || typeof m.pub === "string" || !has(st.trust, e) || !Number.isSafeInteger(it.seq)) return;
+    const u = has(st.unread, e) ? st.unread[e] : { to: 0 };
+    if (it.seq <= u.to) return; /* plant:unread-once */
+    st.unread[e] = Object.assign({}, u, { from: Number.isSafeInteger(u.from) ? Math.min(u.from, it.seq) : it.seq }); /* plant:unread-kept */
+  }
+  /* A lead's file waiting at an epoch whose key this program holds comes before a list read again, since its roster judges what the list
+     brings. One tried under that very key and still shut holds nothing up: it may never open. */
+  const triedUnder = new Map();
+  function leadFirst() {
+    return st.pending.some(p => {
+      const key = isLeadKey(p.writer) && typeof o.keyFor === "function" ? o.keyFor(p.epoch) : null;
+      if (key && triedUnder.get(p.id) === sha256(toBytes(key))) return false; /* plant:relist-lead-tried */
+      return !!key;
+    });
+  }
   /* WHAT WENT UNDER A KEY SET ASIDE GOES AGAIN: every file this computer last sent at
      `epoch`, the team file aside, is owed once more, so the next cycle seals it under the key that stands for that epoch now and it
-     replaces the blob no desk can open. The count of files owed. */
+     replaces the blob no desk can open. What members sent at that epoch and this program could not open is listed again (keepUnread). The
+     count of files owed. */
   function resendEpoch(epoch) {
     let n = 0;
+    const u = has(st.unread, String(epoch)) ? st.unread[String(epoch)] : null;
+    if (u && Number.isSafeInteger(u.from)) {
+      st.relistFrom = Number.isSafeInteger(st.relistFrom) ? Math.min(st.relistFrom, u.from) : u.from;
+      st.unread[String(epoch)] = Object.assign({}, u, { due: true });
+      persist();
+    }
     for (const k of Object.keys(st.sent)) {
       const rec = st.sent[k];
       if (k === pathKey(TEAM_NAME) || rec.del || rec.epoch !== epoch || rec.taken === true) continue;
@@ -1602,12 +1633,14 @@ function createProgram(opts) {
     }
     let wrongKey = false;
     wrongKey = isLeadKey(m.writer) && !!last && last.reason === "bad-signature"; /* plant:lead-key-wrong */
+    if (wrongKey) triedUnder.set(m.id, sha256(toBytes(t.tries[t.tries.length - 1].key)));
     if ((t.missing || wrongKey) && signedUpload(it) && (!last || last.reason === "bad-signature")) {
       if (!mayPark(it)) { unpend(m.id); dropSaid("a file from " + m.writer, R("epoch")); return null; } /* plant:pending-roster */
       pend(it, floors0); return null; /* plant:pending-sig */
     }
     unpend(m.id);
     if (relistOn && last && last.reason === "not-roster" && Number.isSafeInteger(it.seq) && !(st.stranger <= it.seq)) st.stranger = it.seq; /* plant:relist-stranger */
+    if (last) keepUnread(it, last.reason);
     dropSaid("a file from " + m.writer, last || R("bad-signature"));
     return null;
   }
@@ -2251,6 +2284,8 @@ function createProgram(opts) {
        program knows is not fetched again. Called by the catch-up alone, so a cycle in flight never moves the place on past it. */
     relist() {
       if (!Number.isSafeInteger(st.relistFrom)) return;
+      if (leadFirst()) return; /* plant:relist-lead-first */
+      for (const e of Object.keys(st.unread)) if (st.unread[e].due) st.unread[e] = { to: Math.max(st.seq, st.unread[e].from) };
       if (st.relistFrom - 1 < st.seq) { st.relistTo = Math.max(st.seq, Number.isSafeInteger(st.relistTo) ? st.relistTo : 0); st.seq = st.relistFrom - 1; } /* plant:relist-rewind */
       delete st.relistFrom;
       persist();
@@ -2339,6 +2374,7 @@ function createProgram(opts) {
        trust are kept; the lapse is told again by the next session. */
     forgetRelay() {
       st.seq = 0; /* plant:remade-seq */
+      st.unread = {};
       const owedAgain = m => { for (const k of Object.keys(m)) if (!m[k].del) m[k] = Object.assign({}, m[k], { owe: true }); }; /* plant:remade-owe */
       owedAgain(st.sent);
       for (const h of Object.keys(st.sentInv)) owedAgain(st.sentInv[h]);
@@ -2475,7 +2511,7 @@ function createChannel(opts) {
     const text = JSON.stringify(s);
     if (typeof o.write === "function") o.write(stateFile, text); else writeWhole(stateFile, text);
   };
-  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true });
+  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e) });
   const base = String(o.url || "").replace(/\/+$/, "") + "/t/" + o.rt + "/";
   const pollMs = Number.isFinite(o.pollMs) ? o.pollMs : POLL_MS;
   const seatRenewMs = Number.isSafeInteger(o.seatRenewMs) && o.seatRenewMs > 0 ? o.seatRenewMs : SEAT_RENEW_MS;
@@ -3581,6 +3617,8 @@ function createChannel(opts) {
       if (fresh === true) prog.forgetRelay();
       if (fresh !== null) prog.settled();
     }
+    /* Before a list read again, the lead's file that waited for the key now held (leadFirst). */
+    if (Number.isSafeInteger(prog.state().relistFrom)) await retryPending(); /* plant:unread-team-first */
     const c = await catchUp(); /* plant:catch-up-first */
     if (!c.ok) { refusedLapse(c); return c; }
     await retryPending();
