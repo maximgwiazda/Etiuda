@@ -26,7 +26,8 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 66;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const SF11_SETTINGS_GAP = 16, SF11_LIBRARY_GAP = 16;
+const EXPECTED = 69;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -241,6 +242,40 @@ try {
       if (await buildLiftedHtml(file, tag, htmlPath) < 0) return false;
       return !judge(await sf11run("file:///" + htmlPath.replace(/\\/g, "/")));
     }]);
+
+  /* sf11h to sf11j: at 1280 x 800 Copy report clears the status text's 28px at the window's foot, the reset row's words start at the left edge
+     the sections keep and its button ends at their right edge, and the other screens' left panels stand where they stood (their foot
+     buttons' distance from the window's foot is held at the figure they had). */
+  const sf11mrun = async () => {
+    const { ctx, page } = await launchDeskPage(browser, { height: 800 });
+    await page.evaluate(() => { openMaintenance(); });
+    await sleep(400);
+    await page.evaluate(() => { document.querySelector('#mtSecs .sx-sec[data-mt="storage"]').click(); });
+    await sleep(300);
+    const mt = await page.evaluate(() => {
+      const q = sel => document.querySelector("#screenHost " + sel), box = el => el.getBoundingClientRect();
+      const row = q("#mtResetRow");
+      return { copyGap: Math.round(innerHeight - box(q("#mtCopy")).bottom), labelLeft: Math.round(box(row.querySelector(".set-label")).left),
+        secLeft: Math.round(box(q('.mt-sec[data-mt-sec="Storage"]')).left), btnRight: Math.round(box(row.querySelector("button")).right), gridRight: Math.round(box(q(".mt-grid")).right) };
+    });
+    const footGap = () => page.evaluate(() => { const b = document.querySelector("#screenHost .sx-nav .sx-foot button"); return Math.round(innerHeight - b.getBoundingClientRect().bottom); });
+    await page.evaluate(() => { openSettings(); });
+    await sleep(400);
+    const settingsGap = await footGap();
+    await page.evaluate(() => { document.querySelector("#screenHost .sx-nav .sx-foot button").click(); });
+    await sleep(500);
+    const libraryGap = await footGap();
+    await ctx.close();
+    return { mt, settingsGap, libraryGap };
+  };
+  {
+    const r = await sf11mrun();
+    check(r.mt.copyGap >= 28, "sf11h at 1280 x 800 Copy report stands at least 28px above the window's foot, clear of the status text", r.mt);
+    check(Math.abs(r.mt.labelLeft - r.mt.secLeft) <= 1 && Math.abs(r.mt.btnRight - r.mt.gridRight) <= 1,
+      "sf11i the reset row's words start at the sections' left edge and its button ends at their right edge", r.mt);
+    check(r.settingsGap === SF11_SETTINGS_GAP && r.libraryGap === SF11_LIBRARY_GAP,
+      "sf11j Settings' and the Library's left panel feet stand where they stood: the foot buttons' distance from the window's foot is unchanged", r);
+  }
 
   /* sf7 and sf21: the action buttons (findings 7 and 21). A button that arrives joins from the left and none that stood moves; the stack
      stays reachable over the editors' dim; an action unrelated to the editors minimises them first, one that is theirs does not. */
