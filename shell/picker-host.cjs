@@ -146,6 +146,11 @@ function pickPage() {
      search: the same terms, the same tiers, the same lift. An open without that index still
      asks the desk. */
   let bank = null, vocab = [], tally = null, cap = 50, restRows = [], restSaid = "";
+  /* WHAT THE DESK HAS ALREADY CHANGED ALWAYS LANDS. `asked` counts every question, and a newer one drops an older list of rows;
+     a name, a suggestion taken, a language or a conversation has changed the desk whatever is typed before its answer, so its
+     facts land and the box's words are found again in them. `turns` counts the openings and the changes of conversation or
+     language, and only a newer one of those drops such an answer. */
+  let turns = 0;
   const FOLD = {
     "ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z",
     "Ą": "a", "Ć": "c", "Ę": "e", "Ł": "l", "Ń": "n", "Ó": "o", "Ś": "s", "Ź": "z", "Ż": "z",
@@ -437,21 +442,34 @@ function pickPage() {
   function sendName() {
     if (!who || who.hidden || closing || who.value === sent || typeof P.who !== "function") return;
     sent = who.value;
-    const name = sent, mine = ++asked;
-    P.who(name, q.value).then(text => {
-      if (mine !== asked) return;
+    const name = sent, was = q.value, mine = ++asked, turn = turns;
+    P.who(name, was).then(text => {
+      if (turn !== turns) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
-      rows = Array.isArray(o.rows) ? o.rows : [];
-      said = o.count || "";
+      const found = Array.isArray(o.rows) ? o.rows : [];
       takeIndex(o, false);
-      if (!Array.isArray(o.rest) && !String(q.value || "").trim()) { restRows = rows.slice(); restSaid = said; }
+      if (!Array.isArray(o.rest) && !String(was || "").trim()) { restRows = found.slice(); restSaid = o.count || ""; }
       paintLang(o);
+      heldName(o.name, name);
+      if (mine !== asked) {
+        /* With the selected words still standing, a suggestion was taken since, and its own answer brings the rows. */
+        if (!chosen) { findAgain(); paint(false); }
+        return;
+      }
+      rows = found;
+      said = o.count || "";
       rowsOf = ""; rowsAsk++;
       paint(false);
       lookRows();
-      heldName(o.name, name);
     });
+  }
+  /* The rows for what the box holds now, from the index in hand; with none, the desk's own answer to the box is on its way. */
+  function findAgain() {
+    if (!bank) return;
+    const found = blank() ? { rows: restRows.slice(), count: restSaid } : pickQueryRows(q.value);
+    rows = found.rows;
+    said = found.count;
   }
   /* The name the desk answered with, `was` being the one it had been sent by then: one sent or typed since stays in the field. */
   const heldName = (name, was) => {
@@ -463,18 +481,18 @@ function pickPage() {
   function takeSuggest(id, multi) {
     if (typeof P.takeSuggest !== "function") return;
     sendName();
-    const mine = ++asked, name = sent;
+    const mine = ++asked, name = sent, turn = turns;
     rowsAsk++;
     Promise.resolve(P.takeSuggest(id, !!multi)).then(text => {
-      if (mine !== asked) return;
+      if (turn !== turns) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
       if (!Array.isArray(o.rows)) return;
-      took = true; rowsOf = "";
-      rows = o.rows;
-      said = o.count || "";
+      took = true; rowsOf = ""; rowsAsk++;
       takeIndex(o, false);
-      if (!Array.isArray(o.rest) && !String(q.value || "").trim()) { restRows = rows.slice(); restSaid = said; }
+      if (!Array.isArray(o.rest)) { restRows = o.rows.slice(); restSaid = o.count || ""; }
+      if (mine === asked) { rows = o.rows; said = o.count || ""; }
+      else findAgain();
       if ("last" in o) last = o.last || null;
       if (Array.isArray(o.picked)) picked = o.picked;
       sgAt = -1;
@@ -869,7 +887,8 @@ function pickPage() {
     selNote.hidden = !on;
     selNote.textContent = on ? (words.selected || "") : "";
   };
-  const paintOpen = (o, fresh) => {
+  /* `kept`: something was typed or asked since, so the box keeps its words and its focus. */
+  const paintOpen = (o, fresh, kept) => {
     if (o.words) {
       words = o.words;
       if (langBtn && words.langTitle) langBtn.title = words.langTitle;
@@ -891,7 +910,8 @@ function pickPage() {
     picked = Array.isArray(o.picked) ? o.picked : [];
     sgAt = -1;
     rowsOf = ""; rowsAsk++; took = false;
-    q.value = chosen; at = (last && list().length > 1) ? 1 : 0; asked++;
+    if (kept) { findAgain(); at = (blank() && last && list().length > 1) ? 1 : 0; }
+    else { q.value = chosen; at = (last && list().length > 1) ? 1 : 0; asked++; }
     box.scrollTop = 0;
     paint(false);
     paintSel();
@@ -900,21 +920,25 @@ function pickPage() {
     rwHows().forEach(f => { f.value = ""; });
     paintRw();
     if (rwMode === "only" && rwOnly) rwOnly.focus();
-    else if (fresh && who && !who.hidden) who.focus();
+    else if (fresh && !kept && who && !who.hidden) who.focus();
     else q.focus();
+  };
+  /* A change of conversation or language, asked of the desk: its answer lands unless a newer one, or an opening, came first. */
+  const turnTo = answer => {
+    const mine = ++turns, was = ++asked;
+    answer.then(text => {
+      if (mine !== turns) return;
+      let o = {};
+      try { o = JSON.parse(text) || {}; } catch (_) { o = {}; }
+      paintOpen(o, !!o.fresh, was !== asked);
+    });
   };
   const onTabKey = (e, tabId) => {
     e.preventDefault();
     if (typeof P.tab === "function") {
       /* The name typed belongs to the conversation in front, so it goes before the switch. */
       sendName();
-      const mine = ++asked;
-      P.tab(tabId).then(text => {
-        if (mine !== asked) return;
-        let o = {};
-        try { o = JSON.parse(text) || {}; } catch (_) { o = {}; }
-        paintOpen(o, !!o.fresh);
-      });
+      turnTo(P.tab(tabId));
     }
   };
   P.onOpen(text => {
@@ -948,6 +972,7 @@ function pickPage() {
     if (who) who.title = words.who || "";
     if (langBtn) langBtn.title = words.langTitle || "";
     legend();
+    turns++;
     paintOpen(o, false);
     P.ready(paintTour(o.tour));
   });
@@ -1072,14 +1097,7 @@ function pickPage() {
     langBtn.addEventListener("click", () => {
       if (typeof P.lang === "function") {
         sendName();
-        const mine = ++asked;
-        P.lang().then(text => {
-          if (mine !== asked) return;
-          let o = {};
-          try { o = JSON.parse(text) || {}; } catch (_) { o = {}; }
-          paintOpen(o, false);
-          if (q) q.focus();
-        });
+        turnTo(P.lang());
       }
     });
   }

@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 197 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 200 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1780,7 +1780,7 @@ try {
     }
   }
 
-  /* cr1 to cr7: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
+  /* cr1 to cr3, cr7 to cr9: WHAT IS COPIED IS WHAT WAS SEEN, FOR THE CUSTOMER IN FRONT. The page's script is run over a stand-in whose desk
      answers only when a check lets it, in the order it was asked, so a press or a keystroke can come before the answer. Every
      call is listed as it leaves the page. */
   let seenRun = null;
@@ -1849,6 +1849,41 @@ try {
     check(J5(c3.calls) === J5(["who Marek", "lang"]) && J5(c4.calls) === J5(["who Marek", "tab tabNext", 'copy {"id":"a","vi":0}']),
       "cr3 the language button sends a name typed first too, and a copy pressed straight after a change of conversation reaches the desk after the change: "
       + J5({ lang: c3.calls, tab: c4.calls }));
+
+    /* A desk's answer for one customer: its index holds each reply as that customer would read it. */
+    const deskFor = (name, over) => {
+      const r = (id, hay) => Object.assign(R(id), { t: hay, x: hay + " for " + name }), b = (id, hay, ord) => ({ band: 1, ord: ord, lift: 0, aff: 0, favMul: 1, hay: hay,
+        fields: { title: hay, keys: "", meta: "", body: "" }, words: { title: [hay], keys: [], meta: [], body: [] }, uniq: [hay], rows: [r(id, hay)] });
+      return Object.assign({ who: name, name: name, lang: "en", langs: 2, rows: [r("a", "lamp"), r("b", "brass")], count: "Texts: 2", cap: 50,
+        bank: [b("a", "lamp", 0), b("b", "brass", 1)], vocab: [["lamp", 1], ["brass", 1]], tally: { all: "Texts: {N}", shown: "Texts: {SHOWN} of {N}" } }, over || {});
+    };
+    const face = c => ({ name: c.E.who.value, box: c.E.q.value, lang: c.E.lang.textContent, rows: (c.E.rows.innerHTML.match(/class="x">[^<]*/g) || []).map(x => x.slice(10)) });
+    const SELB = { selected: "where is my lamp", suggest: [{ id: "t:lamp", name: "Lamps" }] };
+    const typedSince = async (o, act, line, answer) => { const c = seenRun(); c.open(deskFor("Anna", o)); act(c); c.type("q", "brass"); const heldBack = await c.answer(line, answer); return { heldBack, face: face(c), c }; };
+
+    const c7 = await typedSince({}, c => c.key("q", "Tab", CTRL), "tab tabNext", deskFor("Bella"));
+    c7.c.key("q", "Enter");
+    check(c7.heldBack && J5(c7.face) === J5({ name: "Bella", box: "brass", lang: "EN", rows: ["brass for Bella"] }) && c7.c.calls[c7.c.calls.length - 1] === 'copy {"id":"b","vi":0}',
+      "cr7 a letter typed after Ctrl+Tab and before the desk's answer: the name and the rows are the next conversation's, and the box keeps what was typed: " + J5(c7.face));
+
+    const c8who = await typedSince({}, c => { c.E.who.value = "Marek"; c.key("who", "Enter"); }, "who Marek", deskFor("Marek", { rest: [] }));
+    const c8lang = await typedSince({}, c => c.lang(), "lang", deskFor("Anna po polsku", { name: "Anna", lang: "pl" }));
+    const c8take = await typedSince(SELB, c => c.key("q", "1", { code: "Digit1", altKey: true }), "take t:lamp", deskFor("Anna, lamps", { name: "Anna", picked: ["t:lamp"] }));
+    check(J5(c8who.face) === J5({ name: "Marek", box: "brass", lang: "EN", rows: ["brass for Marek"] })
+      && J5(c8lang.face) === J5({ name: "Anna", box: "brass", lang: "PL", rows: ["brass for Anna po polsku"] })
+      && J5(c8take.face) === J5({ name: "Anna", box: "brass", lang: "EN", rows: ["brass for Anna, lamps"] }),
+      "cr8 and so it is after a name sent, a language changed and a suggestion taken, each already changed on the desk: " + J5({ who: c8who.face, lang: c8lang.face, take: c8take.face }));
+
+    const c9 = seenRun();
+    c9.open(deskFor("Anna")); c9.key("q", "Tab", CTRL); c9.key("q", "Tab", CTRL);
+    await c9.answer("tab tabNext", deskFor("Bella"));
+    const c9first = face(c9).name;
+    await c9.answer("tab tabNext", deskFor("Celina"));
+    const c9then = face(c9).name;
+    c9.key("q", "Tab", CTRL); c9.open(deskFor("Dora"));
+    await c9.answer("tab tabNext", deskFor("Anna"));
+    check(c9first === "Anna" && c9then === "Celina" && face(c9).name === "Dora",
+      "cr9 of two changes the last alone is shown, and an answer from before an opening does not land in it: " + J5([c9first, c9then, face(c9).name]));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the
