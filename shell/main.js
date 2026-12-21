@@ -6397,6 +6397,7 @@ function sendJoin(win) {
 function joinKept(j) {
   const o = j && j.opened;
   if (j && j.order !== undefined && !(typeof orderKept === "function" && orderKept(j.order))) delete j.order;
+  if (j && j.mine !== undefined && !(j.mine === true && j.order)) delete j.mine;
   const ok = !!j && typeof j === "object" && SEALED_TEAM_RE.test(String(j.team)) && typeof j.file === "string"
     && JOIN_HEX_RE.test(String(j.nonce)) && JOIN_HEX_RE.test(String(j.commit)) && Number.isFinite(j.asked)
     && Number.isInteger(j.held) && j.held >= 0 && typeof j.name === "string"
@@ -12228,6 +12229,13 @@ function orderOverRequest(held, want) {
   if (newestEpoch(j.team) > ((inv && inv.before && inv.before.epoch) || 0) || !orderDoor(held, want, j.team)) return;
   cancelJoin();
 }
+/* The person's own request already open at the team an order names becomes the order's; `mine` keeps that they asked, so it outlasts the order. */
+function orderTakesRequest(held, want) {
+  const j = teamJoin, relay = j && j.invite && j.invite.relay;
+  if (!relay || teamMove || held.move || j.order || j.team !== want.team || relay.withdrawing === true || relay.withdrawn === true) return;
+  teamJoin = Object.assign({}, j, { order: want, mine: true });
+  persistDeskEnvelope();
+}
 /* After each renewal and sign-in: what the desk is doing for an order the seat no longer holds is ended, then the team named is asked at its own
    door, where this desk was handed one, the person's own request elsewhere taken back first: as a move where it still holds the team it was
    taken off, else as a join. A team the person left here after the order stays left. Nothing is done or ended on a seat with no certificate that stands: such an answer says
@@ -12240,7 +12248,7 @@ function signinOrderNow() {
   orderEnds(team);
   const due = !!want && !(Date.parse(teamLeft[team] || "") >= want.at);
   let joined = false;
-  if (due) orderOverRequest(held, want);
+  if (due) { orderTakesRequest(held, want); orderOverRequest(held, want); }
   if (due && !held.move && !teamMove && !teamJoin) {
     const as = teamPinStands(team) ? null : orderMove(held, want);
     const d = as ? null : signinDoorsShown(held, Date.now()).find(x => held.doors[x.n].team === team);
@@ -12253,10 +12261,15 @@ function signinOrderNow() {
   return joined;
 }
 /* A join or a move begun for an order that names another team than `team`, or none: taken back as Cancel takes one back, the team left still
-   this desk's own. One already let in stays: the service calls such an order done and never takes it back. */
+   this desk's own. One already let in stays: the service calls such an order done and never takes it back. A request the person had made
+   themselves is theirs again. */
 function orderEnds(team) {
   const m = teamMove, j = teamJoin;
-  if (m && m.order && m.move.team !== team) {
+  if (j && j.mine && j.team !== team) {
+    teamJoin = Object.assign({}, j);
+    delete teamJoin.order; delete teamJoin.mine;
+    persistDeskEnvelope();
+  } else if (m && m.order && m.move.team !== team) {
     if (m.held) { teamMove = null; persistDeskEnvelope(); }
     else if (!m.back && j && j.team === m.move.team) { teamMove = Object.assign({}, m, { back: true }); cancelJoin(); }
   } else if (j && j.order && j.team !== team && !(j.invite.relay.withdrawing === true || j.invite.relay.withdrawn === true)) cancelJoin();

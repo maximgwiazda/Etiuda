@@ -610,8 +610,8 @@ function addRun(src) {
   /* The person's own request elsewhere gives way: taken back, where it was sent on the relay first, and the ordered team asked. One already
      let in stays, and one stands where the order has no door to go to. */
   {
-    const own = sent => {
-      const D = fresh(), A = teamAhead(), B = teamAhead();
+    const own = (sent, name) => {
+      const D = name ? loadDesk(name, src) : fresh(), A = teamAhead(), B = teamAhead();
       orderedSeat(D, { doors: [A, B] });
       D.peek("signinDoorJoin(0, true); 0");
       const began = joinNow(D) === A.id, request = path.join(D.mirror(A.rt), "desks", D.me.id, "join.json");
@@ -640,6 +640,21 @@ function addRun(src) {
     rows.own = { began: a.began && b.began && c.began && d.began, unsent: asks(a), backFirst, sent: asks(b), letIn: pinned(c.D, c.A) && !pinned(c.D, c.B) && joinNow(c.D) === "",
       noDoor: joinNow(d.D) === d.A.id && d.D.peek("teamJoin.invite.relay.withdrawing !== true") && fs.existsSync(d.request) };
     rows.own.ok = Object.values(rows.own).every(x => x === true);
+    /* Open at the very team the order names, the request becomes the order's, sent once; the order gone, across a restart, it is theirs again. */
+    const name = "mr11s-" + hex(3), s = own(true, name), nonceOf = D => D.peek("teamJoin ? teamJoin.nonce : ''"), nonce = nonceOf(s.D);
+    orderedSeat(s.D, { doors: [s.A], orders: joining(s.A) });
+    s.D.peek("signinOrderNow(); 0");
+    const shown = s.D.peek("(joinView().order || {}).team || ''") === s.A.id, one = nonceOf(s.D) === nonce;
+    const E = loadDesk(name, src, true);
+    orderedSeat(E, { doors: [s.A], orders: { joining: null, off: [] } });
+    E.peek("requestSent = () => true; signinOrderNow(); 0");
+    const theirs = nonce !== "" && nonceOf(E) === nonce && fs.existsSync(s.request) && E.peek("!teamJoin.order && !joinView().order && !!joinView().join && teamJoin.invite.relay.withdrawing !== true");
+    const u = own(true);
+    orderedSeat(u.D, { doors: [u.A], orders: joining(u.A) });
+    u.D.peek("signinOrderNow(); 0");
+    memberOf(u.D, u.A);
+    rows.same = { began: s.began && u.began, shown, one, theirs, arrives: u.D.peek("(joinView().arrived || {}).file || ''") === u.A.cat.id + ".ec" };
+    rows.same.ok = Object.values(rows.same).every(x => x === true);
   }
   /* A desk on another team is moved, never added beside it. */
   {
@@ -791,7 +806,7 @@ const CASES = {
   mr9: [memberRun, "a desk already admitted to the new team takes a move into it without a join left waiting: the channel follows the new team as a member's, the settle completes, and the copy it owes is written"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
   mr10: [keptRun, "the catalog of a team a move leaves is kept on the desk's own list, readable after a restart; where it cannot be kept the team is not left, and the next try leaves it; taken off and added to another team, on the old roster or not, the desk goes the same way, and added back it stays or asks again"],
-  mr11: [addRun, "an order with no move joins the team it names and no other, none with no door for it, none the person left since, and none beside a team the desk is on; the person's own request elsewhere is taken back first"],
+  mr11: [addRun, "an order with no move joins the team it names and no other, none with no door for it, none the person left since, and none beside a team the desk is on; the person's own request elsewhere is taken back first, and one at the team itself becomes the order's, theirs again once it is gone"],
   mr12: [goneRun, "the order gone, an add stops asking and a move ends on the team it was leaving, whose catalog still opens; a join the person pressed stands"],
   mr13: [arriveRun, "let in by an order, the team's catalog is handed to the page to take at a gap, again after a restart, and no more once taken"],
   mr14: [ordersReadRun, "orders are read field by field, kept with the seat and its file, and replaced only by an answer with a certificate"],
