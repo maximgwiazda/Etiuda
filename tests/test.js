@@ -1343,7 +1343,7 @@ function catNowTests() {
   const world = { ns: {}, held: null, applied: false, opts: null };
   try {
     paint = new Function("document", "storedCatalog", "nsGet", "eLoadedCatalogFile", "markCut", "t", "catalogLoaded",
-      "const libraryTell = () => null;" + "\n" + extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
+      "const libraryTell = () => null, teamOrder = () => null, orderTeamSaid = () => \"\";" + "\n" + extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
     importText = new Function("catalogFromFileText", "hooks", "activateCatalog", "doorHolds", "whenDoorLowers",
       extractDecl(fileSrc, "function importCatalogText(") + "\nreturn importCatalogText;")(
       () => ({ name: "Invented shop" }), { offerPickedCatalog: (c, name, accept) => accept() },

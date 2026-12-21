@@ -25,10 +25,10 @@
  * (mr9) A desk the new team already admitted takes a move into it with no join left waiting: the channel follows the new team as a
  * member's, the settle completes, and the copy it owes is written.
  * An administrator's orders: (mr10) the catalog of a team a move leaves is on the desk's own kept list before its keys go, and a desk
- * that cannot keep it does not leave; (mr11) the desk joins the team an order names and no other; (mr12) the order gone, it stops asking,
+ * that cannot keep it does not leave, and one taken off a team and added to another with no move door goes the same way; (mr11) the desk joins the team an order names and no other; (mr12) the order gone, it stops asking,
  * and a move ends on the team it was leaving; (mr13) the catalog of the team it was let into is handed to the page once to take at a gap,
  * across a restart; (mr14) what the service says is read field by field and kept with the seat; (mr15) taken off, nothing the person
- * works with goes; (mr16) a team left at an ordered team's door is kept first.
+ * works with goes; (mr16) a team left at another's door is kept first.
  * (mr7) Orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still reads the move.
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and shell functions put in
@@ -522,9 +522,51 @@ function keptRun(src) {
   let same = false;
   try { same = JSON.stringify(JSON.parse(rec.text)) === JSON.stringify(T.cat); } catch { same = false; }
   const row = { took, shownOld, early, stays, settled, tPinned: pinned(E, T), rec: !!rec, same, left: rec && rec.left, id: rec && rec.id === T.cat.id };
+  const again = { on: offAndAdded(src, false), removed: offAndAdded(src, true), same: addedBack(src) };
   row.ok = took === true && shownOld && early === false && Object.values(stays).every(x => x === true) && settled === true && !row.tPinned && row.rec && same
-    && row.left && row.left.team === T.id && row.id;
-  return { ok: !!row.ok, detail: brief(row) };
+    && row.left && row.left.team === T.id && row.id && Object.values(again).every(r => Object.values(r).every(x => x === true));
+  return { ok: !!row.ok, detail: brief(Object.assign(row, { again })) };
+}
+/* Taken off its team and added to another with no move door, the desk on the old roster still, or `removed` from it: it goes as a move
+   does, and back to the old team where the order is taken back before it is let in. */
+function offAndAdded(src, removed) {
+  REG.policy = null;
+  const name = "mr10b-" + hex(3), D = loadDesk(name, src), T = memberOf(D, teamOn(D)), B = teamAhead(), off = [{ team: T.id, name: "Claims Lodz", at: NOW - 9000 }];
+  if (removed) D.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; 0");
+  const seat = X => { orderedSeat(X, { doors: [B], orders: Object.assign(joining(B), { off }) }); X.peek("signinOrderNow(); 0"); };
+  seat(D);
+  const asked = joinNow(D) === B.id, nonce = D.peek("teamJoin ? teamJoin.nonce : ''");
+  seat(D);
+  const once = D.peek("teamJoin ? teamJoin.nonce : ''") === nonce;
+  fs.mkdirSync(D.mirror(B.rt), { recursive: true });
+  D.peek("signinDoorKept(" + JSON.stringify(B.id) + ", " + JSON.stringify(D.mirror(B.rt)) + ", " + JSON.stringify(hex(16)) + "); 0");
+  const E = loadDesk(name, src, true);
+  seat(E);
+  const o = E.peek("joinView().order || null");
+  const waits = pinned(E, T) && joinNow(E) === B.id && E.peek("catalogFolder()") === E.mirror(T.rt), says = !!o && o.team === B.id && !!o.from && o.from.team === T.id && o.from.name === "Claims Lodz";
+  admitInto(E, B, B.box);
+  E.peek("teamStamp = ''; heedTeam(); moveSettle(" + JSON.stringify(B.id) + "); 0");
+  const rec = (keptOn(E) || {})[T.cat.id], a = E.peek("joinView().arrived || null");
+  const F = loadDesk("mr10c-" + hex(3), src), U = memberOf(F, teamOn(F)), back = [{ team: U.id, name: "Claims Lodz", at: NOW - 9000 }];
+  if (removed) F.peek("teamRelayGone[" + JSON.stringify(U.id) + "] = true; 0");
+  const shown = F.peek("catalogFolder()");
+  orderedSeat(F, { doors: [B], orders: Object.assign(joining(B), { off: back }) });
+  F.peek("signinOrderNow(); 0");
+  orderedSeat(F, { orders: { joining: null, off: back } });
+  F.peek("signinOrderNow(); 0");
+  return { asked, once, waits, says, left: !pinned(E, T), kept: !!rec && !!rec.left && rec.left.team === T.id, arrived: !!a && a.team === B.id && !!a.file,
+    taken: joinNow(F) === "" && !moveNow(F) && !pinned(F, B) && pinned(F, U) && F.peek("catalogFolder()") === shown };
+}
+/* Added back to the team it was taken off: on it still, the desk stays and asks nothing; removed already, it asks at that door again. */
+function addedBack(src) {
+  REG.policy = null;
+  const D = loadDesk("mr10d-" + hex(3), src), T = memberOf(D, teamOn(D)), orders = Object.assign(joining(T), { off: [{ team: T.id, name: "", at: NOW - 9000 }] });
+  T.box = T.box || hex(32);
+  orderedSeat(D, { doors: [T], orders });
+  D.peek("signinOrderNow(); 0");
+  const r = rowOn(D, T), stays = joinNow(D) === "" && pinned(D, T) && !!r && !r.off && D.peek("!joinView().order");
+  D.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; signinOrderNow(); 0");
+  return { stays, asks: joinNow(D) === T.id && !moveNow(D) };
 }
 /* mr11: with no move, the desk joins the team the order names, by itself, and no other; none where nothing names one. */
 function addRun(src) {
@@ -544,14 +586,14 @@ function addRun(src) {
     const D = fresh(), A = teamAhead(), B = teamAhead();
     orderedSeat(D, { doors: [A], orders: joining(B) });
     D.peek("signinOrderNow(); 0");
-    const noDoor = joinNow(D);
+    const noDoor = joinNow(D), owed = D.peek("signinDailyAt = Date.now(); signinRenewDue(Date.now()) === true");
     orderedSeat(D, { doors: [A], orders: { joining: null, off: [] } });
     D.peek("signinOrderNow(); 0");
     const noOrder = joinNow(D);
     orderedSeat(D, { doors: [A] });
     D.peek("signinOrderNow(); 0");
-    rows.other = { noDoor, noOrder, none: joinNow(D) };
-    rows.other.ok = noDoor === "" && noOrder === "" && rows.other.none === "";
+    rows.other = { owed, noDoor, noOrder, none: joinNow(D) };
+    rows.other.ok = owed && noDoor === "" && noOrder === "" && rows.other.none === "";
   }
   /* The person left that team after the order: the desk does not put them back. An order given after the leave does. */
   {
@@ -686,13 +728,13 @@ function offRun(src) {
   row.ok = Object.values(row).every(x => x === true);
   return { ok: row.ok, detail: brief(row) };
 }
-/* mr16: a desk taken off one team and added to another keeps the first team's catalog before the join at the door lets that team go. */
+/* mr16: a desk off one team whose person asks at another's door keeps the first team's catalog before that join lets the team go. */
 function doorLeaveRun(src) {
   REG.policy = null;
   const D = loadDesk("mr16-" + hex(3), src), T = memberOf(D, teamOn(D)), B = teamAhead();
   D.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; 0");
-  orderedSeat(D, { doors: [B], orders: joining(B) });
-  D.peek("signinOrderNow(); 0");
+  orderedSeat(D, { doors: [B] });
+  D.peek("signinDoorJoin(0, true); 0");
   fs.mkdirSync(D.mirror(B.rt), { recursive: true });
   const door = "signinDoorKept(" + JSON.stringify(B.id) + ", " + JSON.stringify(D.mirror(B.rt)) + ", " + JSON.stringify(hex(16)) + ")";
   D.peek("globalThis.__save = saveDeskFile; saveDeskFile = () => { throw new Error('no room'); }; " + door + "; 0");
@@ -714,13 +756,13 @@ const CASES = {
   mr8: [sealedRun, "a real admission into the new team, its team file and catalog sealed and the join left to the shell, finishes the join, keeps the key, opens the catalog and settles"],
   mr9: [memberRun, "a desk already admitted to the new team takes a move into it without a join left waiting: the channel follows the new team as a member's, the settle completes, and the copy it owes is written"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
-  mr10: [keptRun, "the catalog of a team a move leaves is kept on the desk's own list, readable after a restart; where it cannot be kept the team is not left, and the next try leaves it"],
+  mr10: [keptRun, "the catalog of a team a move leaves is kept on the desk's own list, readable after a restart; where it cannot be kept the team is not left, and the next try leaves it; taken off and added to another team, on the old roster or not, the desk goes the same way, and added back it stays or asks again"],
   mr11: [addRun, "an order with no move joins the team it names and no other, none with no door for it, none the person left since, and none beside a team the desk is on"],
   mr12: [goneRun, "the order gone, an add stops asking and a move ends on the team it was leaving, whose catalog still opens; a join the person pressed stands"],
   mr13: [arriveRun, "let in by an order, the team's catalog is handed to the page to take at a gap, again after a restart, and no more once taken"],
   mr14: [ordersReadRun, "orders are read field by field, kept with the seat and its file, and replaced only by an answer with a certificate"],
   mr15: [offRun, "taken off with no new team, the catalog in use, the pin and the keys stand across a restart, and the row says the desk is off"],
-  mr16: [doorLeaveRun, "a team left at the door of an ordered one is kept on the list first, and not left where it cannot be"],
+  mr16: [doorLeaveRun, "a team left at the door the person asked at is kept on the list first, and not left where it cannot be"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {

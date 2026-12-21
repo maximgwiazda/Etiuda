@@ -185,9 +185,16 @@ legs.op3 = async () => {
   await press(page, "#eoClose");
   await library(page);
   const all = await rows(page), old = all.find(x => x.use), next = all.find(x => x.tag === "joining");
-  check(b && b.title === "Moved to Claims Porto" && b.line === "By an administrator. Claims Lodz stays in use until Claims Porto's catalog arrives." && b.close === "Close"
+  /* Taken off the old team first, its file in the folder or gone: the row reads the same. */
+  await set(page, { view: Object.assign({}, moved(base({})).view, { order: Object.assign({}, MOVE, { seen: true }), leads: [row(OLD, { off: true }), row(NEW, { admitted: false, name: "" })] }) });
+  const off = (await rows(page)).find(x => x.use);
+  await set(page, { files: [] });
+  await again(page);
+  await library(page);
+  const loose = (await rows(page)).find(x => x.use), same = r => !!r && r.panel === old.panel && r.tag === old.tag && r.note === old.note;
+  check(same(off) && same(loose) && b && b.title === "Moved to Claims Porto" && b.line === "By an administrator. Claims Lodz stays in use until Claims Porto's catalog arrives." && b.close === "Close"
     && old && old.panel === "Team catalogs" && old.tag === "no longer updated" && old.note === "Leaving: stays in use until Claims Porto's catalog arrives." && next && next.panel === "Team catalogs" && all.length === 2,
-    "op3 moved: the bubble, the old row in use, no longer updated and leaving, and the new row joining", { b, all });
+    "op3 moved: the bubble, the old row in use, no longer updated and leaving, and the new row joining; the same where the desk was taken off the old team first", { b, all, off, loose });
   await page.close();
 };
 legs.op4 = async () => {

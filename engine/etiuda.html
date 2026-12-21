@@ -42102,7 +42102,7 @@ What is typed here stays in this browser.`;
       const adoptFor = parts2.adoptFor;
       const order = teamOrder(), off = heldOff();
       const leaving = order && order.from ? orderLeavingNote(order) : "";
-      const offLine = off ? ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : "";
+      const offLine = off ? leaving ? ecNoteHtml(leaving) : ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : "";
       const tops = files.map((f, i) => {
         const on = i === onAt, team = f.leadSigned === true, stale = team && !!leaving || on && !!off;
         const note = on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
@@ -42868,8 +42868,13 @@ What is typed here stays in this browser.`;
       none.setAttribute("data-i18n-text", key);
       none.textContent = t(key);
       none.hidden = !!shown2;
-      if (order) none.setAttribute("data-i18n-skip", "");
-      else none.removeAttribute("data-i18n-skip");
+      if (order) {
+        none.setAttribute("data-i18n-skip", "");
+        none.eSkips = true;
+      } else if (none.eSkips) {
+        none.removeAttribute("data-i18n-skip");
+        none.eSkips = false;
+      }
       if (order) none.textContent = t("Joining {TEAM}").split("{TEAM}").join(orderTeamSaid(order));
     }
   }

@@ -530,7 +530,7 @@ function paintCatalogList(){
        stays; taken off, the one in use says it stays as it is. */
     const order=teamOrder(), off=heldOff();
     const leaving=order && order.from ? orderLeavingNote(order) : "";
-    const offLine=off ? ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : ""; /* the copywriter's words */
+    const offLine=off ? leaving ? ecNoteHtml(leaving) : ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : ""; /* the copywriter's words */
     const tops=files.map((f,i)=>{
       const on=i===onAt, team=f.leadSigned===true, stale=(team && !!leaving) || (on && !!off);
       const note=on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
@@ -1247,7 +1247,9 @@ function paintCatNow(){
   // The sweep translates from the English it finds recorded here, so a language switch follows.
   if(none){ const some=!!(storedCatalog()||catalogLoaded()), key=some?"Unnamed catalog":"No catalog loaded", order=some ? null : teamOrder();
     none.setAttribute("data-i18n-text",key); none.textContent=t(key); none.hidden=!!shown;
-    if(order) none.setAttribute("data-i18n-skip",""); else none.removeAttribute("data-i18n-skip");
+    /* A name inside it is no word of the interface's, so the sweep passes it by while it stands. */
+    if(order){ none.setAttribute("data-i18n-skip",""); none.eSkips=true; }
+    else if(none.eSkips){ none.removeAttribute("data-i18n-skip"); none.eSkips=false; }
     if(order) none.textContent=t("Joining {TEAM}").split("{TEAM}").join(orderTeamSaid(order)); }
 }
 /* Dim lock after the catalog's name in the bar when the catalog in use is marked Private on a team. */

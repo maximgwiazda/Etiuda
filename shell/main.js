@@ -12035,12 +12035,13 @@ function signinMoveDue(held, now) {
   return "take"; /* plant:move-join-gives-way */
 }
 /* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; a hand-up asked of
-   an order already taken, written from the edition the desk holds now, the take and its join left as they are; else nothing. */
-function signinMoveNow() {
+   an order already taken, written from the edition the desk holds now, the take and its join left as they are; else nothing.
+   `ordered` is a move that came with no door of its own (orderMove), checked where it is made: {move, order}. */
+function signinMoveNow(ordered) {
   if (deskKeys === undefined) deskKeys = readDesk();
-  const held = signinState().held, due = signinMoveDue(held, Date.now());
+  const held = signinState().held, due = ordered ? "take" : signinMoveDue(held, Date.now());
   if (due !== "take" && due !== "policy" && due !== "hand") return false;
-  const m = held.move, from = moveFromTeam(m);
+  const m = ordered ? ordered.move : held.move, from = moveFromTeam(m);
   if (due === "hand") {
     const me = branchIdentity(true);
     if (!me || !moveHandUp(m, teamMove.shows || teamMove.from, me)) return false; /* plant:move-hand-later-write */
@@ -12082,7 +12083,7 @@ function signinMoveNow() {
   teamShown[m.team] = Object.assign({ folder: relayMirrorOf(m.rt) }, host ? { relay: host } : {});
   delete teamRelayGone[m.team];
   relayCatalogNamed.delete(m.team);
-  teamMove = Object.assign({ move: m, from: from, at: Date.now() }, also.length ? { also: also } : {}, shows !== from ? { shows: shows } : {}, orderFor(held, m.team));
+  teamMove = Object.assign({ move: m, from: from, at: Date.now() }, also.length ? { also: also } : {}, shows !== from ? { shows: shows } : {}, ordered ? { order: ordered.order } : orderFor(held, m.team));
   if (m.handUp === true && moveHandUp(m, shows, me)) teamMove.handed = true; /* plant:move-hand-up */
   teamStamp = "";
   joinTold = false;
@@ -12191,10 +12192,30 @@ function arriveKept(v) {
   const o = orderKept(v);
   return o ? Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at }, v.in === true ? { in: true } : {}) : null;
 }
-function orderWaits() { return !!(teamJoin && teamJoin.order) || !!(teamMove && teamMove.order && !teamMove.held) || !!teamArrive; }
+function orderWaits() { return !!(teamJoin && teamJoin.order) || !!(teamMove && teamMove.order && !teamMove.held) || !!teamArrive || orderOwed(); }
+/* An order the seat holds and this desk has not carried out, as one given while the last was still being taken back. */
+function orderOwed() {
+  const held = signinState().held, want = held && held.orders && held.orders.joining;
+  return !!want && !teamPinStands(want.team) && !(Date.parse(teamLeft[want.team] || "") >= want.at);
+}
+/* TAKEN OFF ONE TEAM AND ADDED TO ANOTHER, with no move door: the move this desk makes of the two, {move, order}, from the signed door of the team
+   named, so the old catalog stays until the new one arrives. null where the desk is on a team no order took it off, holds none, or may not
+   ask at that door, by the rules every door is offered on (signinDoorsShown). */
+function orderMove(held, want) {
+  const now = Date.now(), d = (held.doors || []).find(x => x.team === want.team), others = otherTeamsHeld(want.team);
+  const off = ((held.orders && held.orders.off) || []).concat(want.from || []), took = t => off.find(x => x.team === t);
+  if (!d || !(held.cert.until > now) || signinCertEarly(held.cert, now) || signinRevokedHas(held.revoked, held.cert) || !signinDoorsSigned(held.doors, held.doorsSig, held.cert)
+    || !signinDoorAddressOk(d, SIGNIN_DESK_PACKED) || inviteDoor({ lead: { public: d.lead } }) || inviteStays(want.team)
+    || inviteSettled(want.team, { keyId: d.keyId, public: d.lead }) || others.some(t => teamPinStands(t) && !took(t))) return null;
+  const from = others.find(t => !!pinTrusted(t) && !!teamChannel[t] && teamChannel[t].kind === "relay" && /^[0-9a-f]{32}$/.test(String(teamChannel[t].rt)));
+  if (!from) return null;
+  const move = { move: crypto.randomBytes(16).toString("hex"), from: teamChannel[from].rt, team: d.team, rt: d.rt, url: d.url, keyId: d.keyId, lead: d.lead, box: d.box };
+  return { move: move, order: Object.assign({}, want, { from: { team: from, name: (took(from) || {}).name || "" } }) };
+}
 /* After each renewal and sign-in: what the desk is doing for an order the seat no longer holds is ended, then the team named is asked at its own
-   door, where this desk was handed one, is on no team and asks none. A team the person left here after the order stays left. Nothing is
-   done or ended on a seat with no certificate that stands: such an answer says nothing of the orders. */
+   door, where this desk was handed one and asks none: as a move where it still holds the team it was taken off, else as a join. A team the
+   person left here after the order stays left. Nothing is done or ended on a seat with no certificate that stands: such an answer says
+   nothing of the orders. */
 function signinOrderNow() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const held = signinState().held, me = branchIdentity(false);
@@ -12203,10 +12224,12 @@ function signinOrderNow() {
   orderEnds(team);
   let joined = false;
   if (want && !held.move && !teamMove && !teamJoin && !(Date.parse(teamLeft[team] || "") >= want.at)) {
-    const d = signinDoorsShown(held, Date.now()).find(x => held.doors[x.n].team === team);
-    if (d) signinDoorJoin(d.n);
+    const as = teamPinStands(team) ? null : orderMove(held, want);
+    const d = as ? null : signinDoorsShown(held, Date.now()).find(x => held.doors[x.n].team === team);
+    if (as) signinMoveNow(as);
+    else if (d) signinDoorJoin(d.n);
     joined = !!teamJoin && teamJoin.team === team;
-    if (joined) { teamJoin.order = want; persistDeskEnvelope(); }
+    if (joined && !as) { teamJoin.order = want; persistDeskEnvelope(); }
   }
   sendJoin(theWindow);
   return joined;
