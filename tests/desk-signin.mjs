@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 448; /* 449 less dsnk6, the folder's; 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 450; /* 449 less dsnk6, the folder's; 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -793,7 +793,7 @@ function loadWire(st, swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
   }
-  const body = "let signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0, signinDailyAt = 0, signinOnline = null, signinClockKept = 0;\n"
+  const body = "let missed = 0, signinBusy = stand.busy || null, signinTimer = null, signinWrote = \"kept\", signinSaid = stand.said || \"\", signinRenewing = null, signinOutFlight = null, signinResumeAt = 0, signinDailyAt = 0, signinAskedAt = 0, signinOnline = null, signinClockKept = 0;\n"
     + "function signinFlush() { stand.flushes++; return true; }\n" + DESKS_OF + text
     + "\nreturn { signinRenewNow, armSigninRenew, SIGNIN_RENEW_MS, SIGNIN_FIRST_MS, SIGNIN_HOURLY_MS: typeof SIGNIN_HOURLY_MS === \"undefined\" ? 0 : SIGNIN_HOURLY_MS, SIGNIN_RESUME_GAP_MS: typeof SIGNIN_RESUME_GAP_MS === \"undefined\" ? 0 : SIGNIN_RESUME_GAP_MS,"
     + " signinResumeRenew: typeof signinResumeRenew === \"undefined\" ? undefined : signinResumeRenew,"
@@ -912,11 +912,12 @@ CASES.renewOnline = async (s, swap) => {
   for (const on of [false, true, false, true, false, true]) { b.st.online = on; b.w.signinTick(); await tick(5); }
   return stopped && b.st.asked === 1 && b.st.posted === 1 && !!b.st.store.held.cert;
 };
-/* A DESK ON A RELAY TEAM hears of it through the channel at once (relay-seats d34a), so its timer's hourly wakes ask nothing: one renewal
-   at the start, the next a day later. */
+/* A DESK ON A RELAY TEAM asks the service hourly as every desk does, so an administrator's order is read within the hour; what follows a
+   renewal (the store's look) runs at the start and a day later. */
 CASES.renewTeamDaily = async (s, swap) => {
   let nowAt = 1e12;
-  const st = wireStand(s, () => answer({ error: "temporarily_unavailable" }, 503));
+  const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
+    () => answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
   st.Date = Object.assign(() => nowAt, { now: () => nowAt });
   st.team = "t-0123456789abcdef";
   st.store.held = heldOf();
@@ -924,12 +925,21 @@ CASES.renewTeamDaily = async (s, swap) => {
   w.armSigninRenew();
   const fire = async () => { const t = st.timers[st.timers.length - 1]; nowAt += t.ms; t.fn(); await tick(5); };
   await fire();
-  const first = st.asked;
+  const first = st.storeTurns;
   for (let i = 0; i < 22; i++) await fire();
-  const day = st.asked;
+  const day = st.storeTurns;
   await fire(); await fire();
   const wakes = st.timers.slice(1).map(t => t.ms);
-  return first === 1 && day === 1 && st.asked === 2 && wakes.length === 25 && wakes.every(m => m === w.SIGNIN_HOURLY_MS) && w.SIGNIN_HOURLY_MS > 0;
+  /* With no team's channel every hour's renewal looks. */
+  const alone = async () => {
+    const none = Object.assign(wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
+      () => answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] })), { Date: st.Date });
+    none.store.held = heldOf();
+    loadWire(none, swap).armSigninRenew();
+    for (let i = 0; i < 3; i++) { const t = none.timers[none.timers.length - 1]; nowAt += t.ms; t.fn(); await tick(5); }
+    return none.storeTurns === 3;
+  };
+  return first === 1 && day === 1 && st.storeTurns === 2 && st.posted === 25 && await alone() && wakes.length === 25 && wakes.every(m => m === w.SIGNIN_HOURLY_MS) && w.SIGNIN_HOURLY_MS > 0;
 };
 /* The wiring end to end: a renewal keeps the new certificate, writes it and tells the page; a provider no longer offered is never asked. */
 CASES.renewWire = async (s, swap) => {
@@ -951,6 +961,7 @@ const FLUSH_STANDS = ["signinState", "branchIdentity", "pinnedLead", "teamJoin",
   "seatFileText", "SEAT_NAME", "console", "signinRevokedHas", "signinCertOk", "signinCertEarly", "Date"];
 /* `st`: {held, lead, join, root, files (a Set of paths), writes}; the desk's flush as the wiring has it, its mark kept between calls. */
 function loadFlush(s, st, swap) {
+  st.now = st.now || NOW;
   let text = FLUSH_DECLS.map(d => { try { return decl(MAIN, d); } catch { return ""; } }).filter(Boolean).join("\n");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the flush once: " + swap[0]);
@@ -960,8 +971,8 @@ function loadFlush(s, st, swap) {
     catalogFolder: () => st.root, folderAnswers: () => true, path,
     fs: { existsSync: p => st.files.has(p), mkdirSync: () => {} }, writeReplacing: (p, t) => { st.files.add(p); st.writes.push({ p, t }); },
     seatFileText: s.seatFileText, SEAT_NAME: s.SEAT_NAME, console: { error() {} }, signinRevokedHas: s.signinRevokedHas, signinCertOk: s.signinCertOk, signinCertEarly: s.signinCertEarly,
-    Date: { now: () => NOW } };
-  return new Function(...FLUSH_STANDS, "let signinWrote = \"\";\n" + DESKS_OF + text + "\nreturn signinFlush;")(...FLUSH_STANDS.map(n => n === "teamJoin" ? st.join : vals[n]));
+    Date: { now: () => st.now } };
+  return new Function(...FLUSH_STANDS, "let signinWrote = \"\", signinWroteCert = null; const SIGNIN_RENEW_MS = 86400000, SIGNIN_HOURLY_MS = 3600000;\n" + DESKS_OF + text + "\nreturn signinFlush;")(...FLUSH_STANDS.map(n => n === "teamJoin" ? st.join : vals[n]));
 }
 /* A desk signed in first writes its seat where its lead is pinned, once, and again where its file went or the folder changed, and not
    otherwise; a relay invitation's join, no team, and (P2) a request to join with no lead pinned write nothing: a request is made over the
@@ -981,7 +992,14 @@ CASES.flushJoin = async (s, swap) => {
     const moved = f();
     return first === true && again === false && gone === true && moved === true && st.writes.map(w => w.p).join() === [seatAt("/share/a"), seatAt("/share/a"), seatAt("/share/b")].join();
   });
-  return asking && relay && none && pinned;
+  /* The hourly certificates of one seat are written once a day; one that ends sooner, or names another licence, at once. */
+  const hour = 3600000, at = (h, over) => heldOf({ cert: cert(Object.assign({ issued: NOW + h * hour, until: NOW + (h + 720) * hour }, over)) });
+  const daily = run({ lead: { team: TEAM } }, (st, f) => {
+    const go = (h, over) => { st.now = NOW + h * hour; st.held = at(h, over); return f(); };
+    return go(0) === true && go(1) === false && go(23) === false && go(24) === true && go(25, { until: NOW + 40 * hour }) === true
+      && go(26, { until: NOW + 700 * hour, licence: "f".repeat(32) }) === true;
+  });
+  return asking && relay && none && pinned && daily;
 };
 /* A certificate whose desk is another key (the desk's key made again since it was given) is never written as this desk's seat. */
 CASES.flushOwnKey = async (s, swap) => {
@@ -6741,7 +6759,7 @@ const LEGS = [
   ["ds7f", "renewHourly", "a desk with no relay channel renews hourly: Sign out everywhere made just after a check ends its seat at the next, within the hour, with the administrator's line"],
   ["ds7h", "renewSleepWake", "a laptop asleep ten hours makes one renewal at its wake, the system's resume and the hourly timer's late fire in either order, never one each or one per hour missed"],
   ["ds7i", "renewOnline", "a desk with no relay channel, awake and offline when signed out everywhere, renews when its network comes back and stops then; a network flapping within five minutes makes one renewal"],
-  ["ds7g", "renewTeamDaily", "a desk on a relay team does not also renew hourly: its hourly wakes ask nothing, one renewal at the start and the next a day later"],
+  ["ds7g", "renewTeamDaily", "a desk on a relay team asks the service hourly, so an order is read within the hour, and looks at the store at the start and a day later alone"],
   ["ds7f", "renewWire", "the wiring keeps and writes a renewed certificate and tells the page; a provider no longer offered is never asked"],
   ["ds8a", "pageNone", "the page draws no door where nothing is offered and nobody is signed in"],
   ["ds8b", "pageMoments", "the door's content follows the view: before, waiting, refused, no licence, no team, no seat, sign in again"],
@@ -7448,15 +7466,17 @@ if (!PLANTS_OFF) {
   await plantWire("dsp25", ["const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */", "const SIGNIN_RENEW_MS = 55 * 60 * 1000;"], "renewDaily");
   /* The hourly renewal for a desk with no relay channel (ds7f, ds7g): each deciding line planted alone. */
   await plantWire("dsp25a", ["const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */", "const SIGNIN_HOURLY_MS = 24 * 60 * 60 * 1000;"], "renewHourly");
-  await plantWire("dsp25b", ["  if (!live || (typeof orderWaits === \"function\" && orderWaits())) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewHourly");
+  await plantWire("dsp25b", ["  if (!live) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewTeamDaily");
   await plantWire("dsp25c", ["    signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */", "    signinTimer = setTimeout(next, SIGNIN_RENEW_MS);"], "renewHourly");
   /* One renewal a wake (ds7h): the catch-up made to fire once per missed hour, and each guard between the resume and the late timer. */
-  await plantWire("dsp25e", ["    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */",
-    "    for (let k = Math.max(1, Math.round((now - (signinDailyAt || now)) / SIGNIN_HOURLY_MS)); k > 0; k--) { signinDailyAt = now; signinRenewNow().catch(() => {}); }"], "renewSleepWake");
+  await plantWire("dsp25e", ["      signinRenewNow({ look: looks }).catch(() => {}); /* plant:tick-renews */",
+    "      for (let k = Math.max(1, Math.round((now - (missed || now)) / SIGNIN_HOURLY_MS)); k > 0; k--) signinRenewNow({ look: looks }).catch(() => {}); missed = now;"], "renewSleepWake");
   await plantWire("dsp25f", [" woke = signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS; /* plant:tick-after-wake */", " woke = false;"], "renewSleepWake");
-  await plantWire("dsp25g", ["  if (signinDailyAt && now >= signinDailyAt && now - signinDailyAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */\n", ""], "renewSleepWake");
+  await plantWire("dsp25g", ["  if (signinAskedAt && now >= signinAskedAt && now - signinAskedAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */\n", ""], "renewSleepWake");
   await plantWire("dsp25h", ["  if (back) signinResumeRenew(); /* plant:online-renews */", "  void back;"], "renewOnline");
   await plantWire("dsp25d", ["  return !signinDailyAt || !(now >= signinDailyAt) || now - signinDailyAt >= SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2; /* plant:renew-teamed-daily */", "  return true;"], "renewTeamDaily");
+  await plantWire("dsp25i", ["      signinRenewNow({ look: looks }).catch(() => {}); /* plant:tick-renews */", "      if (looks) signinRenewNow({ look: looks }).catch(() => {});"], "renewTeamDaily");
+  await plantWire("dsp32b", ["cert.issued - was.issued < SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2) return false; /* plant:flush-daily */", "cert.issued < was.issued) return false;"], "flushJoin");
   await plantWire("dsp26", ["if (!p || !me) return \"\"; /* plant:renew-offered */", "if (!me) return \"\";"], "renewWire");
   await plantWire("dsp29", ["const send = () => (signinState().out === key ? signoutAsk(signinIo({ loop: null }), key, Date.now) : Promise.resolve(false)); /* plant:signout-post */", "const send = () => Promise.resolve(false);"], "signoutPost");
   await plantWire("dsp202", ["const send = () => (signinState().out === key ? signoutAsk(", "const send = () => (true ? signoutAsk("], "outStillOwed");

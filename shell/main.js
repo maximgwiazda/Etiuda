@@ -11547,18 +11547,19 @@ function signinFileText(s) {
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
    With no provider configured nothing is offered, opened or sent. */
-/* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then hourly or daily while the desk runs (signinRenewDue), and on Check now;
+/* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then hourly while the desk runs, and on Check now;
    each asks the provider once and posts at once, inside the service's ten minutes. */
 const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */
-/* A DESK WITH NO RELAY CHANNEL (relayHere null) hears of Sign out everywhere only from a renewal, so its quiet renewal runs hourly; a
-   desk on a relay team hears it at once through the channel (signinSeatTaken) and keeps the daily one, but hourly while an administrator's
-   order is under way, so one taken back is heard. The timer wakes hourly either way. */
+/* EVERY DESK ASKS HOURLY: an administrator's order, one taken back and Sign out everywhere are read from the renewal's answer alone. What
+   follows a renewal is not all hourly: on a relay team, which hears of the rest through its channel, the store's look runs daily
+   (signinRenewDue) and so does the seat's file (signinFlush), since each file written there is fetched by the team leader's Studio. */
 const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */
-let signinDailyAt = 0;
+let signinDailyAt = 0, signinAskedAt = 0;
+/* Whether the renewal of `now` is followed by the store's look. */
 function signinRenewDue(now) {
   let live = null;
   try { live = relayHere(); } catch { live = null; }
-  if (!live || (typeof orderWaits === "function" && orderWaits())) return true; /* plant:renew-unteamed */
+  if (!live) return true; /* plant:renew-unteamed */
   return !signinDailyAt || !(now >= signinDailyAt) || now - signinDailyAt >= SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2; /* plant:renew-teamed-daily */
 }
 const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */
@@ -11566,7 +11567,7 @@ const SIGNIN_RESUME_GAP_MS = 5 * 60 * 1000;
 let signinResumeAt = 0;
 /* Check now asks at most this often, whatever is pressed. */
 const SIGNIN_CHECK_GAP_MS = 10 * 1000;
-let signinStore, signinBusy = null, signinSaid = "", signinClick = null, signinTimer = null, signinWrote = "", signinCheckAt = 0;
+let signinStore, signinBusy = null, signinSaid = "", signinClick = null, signinTimer = null, signinWrote = "", signinWroteCert = null, signinCheckAt = 0;
 /* The quiet renewal's post while it is out, and the sign out's: a sign out waits for the first, so the service never takes a renewal
    after it. */
 let signinRenewing = null, signinOutFlight = null;
@@ -11779,9 +11780,14 @@ function signinFlush() {
     if (!folderAnswers(root)) return false;
     const dir = path.join(desksOf(root), me.id), file = path.join(dir, SEAT_NAME), mark = file + "\n" + cert.sig.value;
     if (signinWrote === mark && fs.existsSync(file)) return false; /* plant:flush-mark */
+    /* A later certificate of the seat written there waits its day, unless it ends sooner or the one there is near its end. */
+    const was = signinWrote.startsWith(file + "\n") && fs.existsSync(file) ? signinWroteCert : null;
+    if (was && was.licence === cert.licence && was.person === cert.person && cert.until >= was.until && was.until - Date.now() > SIGNIN_RENEW_MS
+      && cert.issued >= was.issued && cert.issued - was.issued < SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2) return false; /* plant:flush-daily */
     for (const d of [desksOf(root), dir]) { try { fs.mkdirSync(d); } catch (e) { if (e.code !== "EEXIST") throw e; } }
     writeReplacing(file, seatFileText(me.id, cert));
     signinWrote = mark;
+    signinWroteCert = cert;
     return true;
   } catch (e) {
     console.error("etiuda: the seat could not be written - " + e.message);
@@ -12202,12 +12208,6 @@ function orderKept(v) { const o = signinOrdersOf({ joining: v }); return o ? o.j
 function arriveKept(v) {
   const o = orderKept(v);
   return o ? Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at }, v.in === true ? { in: true } : {}) : null;
-}
-function orderWaits() { return !!(teamJoin && teamJoin.order) || !!(teamMove && teamMove.order && !teamMove.held) || !!teamArrive || orderOwed(); }
-/* An order the seat holds and this desk has not carried out, as one given while the last was still being taken back. */
-function orderOwed() {
-  const held = signinState().held, want = held && held.orders && held.orders.joining;
-  return !!want && !teamPinStands(want.team) && !(Date.parse(teamLeft[want.team] || "") >= want.at);
 }
 /* TAKEN OFF ONE TEAM AND ADDED TO ANOTHER, with no move door: the move this desk makes of the two, {move, order}, from the signed door of the team
    named, so the old catalog stays until the new one arrives. null where the desk holds no such team or may not ask at that door (orderDoor). */
@@ -13077,7 +13077,7 @@ function signinResumeRenew() {
   const now = Date.now();
   if (signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS) return; /* plant:resume-gap */
   /* A wake whose late hourly timer has just renewed asks nothing more: one renewal a wake (armSigninRenew). */
-  if (signinDailyAt && now >= signinDailyAt && now - signinDailyAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */
+  if (signinAskedAt && now >= signinAskedAt && now - signinAskedAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */
   signinResumeAt = now;
   signinRenewNow().catch(() => {}); /* plant:resume-renew */
 }
@@ -13108,7 +13108,12 @@ function armSigninRenew() {
   const next = () => {
     /* The timer fires once however long the computer slept; a resume that has just renewed, or a renewal still out, counts for it. */
     const now = Date.now(), woke = signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS; /* plant:tick-after-wake */
-    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */
+    if (!woke && !signinRenewing) {
+      const looks = signinRenewDue(now);
+      signinAskedAt = now;
+      if (looks) signinDailyAt = now;
+      signinRenewNow({ look: looks }).catch(() => {}); /* plant:tick-renews */
+    }
     signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */
     if (signinTimer.unref) signinTimer.unref();
   };
