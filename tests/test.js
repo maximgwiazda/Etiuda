@@ -2379,7 +2379,7 @@ function deskMarkTests() {
   const ns = {};
   const band = { className: "", attrs: {}, textContent: "Sample catalog", setAttribute(k, v) { this.attrs[k] = v; } };
   const mark = { hidden: true, querySelector: () => band };
-  const PL = { "Sample catalog": "Przykładowy katalog", "Dismiss": "Zamknij" };
+  const PL = { "Sample catalog": "Przykładowy katalog", "Close": "Zamknij" };
   PL[EN_EVAL] = PL_EVAL;
   PL[EN_NEWER] = PL_NEWER;
   let lang = "en";
@@ -2567,7 +2567,7 @@ function deskMarkTests() {
   const ev = view();
   eq("desk mark an evaluation file opened shows the bubble once, in English, and does not set the sample flag",
     [evErr].concat(ev),
-    ["", 1, EN_EVAL_LEAD, EN_EVAL_BODY, "Dismiss", "bub bub-ask", "status", true, "", "Sample catalog", "evaluation", ""]);
+    ["", 1, EN_EVAL_LEAD, EN_EVAL_BODY, "Close", "bub bub-ask", "status", true, "", "Sample catalog", "evaluation", ""]);
   lang = "pl";
   const evPlErr = take({ evaluation: "evaluation", cards: [{ id: "c-hello" }] });
   const evPl = view();
@@ -2580,7 +2580,7 @@ function deskMarkTests() {
   const nw = view();
   eq("desk mark a newer file opened shows the bubble once, in English",
     [nwErr, nw[0], nw[1], nw[2], nw[3], nw[9]],
-    ["", 1, EN_NEWER_LEAD, EN_NEWER_BODY, "Dismiss", "newer"]);
+    ["", 1, EN_NEWER_LEAD, EN_NEWER_BODY, "Close", "newer"]);
   own.pack.overrides = { "c-hello": { en: "A changed reply" } };
   api.syncSampleMark();
   const edited = view();

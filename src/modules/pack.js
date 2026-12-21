@@ -89,7 +89,7 @@ function eNotice(id,lead,body,onDismiss,act){
   const x=document.createElement("button");
   x.type="button";
   x.className="btn";
-  x.textContent=t("Dismiss");
+  x.textContent=t("Close");
   x.onclick=()=>{ dropNotice(d); if(onDismiss) onDismiss(); };
   row.appendChild(x);
   d.appendChild(row);

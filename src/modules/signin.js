@@ -1479,7 +1479,7 @@ function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, ex
     row.appendChild(o);
   }
   const x=document.createElement("button");
-  x.type="button"; x.className=primary ? "btn primary" : "btn"; x.textContent=t("Dismiss");
+  x.type="button"; x.className=primary ? "btn primary" : "btn"; x.textContent=t("Close");
   x.onclick=()=>{ d.remove(); if(onDismiss) onDismiss(); };
   row.appendChild(x); d.appendChild(row);
   document.body.appendChild(d);

@@ -779,7 +779,7 @@ function showDeskMark(sentence){
   const row=document.createElement("div");
   row.className="tour-actions";
   const x=document.createElement("button");
-  x.type="button"; x.className="btn"; x.textContent=t("Dismiss");
+  x.type="button"; x.className="btn"; x.textContent=t("Close");
   row.appendChild(x);
   d.appendChild(row);
   document.body.appendChild(d);
