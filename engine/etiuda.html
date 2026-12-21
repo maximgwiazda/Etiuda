@@ -23055,7 +23055,7 @@ What is typed here stays in this browser.`;
     heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
-    heldLed: () => heldLed,
+    heldFromLead: () => heldFromLead,
     heldPrintKnown: () => heldPrintKnown,
     keyPrintOf: () => keyPrintOf,
     rearmTrustRecheck: () => rearmTrustRecheck,
@@ -23064,6 +23064,7 @@ What is typed here stays in this browser.`;
     settleHeldTrust: () => settleHeldTrust,
     settleHeldTrustWithin: () => settleHeldTrustWithin,
     signedAsHeld: () => signedAsHeld,
+    signedByLead: () => signedByLead,
     trustLed: () => trustLed,
     trustMarkHtml: () => trustMarkHtml,
     trustOfferLine: () => trustOfferLine,
@@ -23182,6 +23183,11 @@ What is typed here stays in this browser.`;
     else nsDel(LED_KEY);
     if (pub && e.print) heldPrintOf = { pub, print: e.print };
   }
+  function holdAgain(c, state) {
+    const from = heldFromLead();
+    holdTrust(c, state);
+    if (from) nsSet(LED_KEY, "1");
+  }
   function recordCatalogTrust(c) {
     holdTrust(c, trustSettled(c));
   }
@@ -23190,9 +23196,6 @@ What is typed here stays in this browser.`;
   }
   function heldCatalogSigner() {
     return nsGet(SIGNER_KEY) || "";
-  }
-  function heldLed() {
-    return heldCatalogTrust() === V2_SIG_VALID && nsGet(LED_KEY) === "1";
   }
   function heldCatalogPrint() {
     const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
@@ -23215,6 +23218,13 @@ What is typed here stays in this browser.`;
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
     return !!e && e.state === V2_SIG_VALID && !!e.pub && e.pub === pub;
   }
+  function signedByLead(c) {
+    const e = trustEntry(c), pubs = (mark) => [...new Set(String(mark || "").split(",").map((l) => l.split(":").pop()))];
+    return !!e && e.state === V2_SIG_VALID && e.led && !!e.pub && [e.leads, trustLeadsSeen].every((m) => pubs(m).join() === e.pub);
+  }
+  function heldFromLead() {
+    return nsGet(LED_KEY) === "1";
+  }
   var trustRechecked = false;
   function rearmTrustRecheck() {
     trustRechecked = false;
@@ -23226,7 +23236,7 @@ What is typed here stays in this browser.`;
     catalogTrust(found).then((s) => {
       const e = trustEntry(found);
       if (!s || s === heldCatalogTrust() && (e ? e.pub : "") === (nsGet(SIGNER_PUB_KEY) || "")) return;
-      holdTrust(found, s);
+      holdAgain(found, s);
       if (typeof then === "function") then();
     });
   }
@@ -23236,7 +23246,7 @@ What is typed here stays in this browser.`;
       const pub = nsGet(SIGNER_PUB_KEY) || "";
       const led = heldCatalogTrust() === V2_SIG_VALID && !!pub && leads.some((l) => l.public === pub);
       if (led) nsSet(LED_KEY, "1");
-      else nsDel(LED_KEY);
+      else if (!leads.length) nsDel(LED_KEY);
       if (led) heldCatalogPrint();
       if (!leads.length || heldCatalogTrust() !== V2_SIG_VALID || led) return;
       const unconfirmed = () => {
@@ -23254,7 +23264,7 @@ What is typed here stays in this browser.`;
           unconfirmed();
           return;
         }
-        holdTrust(found, s);
+        holdAgain(found, s);
         lowered = s !== V2_SIG_VALID;
       });
     }).catch(() => {
@@ -42438,7 +42448,7 @@ What is typed here stays in this browser.`;
     const leadNext = !src.leadChecked && leadNextMaybe(c, src, active);
     if (leadNext) {
       whenTrusted(c).then((state) => {
-        const ours = state === V2_SIG_VALID && trustLed(c) && signedAsHeld(c);
+        const ours = state === V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c));
         if (ours) loadAtGap(c, src);
         else eOfferCatalogDialog(c, Object.assign({}, src, { leadChecked: true }));
       });
@@ -42615,9 +42625,10 @@ What is typed here stays in this browser.`;
     return true;
   }
   function leadNextMaybe(c, src, active) {
-    if (!active || !heldLed() || src.asked || src.reopened || typeof src.accept !== "function") return false;
+    if (!active || !heldFromLead() || src.asked || src.reopened || typeof src.accept !== "function") return false;
     if (src.offTeam) return false;
-    return isCatalogUpdate(c, active) && String(c.id || "") !== "" && String(c.id) === String(active.id || "") && +c.rev > (+active.rev || 0) && underHeldKey(c) && !catalogEditionOlder(c.version, active.version);
+    const doc = catalogDocOf(c), signed2 = !!(doc && doc.sig && doc.sig.keyId);
+    return isCatalogUpdate(c, active) && String(c.id || "") !== "" && String(c.id) === String(active.id || "") && +c.rev > (+active.rev || 0) && signed2 && !catalogEditionOlder(c.version, active.version);
   }
   var GAP_EVERY_MS = 2e3;
   var gapNext = null;
@@ -42658,7 +42669,7 @@ What is typed here stays in this browser.`;
     acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held: held2, changes: editionChanges(held2, w.c, pack), name: editionNameOf(w.c), told: true });
   }
   function leadStillDue(w, held2) {
-    return !!w && !!held2 && heldLed() && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
+    return !!w && !!held2 && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
   }
   var up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
   var arriving = null;
