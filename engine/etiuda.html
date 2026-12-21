@@ -33572,10 +33572,11 @@ What is typed here stays in this browser.`;
       return;
     }
     const was = doorFocusKey(el);
-    const d = signinDoor(signinV);
-    const ds = deskDoorState(signinV);
+    const v = signinChoosing && signinV.signedIn && !signinV.busy ? Object.assign({}, signinV, { signedIn: "", said: "", choosing: true }) : signinV;
+    const d = signinDoor(v);
+    const ds = deskDoorState(v);
     const doorish = ds.state === "waiting" || ds.state === "trial-over-org" || ds.state === "trial-over" || ds.state === "stopped" || ds.state === "first" || ds.state === "first-offline";
-    el.innerHTML = doorish || d ? firstSigninHtml(signinV, { forceFirst: !doorish && d.moment === "before", panel: true }) : firstSigninHtml(signinV, { doorKind: "no-signin" });
+    el.innerHTML = doorish || d ? firstSigninHtml(v, { forceFirst: !doorish && d.moment === "before", panel: true }) : firstSigninHtml(v, { doorKind: "no-signin" });
     if (was) doorFocus(el, was);
     hugDottedGround(el);
   }
@@ -34144,6 +34145,7 @@ What is typed here stays in this browser.`;
     } else {
       right = signinPreviewHtml(v) + doorProvidersHtml(v);
     }
+    if (v.choosing) right += '<div class="door-quiet">' + doorTextPress(t("Cancel"), "keep") + "</div>";
     return doorScreen(doorLeftFirst(v), right, "");
   }
   function buyOffered() {
@@ -34748,13 +34750,9 @@ What is typed here stays in this browser.`;
         signinChanged(signinNow(), false);
       });
     }
-    if (act === "another") {
-      signinChoosing = true;
-      signinTell();
-      return;
-    }
-    if (act === "keep") {
-      signinChoosing = false;
+    if (act === "another" || act === "keep") {
+      signinChoosing = act === "another";
+      if (firstSigninOpen) paintFirstSignin();
       signinTell();
     }
   }

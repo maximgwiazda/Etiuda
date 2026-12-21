@@ -265,10 +265,12 @@ function paintFirstSignin(){
   const el=$("#firstSignin"); if(!el) return;
   if(!signinHost()){ el.innerHTML=doorBrowserHtml(); hugDottedGround(el); return; } /* plant:door-paint-browser */
   const was=doorFocusKey(el);
-  const d=signinDoor(signinV);
-  const ds=deskDoorState(signinV);
+  /* Sign in again and Use another account draw the choice of accounts, as a first start does, with Cancel for the way back. */
+  const v=signinChoosing && signinV.signedIn && !signinV.busy ? Object.assign({}, signinV, {signedIn:"", said:"", choosing:true}) : signinV; /* plant:door-choosing */
+  const d=signinDoor(v);
+  const ds=deskDoorState(v);
   const doorish=ds.state==="waiting"||ds.state==="trial-over-org"||ds.state==="trial-over"||ds.state==="stopped"||ds.state==="first"||ds.state==="first-offline";
-  el.innerHTML=doorish || d ? firstSigninHtml(signinV, {forceFirst:!doorish && d.moment==="before", panel:true}) : firstSigninHtml(signinV, {doorKind:"no-signin"});
+  el.innerHTML=doorish || d ? firstSigninHtml(v, {forceFirst:!doorish && d.moment==="before", panel:true}) : firstSigninHtml(v, {doorKind:"no-signin"});
   if(was) doorFocus(el, was);
   hugDottedGround(el); /* plant:first-signin-dots */
 }
@@ -771,6 +773,7 @@ function doorFirstHtml(v, ds){
   }else{
     right=signinPreviewHtml(v)+doorProvidersHtml(v);
   }
+  if(v.choosing) right+='<div class="door-quiet">'+doorTextPress(t("Cancel"), "keep")+'</div>';
   return doorScreen(doorLeftFirst(v), right, "");
 }
 /* Whether the shell names an order page (shell/main.js buyAddress); none is set in a build without one, and then Buy is drawn nowhere. */
@@ -1271,8 +1274,7 @@ function signinAct(act, btn){
     if(!Number.isInteger(n)) return;
     return signinCall("signinDoor", n).then(r=>{ signinDoorRefused=r && r.refused==="door" ? true : r && r.refused==="keyring" ? "keyring" : false; /* plant:door-keyring-kept */ signinChanged(signinNow(), false); });
   }
-  if(act==="another"){ signinChoosing=true; signinTell(); return; }
-  if(act==="keep"){ signinChoosing=false; signinTell(); }
+  if(act==="another" || act==="keep"){ signinChoosing=act==="another"; if(firstSigninOpen) paintFirstSignin(); signinTell(); }
 }
 /* The confirm's Join on invitation `n`: the shell's Join, its refusal said under the rows until the next act. */
 function signinJoinYes(n){
