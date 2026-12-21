@@ -14934,7 +14934,7 @@ const SHELL_WORDS = {
         trayKeepsBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click the tray icon and choose Quit Etiuda Desk; Settings, under General, can make closing the window quit instead.",
         trayBubbleBody: "Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda Desk.",
         trayBubbleOff: "Don't show again",
-        trayBubbleOk: "Dismiss",
+        trayBubbleOk: "Close",
         jumpRecent: "Recent catalogs",
         jumpReplies: "Quick replies",
         jumpNewTab: "New tab",
