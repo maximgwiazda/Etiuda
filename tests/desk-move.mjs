@@ -82,6 +82,8 @@ function load(st, swap) {
   }
   const head = [
     "let moveOwed = st.owed || [], deskKeys = {}, teamJoin = st.join || null, teamMove = st.move || null, teamStamp = \"\", joinTold = false;",
+    /* The desk's kept list and an administrator's orders are tests/desk-move-real.mjs's. */
+    "let moveUnkept = false, teamArrive = null; const keepTeamCatalogs = () => true, orderFor = () => ({});",
     "const NOTE_ROOT = st.root, signinLabRoot = \"\", SIGNIN_DESK_PACKED = true, theWindow = null;",
     "const readDesk = () => ({});",
     "const branchIdentity = () => st.me;",
@@ -475,7 +477,7 @@ const PLANTED = [
   ["dm2", "  if (!m || !held.cert || !me || !signinCertOk(held.cert, me.key) || !(held.cert.until > now) || !signinMoveOk(m, held.cert)) return \"\"; /* plant:move-due-cert */",
     "  if (!m || !held.cert || !me) return \"\";", "a door beside a lapsed or another certificate is taken"],
   ["dm3", "      relay: { rt: m.rt, url: m.url, door: true, box: m.box } } }; /* plant:move-join */", "      relay: { rt: m.rt, url: m.url, door: true, box: hex } } };".replace("hex", "\"0\".repeat(64)"), "the join's box is not the door's"],
-  ["dm4", "  return moveArrived(t) ? \"\" : String(teamChannel[shown].rt); /* plant:move-shown */", "  return \"\";", "the desk shows the new team's empty mirror while the move waits"],
+  ["dm4", "  return moveArrived(t) && !moveUnkept ? \"\" : String(teamChannel[shown].rt); /* plant:move-shown */", "  return \"\";", "the desk shows the new team's empty mirror while the move waits"],
   ["dm4", "  if (typeof teamMove !== \"undefined\" && teamMove && !teamMove.held && teams.indexOf(teamMove.move.team) >= 0) teams.unshift(teamMove.move.team); /* plant:move-relay-here */", "", "the relay works for the old team during a move"],
   ["dm5", "    if (peeked && isV2(peeked.data) && catalogSigValid(peeked.data, pin.public, pin.keyId)) return true; /* plant:move-arrived */", "    if (peeked) return true;", "any file in the new mirror counts as the new lead's catalog"],
   ["dm5", "    try { forgetLead(x); } catch (e) { console.error(\"etiuda: a team this desk was moved from could not be left - \" + e.message); } /* plant:move-forget */", "", "the old team is never let go"],
@@ -485,7 +487,7 @@ const PLANTED = [
   ["dm8", "  if (m.handUp === true && moveHandUp(m, shows, me)) teamMove.handed = true; /* plant:move-hand-up */", "", "the hand-up asked of this desk is never written"],
   ["dm8", "      handup: { move: String(m.move) }, sig: { alg: \"Ed25519\", keyId: me.id } }; /* plant:hand-up-names */",
     "      sig: { alg: \"Ed25519\", keyId: me.id } };", "the hand-up names no order, so a Studio cannot tell which move it answers"],
-  ["dm11", "  const owed = pinTrusted(t.shows || t.from) ? moveCarried(t) : []; /* plant:move-carry */", "  const owed = [];", "the settling resends nothing"],
+  ["dm11", "  const owed = !t.order && pinTrusted(t.shows || t.from) ? moveCarried(t) : []; /* plant:move-carry */", "  const owed = [];", "the settling resends nothing"],
   ["dm11", "        const v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0]; /* plant:move-carry-box */",
     "        const v = historyRead().versions.filter(x => x.path === at)[0];", "a copy sealed to the old lead's box is resent from an older kept version"],
   ["dm11", "    if (!d || d.kind !== \"etiuda-catalog\" || !d.desk || d.desk.id !== me || d.id !== me + \"-\" + stem.slice(-8)) continue; /* plant:move-carry-mine */",

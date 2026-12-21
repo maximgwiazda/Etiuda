@@ -1343,7 +1343,7 @@ function catNowTests() {
   const world = { ns: {}, held: null, applied: false, opts: null };
   try {
     paint = new Function("document", "storedCatalog", "nsGet", "eLoadedCatalogFile", "markCut", "t", "catalogLoaded",
-      "const libraryTell = () => null;" + "\n" + extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
+      "const libraryTell = () => null, teamOrder = () => null, orderJoinTitle = () => \"\";" + "\n" + extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
     importText = new Function("catalogFromFileText", "hooks", "activateCatalog", "doorHolds", "whenDoorLowers",
       extractDecl(fileSrc, "function importCatalogText(") + "\nreturn importCatalogText;")(
       () => ({ name: "Invented shop" }), { offerPickedCatalog: (c, name, accept) => accept() },
@@ -1423,7 +1423,7 @@ function keptTests() {
       get: (o, k) => k === Symbol.unscopables ? undefined : k in own ? own[k] : k in globalThis ? globalThis[k] : () => undefined,
       set: (o, k, v) => { own[k] = v; return true; }
     });
-    const fromFile = ["const KEPT_KEY=", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
+    const fromFile = ["const KEPT_KEY=", "const keptTexts=", "function keptRead(", "const onTeam=", "function heldOff(", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
       "function dropKept(", "function putKept(", "function catalogNameOfFile(", "function catalogShownName(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
     const fromOffer = ["function keptShown(", "function removeKept(", "function ecFileNameHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecMetaHtml(",
       "function ecActHtml(", "function ecRowHtml("];
@@ -1525,9 +1525,9 @@ function keptTests() {
   try { ownLayer = new Function(extractDecl(tplSrc, "function ownLayer(") + "\nreturn ownLayer;")(); } catch (e) { ownLayer = null; }
   eq("the boot guard's Reset keeps the kept catalogs too, and not the old records", !!ownLayer && ["eKeptCatalogs", "eAsidePersonal", "eAdoptedSeen"].map(ownLayer), [true, false, false]);
   if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:kept-decide, plant:kept-refuse, plant:kept-survives-reset and plant:kept-remove-word, the kept legs must go red"); return; }
-  [["plant:kept-decide", /if\(!id \|\| nsGet\("CatalogFile"\)\) return true; \/\* plant:kept-decide \*\//, "return true;", "file"],
-   ["plant:kept-decide (the folder's clause)", /if\(!id \|\| nsGet\("CatalogFile"\)\) return true; \/\* plant:kept-decide \*\//, "if(!id) return true;", "file"],
-   ["plant:kept-refuse", /if\(!same && !keepOutgoing\(\)\)\{ toastRefusal\(catalogStoreRefusal\(eDeskFileShown\(\)\)\); return false; \} \/\* plant:kept-refuse \*\//, "if(!same) keepOutgoing();", "file"],
+  [["plant:kept-decide", /if\(!id \|\| \(nsGet\("CatalogFile"\) && !keep\)\) return true; \/\* plant:kept-decide \*\//, "return true;", "file"],
+   ["plant:kept-decide (the folder's clause)", /if\(!id \|\| \(nsGet\("CatalogFile"\) && !keep\)\) return true; \/\* plant:kept-decide \*\//, "if(!id) return true;", "file"],
+   ["plant:kept-refuse", /if\(!same && !keepOutgoing\(!!\(opts&&opts\.keep\)\)\)\{ toastRefusal\(catalogStoreRefusal\(eDeskFileShown\(\)\)\); return false; \} \/\* plant:kept-refuse \*\//, "if(!same) keepOutgoing();", "file"],
    ["plant:kept-survives-reset", /&& k!==E_KEPT_KEY; \} \/\* plant:kept-survives-reset \*\//, "; }", "storage"],
    ["plant:kept-remove-word", /ecActHtml\("Remove from list",ICON_X,/, "ecActHtml(\"Eject\",ICON_EJECT,", "offer"]].forEach(([name, re, to, where]) => {
     const base = where === "storage" ? stFile : where === "offer" ? offerSrc : fileSrc;

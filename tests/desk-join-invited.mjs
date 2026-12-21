@@ -216,7 +216,7 @@ function knockWalk(rounds, invited) {
 /* dji9: the renewal that hands the seat and that team's door knocks it once, by its place among the doors, and the renewal asks the knock. */
 CASES.knockOnce = () => {
   const w = knockWalk([[doorFor(OTHER_TEAM), doorFor(TEAM)]]);
-  const wired = /\n  s\.held = r\.held;[\s\S]*\n  if \(typeof signinJoinKnockNow === "function"\) signinJoinKnockNow\(\); \/\* plant:knock-renew \*\/\n  tellSignin\(\);/.test(RENEW_SWAP ? RENEW_NOW.replace(RENEW_SWAP[0], RENEW_SWAP[1]) : RENEW_NOW);
+  const wired = /\n  s\.held = r\.held;[\s\S]*\n  if \(typeof signinJoinKnockNow === "function"\) signinJoinKnockNow\(\); \/\* plant:knock-renew \*\/\n(?:  if [^\n]*\n)?  tellSignin\(\);/.test(RENEW_SWAP ? RENEW_NOW.replace(RENEW_SWAP[0], RENEW_SWAP[1]) : RENEW_NOW);
   return !!w && w.owed && w.knocked.join() === "true" && w.io.joins.join() === "1" && w.io.told === 1 && w.io.saved === 1 && wired;
 };
 /* dji10: a seat with no door for that team knocks nothing and leaves the owed knock where it was; the door arriving later knocks then. */

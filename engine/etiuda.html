@@ -10233,6 +10233,33 @@ What is typed here stays in this browser.`;
     "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
     "Load another catalog file": "Wczytaj inny plik katalogu",
     "Joining {TEAM}": "Dołączanie do zespołu {TEAM}",
+    /* An administrator's order, the copywriter's words. */
+    "Added to {TEAM}": "Dodano do zespołu {TEAM}",
+    "By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in.": "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer.",
+    "Moved to {NEW}": "Przeniesiono do zespołu {NEW}",
+    "By an administrator. {OLD} stays in use until {NEW}'s catalog arrives.": "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu {NEW} w użyciu pozostaje {OLD}.",
+    "joining": "dołączanie",
+    "The catalog arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here.": "Katalog pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer. Nic tu nie trzeba robić.",
+    "Leaving: stays in use until {NEW}'s catalog arrives.": "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "no longer updated": "bez aktualizacji",
+    "No longer on this team. Stays in use as it is, with no new revisions.": "Już poza tym zespołem. Katalog pozostaje w użyciu w obecnej postaci, bez nowych wydań.",
+    "No longer on this team. Kept as it was until it is removed from the list.": "Już poza tym zespołem. Katalog pozostaje w dotychczasowej postaci do czasu usunięcia go z listy.",
+    "{TEAM} is in use": "W użyciu jest katalog zespołu {TEAM}",
+    "This computer joined the team.": "Ten komputer dołączył do zespołu.",
+    /* Where no name of the team or of who leads it is kept. */
+    "Added to a team": "Dodano do zespołu",
+    "Moved to another team": "Przeniesiono do innego zespołu",
+    "By an administrator. {OLD} stays in use until the new team's catalog arrives.": "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje {OLD}.",
+    "The current catalog": "obecny katalog",
+    "The team's catalog is in use": "W użyciu jest katalog zespołu",
+    "Leaving: stays in use until the new team's catalog arrives.": "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+    "New team": "Nowy zespół",
+    "Joining a team": "Dołączanie do zespołu",
+    "By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.": "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera przyjmie ten komputer.",
+    "The catalog arrives once the team leader's Studio lets this computer in. Nothing is needed here.": "Katalog pojawi się, gdy Studio lidera przyjmie ten komputer. Nic tu nie trzeba robić.",
+    "{TITLE} is off the list. The team no longer sends it to this computer.": "Katalog {TITLE} usunięto z listy. Zespół nie przesyła go już na ten komputer.",
+    "The catalog is off the list. The team no longer sends it to this computer.": "Katalog usunięto z listy. Zespół nie przesyła go już na ten komputer.",
+    "The catalog stays in use as it is, with no new revisions.": "Katalog pozostaje w użyciu w obecnej postaci, bez nowych wydań.",
     "Joining the team": "Dołączanie do zespołu",
     "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.": "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
     "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.": "Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
@@ -10540,7 +10567,6 @@ What is typed here stays in this browser.`;
     "Its request could not be withdrawn. The team leader may still see it until it expires.": "Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia.",
     "To join, a new invitation from the team leader is needed.": "Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.",
     /* The copywriter's words. */
-    "A new invitation from the team leader is required to rejoin.": "Ponowne dołączenie wymaga nowego zaproszenia od lidera zespołu.",
     /* The copywriter's words (board 1014): joining, already on a team, Team catalog, and Private mark. */
     "Team catalog": "Katalog zespołowy",
     "Private": "Prywatny",
@@ -11924,7 +11950,6 @@ What is typed here stays in this browser.`;
     eTeamLapse: "#catNow",
     eTeamFork: "#catNow",
     eTeamStranded: "#catNow",
-    eTeamRemoved: "#catNow",
     eTeamElsewhere: "#catNow",
     eHotkeyNote: "#settingsBtn"
   };
@@ -19601,6 +19626,7 @@ What is typed here stays in this browser.`;
     closeJoinBubble: () => closeJoinBubble,
     closeTeamBubble: () => closeTeamBubble,
     forgetTeamLead: () => forgetTeamLead,
+    heldOffTeam: () => heldOffTeam,
     inviteHeld: () => inviteHeld,
     isDefaultName: () => isDefaultName,
     joinStands: () => joinStands,
@@ -19614,9 +19640,15 @@ What is typed here stays in this browser.`;
     moveHeldNote: () => moveHeldNote,
     noteCatalogCopy: () => noteCatalogCopy,
     onContentChanged: () => onContentChanged,
+    onHeldOff: () => onHeldOff,
     onJoinPainted: () => onJoinPainted,
+    onTeamArrived: () => onTeamArrived,
     openInviteConfirm: () => openInviteConfirm,
     openTeamBubble: () => openTeamBubble,
+    orderJoinNote: () => orderJoinNote,
+    orderJoinTitle: () => orderJoinTitle,
+    orderLeavingNote: () => orderLeavingNote,
+    orderRowName: () => orderRowName,
     paintJoin: () => paintJoin,
     relayDesk: () => relayDesk,
     relayElsewhereNote: () => relayElsewhereNote,
@@ -19625,6 +19657,8 @@ What is typed here stays in this browser.`;
     shareKeepCard: () => shareKeepCard,
     shareKeptNote: () => shareKeptNote,
     shareToTeammate: () => shareToTeammate,
+    syncOrderKnown: () => syncOrderKnown,
+    teamArrivedTold: () => teamArrivedTold,
     teamCanJoin: () => teamCanJoin,
     teamContent: () => teamContent,
     teamContentNow: () => teamContentNow,
@@ -19634,6 +19668,7 @@ What is typed here stays in this browser.`;
     teamJoinShown: () => teamJoinShown,
     teamLeads: () => teamLeads,
     teamNameOf: () => teamNameOf,
+    teamOrder: () => teamOrder,
     teamPolicySaid: () => teamPolicySaid,
     teamSaid: () => teamSaid,
     teamShareState: () => teamShareState,
@@ -19790,7 +19825,147 @@ What is typed here stays in this browser.`;
     });
   }
   function teamJoinShown() {
-    return joinMode !== "" || !!joinNow && (!!joinNow.join || !!joinNow.sealed);
+    if (joinMode !== "") return true;
+    if (teamOrder()) return wholeThingEmpty();
+    if (joinNow && joinNow.sealed && !joinNow.join && !wholeThingEmpty() && heldOffTeam() === joinNow.sealed.team) return false;
+    return !!joinNow && (!!joinNow.join || !!joinNow.sealed);
+  }
+  function teamOrder() {
+    return joinNow && joinNow.order || null;
+  }
+  var orderText = (s) => typeof s === "string" && s.length <= 120 && !/[\u0000-\u001f\u007f]/.test(s) ? s.trim() : "";
+  function orderTook(v) {
+    if (!v || typeof v !== "object" || !SEALED_ID_RE.test(String(v.team))) return null;
+    const out = { team: v.team, name: v2TeamNameWhy(v.name) === "" ? v.name : "", leader: orderText(v.leader), at: +v.at || 0, seen: v.seen === true };
+    if (v.from && SEALED_ID_RE.test(String(v.from.team))) out.from = { team: v.from.team, name: v2TeamNameWhy(v.from.name) === "" ? v.from.name : "" };
+    return out;
+  }
+  function arrivedTook(v) {
+    const o = orderTook(v);
+    if (!o || v.in !== true && !(typeof v.file === "string" && v.file)) return null;
+    return Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at }, v.in === true ? { in: true } : { file: v.file });
+  }
+  var arrivedHeard = null;
+  function onTeamArrived(fn) {
+    arrivedHeard = fn;
+  }
+  function teamArrivedTold(step) {
+    return joinAsk("arrived", step);
+  }
+  function orderNamed(o) {
+    return isDefaultName(o.name, o.leader) ? "" : o.name;
+  }
+  var orderFill = (s, vals) => String(s).replace(/\{(TEAM|NEW|OLD|LEADER)\}/g, (m, k) => vals[k]);
+  function orderFromSaid(o) {
+    const l = teamLeads().find((x) => x.team === o.from.team);
+    return l && teamNameOf(l) || (isDefaultName(o.from.name, l ? l.lead : "") ? "" : o.from.name) || t("The current catalog");
+  }
+  function orderRowName(o) {
+    return orderNamed(o) || t("New team");
+  }
+  function orderJoinTitle(o) {
+    const n = orderNamed(o);
+    return n ? orderFill(t("Joining {TEAM}"), { TEAM: n }) : t("Joining a team");
+  }
+  function orderJoinNote(o) {
+    const who = leadFull(o.leader);
+    return who ? orderFill(t("The catalog arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here."), { LEADER: who }) : t("The catalog arrives once the team leader's Studio lets this computer in. Nothing is needed here.");
+  }
+  function orderLeavingNote(o) {
+    const n = orderNamed(o);
+    return n ? orderFill(t("Leaving: stays in use until {NEW}'s catalog arrives."), { NEW: n }) : t("Leaving: stays in use until the new team's catalog arrives.");
+  }
+  var heldOffAsk = null;
+  var heldOffKnown = null;
+  function onHeldOff(ask2, known) {
+    heldOffAsk = ask2;
+    heldOffKnown = known;
+  }
+  function heldOffTeam() {
+    const h = heldOffAsk ? heldOffAsk() : null;
+    return h ? h.team : "";
+  }
+  var orderUp = "";
+  var orderTimer = 0;
+  var orderShut = /* @__PURE__ */ new Set();
+  function goneParts() {
+    const leads = teamLeads();
+    leads.forEach((l2) => {
+      if (l2.goneSeen || !(l2.removed || l2.off)) orderShut.delete("gone|" + l2.team);
+    });
+    if (!leads.length || !leads.every((l2) => l2.removed || l2.off) || teamOrder() || joinNow.join || joinNow.arrived) return null;
+    const team = heldOffTeam(), l = leads.find((x) => x.team === team && !x.goneSeen), name = l ? teamNameOf(l) : "";
+    return l ? {
+      id: "eTeamRemoved",
+      key: "gone|" + team,
+      title: name ? orderFill(t("{TEAM} no longer includes this desk"), { TEAM: name }) : t("The team no longer includes this desk"),
+      line: t("The catalog stays in use as it is, with no new revisions."),
+      told: () => joinAsk("gone-seen", team)
+    } : null;
+  }
+  function orderParts() {
+    const a = joinNow && joinNow.arrived, o = teamOrder();
+    if (a && a.in) {
+      const n2 = orderNamed(a);
+      return { key: "in|" + a.at + "|" + a.team, title: n2 ? orderFill(t("{TEAM} is in use"), { TEAM: n2 }) : t("The team's catalog is in use"), line: t("This computer joined the team."), told: () => teamArrivedTold("seen") };
+    }
+    if (!o) return goneParts();
+    if (o.seen) return null;
+    const who = leadFull(o.leader), n = orderNamed(o), old = o.from ? orderFromSaid(o) : "";
+    const said2 = o.from ? {
+      title: n ? orderFill(t("Moved to {NEW}"), { NEW: n }) : t("Moved to another team"),
+      line: n ? orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."), { OLD: old, NEW: n }) : orderFill(t("By an administrator. {OLD} stays in use until the new team's catalog arrives."), { OLD: old })
+    } : {
+      title: n ? orderFill(t("Added to {TEAM}"), { TEAM: n }) : t("Added to a team"),
+      line: who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."), { LEADER: who }) : t("By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.")
+    };
+    return Object.assign(said2, { key: o.at + "|" + o.team, told: () => joinAsk("order-seen", String(o.at)) });
+  }
+  function syncOrder() {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+    clearTimeout(orderTimer);
+    orderTimer = 0;
+    const p = orderParts(), id = p && p.id || "eTeamOrder", want = p && !orderShut.has(p.key) ? p.key + "|" + uiLang() : "", up2 = document.getElementById(id);
+    if (want === orderUp && (!want || up2 && !up2.classList.contains("e-gone"))) return;
+    closeTeamBubble("eTeamOrder");
+    closeTeamBubble("eTeamRemoved");
+    orderUp = "";
+    if (!want) return;
+    const at = document.getElementById("catNow"), offer = document.getElementById("eCatalogOffer");
+    if (joinDoorHolds() || typeof hooks.tourActive === "function" && hooks.tourActive() || offer && !offer.classList.contains("e-gone") || !at || typeof at.getClientRects !== "function" || !at.getClientRects().length) {
+      orderTimer = setTimeout(syncOrder, 2e3);
+      if (orderTimer && orderTimer.unref) orderTimer.unref();
+      return;
+    }
+    const shut = () => {
+      orderShut.add(p.key);
+      closeTeamBubble(id);
+      orderUp = "";
+      p.told();
+    };
+    const b = openTeamBubble({
+      id,
+      labelId: "eoTitle",
+      cls: "e-order-bub",
+      role: "status",
+      hang: true,
+      origin: () => document.getElementById("catNow"),
+      html: '<h3 id="eoTitle">' + esc(p.title) + '</h3><p class="ec-sub">' + esc(p.line) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eoClose">' + esc(t("Close")) + "</button></div>",
+      onClose: () => {
+        if (orderUp === want) orderUp = "";
+      },
+      onEscape: shut
+    });
+    if (!b) return;
+    orderUp = want;
+    b.wrap.querySelector("#eoClose").onclick = shut;
+  }
+  function syncOrderKnown() {
+    syncOrder();
+    if (heldOffKnown && teamLeads().some((l) => l.removed || l.off)) heldOffKnown().then(() => {
+      syncOrder();
+      if (joinNow && joinNow.sealed && !joinNow.join) paintJoin();
+    });
   }
   function teamCanJoin() {
     const unkept = !!(joinNow && joinNow.join && joinNow.join.unkept === true);
@@ -20003,27 +20178,6 @@ What is typed here stays in this browser.`;
       } }
     );
   }
-  var relayGoneUp = "";
-  var relayGoneDismissed = /* @__PURE__ */ new Set();
-  function syncRelayRemoved() {
-    if (typeof document === "undefined" || typeof document.getElementById !== "function" || typeof document.createElement !== "function") return;
-    const l = (joinNow && joinNow.leads || []).filter((x) => x.relayRemoved === true && !relayGoneDismissed.has(x.team))[0] || null;
-    const want = l ? l.team : "", up2 = document.getElementById("eTeamRemoved");
-    if (want === relayGoneUp && (!want || up2)) return;
-    if (up2) dropNotice(up2);
-    relayGoneUp = want;
-    if (!l) return;
-    eNotice(
-      "eTeamRemoved",
-      t("This team no longer includes this desk."),
-      /* The copywriter's words. */
-      t("A new invitation from the team leader is required to rejoin."),
-      () => {
-        relayGoneDismissed.add(want);
-        if (relayGoneUp === want) relayGoneUp = "";
-      }
-    );
-  }
   function relayElsewhereWords(l) {
     const name = teamNameOf(l);
     const w = {
@@ -20090,9 +20244,14 @@ What is typed here stays in this browser.`;
         if (keptApart.length) row2.keptApart = keptApart;
         if (keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore > 0) row2.keptApartMore = l.keptApartMore;
         if (l.awaitsEdition === true) row2.awaitsEdition = true;
+        if (l.off === true) row2.off = true;
+        if (l.goneSeen === true) row2.goneSeen = true;
         return row2;
       }) : []
     };
+    const order = orderTook(s.order), arrived = arrivedTook(s.arrived);
+    if (order) joinNow.order = order;
+    if (arrived) joinNow.arrived = arrived;
     if (s.joined && s.joined.file) {
       closeJoinBubble();
       if (wholeThingEmpty() || nsGet("Sample") === "1") {
@@ -20116,7 +20275,6 @@ What is typed here stays in this browser.`;
       }
     }
     syncLapseNotice();
-    syncRelayRemoved();
     syncRelayElsewhere();
     syncForkNotice();
     syncStrandedNotice();
@@ -20138,6 +20296,8 @@ What is typed here stays in this browser.`;
       if (s.share.off === true) joinNow.share.off = true;
     }
     if (changed === true || JSON.stringify(joinNow) !== was) paintJoin();
+    syncOrderKnown();
+    if (arrivedHeard) arrivedHeard(arrived);
     if (JSON.stringify(joinNow) !== was || s.joined && s.joined.file) teamContent();
     return joinNow;
   }
@@ -20254,6 +20414,8 @@ What is typed here stays in this browser.`;
   }
   function joinParts() {
     if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
+    const order = teamOrder();
+    if (order) return { title: orderJoinTitle(order), line: orderJoinNote(order), body: "", acts: [["load", t("Load another catalog file")]] };
     const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = accountName() || agentName() || t("this desk");
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked {WHEN}").split("{NAME}").join(j.name || who).split("{WHEN}").join(dateWords(j.asked || Date.now(), { time: true }))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
@@ -22894,6 +23056,7 @@ What is typed here stays in this browser.`;
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
     heldLed: () => heldLed,
+    heldPrintKnown: () => heldPrintKnown,
     keyPrintOf: () => keyPrintOf,
     rearmTrustRecheck: () => rearmTrustRecheck,
     recheckHeldTrust: () => recheckHeldTrust,
@@ -23039,6 +23202,14 @@ What is typed here stays in this browser.`;
       if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
     });
     return "";
+  }
+  function heldPrintKnown() {
+    const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
+    if (!pub || heldPrintOf.pub === pub) return Promise.resolve();
+    return keyPrintOf(pub).then((print) => {
+      if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
+    }, () => {
+    });
   }
   function signedAsHeld(c) {
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
@@ -32656,7 +32827,7 @@ What is typed here stays in this browser.`;
   var STARDUST_URL = "https://stardustcore.com";
   var MAKER = { en: "Made by {STARDUST}.", pl: "Etiuda. Tworzy ją {STARDUST}." };
   var TERMS = { en: "Free for your own affairs; at work, each person has a subscription of their own.", pl: "Do własnych spraw bezpłatnie; w pracy każda osoba ma własną subskrypcję." };
-  var EULA = { en: "Etiuda End-User Licence Agreement\n\nStardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.\n\nThe licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.\n\nSeats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.\n\nPersonal use and work. Etiuda is free for your own affairs. A licence is bought when the software is used for work, whether for an employer, a client, or a business of your own.\n\nTrial. An organisation may use Etiuda in full for fourteen days to see whether it suits the work. After that a licence is bought, or the software is removed.\n\nUpdates. A licence carries the versions released in the twelve months after purchase, and the last of those stays in use without limit of time. Etiuda does not update itself.\n\nPrivacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's catalogs, its replies or its conversations with customers to us or to anyone else unless they are first encrypted on the computer that sends them, except to an AI service the organisation itself sets up in the programs' settings or by machine policy. Etiuda Desk's Settings name what it sends to that service, and it sends nothing while that use is turned off. Etiuda Studio sends that service an organisation's text only when a team leader starts a job and selects Send: old replies to bring in, with the names of the catalog's categories and scenarios; a reply to put into its other language, with replies of the same catalog already written in that language; or a short description to draft a new reply from, with the names of the catalog's categories and scenarios and, where a category is chosen, its replies. Before each send it shows what will be sent and where, and it sends nothing while no service is set up. A team's files travel through our servers, sealed on the team's own computers before they are sent. Outside the sealed files, the servers that carry them see only: identifiers, random or derived under a key those servers do not hold, for the team, the team leader's key, each person on the licence and their store, and the licence itself, from which those servers cannot work out a name, a number or a seat's code, though some stay the same across one leader's or one person's teams; the public keys of the team's devices, what kind of seat each holds, and which were released and when; whether the licence is paid or on trial, whether it counts seats, when a seat on it was last confirmed and whether the team leader's seat has been given up; what kind each message is and which of the team's devices it is for; which file replaces or deletes which, and how many files each device has sent; each file's size rounded up and when it was sent; and the IP address and time of each connection, and so how often each device writes. The signed pass that comes with the licence and admits the team to those servers carries some of these, and holds no name, no email address and no payment details. Our licence service keeps the name and email address of each person who signs in, so that it can admit them, and a record of who leads each team and who is on it. It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key. It gives a team's keys only to the people on that team, and a person's keys only to that person, when they sign in; so we hold what opens all of these. It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to a leader giving up or taking over the team or some of its people, and to those invited to it, asking to join it or choosing a team to join. It receives no catalog. With sync across computers turned on, a person's own catalogs, their changes to catalogs and their settings travel between that person's computers through our servers, sealed on the computer that sends them. A team leader's signing key, teams and lists of people travel in the same way, also when sync is turned off. The files are stored in the European Union and may pass, still sealed, through Cloudflare's network elsewhere. When and why the programs connect to us is set out in the privacy notice on etiuda.dev.\n\nTransfer. A licence stays with the person named on it and may not be sold, rented, lent or sublicensed. When that person leaves, an organisation may name a colleague instead.\n\nWarranty. The software is supplied as it stands, without a promise that it fits a particular purpose or runs without fault. Nothing here narrows the rights a consumer holds by law.\n\nLiability. Our liability is limited to what was paid for the licence in the twelve months before the claim; lost profit, lost time and lost or damaged data are excluded. Liability for death or personal injury caused by our negligence, for fraud, and wherever the law forbids a limit, is unlimited.\n\nTermination. The licence ends whenever you remove the software. We may end it if its terms are broken and not put right within thirty days of our asking, and the software is then removed from every device.\n\nGoverning law. Polish law governs this licence. A consumer may bring a claim before the courts of their own country; other claims go to the courts of the seller's registered seat.\n\nBuilt-in model. When this installer includes the built-in suggestion model, that model is EmbeddingGemma 2, Google DeepMind, Apache 2.0. The conversion to ONNX and the quantisation, made by Maxim Gwiazda on 9 November 2026, modify the original weights. The program does not fetch the model. An install without it suggests from matching words alone.\n\nThe model is published under the Apache Licence 2.0. Its text follows.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda is a trademark of Maxim Gwiazda.\n", pl: "Umowa licencyjna użytkownika końcowego Etiudy\n\nStardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.\n\nLicencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.\n\nStanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.\n\nUżytek własny i praca. Do własnych spraw Etiuda jest bezpłatna. Licencję kupuje się wtedy, gdy oprogramowanie służy pracy: dla pracodawcy, dla klienta albo we własnej firmie.\n\nOkres próbny. Organizacja może korzystać z pełnej Etiudy przez czternaście dni i sprawdzić, czy narzędzie odpowiada jej pracy. Potem kupuje licencję albo usuwa oprogramowanie.\n\nAktualizacje. Licencja obejmuje wersje wydane w ciągu dwunastu miesięcy od zakupu, a ostatnia z nich zostaje do używania bez ograniczenia w czasie. Etiuda nie aktualizuje się sama.\n\nPrywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach programów albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już napisanymi w tym języku; albo krótki opis, z którego ma powstać nowa odpowiedź, razem z nazwami kategorii i sytuacji katalogu oraz, jeśli wybrano kategorię, jej odpowiedziami. Przed każdym wysłaniem pokazuje, co i dokąd zostanie wysłane, a gdy żadna usługa nie jest ustawiona, nic nie wysyła. Pliki zespołu przechodzą przez nasze serwery, zapieczętowane jeszcze na komputerach zespołu. Poza zapieczętowanymi plikami serwery, które je przenoszą, widzą tylko: identyfikatory, losowe albo wyprowadzone kluczem, którego te serwery nie znają, dla zespołu, klucza lidera zespołu, każdej osoby na licencji i jej magazynu oraz samej licencji, z których te serwery nie ustalą żadnej nazwy, numeru ani kodu miejsca, choć niektóre są takie same we wszystkich zespołach jednego lidera lub jednej osoby; klucze publiczne urządzeń zespołu, rodzaj miejsca każdego z nich oraz to, które zwolniono i kiedy; to, czy licencja jest opłacona czy próbna, czy liczy miejsca, kiedy ostatnio potwierdzono na niej miejsce i czy miejsce lidera zespołu zostało zwolnione; rodzaj każdej wiadomości i to, do którego z urządzeń zespołu jest skierowana; to, który plik zastępuje lub usuwa który, i ile plików wysłało każde urządzenie; rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania; oraz adres IP i czas każdego połączenia, a z tego także, jak często które urządzenie zapisuje. Podpisana przepustka, która wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół i kto do niego należy. Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, oraz osobom zaproszonym do niego, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć. Nie otrzymuje żadnego katalogu. Gdy włączona jest synchronizacja między komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej ustawienia przechodzą między komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na etiuda.dev.\n\nPrzeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu. Gdy ta osoba odchodzi, organizacja może wskazać na jej miejsce kogoś innego.\n\nZapewnienia. Oprogramowanie jest udostępniane w takiej postaci, w jakiej jest, bez zapewnienia, że nadaje się do określonego celu albo że działa bez usterek. Nic w tej licencji nie uszczupla praw, które przysługują konsumentowi z mocy prawa.\n\nOdpowiedzialność. Nasza odpowiedzialność ogranicza się do kwoty zapłaconej za licencję w ciągu dwunastu miesięcy przed zgłoszeniem roszczenia; nie obejmuje utraconych korzyści, straconego czasu ani utraty lub uszkodzenia danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza ograniczenia, pozostaje nieograniczona.\n\nZakończenie. Licencja kończy się, kiedy usuwasz oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się z każdego urządzenia.\n\nPrawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe dla siedziby sprzedawcy.\n\nWbudowany model. Gdy ten instalator zawiera wbudowany model podpowiedzi, jest to EmbeddingGemma 2, Google DeepMind, Apache 2.0. Konwersja do ONNX i kwantyzacja, wykonane przez Maxima Gwiazdę 9 listopada 2026 r., zmieniają oryginalne wagi. Program nie pobiera tego modelu. Instalacja bez niego podpowiada wyłącznie przez dopasowanie słów.\n\nModel jest publikowany na licencji Apache 2.0. Dalej jest jej tekst.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda jest znakiem towarowym Maxima Gwiazdy.\n" };
+  var EULA = { en: "Etiuda End-User Licence Agreement\n\nStardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.\n\nThe licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.\n\nSeats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.\n\nPersonal use and work. Etiuda is free for your own affairs. A licence is bought when the software is used for work, whether for an employer, a client, or a business of your own.\n\nTrial. An organisation may use Etiuda in full for fourteen days to see whether it suits the work. After that a licence is bought, or the software is removed.\n\nUpdates. A licence carries the versions released in the twelve months after purchase, and the last of those stays in use without limit of time. Etiuda does not update itself.\n\nPrivacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's catalogs, its replies or its conversations with customers to us or to anyone else unless they are first encrypted on the computer that sends them, except to an AI service the organisation itself sets up in the programs' settings or by machine policy. Etiuda Desk's Settings name what it sends to that service, and it sends nothing while that use is turned off. Etiuda Studio sends that service an organisation's text only when a team leader starts a job and selects Send: old replies to bring in, with the names of the catalog's categories and scenarios; a reply to put into its other language, with replies of the same catalog already written in that language; or a short description to draft a new reply from, with the names of the catalog's categories and scenarios and, where a category is chosen, its replies. Before each send it shows what will be sent and where, and it sends nothing while no service is set up. A team's files travel through our servers, sealed on the team's own computers before they are sent. Outside the sealed files, the servers that carry them see only: identifiers, random or derived under a key those servers do not hold, for the team, the team leader's key, each person on the licence and their store, and the licence itself, from which those servers cannot work out a name, a number or a seat's code, though some stay the same across one leader's or one person's teams; the public keys of the team's devices, what kind of seat each holds, and which were released and when; whether the licence is paid or on trial, whether it counts seats, when a seat on it was last confirmed and whether the team leader's seat has been given up; what kind each message is and which of the team's devices it is for; which file replaces or deletes which, and how many files each device has sent; each file's size rounded up and when it was sent; and the IP address and time of each connection, and so how often each device writes. The signed pass that comes with the licence and admits the team to those servers carries some of these, and holds no name, no email address and no payment details. Our licence service keeps the name and email address of each person who signs in, so that it can admit them, and a record of who leads each team and who is on it, and of what the licence's administrators change and who changed it. It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key. It gives a team's keys only to the people on that team, and a person's keys only to that person, when they sign in; so we hold what opens all of these. It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to a leader giving up or taking over the team or some of its people, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. It receives no catalog. With sync across computers turned on, a person's own catalogs, their changes to catalogs and their settings travel between that person's computers through our servers, sealed on the computer that sends them. A team leader's signing key, teams and lists of people travel in the same way, also when sync is turned off. The files are stored in the European Union and may pass, still sealed, through Cloudflare's network elsewhere. When and why the programs connect to us is set out in the privacy notice on etiuda.dev.\n\nTransfer. A licence stays with the person named on it and may not be sold, rented, lent or sublicensed. When that person leaves, an organisation may name a colleague instead.\n\nWarranty. The software is supplied as it stands, without a promise that it fits a particular purpose or runs without fault. Nothing here narrows the rights a consumer holds by law.\n\nLiability. Our liability is limited to what was paid for the licence in the twelve months before the claim; lost profit, lost time and lost or damaged data are excluded. Liability for death or personal injury caused by our negligence, for fraud, and wherever the law forbids a limit, is unlimited.\n\nTermination. The licence ends whenever you remove the software. We may end it if its terms are broken and not put right within thirty days of our asking, and the software is then removed from every device.\n\nGoverning law. Polish law governs this licence. A consumer may bring a claim before the courts of their own country; other claims go to the courts of the seller's registered seat.\n\nBuilt-in model. When this installer includes the built-in suggestion model, that model is EmbeddingGemma 2, Google DeepMind, Apache 2.0. The conversion to ONNX and the quantisation, made by Maxim Gwiazda on 9 November 2026, modify the original weights. The program does not fetch the model. An install without it suggests from matching words alone.\n\nThe model is published under the Apache Licence 2.0. Its text follows.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda is a trademark of Maxim Gwiazda.\n", pl: "Umowa licencyjna użytkownika końcowego Etiudy\n\nStardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.\n\nLicencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.\n\nStanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.\n\nUżytek własny i praca. Do własnych spraw Etiuda jest bezpłatna. Licencję kupuje się wtedy, gdy oprogramowanie służy pracy: dla pracodawcy, dla klienta albo we własnej firmie.\n\nOkres próbny. Organizacja może korzystać z pełnej Etiudy przez czternaście dni i sprawdzić, czy narzędzie odpowiada jej pracy. Potem kupuje licencję albo usuwa oprogramowanie.\n\nAktualizacje. Licencja obejmuje wersje wydane w ciągu dwunastu miesięcy od zakupu, a ostatnia z nich zostaje do używania bez ograniczenia w czasie. Etiuda nie aktualizuje się sama.\n\nPrywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach programów albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już napisanymi w tym języku; albo krótki opis, z którego ma powstać nowa odpowiedź, razem z nazwami kategorii i sytuacji katalogu oraz, jeśli wybrano kategorię, jej odpowiedziami. Przed każdym wysłaniem pokazuje, co i dokąd zostanie wysłane, a gdy żadna usługa nie jest ustawiona, nic nie wysyła. Pliki zespołu przechodzą przez nasze serwery, zapieczętowane jeszcze na komputerach zespołu. Poza zapieczętowanymi plikami serwery, które je przenoszą, widzą tylko: identyfikatory, losowe albo wyprowadzone kluczem, którego te serwery nie znają, dla zespołu, klucza lidera zespołu, każdej osoby na licencji i jej magazynu oraz samej licencji, z których te serwery nie ustalą żadnej nazwy, numeru ani kodu miejsca, choć niektóre są takie same we wszystkich zespołach jednego lidera lub jednej osoby; klucze publiczne urządzeń zespołu, rodzaj miejsca każdego z nich oraz to, które zwolniono i kiedy; to, czy licencja jest opłacona czy próbna, czy liczy miejsca, kiedy ostatnio potwierdzono na niej miejsce i czy miejsce lidera zespołu zostało zwolnione; rodzaj każdej wiadomości i to, do którego z urządzeń zespołu jest skierowana; to, który plik zastępuje lub usuwa który, i ile plików wysłało każde urządzenie; rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania; oraz adres IP i czas każdego połączenia, a z tego także, jak często które urządzenie zapisuje. Podpisana przepustka, która wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół i kto do niego należy, oraz zapis zmian wprowadzanych przez administratorów licencji i tego, kto je wprowadził. Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, oraz osobom zaproszonym do niego, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Nie otrzymuje żadnego katalogu. Gdy włączona jest synchronizacja między komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej ustawienia przechodzą między komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na etiuda.dev.\n\nPrzeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu. Gdy ta osoba odchodzi, organizacja może wskazać na jej miejsce kogoś innego.\n\nZapewnienia. Oprogramowanie jest udostępniane w takiej postaci, w jakiej jest, bez zapewnienia, że nadaje się do określonego celu albo że działa bez usterek. Nic w tej licencji nie uszczupla praw, które przysługują konsumentowi z mocy prawa.\n\nOdpowiedzialność. Nasza odpowiedzialność ogranicza się do kwoty zapłaconej za licencję w ciągu dwunastu miesięcy przed zgłoszeniem roszczenia; nie obejmuje utraconych korzyści, straconego czasu ani utraty lub uszkodzenia danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza ograniczenia, pozostaje nieograniczona.\n\nZakończenie. Licencja kończy się, kiedy usuwasz oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się z każdego urządzenia.\n\nPrawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe dla siedziby sprzedawcy.\n\nWbudowany model. Gdy ten instalator zawiera wbudowany model podpowiedzi, jest to EmbeddingGemma 2, Google DeepMind, Apache 2.0. Konwersja do ONNX i kwantyzacja, wykonane przez Maxima Gwiazdę 9 listopada 2026 r., zmieniają oryginalne wagi. Program nie pobiera tego modelu. Instalacja bez niego podpowiada wyłącznie przez dopasowanie słów.\n\nModel jest publikowany na licencji Apache 2.0. Dalej jest jej tekst.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda jest znakiem towarowym Maxima Gwiazdy.\n" };
   var ABOUT_NEW = [
     { title: "The team's catalog in revisions.", body: "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed." },
     { title: "Signed by the team leader.", body: "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing." },
@@ -36813,9 +36984,11 @@ What is typed here stays in this browser.`;
     exportCatalog: () => exportCatalog,
     exportCatalogCopy: () => exportCatalogCopy,
     followRenamedFile: () => followRenamedFile,
+    heldOff: () => heldOff,
     importCatalogHere: () => importCatalogHere,
     importCatalogText: () => importCatalogText,
     isCatalogUpdate: () => isCatalogUpdate,
+    keepOutgoing: () => keepOutgoing,
     keptCatalog: () => keptCatalog,
     listKept: () => listKept,
     looseOrigin: () => looseOrigin,
@@ -38513,7 +38686,7 @@ What is typed here stays in this browser.`;
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
     const loose = !catalogLoaded();
     flushLayer();
-    if (!same && !keepOutgoing()) {
+    if (!same && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return false;
     }
@@ -38551,26 +38724,56 @@ What is typed here stays in this browser.`;
   function keptStore() {
     try {
       const v = JSON.parse(lsGet(KEPT_KEY) || "{}");
-      return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+      return v && typeof v === "object" && !Array.isArray(v) ? keptRead(v) : null;
     } catch (e) {
       return null;
     }
+  }
+  var keptTexts = /* @__PURE__ */ new Map();
+  function keptRead(all) {
+    Object.keys(all).forEach((k) => {
+      const r = all[k];
+      if (!r || typeof r !== "object" || typeof r.text !== "string") return;
+      if (!keptTexts.has(r.text)) {
+        let c2 = null;
+        try {
+          c2 = parseCatalogFile(r.text);
+        } catch (e) {
+          c2 = null;
+        }
+        keptTexts.set(r.text, c2 ? pinned(c2) : null);
+      }
+      const c = keptTexts.get(r.text);
+      if (!c) return;
+      all[k] = Object.assign({}, r, { catalog: c });
+      delete all[k].text;
+    });
+    return all;
+  }
+  var onTeam = (id) => teamLeads().some((l) => l.team === id && !l.removed && !l.off);
+  function heldOff() {
+    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", all = id ? keptStore() : null, r = all && all[id];
+    if (!id) return null;
+    if (r && r.left && !onTeam(String(r.left.team))) return { team: String(r.left.team || ""), name: String(r.left.name || "") };
+    const print = heldCatalogPrint(), l = print ? teamLeads().find((x) => x.print === print && (x.removed || x.off)) : null;
+    return l ? { team: l.team, name: teamNameOf(l) } : null;
   }
   function keptWrite(all) {
     const s = JSON.stringify(all);
     return lsSet(KEPT_KEY, s, true) && lsGet(KEPT_KEY) === s;
   }
-  function keepOutgoing() {
-    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "";
-    if (!id || nsGet("CatalogFile")) return true;
-    const all = keptStore();
+  function keepOutgoing(always) {
+    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", keep = always === true || teamLeads().some((l) => l.removed || l.off);
+    if (!id || nsGet("CatalogFile") && !keep) return true;
+    const all = keptStore(), off = heldOff();
     if (!all) return false;
-    all[id] = { id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") };
+    const left = off || all[id] && all[id].left;
+    all[id] = Object.assign({ id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") }, left ? { left: { team: left.team, name: left.name } } : {});
     return keptWrite(all);
   }
   function listKept() {
     const all = keptStore() || {};
-    return Object.keys(all).map((k) => all[k]).filter((r) => r && r.catalog && typeof r.catalog === "object" && Array.isArray(r.catalog.cards)).map((r) => ({ id: String(r.id || ""), at: +r.at || 0, from: String(r.from || ""), catalog: r.catalog })).filter((r) => r.id).sort((a, b) => a.at - b.at);
+    return Object.keys(all).map((k) => all[k]).filter((r) => r && r.catalog && typeof r.catalog === "object" && Array.isArray(r.catalog.cards)).map((r) => Object.assign({ id: String(r.id || ""), at: +r.at || 0, from: String(r.from || ""), catalog: r.catalog }, r.left && !onTeam(String(r.left.team)) ? { left: true } : {})).filter((r) => r.id).sort((a, b) => a.at - b.at);
   }
   function keptCatalog(id) {
     const all = keptStore(), r = all && all[id];
@@ -41375,6 +41578,10 @@ What is typed here stays in this browser.`;
   function ejectCatalog(e) {
     const at = e && e.currentTarget && e.currentTarget.nodeType === 1 ? e.currentTarget : null;
     const from = originOf(at, () => document.getElementById("catNow"));
+    if (typeof heldOff === "function" && heldOff() && !keepOutgoing(true)) {
+      toastRefusal(catalogStoreRefusal(eDeskFileShown()));
+      return;
+    }
     const was = putCatalogDown();
     offerUndo("Catalog ejected", () => undoEject(was), null, from);
   }
@@ -41692,8 +41899,17 @@ What is typed here stays in this browser.`;
     const m = isFile ? /^(.+)(\.ec)$/i.exec(String(name || "")) : null;
     return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
   }
+  function ecStaleHtml() {
+    return '<span class="ec-tag">' + esc(t("no longer updated")) + "</span>";
+  }
+  function ecNoteHtml(line) {
+    return '<small class="ec-left"><span>' + esc(line) + "</span></small>";
+  }
+  function ecJoinRowHtml(o) {
+    return '<div class="ec-row ec-joining"><span class="ec-name"><span class="ec-title"><b>' + esc(orderRowName(o)) + '</b><span class="ec-tag">' + esc(t("joining")) + "</span></span>" + ecNoteHtml(orderJoinNote(o)) + '</span><span class="ec-whose"></span><span class="ec-acts"></span></div>';
+  }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.builtIn ? ' data-ec-builtin="1"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.builtIn ? ' data-ec-builtin="1"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + (o.stale ? ecStaleHtml() : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '"' + (o.stale ? "" : ' title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"')) : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -41908,7 +42124,7 @@ What is typed here stays in this browser.`;
     const mine = eLoadedCatalogFile();
     recheckHeldTrust(eCatalog(), held2, paintCatalogList);
     listFetchingContent = true;
-    return Promise.all([eCatalogFiles(), eBranchIdentity(false), settleHeldTrustWithin(eCatalog(), held2), teamContent(), eCatalogAdopted()]).then(([all, me, _, content, adopted]) => {
+    return Promise.all([eCatalogFiles(), eBranchIdentity(false), settleHeldTrustWithin(eCatalog(), held2).then(heldPrintKnown), teamContent(), eCatalogAdopted()]).then(([all, me, _, content, adopted]) => {
       listFetchingContent = false;
       if (!box.isConnected || seq !== paintListSeq) return;
       const files = all.filter((f) => !f.desk);
@@ -41929,13 +42145,18 @@ What is typed here stays in this browser.`;
       const kept = listKept();
       const parts2 = adoptedListParts(adopted, me, ownCatalogs(held2, files, kept));
       const adoptFor = parts2.adoptFor;
+      const order = teamOrder(), off = heldOff();
+      const leaving = order && order.from ? orderLeavingNote(order) : "";
+      const offLine = off ? leaving ? ecNoteHtml(leaving) : ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : "";
       const tops = files.map((f, i) => {
-        const on = i === onAt;
+        const on = i === onAt, team = f.leadSigned === true, stale = team && !!leaving || on && !!off;
+        const note = on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
         const stamp = catalogStamp(f.edition, f.mtime, f.rev);
         const copy2 = ecCopyHtml(f), meta = on ? loadedMeta(stamp, true) : ecMeta(stamp, f, true), edn = ecEdnHtml(editionNameOf({ version: f.edition, rev: f.rev }), f.mtime);
         const share = rowShareParts(String(f.id || ""), f.sha, content);
-        return { id: f.id, sha: f.sha, on, team: f.leadSigned === true, html: ecRowHtml({
+        return { id: f.id, sha: f.sha, on, team: team || on && !!off, html: ecRowHtml({
           name: f.name,
+          stale,
           file: f.name,
           builtIn: f.builtIn === true,
           own: f.own === true,
@@ -41950,39 +42171,44 @@ What is typed here stays in this browser.`;
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
           print: on ? heldCatalogPrint() : "",
-          extra: extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
+          extra: note + extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
         }) };
       });
       if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
         const share = rowShareParts(heldId, held2 && held2.pin, content);
-        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, html: ecRowHtml({
+        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off, html: ecRowHtml({
           name: shownCatalogName(catalogFileName()),
+          stale: !!off,
           loaded: true,
           newer: false,
           ed: loadedEdnHtml(""),
           cnt: loadedMeta("", true)[1],
-          team: !!(share && share.team),
+          team: !!(share && share.team) || !!off,
           trust: heldCatalogTrust(),
           print: heldCatalogPrint(),
-          extra: mineLine,
-          lockHtml: share.lockHtml,
-          teamHtml: share.teamHtml
+          extra: offLine + mineLine,
+          lockHtml: off ? "" : share.lockHtml,
+          teamHtml: off ? "" : share.teamHtml
         }) });
       }
       keptShown(kept, heldId, files).forEach((r) => {
-        const c = r.catalog, share = rowShareParts(r.id, String(c.pin || ""), content);
+        const c = r.catalog, left = r.left === true, share = left ? { lockHtml: "", teamHtml: "", team: true } : rowShareParts(r.id, String(c.pin || ""), content);
         tops.push({ id: r.id, sha: String(c.pin || ""), on: false, team: !!share.team, html: ecRowHtml({
           name: shownCatalogName(r.from),
           kept: r.id,
+          stale: left,
           ed: ecEdnHtml(editionNameOf({ version: c.version, rev: c.rev }), r.at),
           cnt: esc(keptCounts(c)),
-          extra: extraFor(r.id, false),
+          extra: (left ? ecNoteHtml(t("No longer on this team. Kept as it was until it is removed from the list.")) : "") + extraFor(r.id, false),
+          /* the copywriter's words */
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
         }) });
       });
+      if (order) tops.push({ id: "", sha: "", on: false, team: true, html: ecJoinRowHtml(order) });
+      const sided = !!order || !!off || kept.some((r) => r.left);
       const under = tops.map(() => []), alone = [], named2 = /* @__PURE__ */ new Map(), nested = [];
       desks.forEach((f) => {
         const n = deskName(f);
@@ -42008,7 +42234,7 @@ What is typed here stays in this browser.`;
       });
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
-      const rows = ecGroupedRows(tops, under, alone, parts2.grouped || !!(content && content.team), !!(content && content.team));
+      const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team), !!(content && content.team));
       box.innerHTML = rows.length ? rows.join("") : ecEmptyHtml();
       const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
       if (take) take.onclick = importCatalogHere;
@@ -42275,8 +42501,8 @@ What is typed here stays in this browser.`;
       edWaiting = { c, src };
       paintCatWaiting();
     }
-    const arriving = fresh && !src.asked && !src.reopened;
-    if (arriving) arriveAtName(wrap);
+    const arriving2 = fresh && !src.asked && !src.reopened;
+    if (arriving2) arriveAtName(wrap);
     document.body.appendChild(wrap);
     const place2 = () => {
       const at = document.getElementById("catNow"), r = at && at.getBoundingClientRect();
@@ -42383,7 +42609,7 @@ What is typed here stays in this browser.`;
       const yes = wrap.querySelector("#ecYes");
       if (yes) yes.focus();
     }
-    if (arriving) editionSay(editionSaid(
+    if (arriving2) editionSay(editionSaid(
       ed,
       t("Rev {R} is waiting to be loaded. The offer is under the catalog's name."),
       t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")
@@ -42437,10 +42663,69 @@ What is typed here stays in this browser.`;
     return !!w && !!held2 && heldLed() && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
   }
   var up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
+  var arriving = null;
+  var arriveTimer = 0;
+  var arriveBusy = false;
+  var ARRIVE_AGAIN_MS = 6e4;
+  var ARRIVE_REFUSED_MS = 36e5;
+  function teamArrived(a) {
+    if (!(a && arriving && a.team === arriving.team && a.file === arriving.file)) arriving = a && a.file ? a : null;
+    if (arriving && !arriveBusy && !arriveTimer) tryArrive();
+  }
+  function arriveLater(ms) {
+    clearTimeout(arriveTimer);
+    arriveTimer = setTimeout(() => {
+      arriveTimer = 0;
+      tryArrive();
+    }, ms);
+    if (arriveTimer && arriveTimer.unref) arriveTimer.unref();
+  }
+  function tryArrive() {
+    const a = arriving;
+    if (!a || arriveBusy) return;
+    if (!atGap()) {
+      arriveLater(GAP_EVERY_MS);
+      return;
+    }
+    arriveBusy = true;
+    eReadCatalogFile(a.file, "", false, true).then((got) => {
+      const c = got && got.text ? parseCatalogFile(got.text) : null;
+      return c ? whenTrusted(c).then((s) => s === V2_SIG_VALID ? c : null) : null;
+    }).catch(() => null).then((c) => {
+      arriveBusy = false;
+      if (!c || arriving !== a) {
+        if (arriving) arriveLater(ARRIVE_AGAIN_MS);
+        return;
+      }
+      if (!atGap()) {
+        arriveLater(GAP_EVERY_MS);
+        return;
+      }
+      const sig2 = eCatalogSignature(c), landed = () => {
+        const now = storedCatalog();
+        return !!now && eCatalogSignature(now) === sig2;
+      };
+      if (!landed()) activateCatalog(c, { sig: sig2, file: a.file, fileAt: 0, keep: true });
+      if (!landed()) {
+        arriveLater(ARRIVE_REFUSED_MS);
+        return;
+      }
+      arriving = null;
+      teamArrivedTold("in");
+      paintCatalogList();
+    });
+  }
+  onTeamArrived(teamArrived);
+  onHeldOff(heldOff, heldPrintKnown);
+  onJoinPainted(() => {
+    paintCatNow();
+    paintCatalogList();
+  });
   var pickStanding = false;
   function setPickStanding(on) {
     pickStanding = !!on;
     if (!pickStanding && gapNext) tryGap();
+    if (!pickStanding && arriving) tryArrive();
   }
   function offerUp() {
     return up(document.getElementById("eCatalogOffer"));
@@ -42625,10 +42910,18 @@ What is typed here stays in this browser.`;
       if (shown2) markCut(own);
     }
     if (none) {
-      const key = storedCatalog() || catalogLoaded() ? "Unnamed catalog" : "No catalog loaded";
+      const some = !!(storedCatalog() || catalogLoaded()), key = some ? "Unnamed catalog" : "No catalog loaded", order = some ? null : teamOrder();
       none.setAttribute("data-i18n-text", key);
       none.textContent = t(key);
       none.hidden = !!shown2;
+      if (order) {
+        none.setAttribute("data-i18n-skip", "");
+        none.eSkips = true;
+      } else if (none.eSkips) {
+        none.removeAttribute("data-i18n-skip");
+        none.eSkips = false;
+      }
+      if (order) none.textContent = orderJoinTitle(order);
     }
   }
   function paintCatPrivate() {
@@ -42769,14 +43062,14 @@ What is typed here stays in this browser.`;
     if (!shown2) toastIfSameCatalog(c);
   }
   function removeKept(id, from) {
-    const r = dropKept(id);
+    const left = listKept().some((k) => k.id === id && k.left === true), r = dropKept(id);
     if (!r) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return false;
     }
     paintCatalogList();
     const name = catalogShownName(r.from);
-    const said2 = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+    const said2 = left ? name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name) : t("The catalog is off the list. The team no longer sends it to this computer.") : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
     offerUndo(said2, () => {
       if (!putKept(r)) {
         toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -42799,7 +43092,7 @@ What is typed here stays in this browser.`;
     return '<div class="ec-group"><span>' + esc(t(word)) + "</span>" + lead.map((s) => "<small>" + esc(s) + "</small>").join("") + hints.map((s) => '<small class="ec-privhint">' + esc(s) + "</small>").join("") + "</div>";
   }
   function ecTeamSentence() {
-    const on = teamLeads().filter((l) => l && !l.removed);
+    const order = teamOrder(), on = teamLeads().filter((l) => l && !l.removed && !l.off && !(order && order.team === l.team));
     let name = "";
     name = on.length === 1 ? teamNameOf(on[0]) : "";
     const who = on.length === 1 ? leadFull(on[0].lead) : "";
@@ -42811,13 +43104,13 @@ What is typed here stays in this browser.`;
     const col = (w) => "<span>" + esc(t(w)) + "</span>";
     return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word, share) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Revision") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
   }
-  function ecGroupedRows(tops, under, alone, grouped, onTeam) {
+  function ecGroupedRows(tops, under, alone, grouped, onTeam2) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
     const all = tops.map((x, k) => k), firstOn = (ks) => ks.filter((k) => tops[k].on).concat(ks.filter((k) => !tops[k].on));
     const rowsOf = (ks) => [].concat(...firstOn(ks).map(withUnder));
-    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam || all.some((k) => tops[k].team))] : [];
+    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam2 || all.some((k) => tops[k].team))] : [];
     const team = all.filter((k) => tops[k].team), own = all.filter((k) => !tops[k].team);
-    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam)] : []);
+    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam2)] : []);
   }
   function listingNoticeFiles(all, held2) {
     return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held2 && held2.id === f.id)).filter((f) => f.leadSigned === true);
@@ -42851,7 +43144,7 @@ What is typed here stays in this browser.`;
       const tLeads = teamLeads().filter((l) => l && !l.removed);
       if (tLeads.length > 0) {
         const leadName = tLeads[0] && tLeads[0].lead || "";
-        for (const f of listingNoticeFiles(all, storedCatalog())) {
+        for (const f of teamOrder() || arriving ? [] : listingNoticeFiles(all, storedCatalog())) {
           const key = f.id || f.name;
           if (key && !listingNotified.has(key)) {
             listingNotified.add(key);
@@ -45469,7 +45762,7 @@ What is typed here stays in this browser.`;
   }
   function teamRowHtml(l, status, bar) {
     const notes = [
-      l.removed ? t("This team no longer includes this desk.") : status,
+      l.removed ? heldOffTeam() === l.team ? "" : t("This team no longer includes this desk.") : status,
       l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t("After leaving a team, this desk can join it again with a new invitation from its team leader.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
@@ -49446,6 +49739,7 @@ What is typed here stays in this browser.`;
     tourAfterRestart();
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
+    syncOrderKnown();
   }
   function startForAnother() {
     try {
@@ -49460,6 +49754,11 @@ What is typed here stays in this browser.`;
     location.reload();
   }
   function takeSyncedDesk(keys) {
+    keys = keys.filter((k) => k !== E_KEPT_KEY);
+    if (!keys.length) {
+      drawScreenSynced();
+      return;
+    }
     if (keys.indexOf(E_CATALOG_STORE) > -1) {
       restartDesk();
       return;

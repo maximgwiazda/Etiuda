@@ -20,7 +20,7 @@ import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameN
 import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
-import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
+import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, heldOffTeam, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
 import { pack } from "./pack.js";
 import { openScreenTab, registerScreen, screenFindChanged, screenOn, screens } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
@@ -183,7 +183,7 @@ function teamOtherLeadNote(){
     : t("Your organisation has assigned this computer to a different team leader. Contact your IT department.");
 }
 function teamRowHtml(l,status,bar){
-  const notes=[l.removed?t("This team no longer includes this desk."):status,
+  const notes=[l.removed?(heldOffTeam()===l.team?"":t("This team no longer includes this desk.")):status,
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
     :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its team leader."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */

@@ -30,7 +30,8 @@ import { hooks } from "./hooks.js";
 import { flagFileList, flagHolds } from "./card-flag.js";
 import { carryCatalogState } from "./catalog-scope.js";
 import { edCatalogTaken, modalFront } from "./dialog.js";
-import { recordCatalogTrust } from "./catalog-trust.js";
+import { recordCatalogTrust, heldCatalogPrint } from "./catalog-trust.js";
+import { teamLeads, teamNameOf } from "./team-join.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
 
 /* ---- one catalog format, one export, one import -----------------------------------------
@@ -566,7 +567,7 @@ function takeCatalog(c,opts){
   const loose=!catalogLoaded();
   flushLayer();
   /* A CATALOG NO FOLDER FILE HOLDS stays loadable once another takes its place; one that cannot be kept stops the take, nothing changed. */
-  if(!same && !keepOutgoing()){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
+  if(!same && !keepOutgoing(!!(opts&&opts.keep))){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
   /* THE CATALOG LANDS BEFORE ANYTHING IS PRUNED FOR IT: a catalog that could not be written must
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);
@@ -617,28 +618,56 @@ const KEPT_KEY=E_KEPT_KEY;
 function keptStore(){
   try{
     const v=JSON.parse(lsGet(KEPT_KEY)||"{}");
-    return (v && typeof v==="object" && !Array.isArray(v)) ? v : null;
+    return (v && typeof v==="object" && !Array.isArray(v)) ? keptRead(v) : null;
   }catch(e){ return null; }
+}
+/* A team's catalog the shell kept before the desk left it comes as the file's own text (`text`), and is read here as any file is, once: the
+   next write of the store carries it read. One that does not read stays as it came. */
+const keptTexts=new Map();
+function keptRead(all){
+  Object.keys(all).forEach(k=>{
+    const r=all[k];
+    if(!r || typeof r!=="object" || typeof r.text!=="string") return;
+    if(!keptTexts.has(r.text)){ let c=null; try{ c=parseCatalogFile(r.text); }catch(e){ c=null; } keptTexts.set(r.text, c ? pinned(c) : null); }
+    const c=keptTexts.get(r.text);
+    if(!c) return;
+    all[k]=Object.assign({}, r, {catalog:c});
+    delete all[k].text;
+  });
+  return all;
+}
+/* THE TEAM THE CATALOG IN USE CAME FROM, where this desk is on it no more: {team, name}, else null. By the mark of a catalog kept before
+   its team was left, else by the lead that signed it, whose row says the desk was taken off. */
+const onTeam=id=>teamLeads().some(l=>l.team===id && !l.removed && !l.off);
+function heldOff(){
+  const held=storedCatalog(), id=held ? String(held.id||"") : "", all=id ? keptStore() : null, r=all && all[id];
+  if(!id) return null;
+  if(r && r.left && !onTeam(String(r.left.team))) return {team:String(r.left.team||""), name:String(r.left.name||"")};
+  const print=heldCatalogPrint(), l=print ? teamLeads().find(x=>x.print===print && (x.removed || x.off)) : null;
+  return l ? {team:l.team, name:teamNameOf(l)} : null;
 }
 /* CHECKED, NOT ATTEMPTED: the value is read back, because a write that reports success and is not there is the failure that lies cheapest. */
 function keptWrite(all){
   const s=JSON.stringify(all);
   return lsSet(KEPT_KEY,s,true) && lsGet(KEPT_KEY)===s;
 }
-/* The catalog in use, kept before another takes its place: true where nothing needs keeping or it is kept, false where it could not be. */
-function keepOutgoing(){
-  const held=storedCatalog(), id=held ? String(held.id||"") : "";
-  if(!id || nsGet("CatalogFile")) return true; /* plant:kept-decide */
-  const all=keptStore();
+/* The catalog in use, kept before another takes its place: true where nothing needs keeping or it is kept, false where it could not be.
+   A file's name is no reason to keep nothing where its folder is no longer the one listed: at an order's take-over (`always`), and once
+   the desk was taken off a team. */
+function keepOutgoing(always){
+  const held=storedCatalog(), id=held ? String(held.id||"") : "", keep=always===true || teamLeads().some(l=>l.removed || l.off);
+  if(!id || (nsGet("CatalogFile") && !keep)) return true; /* plant:kept-decide */
+  const all=keptStore(), off=heldOff();
   if(!all) return false;
-  all[id]={id:id, at:Date.now(), catalog:held, from:String(nsGet("CatalogFrom")||"")};
+  const left=off || (all[id] && all[id].left);
+  all[id]=Object.assign({id:id, at:Date.now(), catalog:held, from:String(nsGet("CatalogFrom")||"")}, left ? {left:{team:left.team, name:left.name}} : {});
   return keptWrite(all);
 }
 /** The kept catalogs, oldest first. */
 function listKept(){
   const all=keptStore()||{};
   return Object.keys(all).map(k=>all[k]).filter(r=>r && r.catalog && typeof r.catalog==="object" && Array.isArray(r.catalog.cards))
-    .map(r=>({id:String(r.id||""), at:+r.at||0, from:String(r.from||""), catalog:r.catalog})).filter(r=>r.id).sort((a,b)=>a.at-b.at);
+    .map(r=>Object.assign({id:String(r.id||""), at:+r.at||0, from:String(r.from||""), catalog:r.catalog}, r.left && !onTeam(String(r.left.team)) ? {left:true} : {})).filter(r=>r.id).sort((a,b)=>a.at-b.at);
 }
 function keptCatalog(id){
   const all=keptStore(), r=all && all[id];
@@ -1169,6 +1198,8 @@ async function saveOwnWork(){
 }
 
 export {
+  heldOff,
+  keepOutgoing,
   wireCatalogDrop,
   catalogMacroCount,
   catalogIntentCount,

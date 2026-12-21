@@ -1,5 +1,5 @@
 import { E_CATALOG_KEY, E_CATALOG_STORE, catalogStoreRefusal, storedCatalog } from "./catalog.js";
-import { tellTaken } from "./catalog-file.js";
+import { heldOff, keepOutgoing, tellTaken } from "./catalog-file.js";
 import { eCatalogEject, eHasBranch } from "./host.js";
 import { esc } from "./esc.js";
 import { dismissNode } from "./motion.js";
@@ -201,6 +201,8 @@ function ejectKeys(){ return catalogKeep().concat([nsKey("CatalogNo"),nsKey("Cat
 function ejectCatalog(e){
   const at=e && e.currentTarget && e.currentTarget.nodeType===1 ? e.currentTarget : null;
   const from=originOf(at, ()=>document.getElementById("catNow"));
+  /* The catalog of a team this desk was taken off may be the only copy, and its Undo does not last: on the list first, or not ejected. */
+  if(typeof heldOff==="function" && heldOff() && !keepOutgoing(true)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return; }
   const was=putCatalogDown();
   offerUndo("Catalog ejected", ()=>undoEject(was), null, from);
 }

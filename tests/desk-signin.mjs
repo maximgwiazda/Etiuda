@@ -1041,7 +1041,7 @@ CASES.doorRequest = s => {
 const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept(", "function doorLeavesOwed(", "function signinDoorLeaves(", "function otherTeamsHeld(", "function teamPinStands("];
 const DOOR_STANDS = ["teamJoin", "signinState", "branchIdentity", "signinCertOk", "signinDoorRequest", "persistDeskEnvelope", "memberRequestDoc",
   "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew",
-  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf", "teamHandedWaits"];
+  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf", "teamHandedWaits", "keepTeamCatalogs"];
 /* `st`: {join, held, files (a Map of path to text), writes, persists, pins, roster, epochs, gone, forgot}; the door's two wiring functions with
    stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead left. `writeThrows` makes the
    write fail, and `forgetThrows` (a Set) the teams whose leaving throws. `steps`, where given, records each durable act in order:
@@ -1070,7 +1070,7 @@ function loadDoor(s, st, swap) {
     signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
     teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
     branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, teamRelayGone: st.gone || {}, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; if (st.steps) st.steps.push({ left: t }); },
-    relayMirrorOf: rt => path.join("/relay", rt), teamHandedWaits: () => false };
+    relayMirrorOf: rt => path.join("/relay", rt), teamHandedWaits: () => false, keepTeamCatalogs: () => true };
   return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept, doorLeavesOwed: typeof doorLeavesOwed === \"function\" ? doorLeavesOwed : null };")(...DOOR_STANDS.map(n => vals[n]));
 }
 const doorJoin = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
@@ -5196,8 +5196,8 @@ CASES.pickRefused = (s, swap) => {
   }
   const run = (works, visible) => {
     const st = { focus: 0, hide: 0, asked: 0, caret: 0, works };
-    const names = ["pickWin", "hidePicker", "theWindow", "signinWorksNow", "focusDesk", "hidePickNote", "caretWhich", "caretSelection", "pickTrace", "pickWithClip", "console"];
-    const vals = [{ isDestroyed: () => false, isVisible: () => visible === true }, () => { st.hide++; }, { isDestroyed: () => false }, () => { st.asked++; return st.works; },
+    const names = ["pickWin", "hidePicker", "theWindow", "signinWorksNow", "signinApart", "focusDesk", "hidePickNote", "caretWhich", "caretSelection", "pickTrace", "pickWithClip", "console"];
+    const vals = [{ isDestroyed: () => false, isVisible: () => visible === true }, () => { st.hide++; }, { isDestroyed: () => false }, () => { st.asked++; return st.works; }, () => false,
       () => { st.focus++; }, () => {}, () => { st.caret++; return Promise.resolve(null); }, () => new Promise(() => {}), () => {}, () => {}, { error() {} }];
     const f = new Function(...names, "let pickOpening = false, pickPress = 0, pickTarget = null;\n" + text + "\npickToggle();\nreturn pickOpening;");
     st.opening = f(...vals);
@@ -6318,9 +6318,9 @@ CASES.stopHidePickerShell = (s, swap) => {
       isDestroyed: () => false,
       webContents: { send: (ch, v) => { sent.push([ch, v]); } },
     };
-    const fn = new Function("theWindow", "signinView", "signinWorksNow", "pickWin", "pickTour", "pickTourGo", "askDesk",
+    const fn = new Function("theWindow", "signinView", "signinWorksNow", "signinApart", "pickWin", "pickTour", "pickTourGo", "askDesk",
       "let pickBubbleBase = null;\n" + text + "\ntellSignin();");
-    fn(theWindow, () => ({ works }), () => works, pickWin, false, "", () => {});
+    fn(theWindow, () => ({ works }), () => works, () => false, pickWin, false, "", () => {});
     return { sent, pickCalls, visible: isVis };
   };
   const stoppedVis = run(false, true);
@@ -7155,8 +7155,12 @@ const outside = outsideNames(MAIN);
    on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11).
    The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2).
    And whose the desk's key is (deskOwnerNow to deskKeyHeld, with the channel and the seat's mark let go as the sets change): which account is
-   signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4). */
-const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow",
+   signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4).
+   And the quick replies stay shut while another account's work is still on the desk (signinApart, at the key and at what the picker asks), as they
+   do on a desk that does not work; a quit keeps what was typed in an editor only once the sign-in has ended (writeSavedTabs); and a request
+   at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay). */
+const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow",
+  "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState",
   "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
@@ -7444,7 +7448,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp25", ["const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */", "const SIGNIN_RENEW_MS = 55 * 60 * 1000;"], "renewDaily");
   /* The hourly renewal for a desk with no relay channel (ds7f, ds7g): each deciding line planted alone. */
   await plantWire("dsp25a", ["const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */", "const SIGNIN_HOURLY_MS = 24 * 60 * 60 * 1000;"], "renewHourly");
-  await plantWire("dsp25b", ["  if (!live) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewHourly");
+  await plantWire("dsp25b", ["  if (!live || (typeof orderWaits === \"function\" && orderWaits())) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewHourly");
   await plantWire("dsp25c", ["    signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */", "    signinTimer = setTimeout(next, SIGNIN_RENEW_MS);"], "renewHourly");
   /* One renewal a wake (ds7h): the catch-up made to fire once per missed hour, and each guard between the resume and the late timer. */
   await plantWire("dsp25e", ["    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */",
