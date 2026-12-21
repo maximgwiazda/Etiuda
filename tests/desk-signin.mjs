@@ -5196,8 +5196,8 @@ CASES.pickRefused = (s, swap) => {
   }
   const run = (works, visible) => {
     const st = { focus: 0, hide: 0, asked: 0, caret: 0, works };
-    const names = ["pickWin", "hidePicker", "theWindow", "signinWorksNow", "focusDesk", "hidePickNote", "caretWhich", "caretSelection", "pickTrace", "pickWithClip", "console"];
-    const vals = [{ isDestroyed: () => false, isVisible: () => visible === true }, () => { st.hide++; }, { isDestroyed: () => false }, () => { st.asked++; return st.works; },
+    const names = ["pickWin", "hidePicker", "theWindow", "signinWorksNow", "signinApart", "focusDesk", "hidePickNote", "caretWhich", "caretSelection", "pickTrace", "pickWithClip", "console"];
+    const vals = [{ isDestroyed: () => false, isVisible: () => visible === true }, () => { st.hide++; }, { isDestroyed: () => false }, () => { st.asked++; return st.works; }, () => false,
       () => { st.focus++; }, () => {}, () => { st.caret++; return Promise.resolve(null); }, () => new Promise(() => {}), () => {}, () => {}, { error() {} }];
     const f = new Function(...names, "let pickOpening = false, pickPress = 0, pickTarget = null;\n" + text + "\npickToggle();\nreturn pickOpening;");
     st.opening = f(...vals);
@@ -6318,9 +6318,9 @@ CASES.stopHidePickerShell = (s, swap) => {
       isDestroyed: () => false,
       webContents: { send: (ch, v) => { sent.push([ch, v]); } },
     };
-    const fn = new Function("theWindow", "signinView", "signinWorksNow", "pickWin", "pickTour", "pickTourGo", "askDesk",
+    const fn = new Function("theWindow", "signinView", "signinWorksNow", "signinApart", "pickWin", "pickTour", "pickTourGo", "askDesk",
       "let pickBubbleBase = null;\n" + text + "\ntellSignin();");
-    fn(theWindow, () => ({ works }), () => works, pickWin, false, "", () => {});
+    fn(theWindow, () => ({ works }), () => works, () => false, pickWin, false, "", () => {});
     return { sent, pickCalls, visible: isVis };
   };
   const stoppedVis = run(false, true);
@@ -7155,8 +7155,12 @@ const outside = outsideNames(MAIN);
    on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11).
    The Reset alone asks whether anyone is signed in: signed out it removes nothing (tests/desk-store-shell.mjs rs2).
    And whose the desk's key is (deskOwnerNow to deskKeyHeld, with the channel and the seat's mark let go as the sets change): which account is
-   signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4). */
-const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow",
+   signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4).
+   And the quick replies stay shut while another account's work is still on the desk (signinApart, at the key and at what the picker asks), as they
+   do on a desk that does not work; a quit keeps what was typed in an editor only once the sign-in has ended (writeSavedTabs); and a request
+   at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay). */
+const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow",
+  "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState",
   "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),

@@ -607,6 +607,40 @@ function addRun(src) {
     rows.left = { before, after: joinNow(D) === B.id };
     rows.left.ok = before === "" && rows.left.after;
   }
+  /* The person's own request elsewhere gives way: taken back, where it was sent on the relay first, and the ordered team asked. One already
+     let in stays, and one stands where the order has no door to go to. */
+  {
+    const own = sent => {
+      const D = fresh(), A = teamAhead(), B = teamAhead();
+      orderedSeat(D, { doors: [A, B] });
+      D.peek("signinDoorJoin(0, true); 0");
+      const began = joinNow(D) === A.id, request = path.join(D.mirror(A.rt), "desks", D.me.id, "join.json");
+      if (sent) {
+        fs.mkdirSync(D.mirror(A.rt), { recursive: true });
+        D.peek("signinDoorKept(" + JSON.stringify(A.id) + ", " + JSON.stringify(D.mirror(A.rt)) + ", " + JSON.stringify(hex(16)) + "); requestSent = () => true; 0");
+      }
+      return { D, A, B, request, began: began && fs.existsSync(request) === sent };
+    };
+    const a = own(false);
+    orderedSeat(a.D, { doors: [a.A, a.B], orders: joining(a.B) });
+    a.D.peek("signinOrderNow(); 0");
+    const b = own(true);
+    orderedSeat(b.D, { doors: [b.A, b.B], orders: joining(b.B) });
+    b.D.peek("signinOrderNow(); 0");
+    const backFirst = b.D.peek("!!teamJoin && teamJoin.team === " + JSON.stringify(b.A.id) + " && teamJoin.invite.relay.withdrawing === true") && !fs.existsSync(b.request);
+    b.D.peek("refusedWithdrawEnds(teamJoin); 0");
+    const c = own(true);
+    memberOf(c.D, c.A);
+    orderedSeat(c.D, { doors: [c.A, c.B], orders: joining(c.B) });
+    c.D.peek("signinOrderNow(); 0");
+    const d = own(true);
+    orderedSeat(d.D, { doors: [d.A], orders: joining(d.B) });
+    d.D.peek("signinOrderNow(); 0");
+    const asks = x => joinNow(x.D) === x.B.id && x.D.peek("!!teamJoin.order") && !pinned(x.D, x.A);
+    rows.own = { began: a.began && b.began && c.began && d.began, unsent: asks(a), backFirst, sent: asks(b), letIn: pinned(c.D, c.A) && !pinned(c.D, c.B) && joinNow(c.D) === "",
+      noDoor: joinNow(d.D) === d.A.id && d.D.peek("teamJoin.invite.relay.withdrawing !== true") && fs.existsSync(d.request) };
+    rows.own.ok = Object.values(rows.own).every(x => x === true);
+  }
   /* A desk on another team is moved, never added beside it. */
   {
     const D = fresh(), T = memberOf(D, teamOn(D)), B = teamAhead();
@@ -757,7 +791,7 @@ const CASES = {
   mr9: [memberRun, "a desk already admitted to the new team takes a move into it without a join left waiting: the channel follows the new team as a member's, the settle completes, and the copy it owes is written"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
   mr10: [keptRun, "the catalog of a team a move leaves is kept on the desk's own list, readable after a restart; where it cannot be kept the team is not left, and the next try leaves it; taken off and added to another team, on the old roster or not, the desk goes the same way, and added back it stays or asks again"],
-  mr11: [addRun, "an order with no move joins the team it names and no other, none with no door for it, none the person left since, and none beside a team the desk is on"],
+  mr11: [addRun, "an order with no move joins the team it names and no other, none with no door for it, none the person left since, and none beside a team the desk is on; the person's own request elsewhere is taken back first"],
   mr12: [goneRun, "the order gone, an add stops asking and a move ends on the team it was leaving, whose catalog still opens; a join the person pressed stands"],
   mr13: [arriveRun, "let in by an order, the team's catalog is handed to the page to take at a gap, again after a restart, and no more once taken"],
   mr14: [ordersReadRun, "orders are read field by field, kept with the seat and its file, and replaced only by an answer with a certificate"],
