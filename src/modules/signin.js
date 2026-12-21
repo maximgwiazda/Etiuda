@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -109,8 +109,10 @@ function signinRead(v){
 function signinInvitedRead(v){
   if(!Array.isArray(v)) return [];
   const name=s=>typeof s==="string" && s.length<=120 ? s : "";
+  /* `leaves` {name, leader} where the Join moves the person off another team, either "" where it is not known. */
+  const leaves=l=>l && typeof l==="object" ? {leaves:{name:name(l.name), leader:name(l.leader)}} : {};
   return v.filter(x=>x && Number.isInteger(x.n) && x.n>=0 && x.n<8).slice(0,8)
-    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true, offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */
+    .map(x=>Object.assign({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true, offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true}, leaves(x.leaves))); /* plant:read-offered */
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
@@ -983,9 +985,15 @@ function signinCopyHtml(act){
 /* THE JOIN ROWS (board 1017): each waiting invitation, who invites and to which team, with one Join naming its place; under them the
    refusal's one line where the last Join was refused. In the row's own form, as the doors are drawn. */
 function signinInvitedHtml(invited, refused){
-  return (invited||[]).map(x=>'<div class="sgn-code sgn-invite" data-signin-invite-row><span>'+esc(signinInvitedLine(x))+'</span>'
+  return (invited||[]).map(x=>'<div class="sgn-code sgn-invite" data-signin-invite-row><span>'+esc(signinInvitedLine(x))+signinLeavesHtml(x)+'</span>'
     +signinInviteJoinHtml(x)+'</div>').join("")
     +(refused ? signinJoinRefusedHtml() : "");
+}
+/* Under a row's line, the team its Join takes the person off; nothing on a row whose Join is gone. */
+function signinLeavesSaid(x){ return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead); }
+function signinLeavesHtml(x){
+  const said=signinLeavesSaid(x);
+  return said ? '<small>'+esc(said)+'</small>' : "";
 }
 /* A row's Join, or none where the lead's Accept it offers has ended (the shell's `ended`): the service would no longer take it. */
 function signinInviteJoinHtml(x){
@@ -1260,7 +1268,7 @@ function signinAct(act, btn){
     if(inBub && signinOpen) closeSigninPanel();
     const onDoor=!!(btn && typeof btn.closest==="function" && btn.closest("#firstSignin"));
     openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : "", origin:inBub ? null : btn,
-      offered:x.offered===true, passed:x.passed===true, fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "", /* plant:confirm-offered-pass */
+      leaves:x.leaves, offered:x.offered===true, passed:x.passed===true, fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "", /* plant:confirm-offered-pass */
       onJoin:k=>signinJoinYes(k).then(r=>{ if(inBub && r && r.refused) openSigninPanel(); return r; })}); /* plant:join-confirm-first */
     return Promise.resolve(null);
   }
@@ -1302,7 +1310,7 @@ function signinJoinRefusedNow(){ return signinJoinRefused; }
 /* THE INVITATIONS ASKED FROM THE ACCOUNT BUTTON (board 1017): a blue bubble hung from it while invitations wait and the panel is shut,
    one row each with its Join, the refusal's line under them; Not now leaves these invitations to the panel and Account for this run. */
 let inviteShut="", inviteClose=null;
-function inviteKey(v){ return JSON.stringify((v.invited||[]).map(x=>[x.n, x.lead, x.team])); }
+function inviteKey(v){ return JSON.stringify((v.invited||[]).map(x=>[x.n, x.lead, x.team, x.leaves])); }
 function syncInviteAsk(){
   if(typeof document==="undefined" || typeof document.createElement!=="function") return;
   const v=signinV, btn=$("#signinBtn");
@@ -1604,6 +1612,7 @@ export {
   signinClicks,
   signinInvitedHtml,
   signinInvitedLine,
+  signinLeavesSaid,
   signinInviteJoinHtml,
   signinInviteHeading,
   signinJoinRefusedHtml,

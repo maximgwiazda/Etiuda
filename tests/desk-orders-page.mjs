@@ -18,6 +18,7 @@
  *   op9  taken off, one bubble at the catalog's name says so while its catalog is in use; it, the moved and the in-use bubble stay closed
  *        across a restart, and a later one is said again
  *   op10 a team or a leader with no name kept gets whole sentences
+ *   op11 moved by the person's own Join of an invitation: the bubble says the move and what stays in use, and no administrator
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -392,6 +393,23 @@ legs.op10 = async () => {
     check(!off.length && e.card.indexOf(w.joining) >= 0 && e.card.indexOf(w.note) >= 0, "op10 no name kept: whole sentences, " + lang, { off, got, card: e.card });
   }
 };
+/* op11: the same move made by an invitation names no administrator, whichever names are kept, and on a computer that held no old team. */
+legs.op11 = async () => {
+  const W = { en: [["Moved to Claims Porto", "Claims Lodz stays in use until Claims Porto's catalog arrives."], ["Moved to another team", "Claims Lodz stays in use until the new team's catalog arrives."],
+    ["Moved to Claims Porto", "The current catalog stays in use until Claims Porto's catalog arrives."], ["Added to Claims Porto", "The catalog arrives once Marta Lis's Studio lets this computer in. Nothing is needed here."]],
+  pl: [["Przeniesiono do zespołu Claims Porto", "Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje Claims Lodz."], ["Przeniesiono do innego zespołu", "Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje Claims Lodz."],
+    ["Przeniesiono do zespołu Claims Porto", "Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog."], ["Dodano do zespołu Claims Porto", "Katalog pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer. Nic tu nie trzeba robić."]] };
+  for (const lang of ["en", "pl"]) {
+    const page = await desk(base({}), { lang }), got = [];
+    const say = async (order, leads) => { await set(page, { view: { sealed: null, join: null, joined: null, order: Object.assign({}, ORDER, { invited: true }, order), leads: leads || [row(OLD), row(NEW, { admitted: false, name: "" })] } }); const b = await bubble(page); got.push(b && [b.title, b.line]); };
+    await say({ at: 11000, from: MOVE.from });
+    await say({ at: 12000, name: "", from: MOVE.from });
+    await say({ at: 13000, from: { team: OLD.team, name: "" } }, [row(OLD, { name: "" }), row(NEW, { admitted: false, name: "" })]);
+    await say({ at: 14000 });
+    check(JSON.stringify(got) === JSON.stringify(W[lang]), "op11 moved by an invitation, no administrator is named, " + lang, got);
+    await page.close();
+  }
+};
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
@@ -401,7 +419,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 19;
+const EXPECTED = 21;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

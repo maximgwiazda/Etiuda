@@ -22,6 +22,9 @@
  * (dji25) One passed to the owner says its Join sends the request to the owner, headed as a request, and once pressed that it now waits
  * there; one on no team names none; neither puts a
  * stand-in where the team would be, English and Polish; the heading follows the rows. (dji26) An offered Join not reached says so plainly.
+ * (dji28) Someone on another team of the licence is told which team the Join takes them off, on the row and on the confirm, in whole
+ * sentences where a name is not kept, English and Polish; nobody else is. (dji29) Where the Join moved the person, the order brings the
+ * desk there and no knock is owed; the order keeps that an invitation made it.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
  * built page (engine/etiuda.html) in headless Chrome for dji1 and the bubble. No window, no provider, no service reached.
@@ -52,7 +55,7 @@ const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHELL_PLANTS = 40, PAGE_PLANTS = 35;
-const EXPECTED = 30 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const EXPECTED = 32 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -848,6 +851,59 @@ async function builtPage() {
   return out;
 }
 
+/* dji28: `leaves` kept from the answer, the address vouched or not, handed by place, and said on the row and on the confirm: one
+   sentence for each name there is, the default name of a team counted as none; on a row that moves nobody, nothing. */
+CASES.leaves = async (pg, tj) => {
+  const P = pg || PG, T = tj || TJM, S = shellOf(), L = { name: "Claims Lodz", leader: "Marta Lis" };
+  const read = S.signinInvitedOf([Object.assign({}, ANSWER_INVITED[0], { leaves: { name: "Claims Lodz", leader: "Marta Lis", team: TEAM } }), Object.assign({}, ANSWER_INVITED[1], { lead: { person: ANSWER_INVITED[1].lead.person, name: null }, leaves: L }),
+    Object.assign({}, ANSWER_INVITED[0], { leaves: { name: null, leader: "<b>" } })]), view = S.signinInvitedView(read);
+  const shell = JSON.stringify(view[0].leaves) === JSON.stringify(L) && JSON.stringify(view[1].leaves) === JSON.stringify(L) && view[1].confirm === true && view[1].lead === "" && view[1].team === "" && JSON.stringify(view[2].leaves) === JSON.stringify({ name: "", leader: "" });
+  const EN_END = ", whose catalog stays in use until Front desk's arrives.", PL_END = " Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu Front desk.";
+  const EN_NEW = ", whose catalog stays in use until the new team's arrives.", PL_NEW = " Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.";
+  const said = [
+    [L, "Front desk", "This account is on Claims Lodz, led by Marta Lis. Joining Front desk takes it off Claims Lodz" + EN_END, "To konto należy do zespołu Claims Lodz (prowadzi: Marta Lis). Dołączenie do zespołu Front desk oznacza odejście z zespołu Claims Lodz." + PL_END],
+    [{ name: "Claims Lodz", leader: "" }, "Front desk", "This account is on Claims Lodz. Joining Front desk takes it off Claims Lodz" + EN_END, "To konto należy do zespołu Claims Lodz. Dołączenie do zespołu Front desk oznacza odejście z zespołu Claims Lodz." + PL_END],
+    [{ name: "", leader: "Marta Lis" }, "Front desk", "This account is on Marta Lis's team. Joining Front desk takes it off that team" + EN_END, "To konto należy do zespołu, który prowadzi Marta Lis. Dołączenie do zespołu Front desk oznacza odejście z tamtego zespołu." + PL_END],
+    [{ name: "Marta Lis's team", leader: "Marta Lis" }, "", "This account is on Marta Lis's team. Joining the new team takes it off that team" + EN_NEW, "To konto należy do zespołu, który prowadzi Marta Lis. Dołączenie do nowego zespołu oznacza odejście z tamtego zespołu." + PL_NEW],
+    [{ name: "", leader: "" }, "Front desk", "This account is on another team. Joining Front desk takes it off that team" + EN_END, "To konto należy do innego zespołu. Dołączenie do zespołu Front desk oznacza odejście z tamtego zespołu." + PL_END],
+    [{ name: "", leader: "" }, "", "This account is on another team. Joining the new team takes it off that team" + EN_NEW, "To konto należy do innego zespołu. Dołączenie do nowego zespołu oznacza odejście z tamtego zespołu." + PL_NEW],
+    [L, "", "This account is on Claims Lodz, led by Marta Lis. Joining the new team takes it off Claims Lodz" + EN_NEW, "To konto należy do zespołu Claims Lodz (prowadzi: Marta Lis). Dołączenie do nowego zespołu oznacza odejście z zespołu Claims Lodz." + PL_NEW],
+    [{ name: "Claims Lodz", leader: "" }, "", "This account is on Claims Lodz. Joining the new team takes it off Claims Lodz" + EN_NEW, "To konto należy do zespołu Claims Lodz. Dołączenie do nowego zespołu oznacza odejście z zespołu Claims Lodz." + PL_NEW],
+  ];
+  const off = [];
+  try {
+    /* The last four again on an invitation the leader has yet to confirm, which names neither the team nor the leader. */
+    const unvouched = { lead: "", team: "", id: "", confirm: true };
+    for (const [leaves, team, en, pl, over] of said.concat(said.filter(x => !x[1]).map(x => x.concat(unvouched)))) for (const [lang, want] of [["en", en], ["pl", pl]]) {
+      const v = Object.assign({}, VIEWS.noteam, { invited: [Object.assign({}, PAGE_INVITED[0], { team: team, leaves: leaves }, over)] });
+      hostOn(v, {}); P.signinChanged(v, false); hostOff();
+      const d = drawn(v, lang, pg);
+      d.full = drawn(Object.assign({}, v, VIEWS.none, { invited: v.invited }), lang, pg).full;
+      if (![d.door, d.acct, d.full].every(h => words(h).split(want).length === 2)) off.push(lang + " row: " + words(d.acct));
+      hostOn(v, {});
+      storage.lsSet("eUiLang", lang);
+      P.signinChanged(v, false);
+      await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "0" : null) });
+      if (words(T.teamJoinEmptyHtml()).split(want).length !== 2) off.push(lang + " confirm: " + words(T.teamJoinEmptyHtml()));
+      const b = { getAttribute: a => (a === "data-join" ? "back" : null) };
+      T.wireTeamJoinEmpty({ querySelectorAll: () => [b] });
+      if (b.onclick) await b.onclick();
+    }
+  } finally { storage.lsSet("eUiLang", "en"); hostOff(); storage.lsDel("eJoinToldOwed"); }
+  const none = drawn(Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED }), "en", pg);
+  if (off.length) console.log("    (" + off[0] + ")");
+  return shell && !off.length && !has(words(none.acct), "This account is on") && !has(words(none.acct), "takes it off");
+};
+/* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone; an order naming another team leaves it. The
+   order read keeps `invited` only where it is true. */
+CASES.knockMoved = () => {
+  const S = shellOf(), door = { team: TEAM, lead: LEAD_KEY, rt: "1".repeat(32) }, held = to => ({ cert: {}, doors: [door], joinKnock: { team: TEAM, lead: LEAD_KEY }, orders: { joining: { team: to, name: "", leader: "", at: 5 }, off: [] } });
+  const io = { held: held(TEAM), saved: 0, joins: [], told: 0 }, T = shellOf(null, io), took = T.signinJoinKnockNow(), other = S.signinJoinKnockOf(held(OTHER_TEAM), [{ n: 0 }]);
+  const read = new Function(lineOf("const SIGNIN_OFF_MAX =") + "\n" + fnOf("function signinOrdersOf(") + "\nreturn signinOrdersOf;")(), j = { team: TEAM, name: "Front desk", leader: "Ada", at: 5 };
+  return took === false && !io.held.joinKnock && io.saved === 1 && io.joins.length === 0 && !!io.held.orders.joining && other.n === 0
+    && read({ joining: Object.assign({ invited: true }, j) }).joining.invited === true && !("invited" in read({ joining: Object.assign({ invited: 1 }, j) }).joining);
+};
+
 /* ---- the run -------------------------------------------------------------------------------------------------------------- */
 if (sliced) console.log("  (the slices did not load: " + sliced + ")");
 if (knockSliced) console.log("  (the knock's slice did not load: " + knockSliced + ")");
@@ -887,6 +943,8 @@ check(await run("pageOfferSaid"), "dji23 an offered row's Join that became a req
 check(await run("confirmOffered"), "dji24 an offered row's Join opens the confirm first, naming the acceptance and its end, and its Join asks once");
 check(await run("pageOfferedKinds"), "dji25 a row passed to the owner says its Join sends the request to the owner, headed as a request, and its confirm says the same; one on no team names none; no stand-in for the team, English and Polish; the heading follows the rows");
 check(await run("pageOfferUnreached"), "dji26 an offered row's Join that reached nobody keeps the row and says the service was not reached");
+check(await run("leaves"), "dji28 an invitation to someone on another team says on its row and on its confirm which team the Join takes them off, whole sentences where a name is not kept, English and Polish; any other invitation says nothing of it");
+check(await run("knockMoved"), "dji29 a Join that moved the person owes no knock once the order names the team, and the order keeps that an invitation made it");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 
 /* ---- the plants ----------------------------------------------------------------------------------------------------------- */
@@ -911,7 +969,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp5", ["if (said === \"waiting\") Object.assign(out, { joinWait: lead }, lead === \"-\" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */", ""],
     "settle", "join-wait cut: a confirm waiting would leave the desk saying nothing waits");
   await plantShell("djp6", ["storeServiceAt(\"ask\")].indexOf(String(url)) < 0", "].indexOf(String(url)) < 0"], "join", "the service's door without ask: the Join would never leave");
-  await plantShell("djp7", ["return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || \"\", id: x.team || \"\", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */",
+  await plantShell("djp7", ["return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || \"\", id: x.team || \"\", until: x.until }, x.confirm ? { confirm: true } : {}, x.leaves ? { leaves: x.leaves } : {})); /* plant:invited-view */",
     "return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || \"\", id: x.team || \"\", until: x.until, person: x.lead.person }, x.confirm ? { confirm: true } : {}));"],
     "shellInvited", "invited-view handing the pseudonym: the page would hold the lead's key");
   await plantShell("djp16", ["if (w === \"-\") return ans && !(ans.holding && [\"team\", \"org\", \"own\"].indexOf(ans.holding.on) >= 0) ? w : \"\"; /* plant:join-wait-nameless */", ""],
@@ -936,7 +994,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp38", ["if (res.status === 403 && j && j.reason === \"signin\") return \"signin\"; /* plant:join-signin */", ""], "join", "join-signin cut: a 403 signin answer would read as refused");
   await plantShell("djp28", ["if (res.status === 409 && j && j.reason === \"full\") return \"full\"; /* plant:join-full */", ""], "join", "join-full cut: a 409 full answer would read as refused");
   await plantShell("djp29", ["if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "if (!inv || said === \"unreached\" || said === \"stale\" || said === \"signin\") return held;"], "settle", "join-full-kept cut: a full answer would drop the invitation");
-  await plantShell("djp39", [", e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {})); /* plant:invited-offered */", "));"], "shellOffered", "invited-offered cut: the Accept would read as an invitation");
+  await plantShell("djp39", [", e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {}, /* plant:invited-offered */", ","], "shellOffered", "invited-offered cut: the Accept would read as an invitation");
   await plantShell("djp40", ["list[i] && list[i].offered ? ", "false ? "], "shellOffered", "offered-view cut: the page would not be told the row is an Accept");
   await plantShell("djp41", ["now >= list[i].until ? { ended: true } : {}", "{}"], "shellOffered", "offered-view without its end: an ended Accept would still be drawn with a Join");
   await plantShell("djp42", ["if (!inv || !inv.offered || said !== \"waiting\") return signinJoinSettle(held, n, said, now); /* plant:offer-settle */", "return signinJoinSettle(held, n, said, now);"], "offerSettle", "offer-settle cut: a request again would wait on a confirm and owe a knock");
@@ -955,7 +1013,7 @@ if (!PLANTS_OFF && !sliced) {
     check(red, id + " " + line);
   }
   await plantPage("djp73", ["  if(k===\"removed\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.\"))+'</p>'; /* plant:join-removed-said */\n", ""], "joinRemoved", "join-removed-said cut: a removed person's Join would be told to ask for a new invitation");
-  await plantPage("djp47", [", offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */", "}));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
+  await plantPage("djp47", [", offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true}, leaves(x.leaves))); /* plant:read-offered */", "}, leaves(x.leaves)));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
   await plantPage("djp48", ["if(x.offered) return signinOfferedLine(x); /* plant:offered-line */", ""], "pageOffered", "offered-line cut: an Accept would say it invites");
   await plantPage("djp49", ["if(x.ended) return \"\"; /* plant:offered-no-join */", ""], "pageOffered", "offered-no-join cut: an ended Accept would be drawn with a Join");
   await plantPage("djp50", ["if(x.ended) return named(", "if(0) return named("], "pageOffered", "offered-ended-line cut: an ended Accept would not say it ended");

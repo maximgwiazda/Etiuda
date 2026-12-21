@@ -22,7 +22,7 @@ import { plGenitive, plFirstName } from "./polish.js";
 let joinNow=null;                 // the shell's last answer: {sealed:{file,team}|null, join:{...}|null, leads:[{team,print,admitted,lead,name?,folder,removed,policy}]}
 let joinShut="";                  // the answer the agent last hid the bubble on
 let joinMode="";                  // "" | "confirm": the invitation to the account's address, held on the page until it is answered
-let joinOffer=null;               // {email:true, n, lead, name, team, until, origin, fromSel, onJoin, onCancel} for that invitation
+let joinOffer=null;               // {email:true, n, lead, name, team, until, leaves, origin, fromSel, onJoin, onCancel} for that invitation
 let lapseUp="";                   // "team|step|until" of the lapse notice on screen
 const lapseDismissed=new Set();   // the same keys, dismissed here while the shell's answer is on its way
 let joinGate=null;                // door gate wired from main.js to avoid a signin.js <-> team-join.js import cycle
@@ -141,13 +141,15 @@ function teamJoinShown(){
   return !!joinNow && (!!joinNow.join || !!joinNow.sealed);
 }
 /* AN ADMINISTRATOR'S ORDER under way, as the shell says it: {team, name, leader, at, seen, from?: {team, name}} with `from` for a move; null
-   where none is. Who gave it is never told to this desk, so no word here says. */
+   where none is, and `invited` where the person's own Join of an invitation moved them. Who gave another is never told to this desk, so no
+   word here says. */
 function teamOrder(){ return (joinNow && joinNow.order) || null; }
 const orderText=s=>typeof s==="string" && s.length<=120 && !/[\u0000-\u001f\u007f]/.test(s) ? s.trim() : "";
 function orderTook(v){
   if(!v || typeof v!=="object" || !SEALED_ID_RE.test(String(v.team))) return null;
   const out={team:v.team, name:v2TeamNameWhy(v.name)==="" ? v.name : "", leader:orderText(v.leader), at:+v.at||0, seen:v.seen===true};
   if(v.from && SEALED_ID_RE.test(String(v.from.team))) out.from={team:v.from.team, name:v2TeamNameWhy(v.from.name)==="" ? v.from.name : ""};
+  if(v.invited===true) out.invited=true;
   return out;
 }
 /* The catalog of the team an order let this desk into: {team, name, leader, file} until the page has taken it, {..., in:true} after. */
@@ -162,7 +164,23 @@ function onTeamArrived(fn){ arrivedHeard=fn; }
 function teamArrivedTold(step){ return joinAsk("arrived",step); }
 /* The name an order's team has of its own, "" where none is kept: then every sentence below is a whole one that names no team. */
 function orderNamed(o){ return isDefaultName(o.name,o.leader) ? "" : o.name; }
-const orderFill=(s,vals)=>String(s).replace(/\{(TEAM|NEW|OLD|LEADER)\}/g,(m,k)=>vals[k]);
+const orderFill=(s,vals)=>String(s).replace(/\{(TEAM|NEW|OLD|LEADER|OLDLEAD)\}/g,(m,k)=>vals[k]);
+/* WHAT A JOIN TAKES THE PERSON OFF, for the invitation's row and its confirm: `leaves` {name, leader} of the team left, `team` and `lead` those of
+   the invitation. A whole sentence for each name that is not kept; "" where the Join moves nobody. */
+function leavesSaid(leaves, team, lead){
+  if(!leaves) return "";
+  const old=isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name||""), who=leadFull(leaves.leader), to=isDefaultName(team, lead) ? "" : String(team||"");
+  const s=to
+    ? old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.")
+      : old ? t("This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.")
+      : who ? t("This account is on {OLDLEAD}'s team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.")
+      : t("This account is on another team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.")
+    : old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.")
+      : old ? t("This account is on {OLD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.")
+      : who ? t("This account is on {OLDLEAD}'s team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.")
+      : t("This account is on another team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.");
+  return orderFill(s,{OLD:old, OLDLEAD:who, NEW:to});
+}
 /* The team left at a move, by its own name; the catalog in use where it has none. */
 function orderFromSaid(o){
   const l=teamLeads().find(x=>x.team===o.from.team);
@@ -211,10 +229,12 @@ function orderParts(){
   const who=leadFull(o.leader), n=orderNamed(o), old=o.from ? orderFromSaid(o) : "";
   const said=o.from
     ? {title:n ? orderFill(t("Moved to {NEW}"),{NEW:n}) : t("Moved to another team"),
-       line:n ? orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."),{OLD:old, NEW:n})
+       line:o.invited ? orderFill(n ? t("{OLD} stays in use until {NEW}'s catalog arrives.") : t("{OLD} stays in use until the new team's catalog arrives."),{OLD:old, NEW:n})
+         : n ? orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."),{OLD:old, NEW:n})
          : orderFill(t("By an administrator. {OLD} stays in use until the new team's catalog arrives."),{OLD:old})}
     : {title:n ? orderFill(t("Added to {TEAM}"),{TEAM:n}) : t("Added to a team"),
-       line:who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."),{LEADER:who})
+       line:o.invited ? orderJoinNote(o)
+         : who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."),{LEADER:who})
          : t("By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.")};
   return Object.assign(said,{key:o.at+"|"+o.team, told:()=>joinAsk("order-seen",String(o.at))});
 }
@@ -626,7 +646,7 @@ function joinConfirmParts(o){
   const lead=String(o.lead||"").trim(), team=confirmTeamName(o) || (o.team && !o.passed ? teamSaid("", o.lead) : ""), email=o.email===true;
   let title=team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
   if(o.left) title=(team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
-  const line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
+  const line=leavesSaid(o.leaves, o.name, o.lead), acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
     who:o.offered ? offeredWho(lead, team, o.passed===true) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
     later:!lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
@@ -861,11 +881,11 @@ function inviteConfirmFrom(){
   };
 }
 /* THE CONFIRM FOR AN INVITATION TO THE ACCOUNT'S ADDRESS: its row's Join opens it, and its own Join calls `x.onJoin(x.n)`.
-   x: {n, lead, name, team (the id, or ""), until (as the row says it), origin, fromSel, onJoin, onCancel}. */
+   x: {n, lead, name, team (the id, or ""), until (as the row says it), leaves, origin, fromSel, onJoin, onCancel}. */
 function openInviteConfirm(x){
   if(!x || !Number.isInteger(x.n) || typeof x.onJoin!=="function") return false;
   joinOffer={email:true, n:x.n, lead:String(x.lead||""), name:String(x.name||""), team:SEALED_ID_RE.test(String(x.team||"")) ? String(x.team) : "",
-    until:String(x.until||""), offered:x.offered===true, passed:x.offered===true && x.passed===true, origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
+    until:String(x.until||""), offered:x.offered===true, passed:x.offered===true && x.passed===true, leaves:x.leaves||null, origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
   joinShut="";
   joinMode="confirm"; /* plant:email-confirm-first */
   paintJoin();
@@ -948,4 +968,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
