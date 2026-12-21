@@ -11882,9 +11882,9 @@ function signinDoorsShown(held, now) {
   return (held.doors || []).map((d, n) => {
     if (!signinDoorAddressOk(d, SIGNIN_DESK_PACKED)) return null; /* plant:door-address-offer */
     /* Machine policy binds a door as it binds an invitation (inviteDoor); a team pinned under another lead is no door, as it is no
-       invitation (inviteSettled). */
+       invitation (inviteSettled), but where an administrator's order names it (orderUnpins). */
     if (inviteDoor({ lead: { public: d.lead } })) return null; /* plant:door-policy */
-    const pin = teamPins[d.team];
+    const pin = typeof orderUnpins === "function" && orderUnpins(held, d) ? null : teamPins[d.team];
     if (pin && (pin.keyId !== d.keyId || pin.public !== d.lead)) return null; /* plant:door-pinned */
     let host = "";
     try { host = new URL(d.url).host; } catch { host = ""; }
@@ -11908,11 +11908,12 @@ function signinDoorJoin(n, chose) {
   if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
+  const pins = !teamPins[d.team] || (typeof orderUnpins === "function" && orderUnpins(held, d)); /* the key it is pinned under is this door's */
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
     handed: teamHanded.has(d.team) || newestEpoch(d.team) > (teamEpochSeen[d.team] || 0),
-    name: chose === true ? deskTitle() : "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: !teamPins[d.team], before: before,
+    name: chose === true ? deskTitle() : "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: pins, before: before,
       relay: { rt: d.rt, url: d.url, door: true, box: d.box } } }; /* plant:door-join-box */
-  if (!teamPins[d.team]) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; }
+  if (pins) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; }
   teamPinFrom[d.team] = "invite";
   /* The press asks again: a leave kept for this team is lifted, and Cancel puts it back (`before`). */
   delete teamLeft[d.team]; teamBarred.delete(d.team); /* plant:door-join-unbar */
@@ -12079,12 +12080,12 @@ function signinMoveNow(ordered) {
   const roster = teamRoster[m.team], pin = pinTrusted(m.team);
   const member = !!pin && pin.public === m.lead && newestEpoch(m.team) > 0 && !!roster && Array.isArray(roster.desks)
     && roster.desks.indexOf(me.id) >= 0; /* plant:move-member */
-  const nonce = crypto.randomBytes(32).toString("hex");
+  const nonce = crypto.randomBytes(32).toString("hex"), pins = !teamPins[m.team] || (typeof orderUnpins === "function" && orderUnpins(held, m));
   if (!member) teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
-    name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
+    name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: pins, before: inviteBeforeFor(m.team, null),
       relay: { rt: m.rt, url: m.url, door: true, box: m.box } } }; /* plant:move-join */
   else teamJoin = null;
-  if (!teamPins[m.team]) teamPins[m.team] = { keyId: m.keyId, public: m.lead };
+  if (pins) teamPins[m.team] = { keyId: m.keyId, public: m.lead };
   if (!member) teamPinFrom[m.team] = "invite";
   delete teamLeft[m.team]; teamBarred.delete(m.team);
   let host = "";
@@ -12220,13 +12221,20 @@ function orderMove(held, want) {
 }
 /* The entry of the orders that took this desk off team `t`, or undefined. */
 function orderTook(held, want, t) { return ((held.orders && held.orders.off) || []).concat(want.from || []).find(x => x.team === t); }
+/* Whether the door `d` ({team, keyId, lead}) of the team an administrator's order names stands under another key than the one this desk pinned for
+   that team before it was taken off. The service signed the door, so its key takes the pin's place, and Cancel puts the pin back. A pin that
+   stands, and that of a team no order names, is never moved so. */
+function orderUnpins(held, d) {
+  const want = held && held.orders && held.orders.joining, pin = teamPins[d.team];
+  return !!want && want.team === d.team && !!pin && !teamPinStands(d.team) && (pin.keyId !== d.keyId || pin.public !== d.lead);
+}
 /* The signed door of the team an order names, by the rules every door is offered on (signinDoorsShown); null where there is none, or this desk is
    on a team no order took it off. `asked` is the team of a request still open, whose pin goes with it. */
 function orderDoor(held, want, asked) {
   const now = Date.now(), d = (held.doors || []).find(x => x.team === want.team);
   if (!d || !(held.cert.until > now) || signinCertEarly(held.cert, now) || signinRevokedHas(held.revoked, held.cert) || !signinDoorsSigned(held.doors, held.doorsSig, held.cert)
     || !signinDoorAddressOk(d, SIGNIN_DESK_PACKED) || inviteDoor({ lead: { public: d.lead } }) || inviteStays(want.team)
-    || inviteSettled(want.team, { keyId: d.keyId, public: d.lead })) return null;
+    || (inviteSettled(want.team, { keyId: d.keyId, public: d.lead }) && !orderUnpins(held, d))) return null;
   return otherTeamsHeld(want.team).some(t => t !== asked && teamPinStands(t) && !orderTook(held, want, t)) ? null : d;
 }
 /* The person's own request at another team gives way to an order this desk can carry out: taken back as Cancel takes one back. One already let in,
