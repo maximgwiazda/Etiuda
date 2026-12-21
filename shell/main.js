@@ -6250,7 +6250,7 @@ function endRefusedRelay(j) {
   joinDone = null;
   if (putBack) undoInvite(team, b);
   persistDeskEnvelope();
-  if (typeof orderMoveBack === "function") orderMoveBack(); /* on a lapsed seat too, which signinOrderNow leaves alone */
+  if (typeof orderMoveBack === "function") orderMoveBack(); /* here as well, since on a lapsed seat the next line does nothing */
   if (typeof signinOrderNow === "function") signinOrderNow(); /* the team an order names is asked once this request is back */
   sendJoin(theWindow);
 }
