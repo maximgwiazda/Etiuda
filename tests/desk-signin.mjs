@@ -1041,7 +1041,7 @@ CASES.doorRequest = s => {
 const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept(", "function doorLeavesOwed(", "function signinDoorLeaves(", "function otherTeamsHeld(", "function teamPinStands("];
 const DOOR_STANDS = ["teamJoin", "signinState", "branchIdentity", "signinCertOk", "signinDoorRequest", "persistDeskEnvelope", "memberRequestDoc",
   "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew",
-  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf", "teamHandedWaits"];
+  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf", "teamHandedWaits", "keepTeamCatalogs"];
 /* `st`: {join, held, files (a Map of path to text), writes, persists, pins, roster, epochs, gone, forgot}; the door's two wiring functions with
    stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead left. `writeThrows` makes the
    write fail, and `forgetThrows` (a Set) the teams whose leaving throws. `steps`, where given, records each durable act in order:
@@ -1070,7 +1070,7 @@ function loadDoor(s, st, swap) {
     signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
     teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
     branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, teamRelayGone: st.gone || {}, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; if (st.steps) st.steps.push({ left: t }); },
-    relayMirrorOf: rt => path.join("/relay", rt), teamHandedWaits: () => false };
+    relayMirrorOf: rt => path.join("/relay", rt), teamHandedWaits: () => false, keepTeamCatalogs: () => true };
   return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept, doorLeavesOwed: typeof doorLeavesOwed === \"function\" ? doorLeavesOwed : null };")(...DOOR_STANDS.map(n => vals[n]));
 }
 const doorJoin = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",

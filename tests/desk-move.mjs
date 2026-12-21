@@ -82,6 +82,8 @@ function load(st, swap) {
   }
   const head = [
     "let moveOwed = st.owed || [], deskKeys = {}, teamJoin = st.join || null, teamMove = st.move || null, teamStamp = \"\", joinTold = false;",
+    /* The desk's kept list and an administrator's orders are tests/desk-move-real.mjs's. */
+    "let moveUnkept = false, teamArrive = null; const keepTeamCatalogs = () => true, orderFor = () => ({});",
     "const NOTE_ROOT = st.root, signinLabRoot = \"\", SIGNIN_DESK_PACKED = true, theWindow = null;",
     "const readDesk = () => ({});",
     "const branchIdentity = () => st.me;",
