@@ -5730,16 +5730,19 @@ function activeStateTests() {
 
   /* `ed` is the loaded edition's marks: how many cards still wear one, whether its pill is pressed, and the edition's name
      as the marks keep it; with `words` the edition's pill comes back as its label, its title and its aria-label. */
+  /* The page shows an edition written as a day as that day, no letter, the year only where it is not this year's (the oracle's own month table). */
+  const editionDay = e => { const m = /^(\d{4})-(\d\d)-(\d\d)[a-z]?$/.exec(String(e)); if (!m) return String(e);
+    return (+m[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]); };
   const pillsAt = (sel, ed) => {
     const pills = new El("div"), view = !!(ed && ed.view);
     const H = new Function("document", "pills", "cats", "CATS", "intentCats", "searchCounts", "catIconSvg", "esc", "t", "ICON_EDIT",
       "ICON_ALL", "ICON_PLUS", "catSlot", "dragState", "totalMacroCount", "counts", "displayCatOrder", "syncPillsCollapseNow",
-      "schedulePillsCollapse", "editionView", "setEditionView", "editionMarkedCount", "editionMarks",
+      "schedulePillsCollapse", "editionView", "setEditionView", "editionMarkedCount", "editionMarks", "editionDay",
       slice("catalog.js", "function editionRevText(") + "\n" + slice("catalog.js", "function editionSaid(") + "\n"
       + slice("pills-bar.js", "function editionPill(") + "\n" + slice("pills-bar.js", "function drawPillsCore(") + "\nreturn drawPillsCore;")(
       doc, pills, sel, { a: "Alpha", b: "Beta" }, () => ({ specific: [], always: [] }), () => null, () => "", s => s, s => s, "",
       "", "", () => -1, null, () => 3, { a: 1, b: 2 }, () => ["a", "b"], () => {}, () => {},
-      view, () => {}, () => (ed ? ed.n : 0), () => (ed && ed.marks) || { r: 7, e: "" });
+      view, () => {}, () => (ed ? ed.n : 0), () => (ed && ed.marks) || { r: 7, e: "" }, editionDay);
     H();
     if (ed && ed.words) { const p = pills.kids.find(k => k.cls.has("pill-ed"));
       return p ? [p.innerHTML.replace(/<[^>]+>/g, ""), p.title, p.getAttribute("aria-label")] : null; }
@@ -5758,13 +5761,13 @@ function activeStateTests() {
     pillsAt([], { n: 2, words: true, marks: { r: null, e: "2026-09-20" } })]; }
   catch (e) { got = "drawPillsCore did not run: " + e.message; }
   eq("the edition's pill is labelled by its rev, its title and its read-aloud label carrying the dated edition after it; with no date the rev alone, with no rev the date",
-    got, [["Changes in rev 7 2", "Only the replies rev 7 (2026-09-20) changed or added", "Only the replies rev 7 (2026-09-20) changed or added"],
+    got, [["Changes in rev 7 2", "Only the replies rev 7 (" + editionDay("2026-09-20") + ") changed or added", "Only the replies rev 7 (" + editionDay("2026-09-20") + ") changed or added"],
           ["Changes in rev 7 2", "Only the replies rev 7 changed or added", "Only the replies rev 7 changed or added"],
-          ["Changes in 2026-09-20 2", "Only the replies changed or added in revision 2026-09-20", "Only the replies changed or added in revision 2026-09-20"]]);
+          ["Changes in " + editionDay("2026-09-20") + " 2", "Only the replies changed or added in revision " + editionDay("2026-09-20"), "Only the replies changed or added in revision " + editionDay("2026-09-20")]]);
   try {
-    const [nameOf, label, stamp, said] = new Function("t", "dateWords", ["function catalogVersionLabel(", "function editionNameOf(",
+    const [nameOf, label, stamp, said] = new Function("t", "dateWords", "editionDay", ["function catalogVersionLabel(", "function editionNameOf(",
       "function editionRevText(", "function editionLabel(", "function editionSaid(", "function catalogStamp("].map(m => slice("catalog.js", m)).join("\n")
-      + "\nreturn [editionNameOf, editionLabel, catalogStamp, editionSaid];")(s => s, () => "the file's date");
+      + "\nreturn [editionNameOf, editionLabel, catalogStamp, editionSaid];")(s => s, () => "the file's date", editionDay);
     const R = "Rev {R} loaded", D = "Revision {E} loaded";
     got = [{ version: "2026-09-20a", rev: 4 }, { rev: 15 }, { version: "3", rev: 15 }, { version: "v1.2", rev: 15 }, { version: "Spring", rev: 15 },
       { rev: 0 }, { version: "15" }, { version: 15 }, { version: "1.2" }, { version: "2026-09-20a" }, {}].map(c => JSON.stringify(nameOf(c)))
@@ -5775,8 +5778,8 @@ function activeStateTests() {
   eq("a catalog is named by its rev and its dated edition, the rev first and the date after it in parentheses; the rev alone with no date, the date alone with no rev, a bare number with no rev being that rev, never blank where it has either",
     got, ['{"r":4,"e":"2026-09-20a"}', '{"r":15,"e":""}', '{"r":15,"e":""}', '{"r":15,"e":""}', '{"r":15,"e":"Spring"}', '{"r":0,"e":""}',
       '{"r":15,"e":""}', '{"r":15,"e":""}', '{"r":"1.2","e":""}', '{"r":null,"e":"2026-09-20a"}', '{"r":null,"e":""}',
-      "rev 15 (2026-09-20a)", "rev 15", "2026-09-20a", "rev 3", "rev 3 (2026-09-20a)", "rev 3", "rev 2", "the file's date",
-      "Rev 4 (2026-09-20a) loaded", "Rev 4 loaded", "Revision 2026-09-20a loaded"]);
+      "rev 15 (" + editionDay("2026-09-20a") + ")", "rev 15", editionDay("2026-09-20a"), "rev 3", "rev 3 (" + editionDay("2026-09-20a") + ")", "rev 3", "rev 2", "the file's date",
+      "Rev 4 (" + editionDay("2026-09-20a") + ") loaded", "Rev 4 loaded", "Revision " + editionDay("2026-09-20a") + " loaded"]);
 
   /* THE TWO ROWS THAT NAME A CATALOG FROM ITS OWN FIELDS (the test architect's eighth edit on b807bc7): a version in the
      catalog's history and the Library's row for the catalog in use, each with a rev and a date and with a rev alone. */
@@ -5784,19 +5787,19 @@ function activeStateTests() {
     const naming = ["function catalogVersionLabel(", "function editionNameOf(", "function editionRevText(", "function editionLabel("]
       .map(m => slice("catalog.js", m)).join("\n");
     const plainEsc = s => String(s == null ? "" : s), noCounts = () => "";
-    const historyRowHtml = new Function("t", "esc", "dateWords", "catalogCountsLine", "historyActs", "ICON_LOAD", "historyPutRoute", "eHost",
+    const historyRowHtml = new Function("t", "esc", "dateWords", "editionDay", "catalogCountsLine", "historyActs", "ICON_LOAD", "historyPutRoute", "eHost",
       naming + "\n" + slice("catalog-history.js", "function historyRowHtml(") + "\nreturn historyRowHtml;")(
-      s => s, plainEsc, () => "the day it came", noCounts, () => ["open"], "", () => "desk", () => ({}));
+      s => s, plainEsc, () => "the day it came", editionDay, noCounts, () => ["open"], "", () => "desk", () => ({}));
     const metaOf = html => ((/<small class="ec-meta">([^<]*)<\/small>/.exec(html) || [])[1] || "");
     const loadedAt = (version, rev) => new Function("t", "esc", "catalogCountsLine", "E_CATALOG_VERSION", "E_CATALOG_REV", "cards",
-      "totalMacroCount", "liveIntentCount", "CATS", "ecAwaitingHtml", "liveAwaiting",
+      "totalMacroCount", "liveIntentCount", "CATS", "ecAwaitingHtml", "liveAwaiting", "editionDay",
       naming + "\n" + slice("catalog-offer.js", "function loadedMeta(") + "\nreturn loadedMeta;")(
-      s => s, plainEsc, noCounts, version, rev, [], () => 0, () => 0, {}, () => [], () => [])("the file's date");
+      s => s, plainEsc, noCounts, version, rev, [], () => 0, () => 0, {}, () => [], () => [], editionDay)("the file's date");
     got = [metaOf(historyRowHtml({ date: "2026-09-20a", rev: 15, first: 0 }, "k")), metaOf(historyRowHtml({ rev: 15, first: 0 }, "k")),
       loadedAt("2026-09-20a", 15), loadedAt(null, 15)];
   } catch (e) { got = "the rows did not run: " + e.message; }
   eq("a version in the catalog's history and the Library's row for the catalog in use are named by the rev with the dated edition after it, and by the rev alone where there is no date",
-    got, ["rev 15 (2026-09-20a)", "rev 15", "rev 15 (2026-09-20a)", "rev 15"]);
+    got, ["rev 15 (" + editionDay("2026-09-20a") + ")", "rev 15", "rev 15 (" + editionDay("2026-09-20a") + ")", "rev 15"]);
 
   try {
     const paint = new Function("catSlot", "railDrag", "railRelNow", "railRelGroup",

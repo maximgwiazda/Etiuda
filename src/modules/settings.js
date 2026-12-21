@@ -3,7 +3,7 @@ import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
 import { lsGet, lsSet, lsDel, nsGet, nsSet, nsDel, nsKey } from "./storage.js";
 import { drawPills, drawTabs } from "./tabs.js";
-import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, dateWords, counted, translateTree, hugDottedGround } from "./ui-lang.js";
+import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, dateWords, editionDay, counted, translateTree, hugDottedGround } from "./ui-lang.js";
 import { setUiLang } from "./repaint.js";
 import { applyDefaultRailWidth, applyStoredRailWidth, railLocked, rebuildRailMQ, syncRailLayout, toggleRailLock } from "./rail-panel.js";
 import { esc } from "./esc.js";
@@ -156,9 +156,15 @@ function wireHotkeyRow(box){
     hotkeyTry(box,accel,t("Saved {KEY}").replace("{KEY}",hotkeyLabel(accel)));
   });
 }
+/* What the lead's head says of when, shown as a day where it is one: an edition stamp, an ISO date or time, or "20 September 2026"; any other text as it is. */
+function headDay(s){
+  const d=editionDay(s);
+  if(d!==String(s) || !/^(\d{4}-\d\d-\d\d[T ]\d\d:\d\d|\d{1,2} \p{L}+ \d{4})/u.test(String(s))) return d;
+  return dateWords(String(s)) || String(s);
+}
 function teamHeadNote(h){
   const said=t("Newest revision {E}, published {WHEN}. Team message: {AGE}.")
-    .split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(dateWords(h.t,{time:true}));
+    .split("{E}").join(headDay(h.edition)).split("{WHEN}").join(headDay(h.published)).split("{AGE}").join(dateWords(h.t,{time:true}));
   let others=(h.editions||[]).filter(e=>e.catalog!==h.catalog);
   others=others.filter(e=>e.newer); /* plant:head-newer */
   if(!others.length) return said;

@@ -307,6 +307,11 @@ function dayStamp(ms, lang) {
     : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return d.getDate() + " " + months[d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()) + ", " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
+/* A head's published text "D March YYYY" as the desk shows it on screen: day and short month, the year only where it is not this year's. */
+function pubDay(text, lang) {
+  const m = /^(\d{1,2}) March (\d{4})$/.exec(text);
+  return m[1] + " " + (lang === "pl" ? "mar" : "Mar") + (+m[2] === new Date().getFullYear() ? "" : " " + m[2]);
+}
 const shownText = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const teamText = (rev, roster, more) => JSON.stringify(signDoc(Object.assign({ format: 1, kind: "etiuda-team", id: TEAM,
   catalogs: ["quay-board"], lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
@@ -2067,8 +2072,8 @@ if (deskOn()) try {
       const oldNews = newsOf();
       const oldLeads = await leadsOf();
       const oldPage = await pageHtml(oldLeads);
-      const oldSentence = "Newest revision Quay two, published 1 March 2026. Team message: " + dayStamp(oldT, "en");
-      const oldPl = "Najnowsze wydanie Quay two, opublikowane 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT, "pl");
+      const oldSentence = "Newest revision Quay two, published " + pubDay("1 March 2026", "en") + ". Team message: " + dayStamp(oldT, "en");
+      const oldPl = "Najnowsze wydanie Quay two, opublikowane " + pubDay("1 March 2026", "pl") + ". Wiadomość zespołu: " + dayStamp(oldT, "pl");
       const noteRel = "desks/" + me.id + "/note.ec";
       const note = "Desk Nine still writes while the team's news is old.\n";
       put(mirror, noteRel, note);
@@ -2091,9 +2096,9 @@ if (deskOn()) try {
       const freshLeads = await leadsOf();
       const freshPage = await pageHtml(freshLeads);
       const freshLead = teamLead(freshLeads);
-      const enFresh = freshPage.en.indexOf("Newest revision Quay three, published 2 March 2026. Team message: " + dayStamp(freshT, "en")) >= 0
+      const enFresh = freshPage.en.indexOf("Newest revision Quay three, published " + pubDay("2 March 2026", "en") + ". Team message: " + dayStamp(freshT, "en")) >= 0
         && !/Team message: (just now|\d+ min ago)/.test(freshPage.en);
-      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: " + dayStamp(freshT, "pl")) >= 0
+      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane " + pubDay("2 March 2026", "pl") + ". Wiadomość zespołu: " + dayStamp(freshT, "pl")) >= 0
         && !/Wiadomość zespołu: (przed chwilą|\d+ min temu)/.test(freshPage.pl);
       check(freshLanded && freshNews && freshNews.shown === true && freshNews.blocked === false
         && freshNews.edition === "Quay three" && freshNews.published === "2 March 2026"
@@ -2346,7 +2351,7 @@ if (deskOn()) try {
           } finally { window.E_CATALOG = was; }
         };
         const says = (p, s) => p.en.indexOf(s) >= 0;
-        const headSaid = p => says(p, "Newest revision Quay three, published 2 March 2026. Team message: ");
+        const headSaid = p => says(p, "Newest revision Quay three, published " + pubDay("2 March 2026", "en") + ". Team message: ");
         const counted = p => says(p, ONE) ? "one" : /Other catalogs of the team with a newer revision: \d+\./.test(p.en) ? p.en.match(/a newer revision: (\d+)\./)[1] : "none";
         const two = await pageOf([quayAt(false), pebbleAt(true)], quayAt(false));
         const listed = two.row && two.row.head && Array.isArray(two.row.head.editions) ? two.row.head.editions : [];
@@ -2363,7 +2368,7 @@ if (deskOn()) try {
           "962t4b the note names the catalog in use's edition and counts only the team's other catalogs with a newer edition: another newer "
           + counted(two) + ", only the one in use newer " + counted(ownNewer) + ", two others newer of three " + counted(three));
         const both = await pageOf([quayAt(false), pebbleAt(false)], quayAt(false));
-        const bothPl = both.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0;
+        const bothPl = both.pl.indexOf("Najnowsze wydanie Quay three, opublikowane " + pubDay("2 March 2026", "pl") + ". Wiadomość zespołu: ") >= 0;
         check(headSaid(both) && counted(both) === "none" && bothPl && both.en.indexOf(" newer edition") < 0,
           "962t4c once both catalogs are loaded the note says nothing of the other, and still names the edition: count " + counted(both)
           + ", sentence " + headSaid(both) + ", polish " + bothPl);

@@ -43,6 +43,10 @@ import { shellText, shellMain, shellRequire, shellWrite, shellParts } from "./sh
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
+/* The page shows an edition written as a day as that day, short month and no letter, the year only where it is not this year's;
+   the oracle's own month table, never Intl. */
+const SE = s => { const m = /^(\d{4})-(\d\d)-(\d\d)[a-z]?$/.exec(String(s)); if (!m) return String(s);
+  return (+m[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]); };
 /* A launch may read the page's modules from a copy of src/ in its lab (plan.modRoot), so a plant is lifted there, never in the tree. */
 let MOD_ROOT = ROOT;
 const MOD = n => pathToFileURL(path.join(MOD_ROOT, "src", "modules", n)).href;
@@ -1255,7 +1259,7 @@ async function parent() {
       "74K THE CONTROL: the same edition through the boot's offer holds the same marks, so 74k reads a desk file that can hold them: " + JSON.stringify(viaBoot));
     /* THE OFFER OF A NEW EDITION NOBODY ASKED FOR takes no focus and waits at the name: up, after Escape, after Not now,
        and at the next launch with that refusal remembered. The control is the same desk with nothing newer in the folder. */
-    const BAND = { band: true }, WAIT = /^Show rev 2 \(2026-09-20\), waiting to be loaded$/;
+    const BAND = { band: true }, WAIT = new RegExp("^Show rev 2 \\(" + SE("2026-09-20") + "\\), waiting to be loaded$");
     const wr = (o, i) => ((o.read && o.read.wait) || [])[i] || {};
     const dW = editionDesk();
     const AW = run(dW.lab, ASK.concat(["readwait", "escape", "settle", "readwait"]), false, BAND);
@@ -1278,7 +1282,7 @@ async function parent() {
        rev, where the dated one above reads its date. */
     const dR = editionDesk(() => { const d = ed2(); delete d.date; return d; });
     const RV = run(dR.lab, ASK.concat(["readwait", "panel", "edload", "settle"]), false, BAND), r0 = wr(RV, 0);
-    check(r0.label === "Show rev 2, waiting to be loaded" && a0.label === "Show rev 2 (2026-09-20), waiting to be loaded"
+    check(r0.label === "Show rev 2, waiting to be loaded" && a0.label === "Show rev 2 (" + SE("2026-09-20") + "), waiting to be loaded"
       && rd(RV, "panel").title === "What is new in rev 2" && /^Rev 2 loaded: /.test(RV.toast || "")
       && JSON.stringify(RV.editionName) === '{"e":"","r":2}' && RV.reloaded === true && ![dR.setup, RV].flatMap(o => o.errors || []).length,
       "74r a new edition with no date is named by its rev at the name, on the panel, in the load's toast and in its marks, and the dated one by its date: "
@@ -1287,8 +1291,8 @@ async function parent() {
     /* AN EDITION WITH A REV AND A DATE, 74's own: the rev first and the date after it, in the bubble's dim smaller type beside
        the name, in parentheses where the words are plain: the held one's You have, the panel's title and the load's toast. */
     const bubA = rd(A74, "bubble"), haveA = ((bubA.counts || []).find(c => /^You have /.test(c.text)) || {}).text || "";
-    check(/ · rev 2 2026-09-20/.test(bubA.what || "") && JSON.stringify(bubA.ed) === '["2026-09-20"]' && haveA === "You have rev 1 (2026-09-01)."
-      && pan.title === "What is new in rev 2 (2026-09-20)" && /^Rev 2 \(2026-09-20\) loaded: /.test(A74.toast || ""),
+    check(new RegExp(" · rev 2 " + SE("2026-09-20")).test(bubA.what || "") && JSON.stringify(bubA.ed) === JSON.stringify([SE("2026-09-20")]) && haveA === "You have rev 1 (" + SE("2026-09-01") + ")."
+      && pan.title === "What is new in rev 2 (" + SE("2026-09-20") + ")" && ("Rev 2 (" + SE("2026-09-20") + ") loaded: ") === (A74.toast || "").slice(0, ("Rev 2 (" + SE("2026-09-20") + ") loaded: ").length),
       "74t an edition with a rev and a date is named by both, the rev first: beside the name the date in the dim smaller type, elsewhere in parentheses: "
       + JSON.stringify({ what: bubA.what, ed: bubA.ed, have: haveA, panel: pan.title, toast: A74.toast }));
     /* THE SAME TWO WITH A BARE NUMBER WHERE THE DATE GOES: the offer's name line, its "You have" and the Library's rows,
@@ -1346,7 +1350,7 @@ async function parent() {
       + JSON.stringify(rows75.map(r => [r.name, r.fp, r.alone, r.acts.join("/")])));
     check(olaRow.fp === ola1.four && ola2Row.fp === ola2.four && p75.fp === "" && olaRow.tip === "Signed by Ola, a team member. Only that team member can change this file.",
       "75b two desks of one name each carry the first four of their id, and the desk's glyph says whose file it is with no key (MOVED: it named the key in four groups): " + JSON.stringify([olaRow.fp, ola2Row.fp, p75.fp, olaRow.tip]));
-    check(same(rows75[0].mine, ["Your edits are with the team"]) && /^rev 1 \(2026-09-01\) · 1 changed · 1 new$/.test(olaRow.meta) && /^rev 1 \(2026-09-01\) · A catalog of its own · /.test(p75.meta),
+    check(same(rows75[0].mine, ["Your edits are with the team"]) && olaRow.meta === "rev 1 (" + SE("2026-09-01") + ") · 1 changed · 1 new" && (p75.meta || "").startsWith("rev 1 (" + SE("2026-09-01") + ") · A catalog of its own · "),
       "75c the loaded row says this desk's edits are in the folder under its desk's name; a hanging row says what that desk changed, and one grown from nothing says so: "
       + JSON.stringify([rows75[0].mine, olaRow.meta, p75.meta]));
 
@@ -2415,8 +2419,8 @@ async function parent() {
        asked: it waits while a conversation is in progress, loads at the gap by the accept a Yes runs, and says once what it
        brought. The agent's edit is kept as a Yes keeps it. A file from outside the team, an older one and an unsigned one are
        asked about, or held back, as before; 74l to 74n are the same edition on a desk outside any team, still asked. */
-    const TOLD82 = /^Rev 2 \(2026-09-20\) loaded from the team leader: 1 changed, 1 new, 1 retired$/;
-    const LEAD_DOT82 = "Load rev 2 (2026-09-20) from the team leader now";
+    const TOLD82 = new RegExp("^Rev 2 \\(" + SE("2026-09-20") + "\\) loaded from the team leader: 1 changed, 1 new, 1 retired$");
+    const LEAD_DOT82 = "Load rev 2 (" + SE("2026-09-20") + ") from the team leader now";
     const toldCount82 = o => (o.toasts || []).filter(x => /from the team leader/.test(x)).length;
     const teamEdition = (next, first) => {
       const lab = scenario([["catalogs/lamp.ec", sign(first || ed1())]]);
@@ -2552,7 +2556,7 @@ async function parent() {
     const put82 = (t, doc) => fs.writeFileSync(path.join(t.lab, "catalogs", "lamp.ec"), JSON.stringify(sign(doc)), "utf8");
     const notesOf = o => (o.read && o.read.notes) || [];
     const START82 = ["desk", "boot", "settle", "wait:2600"];
-    const SEC2 = [TITLE82("2 (2026-09-20)"), COUNTS82, LABEL82, NOTE2];
+    const SEC2 = [TITLE82("2 (" + SE("2026-09-20") + ")"), COUNTS82, LABEL82, NOTE2];
     const l82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
     const N1 = run(l82n.lab, START82, false, BAND);
     const N2 = run(l82n.lab, START82.concat(["readnote", "closenote", "readnote", "wait:2600", "readnote"]), false, BAND);
@@ -2587,8 +2591,8 @@ async function parent() {
     const S6 = run(s82n.lab, ["desk", "wire", "click:lamp-3.ec", "settle", "offer", "yes", "settle"], false, BAND);
     const S7 = run(s82n.lab, START82, false, BAND);
     const heads = o => ((o.noteAtEnd || {}).revs || []).map(x => [x[0], x[x.length - 1]]);
-    const R2 = ["rev 2 (2026-09-20)", NOTE2], R3 = [TITLE82("3 (2026-09-21)"), "Third."], R5 = [TITLE82("5 (2026-09-23)"), "Fifth."];
-    check(S1.reloaded !== true && !(S1.noteAtEnd || {}).up && same(heads(S2), [R3, R2]) && same(heads(S3), [R3, R2]) && /^Rev 4 \(2026-09-22\) loaded from the team leader/.test(S3.toast || "")
+    const R2 = ["rev 2 (" + SE("2026-09-20") + ")", NOTE2], R3 = [TITLE82("3 (" + SE("2026-09-21") + ")"), "Third."], R5 = [TITLE82("5 (" + SE("2026-09-23") + ")"), "Fifth."];
+    check(S1.reloaded !== true && !(S1.noteAtEnd || {}).up && same(heads(S2), [R3, R2]) && same(heads(S3), [R3, R2]) && (S3.toast || "").startsWith("Rev 4 (" + SE("2026-09-22") + ") loaded from the team leader")
       && same(heads(S4), [R5, R3, R2]) && same(notesOf(S5).map(x => x.up), [true, false])
       && S6.heldRev === 3 && S7.heldRev === 5 && same(heads(S7), [R5]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
       "82n the notes nobody closed stand in one bubble, newest first, with that of a revision seen here and passed over; a revision without a note says its line; Close closes them all, and an older revision opened on purpose brings the notes after it back: "

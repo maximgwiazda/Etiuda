@@ -1024,15 +1024,18 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     finally { globalThis.document = page; }
     return JSON.stringify(EM.editionMarkOf("c-a")) + " | " + badge + " | " + pill;
   };
+  /* The page shows an edition written as a day as that day, no letter, the year only where it is not this year's (the oracle's own month table). */
+  const SE = d => { const m = /^(\d{4})-(\d\d)-(\d\d)[a-z]?$/.exec(d);
+    return (+m[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]); };
   const old15 = oldMark("v15"), oldDated = oldMark("2026-09-20"), both = oldMark({ r: 5, e: "2026-09-20" });
   check("53g a mark kept as {v} before the split reads its rev as a rev, \"v15\" on the badge and the pill as rev 15, and a dated one by its date, in the language on screen",
     old15 === '{"k":"changed","e":"","r":15} | ' + T("Changed in rev {R}").split("{R}").join("15") + " | " + T("Only the replies rev {R} changed or added").split("{R}").join("15")
-    && oldDated === '{"k":"changed","e":"2026-09-20","r":null} | ' + T("Changed in revision {E}").split("{E}").join("2026-09-20") + " | "
-      + T("Only the replies changed or added in revision {E}").split("{E}").join("2026-09-20"),
+    && oldDated === '{"k":"changed","e":"2026-09-20","r":null} | ' + T("Changed in revision {E}").split("{E}").join(SE("2026-09-20")) + " | "
+      + T("Only the replies changed or added in revision {E}").split("{E}").join(SE("2026-09-20")),
     old15 + " || " + oldDated);
   check("53h a mark of an edition with a rev and a date names both on the badge and the pill's title, the rev first and the date after it",
-    both === '{"k":"changed","e":"2026-09-20","r":5} | ' + T("Changed in rev {R}").split("{R}").join("5 (2026-09-20)") + " | "
-      + T("Only the replies rev {R} changed or added").split("{R}").join("5 (2026-09-20)"), both);
+    both === '{"k":"changed","e":"2026-09-20","r":5} | ' + T("Changed in rev {R}").split("{R}").join("5 (" + SE("2026-09-20") + ")") + " | "
+      + T("Only the replies rev {R} changed or added").split("{R}").join("5 (" + SE("2026-09-20") + ")"), both);
   AP.setEditionView(false); AP.setCats([]);
   EM.keepEditionMarks(next53, null); EM.forgetEditionMarks();
   HK.hooks.syncFavouritesMeta = () => {};

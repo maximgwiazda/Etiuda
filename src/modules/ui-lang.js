@@ -1538,7 +1538,7 @@ UI_STRINGS.pl={
   "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.":"Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
   "Team":"Zespół",
   "the team leader":"lidera zespołu",
-  "{NAME}, asked at {TIME}":"{NAME}, prośba z {TIME}",
+  "{NAME}, asked {WHEN}":"{NAME}, prośba {WHEN}",
   "Cancel the request":"Wycofaj prośbę",
   "Request declined by the team leader":"Prośba odrzucona przez lidera zespołu",
   "Hide":"Ukryj",
@@ -1907,9 +1907,8 @@ UI_STRINGS.pl={
   "Each reply you send appears here, with what can follow it.":"Tu pojawi się każda wysłana odpowiedź, a obok to, co może po niej nastąpić.",
   "Sent":"Wysłane",
   "Now":"Teraz",
-  "One reply, {AGO}":"Jedna odpowiedź, {AGO}",
-  "{N} replies since {TIME}, the last {AGO}":"{N} odpowiedzi od {TIME}, ostatnia {AGO}",
-  "at {TIME}":"o {TIME}",
+  "One reply, on {WHEN}":"Jedna odpowiedź z {WHEN}",
+  "{N} replies since {SINCE}, the last on {LAST}":"{N} odpowiedzi od {SINCE}, ostatnia z {LAST}",
   "then":"potem",
   "To choose from next: {N}.":"Dalej do wyboru: {N}.",
   "Replies or the timeline":"Odpowiedzi albo oś czasu",
@@ -2267,6 +2266,14 @@ function dateWords(at, o){
   }
   return out;
 }
+/* An edition written as a day ("2026-09-20", a letter after it allowed) is shown as that day, the letter dropped because the rev tells
+   two editions of one day apart; any other name as it is. Display only: the catalog keeps what it was given. */
+function editionDay(e){
+  const s=String(e==null?"":e), m=/^(\d{4})-(\d\d)-(\d\d)[a-z]?$/.exec(s);
+  if(!m) return s;
+  const at=Date.UTC(+m[1],+m[2]-1,+m[3]);
+  return new Date(at).getUTCMonth()===+m[2]-1 ? dateWords(at,{utc:true}) : s;
+}
 const I18N_ATTRS=["title","aria-label","placeholder"];
 /* data-i18n-skip marks CATALOG text - an intent clause, a card title, a category name.
    The sweep neither translates nor descends into them, which lets it cover regions mixing
@@ -2574,6 +2581,7 @@ export {
   catalogCountsLine,
   catalogAwaitingLine,
   dateWords,
+  editionDay,
   translateTree,
   translateChrome,
   hugDottedGround,
