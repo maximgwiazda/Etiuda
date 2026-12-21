@@ -131,9 +131,85 @@ function joinStands(){
 const joinHeard=[];
 function onJoinPainted(fn){ if(joinHeard.indexOf(fn)<0) joinHeard.push(fn); }
 function joinPainted(){ joinHeard.slice().forEach(fn=>{ try{ fn(); }catch(e){} }); }
-/* What the empty desk and the bubble show: a sealed catalog, or a request under way. */
+/* What the empty desk and the bubble show: a sealed catalog, or a request under way. A join an administrator's order began is said by
+   its own bubble and its row in the Library, so only the empty desk draws it here. */
 function teamJoinShown(){
-  return joinMode!=="" || (!!joinNow && (!!joinNow.join || !!joinNow.sealed));
+  if(joinMode!=="") return true;
+  if(teamOrder()) return wholeThingEmpty();
+  return !!joinNow && (!!joinNow.join || !!joinNow.sealed);
+}
+/* AN ADMINISTRATOR'S ORDER under way, as the shell says it: {team, name, leader, at, seen, from?: {team, name}} with `from` for a move; null
+   where none is. Who gave it is never told to this desk, so no word here says. */
+function teamOrder(){ return (joinNow && joinNow.order) || null; }
+const orderText=s=>typeof s==="string" && s.length<=120 && !/[\u0000-\u001f\u007f]/.test(s) ? s.trim() : "";
+function orderTook(v){
+  if(!v || typeof v!=="object" || !SEALED_ID_RE.test(String(v.team))) return null;
+  const out={team:v.team, name:v2TeamNameWhy(v.name)==="" ? v.name : "", leader:orderText(v.leader), at:+v.at||0, seen:v.seen===true};
+  if(v.from && SEALED_ID_RE.test(String(v.from.team))) out.from={team:v.from.team, name:v2TeamNameWhy(v.from.name)==="" ? v.from.name : ""};
+  return out;
+}
+/* The catalog of the team an order let this desk into: {team, name, leader, file} until the page has taken it, {..., in:true} after. */
+function arrivedTook(v){
+  const o=orderTook(v);
+  if(!o || (v.in!==true && !(typeof v.file==="string" && v.file))) return null;
+  return Object.assign({team:o.team, name:o.name, leader:o.leader}, v.in===true ? {in:true} : {file:v.file});
+}
+let arrivedHeard=null;
+function onTeamArrived(fn){ arrivedHeard=fn; }
+/* "in" once the page has taken that catalog, "seen" once its bubble is closed. */
+function teamArrivedTold(step){ return joinAsk("arrived",step); }
+/* The team an order names, inside a sentence. */
+function orderTeamSaid(o){ return teamSaid(isDefaultName(o.name,o.leader) ? "" : o.name, o.leader) || t("placeholder: the team"); }
+/* The team left at a move: its own name, else as the desk knows it from its lead. */
+function orderFromSaid(o){
+  const l=teamLeads().find(x=>x.team===o.from.team);
+  return teamSaid(l ? teamNameOf(l) : o.from.name, l ? l.lead : "") || o.from.name || t("placeholder: the previous team");
+}
+const orderFill=(s,vals)=>String(s).replace(/\{(TEAM|NEW|OLD|LEADER)\}/g,(m,k)=>vals[k]);
+/* The sentence of the row of a team being joined, and of the row of the one a move leaves. The copywriter's words. */
+function orderJoinNote(o){
+  const who=leadFull(o.leader);
+  return who ? orderFill(t("Arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here."),{LEADER:who})
+    : t("placeholder: Arrives once the team leader's Studio lets this computer in. Nothing is needed here.");
+}
+function orderLeavingNote(o){ return orderFill(t("Leaving: stays in use until {NEW}'s catalog arrives."),{NEW:orderTeamSaid(o)}); }
+/* THE ORDER'S BUBBLE, at the catalog's name: added or moved, said until Close, which the shell keeps; then, once that team's catalog is in
+   use, that it is. A notice asks nothing, so it holds no gap. It waits for the door, the tour and an offer standing at the same place. */
+let orderUp="", orderTimer=0;
+const orderShut=new Set();
+function orderParts(){
+  const a=joinNow && joinNow.arrived, o=teamOrder();
+  if(a && a.in) return {key:"in|"+a.team, title:orderFill(t("{TEAM} is in use"),{TEAM:orderTeamSaid(a)}), line:t("This computer joined the team."), told:()=>teamArrivedTold("seen")};
+  if(!o || o.seen) return null;
+  const who=leadFull(o.leader), team=orderTeamSaid(o);
+  const said=o.from
+    ? {title:orderFill(t("Moved to {NEW}"),{NEW:team}), line:orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."),{OLD:orderFromSaid(o), NEW:team})}
+    : {title:orderFill(t("Added to {TEAM}"),{TEAM:team}), line:who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."),{LEADER:who})
+        : t("placeholder: By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.")};
+  return Object.assign(said,{key:o.at+"|"+o.team, told:()=>joinAsk("order-seen",String(o.at))});
+}
+function syncOrder(){
+  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
+  clearTimeout(orderTimer); orderTimer=0;
+  const p=orderParts(), want=p && !orderShut.has(p.key) ? p.key+"|"+uiLang() : "", up=document.getElementById("eTeamOrder");
+  if(want===orderUp && (!want || (up && !up.classList.contains("e-gone")))) return;
+  closeTeamBubble("eTeamOrder");
+  orderUp="";
+  if(!want) return;
+  const at=document.getElementById("catNow"), offer=document.getElementById("eCatalogOffer");
+  if(joinDoorHolds() || (typeof hooks.tourActive==="function" && hooks.tourActive()) || (offer && !offer.classList.contains("e-gone")) || !at || !at.getClientRects().length){
+    orderTimer=setTimeout(syncOrder,2000);
+    if(orderTimer && orderTimer.unref) orderTimer.unref();
+    return;
+  }
+  const shut=()=>{ orderShut.add(p.key); closeTeamBubble("eTeamOrder"); orderUp=""; p.told(); };
+  const b=openTeamBubble({id:"eTeamOrder", labelId:"eoTitle", cls:"e-order-bub", role:"status", hang:true, origin:()=>document.getElementById("catNow"),
+    html:'<h3 id="eoTitle">'+esc(p.title)+'</h3><p class="ec-sub">'+esc(p.line)+'</p>'
+      +'<div class="tour-actions"><button type="button" class="btn primary" id="eoClose">'+esc(t("Close"))+'</button></div>',
+    onClose:()=>{ if(orderUp===want) orderUp=""; }, onEscape:shut});
+  if(!b) return;
+  orderUp=want;
+  b.wrap.querySelector("#eoClose").onclick=shut;
 }
 function teamCanJoin(){
   const unkept=!!(joinNow && joinNow.join && joinNow.join.unkept===true);
@@ -422,8 +498,12 @@ function joinTook(v,changed){
              if(keptApart.length) row.keptApart=keptApart; /* plant:kept-apart-kept */
              if(keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore>0) row.keptApartMore=l.keptApartMore; /* plant:kept-apart-more-kept */
              if(l.awaitsEdition===true) row.awaitsEdition=true;
+             if(l.off===true) row.off=true;
              return row;
            }):[]};
+  const order=orderTook(s.order), arrived=arrivedTook(s.arrived);
+  if(order) joinNow.order=order;
+  if(arrived) joinNow.arrived=arrived;
   /* Admitted: an empty desk loads the catalog the invitation named. A desk that already has one keeps it. */
   if(s.joined && s.joined.file){
     closeJoinBubble();
@@ -466,6 +546,8 @@ function joinTook(v,changed){
     if(s.share.off===true) joinNow.share.off=true;
   }
   if(changed===true || JSON.stringify(joinNow)!==was) paintJoin();
+  syncOrder();
+  if(arrivedHeard) arrivedHeard(arrived);
   if(JSON.stringify(joinNow)!==was || (s.joined && s.joined.file)) teamContent();
   return joinNow;
 }
@@ -568,6 +650,9 @@ function leftDay(iso){ return dateWords(String(iso||"")) || String(iso||""); }
 /* The title, the line under it, and the acts, for whichever state the request is in. */
 function joinParts(){
   if(joinMode==="confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
+  /* An order asks by itself and is taken back by an administrator, so nothing here cancels it. */
+  const order=teamOrder();
+  if(order) return {title:orderFill(t("Joining {TEAM}"),{TEAM:orderTeamSaid(order)}), line:orderJoinNote(order), body:"", acts:[["load",t("Load another catalog file")]]};
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=accountName()||agentName()||t("this desk");
   const meta=j?'<div class="e-join-meta">'+esc(t("{NAME}, asked {WHEN}").split("{NAME}").join(j.name||who)
     .split("{WHEN}").join(dateWords(j.asked||Date.now(),{time:true})))+'</div>':'';
@@ -848,4 +933,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { teamOrder, orderTeamSaid, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, syncOrder, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

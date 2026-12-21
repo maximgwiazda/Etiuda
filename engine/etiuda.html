@@ -10233,6 +10233,25 @@ What is typed here stays in this browser.`;
     "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
     "Load another catalog file": "Wczytaj inny plik katalogu",
     "Joining {TEAM}": "Dołączanie do zespołu {TEAM}",
+    /* An administrator's order, the copywriter's words. */
+    "Added to {TEAM}": "Dodano do zespołu {TEAM}",
+    "By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in.": "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer.",
+    "Moved to {NEW}": "Przeniesiono do zespołu {NEW}",
+    "By an administrator. {OLD} stays in use until {NEW}'s catalog arrives.": "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu {NEW} w użyciu pozostaje {OLD}.",
+    "joining": "dołączanie",
+    "Arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here.": "Pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer. Nic tu nie trzeba robić.",
+    "Leaving: stays in use until {NEW}'s catalog arrives.": "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "no longer updated": "bez aktualizacji",
+    "No longer on this team. Stays in use as it is, with no new revisions.": "Już poza tym zespołem. Katalog pozostaje w użyciu w obecnej postaci, bez nowych wydań.",
+    "No longer on this team. Kept as it was until it is removed from the list.": "Już poza tym zespołem. Katalog pozostaje w dotychczasowej postaci do czasu usunięcia go z listy.",
+    "{TEAM} is in use": "W użyciu jest katalog zespołu {TEAM}",
+    "This computer joined the team.": "Ten komputer dołączył do zespołu.",
+    /* Where the service keeps no name of the team or of who leads it: placeholders, the copywriter's to write. */
+    "placeholder: {TITLE} is off the list.": "placeholder: Katalog {TITLE} usunięto z listy.",
+    "placeholder: the team": "placeholder: (bez nazwy)",
+    "placeholder: the previous team": "placeholder: poprzedni zespół",
+    "placeholder: By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.": "placeholder: Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera zespołu przyjmie ten komputer.",
+    "placeholder: Arrives once the team leader's Studio lets this computer in. Nothing is needed here.": "placeholder: Pojawi się, gdy Studio lidera zespołu przyjmie ten komputer. Nic tu nie trzeba robić.",
     "Joining the team": "Dołączanie do zespołu",
     "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.": "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
     "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.": "Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
@@ -19615,8 +19634,12 @@ What is typed here stays in this browser.`;
     noteCatalogCopy: () => noteCatalogCopy,
     onContentChanged: () => onContentChanged,
     onJoinPainted: () => onJoinPainted,
+    onTeamArrived: () => onTeamArrived,
     openInviteConfirm: () => openInviteConfirm,
     openTeamBubble: () => openTeamBubble,
+    orderJoinNote: () => orderJoinNote,
+    orderLeavingNote: () => orderLeavingNote,
+    orderTeamSaid: () => orderTeamSaid,
     paintJoin: () => paintJoin,
     relayDesk: () => relayDesk,
     relayElsewhereNote: () => relayElsewhereNote,
@@ -19625,6 +19648,8 @@ What is typed here stays in this browser.`;
     shareKeepCard: () => shareKeepCard,
     shareKeptNote: () => shareKeptNote,
     shareToTeammate: () => shareToTeammate,
+    syncOrder: () => syncOrder,
+    teamArrivedTold: () => teamArrivedTold,
     teamCanJoin: () => teamCanJoin,
     teamContent: () => teamContent,
     teamContentNow: () => teamContentNow,
@@ -19634,6 +19659,7 @@ What is typed here stays in this browser.`;
     teamJoinShown: () => teamJoinShown,
     teamLeads: () => teamLeads,
     teamNameOf: () => teamNameOf,
+    teamOrder: () => teamOrder,
     teamPolicySaid: () => teamPolicySaid,
     teamSaid: () => teamSaid,
     teamShareState: () => teamShareState,
@@ -19790,7 +19816,95 @@ What is typed here stays in this browser.`;
     });
   }
   function teamJoinShown() {
-    return joinMode !== "" || !!joinNow && (!!joinNow.join || !!joinNow.sealed);
+    if (joinMode !== "") return true;
+    if (teamOrder()) return wholeThingEmpty();
+    return !!joinNow && (!!joinNow.join || !!joinNow.sealed);
+  }
+  function teamOrder() {
+    return joinNow && joinNow.order || null;
+  }
+  var orderText = (s) => typeof s === "string" && s.length <= 120 && !/[\u0000-\u001f\u007f]/.test(s) ? s.trim() : "";
+  function orderTook(v) {
+    if (!v || typeof v !== "object" || !SEALED_ID_RE.test(String(v.team))) return null;
+    const out = { team: v.team, name: v2TeamNameWhy(v.name) === "" ? v.name : "", leader: orderText(v.leader), at: +v.at || 0, seen: v.seen === true };
+    if (v.from && SEALED_ID_RE.test(String(v.from.team))) out.from = { team: v.from.team, name: v2TeamNameWhy(v.from.name) === "" ? v.from.name : "" };
+    return out;
+  }
+  function arrivedTook(v) {
+    const o = orderTook(v);
+    if (!o || v.in !== true && !(typeof v.file === "string" && v.file)) return null;
+    return Object.assign({ team: o.team, name: o.name, leader: o.leader }, v.in === true ? { in: true } : { file: v.file });
+  }
+  var arrivedHeard = null;
+  function onTeamArrived(fn) {
+    arrivedHeard = fn;
+  }
+  function teamArrivedTold(step) {
+    return joinAsk("arrived", step);
+  }
+  function orderTeamSaid(o) {
+    return teamSaid(isDefaultName(o.name, o.leader) ? "" : o.name, o.leader) || t("placeholder: the team");
+  }
+  function orderFromSaid(o) {
+    const l = teamLeads().find((x) => x.team === o.from.team);
+    return teamSaid(l ? teamNameOf(l) : o.from.name, l ? l.lead : "") || o.from.name || t("placeholder: the previous team");
+  }
+  var orderFill = (s, vals) => String(s).replace(/\{(TEAM|NEW|OLD|LEADER)\}/g, (m, k) => vals[k]);
+  function orderJoinNote(o) {
+    const who = leadFull(o.leader);
+    return who ? orderFill(t("Arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here."), { LEADER: who }) : t("placeholder: Arrives once the team leader's Studio lets this computer in. Nothing is needed here.");
+  }
+  function orderLeavingNote(o) {
+    return orderFill(t("Leaving: stays in use until {NEW}'s catalog arrives."), { NEW: orderTeamSaid(o) });
+  }
+  var orderUp = "";
+  var orderTimer = 0;
+  var orderShut = /* @__PURE__ */ new Set();
+  function orderParts() {
+    const a = joinNow && joinNow.arrived, o = teamOrder();
+    if (a && a.in) return { key: "in|" + a.team, title: orderFill(t("{TEAM} is in use"), { TEAM: orderTeamSaid(a) }), line: t("This computer joined the team."), told: () => teamArrivedTold("seen") };
+    if (!o || o.seen) return null;
+    const who = leadFull(o.leader), team = orderTeamSaid(o);
+    const said2 = o.from ? { title: orderFill(t("Moved to {NEW}"), { NEW: team }), line: orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."), { OLD: orderFromSaid(o), NEW: team }) } : { title: orderFill(t("Added to {TEAM}"), { TEAM: team }), line: who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."), { LEADER: who }) : t("placeholder: By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.") };
+    return Object.assign(said2, { key: o.at + "|" + o.team, told: () => joinAsk("order-seen", String(o.at)) });
+  }
+  function syncOrder() {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+    clearTimeout(orderTimer);
+    orderTimer = 0;
+    const p = orderParts(), want = p && !orderShut.has(p.key) ? p.key + "|" + uiLang() : "", up2 = document.getElementById("eTeamOrder");
+    if (want === orderUp && (!want || up2 && !up2.classList.contains("e-gone"))) return;
+    closeTeamBubble("eTeamOrder");
+    orderUp = "";
+    if (!want) return;
+    const at = document.getElementById("catNow"), offer = document.getElementById("eCatalogOffer");
+    if (joinDoorHolds() || typeof hooks.tourActive === "function" && hooks.tourActive() || offer && !offer.classList.contains("e-gone") || !at || !at.getClientRects().length) {
+      orderTimer = setTimeout(syncOrder, 2e3);
+      if (orderTimer && orderTimer.unref) orderTimer.unref();
+      return;
+    }
+    const shut = () => {
+      orderShut.add(p.key);
+      closeTeamBubble("eTeamOrder");
+      orderUp = "";
+      p.told();
+    };
+    const b = openTeamBubble({
+      id: "eTeamOrder",
+      labelId: "eoTitle",
+      cls: "e-order-bub",
+      role: "status",
+      hang: true,
+      origin: () => document.getElementById("catNow"),
+      html: '<h3 id="eoTitle">' + esc(p.title) + '</h3><p class="ec-sub">' + esc(p.line) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eoClose">' + esc(t("Close")) + "</button></div>",
+      onClose: () => {
+        if (orderUp === want) orderUp = "";
+      },
+      onEscape: shut
+    });
+    if (!b) return;
+    orderUp = want;
+    b.wrap.querySelector("#eoClose").onclick = shut;
   }
   function teamCanJoin() {
     const unkept = !!(joinNow && joinNow.join && joinNow.join.unkept === true);
@@ -20090,9 +20204,13 @@ What is typed here stays in this browser.`;
         if (keptApart.length) row2.keptApart = keptApart;
         if (keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore > 0) row2.keptApartMore = l.keptApartMore;
         if (l.awaitsEdition === true) row2.awaitsEdition = true;
+        if (l.off === true) row2.off = true;
         return row2;
       }) : []
     };
+    const order = orderTook(s.order), arrived = arrivedTook(s.arrived);
+    if (order) joinNow.order = order;
+    if (arrived) joinNow.arrived = arrived;
     if (s.joined && s.joined.file) {
       closeJoinBubble();
       if (wholeThingEmpty() || nsGet("Sample") === "1") {
@@ -20138,6 +20256,8 @@ What is typed here stays in this browser.`;
       if (s.share.off === true) joinNow.share.off = true;
     }
     if (changed === true || JSON.stringify(joinNow) !== was) paintJoin();
+    syncOrder();
+    if (arrivedHeard) arrivedHeard(arrived);
     if (JSON.stringify(joinNow) !== was || s.joined && s.joined.file) teamContent();
     return joinNow;
   }
@@ -20254,6 +20374,8 @@ What is typed here stays in this browser.`;
   }
   function joinParts() {
     if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
+    const order = teamOrder();
+    if (order) return { title: orderFill(t("Joining {TEAM}"), { TEAM: orderTeamSaid(order) }), line: orderJoinNote(order), body: "", acts: [["load", t("Load another catalog file")]] };
     const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = accountName() || agentName() || t("this desk");
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked {WHEN}").split("{NAME}").join(j.name || who).split("{WHEN}").join(dateWords(j.asked || Date.now(), { time: true }))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
@@ -22894,6 +23016,7 @@ What is typed here stays in this browser.`;
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
     heldLed: () => heldLed,
+    heldPrintKnown: () => heldPrintKnown,
     keyPrintOf: () => keyPrintOf,
     rearmTrustRecheck: () => rearmTrustRecheck,
     recheckHeldTrust: () => recheckHeldTrust,
@@ -23039,6 +23162,14 @@ What is typed here stays in this browser.`;
       if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
     });
     return "";
+  }
+  function heldPrintKnown() {
+    const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
+    if (!pub || heldPrintOf.pub === pub) return Promise.resolve();
+    return keyPrintOf(pub).then((print) => {
+      if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
+    }, () => {
+    });
   }
   function signedAsHeld(c) {
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
@@ -36813,6 +36944,7 @@ What is typed here stays in this browser.`;
     exportCatalog: () => exportCatalog,
     exportCatalogCopy: () => exportCatalogCopy,
     followRenamedFile: () => followRenamedFile,
+    heldOff: () => heldOff,
     importCatalogHere: () => importCatalogHere,
     importCatalogText: () => importCatalogText,
     isCatalogUpdate: () => isCatalogUpdate,
@@ -38513,7 +38645,7 @@ What is typed here stays in this browser.`;
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
     const loose = !catalogLoaded();
     flushLayer();
-    if (!same && !keepOutgoing()) {
+    if (!same && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return false;
     }
@@ -38551,26 +38683,56 @@ What is typed here stays in this browser.`;
   function keptStore() {
     try {
       const v = JSON.parse(lsGet(KEPT_KEY) || "{}");
-      return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+      return v && typeof v === "object" && !Array.isArray(v) ? keptRead(v) : null;
     } catch (e) {
       return null;
     }
+  }
+  var keptTexts = /* @__PURE__ */ new Map();
+  function keptRead(all) {
+    Object.keys(all).forEach((k) => {
+      const r = all[k];
+      if (!r || typeof r !== "object" || typeof r.text !== "string") return;
+      if (!keptTexts.has(r.text)) {
+        let c2 = null;
+        try {
+          c2 = parseCatalogFile(r.text);
+        } catch (e) {
+          c2 = null;
+        }
+        keptTexts.set(r.text, c2 ? pinned(c2) : null);
+      }
+      const c = keptTexts.get(r.text);
+      if (!c) return;
+      all[k] = Object.assign({}, r, { catalog: c });
+      delete all[k].text;
+    });
+    return all;
+  }
+  var onTeam = (id) => teamLeads().some((l) => l.team === id && !l.removed && !l.off);
+  function heldOff() {
+    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", all = id ? keptStore() : null, r = all && all[id];
+    if (!id) return null;
+    if (r && r.left && !onTeam(String(r.left.team))) return { team: String(r.left.team || ""), name: String(r.left.name || "") };
+    const print = heldCatalogPrint(), l = print ? teamLeads().find((x) => x.print === print && (x.removed || x.off)) : null;
+    return l ? { team: l.team, name: teamNameOf(l) } : null;
   }
   function keptWrite(all) {
     const s = JSON.stringify(all);
     return lsSet(KEPT_KEY, s, true) && lsGet(KEPT_KEY) === s;
   }
-  function keepOutgoing() {
-    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "";
-    if (!id || nsGet("CatalogFile")) return true;
-    const all = keptStore();
+  function keepOutgoing(always) {
+    const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", keep = always === true || teamLeads().some((l) => l.removed || l.off);
+    if (!id || nsGet("CatalogFile") && !keep) return true;
+    const all = keptStore(), off = heldOff();
     if (!all) return false;
-    all[id] = { id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") };
+    const left = off || all[id] && all[id].left;
+    all[id] = Object.assign({ id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") }, left ? { left: { team: left.team, name: left.name } } : {});
     return keptWrite(all);
   }
   function listKept() {
     const all = keptStore() || {};
-    return Object.keys(all).map((k) => all[k]).filter((r) => r && r.catalog && typeof r.catalog === "object" && Array.isArray(r.catalog.cards)).map((r) => ({ id: String(r.id || ""), at: +r.at || 0, from: String(r.from || ""), catalog: r.catalog })).filter((r) => r.id).sort((a, b) => a.at - b.at);
+    return Object.keys(all).map((k) => all[k]).filter((r) => r && r.catalog && typeof r.catalog === "object" && Array.isArray(r.catalog.cards)).map((r) => Object.assign({ id: String(r.id || ""), at: +r.at || 0, from: String(r.from || ""), catalog: r.catalog }, r.left && !onTeam(String(r.left.team)) ? { left: true } : {})).filter((r) => r.id).sort((a, b) => a.at - b.at);
   }
   function keptCatalog(id) {
     const all = keptStore(), r = all && all[id];
@@ -41692,8 +41854,17 @@ What is typed here stays in this browser.`;
     const m = isFile ? /^(.+)(\.ec)$/i.exec(String(name || "")) : null;
     return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
   }
+  function ecStaleHtml() {
+    return '<span class="ec-tag">' + esc(t("no longer updated")) + "</span>";
+  }
+  function ecNoteHtml(line) {
+    return '<small class="ec-left"><span>' + esc(line) + "</span></small>";
+  }
+  function ecJoinRowHtml(o) {
+    return '<div class="ec-row ec-joining"><span class="ec-name"><span class="ec-title"><b>' + esc(orderTeamSaid(o)) + '</b><span class="ec-tag">' + esc(t("joining")) + "</span></span>" + ecNoteHtml(orderJoinNote(o)) + '</span><span class="ec-whose"></span><span class="ec-acts"></span></div>';
+  }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.builtIn ? ' data-ec-builtin="1"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '" title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.builtIn ? ' data-ec-builtin="1"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + (o.stale ? ecStaleHtml() : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '"' + (o.stale ? "" : ' title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"')) : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -41908,7 +42079,7 @@ What is typed here stays in this browser.`;
     const mine = eLoadedCatalogFile();
     recheckHeldTrust(eCatalog(), held2, paintCatalogList);
     listFetchingContent = true;
-    return Promise.all([eCatalogFiles(), eBranchIdentity(false), settleHeldTrustWithin(eCatalog(), held2), teamContent(), eCatalogAdopted()]).then(([all, me, _, content, adopted]) => {
+    return Promise.all([eCatalogFiles(), eBranchIdentity(false), settleHeldTrustWithin(eCatalog(), held2).then(heldPrintKnown), teamContent(), eCatalogAdopted()]).then(([all, me, _, content, adopted]) => {
       listFetchingContent = false;
       if (!box.isConnected || seq !== paintListSeq) return;
       const files = all.filter((f) => !f.desk);
@@ -41929,13 +42100,18 @@ What is typed here stays in this browser.`;
       const kept = listKept();
       const parts2 = adoptedListParts(adopted, me, ownCatalogs(held2, files, kept));
       const adoptFor = parts2.adoptFor;
+      const order = teamOrder(), off = heldOff();
+      const leaving = order && order.from ? orderLeavingNote(order) : "";
+      const offLine = off ? ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : "";
       const tops = files.map((f, i) => {
-        const on = i === onAt;
+        const on = i === onAt, team = f.leadSigned === true, stale = team && !!leaving || on && !!off;
+        const note = on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
         const stamp = catalogStamp(f.edition, f.mtime, f.rev);
         const copy2 = ecCopyHtml(f), meta = on ? loadedMeta(stamp, true) : ecMeta(stamp, f, true), edn = ecEdnHtml(editionNameOf({ version: f.edition, rev: f.rev }), f.mtime);
         const share = rowShareParts(String(f.id || ""), f.sha, content);
-        return { id: f.id, sha: f.sha, on, team: f.leadSigned === true, html: ecRowHtml({
+        return { id: f.id, sha: f.sha, on, team: team || on && !!off, html: ecRowHtml({
           name: f.name,
+          stale,
           file: f.name,
           builtIn: f.builtIn === true,
           own: f.own === true,
@@ -41950,15 +42126,16 @@ What is typed here stays in this browser.`;
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
           print: on ? heldCatalogPrint() : "",
-          extra: extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
+          extra: note + extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
         }) };
       });
       if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
         const share = rowShareParts(heldId, held2 && held2.pin, content);
-        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, html: ecRowHtml({
+        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off, html: ecRowHtml({
           name: shownCatalogName(catalogFileName()),
+          stale: !!off,
           loaded: true,
           newer: false,
           ed: loadedEdnHtml(""),
@@ -41966,23 +42143,27 @@ What is typed here stays in this browser.`;
           team: !!(share && share.team),
           trust: heldCatalogTrust(),
           print: heldCatalogPrint(),
-          extra: mineLine,
-          lockHtml: share.lockHtml,
-          teamHtml: share.teamHtml
+          extra: offLine + mineLine,
+          lockHtml: off ? "" : share.lockHtml,
+          teamHtml: off ? "" : share.teamHtml
         }) });
       }
       keptShown(kept, heldId, files).forEach((r) => {
-        const c = r.catalog, share = rowShareParts(r.id, String(c.pin || ""), content);
+        const c = r.catalog, left = r.left === true, share = left ? { lockHtml: "", teamHtml: "", team: true } : rowShareParts(r.id, String(c.pin || ""), content);
         tops.push({ id: r.id, sha: String(c.pin || ""), on: false, team: !!share.team, html: ecRowHtml({
           name: shownCatalogName(r.from),
           kept: r.id,
+          stale: left,
           ed: ecEdnHtml(editionNameOf({ version: c.version, rev: c.rev }), r.at),
           cnt: esc(keptCounts(c)),
-          extra: extraFor(r.id, false),
+          extra: (left ? ecNoteHtml(t("No longer on this team. Kept as it was until it is removed from the list.")) : "") + extraFor(r.id, false),
+          /* the copywriter's words */
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
         }) });
       });
+      if (order) tops.push({ id: "", sha: "", on: false, team: true, html: ecJoinRowHtml(order) });
+      const sided = !!order || !!off || kept.some((r) => r.left);
       const under = tops.map(() => []), alone = [], named2 = /* @__PURE__ */ new Map(), nested = [];
       desks.forEach((f) => {
         const n = deskName(f);
@@ -42008,7 +42189,7 @@ What is typed here stays in this browser.`;
       });
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
-      const rows = ecGroupedRows(tops, under, alone, parts2.grouped || !!(content && content.team), !!(content && content.team));
+      const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team), !!(content && content.team));
       box.innerHTML = rows.length ? rows.join("") : ecEmptyHtml();
       const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
       if (take) take.onclick = importCatalogHere;
@@ -42275,8 +42456,8 @@ What is typed here stays in this browser.`;
       edWaiting = { c, src };
       paintCatWaiting();
     }
-    const arriving = fresh && !src.asked && !src.reopened;
-    if (arriving) arriveAtName(wrap);
+    const arriving2 = fresh && !src.asked && !src.reopened;
+    if (arriving2) arriveAtName(wrap);
     document.body.appendChild(wrap);
     const place2 = () => {
       const at = document.getElementById("catNow"), r = at && at.getBoundingClientRect();
@@ -42383,7 +42564,7 @@ What is typed here stays in this browser.`;
       const yes = wrap.querySelector("#ecYes");
       if (yes) yes.focus();
     }
-    if (arriving) editionSay(editionSaid(
+    if (arriving2) editionSay(editionSaid(
       ed,
       t("Rev {R} is waiting to be loaded. The offer is under the catalog's name."),
       t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")
@@ -42437,10 +42618,68 @@ What is typed here stays in this browser.`;
     return !!w && !!held2 && heldLed() && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
   }
   var up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
+  var arriving = null;
+  var arriveTimer = 0;
+  var arriveBusy = false;
+  var ARRIVE_AGAIN_MS = 6e4;
+  var ARRIVE_REFUSED_MS = 36e5;
+  function teamArrived(a) {
+    if (!(a && arriving && a.team === arriving.team && a.file === arriving.file)) arriving = a && a.file ? a : null;
+    if (arriving && !arriveBusy && !arriveTimer) tryArrive();
+  }
+  function arriveLater(ms) {
+    clearTimeout(arriveTimer);
+    arriveTimer = setTimeout(() => {
+      arriveTimer = 0;
+      tryArrive();
+    }, ms);
+    if (arriveTimer && arriveTimer.unref) arriveTimer.unref();
+  }
+  function tryArrive() {
+    const a = arriving;
+    if (!a || arriveBusy) return;
+    if (!atGap()) {
+      arriveLater(GAP_EVERY_MS);
+      return;
+    }
+    arriveBusy = true;
+    eReadCatalogFile(a.file, "", false, true).then((got) => {
+      const c = got && got.text ? parseCatalogFile(got.text) : null;
+      return c ? whenTrusted(c).then((s) => s === V2_SIG_VALID ? c : null) : null;
+    }).catch(() => null).then((c) => {
+      arriveBusy = false;
+      if (!c || arriving !== a) {
+        if (arriving) arriveLater(ARRIVE_AGAIN_MS);
+        return;
+      }
+      if (!atGap()) {
+        arriveLater(GAP_EVERY_MS);
+        return;
+      }
+      const sig2 = eCatalogSignature(c), landed = () => {
+        const now = storedCatalog();
+        return !!now && eCatalogSignature(now) === sig2;
+      };
+      if (!landed()) activateCatalog(c, { sig: sig2, file: a.file, fileAt: 0, keep: true });
+      if (!landed()) {
+        arriveLater(ARRIVE_REFUSED_MS);
+        return;
+      }
+      arriving = null;
+      teamArrivedTold("in");
+      paintCatalogList();
+    });
+  }
+  onTeamArrived(teamArrived);
+  onJoinPainted(() => {
+    paintCatNow();
+    paintCatalogList();
+  });
   var pickStanding = false;
   function setPickStanding(on) {
     pickStanding = !!on;
     if (!pickStanding && gapNext) tryGap();
+    if (!pickStanding && arriving) tryArrive();
   }
   function offerUp() {
     return up(document.getElementById("eCatalogOffer"));
@@ -42625,10 +42864,13 @@ What is typed here stays in this browser.`;
       if (shown2) markCut(own);
     }
     if (none) {
-      const key = storedCatalog() || catalogLoaded() ? "Unnamed catalog" : "No catalog loaded";
+      const some = !!(storedCatalog() || catalogLoaded()), key = some ? "Unnamed catalog" : "No catalog loaded", order = some ? null : teamOrder();
       none.setAttribute("data-i18n-text", key);
       none.textContent = t(key);
       none.hidden = !!shown2;
+      if (order) none.setAttribute("data-i18n-skip", "");
+      else none.removeAttribute("data-i18n-skip");
+      if (order) none.textContent = t("Joining {TEAM}").split("{TEAM}").join(orderTeamSaid(order));
     }
   }
   function paintCatPrivate() {
@@ -42776,7 +43018,7 @@ What is typed here stays in this browser.`;
     }
     paintCatalogList();
     const name = catalogShownName(r.from);
-    const said2 = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+    const said2 = r.left && name ? t("placeholder: {TITLE} is off the list.").split("{TITLE}").join(name) : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
     offerUndo(said2, () => {
       if (!putKept(r)) {
         toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -42811,13 +43053,13 @@ What is typed here stays in this browser.`;
     const col = (w) => "<span>" + esc(t(w)) + "</span>";
     return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word, share) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Revision") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
   }
-  function ecGroupedRows(tops, under, alone, grouped, onTeam) {
+  function ecGroupedRows(tops, under, alone, grouped, onTeam2) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
     const all = tops.map((x, k) => k), firstOn = (ks) => ks.filter((k) => tops[k].on).concat(ks.filter((k) => !tops[k].on));
     const rowsOf = (ks) => [].concat(...firstOn(ks).map(withUnder));
-    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam || all.some((k) => tops[k].team))] : [];
+    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam2 || all.some((k) => tops[k].team))] : [];
     const team = all.filter((k) => tops[k].team), own = all.filter((k) => !tops[k].team);
-    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam)] : []);
+    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam2)] : []);
   }
   function listingNoticeFiles(all, held2) {
     return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held2 && held2.id === f.id)).filter((f) => f.leadSigned === true);
@@ -42851,7 +43093,7 @@ What is typed here stays in this browser.`;
       const tLeads = teamLeads().filter((l) => l && !l.removed);
       if (tLeads.length > 0) {
         const leadName = tLeads[0] && tLeads[0].lead || "";
-        for (const f of listingNoticeFiles(all, storedCatalog())) {
+        for (const f of teamOrder() || arriving ? [] : listingNoticeFiles(all, storedCatalog())) {
           const key = f.id || f.name;
           if (key && !listingNotified.has(key)) {
             listingNotified.add(key);
@@ -49460,6 +49702,11 @@ What is typed here stays in this browser.`;
     location.reload();
   }
   function takeSyncedDesk(keys) {
+    keys = keys.filter((k) => k !== E_KEPT_KEY);
+    if (!keys.length) {
+      drawScreenSynced();
+      return;
+    }
     if (keys.indexOf(E_CATALOG_STORE) > -1) {
       restartDesk();
       return;

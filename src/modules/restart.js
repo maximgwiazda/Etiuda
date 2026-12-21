@@ -8,7 +8,7 @@ import { loadPack, takePack } from "./pack.js";
 import { putLang, lang, intentIdxs, setIntentIdxs } from "./app-state.js";
 import { snapshotBaseIntents, setIntentOrderLoaded, intentOrder, setIntentOrder, intentIdAt, intentIdxFromId } from "./intent-id.js";
 import { dropCatalogMemory } from "./catalog-scope.js";
-import { lsGet, eLayer, eDeskHandOver, LAYER_KEYS } from "./storage.js";
+import { lsGet, eLayer, eDeskHandOver, LAYER_KEYS, E_KEPT_KEY } from "./storage.js";
 import { DESK_OWNER_KEY } from "./desk-owner.js";
 import { uiLang, translateChrome, t } from "./ui-lang.js";
 import { statusEvent } from "./status-text.js";
@@ -93,6 +93,9 @@ function startForAnother(){
    in view read again and drawn, the preferences applied, the screen in front drawn again unless a field on it holds the keyboard,
    then once it lets go. An editor open over an entry that changed keeps its typing and says so (dialog.js edSubjectCheck). */
 function takeSyncedDesk(keys){
+  /* The list of kept catalogs is this desk's own shell's doing, never another computer's: the Library repaints and nothing is said. */
+  keys=keys.filter(k=>k!==E_KEPT_KEY);
+  if(!keys.length){ drawScreenSynced(); return; }
   /* The catalog itself taken away behind the page (Start from my account): the desk starts again in place, without it. */
   if(keys.indexOf(E_CATALOG_STORE)>-1){ restartDesk(); return; } /* plant:synced-catalog-restart */
   const layer=eLayer(), mine=n=>keys.indexOf(layer+n)>-1;

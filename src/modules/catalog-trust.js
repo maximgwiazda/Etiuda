@@ -131,6 +131,12 @@ function heldCatalogPrint(){
   keyPrintOf(pub).then(print=>{ if(print && (nsGet(SIGNER_PUB_KEY)||"")===pub) heldPrintOf={pub:pub, print:print}; });
   return "";
 }
+/* Settles once heldCatalogPrint answers, for a list whose rows are drawn by it. */
+function heldPrintKnown(){
+  const pub=heldCatalogTrust()===V2_SIG_VALID ? (nsGet(SIGNER_PUB_KEY)||"") : "";
+  if(!pub || heldPrintOf.pub===pub) return Promise.resolve();
+  return keyPrintOf(pub).then(print=>{ if(print && (nsGet(SIGNER_PUB_KEY)||"")===pub) heldPrintOf={pub:pub, print:print}; },()=>{});
+}
 function signedAsHeld(c){ const e=trustEntry(c), pub=nsGet(SIGNER_PUB_KEY)||""; return !!e && e.state===V2_SIG_VALID && !!e.pub && e.pub===pub; }
 /* THE RING MAY ARRIVE AFTER THE CATALOG. Where the file this load was handed is the catalog in
    use, it is read again once a load, and a changed answer replaces the held one. */
@@ -201,6 +207,7 @@ function trustOfferLine(state,updating,led){
 }
 
 export {
+  heldPrintKnown,
   catalogTrust,
   trustSettled,
   whenTrusted,

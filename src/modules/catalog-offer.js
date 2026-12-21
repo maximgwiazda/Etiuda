@@ -1,5 +1,5 @@
 /* The catalog the host found, offered rather than loaded, and the dialog every channel ends in. */
-import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
+import { activateCatalog, heldOff, catalogEdited, catalogEditionOlder, catalogMacroCount,
   catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, catalogShownName, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
   listKept, keptCatalog, dropKept, putKept, importCatalogHere, tellDeclined } from "./catalog-file.js";
@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderTeamSaid, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
@@ -41,7 +41,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
-import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
@@ -191,11 +191,19 @@ function ecFileNameHtml(name,isFile){
   const m=isFile ? /^(.+)(\.ec)$/i.exec(String(name||"")) : null;
   return m ? esc(m[1])+'<span class="ec-ext">'+esc(m[2])+'</span>' : esc(name);
 }
+/* A catalog of a team this desk is leaving, or is on no more: no new revision of it comes here. */
+function ecStaleHtml(){ return '<span class="ec-tag">'+esc(t("no longer updated"))+'</span>'; }
+function ecNoteHtml(line){ return '<small class="ec-left"><span>'+esc(line)+'</span></small>'; }
+/* THE TEAM BEING JOINED has a row before its catalog comes: nothing to load or remove, so no acts. */
+function ecJoinRowHtml(o){
+  return '<div class="ec-row ec-joining"><span class="ec-name"><span class="ec-title"><b>'+esc(orderTeamSaid(o))+'</b><span class="ec-tag">'+esc(t("joining"))+'</span></span>'
+    +ecNoteHtml(orderJoinNote(o))+'</span><span class="ec-whose"></span><span class="ec-acts"></span></div>';
+}
 function ecRowHtml(o){
   return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.builtIn?' data-ec-builtin="1"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
     +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!(o.file||o.kept))+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
-        +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team,o.print)+'</span>'
+        +esc(t("Newer"))+'</span>':'')+(o.stale?ecStaleHtml():'')+ecSigHtml(o.trust,!!o.team,o.print)+'</span>'
     +(o.copy||'')+(o.extra||'')+'</span>'
     +ecMetaHtml(o)
     +'<span class="ec-whose">'+(o.teamHtml||'')+'</span>'
@@ -210,7 +218,7 @@ function ecRowHtml(o){
       ?ecActHtml("Eject",ICON_EJECT,' data-ec-eject="1"')
       :o.kept
       ?ecActHtml("Load",ICON_LOAD,' data-ec-kept-load="'+esc(o.kept)+'"')
-        +ecActHtml("Remove from list",ICON_X,' data-ec-kept-remove="'+esc(o.kept)+'" title="'+esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept."))+'"') /* plant:kept-remove-word */
+        +ecActHtml("Remove from list",ICON_X,' data-ec-kept-remove="'+esc(o.kept)+'"'+(o.stale?'':' title="'+esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept."))+'"')) /* plant:kept-remove-word */
       :ecActHtml("Load",ICON_LOAD,' data-ec-load="'+esc(o.name)+'" data-ec-at="'+(+o.mtime||0)+'"'))
     +(o.file&&o.own?ecActHtml("Delete",ICON_TRASH,' data-ec-delete="'+esc(o.file)+'"'+(o.changes?' data-ec-changes="1"':'')):'')
     +'</span></div>';
@@ -482,7 +490,7 @@ function paintCatalogList(){
      what it grew from, so a file claiming any other id has none. This desk's own file is a line, not a row. The rows
      wait for the held signature to answer to a pinned lead, so the loaded row never draws a key this load has not vouched for. */
   listFetchingContent=true;
-  return Promise.all([eCatalogFiles(),eBranchIdentity(false),settleHeldTrustWithin(eCatalog(),held),teamContent(),eCatalogAdopted()]).then(([all,me,_,content,adopted])=>{
+  return Promise.all([eCatalogFiles(),eBranchIdentity(false),settleHeldTrustWithin(eCatalog(),held).then(heldPrintKnown),teamContent(),eCatalogAdopted()]).then(([all,me,_,content,adopted])=>{
     listFetchingContent=false;
     if(!box.isConnected || seq!==paintListSeq) return;
     const files=all.filter(f=>!f.desk);
@@ -518,13 +526,19 @@ function paintCatalogList(){
     const kept=listKept();
     const parts=adoptedListParts(adopted,me,ownCatalogs(held,files,kept));
     const adoptFor=parts.adoptFor;
+    /* AN ADMINISTRATOR'S ORDER: while a move waits every catalog of the team left is updated no more, and the one in use says until when it
+       stays; taken off, the one in use says it stays as it is. */
+    const order=teamOrder(), off=heldOff();
+    const leaving=order && order.from ? orderLeavingNote(order) : "";
+    const offLine=off ? ecNoteHtml(t("No longer on this team. Stays in use as it is, with no new revisions.")) : ""; /* the copywriter's words */
     const tops=files.map((f,i)=>{
-      const on=i===onAt;
+      const on=i===onAt, team=f.leadSigned===true, stale=(team && !!leaving) || (on && !!off);
+      const note=on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
       const stamp=catalogStamp(f.edition,f.mtime,f.rev);
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
-      return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, builtIn:f.builtIn===true, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
-        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
+      return {id:f.id, sha:f.sha, on:on, team:team || (on && !!off), html:ecRowHtml({ name:f.name, stale:stale, file:f.name, builtIn:f.builtIn===true, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
+        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:note+extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's
@@ -533,17 +547,20 @@ function paintCatalogList(){
        hundred visible cards is worse than useless. A colleague's file worked from is its own row. */
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
-      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, html:ecRowHtml({ name:shownCatalogName(catalogFileName()),
-        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine,
-        lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
+      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:shownCatalogName(catalogFileName()), stale:!!off,
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
+        lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
     }
     /* A CATALOG KEPT ON THIS DESK, which no folder file holds, is a row like a file's, after the files. */
     keptShown(kept,heldId,files).forEach(r=>{
-      const c=r.catalog, share=rowShareParts(r.id,String(c.pin||""),content);
-      tops.push({id:r.id, sha:String(c.pin||""), on:false, team:!!share.team, html:ecRowHtml({ name:shownCatalogName(r.from), kept:r.id,
-        ed:ecEdnHtml(editionNameOf({version:c.version, rev:c.rev}),r.at), cnt:esc(keptCounts(c)), extra:extraFor(r.id,false),
+      const c=r.catalog, left=r.left===true, share=left ? {lockHtml:"", teamHtml:"", team:true} : rowShareParts(r.id,String(c.pin||""),content);
+      tops.push({id:r.id, sha:String(c.pin||""), on:false, team:!!share.team, html:ecRowHtml({ name:shownCatalogName(r.from), kept:r.id, stale:left,
+        ed:ecEdnHtml(editionNameOf({version:c.version, rev:c.rev}),r.at), cnt:esc(keptCounts(c)),
+        extra:(left?ecNoteHtml(t("No longer on this team. Kept as it was until it is removed from the list.")):"")+extraFor(r.id,false), /* the copywriter's words */
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
     });
+    if(order) tops.push({id:"", sha:"", on:false, team:true, html:ecJoinRowHtml(order)});
+    const sided=!!order || !!off || kept.some(r=>r.left);
     /* Under the catalog each grew from: the row in use, else the edition it grew from, else the newest of that catalog.
        The rest stand at the foot. */
     const under=tops.map(()=>[]), alone=[], named=new Map(), nested=[];
@@ -560,7 +577,7 @@ function paintCatalogList(){
     });
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
-    const rows=ecGroupedRows(tops,under,alone,parts.grouped || !!(content && content.team), !!(content && content.team)); /* the headings stand wherever the desk is on a team */
+    const rows=ecGroupedRows(tops,under,alone,sided || parts.grouped || !!(content && content.team), !!(content && content.team)); /* the headings stand wherever the desk is on a team */
     box.innerHTML=rows.length?rows.join(""):ecEmptyHtml();
     const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
     if(take) take.onclick=importCatalogHere;
@@ -1023,12 +1040,52 @@ function leadStillDue(w,held){
   return !!w && !!held && heldLed() && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
+/* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:
+   that one is kept on the desk's list first, and where it cannot be nothing changes and a later try is made. Read as an unasked find is, so
+   only bytes the team's own lead signed load. Once in, the shell is told and its bubble says so. */
+let arriving=null, arriveTimer=0, arriveBusy=false;
+const ARRIVE_AGAIN_MS=60000, ARRIVE_REFUSED_MS=3600000;
+function teamArrived(a){
+  /* The shell's view comes often and says the same arrival: one being read stays the one waited for. */
+  if(!(a && arriving && a.team===arriving.team && a.file===arriving.file)) arriving=a && a.file ? a : null;
+  if(arriving && !arriveBusy && !arriveTimer) tryArrive();
+}
+function arriveLater(ms){
+  clearTimeout(arriveTimer);
+  arriveTimer=setTimeout(()=>{ arriveTimer=0; tryArrive(); },ms);
+  if(arriveTimer && arriveTimer.unref) arriveTimer.unref();
+}
+function tryArrive(){
+  const a=arriving;
+  if(!a || arriveBusy) return;
+  if(!atGap()){ arriveLater(GAP_EVERY_MS); return; }
+  arriveBusy=true;
+  eReadCatalogFile(a.file,"",false,true).then(got=>{
+    const c=got && got.text ? parseCatalogFile(got.text) : null;
+    return c ? whenTrusted(c).then(s=>s===V2_SIG_VALID ? c : null) : null;
+  }).catch(()=>null).then(c=>{
+    arriveBusy=false;
+    if(!c || arriving!==a){ if(arriving) arriveLater(ARRIVE_AGAIN_MS); return; }
+    /* Read again: a conversation may have begun while the file was. */
+    if(!atGap()){ arriveLater(GAP_EVERY_MS); return; }
+    const sig=eCatalogSignature(c), landed=()=>{ const now=storedCatalog(); return !!now && eCatalogSignature(now)===sig; };
+    if(!landed()) activateCatalog(c,{sig:sig, file:a.file, fileAt:0, keep:true});
+    /* Refused, which the desk has said, or asking about replies made with no catalog: not asked again within the hour. */
+    if(!landed()){ arriveLater(ARRIVE_REFUSED_MS); return; }
+    arriving=null;
+    teamArrivedTold("in");
+    paintCatalogList();
+  });
+}
+onTeamArrived(teamArrived);
+onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
    it never showed. Its going down looks for the gap at once. */
 let pickStanding=false;
 function setPickStanding(on){
   pickStanding=!!on;
   if(!pickStanding && gapNext) tryGap();
+  if(!pickStanding && arriving) tryArrive();
 }
 function offerUp(){ return up(document.getElementById("eCatalogOffer")); }
 /* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
@@ -1188,8 +1245,10 @@ function paintCatNow(){
   const own=el.querySelector(".cn-name"), none=el.querySelector(".cn-none");
   if(own){ own.textContent=shown; own.hidden=!shown; if(shown) markCut(own); }
   // The sweep translates from the English it finds recorded here, so a language switch follows.
-  if(none){ const key=(storedCatalog()||catalogLoaded())?"Unnamed catalog":"No catalog loaded";
-    none.setAttribute("data-i18n-text",key); none.textContent=t(key); none.hidden=!!shown; }
+  if(none){ const some=!!(storedCatalog()||catalogLoaded()), key=some?"Unnamed catalog":"No catalog loaded", order=some ? null : teamOrder();
+    none.setAttribute("data-i18n-text",key); none.textContent=t(key); none.hidden=!!shown;
+    if(order) none.setAttribute("data-i18n-skip",""); else none.removeAttribute("data-i18n-skip");
+    if(order) none.textContent=t("Joining {TEAM}").split("{TEAM}").join(orderTeamSaid(order)); }
 }
 /* Dim lock after the catalog's name in the bar when the catalog in use is marked Private on a team. */
 function paintCatPrivate(){
@@ -1341,7 +1400,8 @@ function removeKept(id,from){
   if(!r){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
   paintCatalogList();
   const name=catalogShownName(r.from);
-  const said=name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+  /* A team's folder went with the team, so nothing is said of a file. */
+  const said=r.left && name ? t("placeholder: {TITLE} is off the list.").split("{TITLE}").join(name) : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
   offerUndo(said,()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
     paintCatalogList();
@@ -1423,7 +1483,8 @@ function onCatalogListing(all){
     const tLeads=teamLeads().filter(l=>l&&!l.removed);
     if(tLeads.length>0){
       const leadName=(tLeads[0]&&tLeads[0].lead)||"";
-      for(const f of listingNoticeFiles(all,storedCatalog())){
+      /* The catalog an order brings loads by itself and has its own bubble. */
+      for(const f of teamOrder()||arriving ? [] : listingNoticeFiles(all,storedCatalog())){
         const key=f.id||f.name;
         if(key && !listingNotified.has(key)){
           listingNotified.add(key);
