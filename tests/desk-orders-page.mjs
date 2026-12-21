@@ -15,6 +15,9 @@
  *   op6  taken off: the catalog in use says it stays as it is, after a restart too, and is kept when another takes its place
  *   op7  where the catalog in use cannot be kept, the new team's does not take its place
  *   op8  the Polish of each
+ *   op9  taken off, one bubble at the catalog's name says so while its catalog is in use; it, the moved and the in-use bubble stay closed
+ *        across a restart, and a later one is said again
+ *   op10 a team or a leader with no name kept gets whole sentences
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -80,7 +83,8 @@ const host = init => {
       if (op === "content") return Promise.resolve({ team: "", private: [], listed: [], teamCatalogPins: [] });
       if (op !== "state" && op !== "leads" && op !== "library") ask(op + " " + a);
       if (op === "order-seen" && st.view.order) st.view.order.seen = true;
-      if (op === "arrived" && a === "in" && st.view.arrived) { st.view.arrived = { team: st.view.arrived.team, name: st.view.arrived.name, leader: st.view.arrived.leader, in: true }; }
+      if (op === "arrived" && a === "in" && st.view.arrived) { st.view.arrived = { team: st.view.arrived.team, name: st.view.arrived.name, leader: st.view.arrived.leader, at: st.view.arrived.at, in: true }; }
+      if (op === "gone-seen") st.view.leads.forEach(l => { if (l.team === a) l.goneSeen = true; });
       if (op === "arrived" && a === "seen") delete st.view.arrived;
       save();
       return Promise.resolve(view());
@@ -118,15 +122,15 @@ async function desk(st, o) {
 const set = (page, over) => page.evaluate(o => window.__set(o), over).then(() => sleep(400));
 const again = async (page, empty) => { await page.reload({ waitUntil: "load" }); await ready(page, empty); };
 const inUse = page => page.evaluate(() => { const c = Object.keys(localStorage).map(k => k === "eCatalog" ? localStorage[k] : "").join(""); return c ? JSON.parse(c).id : ""; });
-const bubble = page => page.evaluate(() => {
-  const all = document.querySelectorAll("#eTeamOrder:not(.e-gone)"), b = all[0];
+const bubble = (page, id) => page.evaluate(id => {
+  const all = document.querySelectorAll(id + ":not(.e-gone)"), b = all[0];
   if (!b) return null;
   const probe = document.body.appendChild(document.createElement("div"));
   probe.className = "bub"; const blue = getComputedStyle(probe).backgroundColor; probe.remove();
   const name = document.getElementById("catNow").getBoundingClientRect(), r = b.getBoundingClientRect(), btns = [...b.querySelectorAll("button")];
   return { n: all.length, title: b.querySelector("h3").textContent, line: b.querySelector("p").textContent, blue: getComputedStyle(b).backgroundColor === blue, role: b.getAttribute("role"),
     at: r.top >= name.bottom && r.left <= name.right && r.right >= name.left, close: btns.length === 1 && btns[0].classList.contains("primary") ? btns[0].textContent : "" };
-});
+}, id || "#eTeamOrder");
 async function library(page) {
   await page.evaluate(() => window.openManage());
   await page.waitForSelector('#screenHost .sx-sec[data-lm="data"]', { timeout: 15000 });
@@ -164,7 +168,7 @@ legs.op1 = async () => {
   const after = await bubble(page);
   await library(page);
   const r = (await rows(page)).find(x => x.tag === "joining"), head = await teamSaid(page);
-  check(head === GENERAL && told && !after && r && r.panel === "Team catalogs" && r.name === "Claims Porto" && r.note === "Arrives once Marta Lis's Studio lets this computer in. Nothing is needed here." && r.acts.length === 0,
+  check(head === GENERAL && told && !after && r && r.panel === "Team catalogs" && r.name === "Claims Porto" && r.note === "The catalog arrives once Marta Lis's Studio lets this computer in. Nothing is needed here." && r.acts.length === 0,
     "op1 Close is told to the shell and a restart says nothing again; Team catalogs has the row joining, with nothing to press", { told, after, r, head });
   await set(page, { view: { sealed: null, join: null, joined: null, leads: [] } });
   const gone = await rows(page);
@@ -174,7 +178,7 @@ legs.op1 = async () => {
 legs.op2 = async () => {
   const page = await desk(added(base({ files: [], boot: "", texts: {} })), { empty: true });
   const s = await page.evaluate(() => ({ bar: document.querySelector("#catNow .cn-none").textContent, card: (document.querySelector("#list .e-join") || {}).textContent || "", acts: [...document.querySelectorAll("#list .e-join button")].map(b => b.textContent) }));
-  check(s.bar === "Joining Claims Porto" && s.card.indexOf("Joining Claims Porto") >= 0 && s.card.indexOf("Arrives once Marta Lis's Studio lets this computer in. Nothing is needed here.") >= 0 && s.acts.join() === "Load another catalog file",
+  check(s.bar === "Joining Claims Porto" && s.card.indexOf("Joining Claims Porto") >= 0 && s.card.indexOf("The catalog arrives once Marta Lis's Studio lets this computer in. Nothing is needed here.") >= 0 && s.acts.join() === "Load another catalog file",
     "op2 with nothing loaded the bar and the empty desk say the team being joined, with nothing to cancel", s);
   await page.close();
 };
@@ -279,9 +283,102 @@ legs.op8 = async () => {
   const all = await rows(page), old = all.find(x => x.use), next = all.find(x => x.tag === "dołączanie");
   check(add && add.title === "Dodano do zespołu Claims Porto" && add.line === "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer." && add.close === "Zamknij"
     && mov && mov.title === "Przeniesiono do zespołu Claims Porto" && mov.line === "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje Claims Lodz."
-    && old && old.tag === "bez aktualizacji" && old.note === "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu Claims Porto." && next && next.note === "Pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer. Nic tu nie trzeba robić.",
+    && old && old.tag === "bez aktualizacji" && old.note === "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu Claims Porto." && next && next.note === "Katalog pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer. Nic tu nie trzeba robić.",
     "op8 the bubbles and rows in Polish", { add, mov, all });
   await page.close();
+};
+/* op9: each notice closed once is said no more, after a restart too, and a later order or taking off is said again. */
+legs.op9 = async () => {
+  const GONE = "#eTeamRemoved", offView = over => ({ view: { sealed: null, join: null, joined: null, leads: [row(OLD, Object.assign({ off: true }, over))] } });
+  const page = await desk(base({}));
+  await set(page, offView());
+  const first = await bubble(page, GONE);
+  const settings = await page.evaluate(() => { openSettings("all"); return new Promise(d => setTimeout(() => d(document.getElementById("screenHost").textContent), 600)); });
+  await press(page, "#eTeamRemoved .btn");
+  const told = (await asked(page)).indexOf("gone-seen " + OLD.team) >= 0;
+  await again(page);
+  const restarted = await bubble(page, GONE);
+  /* The leader's Studio takes the desk off afterwards: the same taking off, already said. */
+  await set(page, offView({ removed: true, goneSeen: true }));
+  const later = await bubble(page, GONE);
+  await set(page, { view: { sealed: null, join: null, joined: null, leads: [row(OLD)] } });
+  await set(page, offView());
+  const second = await bubble(page, GONE);
+  await again(page);
+  const unclosed = await bubble(page, GONE);
+  check(first && first.n === 1 && first.title === "Claims Lodz no longer includes this desk" && first.line === "The catalog stays in use as it is, with no new revisions." && first.blue && first.at && first.close === "Close"
+    && settings.indexOf("Claims Lodz") >= 0 && settings.indexOf("no longer includes") < 0 && told && !restarted && !later && second && unclosed,
+    "op9 taken off, one bubble says so, closed for good across a restart, and a later taking off is said again; Settings does not repeat it", { first, settings: settings.indexOf("no longer includes"), told, restarted, later, second, unclosed });
+  /* Another catalog in use: nothing to say at its name, and Settings keeps the sentence that is still true. */
+  await set(page, Object.assign(offView({ removed: true }), { files: [Object.assign({}, CAT_NEW.row, { leadSigned: false })] }));
+  await library(page);
+  await press(page, '#mgCatList [data-ec-load="claims-porto.ec"]');
+  if (await page.$("#ecYes")) await press(page, "#ecYes");
+  const other = await bubble(page, GONE), kept = await page.evaluate(() => { openSettings("all"); return new Promise(d => setTimeout(() => d(document.getElementById("screenHost").textContent), 600)); });
+  await page.close();
+  const two = await desk(base({}));
+  await set(two, moved(base({})));
+  const mov = await bubble(two);
+  await press(two, "#eoClose");
+  await again(two);
+  const movAgain = await bubble(two);
+  await set(two, arrived());
+  await sleep(2600);
+  const used = await bubble(two), afterMove = await bubble(two, GONE);
+  await press(two, "#eoClose");
+  await again(two);
+  const usedAgain = await bubble(two);
+  await set(two, { view: Object.assign({}, arrived().view, { arrived: { team: NEW.team, name: "Claims Porto", leader: NEW.name, at: 3000, in: true } }) });
+  const usedLater = await bubble(two);
+  await press(two, "#eoClose");
+  await set(two, { view: Object.assign({}, arrived().view, { arrived: { team: NEW.team, name: "Claims Porto", leader: NEW.name, at: 4000, in: true } }) });
+  const usedThird = await bubble(two);
+  check(!other && kept.indexOf("This team no longer includes this desk.") >= 0 && mov && !movAgain && used && !afterMove && !usedAgain && usedLater && usedThird,
+    "op9 with another catalog in use, or after a move, that bubble is not there; the moved and in-use bubbles stay closed across a restart, and a later one is said", { other, kept: kept.indexOf("no longer includes"), mov: !!mov, movAgain, used: !!used, afterMove, usedAgain, usedLater: !!usedLater, usedThird: !!usedThird });
+  await two.close();
+};
+/* op10: a team or a leader with no name kept gets whole sentences, in both languages. */
+legs.op10 = async () => {
+  const W = { en: { added: "Added to a team", addedLine: "By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.", moved: "Moved to another team",
+    movedLine: "By an administrator. The current catalog stays in use until the new team's catalog arrives.", oldLine: "By an administrator. Claims Lodz stays in use until the new team's catalog arrives.",
+    newLine: "By an administrator. The current catalog stays in use until Claims Porto's catalog arrives.", use: "The team's catalog is in use",
+    leaving: "Leaving: stays in use until the new team's catalog arrives.", row: "New team", joining: "Joining a team", note: "The catalog arrives once the team leader's Studio lets this computer in. Nothing is needed here.",
+    gone: "The team no longer includes this desk" },
+  pl: { added: "Dodano do zespołu", addedLine: "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera przyjmie ten komputer.", moved: "Przeniesiono do innego zespołu",
+    movedLine: "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje obecny katalog.", oldLine: "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje Claims Lodz.",
+    newLine: "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog.", use: "W użyciu jest katalog zespołu",
+    leaving: "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.", row: "Nowy zespół", joining: "Dołączanie do zespołu", note: "Katalog pojawi się, gdy Studio lidera przyjmie ten komputer. Nic tu nie trzeba robić.",
+    gone: "To stanowisko nie należy już do zespołu" } };
+  for (const lang of ["en", "pl"]) {
+    const w = W[lang], got = {}, bare = (st, over) => { const v = JSON.parse(JSON.stringify(st.view)); Object.assign(v.order, { name: "" }, over); v.leads.forEach(l => { l.name = ""; }); return { view: v }; };
+    const page = await desk(base({}), { lang });
+    await set(page, bare(added(base({})), { leader: "" }));
+    const a = await bubble(page);
+    await set(page, bare(moved(base({})), { at: 2000, from: { team: OLD.team, name: "" } }));
+    const m = await bubble(page);
+    const named = bare(moved(base({})), { at: 3000 });
+    named.view.leads[0].name = "Claims Lodz";
+    await set(page, named);
+    const o = await bubble(page);
+    await set(page, bare(moved(base({})), { at: 4000, name: "Claims Porto", from: { team: OLD.team, name: "" } }));
+    const n = await bubble(page);
+    await set(page, bare(moved(base({})), { at: 5000, seen: true, leader: "" }));
+    await library(page);
+    const all = await rows(page), old = all.find(x => x.use), next = all.find(x => x.panel && !x.use && !x.acts.length);
+    await set(page, { view: { sealed: null, join: null, joined: null, leads: [row(NEW, { name: "" })], arrived: { team: NEW.team, name: "", leader: NEW.name, at: 6000, in: true } } });
+    const u = await bubble(page);
+    await set(page, { view: { sealed: null, join: null, joined: null, leads: [row(OLD, { name: "", off: true })] } });
+    const g = await bubble(page, "#eTeamRemoved");
+    await page.close();
+    const st = added(base({ files: [], boot: "", texts: {} }));
+    const empty = await desk(Object.assign(st, bare(st, { leader: "" })), { empty: true, lang });
+    const e = await empty.evaluate(() => ({ bar: document.querySelector("#catNow .cn-none").textContent, title: (document.querySelector("#list .e-join h1, #list .e-join h2, #list .e-join h3, #list .e-join b") || {}).textContent, card: (document.querySelector("#list .e-join") || {}).textContent || "" }));
+    await empty.close();
+    Object.assign(got, { added: a && a.title, addedLine: a && a.line, moved: m && m.title, movedLine: m && m.line, oldLine: o && o.line, newLine: n && n.line, use: u && u.title,
+      leaving: old && old.note, row: next && next.name, note: next && next.note, joining: e.bar, gone: g && g.title });
+    const off = Object.keys(w).filter(k => got[k] !== w[k]);
+    check(!off.length && e.card.indexOf(w.joining) >= 0 && e.card.indexOf(w.note) >= 0, "op10 no name kept: whole sentences, " + lang, { off, got, card: e.card });
+  }
 };
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
@@ -292,7 +389,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 14;
+const EXPECTED = 18;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

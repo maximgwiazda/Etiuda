@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderTeamSaid, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
@@ -196,7 +196,7 @@ function ecStaleHtml(){ return '<span class="ec-tag">'+esc(t("no longer updated"
 function ecNoteHtml(line){ return '<small class="ec-left"><span>'+esc(line)+'</span></small>'; }
 /* THE TEAM BEING JOINED has a row before its catalog comes: nothing to load or remove, so no acts. */
 function ecJoinRowHtml(o){
-  return '<div class="ec-row ec-joining"><span class="ec-name"><span class="ec-title"><b>'+esc(orderTeamSaid(o))+'</b><span class="ec-tag">'+esc(t("joining"))+'</span></span>'
+  return '<div class="ec-row ec-joining"><span class="ec-name"><span class="ec-title"><b>'+esc(orderRowName(o))+'</b><span class="ec-tag">'+esc(t("joining"))+'</span></span>'
     +ecNoteHtml(orderJoinNote(o))+'</span><span class="ec-whose"></span><span class="ec-acts"></span></div>';
 }
 function ecRowHtml(o){
@@ -1078,6 +1078,7 @@ function tryArrive(){
   });
 }
 onTeamArrived(teamArrived);
+onHeldOff(heldOff,heldPrintKnown);
 onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
    it never showed. Its going down looks for the gap at once. */
@@ -1250,7 +1251,7 @@ function paintCatNow(){
     /* A name inside it is no word of the interface's, so the sweep passes it by while it stands. */
     if(order){ none.setAttribute("data-i18n-skip",""); none.eSkips=true; }
     else if(none.eSkips){ none.removeAttribute("data-i18n-skip"); none.eSkips=false; }
-    if(order) none.textContent=t("Joining {TEAM}").split("{TEAM}").join(orderTeamSaid(order)); }
+    if(order) none.textContent=orderJoinTitle(order); }
 }
 /* Dim lock after the catalog's name in the bar when the catalog in use is marked Private on a team. */
 function paintCatPrivate(){
@@ -1398,12 +1399,13 @@ function loadKept(id){
 }
 /* REMOVE FROM LIST on a kept row, which is not in use: the catalog goes from the list, its edits stay, and Undo puts it back. */
 function removeKept(id,from){
-  const r=dropKept(id);
+  const left=listKept().some(k=>k.id===id && k.left===true), r=dropKept(id);
   if(!r){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
   paintCatalogList();
   const name=catalogShownName(r.from);
-  /* A team's folder went with the team, so nothing is said of a file. */
-  const said=r.left && name ? t("placeholder: {TITLE} is off the list.").split("{TITLE}").join(name) : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+  /* The copywriter's words where the row said "No longer on this team": its folder went with the team, so nothing is said of a file. */
+  const said=left ? (name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name)
+    : t("The catalog is off the list. The team no longer sends it to this computer.")) : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
   offerUndo(said,()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
     paintCatalogList();

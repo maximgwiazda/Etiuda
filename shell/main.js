@@ -1738,6 +1738,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(catalogRoots).length ? ',"catalogRoots":' + JSON.stringify(catalogRoots) : "")
     + (answerKept ? ',"answerKept":' + JSON.stringify(answerKept) : "")
     + (Object.keys(teamRelayGone).length ? ',"teamRelayGone":' + JSON.stringify(teamRelayGone) : "")
+    + (typeof teamGoneSeen !== "undefined" && Object.keys(teamGoneSeen).length ? ',"teamGoneSeen":' + JSON.stringify(teamGoneSeen) : "")
     + (Object.keys(teamWas).length ? ',"teamWas":' + JSON.stringify(teamWas) : "")
     + (Object.keys(teamForks).length ? ',"teamForks":' + JSON.stringify(teamForks) : "")
     + (teamJoin ? ',"teamJoin":' + JSON.stringify(teamJoin) : "")
@@ -2948,7 +2949,7 @@ function deskSetForget() {
   deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
   branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
   teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
-  teamLeft = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  teamLeft = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
   shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
   for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamHanded, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
   for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
@@ -4354,6 +4355,7 @@ const catalogLineageSha = {};                  // catalog id -> the signed hash 
 let catalogRoots = {};                         // catalog id -> the root it states (grew.root), read for the private mark alone
 let answerKept = null;                         // the answer on the share: {ids: its catalog's lineage, lead: sealed to the lead's box}
 const catalogPrivate = new Set();              // catalog ids the agent marked private: never answered to a lead, and kept on this desk alone
+let teamGoneSeen = {};                         // team id -> the `at` of the order that took this desk off, or 0: the bubble saying so was closed (goneSeen)
 let teamRelayGone = {};                        // team id -> true: the relay refused this desk as removed, so the desk stops asking and says so
 const teamHanded = new Set();                  // team ids whose key a sign-in of this run handed (teamKeyTake)
 const teamDoorFull = new Set();                // team ids whose standing door was full for this desk's last knock; the channel asks again by itself
@@ -6729,6 +6731,7 @@ function leadsView() {
     const held = typeof moveHeldOn === "function" ? moveHeldOn(t) : "";
     if (held) row.moveHeld = held; /* plant:move-held-row */
     if (typeof orderOff === "function" && orderOff(t)) row.off = true;
+    if (typeof goneSeen === "function" && goneSeen(t)) row.goneSeen = true;
     if (askingShown(t)) row.asking = true; /* plant:asking-row */
     if (teamElsewhere.has(t)) row.relayElsewhere = true; /* plant:elsewhere-row-fact */
     const fork = forkShown(t);
@@ -6793,6 +6796,7 @@ function forgetLead(team) {
   delete shareKept[team];
   delete teamPauseSeen[team];
   delete teamRelayGone[team];
+  if (typeof teamGoneSeen !== "undefined") delete teamGoneSeen[team];
   delete teamWas[team];
   delete teamForks[team];
   relayCatalogNamed.delete(team);
@@ -7785,6 +7789,9 @@ function readDesk() {
         sha: PIN_RE.test(String(doc.answerKept.sha || "")) ? String(doc.answerKept.sha) : "" };
     if (doc && Array.isArray(doc.deskLibrary)) deskLibrary = libraryTake(doc.deskLibrary);
     if (doc && Array.isArray(doc.catalogPrivate)) doc.catalogPrivate.forEach(c => { if (typeof c === "string" && CATALOG_ID_RE.test(c)) catalogPrivate.add(c); });
+    if (doc && table(doc.teamGoneSeen)) Object.keys(doc.teamGoneSeen).forEach(t => {
+      if (SEALED_TEAM_RE.test(t) && Number.isSafeInteger(doc.teamGoneSeen[t]) && doc.teamGoneSeen[t] >= 0) teamGoneSeen[t] = doc.teamGoneSeen[t];
+    });
     if (doc && table(doc.teamRelayGone)) Object.keys(doc.teamRelayGone).forEach(t => {
       if (SEALED_TEAM_RE.test(t) && doc.teamRelayGone[t] === true) teamRelayGone[t] = true;
     });
@@ -9449,7 +9456,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "share-kept" ? shareKeptReceipt(file, name)
   : op === "share-drop" ? shareDrop(file)
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
-  : op === "cancel" ? cancelJoin() : op === "order-seen" ? orderSeen(file) : op === "arrived" ? orderArrived(file)
+  : op === "cancel" ? cancelJoin() : op === "order-seen" ? orderSeen(file) : op === "arrived" ? orderArrived(file) : op === "gone-seen" ? goneSaid(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "leave" ? forgetLead(file) : joinView()));
 
@@ -12315,7 +12322,7 @@ function arriveShown() {
   if (!a) return null;
   const here = pinTrusted(a.team) ? teamSealedHere(a.team) : null;
   if (!here || (!a.in && here.ids.size > 1)) { teamArrive = null; persistDeskEnvelope(); return null; }
-  const shown = teamShown[a.team] || {}, out = { team: a.team, name: teamNameOf(shown.name) || a.name, leader: shown.lead || a.leader };
+  const shown = teamShown[a.team] || {}, out = { team: a.team, name: teamNameOf(shown.name) || a.name, leader: shown.lead || a.leader, at: a.at };
   return a.in ? Object.assign(out, { in: true }) : here.best ? Object.assign(out, { file: here.best }) : null;
 }
 /* Until then that catalog is not handed over any other way, at a start or on a change, so nothing asks about it mid-conversation. */
@@ -12338,7 +12345,19 @@ function orderSeen(at) {
 /* Whether an administrator took this person off `team`, and none has put them back since. */
 function orderOff(team) {
   const o = signinState().held, orders = o && o.orders;
-  return !!orders && orders.off.some(x => x.team === team && !x.moved) && !(orders.joining && orders.joining.team === team);
+  return (!!orders && !(orders.joining && orders.joining.team === team) && orders.off.find(x => x.team === team && !x.moved)) || null;
+}
+/* Whether the bubble saying this desk was taken off `team` was closed for this taking off: the same one, ordered and then done by the leader's Studio or
+   the other way about, is said once. On the team's roster again with nothing against it, what was closed is forgotten, so a later one is said. */
+function goneSeen(team) {
+  const seen = teamGoneSeen[team], off = orderOff(team), roster = teamRoster[team], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
+  if (seen === undefined) return false;
+  if (!off && teamPinStands(team) && !!roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) >= 0) { delete teamGoneSeen[team]; return false; }
+  return !off || seen === 0 || seen >= off.at;
+}
+function goneSaid(team) {
+  if (SEALED_TEAM_RE.test(String(team)) && teamPins[team]) { const off = orderOff(team); teamGoneSeen[team] = off ? off.at : 0; persistDeskEnvelope(); }
+  return joinView();
 }
 /* Why a move leaves this desk on team `t`, for its row: "policy" where machine policy holds it there, "turned" where the new team's
    door turned the move's join away; "" else. */

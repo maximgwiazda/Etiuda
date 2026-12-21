@@ -77,6 +77,8 @@ function restartDesk(){
   maybeStartTour();
   // The catalog a team let this desk in to has just landed: its lead's key, not yet shown, hangs from its name now.
   if(teamJoinShown()) paintJoin();
+  // What is said at the catalog's name of the team it came from goes with that catalog.
+  syncOrderKnown();
 }
 
 /* ANOTHER ACCOUNT TAKES THE DESK (signin.js deskChangedHands): the page starts again whole, so nothing the last person left open or

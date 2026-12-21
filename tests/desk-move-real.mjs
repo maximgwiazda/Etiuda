@@ -761,19 +761,29 @@ function ordersReadRun(src) {
   row.ok = Object.values(row).every(x => x === true);
   return { ok: row.ok, detail: brief(row) };
 }
-/* mr15: taken off with no new team, the catalog in use and the desk's keys for the team stand, across a restart, and the row says so. */
+/* mr15: taken off with no new team, the catalog in use and the desk's keys for the team stand, across a restart, and the row says so. The bubble
+   closed for that taking off is closed after the restart, and for a later one, by order or by the roster after a time back on the team, it is not. */
 function offRun(src) {
   REG.policy = null;
   const name = "mr15-" + hex(3), D = loadDesk(name, src), T = memberOf(D, teamOn(D)), held = JSON.stringify({ id: T.cat.id, cards: [] });
   D.peek("deskSetOwn('eCatalog', " + JSON.stringify(held) + "); teamRelayGone[" + JSON.stringify(T.id) + "] = true; persistDeskEnvelope(); 0");
   const off = { joining: null, off: [{ team: T.id, name: "Claims Lodz", at: NOW - 5000 }] };
   orderedSeat(D, { orders: off });
-  D.peek("signinOrderNow(); 0");
+  D.peek("signinOrderNow(); goneSaid(" + JSON.stringify(T.id) + "); 0");
   const E = loadDesk(name, src, true);
   orderedSeat(E, { orders: off });
   E.peek("signinOrderNow(); 0");
   const r = rowOn(E, T);
-  const row = { catalog: E.peek("deskKeys.eCatalog") === held, pin: pinned(E, T), keys: E.peek("newestEpoch(" + JSON.stringify(T.id) + ")") === 1, removed: !!r && r.removed, off: !!r && r.off };
+  const row = { catalog: E.peek("deskKeys.eCatalog") === held, pin: pinned(E, T), keys: E.peek("newestEpoch(" + JSON.stringify(T.id) + ")") === 1, removed: !!r && r.removed, off: !!r && r.off, closed: !!r && r.goneSeen };
+  const at = n => orderedSeat(E, { orders: { joining: null, off: n ? [{ team: T.id, name: "Claims Lodz", at: n }] : [] } });
+  at(NOW - 1000);
+  row.later = rowOn(E, T).goneSeen === undefined;
+  at(0);
+  E.peek("delete teamRelayGone[" + JSON.stringify(T.id) + "]; 0");
+  const back = rowOn(E, T);
+  E.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; 0");
+  const again = rowOn(E, T);
+  row.after = !back.removed && again.removed === true && again.goneSeen === undefined;
   row.ok = Object.values(row).every(x => x === true);
   return { ok: row.ok, detail: brief(row) };
 }
