@@ -7444,7 +7444,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp25", ["const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */", "const SIGNIN_RENEW_MS = 55 * 60 * 1000;"], "renewDaily");
   /* The hourly renewal for a desk with no relay channel (ds7f, ds7g): each deciding line planted alone. */
   await plantWire("dsp25a", ["const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */", "const SIGNIN_HOURLY_MS = 24 * 60 * 60 * 1000;"], "renewHourly");
-  await plantWire("dsp25b", ["  if (!live) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewHourly");
+  await plantWire("dsp25b", ["  if (!live || (typeof orderWaits === \"function\" && orderWaits())) return true; /* plant:renew-unteamed */", "  if (!live) live = true;"], "renewHourly");
   await plantWire("dsp25c", ["    signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */", "    signinTimer = setTimeout(next, SIGNIN_RENEW_MS);"], "renewHourly");
   /* One renewal a wake (ds7h): the catch-up made to fire once per missed hour, and each guard between the resume and the late timer. */
   await plantWire("dsp25e", ["    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */",
