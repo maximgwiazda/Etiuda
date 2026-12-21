@@ -1199,6 +1199,7 @@ async function saveOwnWork(){
 
 export {
   heldOff,
+  keepOutgoing,
   wireCatalogDrop,
   catalogMacroCount,
   catalogIntentCount,

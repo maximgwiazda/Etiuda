@@ -1872,7 +1872,7 @@ const PIN_KEEPERS = {
   heedTeam: "judges a team file and writes the pin, policy applied by memberHeedUnderPolicy",
   policyLetsInviteGo: "lets a join go at the policy's read", inviteBefore: "keeps what an invitation replaces", undoInvite: "puts it back",
   signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone", tryMoveOwed: "keeps a move's owed writes while the pin they are owed to stands",
-  forgetLead: "forgets a pin", goneSaid: "keeps that a bubble was closed, for a kept pin's team", pinApart: "a pin policy holds apart, followed only to read its team file", leadsView: "lists the kept pins as Settings' team rows",
+  forgetLead: "forgets a pin", keepTeamCatalogs: "keeps the catalogs a team's own lead signed as the team is left", goneSaid: "keeps that a bubble was closed, for a kept pin's team", pinApart: "a pin policy holds apart, followed only to read its team file", leadsView: "lists the kept pins as Settings' team rows",
   policyHoldsTeam: "the policy's own hold on a kept pin", inviteSettled: "refuses an invitation against any kept pin",
   signinDoorsShown: "offers no door against any kept pin", teamPinStands: "any kept pin hides the doors",
   leadForPause: "reads a pause, which only stops",

@@ -261,6 +261,18 @@ legs.op6 = async () => {
   const all = await rows(page), old = all.find(x => /lodz/.test(x.name));
   check(await inUse(page) === "claims-porto" && old && old.note === "No longer on this team. Kept as it was until it is removed from the list.", "op6 another loaded, the team's catalog is kept on the list", all);
   await page.close();
+  const out = await desk(base({}));
+  await set(out, off);
+  await library(out);
+  await out.evaluate(() => localStorage.setItem("eKeptCatalogs", "[]"));
+  await press(out, "#mgCatList [data-ec-eject]");
+  const held = await inUse(out);
+  await out.evaluate(() => localStorage.removeItem("eKeptCatalogs"));
+  await press(out, "#mgCatList [data-ec-eject]");
+  const left = (await rows(out)).filter(x => !x.use);
+  check(held === "claims-lodz" && await inUse(out) === "" && left.length === 1 && /lodz/.test(left[0].name) && left[0].note === "No longer on this team. Kept as it was until it is removed from the list.",
+    "op6 ejected, that catalog is on the list, and where it cannot be kept it is not ejected", { held, left });
+  await out.close();
 };
 legs.op7 = async () => {
   const page = await desk(base({}));
@@ -389,7 +401,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 18;
+const EXPECTED = 19;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

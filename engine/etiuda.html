@@ -36988,6 +36988,7 @@ What is typed here stays in this browser.`;
     importCatalogHere: () => importCatalogHere,
     importCatalogText: () => importCatalogText,
     isCatalogUpdate: () => isCatalogUpdate,
+    keepOutgoing: () => keepOutgoing,
     keptCatalog: () => keptCatalog,
     listKept: () => listKept,
     looseOrigin: () => looseOrigin,
@@ -41577,6 +41578,10 @@ What is typed here stays in this browser.`;
   function ejectCatalog(e) {
     const at = e && e.currentTarget && e.currentTarget.nodeType === 1 ? e.currentTarget : null;
     const from = originOf(at, () => document.getElementById("catNow"));
+    if (typeof heldOff === "function" && heldOff() && !keepOutgoing(true)) {
+      toastRefusal(catalogStoreRefusal(eDeskFileShown()));
+      return;
+    }
     const was = putCatalogDown();
     offerUndo("Catalog ejected", () => undoEject(was), null, from);
   }

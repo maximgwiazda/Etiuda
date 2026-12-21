@@ -12156,7 +12156,8 @@ function moveSettle(team) {
    of each its lead signed, as the file's own text, which the page reads at its next look, `left` naming the team. True where every one this
    desk can open is in the desk file, or there is none; false where one could not be read or written, and then the team is not left. */
 function keepTeamCatalogs(team, name) {
-  const pin = pinTrusted(team), ch = teamChannel[team], newest = new Map();
+  /* The pin kept, not the one trusted: machine policy naming another lead leaves this team's own catalogs to keep. */
+  const pin = teamPins[team], ch = teamChannel[team], newest = new Map();
   if (!pin || !ch || ch.kind !== "relay") return true;
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
