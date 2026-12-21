@@ -1536,6 +1536,15 @@ UI_STRINGS.pl={
   "By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in.":"Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer.",
   "Moved to {NEW}":"Przeniesiono do zespołu {NEW}",
   "By an administrator. {OLD} stays in use until {NEW}'s catalog arrives.":"Zmiana: administrator. Do czasu pojawienia się katalogu zespołu {NEW} w użyciu pozostaje {OLD}.",
+  /* A team this account leads itself, offered on a desk of its own that is not on it. */
+  "Your team":"Własny zespół",
+  "Your teams":"Własne zespoły",
+  "This account leads {TEAM}.":"Z tego konta prowadzony jest zespół {TEAM}.",
+  "This account leads a team.":"Z tego konta prowadzony jest zespół.",
+  "Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.":"Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+  "Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.":"Dołączenie do zespołu {NEW} oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+  "Joining the new team takes this desk off {OLD}, whose catalog stays in use until the new team's arrives.":"Dołączenie do nowego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+  "Joining the new team takes this desk off its present team, whose catalog stays in use until the new team's arrives.":"Dołączenie do nowego zespołu oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
   /* An invitation whose Join moves the person, the designer's words. */
   "This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.":"To konto należy do zespołu {OLD} (prowadzi: {OLDLEAD}). Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
   "This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.":"To konto należy do zespołu {OLD}. Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",

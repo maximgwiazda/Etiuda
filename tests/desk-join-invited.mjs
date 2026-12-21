@@ -24,7 +24,9 @@
  * stand-in where the team would be, English and Polish; the heading follows the rows. (dji26) An offered Join not reached says so plainly.
  * (dji28) Someone on another team of the licence is told which team the Join takes them off, on the row and on the confirm, in whole
  * sentences where a name is not kept, English and Polish; nobody else is. (dji29) Where the Join moved the person, the order brings the
- * desk there and no knock is owed; the order keeps that an invitation made it.
+ * desk there and no knock is owed; the order keeps that an invitation made it. (dji30) A team the account leads itself, offered on a desk of its
+ * own, is drawn in the invitation's row with its Join and its own words: in the panel, the bubble and Account on a desk with no team, in Account
+ * alone, with what the Join takes the desk off, on a desk on another team. (dji31) Its Join asks the shell at once, by place, with no confirm.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
  * built page (engine/etiuda.html) in headless Chrome for dji1 and the bubble. No window, no provider, no service reached.
@@ -55,7 +57,7 @@ const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHELL_PLANTS = 40, PAGE_PLANTS = 35;
-const EXPECTED = 32 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const EXPECTED = 34 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -365,9 +367,9 @@ CASES.preload = async () => {
   if (typeof H.onSignin === "function") H.onSignin(v => { told = v; });
   if (on["etiuda:signin"]) on["etiuda:signin"]({}, Object.assign({}, view));
   const got = [H.signinState(), await H.signIn("microsoft"), await H.signinOut(), await H.signinCheck(), told];
-  const joined = typeof H.signinJoin === "function" ? await H.signinJoin(1) : null;
+  const joined = typeof H.signinJoin === "function" ? await H.signinJoin(1) : null, own = typeof H.signinOwn === "function" ? await H.signinOwn(2) : null;
   return got.every(v => !!v && v.signedIn === "microsoft" && !("code" in v)) && !!joined && !("code" in joined)
-    && invoked.some(([ch, a]) => ch === "etiuda:signin-join" && a === 1);
+    && invoked.some(([ch, a]) => ch === "etiuda:signin-join" && a === 1) && !!own && !("code" in own) && invoked.some(([ch, a]) => ch === "etiuda:signin-own" && a === 2);
 };
 
 /* ---- the page's half, in bare node ---------------------------------------------------------------------------------------- */
@@ -814,6 +816,25 @@ async function builtPage() {
       out.free.push(shots.every(codeFree) && /Ada invites this account to join Front desk\./.test(shots.join(" ")));
       await ctx.close();
     }
+    /* A team this account leads: the bubble on a desk with no team, its one press reaching the shell with no confirm; no bubble on another team. */
+    {
+      const own = async list => {
+        const { ctx, page } = await open(Object.assign({}, VIEWS.noteam, { own: list }));
+        const r = await page.evaluate(async () => {
+          const el = document.getElementById("eInviteAsk"), asked = [];
+          const said = el ? { head: [...el.querySelectorAll("h3")].map(x => x.textContent).join("|"), row: [...el.querySelectorAll("[data-signin-own-row] span")].map(x => x.textContent).join("|") } : null;
+          window.E_HOST.signinOwn = async n => { asked.push(n); window.__signinState = Object.assign({}, window.__signinState, { own: undefined }); return { joined: "accepted" }; };
+          const j = el && el.querySelector('[data-signin-act="own"]');
+          if (j) j.click();
+          await new Promise(x => setTimeout(x, 500));
+          return { said, asked: asked.join(), confirm: !!document.querySelector('.jx [data-join="invite"]'), up: !!document.getElementById("eInviteAsk") };
+        });
+        await ctx.close();
+        return r;
+      };
+      const here = await own([{ n: 0, team: "Claims Porto" }]), there = await own([{ n: 0, team: "Claims Porto", leaves: { name: "Claims Lodz", leader: "Marta Lis" } }]);
+      out.own = JSON.stringify(here) === JSON.stringify({ said: { head: "Your team", row: "This account leads Claims Porto." }, asked: "0", confirm: false, up: false }) && there.said === null;
+    }
     /* The blue bubble from the account button, its Join, and the waiting line after it. */
     {
       const { ctx, page } = await open(Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED }));
@@ -894,6 +915,61 @@ CASES.leaves = async (pg, tj) => {
   if (off.length) console.log("    (" + off[0] + ")");
   return shell && !off.length && !has(words(none.acct), "This account is on") && !has(words(none.acct), "takes it off");
 };
+/* dji30: the teams the account leads, in the invitation's row: the designer's words, one line and one Join each, English and Polish. */
+CASES.ownDrawn = () => {
+  const off = [], leaves = { name: "Claims Lodz", leader: "Marta Lis" }, noOne = { name: "", leader: "" };
+  const presses = h => (String(h).match(/data-signin-act="own" data-signin-own="(\d+)"/g) || []).map(s => s.replace(/\D+/g, "")).join();
+  const say = (own, lang) => { const d = drawn(Object.assign({}, VIEWS.noteam, { own }), lang); return { door: words(d.door), acct: words(d.acct), doorJoins: presses(d.door), acctJoins: presses(d.acct) }; };
+  const want = (what, ok) => { if (!ok) off.push(what); };
+  const once = (h, s) => h.split(s).length === 2;
+  for (const [lang, head, heads, one, bare, until] of [["en", "Your team", "Your teams", "This account leads Claims Porto.", "This account leads a team.", "Open until"],
+    ["pl", "Własny zespół", "Własne zespoły", "Z tego konta prowadzony jest zespół Claims Porto.", "Z tego konta prowadzony jest zespół.", "Ważne do"]]) {
+    const a = say([{ n: 0, team: "Claims Porto" }], lang);
+    want(lang + " one", [a.door, a.acct].every(h => once(h, head) && once(h, one) && !has(h, heads) && !has(h, until) && !has(h, lang === "en" ? "Invitation" : "Zaproszenie")) && a.doorJoins === "0" && a.acctJoins === "0");
+    const n = say([{ n: 1, team: "" }], lang);
+    want(lang + " unnamed", once(n.door, bare) && once(n.acct, bare) && n.acctJoins === "1");
+    const two = say([{ n: 0, team: "Claims Porto" }, { n: 1, team: "" }], lang);
+    want(lang + " several", [two.door, two.acct].every(h => once(h, heads) && once(h, one) && once(h, bare)) && two.doorJoins === "0,1" && two.acctJoins === "0,1");
+  }
+  const EN = ", whose catalog stays in use until ", PL = " Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu ";
+  for (const [team, from, en, pl] of [
+    ["Claims Porto", leaves, "This account leads Claims Porto. Joining Claims Porto takes this desk off Claims Lodz" + EN + "Claims Porto's arrives.", "Z tego konta prowadzony jest zespół Claims Porto. Dołączenie do zespołu Claims Porto oznacza odejście z zespołu Claims Lodz." + PL + "zespołu Claims Porto."],
+    ["Claims Porto", { name: "Marta Lis's team", leader: "Marta Lis" }, "Joining Claims Porto takes this desk off Marta Lis's team" + EN + "Claims Porto's arrives.", "oznacza odejście z zespołu „Marta Lis”." + PL + "zespołu Claims Porto."],
+    ["Claims Porto", noOne, "Joining Claims Porto takes this desk off its present team" + EN + "Claims Porto's arrives.", "oznacza odejście z obecnego zespołu." + PL + "zespołu Claims Porto."],
+    ["", leaves, "This account leads a team. Joining the new team takes this desk off Claims Lodz" + EN + "the new team's arrives.", "Z tego konta prowadzony jest zespół. Dołączenie do nowego zespołu oznacza odejście z zespołu Claims Lodz." + PL + "nowego zespołu."],
+    ["", noOne, "Joining the new team takes this desk off its present team" + EN + "the new team's arrives.", "Dołączenie do nowego zespołu oznacza odejście z obecnego zespołu." + PL + "nowego zespołu."]]) for (const [lang, line] of [["en", en], ["pl", pl]]) {
+    const d = say([{ n: 0, team, leaves: from }], lang);
+    want(lang + " leaves: " + line, once(d.acct, line) && d.acctJoins === "0" && !d.doorJoins && !has(d.door, lang === "en" ? "Your team" : "Własny zespół"));
+  }
+  const none = say(undefined, "en");
+  want("none", !has(none.door + none.acct, "Your team") && !none.acctJoins);
+  if (off.length) console.log("    (" + off.join("; ") + ")");
+  return !off.length;
+};
+/* dji31: the press hands the shell the place alone, and a refusal is said in words that name no invitation, until the next act. */
+CASES.ownPress = async () => {
+  const asked = [], v = Object.assign({}, VIEWS.noteam, { own: [{ n: 1, team: "Claims Porto" }] }), off = [];
+  let answer = null;
+  hostOn(v, { signinOwn: n => { asked.push(n); return Promise.resolve(answer); }, signinJoin: () => { asked.push("invite"); return Promise.resolve({}); } });
+  storage.lsSet("eUiLang", "en");
+  const press = n => PG.signinAct("own", { getAttribute: k => (k === "data-signin-own" ? String(n) : null) }), text = () => words(PG.signinPanelHtml(PG.signinDoor(PG.signinNow())));
+  try {
+    PG.signinChanged(v, false);
+    for (const [kind, line] of [["door", "This team is no longer offered here, or this computer is already in a team, so nothing was sent."], ["join", "This team is no longer offered here, or this computer is already in a team, so nothing was sent."],
+      ["stale", "Once the clock is right, try again."], ["unreached", "The sign-in service could not be reached."], ["signin", "Sign in again, then select Join."]]) {
+      answer = { refused: kind };
+      await press(1);
+      const h = text();
+      if (h.split(line).length !== 2 || has(h, "This invitation could not be accepted")) off.push(kind + ": " + h);
+    }
+    answer = { joined: "accepted" };
+    await press(1);
+    if (has(text(), "nothing was sent") || has(text(), "Sign in again, then")) off.push("kept: " + text());
+    await press(7);
+  } finally { hostOff(); }
+  if (off.length) console.log("    (" + off.join("; ") + ")");
+  return asked.join() === "1,1,1,1,1,1" && !off.length;
+};
 /* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone; an order naming another team leaves it. The
    order read keeps `invited` only where it is true. */
 CASES.knockMoved = () => {
@@ -944,6 +1020,8 @@ check(await run("confirmOffered"), "dji24 an offered row's Join opens the confir
 check(await run("pageOfferedKinds"), "dji25 a row passed to the owner says its Join sends the request to the owner, headed as a request, and its confirm says the same; one on no team names none; no stand-in for the team, English and Polish; the heading follows the rows");
 check(await run("pageOfferUnreached"), "dji26 an offered row's Join that reached nobody keeps the row and says the service was not reached");
 check(await run("leaves"), "dji28 an invitation to someone on another team says on its row and on its confirm which team the Join takes them off, whole sentences where a name is not kept, English and Polish; any other invitation says nothing of it");
+check(await run("ownDrawn"), "dji30 a team the account leads is drawn in the invitation's row with its own heading, line and Join, in the panel and Account on a desk with no team, several under one heading; on another team in Account alone with what the Join takes this desk off, a whole sentence for each name not kept, English and Polish");
+check(!!built && built.own === true && await run("ownPress"), "dji31 its Join, in the bubble too, asks the shell at once by place with no confirm; a refusal is said in words that name no invitation, and goes with the next act");
 check(await run("knockMoved"), "dji29 a Join that moved the person owes no knock once the order names the team, and the order keeps that an invitation made it");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 

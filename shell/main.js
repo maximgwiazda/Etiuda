@@ -10919,6 +10919,20 @@ function signinInvitedOf(v) {
   }
   return out;
 }
+/* THE TEAMS THIS ACCOUNT LEADS, as a seating answer names them (`own`, the licence service's ownTeamsOf): the licence, this person's own
+   pseudonym, the team, its label and the key its door stands under, each held to an invitation's rules and kept whole or not at all; `leaves`
+   {team, name, leader} the team of that licence they are on now. Read again from signin.json the same way. */
+function signinOwnOf(v) {
+  const out = [];
+  for (const e of Array.isArray(v) ? v.slice(0, SIGNIN_INVITED_MAX) : []) {
+    if (!e || typeof e !== "object") continue;
+    const x = signinInvitedOf([{ licence: e.licence, lead: { person: e.person, key: e.key }, team: e.team, label: e.label, until: 1, leaves: e.leaves }])[0];
+    if (!x || !x.team || !x.lead.key) continue;
+    const from = x.leaves && /^t-[0-9a-f]{16}$/.test(String(e.leaves.team)) ? { leaves: Object.assign({ team: String(e.leaves.team) }, x.leaves) } : {};
+    out.push(Object.assign({ licence: x.licence, person: x.lead.person, team: x.team, key: x.lead.key, label: x.label }, from));
+  }
+  return out;
+}
 const signinInvitedWords = list => Array.isArray(list) && list.length ? { invited: list } : {};
 /* A LEAD'S ACCEPT THAT WAITS FOR THIS PERSON'S PRESS (the service's `offered`), in the page's view by place: marked offered, and ended once
    the desk's clock `now` reaches its end, so the page draws no Join on one the service would no longer take; `passed` where the service
@@ -11155,7 +11169,8 @@ function signinAnswerBody(res, deskKey, packed) {
       const left = signinLeftOf(j.left); /* plant:left-read */
       const orders = signinOrdersOf(j.orders);
       const teamKey = signinTeamKeyOf(j.teamKey, signed ? doors : []);
-      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}, orders ? { orders } : {}, teamKey ? { teamKey } : {}); /* plant:door-read */
+      const own = signinOwnOf(j.own);
+      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}, orders ? { orders } : {}, teamKey ? { teamKey } : {}, own.length ? { own } : {}); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
   }
@@ -11386,6 +11401,9 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     if (ans.left) { out.left = ans.left; const seen = signinLeftSeenOf(held && held.leftSeen, ans.left); if (seen.length) out.leftSeen = seen; } /* plant:left-settle */
     /* The orders go with a certified answer alone: one that seats nobody says nothing of them. */
     if (ans.cert) { delete out.orders; if (ans.orders) out.orders = ans.orders; }
+    /* The teams they lead go with the doors they are joined at. */
+    delete out.own;
+    if (ans.cert && ans.own) out.own = ans.own;
     if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */
     if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */
     return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */
@@ -11495,6 +11513,8 @@ function signinFileRead(text, packed) {
   if (leftSeen.length) out.held.leftSeen = leftSeen;
   const orders = out.held ? signinOrdersOf(h.orders) : null;
   if (orders) out.held.orders = orders;
+  const own = out.held && out.held.cert ? signinOwnOf(h.own) : [];
+  if (own.length) out.held.own = own;
   if (out.held && Number.isSafeInteger(h.orderSeen) && h.orderSeen > 0) out.held.orderSeen = h.orderSeen;
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
@@ -11900,6 +11920,30 @@ function signinDoorsShown(held, now) {
     return { n: n, host: host, print: leadPrint(d.lead) };
   }).filter(Boolean);
 }
+/* THE TEAMS THIS ACCOUNT LEADS THAT THIS DESK MAY JOIN, [{n, door, team, leaves?}] by place in the seat's list and the place of its door: on no
+   team, each whose door is offered; on another team of the licence, and on that one alone, each whose door holds, with `leaves` the team its Join
+   takes this desk off. None while the desk is on a team they lead, and none beside a join, a move or an order under way. */
+function signinOwnShown(held, now) {
+  const own = held && Array.isArray(held.own) ? held.own : [];
+  if (!own.length || teamJoin || teamMove || own.some(x => teamPinStands(x.team))) return [];
+  const all = own.map((x, n) => ({ n: n, x: x, door: (held.doors || []).findIndex(d => d.team === x.team && d.lead === x.key) })).filter(e => e.door >= 0);
+  const on = Object.keys(teamPins).filter(teamPinStands), offered = signinDoorsShown(held, now).map(d => d.n);
+  if (!on.length) return all.filter(e => offered.indexOf(e.door) >= 0).map(e => ({ n: e.n, door: e.door, team: e.x.label || "" }));
+  if (!held.cert || signinMoveDue(held, now) || orderOwed()) return [];
+  return all.filter(e => e.x.leaves && on.join() === e.x.leaves.team && doorHolds(held, held.doors[e.door], now))
+    .map(e => ({ n: e.n, door: e.door, team: e.x.label || "", leaves: { name: e.x.leaves.name, leader: e.x.leaves.leader } }));
+}
+/* JOIN on a team this account leads: at its door where this desk is on no team, which the service is asked nothing for; else the service's ask, as
+   an invitation's Join (signinJoinNow), whose order moves this desk. */
+function signinOwnNow(n) {
+  const held = signinState().held, e = signinOwnShown(held, Date.now()).find(x => x.n === n);
+  if (!e) return Promise.resolve({ refused: "door" });
+  if (e.leaves) return signinJoinNow(n, true);
+  const r = signinDoorJoin(e.door, true);
+  tellSignin();
+  sendJoin(theWindow);
+  return Promise.resolve(r && r.refused ? { refused: r.refused } : { joined: "accepted" });
+}
 /* A JOIN AT A DOOR the person pressed (the door-finding): the join A4's knock already serves, `door: true` with the lead's key and
    box from the door, which came from the licence service over its own address, never from the relay. The lead is pinned as an
    invitation pins it, kept with what the desk had before so Cancel puts it back; nothing is written now, since the request is
@@ -11975,11 +12019,13 @@ ipcMain.handle("etiuda:signin-door", (e, n) => {
   return r;
 });
 /* JOIN, the person's one press on a lead's invitation to their address (board 1017): the service's ask for it, and where the seat is
-   taken at once, the renewal that brings it and the knock at that team's door the renewal handed. {joined} or {refused: "join"}. */
-async function signinJoinNow(n) {
+   taken at once, the renewal that brings it and the knock at that team's door the renewal handed. {joined} or {refused: "join"}. `own`: the
+   Join of the team at place `n` among those this account leads, the person their own inviting lead. */
+async function signinJoinNow(n, own) {
   /* A team key could not be kept, so no join is asked of the service. */
   if (typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform)) return { refused: "keyring" }; /* plant:join-keyring */
-  const st = signinState(), held = st.held, inv = held && Array.isArray(held.invited) && Number.isInteger(n) ? held.invited[n] : null;
+  const st = signinState(), held = st.held, mine = own === true && held && Array.isArray(held.own) ? held.own[n] : null;
+  const inv = mine ? { licence: mine.licence, lead: { person: mine.person, key: mine.key }, team: mine.team } : own !== true && held && Array.isArray(held.invited) && Number.isInteger(n) ? held.invited[n] : null;
   const me = inv ? branchIdentity(false) : null;
   if (!inv || !me || signinBusy || (harnessLaunch() && !signinLabHeld()) || !net || typeof net.fetch !== "function") return { refused: "join" };
   if (inv.offered && Date.now() >= inv.until) return { refused: "offer-ended" }; /* plant:offer-ended-press */
@@ -11988,7 +12034,8 @@ async function signinJoinNow(n) {
   try { res = body ? await signinIo({ loop: null }).serviceAsk(storeServiceAt("ask"), body) : null; } catch { res = null; }
   const said = signinJoinOf(res);
   if (signinState().held !== held) return { refused: "join" };
-  st.held = signinOfferSettle(held, n, said);
+  if (mine) st.held = said === "accepted" ? Object.assign({}, held, { joinKnock: { team: mine.team, lead: mine.key } }) : held;
+  else st.held = signinOfferSettle(held, n, said);
   signinSave();
   if (said === "accepted") {
     try { await signinRenewNow({ person: true }); } catch { /* the seat arrives at the next renewal */ }
@@ -12236,13 +12283,17 @@ function orderUnpins(held, d) {
   const want = held && held.orders && held.orders.joining, pin = teamPins[d.team];
   return !!want && want.team === d.team && !!pin && !teamPinStands(d.team) && (pin.keyId !== d.keyId || pin.public !== d.lead);
 }
-/* The signed door of the team an order names, by the rules every door is offered on (signinDoorsShown); null where there is none, or this desk is
+/* Whether the door `d` the seat was handed may be taken by a desk on a team already: the rules every door is offered on (signinDoorsShown). */
+function doorHolds(held, d, now) {
+  return held.cert.until > now && !signinCertEarly(held.cert, now) && !signinRevokedHas(held.revoked, held.cert) && signinDoorsSigned(held.doors, held.doorsSig, held.cert)
+    && signinDoorAddressOk(d, SIGNIN_DESK_PACKED) && !inviteDoor({ lead: { public: d.lead } }) && !inviteStays(d.team)
+    && (!inviteSettled(d.team, { keyId: d.keyId, public: d.lead }) || orderUnpins(held, d));
+}
+/* The signed door of the team an order names, where it holds; null where there is none, or this desk is
    on a team no order took it off. `asked` is the team of a request still open, whose pin goes with it. */
 function orderDoor(held, want, asked) {
-  const now = Date.now(), d = (held.doors || []).find(x => x.team === want.team);
-  if (!d || !(held.cert.until > now) || signinCertEarly(held.cert, now) || signinRevokedHas(held.revoked, held.cert) || !signinDoorsSigned(held.doors, held.doorsSig, held.cert)
-    || !signinDoorAddressOk(d, SIGNIN_DESK_PACKED) || inviteDoor({ lead: { public: d.lead } }) || inviteStays(want.team)
-    || (inviteSettled(want.team, { keyId: d.keyId, public: d.lead }) && !orderUnpins(held, d))) return null;
+  const d = (held.doors || []).find(x => x.team === want.team);
+  if (!d || !doorHolds(held, d, Date.now())) return null;
   return otherTeamsHeld(want.team).some(t => t !== asked && teamPinStands(t) && !orderTook(held, want, t)) ? null : d;
 }
 /* The person's own request at another team gives way to an order this desk can carry out: taken back as Cancel takes one back. One already let in,
@@ -12535,6 +12586,10 @@ ipcMain.handle("etiuda:signin-join", (e, n) => {
   if (!fromEngine(e)) return null;
   return signinJoinNow(Number(n));
 });
+ipcMain.handle("etiuda:signin-own", (e, n) => {
+  if (!fromEngine(e)) return null;
+  return signinOwnNow(Number(n));
+});
 /* What the page is told: signinViewOf over the held seat and the facts around it, read here. */
 function signinView() {
   const st = signinState(), real = signinOffered().map(p => p.id), now = Date.now(), preview = signinPreviewing(), m = st.managed;
@@ -12543,14 +12598,17 @@ function signinView() {
      until that work is set aside, so the page shows this person nothing of the other's. */
   const apart = typeof signinApart === "function" && signinApart(), held = apart ? null : st.held, signed = !!held && real.indexOf(held.provider) >= 0;
   const picture = signed && typeof signinPictureNow === "function" ? signinPictureNow(held) : "";
+  /* A team this account leads is said as that, by place, and never among the doors of others. */
+  const own = signed && typeof signinOwnShown === "function" ? signinOwnShown(held, now) : [];
   return Object.assign(signinViewOf(held, { offered: real, preview: preview, shown: preview ? Object.keys(SIGNIN_PROVIDERS) : real, wall: now,
-    busy: signinBusy, said: apart ? "signin-state" : signinSaid, doors: signed ? signinDoorsShown(held, now) : [], relaySeat: signed ? signinRelaySeat(held) : "",
+    busy: signinBusy, said: apart ? "signin-state" : signinSaid, doors: signed ? signinDoorsShown(held, now).filter(d => !own.some(x => x.door === d.n)) : [], relaySeat: signed ? signinRelaySeat(held) : "",
     outOwed: !!st.out && !signinOutFlight, outStale: !!st.out && st.outWhy === "stale",
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
     signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
+    own.length ? { own: own.map(x => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {})) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
     typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */
     typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */

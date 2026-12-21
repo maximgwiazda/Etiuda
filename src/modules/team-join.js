@@ -181,6 +181,18 @@ function leavesSaid(leaves, team, lead){
       : t("This account is on another team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.");
   return orderFill(s,{OLD:old, OLDLEAD:who, NEW:to});
 }
+/* WHAT A JOIN OF THE TEAM THE PERSON LEADS TAKES THIS DESK OFF, for its row in Settings: `team` its own name or "", `leaves` {name, leader} of the
+   team left, said by its leader where it has no name of its own. */
+function ownLeavesSaid(leaves, team){
+  if(!leaves) return "";
+  const old=teamSaid(isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name||""), leaves.leader), to=String(team||"");
+  const s=to
+    ? old ? t("Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.")
+      : t("Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.")
+    : old ? t("Joining the new team takes this desk off {OLD}, whose catalog stays in use until the new team's arrives.")
+      : t("Joining the new team takes this desk off its present team, whose catalog stays in use until the new team's arrives.");
+  return orderFill(s,{OLD:old, NEW:to});
+}
 /* The team left at a move, by its own name; the catalog in use where it has none. */
 function orderFromSaid(o){
   const l=teamLeads().find(x=>x.team===o.from.team);
@@ -968,4 +980,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { leavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

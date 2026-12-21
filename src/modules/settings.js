@@ -31,7 +31,7 @@ import { sxIcon } from "./sx-icons.js";
 import { flowColumns, focusKey, focusSame, originOf } from "./dom.js";
 import { orgModel, orgRanks, orgSaid, rewordSent, syncOrgMark } from "./org-model.js";
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
-import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
+import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinOwnHeading, signinOwnLine, signinOwnJoinHtml, signinOwnHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount, signoutTabsWords,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncWantsSignin,
   firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
@@ -438,6 +438,9 @@ function accountGroups(){
     if(v.managed && v.managed.provider) status.push(row("signin","user",t("Sign-in"),"",lockedHtml(signinHeldTo(v.managed))));
     /* The invitations waiting, each with its Join (board 1017). */
     v.invited.forEach(x=>status.push(row("invited","people",signinInviteHeading([x]),[signinInvitedLine(x),signinLeavesSaid(x)].filter(Boolean).join(" "),signinInviteJoinHtml(x))));
+    /* The teams this account leads and this desk is not on, one line and one Join each. */
+    if(v.own.length===1) status.push(row("own","people",signinOwnHeading(v.own),signinOwnLine(v.own[0]),signinOwnJoinHtml(v.own[0])));
+    else if(v.own.length) status.push(row("own","people",signinOwnHeading(v.own),"",signinOwnHtml(v.own)));
     if(signinJoinRefusedNow()) status.push({key:"joinno", html:signinJoinRefusedHtml()});
     if(cause) status.push(row("cause","check",t("Licence"),cause,""));
     if(buy) buying.push(buyRow(v));
