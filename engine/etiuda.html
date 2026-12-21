@@ -1396,6 +1396,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
+.sgn-invite small{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:var(--dim)}
 .sgn-join-no{margin-top:8px}
 .sgn-val{font-size:13.5px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
 .sgn-lock{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim)}
@@ -10238,6 +10239,17 @@ What is typed here stays in this browser.`;
     "By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in.": "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer.",
     "Moved to {NEW}": "Przeniesiono do zespołu {NEW}",
     "By an administrator. {OLD} stays in use until {NEW}'s catalog arrives.": "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu {NEW} w użyciu pozostaje {OLD}.",
+    /* An invitation whose Join moves the person, the designer's words. */
+    "This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu {OLD} (prowadzi: {OLDLEAD}). Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu {OLD}. Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "This account is on {OLDLEAD}'s team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu, który prowadzi {OLDLEAD}. Dołączenie do zespołu {NEW} oznacza odejście z tamtego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "This account is on another team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do innego zespołu. Dołączenie do zespołu {NEW} oznacza odejście z tamtego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "This account is on {OLD}, led by {OLDLEAD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.": "To konto należy do zespołu {OLD} (prowadzi: {OLDLEAD}). Dołączenie do nowego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+    "This account is on {OLD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.": "To konto należy do zespołu {OLD}. Dołączenie do nowego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+    "This account is on {OLDLEAD}'s team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.": "To konto należy do zespołu, który prowadzi {OLDLEAD}. Dołączenie do nowego zespołu oznacza odejście z tamtego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+    "This account is on another team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.": "To konto należy do innego zespołu. Dołączenie do nowego zespołu oznacza odejście z tamtego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+    "{OLD} stays in use until {NEW}'s catalog arrives.": "Do czasu pojawienia się katalogu zespołu {NEW} w użyciu pozostaje {OLD}.",
+    "{OLD} stays in use until the new team's catalog arrives.": "Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje {OLD}.",
     "joining": "dołączanie",
     "The catalog arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here.": "Katalog pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer. Nic tu nie trzeba robić.",
     "Leaving: stays in use until {NEW}'s catalog arrives.": "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
@@ -19636,6 +19648,7 @@ What is typed here stays in this browser.`;
     leadFull: () => leadFull,
     leadKeyText: () => leadKeyText,
     leadsNow: () => leadsNow,
+    leavesSaid: () => leavesSaid,
     markCatalogPrivate: () => markCatalogPrivate,
     moveHeldNote: () => moveHeldNote,
     noteCatalogCopy: () => noteCatalogCopy,
@@ -19838,6 +19851,7 @@ What is typed here stays in this browser.`;
     if (!v || typeof v !== "object" || !SEALED_ID_RE.test(String(v.team))) return null;
     const out = { team: v.team, name: v2TeamNameWhy(v.name) === "" ? v.name : "", leader: orderText(v.leader), at: +v.at || 0, seen: v.seen === true };
     if (v.from && SEALED_ID_RE.test(String(v.from.team))) out.from = { team: v.from.team, name: v2TeamNameWhy(v.from.name) === "" ? v.from.name : "" };
+    if (v.invited === true) out.invited = true;
     return out;
   }
   function arrivedTook(v) {
@@ -19855,7 +19869,13 @@ What is typed here stays in this browser.`;
   function orderNamed(o) {
     return isDefaultName(o.name, o.leader) ? "" : o.name;
   }
-  var orderFill = (s, vals) => String(s).replace(/\{(TEAM|NEW|OLD|LEADER)\}/g, (m, k) => vals[k]);
+  var orderFill = (s, vals) => String(s).replace(/\{(TEAM|NEW|OLD|LEADER|OLDLEAD)\}/g, (m, k) => vals[k]);
+  function leavesSaid(leaves, team, lead) {
+    if (!leaves) return "";
+    const old = isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name || ""), who = leadFull(leaves.leader), to = isDefaultName(team, lead) ? "" : String(team || "");
+    const s = to ? old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : old ? t("This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : who ? t("This account is on {OLDLEAD}'s team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.") : t("This account is on another team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.") : old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.") : old ? t("This account is on {OLD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.") : who ? t("This account is on {OLDLEAD}'s team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.") : t("This account is on another team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.");
+    return orderFill(s, { OLD: old, OLDLEAD: who, NEW: to });
+  }
   function orderFromSaid(o) {
     const l = teamLeads().find((x) => x.team === o.from.team);
     return l && teamNameOf(l) || (isDefaultName(o.from.name, l ? l.lead : "") ? "" : o.from.name) || t("The current catalog");
@@ -19914,10 +19934,10 @@ What is typed here stays in this browser.`;
     const who = leadFull(o.leader), n = orderNamed(o), old = o.from ? orderFromSaid(o) : "";
     const said2 = o.from ? {
       title: n ? orderFill(t("Moved to {NEW}"), { NEW: n }) : t("Moved to another team"),
-      line: n ? orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."), { OLD: old, NEW: n }) : orderFill(t("By an administrator. {OLD} stays in use until the new team's catalog arrives."), { OLD: old })
+      line: o.invited ? orderFill(n ? t("{OLD} stays in use until {NEW}'s catalog arrives.") : t("{OLD} stays in use until the new team's catalog arrives."), { OLD: old, NEW: n }) : n ? orderFill(t("By an administrator. {OLD} stays in use until {NEW}'s catalog arrives."), { OLD: old, NEW: n }) : orderFill(t("By an administrator. {OLD} stays in use until the new team's catalog arrives."), { OLD: old })
     } : {
       title: n ? orderFill(t("Added to {TEAM}"), { TEAM: n }) : t("Added to a team"),
-      line: who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."), { LEADER: who }) : t("By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.")
+      line: o.invited ? orderJoinNote(o) : who ? orderFill(t("By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in."), { LEADER: who }) : t("By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.")
     };
     return Object.assign(said2, { key: o.at + "|" + o.team, told: () => joinAsk("order-seen", String(o.at)) });
   }
@@ -20377,7 +20397,7 @@ What is typed here stays in this browser.`;
     const lead = String(o.lead || "").trim(), team = confirmTeamName(o) || (o.team && !o.passed ? teamSaid("", o.lead) : ""), email = o.email === true;
     let title = team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
     if (o.left) title = (team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
-    const line = "", acts = [["back", t("Cancel")], ["invite", t("Confirm"), false, "primary"]];
+    const line = leavesSaid(o.leaves, o.name, o.lead), acts = [["back", t("Cancel")], ["invite", t("Confirm"), false, "primary"]];
     return {
       confirm: true,
       title,
@@ -20626,6 +20646,7 @@ What is typed here stays in this browser.`;
       until: String(x.until || ""),
       offered: x.offered === true,
       passed: x.offered === true && x.passed === true,
+      leaves: x.leaves || null,
       origin: x.origin || null,
       fromSel: String(x.fromSel || ""),
       onJoin: x.onJoin,
@@ -33381,7 +33402,8 @@ What is typed here stays in this browser.`;
   function signinInvitedRead(v) {
     if (!Array.isArray(v)) return [];
     const name = (s) => typeof s === "string" && s.length <= 120 ? s : "";
-    return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => ({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true, offered: x.offered === true, passed: x.offered === true && x.passed === true, ended: x.offered === true && x.ended === true }));
+    const leaves = (l) => l && typeof l === "object" ? { leaves: { name: name(l.name), leader: name(l.leader) } } : {};
+    return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => Object.assign({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true, offered: x.offered === true, passed: x.offered === true && x.passed === true, ended: x.offered === true && x.ended === true }, leaves(x.leaves)));
   }
   function signinTimeRead(v) {
     return Number.isSafeInteger(v) && v > 0 && v <= 864e13 ? v : 0;
@@ -34389,7 +34411,14 @@ What is typed here stays in this browser.`;
     return '<button type="button" class="btn sgn-copy" data-signin-act="' + esc(act) + '"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + "</span></button>";
   }
   function signinInvitedHtml(invited, refused) {
-    return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + "</span>" + signinInviteJoinHtml(x) + "</div>").join("") + (refused ? signinJoinRefusedHtml() : "");
+    return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + signinLeavesHtml(x) + "</span>" + signinInviteJoinHtml(x) + "</div>").join("") + (refused ? signinJoinRefusedHtml() : "");
+  }
+  function signinLeavesSaid(x) {
+    return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead);
+  }
+  function signinLeavesHtml(x) {
+    const said2 = signinLeavesSaid(x);
+    return said2 ? "<small>" + esc(said2) + "</small>" : "";
   }
   function signinInviteJoinHtml(x) {
     if (x.ended) return "";
@@ -34703,6 +34732,7 @@ What is typed here stays in this browser.`;
         team: x.id,
         until: x.until ? doorDay(x.until, Date.now()) : "",
         origin: inBub ? null : btn,
+        leaves: x.leaves,
         offered: x.offered === true,
         passed: x.passed === true,
         fromSel: onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="' + n + '"]' : "",
@@ -34791,7 +34821,7 @@ What is typed here stays in this browser.`;
   var inviteShut = "";
   var inviteClose = null;
   function inviteKey(v) {
-    return JSON.stringify((v.invited || []).map((x) => [x.n, x.lead, x.team]));
+    return JSON.stringify((v.invited || []).map((x) => [x.n, x.lead, x.team, x.leaves]));
   }
   function syncInviteAsk() {
     if (typeof document === "undefined" || typeof document.createElement !== "function") return;
@@ -45991,7 +46021,7 @@ What is typed here stays in this browser.`;
       const ds = deskDoorState(v);
       status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
-      v.invited.forEach((x) => status.push(row("invited", "people", signinInviteHeading([x]), signinInvitedLine(x), signinInviteJoinHtml(x))));
+      v.invited.forEach((x) => status.push(row("invited", "people", signinInviteHeading([x]), [signinInvitedLine(x), signinLeavesSaid(x)].filter(Boolean).join(" "), signinInviteJoinHtml(x))));
       if (signinJoinRefusedNow()) status.push({ key: "joinno", html: signinJoinRefusedHtml() });
       if (cause) status.push(row("cause", "check", t("Licence"), cause, ""));
       if (buy) buying.push(buyRow(v));

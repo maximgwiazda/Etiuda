@@ -10898,7 +10898,8 @@ const signinAskedWords = names => names.length ? { asked: names } : {};
 /* THE INVITATIONS WAITING FOR THIS PERSON (board 1017), as the signin/desk answer names them: each kept whole or not at all, the licence
    by its reference, the inviting lead by pseudonym, name and the key its door for that team stands under (where the service names one),
    the team by id and name, its end, and `confirm` where the provider does not vouch the address. Kept for the Join; the page is handed
-   the names and the team id, by place (signinInvitedView), the id so a Join it confirmed is told for its team. */
+   the names and the team id, by place (signinInvitedView), the id so a Join it confirmed is told for its team. `leaves` {name, leader} where the
+   Join moves the person off another team of that licence, a name the service does not hold as "". */
 const SIGNIN_INVITED_MAX = 8;
 const SIGNIN_CONFIRM_MS = 30 * 86400000; /* the service's ASK_DAYS: a request unanswered so long is gone */
 function signinInvitedOf(v) {
@@ -10912,7 +10913,8 @@ function signinInvitedOf(v) {
     if (e.team !== null && e.team !== undefined && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
     out.push(Object.assign({ licence: String(e.licence), lead: Object.assign({ person: String(lead.person), name: plain(lead.name) },
       /^[0-9a-f]{64}$/.test(String(lead.key)) ? { key: String(lead.key) } : {}), team: e.team ? String(e.team) : null,
-      label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}, e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {})); /* plant:invited-offered */
+      label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}, e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {}, /* plant:invited-offered */
+      e.leaves && typeof e.leaves === "object" ? { leaves: { name: plain(e.leaves.name), leader: plain(e.leaves.leader) } } : {}));
     if (out.length >= SIGNIN_INVITED_MAX) break;
   }
   return out;
@@ -10926,7 +10928,7 @@ function signinOfferedView(view, list, now) {
 }
 /* A team with no name of its own goes to the page with none, never as its id: the page draws the default from the lead. */
 function signinInvitedView(list) {
-  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
+  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {}, x.leaves ? { leaves: x.leaves } : {})); /* plant:invited-view */
 }
 /* The lead a Join answered "waiting" waits on ("-" for a lead with no name), kept across an answer only while that answer still names an
    open request to them; the nameless one while the answer seats the person on no team, organisation or licence of their own. */
@@ -11015,10 +11017,17 @@ function signinConfirmKnock(out, confirmed) {
 }
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
-   doors may name one team id, so the team alone picks none. */
+   doors may name one team id, so the team alone picks none. Where the Join moved the person, the order that names the team brings this
+   desk there (signinMoveNow, signinOrderNow), so the debt goes without a knock. */
 function signinJoinKnockOf(held, shown) {
   const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
   const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
+  const want = held && held.orders && held.orders.joining;
+  if (team && want && want.team === team) {
+    const paid = Object.assign({}, held);
+    delete paid.joinKnock;
+    return { n: -1, held: paid };
+  }
   const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
   if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
@@ -11095,14 +11104,14 @@ function signinLeftSeen(held, ats) {
 }
 /* WHAT AN ADMINISTRATOR ORDERED OF THIS PERSON'S TEAMS: "orders" beside a certificate, `joining` the team to join or null and `off` the teams
    they were taken off, newest first, at most SIGNIN_OFF_MAX. Read field by field, a name the service did not keep as "", and written back
-   the same; null where it says nothing. It never names who ordered it. */
+   the same; null where it says nothing. It never names who ordered it; `invited` where the person's own Join of an invitation did. */
 const SIGNIN_OFF_MAX = 16;
 function signinOrdersOf(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const plain = s => typeof s === "string" && s.length <= 120 && !/[\u0000-\u001f\u007f-\u009f<>\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(s) ? s.trim() : "";
   const team = e => !!e && typeof e === "object" && /^t-[0-9a-f]{16}$/.test(String(e.team)), when = e => Number.isSafeInteger(e.at) && e.at > 0;
   const j = team(v.joining) && when(v.joining) ? v.joining : null;
-  const joining = j ? Object.assign({ team: j.team, name: plain(j.name), leader: plain(j.leader), at: j.at }, team(j.from) ? { from: { team: j.from.team, name: plain(j.from.name) } } : {}) : null;
+  const joining = j ? Object.assign({ team: j.team, name: plain(j.name), leader: plain(j.leader), at: j.at }, team(j.from) ? { from: { team: j.from.team, name: plain(j.from.name) } } : {}, j.invited === true ? { invited: true } : {}) : null;
   const off = (Array.isArray(v.off) ? v.off : []).filter(e => team(e) && when(e)).slice(0, SIGNIN_OFF_MAX)
     .map(e => Object.assign({ team: e.team, name: plain(e.name), at: e.at }, e.moved === true ? { moved: true } : {}));
   return joining || off.length ? { joining: joining, off: off } : null;
@@ -11882,9 +11891,9 @@ function signinDoorsShown(held, now) {
   return (held.doors || []).map((d, n) => {
     if (!signinDoorAddressOk(d, SIGNIN_DESK_PACKED)) return null; /* plant:door-address-offer */
     /* Machine policy binds a door as it binds an invitation (inviteDoor); a team pinned under another lead is no door, as it is no
-       invitation (inviteSettled). */
+       invitation (inviteSettled), but where an administrator's order names it (orderUnpins). */
     if (inviteDoor({ lead: { public: d.lead } })) return null; /* plant:door-policy */
-    const pin = teamPins[d.team];
+    const pin = typeof orderUnpins === "function" && orderUnpins(held, d) ? null : teamPins[d.team];
     if (pin && (pin.keyId !== d.keyId || pin.public !== d.lead)) return null; /* plant:door-pinned */
     let host = "";
     try { host = new URL(d.url).host; } catch { host = ""; }
@@ -11908,11 +11917,12 @@ function signinDoorJoin(n, chose) {
   if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
+  const pins = !teamPins[d.team] || (typeof orderUnpins === "function" && orderUnpins(held, d)); /* the key it is pinned under is this door's */
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
     handed: teamHanded.has(d.team) || newestEpoch(d.team) > (teamEpochSeen[d.team] || 0),
-    name: chose === true ? deskTitle() : "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: !teamPins[d.team], before: before,
+    name: chose === true ? deskTitle() : "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: pins, before: before,
       relay: { rt: d.rt, url: d.url, door: true, box: d.box } } }; /* plant:door-join-box */
-  if (!teamPins[d.team]) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; }
+  if (pins) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; }
   teamPinFrom[d.team] = "invite";
   /* The press asks again: a leave kept for this team is lifted, and Cancel puts it back (`before`). */
   delete teamLeft[d.team]; teamBarred.delete(d.team); /* plant:door-join-unbar */
@@ -11992,9 +12002,8 @@ async function signinJoinNow(n) {
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
 function signinJoinKnockNow() {
   const s = signinState(), k = signinJoinKnockOf(s.held, signinDoorsShown(s.held, Date.now()));
+  if (k.held !== s.held) { s.held = k.held; signinSave(); }
   if (k.n < 0) return false;
-  s.held = k.held;
-  signinSave();
   signinDoorJoin(k.n, true);
   sendJoin(theWindow);
   return true;
@@ -12079,12 +12088,12 @@ function signinMoveNow(ordered) {
   const roster = teamRoster[m.team], pin = pinTrusted(m.team);
   const member = !!pin && pin.public === m.lead && newestEpoch(m.team) > 0 && !!roster && Array.isArray(roster.desks)
     && roster.desks.indexOf(me.id) >= 0; /* plant:move-member */
-  const nonce = crypto.randomBytes(32).toString("hex");
+  const nonce = crypto.randomBytes(32).toString("hex"), pins = !teamPins[m.team] || (typeof orderUnpins === "function" && orderUnpins(held, m));
   if (!member) teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
-    name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
+    name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: pins, before: inviteBeforeFor(m.team, null),
       relay: { rt: m.rt, url: m.url, door: true, box: m.box } } }; /* plant:move-join */
   else teamJoin = null;
-  if (!teamPins[m.team]) teamPins[m.team] = { keyId: m.keyId, public: m.lead };
+  if (pins) teamPins[m.team] = { keyId: m.keyId, public: m.lead };
   if (!member) teamPinFrom[m.team] = "invite";
   delete teamLeft[m.team]; teamBarred.delete(m.team);
   let host = "";
@@ -12220,13 +12229,20 @@ function orderMove(held, want) {
 }
 /* The entry of the orders that took this desk off team `t`, or undefined. */
 function orderTook(held, want, t) { return ((held.orders && held.orders.off) || []).concat(want.from || []).find(x => x.team === t); }
+/* Whether the door `d` ({team, keyId, lead}) of the team an administrator's order names stands under another key than the one this desk pinned for
+   that team before it was taken off. The service signed the door, so its key takes the pin's place, and Cancel puts the pin back. A pin that
+   stands, and that of a team no order names, is never moved so. */
+function orderUnpins(held, d) {
+  const want = held && held.orders && held.orders.joining, pin = teamPins[d.team];
+  return !!want && want.team === d.team && !!pin && !teamPinStands(d.team) && (pin.keyId !== d.keyId || pin.public !== d.lead);
+}
 /* The signed door of the team an order names, by the rules every door is offered on (signinDoorsShown); null where there is none, or this desk is
    on a team no order took it off. `asked` is the team of a request still open, whose pin goes with it. */
 function orderDoor(held, want, asked) {
   const now = Date.now(), d = (held.doors || []).find(x => x.team === want.team);
   if (!d || !(held.cert.until > now) || signinCertEarly(held.cert, now) || signinRevokedHas(held.revoked, held.cert) || !signinDoorsSigned(held.doors, held.doorsSig, held.cert)
     || !signinDoorAddressOk(d, SIGNIN_DESK_PACKED) || inviteDoor({ lead: { public: d.lead } }) || inviteStays(want.team)
-    || inviteSettled(want.team, { keyId: d.keyId, public: d.lead })) return null;
+    || (inviteSettled(want.team, { keyId: d.keyId, public: d.lead }) && !orderUnpins(held, d))) return null;
   return otherTeamsHeld(want.team).some(t => t !== asked && teamPinStands(t) && !orderTook(held, want, t)) ? null : d;
 }
 /* The person's own request at another team gives way to an order this desk can carry out: taken back as Cancel takes one back. One already let in,
@@ -12307,7 +12323,7 @@ function orderMoveBack() {
    where none is, where it is on its way back, and where the new team turned it away, which has its own words. */
 function orderShown() {
   const held = signinState().held, m = teamMove, j = teamJoin, inv = j && j.invite && j.invite.relay, a = teamArrive;
-  const say = (o, from) => Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at, seen: !!held && held.orderSeen === o.at }, from ? { from: from } : {});
+  const say = (o, from) => Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at, seen: !!held && held.orderSeen === o.at }, from ? { from: from } : {}, o.invited === true ? { invited: true } : {});
   if (m) {
     if (!m.order || m.held || m.back || moveTurned()) return null;
     const left = m.shows || m.from, known = m.order.from && m.order.from.team === left ? m.order.from.name : "";
