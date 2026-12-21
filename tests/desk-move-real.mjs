@@ -100,7 +100,7 @@ function loadDesk(name, src, again) {
   const ud = path.join(LAB, name);
   fs.mkdirSync(ud, { recursive: true });
   if (!again) fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }), "utf8");
-  const said = [];
+  const said = [], heard = {};
   const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop, debug: noop };
   const safeStorage = {
     isEncryptionAvailable: () => true,
@@ -111,7 +111,7 @@ function loadDesk(name, src, again) {
     app: { getPath: () => ud, setPath: noop, requestSingleInstanceLock: () => false, quit: noop, on: noop, getVersion: () => "0.0.0",
       whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop, hasSwitch: () => false }, getLocale: () => "en-US",
       getPreferredSystemLanguages: () => ["en-US"] },
-    ipcMain: { on: noop, handle: noop },
+    ipcMain: { on: (ch, fn) => { heard[ch] = fn; }, handle: noop },
     BrowserWindow: inert, Menu: inert, dialog: inert, net: inert, protocol: inert, session: inert, shell: inert,
     screen: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage,
   };
@@ -124,7 +124,7 @@ function loadDesk(name, src, again) {
   const peek = expr => asWindows(() => api.peek(expr));
   peek("const realRelayRun = relayRun; relayRun = () => {}; relayRun.real = realRelayRun; relaySoon = () => {}; signinState = () => ({ held: globalThis.__held || null }); 0");
   const me = peek("branchIdentity(true)");
-  return { peek, me, ud, said, mirror: rt => path.join(ud, "relay", rt) };
+  return { peek, me, ud, said, heard, mirror: rt => path.join(ud, "relay", rt) };
 }
 /* A team: its id, relay id and lead, pinned on desk D as a team it was let into. */
 function teamOn(D, lead) {
@@ -602,14 +602,16 @@ function goneRun(src) {
     fs.mkdirSync(D.mirror(B.rt), { recursive: true });
     /* The request is named by the relay and sent, so it is taken back there before the join ends. */
     D.peek("signinDoorKept(" + JSON.stringify(B.id) + ", " + JSON.stringify(D.mirror(B.rt)) + ", " + JSON.stringify(hex(16)) + "); requestSent = () => true; 0");
+    const written = fs.existsSync(path.join(D.mirror(B.rt), "desks", D.me.id, "join.json"));
     orderedSeat(D, { orders: { joining: null, off: [] } });
     D.peek("signinOrderNow(); 0");
-    const during = { withdrawing: D.peek("!!teamJoin && teamJoin.invite.relay.withdrawing === true"), shows: D.peek("catalogFolder()") === D.mirror(T.rt), order: D.peek("!!joinView().order") };
+    const during = { written, withdrawing: D.peek("!!teamJoin && teamJoin.invite.relay.withdrawing === true"), shows: D.peek("catalogFolder()") === D.mirror(T.rt), order: D.peek("!!joinView().order") };
+    during.requestGone = !fs.existsSync(path.join(D.mirror(B.rt), "desks", D.me.id, "join.json"));
     D.peek("refusedWithdrawEnds(teamJoin); 0");
     const at = path.join(D.mirror(T.rt), T.cat.id + ".ec");
     rows.move = { during, join: joinNow(D), move: !!moveNow(D), t: pinned(D, T), b: pinned(D, B), shows: D.peek("catalogFolder()") === D.mirror(T.rt),
       opens: D.peek("catalogPeek(fs.readFileSync(" + JSON.stringify(at) + ", 'utf8')).data.id") === T.cat.id };
-    rows.move.ok = during.withdrawing && during.shows && !during.order && rows.move.join === "" && !rows.move.move && rows.move.t && !rows.move.b && rows.move.shows && rows.move.opens;
+    rows.move.ok = during.written && during.requestGone && during.withdrawing && during.shows && !during.order && rows.move.join === "" && !rows.move.move && rows.move.t && !rows.move.b && rows.move.shows && rows.move.opens;
   }
   {
     REG.policy = null;
@@ -634,12 +636,19 @@ function arriveRun(src) {
   const E = loadDesk(name, src, true);
   E.peek("0");
   const again = E.peek("joinView().arrived || null");
+  /* The page starting between the two is handed no catalog to ask about: what it holds stays until the gap. */
+  E.peek("fromEngine = () => true; 0");
+  const boot = {};
+  asWindows(() => E.heard["etiuda:catalog"](boot));
   E.peek("orderArrived('in'); 0");
+  const bootAfter = {};
+  asWindows(() => E.heard["etiuda:catalog"](bootAfter));
   const taken = E.peek("joinView().arrived || null");
   E.peek("orderArrived('seen'); 0");
   const row = { join: joinNow(D), arrived: a && { team: a.team === B.id, file: a.file === cat.id + ".ec" }, joined: !!v.joined, opens: !!v.opens, again: !!again && again.file === cat.id + ".ec",
+    boot: boot.returnValue === null, bootAfter: typeof bootAfter.returnValue === "string",
     taken: taken && { in: taken.in, file: !!taken.file }, after: E.peek("joinView().arrived || null") };
-  row.ok = row.join === "" && !!a && row.arrived.team && row.arrived.file && !row.joined && !row.opens && row.again && !!taken && taken.in === true && !taken.file && row.after === null;
+  row.ok = row.join === "" && !!a && row.arrived.team && row.arrived.file && !row.joined && !row.opens && row.again && row.boot && row.bootAfter && !!taken && taken.in === true && !taken.file && row.after === null;
   return { ok: !!row.ok, detail: brief(row) };
 }
 /* mr14: what the service says of orders is read whole or not at all, kept with the seat, replaced by each certified answer and by no other. */

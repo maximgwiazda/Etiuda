@@ -1287,8 +1287,7 @@ function catalogChanged(win) {
   // Nor, with a lead pinned, bytes that lead did not sign: this send is unasked, the file this launch was opened with included.
   if (now && !unsolicitedLeadText(now)) return;
   if (now && otherTeamCatalog(now)) { catalogFrom = fromWas; return; } /* plant:changed-in-use */
-  /* The catalog of a team an order brought this desk to is taken at a gap (arriveShown), never offered. */
-  if (now && teamArrive && !teamArrive.in) { catalogFrom = fromWas; return; }
+  if (now && arriveHolds()) { catalogFrom = fromWas; return; }
   catalogJson = now;
   keepCatalogRev(now);
   if (!now || !win || win.isDestroyed()) return;
@@ -1469,6 +1468,7 @@ ipcMain.on("etiuda:catalog", (e) => {
     e.returnValue = rosterNoteText(catalogJson) ? null : catalogJson;
     return;
   }
+  if (arriveHolds()) { e.returnValue = null; return; }
   const seen = catalogSeen(catalogJson);
   if (belowCatalogRev(catalogJson, seen)) { e.returnValue = null; return; }
   keepCatalogRev(catalogJson, seen);
@@ -5556,9 +5556,11 @@ function sealedOutside() {
   }
   return null;
 }
-/* The request to join is written in the catalog folder: it is made before this desk has joined. */
+/* The request to join: at a team's door it is in that team's mirror, whichever folder the desk shows while a move waits. */
 function joinFile() {
-  return path.join(desksOf(catalogFolder()), branchIdOf(deskBranch.sign.pub), "join.json");
+  const inv = teamJoin && teamJoin.invite && teamJoin.invite.relay;
+  const desks = inv && /^[0-9a-f]{32}$/.test(String(inv.rt)) ? path.join(relayMirrorOf(inv.rt), "desks") : desksOf(catalogFolder());
+  return path.join(desks, branchIdOf(deskBranch.sign.pub), "join.json");
 }
 /* Signs the request with the desk's key under the join prefix and writes it by replacement; throws what stopped it. */
 function writeJoin(doc, at) {
@@ -12262,6 +12264,8 @@ function arriveShown() {
   const shown = teamShown[a.team] || {}, out = { team: a.team, name: teamNameOf(shown.name) || a.name, leader: shown.lead || a.leader };
   return a.in ? Object.assign(out, { in: true }) : here.best ? Object.assign(out, { file: here.best }) : null;
 }
+/* Until then that catalog is not handed over any other way, at a start or on a change, so nothing asks about it mid-conversation. */
+function arriveHolds() { return !!teamArrive && !teamArrive.in; }
 /* The page took that catalog ("in"), then closed the bubble that says so ("seen"). */
 function orderArrived(step) {
   if (deskKeys === undefined) deskKeys = readDesk();
