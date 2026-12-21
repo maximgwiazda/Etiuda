@@ -32,7 +32,7 @@ import { focusFirstEntryOnOpen } from "./on-open.js";
 import { screenOn, screens, frontScreenTab } from "./screen-tabs.js";
 import { mtRefreshLive } from "./maintenance.js";
 import { tourAfterRestart, maybeStartTour } from "./tour.js";
-import { paintJoin, teamJoinShown } from "./team-join.js";
+import { syncOrderKnown, paintJoin, teamJoinShown } from "./team-join.js";
 import { render } from "./render.js";
 import { E_CATALOG_STORE } from "./catalog.js";
 import { mgRefreshAround } from "./manage.js";

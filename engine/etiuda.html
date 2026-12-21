@@ -19657,7 +19657,7 @@ What is typed here stays in this browser.`;
     shareKeepCard: () => shareKeepCard,
     shareKeptNote: () => shareKeptNote,
     shareToTeammate: () => shareToTeammate,
-    syncOrderKnown: () => syncOrderKnown2,
+    syncOrderKnown: () => syncOrderKnown,
     teamArrivedTold: () => teamArrivedTold,
     teamCanJoin: () => teamCanJoin,
     teamContent: () => teamContent,
@@ -19960,7 +19960,7 @@ What is typed here stays in this browser.`;
     orderUp = want;
     b.wrap.querySelector("#eoClose").onclick = shut;
   }
-  function syncOrderKnown2() {
+  function syncOrderKnown() {
     syncOrder();
     if (heldOffKnown && teamLeads().some((l) => l.removed || l.off)) heldOffKnown().then(() => {
       syncOrder();
@@ -20296,7 +20296,7 @@ What is typed here stays in this browser.`;
       if (s.share.off === true) joinNow.share.off = true;
     }
     if (changed === true || JSON.stringify(joinNow) !== was) paintJoin();
-    syncOrderKnown2();
+    syncOrderKnown();
     if (arrivedHeard) arrivedHeard(arrived);
     if (JSON.stringify(joinNow) !== was || s.joined && s.joined.file) teamContent();
     return joinNow;
