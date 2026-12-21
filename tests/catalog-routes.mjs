@@ -1025,8 +1025,10 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     return JSON.stringify(EM.editionMarkOf("c-a")) + " | " + badge + " | " + pill;
   };
   /* The page shows an edition written as a day as that day, no letter, the year only where it is not this year's (the oracle's own month table). */
+  const SEL = (await import(MOD("ui-lang.js"))).uiLang();
   const SE = d => { const m = /^(\d{4})-(\d\d)-(\d\d)[a-z]?$/.exec(d);
-    return (+m[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]); };
+    return (+m[3]) + " " + (SEL === "pl" ? ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
+      : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])[+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]); };
   const old15 = oldMark("v15"), oldDated = oldMark("2026-09-20"), both = oldMark({ r: 5, e: "2026-09-20" });
   check("53g a mark kept as {v} before the split reads its rev as a rev, \"v15\" on the badge and the pill as rev 15, and a dated one by its date, in the language on screen",
     old15 === '{"k":"changed","e":"","r":15} | ' + T("Changed in rev {R}").split("{R}").join("15") + " | " + T("Only the replies rev {R} changed or added").split("{R}").join("15")
