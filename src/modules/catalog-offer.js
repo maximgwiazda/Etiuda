@@ -548,7 +548,7 @@ function paintCatalogList(){
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
       tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:shownCatalogName(catalogFileName()), stale:!!off,
-        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
         lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
     }
     /* A CATALOG KEPT ON THIS DESK, which no folder file holds, is a row like a file's, after the files. */
@@ -1424,9 +1424,10 @@ function ecGroupHtml(word,marks){
   return '<div class="ec-group"><span>'+esc(t(word))+'</span>'+lead.map(s=>'<small>'+esc(s)+'</small>').join("")
     +hints.map(s=>'<small class="ec-privhint">'+esc(s)+'</small>').join("")+'</div>';
 }
-/* The team group's sentence names the team where the desk is on one team: by its own name with the lead beside it, else by its lead alone. */
+/* The team group's sentence names the team where the desk is on one team: by its own name with the lead beside it, else by its lead alone.
+   One it was taken off, or that an order still waits to let it into, is no team it is on. */
 function ecTeamSentence(){
-  const on=teamLeads().filter(l=>l&&!l.removed);
+  const order=teamOrder(), on=teamLeads().filter(l=>l&&!l.removed&&!l.off&&!(order&&order.team===l.team));
   let name="";
   name=on.length===1?teamNameOf(on[0]):""; /* plant:library-team-name */
   const who=on.length===1 ? leadFull(on[0].lead) : "";

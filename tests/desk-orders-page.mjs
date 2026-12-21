@@ -137,6 +137,8 @@ async function library(page) {
 const rows = page => page.evaluate(() => [...document.querySelectorAll("#mgCatList .ec-row")].map(r => ({ panel: r.closest(".ec-pn").getAttribute("data-ec-panel"),
   name: r.querySelector("b").textContent, use: !!r.querySelector(".ec-inuse"), tag: [...r.querySelectorAll(".ec-tag")].map(x => x.textContent).join("|"),
   note: [...r.querySelectorAll(".ec-left")].map(x => x.textContent).join("|"), acts: [...r.querySelectorAll(".ec-acts button")].map(b => b.textContent.trim()) })));
+const teamSaid = page => page.evaluate(() => document.querySelector('[data-ec-panel="Team catalogs"] .ec-group small').textContent);
+const shield = page => page.evaluate(() => !!document.querySelector("#mgCatList .ec-row.is-loaded .ec-sig:not(.none)"));
 const press = (page, sel) => page.evaluate(s => document.querySelector(s).click(), sel).then(() => sleep(400));
 const asked = page => page.evaluate(() => window.__asked.slice());
 const talk = (page, on) => page.evaluate(v => { const p = document.getElementById("pax"); p.value = v; p.dispatchEvent(new Event("input", { bubbles: true })); }, on ? "Anna Bench" : "").then(() => sleep(200));
@@ -146,6 +148,8 @@ const moved = st => Object.assign({}, st, { view: Object.assign({}, st.view, { o
 const arrived = () => ({ files: [CAT_NEW.row], keys: [{ keyId: NEW.keyId, public: NEW.pub }],
   view: { sealed: null, join: null, joined: null, leads: [row(NEW)], arrived: { team: NEW.team, name: "Claims Porto", leader: NEW.name, file: "claims-porto.ec" } } });
 const keptByShell = page => page.evaluate((t, team) => { localStorage.setItem("eKeptCatalogs", JSON.stringify({ "claims-lodz": { id: "claims-lodz", at: 5, from: "claims-lodz.ec", left: { team, name: "Claims Lodz" }, text: t } })); }, CAT_OLD.text, OLD.team);
+
+const GENERAL = "Published by the team leader. The whole team uses the same revision.";
 
 const legs = {};
 legs.op1 = async () => {
@@ -159,9 +163,9 @@ legs.op1 = async () => {
   await again(page);
   const after = await bubble(page);
   await library(page);
-  const r = (await rows(page)).find(x => x.tag === "joining");
-  check(told && !after && r && r.panel === "Team catalogs" && r.name === "Claims Porto" && r.note === "Arrives once Marta Lis's Studio lets this computer in. Nothing is needed here." && r.acts.length === 0,
-    "op1 Close is told to the shell and a restart says nothing again; Team catalogs has the row joining, with nothing to press", { told, after, r });
+  const r = (await rows(page)).find(x => x.tag === "joining"), head = await teamSaid(page);
+  check(head === GENERAL && told && !after && r && r.panel === "Team catalogs" && r.name === "Claims Porto" && r.note === "Arrives once Marta Lis's Studio lets this computer in. Nothing is needed here." && r.acts.length === 0,
+    "op1 Close is told to the shell and a restart says nothing again; Team catalogs has the row joining, with nothing to press", { told, after, r, head });
   await set(page, { view: { sealed: null, join: null, joined: null, leads: [] } });
   const gone = await rows(page);
   check(!gone.some(x => x.tag === "joining") && gone.some(x => x.use) && await inUse(page) === "claims-lodz", "op1 the order gone, the row goes and the catalog in use stays", gone);
@@ -238,8 +242,8 @@ legs.op6 = async () => {
   const r1 = await say();
   await again(page);
   await library(page);
-  const r2 = await say(), want = r => r && r.panel === "Team catalogs" && r.tag === "no longer updated" && r.note === "No longer on this team. Stays in use as it is, with no new revisions." && r.acts.indexOf("Load") < 0;
-  check(want(r1) && want(r2) && await inUse(page) === "claims-lodz", "op6 taken off: the catalog in use says it stays as it is, and after a restart too", { r1, r2 });
+  const r2 = await say(), head = await teamSaid(page), signed = await shield(page), want = r => r && r.panel === "Team catalogs" && r.tag === "no longer updated" && r.note === "No longer on this team. Stays in use as it is, with no new revisions." && r.acts.indexOf("Load") < 0;
+  check(want(r1) && want(r2) && head === GENERAL && signed && await inUse(page) === "claims-lodz", "op6 taken off: the catalog in use says it stays as it is, and after a restart too", { r1, r2, head, signed });
   await set(page, { files: [Object.assign({}, CAT_NEW.row, { leadSigned: false })], keys: [{ keyId: OLD.keyId, public: OLD.pub }] });
   await press(page, "#mgCatList [data-ec-load]");
   if (await page.$("#ecYes")) await press(page, "#ecYes");
