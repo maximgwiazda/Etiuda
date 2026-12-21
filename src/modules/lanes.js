@@ -7,7 +7,7 @@ import { sayLive, tabBeadsHtml } from "./tabs.js";
 import { E_EASE, E_SPRING, M_MS, mgReduceMotion } from "./motion.js";
 import { E_SPRING_OK, eKickPump } from "./paint.js";
 import { formatActionChord } from "./shortcuts.js";
-import { t, uiLang } from "./ui-lang.js";
+import { t, uiLang, dateWords } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
@@ -101,13 +101,13 @@ function laneState(){
   return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after, key:key};
 }
 const laneClock=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
-/** The head of the history: how many replies, since when, and when the last. "" where a reply has no time. */
+/** The head of the history: how many replies, since when, and when the last, each as a date and its time. "" where a reply has no time. */
 function laneSince(log){
   const n=(log||[]).length;
   if(!n || !log.every(e=>Number.isFinite(e.at))) return "";
-  const ago=t("at {TIME}").replace("{TIME}",laneClock(log[n-1].at));
-  return n===1 ? t("One reply, {AGO}").replace("{AGO}",ago)
-    : t("{N} replies since {TIME}, the last {AGO}").replace("{N}",String(n)).replace("{TIME}",laneClock(log[0].at)).replace("{AGO}",ago);
+  const last=dateWords(log[n-1].at,{time:true});
+  return n===1 ? t("One reply, on {WHEN}").replace("{WHEN}",last)
+    : t("{N} replies since {SINCE}, the last on {LAST}").replace("{N}",String(n)).replace("{SINCE}",dateWords(log[0].at,{time:true})).replace("{LAST}",last);
 }
 // When the reply now went and in which language, at the right of its card's head.
 function laneWhen(e){

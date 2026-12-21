@@ -14,7 +14,7 @@ import { lsGet, lsKeys, nsGet, E_NS, E_LS_OK, E_SS_OK, eDeskFileShown, eSaveTrou
   eDeskRefused } from "./storage.js";
 import { tabs } from "./tabs.js";
 import { mgSystemStill, M_STILL_Q } from "./motion.js";
-import { tc, dateWords, t, toast, hugDottedGround, setGroundText } from "./ui-lang.js";
+import { tc, dateWords, editionDay, t, toast, hugDottedGround, setGroundText } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hangBubble } from "./bubble.js";
 import { openScreenTab, registerScreen, screenFindChanged } from "./screen-tabs.js";
@@ -323,7 +323,7 @@ function mtHealthSay(tile){
 function mtHealthCatalog(){
   if(!catalogLoaded() && !storedCatalog()) return {v:"(none loaded)"};
   const n=editionNameOf({version:E_CATALOG_VERSION, rev:E_CATALOG_REV});
-  const edition=(n && n.e) ? String(n.e) : (n && n.r!=null ? String(n.r) : "");
+  const edition=(n && n.e) ? editionDay(n.e) : (n && n.r!=null ? String(n.r) : "");
   const sig=mtSignature();
   const word=sig==="-" ? "" : sig;
   const parts=[];

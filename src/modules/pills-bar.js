@@ -4,7 +4,7 @@ import { searchCounts, totalMacroCount, counts } from "./card-counts.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { ICON_ALL, ICON_EDIT, ICON_PLUS } from "./icons.js";
 import { esc } from "./esc.js";
-import { t, toast } from "./ui-lang.js";
+import { t, toast, editionDay } from "./ui-lang.js";
 import { drawPills, scheduleTabSave } from "./tabs.js";
 import { animateReorder, pillKey, captureSettle, glideSettle } from "./paint.js";
 import { CATS } from "./content-model.js";
@@ -168,7 +168,7 @@ function editionPill(n){
   const ed=editionMarks()||{};
   const b=document.createElement("div");
   b.className="pill pill-ed"+(editionView?" on":"");
-  b.innerHTML='<span class="pill-lab" data-i18n-skip>'+esc(ed.r!=null ? t("Changes in rev {R}").split("{R}").join(String(ed.r)) : t("Changes in {E}").split("{E}").join(String(ed.e||"")))+'</span> <b>'+n+'</b>';
+  b.innerHTML='<span class="pill-lab" data-i18n-skip>'+esc(ed.r!=null ? t("Changes in rev {R}").split("{R}").join(String(ed.r)) : t("Changes in {E}").split("{E}").join(editionDay(ed.e)))+'</span> <b>'+n+'</b>';
   // The label is the rev alone; the title, the label read aloud and the words said carry the dated edition too.
   const tip=editionSaid(ed,t("Only the replies rev {R} changed or added"),t("Only the replies changed or added in revision {E}"));
   b.title=tip;

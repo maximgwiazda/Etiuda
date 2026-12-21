@@ -12,7 +12,7 @@ import { E_VERSION } from "./env.js";
 import { setCatalogGreet } from "./greeting.js";
 import { setCatalogVariables } from "./variables.js";
 import { setCatalogStop } from "./affinity.js";
-import { dateWords, toastRefusal, t, langName, uiLang } from "./ui-lang.js";
+import { dateWords, editionDay, toastRefusal, t, langName, uiLang } from "./ui-lang.js";
 
 /* ---- catalog: Etiuda ships empty - a catalog supplies cards, intents, categories and
    facts, playing the role built-in content used to, and personal edits layer on top.
@@ -387,16 +387,16 @@ function editionNameOf(c){
   return {r:null, e:e};
 }
 /* The rev as a sentence or a list says it: the number, and the dated edition after it in parentheses. */
-function editionRevText(name){ return String(name.r)+(name.e ? " ("+name.e+")" : ""); }
+function editionRevText(name){ return String(name.r)+(name.e ? " ("+editionDay(name.e)+")" : ""); }
 /* That name in a list or beside a catalog's name: "rev {R}" with the date after it, or the dated edition alone. */
 function editionLabel(name){
-  return name && name.r!=null ? t("rev {R}").split("{R}").join(editionRevText(name)) : String((name && name.e)||"");
+  return name && name.r!=null ? t("rev {R}").split("{R}").join(editionRevText(name)) : editionDay(name && name.e);
 }
 /* A sentence naming an edition, both forms already translated: the rev's, {R} carrying the date after it, or, for a
    catalog with no rev, the dated edition's, {E}. */
 function editionSaid(name,revWords,datedWords){
   const n=name||{};
-  return n.r!=null ? revWords.split("{R}").join(editionRevText(n)) : datedWords.split("{E}").join(String(n.e||""));
+  return n.r!=null ? revWords.split("{R}").join(editionRevText(n)) : datedWords.split("{E}").join(editionDay(n.e));
 }
 function eCatalogAccepted(c){
   try{ return lsGet(E_CATALOG_KEY)===eCatalogSignature(c); }catch(e){ return false; }

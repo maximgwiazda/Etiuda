@@ -18,7 +18,7 @@ import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
-import { catalogAwaitingLine, catalogCountsLine, dateWords, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
+import { catalogAwaitingLine, catalogCountsLine, dateWords, editionDay, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
 import { statusEvent, statusProblem } from "./status-text.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
@@ -372,9 +372,9 @@ function ecMeta(stamp,f,split){
 /* THE EDITION CELL: the rev, and under it the dated edition; a catalog with no rev shows its dated edition, one with neither the file's
    own time. Its words are catalogStamp's one line, the parentheses drawn only where the row stacks, so the row reads the same edition. */
 function ecEdnHtml(n,mtime){
-  if(n.r==null) return esc(n.e || dateWords(mtime,{time:true}));
+  if(n.r==null) return esc(n.e ? editionDay(n.e) : dateWords(mtime,{time:true}));
   return esc(t("rev {R}")).split("{R}").join(esc(String(n.r))
-    +(n.e?'<small class="ec-date"><span class="ec-par"> (</span>'+esc(n.e)+'<span class="ec-par">)</span></small>':''));
+    +(n.e?'<small class="ec-date"><span class="ec-par"> (</span>'+esc(editionDay(n.e))+'<span class="ec-par">)</span></small>':''));
 }
 /* The catalog in use names its own edition where it has one; else the file's cell stands. */
 function loadedEdnHtml(fileHtml){
@@ -746,8 +746,8 @@ function bracketNoteHtml(c){
 /* The edition beside the offered catalog's name: its rev, and the dated edition after it in the bubble's own dim, smaller
    type (.ec-ed); a catalog with no rev shows its dated edition plainly; one with neither, nothing. */
 function offerEditionHtml(name){
-  if(name.r==null) return name.e ? ' · '+esc(name.e) : '';
-  return ' · '+esc(t("rev {R}").split("{R}").join(String(name.r)))+(name.e ? ' <span class="ec-ed">'+esc(name.e)+'</span>' : '');
+  if(name.r==null) return name.e ? ' · '+esc(editionDay(name.e)) : '';
+  return ' · '+esc(t("rev {R}").split("{R}").join(String(name.r)))+(name.e ? ' <span class="ec-ed">'+esc(editionDay(name.e))+'</span>' : '');
 }
 /* Every channel ends here: same guards, same wording, same promise about what is kept.
    Returns whether anything was actually put on screen, which is how an explicit check

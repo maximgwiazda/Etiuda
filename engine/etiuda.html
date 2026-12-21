@@ -8083,6 +8083,7 @@ What is typed here stays in this browser.`;
     counted: () => counted,
     dateWords: () => dateWords,
     dismissStandingUndo: () => dismissStandingUndo,
+    editionDay: () => editionDay,
     hugDottedGround: () => hugDottedGround,
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
@@ -10239,7 +10240,7 @@ What is typed here stays in this browser.`;
     "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
     "Team": "Zespół",
     "the team leader": "lidera zespołu",
-    "{NAME}, asked at {TIME}": "{NAME}, prośba z {TIME}",
+    "{NAME}, asked {WHEN}": "{NAME}, prośba {WHEN}",
     "Cancel the request": "Wycofaj prośbę",
     "Request declined by the team leader": "Prośba odrzucona przez lidera zespołu",
     "Hide": "Ukryj",
@@ -10609,9 +10610,8 @@ What is typed here stays in this browser.`;
     "Each reply you send appears here, with what can follow it.": "Tu pojawi się każda wysłana odpowiedź, a obok to, co może po niej nastąpić.",
     "Sent": "Wysłane",
     "Now": "Teraz",
-    "One reply, {AGO}": "Jedna odpowiedź, {AGO}",
-    "{N} replies since {TIME}, the last {AGO}": "{N} odpowiedzi od {TIME}, ostatnia {AGO}",
-    "at {TIME}": "o {TIME}",
+    "One reply, on {WHEN}": "Jedna odpowiedź z {WHEN}",
+    "{N} replies since {SINCE}, the last on {LAST}": "{N} odpowiedzi od {SINCE}, ostatnia z {LAST}",
     "then": "potem",
     "To choose from next: {N}.": "Dalej do wyboru: {N}.",
     "Replies or the timeline": "Odpowiedzi albo oś czasu",
@@ -10941,6 +10941,12 @@ What is typed here stays in this browser.`;
       out += ", " + (utc ? p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) : p(d.getHours()) + ":" + p(d.getMinutes()));
     }
     return out;
+  }
+  function editionDay(e) {
+    const s = String(e == null ? "" : e), m = /^(\d{4})-(\d\d)-(\d\d)[a-z]?$/.exec(s);
+    if (!m) return s;
+    const at = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return new Date(at).getUTCMonth() === +m[2] - 1 ? dateWords(at, { utc: true }) : s;
   }
   var I18N_ATTRS = ["title", "aria-label", "placeholder"];
   var TW_SHOW_ELEMENT = 1;
@@ -18171,14 +18177,14 @@ What is typed here stays in this browser.`;
     return { r: null, e };
   }
   function editionRevText(name) {
-    return String(name.r) + (name.e ? " (" + name.e + ")" : "");
+    return String(name.r) + (name.e ? " (" + editionDay(name.e) + ")" : "");
   }
   function editionLabel(name) {
-    return name && name.r != null ? t("rev {R}").split("{R}").join(editionRevText(name)) : String(name && name.e || "");
+    return name && name.r != null ? t("rev {R}").split("{R}").join(editionRevText(name)) : editionDay(name && name.e);
   }
   function editionSaid(name, revWords, datedWords) {
     const n = name || {};
-    return n.r != null ? revWords.split("{R}").join(editionRevText(n)) : datedWords.split("{E}").join(String(n.e || ""));
+    return n.r != null ? revWords.split("{R}").join(editionRevText(n)) : datedWords.split("{E}").join(editionDay(n.e));
   }
   function eCatalogAccepted(c) {
     try {
@@ -20168,10 +20174,6 @@ What is typed here stays in this browser.`;
     else if (!teamJoinShown()) closeJoinBubble();
     joinPainted();
   }
-  function joinTime(ms) {
-    const d = new Date(ms || Date.now());
-    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
   function repaintJoin() {
     if (wholeThingEmpty()) {
       closeJoinBubble();
@@ -20254,7 +20256,7 @@ What is typed here stays in this browser.`;
   function joinParts() {
     if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
     const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = accountName() || agentName() || t("this desk");
-    const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name || who).split("{TIME}").join(joinTime(j.asked))) + "</div>" : "";
+    const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked {WHEN}").split("{NAME}").join(j.name || who).split("{WHEN}").join(dateWords(j.asked || Date.now(), { time: true }))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
       const lead = String(j.invite.lead || "").trim() || t("the team leader");
       const joiningTitle = teamFill(t("Joining {TEAM}"), "", j.invite.lead) || t("Joining the team");
@@ -28631,7 +28633,7 @@ What is typed here stays in this browser.`;
     const ed = editionMarks() || {};
     const b = document.createElement("div");
     b.className = "pill pill-ed" + (editionView ? " on" : "");
-    b.innerHTML = '<span class="pill-lab" data-i18n-skip>' + esc(ed.r != null ? t("Changes in rev {R}").split("{R}").join(String(ed.r)) : t("Changes in {E}").split("{E}").join(String(ed.e || ""))) + "</span> <b>" + n + "</b>";
+    b.innerHTML = '<span class="pill-lab" data-i18n-skip>' + esc(ed.r != null ? t("Changes in rev {R}").split("{R}").join(String(ed.r)) : t("Changes in {E}").split("{E}").join(editionDay(ed.e))) + "</span> <b>" + n + "</b>";
     const tip = editionSaid(ed, t("Only the replies rev {R} changed or added"), t("Only the replies changed or added in revision {E}"));
     b.title = tip;
     b.setAttribute("aria-label", tip);
@@ -39542,7 +39544,7 @@ What is typed here stays in this browser.`;
   function mtHealthCatalog() {
     if (!catalogLoaded() && !storedCatalog()) return { v: "(none loaded)" };
     const n = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV });
-    const edition = n && n.e ? String(n.e) : n && n.r != null ? String(n.r) : "";
+    const edition = n && n.e ? editionDay(n.e) : n && n.r != null ? String(n.r) : "";
     const sig2 = mtSignature();
     const word = sig2 === "-" ? "" : sig2;
     const parts2 = [];
@@ -41821,8 +41823,8 @@ What is typed here stays in this browser.`;
     return split ? [stamp ? esc(stamp) : "", all.slice(stamp ? 1 : 0).join(" · ")] : all.join(" · ");
   }
   function ecEdnHtml(n, mtime) {
-    if (n.r == null) return esc(n.e || dateWords(mtime, { time: true }));
-    return esc(t("rev {R}")).split("{R}").join(esc(String(n.r)) + (n.e ? '<small class="ec-date"><span class="ec-par"> (</span>' + esc(n.e) + '<span class="ec-par">)</span></small>' : ""));
+    if (n.r == null) return esc(n.e ? editionDay(n.e) : dateWords(mtime, { time: true }));
+    return esc(t("rev {R}")).split("{R}").join(esc(String(n.r)) + (n.e ? '<small class="ec-date"><span class="ec-par"> (</span>' + esc(editionDay(n.e)) + '<span class="ec-par">)</span></small>' : ""));
   }
   function loadedEdnHtml(fileHtml) {
     const held2 = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV });
@@ -42198,8 +42200,8 @@ What is typed here stays in this browser.`;
     return '<p class="ec-note ec-bracket">' + esc(t('In the reply "{TITLE}", the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.').replace("{TITLE}", () => found[0].title).replace("{LINE}", () => found[0].line)) + (found.length > 1 ? " " + esc(t("Other such lines: {N}.").replace("{N}", String(found.length - 1))) : "") + "</p>";
   }
   function offerEditionHtml(name) {
-    if (name.r == null) return name.e ? " · " + esc(name.e) : "";
-    return " · " + esc(t("rev {R}").split("{R}").join(String(name.r))) + (name.e ? ' <span class="ec-ed">' + esc(name.e) + "</span>" : "");
+    if (name.r == null) return name.e ? " · " + esc(editionDay(name.e)) : "";
+    return " · " + esc(t("rev {R}").split("{R}").join(String(name.r))) + (name.e ? ' <span class="ec-ed">' + esc(editionDay(name.e)) + "</span>" : "");
   }
   var offerStanding = null;
   var offerShown = null;
@@ -45450,8 +45452,13 @@ What is typed here stays in this browser.`;
       hotkeyTry(box, accel, t("Saved {KEY}").replace("{KEY}", hotkeyLabel(accel)));
     });
   }
+  function headDay(s) {
+    const d = editionDay(s);
+    if (d !== String(s) || !/^(\d{4}-\d\d-\d\d[T ]\d\d:\d\d|\d{1,2} \p{L}+ \d{4})/u.test(String(s))) return d;
+    return dateWords(String(s)) || String(s);
+  }
   function teamHeadNote(h) {
-    const said2 = t("Newest revision {E}, published {WHEN}. Team message: {AGE}.").split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(dateWords(h.t, { time: true }));
+    const said2 = t("Newest revision {E}, published {WHEN}. Team message: {AGE}.").split("{E}").join(headDay(h.edition)).split("{WHEN}").join(headDay(h.published)).split("{AGE}").join(dateWords(h.t, { time: true }));
     let others = (h.editions || []).filter((e) => e.catalog !== h.catalog);
     others = others.filter((e) => e.newer);
     if (!others.length) return said2;
@@ -48120,8 +48127,8 @@ What is typed here stays in this browser.`;
   function laneSince(log) {
     const n = (log || []).length;
     if (!n || !log.every((e) => Number.isFinite(e.at))) return "";
-    const ago = t("at {TIME}").replace("{TIME}", laneClock(log[n - 1].at));
-    return n === 1 ? t("One reply, {AGO}").replace("{AGO}", ago) : t("{N} replies since {TIME}, the last {AGO}").replace("{N}", String(n)).replace("{TIME}", laneClock(log[0].at)).replace("{AGO}", ago);
+    const last = dateWords(log[n - 1].at, { time: true });
+    return n === 1 ? t("One reply, on {WHEN}").replace("{WHEN}", last) : t("{N} replies since {SINCE}, the last on {LAST}").replace("{N}", String(n)).replace("{SINCE}", dateWords(log[0].at, { time: true })).replace("{LAST}", last);
   }
   function laneWhen(e) {
     const w = [Number.isFinite(e && e.at) ? laneClock(e.at) : "", e && e.l ? String(e.l).toUpperCase() : ""].filter(Boolean).join(LN_DOT);

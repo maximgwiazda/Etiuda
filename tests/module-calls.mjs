@@ -1183,6 +1183,18 @@ const CARD_B = {
       const { pl, en, left } = seen;
       return eq(pl + "|" + en + "|" + left.length, "7 cze, 08:09|7 Jun, 08:09|0");
     });
+  /* AN EDITION WRITTEN AS A DAY reads as that day on screen, the letter after it dropped because the rev tells two editions of one day apart;
+     any other name, and a day that is no day, as it is. The catalog keeps what it was given. */
+  check("ui-lang.js", "an edition written as a day shows as that day without its letter, a name that is no day is shown as it is",
+    () => {
+      const S = UILANG_STORE, had = S.lsGet("eUiLang"), y = new Date().getUTCFullYear(), seen = [];
+      try {
+        S.lsSet("eUiLang", "en"); seen.push(U.editionDay("2026-09-20a"), U.editionDay("2026-09-20"), U.editionDay("Spring"), U.editionDay("2026-13-40"), U.editionDay(""), U.editionDay(null));
+        S.lsSet("eUiLang", "pl"); seen.push(U.editionDay("2026-09-20b"), U.editionDay((y - 1) + "-01-05"));
+      } finally { if (had == null) S.lsDel("eUiLang"); else S.lsSet("eUiLang", had); }
+      const here = new Date().getUTCFullYear() === 2026 ? "" : " 2026";
+      return eq(seen.join("|"), ["20 Sep" + here, "20 Sep" + here, "Spring", "2026-13-40", "", "", "20 wrz" + here, "5 sty " + (y - 1)].join("|"));
+    });
   /* THE SYSTEM DECIDES WHERE NOTHING IS STORED, first code this build has words for, and a stored
      choice outranks it, English included, which is how English is kept on a Polish Windows. */
   const underSystem = (list, stored, fn) => {
@@ -3899,21 +3911,21 @@ const CARD_B = {
       check("lanes.js", "1008h2 the lanes show every reply sent before the one now, eight here where six were shown, each with its time, its language and the first words of the block it sent",
         () => eq([rows, /<span class="ln-at">19:52<\/span>/.test(c), /<span class="ln-lang">PL<\/span>/.test(c), /<span class="ln-clamp2">Drugi c\.<\/span>/.test(c),
           /<span class="ln-at">19:47<\/span>/.test(a), /<span class="ln-lang">EN<\/span>/.test(a), /<span class="ln-clamp2">Body of c-h1-a<\/span>/.test(a)].join(","), "8,true,true,true,true,true,true"));
-      check("lanes.js", "1008h3 the head names the conversation and says how many replies since when, the last at what time; the reply now carries its time and language, and Next stands beside the two replies before it",
+      check("lanes.js", "1008h3 the head names the conversation and says how many replies since when, the last on what date and at what time; the reply now carries its time and language, and Next stands beside the two replies before it",
         () => eq([/<span class="ln-title" data-i18n-skip>Hannah<\/span>/.test(html), (/<span class="ln-since">([^<]*)<\/span>/.exec(html) || [])[1],
           (/<span class="ln-when">([^<]*)<\/span>/.exec(html) || [])[1], (/<div class="ln-next" style="([^"]*)"/.exec(html) || [])[1]].join("|"),
-          "true|9 replies since 19:47, the last at 19:58|19:58" + dot + "EN|grid-row:8 / span 4"));
+          "true|9 replies since 8 Oct, 19:47, the last on 8 Oct, 19:58|19:58" + dot + "EN|grid-row:8 / span 4"));
       clock = at(20, 5);
       LP.bumpUseCount("c-h1-i", "pl", 1);
       const again = lanesBox.innerHTML;
       check("lanes.js", "1008h6 the reply now copied again, another block in the other language, is drawn at once: Now carries its new time and language, and the head says the time the last went",
         () => eq([(/<span class="ln-when">([^<]*)<\/span>/.exec(again) || [])[1], (/<span class="ln-since">([^<]*)<\/span>/.exec(again) || [])[1]].join("|"),
-          "20:05" + dot + "PL|9 replies since 19:47, the last at 20:05"));
+          "20:05" + dot + "PL|9 replies since 8 Oct, 19:47, the last on 8 Oct, 20:05"));
       LN.toggleLanes(false);
-      check("lanes.js", "1008h4 the head gives the time of the last reply whatever its age, never a relative word; one reply says so",
+      check("lanes.js", "1008h4 the head gives the date and time of the last reply whatever its age, never a relative word; one reply says so",
         () => eq([LN.laneSince([{ at: at(19, 58) }]), LN.laneSince([{ at: at(19, 40) }, { at: at(19, 53) }]),
           LN.laneSince([{ at: at(17, 40) }, { at: at(17, 53) }]), LN.laneSince([])].join("|"),
-          "One reply, at 19:58|2 replies since 19:40, the last at 19:53|2 replies since 17:40, the last at 17:53|"));
+          "One reply, on 8 Oct, 19:58|2 replies since 8 Oct, 19:40, the last on 8 Oct, 19:53|2 replies since 8 Oct, 17:40, the last on 8 Oct, 17:53|"));
       /* THE CONTROL: a conversation kept before the history was, a path with no times, is read as it was: its replies with no
          time and no head line, under the old title while the tab has no name. */
       T.tabs.splice(0, T.tabs.length);

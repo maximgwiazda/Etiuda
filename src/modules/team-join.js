@@ -490,10 +490,6 @@ function paintJoin(){
   else if(!teamJoinShown()) closeJoinBubble();
   joinPainted();
 }
-function joinTime(ms){
-  const d=new Date(ms||Date.now());
-  return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
-}
 function repaintJoin(){
   if(wholeThingEmpty()){ closeJoinBubble(); hooks.render(); joinPainted(); return; }
   paintJoin();
@@ -573,8 +569,8 @@ function leftDay(iso){ return dateWords(String(iso||"")) || String(iso||""); }
 function joinParts(){
   if(joinMode==="confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=accountName()||agentName()||t("this desk");
-  const meta=j?'<div class="e-join-meta">'+esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name||who)
-    .split("{TIME}").join(joinTime(j.asked)))+'</div>':'';
+  const meta=j?'<div class="e-join-meta">'+esc(t("{NAME}, asked {WHEN}").split("{NAME}").join(j.name||who)
+    .split("{WHEN}").join(dateWords(j.asked||Date.now(),{time:true})))+'</div>':'';
   /* An invitation waits under its lead's name until the lead lets the desk in. */
   if(j && j.invite && j.state==="waiting"){
     const lead=String(j.invite.lead||"").trim()||t("the team leader");
