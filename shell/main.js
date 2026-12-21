@@ -6250,6 +6250,7 @@ function endRefusedRelay(j) {
   joinDone = null;
   if (putBack) undoInvite(team, b);
   persistDeskEnvelope();
+  if (typeof orderMoveBack === "function") orderMoveBack(); /* on a lapsed seat too, which signinOrderNow leaves alone */
   if (typeof signinOrderNow === "function") signinOrderNow(); /* the team an order names is asked once this request is back */
   sendJoin(theWindow);
 }
@@ -12228,8 +12229,8 @@ function orderOverRequest(held, want) {
   cancelJoin();
 }
 /* After each renewal and sign-in: what the desk is doing for an order the seat no longer holds is ended, then the team named is asked at its own
-   door, where this desk was handed one, the person's own request elsewhere taken back first: as a move where it still holds the team it was taken off, else as a join. A team the
-   person left here after the order stays left. Nothing is done or ended on a seat with no certificate that stands: such an answer says
+   door, where this desk was handed one, the person's own request elsewhere taken back first: as a move where it still holds the team it was
+   taken off, else as a join. A team the person left here after the order stays left. Nothing is done or ended on a seat with no certificate that stands: such an answer says
    nothing of the orders. */
 function signinOrderNow() {
   if (deskKeys === undefined) deskKeys = readDesk();
