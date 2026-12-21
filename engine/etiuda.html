@@ -155,7 +155,7 @@
     en:{ failed:"Etiuda Desk could not start.",
       damaged:"The cause may be its saved settings on this computer. Resetting clears them and starts Etiuda Desk again; catalog files are not touched.",
       fault:"Its settings were already cleared once and it still did not start, so the fault is in this version of Etiuda Desk, not in this computer's settings. Catalog files are untouched; only open tabs and preferences were cleared. The line below names the error, so it can be reported.",
-      reset:"Reset Etiuda Desk", dismiss:"Dismiss",
+      reset:"Reset Etiuda Desk", dismiss:"Close",
       stuck:"Startup did not finish." },
     pl:{ failed:"Nie udało się uruchomić Etiudy Desk.",
       damaged:"Przyczyną mogą być ustawienia zapisane na tym komputerze. Reset je wyczyści i uruchomi Etiudę Desk od nowa, a pliki katalogów zostaną nietknięte.",
@@ -9866,7 +9866,6 @@ What is typed here stays in this browser.`;
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
     "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
-    "Dismiss": "Zamknij",
     "Back": "Wstecz",
     "Next": "Dalej",
     "Done": "Gotowe",
@@ -11962,7 +11961,7 @@ What is typed here stays in this browser.`;
     const x = document.createElement("button");
     x.type = "button";
     x.className = "btn";
-    x.textContent = t("Dismiss");
+    x.textContent = t("Close");
     x.onclick = () => {
       dropNotice(d);
       if (onDismiss) onDismiss();
@@ -34837,7 +34836,7 @@ What is typed here stays in this browser.`;
     const x = document.createElement("button");
     x.type = "button";
     x.className = primary ? "btn primary" : "btn";
-    x.textContent = t("Dismiss");
+    x.textContent = t("Close");
     x.onclick = () => {
       d.remove();
       if (onDismiss) onDismiss();
@@ -38699,7 +38698,7 @@ What is typed here stays in this browser.`;
     const x = document.createElement("button");
     x.type = "button";
     x.className = "btn";
-    x.textContent = t("Dismiss");
+    x.textContent = t("Close");
     row2.appendChild(x);
     d.appendChild(row2);
     document.body.appendChild(d);

@@ -1164,7 +1164,6 @@ UI_STRINGS.pl={
   "Choose a minimised editor":"Wybierz zminimalizowany edytor",
   "Its unsaved changes are kept":"Jego niezapisane zmiany są zachowane",
   "Unsaved changes in them are kept":"Niezapisane zmiany w nich są zachowane",
-  "Dismiss":"Zamknij",
   "Back":"Wstecz",
   "Next":"Dalej",
   "Done":"Gotowe",

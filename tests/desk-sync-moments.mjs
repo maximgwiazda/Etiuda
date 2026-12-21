@@ -127,7 +127,7 @@ async function tell(page, view, tells = 1) {
   return page.evaluate(() => {
     const b = document.getElementById("eSyncSaid");
     const modal = !!document.querySelector("dialog[open], .modal.on, #modal:not([hidden])");
-    return { shown: window.__shown(), said: window.__st.said, modal, text: b ? b.textContent.replace(/Dismiss$/, "").trim() : "",
+    return { shown: window.__shown(), said: window.__st.said, modal, text: b ? b.textContent.replace(/Close$/, "").trim() : "",
       buttons: b ? [...b.querySelectorAll("button")].map(x => x.textContent) : [], fields: b ? b.querySelectorAll("input,select,textarea").length : 0,
       bold: b ? b.querySelectorAll("b,strong").length : 0, weight: b ? getComputedStyle(b.querySelector("p")).fontWeight : "",
       at: b ? window.__bubAt(b, document.getElementById("signinBtn")) : null };
@@ -276,7 +276,7 @@ async function firstSignin(pageName) {
     if (!one.at || !one.at.ok) return "not from the account button: " + JSON.stringify(one.at);
     if (one.text !== SAID_EN) return "words: " + one.text;
     if (one.bold || Number(one.weight) >= 600) return "bold: " + JSON.stringify({ bold: one.bold, weight: one.weight });
-    if (one.fields || one.buttons.length !== 1 || one.buttons[0] !== "Dismiss" || one.modal) return "asks something: " + JSON.stringify(one);
+    if (one.fields || one.buttons.length !== 1 || one.buttons[0] !== "Close" || one.modal) return "asks something: " + JSON.stringify(one);
     const more = await tell(page, null, 2);
     if (more.shown.length !== 1 || more.said !== 1) return "after two more views: " + JSON.stringify({ shown: more.shown, said: more.said });
     await page.evaluate(() => document.querySelector("#eSyncSaid button").click());
