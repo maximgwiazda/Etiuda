@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 450; /* 449 less dsnk6, the folder's; 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 452; /* 450 + dsp41b, dsp41c (the service names the person at the door); 449 less dsnk6, the folder's; 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 259 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 260 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -103,7 +103,7 @@ const NAMES = ["SIGNIN_PROVIDERS", "signinOffered", "signinNonce", "signinAuthor
 NAMES.push("SIGNIN_TRACE_ASKED", "signinTraceLine", "signinTraceSaid");
 NAMES.push("signinLanding", "signinLandingHtml", "signinLandingCsp", "SIGNIN_LAND_MS");
 NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
-NAMES.push("signinJoinOf", "signinJoinSettle");
+NAMES.push("signinJoinOf", "signinJoinSettle", "signinMoveOk");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
 NAMES.push("signinLeftOf", "signinLeftSeen");
@@ -1109,6 +1109,38 @@ CASES.doorInvite = (s, swap) => {
     && ask(doorJoin({ box: "short" })) === null && ask(doorJoin(), undefined, TEAM, "9".repeat(32)) === null
     && ask(invitation) === undefined && ask(doorJoin(), undefined, "t-fedcba9876543210") === undefined && ask(null) === undefined;
 };
+/* The door is marked `named` only where the service's own signed word, the doors or the move door beside this desk's certificate, names the
+   team, the relay team and the leader the join asks at: a list signed by another key or beside another certificate, or naming another
+   leader's or relay's door, marks nothing. */
+CASES.doorNamed = (s, swap) => {
+  let text = decl(MAIN, "function signinDoorNamed(");
+  if (swap) {
+    if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the door's wiring once: " + swap[0]);
+    text = text.replace(swap[0], swap[1]);
+  }
+  const door = { door: cert(), box: LEAD_BOX };
+  const named = (held, join, team, rt) => {
+    const j = join === undefined ? Object.assign(doorJoin(), { invite: Object.assign({ lead: { public: DOOR_LEAD } }, doorJoin().invite) }) : join;
+    const got = new Function("signinState", "teamJoin", "signinDoorsSigned", "signinMoveOk", text + "\nreturn signinDoorNamed;")(() => ({ held }), j, s.signinDoorsSigned, s.signinMoveOk)(door, team || TEAM, rt || RT);
+    return got.named === true && got.door === door.door ? true : got === door ? false : "changed";
+  };
+  const move = (c, over) => {
+    const m = Object.assign({ kind: "etiuda-move-door", format: 1, move: "c".repeat(32), cert: c.sig.value, from: "b1".repeat(16), handUp: false, issued: NOW }, doorOf(), over);
+    m.sig = { alg: "ed25519", keyId: c.via.key.id };
+    m.sig.value = crypto.sign(null, Buffer.from("etiuda-move-door\n" + canonOf(m), "utf8"), SERVICE_KEY.privateKey).toString("hex");
+    return m;
+  };
+  const otherSigner = crypto.generateKeyPairSync("ed25519"), c = cert(), stranger = rawPub(otherSigner.publicKey);
+  const strangerDoor = { lead: stranger, keyId: "studio-" + crypto.createHash("sha256").update(Buffer.from(stranger, "hex")).digest("hex").slice(0, 16) };
+  return named(heldOf({ doors: DOORS_TWO() })) === true && named(heldOf({ cert: c, doors: [], move: move(c) })) === true
+    && named(heldOf()) === false && named(heldOf({ doors: [] })) === false && named(null) === false
+    && named(heldOf({ doors: DOORS_TWO().slice(1) })) === false && named(heldOf({ doors: [doorOf(strangerDoor)] })) === false
+    && named(heldOf({ doors: DOORS_TWO() }), undefined, TEAM, "9".repeat(32)) === false && named(heldOf({ doors: DOORS_TWO() }), null) === false
+    && named(heldOf({ doors: DOORS_TWO(), doorsSig: doorsSigOf(cert(), DOORS_TWO(), otherSigner) })) === false
+    && named(heldOf({ doors: DOORS_TWO(), doorsSig: doorsSigOf(cert({ issued: NOW + 1 }), DOORS_TWO()) })) === false
+    && named(heldOf({ cert: c, doors: [], move: move(c, strangerDoor) })) === false
+    && named(heldOf({ cert: c, doors: [], move: Object.assign(move(c), { box: "9".repeat(64) }) })) === false;
+};
 /* Signed in with no certificate it may knock with (none yet, another desk key's, one run out, one its own revocation list covers), the door's
    invite() hands the channel a seatless request, the lead's box and no certificate, so the channel asks the renewal and waits for it; it
    asks none itself. Signed out it hands nothing, a wrong relay team id nothing, and a standing certificate knocks. */
@@ -1156,7 +1188,7 @@ CASES.doorChannel = (s, swap) => {
   }
   let run = "";
   try { run = decl(main, "function relayRun("); } catch { run = ""; }
-  return /\n    invite: \(\) => \{\n[^\n]*\n\s*const door = signinDoorInvite\(team, want\.rt\);[^\n]*\n\s*return door !== undefined \? door : null;\n\s*\},/.test(run)
+  return /\n    invite: \(\) => \{\n[^\n]*\n\s*const door = signinDoorInvite\(team, want\.rt\);[^\n]*\n\s*return door !== undefined \? signinDoorNamed\(door, team, want\.rt\) : null;\n\s*\},/.test(run)
     && /\n    onDoor: id => \{ signinDoorKept\(team, mirror, id\); \},/.test(run);
 };
 
@@ -6781,6 +6813,7 @@ const LEGS = [
   ["ds11e", "doorAsksSeat", "signed in with no certificate it may knock with (none yet, another desk key's, one run out, one its own revocation list covers), the door hands the channel a seatless request, marked a door (door false) with the lead's box, the request's id where the relay named one, and no certificate, and asks no renewal itself; signed out, or for another relay team, it hands nothing; a standing certificate knocks"],
   ["ds11c", "doorKept", "the id the relay names is kept and the request written once, with the seat and that id, signed as the desk's own"],
   ["ds11d", "doorChannel", "the desk's relay channel is given the door's invite(), and onDoor"],
+  ["ds11f", "doorNamed", "the door is marked as naming this person only on the service's own signed doors or move door for that team, relay team and leader"],
   ["ds12a", "previewOff", "the sign-in preview is off by default: ETIUDA_SIGNIN_PREVIEW absent, \"0\", \"yes\" or \" 1\" offers nothing; \"1\" alone offers both as a preview"],
   ["ds12b", "previewInert", "the preview changes nothing where a provider has a client id: that one offered, no preview, another provider's press the ordinary not offered"],
   ["ds12c", "previewPress", "in the preview a trusted press of either provider is answered signin-preview with no identity, browser, loopback, provider, service, write or request"],
@@ -7177,7 +7210,7 @@ const outside = outsideNames(MAIN);
    And the quick replies stay shut while another account's work is still on the desk (signinApart, at the key and at what the picker asks), as they
    do on a desk that does not work; a quit keeps what was typed in an editor only once the sign-in has ended (writeSavedTabs); and a request
    at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay). */
-const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow",
+const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState",
   "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo"];
@@ -7494,8 +7527,10 @@ if (!PLANTS_OFF) {
   await plantWire("dsp37", ["  if (!signinCertOk(cert, me.key) || !(cert.until > Date.now())) return none; /* plant:door-invite-cert */\n", ""], "doorInvite");
   await plantWire("dsp38", ["if (inv.inv !== id) { inv.inv = id; persistDeskEnvelope(); } /* plant:door-kept */", ""], "doorKept");
   await plantWire("dsp39", ["if (had && had.door === id) return false; /* plant:door-once */", ""], "doorKept");
-  await plantWire("dsp40", ["      const door = signinDoorInvite(team, want.rt); /* plant:door-invite */\n      return door !== undefined ? door : null;\n", ""], "doorChannel");
+  await plantWire("dsp40", ["      const door = signinDoorInvite(team, want.rt); /* plant:door-invite */\n      return door !== undefined ? signinDoorNamed(door, team, want.rt) : null;\n", ""], "doorChannel");
   await plantWire("dsp41", ["    onDoor: id => { signinDoorKept(team, mirror, id); }, /* plant:door-on */\n", ""], "doorChannel");
+  await plantWire("dsp41b", ["held.doors.some(here); /* plant:door-named */", "held.doors.length > 0; /* plant:door-named */"], "doorNamed");
+  await plantWire("dsp41c", ["  if (!named) named = !!held.move && signinMoveOk(held.move, held.cert) && here(held.move); /* plant:door-named-move */", "  if (!named) named = !!held.move && here(held.move);"], "doorNamed");
   await plantWire("dsp17p1", ["  if (!had || had.door !== inv.inv) return; /* plant:door-leaves-written */\n", ""], "doorLeavesCrash");
   await plantWire("dsp17p2", ["  doorLeavesOwed(file); /* plant:door-leaves-kept */\n", ""], "doorKeptLeaves");
   await plantWire("dsp17q", ["  doorLeavesOwed(); /* plant:door-leaves-start */\n", ""], "doorLeavesStart");

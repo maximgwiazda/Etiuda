@@ -7072,7 +7072,7 @@ function relayRun() {
     invite: () => {
       /* A join at the team's standing door knocks with this desk's certificate. */
       const door = signinDoorInvite(team, want.rt); /* plant:door-invite */
-      return door !== undefined ? door : null;
+      return door !== undefined ? signinDoorNamed(door, team, want.rt) : null;
     },
     /* The relay named this desk's request at the standing door: kept, and the request written with its seat and that id. */
     onDoor: id => { signinDoorKept(team, mirror, id); }, /* plant:door-on */
@@ -11825,6 +11825,18 @@ function signinDoorInvite(team, rt) {
   const m = held.move;
   if (m && m.team === team && m.rt === rt && signinMoveOk(m, cert)) out.move = m; /* plant:move-knock */
   return out;
+}
+/* The door `door` signinDoorInvite answered, marked `named` where the licence service names this desk's person on the team it asks at: by a
+   signed door or the move door the newest renewal handed, which leave out a team an administrator took the person off. A desk once taken off
+   knocks again on that word alone (channel.cjs openSession). */
+function signinDoorNamed(door, team, rt) {
+  const held = signinState().held, j = teamJoin, lead = j && j.team === team && j.invite && j.invite.lead ? j.invite.lead.public : "";
+  if (!door || !held || !held.cert || !lead) return door;
+  const here = d => d.team === team && d.rt === rt && d.lead === lead;
+  let named = false;
+  named = signinDoorsSigned(held.doors, held.doorsSig, held.cert) && held.doors.some(here); /* plant:door-named */
+  if (!named) named = !!held.move && signinMoveOk(held.move, held.cert) && here(held.move); /* plant:door-named-move */
+  return named ? Object.assign({}, door, { named: true }) : door;
 }
 /* The relay named this desk's door request (the channel's onDoor), before the request's one upload: the id is kept with the join,
    and the request is written into the relay's mirror once, carrying the seat and that id, so the channel's flush in the same cycle
