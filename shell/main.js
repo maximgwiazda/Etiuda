@@ -10914,7 +10914,7 @@ function signinInvitedOf(v) {
     out.push(Object.assign({ licence: String(e.licence), lead: Object.assign({ person: String(lead.person), name: plain(lead.name) },
       /^[0-9a-f]{64}$/.test(String(lead.key)) ? { key: String(lead.key) } : {}), team: e.team ? String(e.team) : null,
       label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}, e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {}, /* plant:invited-offered */
-      e.confirm !== true && e.leaves && typeof e.leaves === "object" ? { leaves: { name: plain(e.leaves.name), leader: plain(e.leaves.leader) } } : {}));
+      e.leaves && typeof e.leaves === "object" ? { leaves: { name: plain(e.leaves.name), leader: plain(e.leaves.leader) } } : {}));
     if (out.length >= SIGNIN_INVITED_MAX) break;
   }
   return out;

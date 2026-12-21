@@ -851,13 +851,13 @@ async function builtPage() {
   return out;
 }
 
-/* dji28: `leaves` kept from the answer only where the address is vouched, handed by place, and said on the row and on the confirm: one
+/* dji28: `leaves` kept from the answer, the address vouched or not, handed by place, and said on the row and on the confirm: one
    sentence for each name there is, the default name of a team counted as none; on a row that moves nobody, nothing. */
 CASES.leaves = async (pg, tj) => {
   const P = pg || PG, T = tj || TJM, S = shellOf(), L = { name: "Claims Lodz", leader: "Marta Lis" };
-  const read = S.signinInvitedOf([Object.assign({}, ANSWER_INVITED[0], { leaves: { name: "Claims Lodz", leader: "Marta Lis", team: TEAM } }), Object.assign({}, ANSWER_INVITED[1], { leaves: L }),
+  const read = S.signinInvitedOf([Object.assign({}, ANSWER_INVITED[0], { leaves: { name: "Claims Lodz", leader: "Marta Lis", team: TEAM } }), Object.assign({}, ANSWER_INVITED[1], { lead: { person: ANSWER_INVITED[1].lead.person, name: null }, leaves: L }),
     Object.assign({}, ANSWER_INVITED[0], { leaves: { name: null, leader: "<b>" } })]), view = S.signinInvitedView(read);
-  const shell = JSON.stringify(view[0].leaves) === JSON.stringify(L) && !("leaves" in view[1]) && JSON.stringify(view[2].leaves) === JSON.stringify({ name: "", leader: "" });
+  const shell = JSON.stringify(view[0].leaves) === JSON.stringify(L) && JSON.stringify(view[1].leaves) === JSON.stringify(L) && view[1].confirm === true && view[1].lead === "" && view[1].team === "" && JSON.stringify(view[2].leaves) === JSON.stringify({ name: "", leader: "" });
   const EN_END = ", whose catalog stays in use until Front desk's arrives.", PL_END = " Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu Front desk.";
   const EN_NEW = ", whose catalog stays in use until the new team's arrives.", PL_NEW = " Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.";
   const said = [
@@ -872,8 +872,10 @@ CASES.leaves = async (pg, tj) => {
   ];
   const off = [];
   try {
-    for (const [leaves, team, en, pl] of said) for (const [lang, want] of [["en", en], ["pl", pl]]) {
-      const v = Object.assign({}, VIEWS.noteam, { invited: [Object.assign({}, PAGE_INVITED[0], { team: team, leaves: leaves })] });
+    /* The last four again on an invitation the leader has yet to confirm, which names neither the team nor the leader. */
+    const unvouched = { lead: "", team: "", id: "", confirm: true };
+    for (const [leaves, team, en, pl, over] of said.concat(said.filter(x => !x[1]).map(x => x.concat(unvouched)))) for (const [lang, want] of [["en", en], ["pl", pl]]) {
+      const v = Object.assign({}, VIEWS.noteam, { invited: [Object.assign({}, PAGE_INVITED[0], { team: team, leaves: leaves }, over)] });
       hostOn(v, {}); P.signinChanged(v, false); hostOff();
       const d = drawn(v, lang, pg);
       d.full = drawn(Object.assign({}, v, VIEWS.none, { invited: v.invited }), lang, pg).full;
