@@ -410,9 +410,9 @@ function modalHead(title, lead, nav, name, place){
      moment it does. A span can be told to refuse. */
   return '<h2 id="modalTitle">'+(lead||"")+'<span class="modal-t">'+esc(title)+'</span>'+
     (name?'<span class="modal-name">'+esc(name)+'</span>':'')+(nav||"")+
-    (ED_PLACE_KINDS.indexOf(place)>=0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" '+
+    (place ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" '+
       'aria-label="Minimise this editor">'+ICON_MIN+'</button>' : '')+
-    (ED_PLACE_KINDS.indexOf(place)>=0
+    (place
       ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">'+ICON_X+'</button>'
       : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">'+ICON_X+'</button>')+'</h2>';
 }
@@ -553,7 +553,7 @@ function closeModal(){
    side by side, tops level, ED_GAP apart and centred as a group, while the window holds them all; else in a stack, the one in
    hand in front and the others' heads ED_HEAD apart above it, the most recent nearest. One alone stands centred, as every other
    dialog does. */
-const ED_PLACE_KINDS=["card","intent","category"], ED_EDGE=8, ED_GAP=24, ED_HEAD=34, ED_SHOW_S=0.5, ED_SHOW_GAP=28;
+const ED_EDGE=8, ED_GAP=24, ED_HEAD=34, ED_SHOW_S=0.5, ED_SHOW_GAP=28;
 let edPlaceKind=null, edShowRows=1;
 /* The round buttons stand over an editor, so nothing pressable of its may lie under them: the lowest y an editor whose right
    edge is `right` may reach, H-ED_EDGE where it stays clear of them. */
@@ -608,7 +608,7 @@ function edPutShell(sh, left, top, w, room, back){
 function edElOf(r){ return r===edActiveWin ? (edHeld ? null : modalCard) : r.shell; }
 /* Every render asks again, and so do a resize, the card's own change of size and every change of what is showing. */
 function placeDialog(kind){
-  edPlaceKind=ED_PLACE_KINDS.indexOf(kind)>=0 ? kind : null;
+  edPlaceKind=kind||null;
   edPlaceSync();
 }
 function edPlaceSync(){
@@ -1012,7 +1012,7 @@ function edKeys(e){
 /* Each entry opens in its own window beside the others; a dialog of another kind is opened over the editor, which is held
    whole until it closes. Prev, Next and a new entry's first Save redraw the window in hand in place. */
 function edBeforeOpen(cfg){
-  const place=ED_PLACE_KINDS.indexOf(cfg.place)>=0;
+  const place=!!cfg.place;
   const edition=edEditionReset;
   edEditionReset=false;   // a new render asks Reset afresh
   if(place && edHeld) edRestore(true);
@@ -1027,7 +1027,7 @@ function edBeforeOpen(cfg){
   if(!place && !edHeld){ edHold(); edHeld.editionReset=edition; modalEl.classList.add("ed-held"); }
 }
 function edAfterOpen(cfg){
-  const place=ED_PLACE_KINDS.indexOf(cfg.place)>=0;
+  const place=!!cfg.place;
   if(place && modalEl.hidden===false && !edPlaceKind) edDeskFocus=modalOpener;
   edAgain=(place && typeof cfg.again==="function") ? cfg.again : null;
   if(place){
@@ -1037,6 +1037,7 @@ function edAfterOpen(cfg){
       edWins.push(edActiveWin);
     }
     edActiveWin.kind=cfg.place;
+    edActiveWin.lines=cfg.lines;
     edActiveWin.entry=entry;
     edFrontHist(edActiveWin);
     edEntry=entry;
@@ -1170,17 +1171,6 @@ function wireEditorRest(){
    a clean editor shows the entry as it now is, one holding typing keeps it and says so in one line
    under the title, and one whose entry is gone stays readable with Save, Reset and Delete off.
    Asked after the desk draws; Save's own write is the editor's (refreshDialogChrome). */
-const ED_LINES={
-  card:{edition:"A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
-    gone:"This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  intent:{edition:"A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
-    gone:"This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  category:{edition:"A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
-    gone:"This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."}
-};
 const ED_LOCKS=".modal-actions .btn.primary, .modal-actions .mf-reset, .modal-actions .mf-del";
 /* Under the newer-edition line Reset is on even where only typing differs, as the line promises. */
 let edSubject=null, edSubjectSig=null, edGone=false, edGoneLayer=false, edCause="", edSubjectTimer=null, edEditionReset=false;
@@ -1225,7 +1215,7 @@ function edSubjectCheck(){
   edSubjectSig=edSubjectNow();
   if(cause!=="edition" && under===false) return;
   edEditionReset=cause==="edition";
-  edSayLine(ED_LINES[edPlaceKind][cause==="edition" ? "edition" : "elsewhere"]);
+  edSayLine(edActiveWin.lines[cause==="edition" ? "edition" : "elsewhere"]);
   refreshDialogReset();
 }
 /* A field the person has not typed in takes the entry's new value, one they typed in keeps their typing: the editor is
@@ -1249,7 +1239,7 @@ function edMarkGone(){
   edGone=true;
   edSubjectSig=null;
   modalCard.querySelectorAll(ED_LOCKS).forEach(b=>{ b.disabled=true; });
-  edSayLine(ED_LINES[edPlaceKind].gone);
+  edSayLine(edActiveWin.lines.gone);
 }
 function edUnGone(){
   if(!edGone) return;
@@ -1270,6 +1260,9 @@ function edSayLine(text){
   h.after(p);
   translateTree(p);
 }
+/* ---- A KIND OF EDITOR is described by the module that draws it and named nowhere here. It opens with openDialog: place (its key,
+   for its window and its kept typing), entry, title, name, lines {edition, gone, elsewhere}, subject, again and refresh. It
+   exports {place, lines, back(entry)}, listed in typing-aside.js so that kept typing can open it again. */
 /* ---- SEVERAL EDITORS: one window per entry, of any kind, any number open or minimised. The one in hand is #modalCard; the
    others stand as shells inside #modal above the scrim, each holding its editor's nodes and state with its ids shelved into
    data-ed-id so two of one kind never share an id, and the one brought forward is swapped back into #modalCard. Only the desk
@@ -1466,7 +1459,7 @@ function edTypingNow(){
     } else if(r.shell && r.state && r.state.baseline!==null && edFormState(r.shell)!==r.state.baseline){
       st=r.state; typed=edTyped(r.shell); view=edViewOf(r.shell, r.state.focus);
     }
-    if(!st || !typed || ED_PLACE_KINDS.indexOf(st.kind)<0) return;
+    if(!st || !typed || !st.kind) return;
     out.push({kind:st.kind, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
   });
   return out;
@@ -1490,7 +1483,7 @@ function edTypingBack(list, open){
     } else edRetype(was);
     edViewBack(h.view);
     const now=edSubjectNow();
-    if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(ED_LINES[h.kind].elsewhere); refreshDialogReset(); }
+    if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(edActiveWin.lines.elsewhere); refreshDialogReset(); }
   });
 }
 function edDirtyWins(){

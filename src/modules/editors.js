@@ -114,7 +114,8 @@ function openCategoryEditor(k,fromPill,onMade){
     title: isNew?"New category":"Edit category",
     cls: "edp-card",
     lead: '<i class="edp-kind">'+edpIcon("category")+'</i>',
-    place: "category",
+    place: CATEGORY_KIND.place,
+    lines: CATEGORY_KIND.lines,
     entry: isNew?null:k,
     again: ()=>openCategoryEditor(k, fromPill, onMade),
     subject: ()=>isNew ? "" : CATS[k]==null ? null : JSON.stringify([CATS[k], catIconKey(k), catSlot(k), isAlwaysCat(k),
@@ -362,7 +363,8 @@ function openIntentEditor(idx, fromManage, onMade){
     title: isNew?"New scenario":"Edit scenario",
     cls: "edp-card",
     lead: '<i class="edp-kind">'+edpIcon("scenario")+'</i>',
-    place: "intent",
+    place: SCENARIO_KIND.place,
+    lines: SCENARIO_KIND.lines,
     entry: id,
     again: ()=>openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
     /* A reply linked or renamed elsewhere shows in the list. */
@@ -501,7 +503,20 @@ function openIntentEditor(idx, fromManage, onMade){
   setTimeout(()=>edFocusUnless(focusClause),30);
 }
 
+/* The scenario's and the category's kinds of editor, as dialog.js describes one. */
+const SCENARIO_KIND={place:"intent",
+  lines:{edition:"A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
+    gone:"This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+    elsewhere:"This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
+  back:id=>{ const i=id==null ? null : intentIdxOfId(id); if(i==null || i>=0) openIntentEditor(i); }};
+const CATEGORY_KIND={place:"category",
+  lines:{edition:"A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
+    gone:"This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+    elsewhere:"This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
+  back:k=>{ if(k==null) openCategoryEditor(null,true); else if(CATS[k]) openCategoryEditor(k); }};
+
 export {
+  SCENARIO_KIND, CATEGORY_KIND,
   openCategoryEditor,
   openIntentEditor,
   IE_HINT

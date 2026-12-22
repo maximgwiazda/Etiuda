@@ -336,7 +336,8 @@ function openCardEditor(id, presetCat, fromManage){
     title: isNew?"New reply":"Edit reply",
     cls: "edp-card",
     lead: '<i class="edp-kind">'+edpIcon("reply")+'</i>',
-    place: "card",
+    place: CARD_KIND.place,
+    lines: CARD_KIND.lines,
     entry: savedId,
     /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
     refresh: root=>cardEditorRefresh(nx, root),
@@ -656,7 +657,15 @@ function hideCard(id){
   render();
 }
 
+/* The reply's kind of editor, as dialog.js describes one. */
+const CARD_KIND={place:"card",
+  lines:{edition:"A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
+    gone:"This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+    elsewhere:"This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
+  back:id=>{ if(id==null || findCard(id)) openCardEditor(id); }};
+
 export {
+  CARD_KIND,
   openCardEditor,
   syncAddFab,
   ensureCustomCat,

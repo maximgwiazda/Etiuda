@@ -3184,7 +3184,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .edp-radio.on i{border:5.5px solid var(--edp-ac)}
 .edp .mf textarea.me-keys{min-height:110px}
 /* A reply's text box grows with its text, and scrolls inside only past some fourteen lines. */
-.edp .me-macro>textarea{field-sizing:content;min-height:90px;max-height:320px}
+.edp .me-macro>textarea{field-sizing:content;min-height:90px;max-height:320px;resize:none}
 body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
    border without touching overflow or resize; their bevel gives way to it. The first four paint their
@@ -24308,7 +24308,7 @@ What is typed here stays in this browser.`;
     if (el) el.focus();
   }
   function modalHead(title, lead, nav, name, place2) {
-    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (ED_PLACE_KINDS.indexOf(place2) >= 0 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + (ED_PLACE_KINDS.indexOf(place2) >= 0 ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">' + ICON_X + "</button>" : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button>") + "</h2>";
+    return '<h2 id="modalTitle">' + (lead || "") + '<span class="modal-t">' + esc(title) + "</span>" + (name ? '<span class="modal-name">' + esc(name) + "</span>" : "") + (nav || "") + (place2 ? '<button type="button" class="modal-x modal-min" id="modalMin" title="Minimise this editor" aria-label="Minimise this editor">' + ICON_MIN + "</button>" : "") + (place2 ? '<button type="button" class="modal-x" id="modalX" title="Close this editor" aria-label="Close this editor">' + ICON_X + "</button>" : '<button type="button" class="modal-x" id="modalX" title="Close this screen" aria-label="Close this screen">' + ICON_X + "</button>") + "</h2>";
   }
   var lastInputWasKey = false;
   function wireFocusModality() {
@@ -24451,7 +24451,6 @@ What is typed here stays in this browser.`;
       }
     }
   }
-  var ED_PLACE_KINDS = ["card", "intent", "category"];
   var ED_EDGE = 8;
   var ED_GAP = 24;
   var ED_HEAD = 34;
@@ -24514,7 +24513,7 @@ What is typed here stays in this browser.`;
     return r === edActiveWin ? edHeld ? null : modalCard : r.shell;
   }
   function placeDialog(kind) {
-    edPlaceKind = ED_PLACE_KINDS.indexOf(kind) >= 0 ? kind : null;
+    edPlaceKind = kind || null;
     edPlaceSync();
   }
   function edPlaceSync() {
@@ -25005,7 +25004,7 @@ What is typed here stays in this browser.`;
     return true;
   }
   function edBeforeOpen(cfg) {
-    const place2 = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
+    const place2 = !!cfg.place;
     const edition = edEditionReset;
     edEditionReset = false;
     if (place2 && edHeld) edRestore(true);
@@ -25024,7 +25023,7 @@ What is typed here stays in this browser.`;
     }
   }
   function edAfterOpen(cfg) {
-    const place2 = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
+    const place2 = !!cfg.place;
     if (place2 && modalEl.hidden === false && !edPlaceKind) edDeskFocus = modalOpener;
     edAgain = place2 && typeof cfg.again === "function" ? cfg.again : null;
     if (place2) {
@@ -25034,6 +25033,7 @@ What is typed here stays in this browser.`;
         edWins.push(edActiveWin);
       }
       edActiveWin.kind = cfg.place;
+      edActiveWin.lines = cfg.lines;
       edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
       edEntry = entry;
@@ -25184,23 +25184,6 @@ What is typed here stays in this browser.`;
       }
     }, true);
   }
-  var ED_LINES = {
-    card: {
-      edition: "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
-      gone: "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
-    },
-    intent: {
-      edition: "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
-      gone: "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
-    },
-    category: {
-      edition: "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
-      gone: "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
-    }
-  };
   var ED_LOCKS = ".modal-actions .btn.primary, .modal-actions .mf-reset, .modal-actions .mf-del";
   var edSubject = null;
   var edSubjectSig = null;
@@ -25264,7 +25247,7 @@ What is typed here stays in this browser.`;
     edSubjectSig = edSubjectNow();
     if (cause !== "edition" && under === false) return;
     edEditionReset = cause === "edition";
-    edSayLine(ED_LINES[edPlaceKind][cause === "edition" ? "edition" : "elsewhere"]);
+    edSayLine(edActiveWin.lines[cause === "edition" ? "edition" : "elsewhere"]);
     refreshDialogReset();
   }
   function edMergeUnder() {
@@ -25290,7 +25273,7 @@ What is typed here stays in this browser.`;
     modalCard.querySelectorAll(ED_LOCKS).forEach((b) => {
       b.disabled = true;
     });
-    edSayLine(ED_LINES[edPlaceKind].gone);
+    edSayLine(edActiveWin.lines.gone);
   }
   function edUnGone() {
     if (!edGone) return;
@@ -25592,7 +25575,7 @@ What is typed here stays in this browser.`;
         typed2 = edTyped(r.shell);
         view = edViewOf(r.shell, r.state.focus);
       }
-      if (!st || !typed2 || ED_PLACE_KINDS.indexOf(st.kind) < 0) return;
+      if (!st || !typed2 || !st.kind) return;
       out.push({ kind: st.kind, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
     });
     return out;
@@ -25617,7 +25600,7 @@ What is typed here stays in this browser.`;
       edViewBack(h.view);
       const now = edSubjectNow();
       if (h.sig != null && now != null && now !== h.sig && under !== false) {
-        edSayLine(ED_LINES[h.kind].elsewhere);
+        edSayLine(edActiveWin.lines.elsewhere);
         refreshDialogReset();
       }
     });
@@ -41030,7 +41013,9 @@ What is typed here stays in this browser.`;
   // src/modules/editors.js
   var editors_exports = {};
   __export(editors_exports, {
+    CATEGORY_KIND: () => CATEGORY_KIND,
     IE_HINT: () => IE_HINT,
+    SCENARIO_KIND: () => SCENARIO_KIND,
     openCategoryEditor: () => openCategoryEditor,
     openIntentEditor: () => openIntentEditor
   });
@@ -41065,6 +41050,7 @@ What is typed here stays in this browser.`;
   // src/modules/card-editor.js
   var card_editor_exports = {};
   __export(card_editor_exports, {
+    CARD_KIND: () => CARD_KIND,
     ensureCustomCat: () => ensureCustomCat,
     hideCard: () => hideCard,
     openCardEditor: () => openCardEditor,
@@ -41557,7 +41543,8 @@ What is typed here stays in this browser.`;
       title: isNew ? "New reply" : "Edit reply",
       cls: "edp-card",
       lead: '<i class="edp-kind">' + edpIcon("reply") + "</i>",
-      place: "card",
+      place: CARD_KIND.place,
+      lines: CARD_KIND.lines,
       entry: savedId,
       /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
       refresh: (root) => cardEditorRefresh(nx, root),
@@ -41926,6 +41913,17 @@ What is typed here stays in this browser.`;
     drawPills();
     render();
   }
+  var CARD_KIND = {
+    place: "card",
+    lines: {
+      edition: "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
+      gone: "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+      elsewhere: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+    },
+    back: (id) => {
+      if (id == null || findCard(id)) openCardEditor(id);
+    }
+  };
 
   // src/modules/editors.js
   var CAT_ICON_NAME = {
@@ -42019,7 +42017,8 @@ What is typed here stays in this browser.`;
       title: isNew ? "New category" : "Edit category",
       cls: "edp-card",
       lead: '<i class="edp-kind">' + edpIcon("category") + "</i>",
-      place: "category",
+      place: CATEGORY_KIND.place,
+      lines: CATEGORY_KIND.lines,
       entry: isNew ? null : k,
       again: () => openCategoryEditor(k, fromPill, onMade),
       subject: () => isNew ? "" : CATS[k] == null ? null : JSON.stringify([
@@ -42279,7 +42278,8 @@ What is typed here stays in this browser.`;
       title: isNew ? "New scenario" : "Edit scenario",
       cls: "edp-card",
       lead: '<i class="edp-kind">' + edpIcon("scenario") + "</i>",
-      place: "intent",
+      place: SCENARIO_KIND.place,
+      lines: SCENARIO_KIND.lines,
       entry: id,
       again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
       /* A reply linked or renamed elsewhere shows in the list. */
@@ -42435,6 +42435,30 @@ What is typed here stays in this browser.`;
     focusClause();
     setTimeout(() => edFocusUnless(focusClause), 30);
   }
+  var SCENARIO_KIND = {
+    place: "intent",
+    lines: {
+      edition: "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
+      gone: "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+      elsewhere: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+    },
+    back: (id) => {
+      const i = id == null ? null : intentIdxOfId(id);
+      if (i == null || i >= 0) openIntentEditor(i);
+    }
+  };
+  var CATEGORY_KIND = {
+    place: "category",
+    lines: {
+      edition: "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
+      gone: "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+      elsewhere: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+    },
+    back: (k) => {
+      if (k == null) openCategoryEditor(null, true);
+      else if (CATS[k]) openCategoryEditor(k);
+    }
+  };
 
   // src/modules/manage.js
   var manage_exports = {};
@@ -51635,20 +51659,9 @@ What is typed here stays in this browser.`;
   function heldTyping() {
     return { editors: edTypingNow(), facts: factsTypingNow() };
   }
+  var editorKinds = () => [CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
   function typingBack(t2) {
-    edTypingBack(t2.editors, {
-      card: (id) => {
-        if (id == null || findCard(id)) openCardEditor(id);
-      },
-      intent: (id) => {
-        const i = id == null ? null : intentIdxOfId(id);
-        if (i == null || i >= 0) openIntentEditor(i);
-      },
-      category: (k) => {
-        if (k == null) openCategoryEditor(null, true);
-        else if (CATS[k]) openCategoryEditor(k);
-      }
-    });
+    edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
     factsTypingBack(t2.facts);
   }
 

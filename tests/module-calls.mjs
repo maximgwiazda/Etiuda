@@ -9056,7 +9056,13 @@ const CARD_B = {
     Object.assign(view, { W: 1280, H: 800, band: 36, tools: 85, ch: 500 }); animated.length = 0; captured.length = 0; T += 10000;
     winHeard.pointerup = []; globalThis.document.activeElement = deskBtn;
   };
-  const open = (place, more) => DL.openDialog(Object.assign({ title: "Edit card", place: place }, more || {}));
+  /* A kind's three lines, as the module that draws it gives them to openDialog. */
+  const kindLines = place => {
+    const src = ["card-editor.js", "editors.js"].map(n => fs.readFileSync(join(MODDIR, n), "utf8")).join("\n");
+    const m = new RegExp('place:"' + place + '",\\s*lines:(\\{[^}]*\\})').exec(src);
+    return m ? new Function("return " + m[1])() : undefined;
+  };
+  const open = (place, more) => DL.openDialog(Object.assign({ title: "Edit card", place: place, lines: kindLines(place) }, more || {}));
   Date.now = () => T;
   const hadMotion = ST.lsGet("eMotionOff");
 
@@ -9393,7 +9399,7 @@ const CARD_B = {
       () => {
         const rd = n => fs.readFileSync(join(MODDIR, n), "utf8");
         const ce = rd("card-editor.js"), ed = rd("editors.js"), dl = rd("dialog.js"), ul = rd("ui-lang.js");
-        const lines = [...dl.slice(dl.indexOf("const ED_LINES={"), dl.indexOf("const ED_LOCKS=")).matchAll(/:"([^"]+)"/g)].map(m => m[1]);
+        const lines = ["card", "intent", "category"].flatMap(k => Object.values(kindLines(k) || {}));
         const pl = lines.filter(l => ul.indexOf(JSON.stringify(l) + ":") < 0);
         const got = [(ce.match(/\n\s*subject: \(\)=>/g) || []).length, (ed.match(/\n\s*subject: \(\)=>/g) || []).length,
           /function render\(\)\{\n[^\n]*\n\s*closeNotePane\(\);\n\s*edSubjectSoon\(\);/.test(rd("render.js")),
@@ -9411,7 +9417,7 @@ const CARD_B = {
 
     /* ---- Stage 3 (board 983): several editors, one window for each kind. */
     const titleOf = el => ((el.kids || [])[0] || {}).title || "";
-    const openK = (kind, entry, more) => DL.openDialog(Object.assign({ title: "Edit " + kind, place: kind, entry: entry,
+    const openK = (kind, entry, more) => DL.openDialog(Object.assign({ title: "Edit " + kind, place: kind, entry: entry, lines: kindLines(kind),
       wire: () => { modalCard.kids[0].title = "Edit " + kind; modalCard.kids[0].fields = [mkField(kind + " text")]; } }, more || {}));
     const shellAt = () => modalEl.shells.map(s => [titleOf(s), s.offsetLeft, s.offsetTop].join(" ")).join(" + ");
 
