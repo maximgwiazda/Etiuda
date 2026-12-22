@@ -25278,10 +25278,8 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/facts.js
-  function defaultFacts() {
-    return FACTS !== FACTS_BUILT_IN ? FACTS : factsHint();
-  }
-  function factsHint() {
+  function defaultFacts(builtIn) {
+    if (FACTS !== FACTS_BUILT_IN && !builtIn) return FACTS;
     let host = false;
     if (eHost()) host = true;
     return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
@@ -25381,7 +25379,7 @@ What is typed here stays in this browser.`;
   function settleFacts() {
     const words = factsWords(), was = pack.factsBase;
     if (typeof pack.facts !== "string" || words === null || typeof was !== "string" || was === words) return;
-    const got = mergeFacts(was || factsHint(), pack.facts, words);
+    const got = mergeFacts(was || defaultFacts(true), pack.facts, words);
     pack.facts = got.text;
     pack.factsBase = words;
     if (got.text === words || !got.text) {

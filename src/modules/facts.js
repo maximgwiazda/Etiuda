@@ -13,10 +13,8 @@ import { eHost } from "./host.js";
 // View mode: URL-like tokens are one-click copy (display without https://, copy with).
 /* Built-in Quick facts name where edits live (this computer vs this browser) and follow
    the desk's UI language; a catalog's own facts replace FACTS and stay as delivered. */
-function defaultFacts(){
-  return FACTS!==FACTS_BUILT_IN ? FACTS : factsHint();
-}
-function factsHint(){
+function defaultFacts(builtIn){
+  if(FACTS!==FACTS_BUILT_IN && !builtIn) return FACTS;
   let host=false;
   if(eHost()) host=true; /* plant:facts-host */
   return t(host
@@ -107,7 +105,7 @@ function factsWords(){
 function settleFacts(){
   const words=factsWords(), was=pack.factsBase;
   if(typeof pack.facts!=="string" || words===null || typeof was!=="string" || was===words) return;
-  const got=mergeFacts(was||factsHint(), pack.facts, words);
+  const got=mergeFacts(was||defaultFacts(true), pack.facts, words);
   pack.facts=got.text;
   pack.factsBase=words;
   if(got.text===words || !got.text){ pack.facts=null; delete pack.factsBase; }
