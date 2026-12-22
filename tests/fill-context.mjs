@@ -27,6 +27,7 @@
  *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
  *   ep01 to ep06   the empty place a copy refuses: where a missing name falls out and where it is a hole, the scenario, the agent's
  *                  name, the role, an open gender, and a team's variable
+ *   sn01           the surname a team's title goes before: several words kept, Jr, an initial and a second given name left out
  *   fc38           a z stopping at a line or block tag, before it and after it, as zForm stops
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
@@ -133,7 +134,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 77;
+const EXPECTED = 78;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -491,6 +492,13 @@ eq("ep06", [copyOf("{SIGN}", "en", { agent: "", vars: own("SIGN", "Regards, {@ag
   copyOf("{BYE}", "en", { pax: "", vars: own("BYE", "See you, {@first}") })],
   ["!agent", "!scenario", "Reply due.", "About your request.", "!name"],
   "a team's variable is a hole where the words it uses have nothing behind them, and not where it writes its own");
+
+/* ---- the surname a title goes before ----------------------------------------------------------------------------------------------- */
+const titled = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [], write: { en: "Mx {@surname}", pl: "Mx {@surname}" } }] }] };
+eq("sn01", ["Ludwig van der Berg", "Maria Garcia Lopez", "John Smith Jr", "Anna Maria Nowak", "John F. Kennedy", "SMITH/JOHN MR", "Anna Nowak"]
+  .map(pax => say("{NAME_VOCATIVE}", "en", { pax, vars: titled })),
+  ["Mx van der Berg", "Mx Garcia Lopez", "Mx Smith", "Mx Nowak", "Mx Kennedy", "Mx Smith", "Mx Nowak"],
+  "a surname is every word after the first name, less Jr, an initial and a second given name");
 
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
 {

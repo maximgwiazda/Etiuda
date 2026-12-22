@@ -13811,6 +13811,13 @@ What is typed here stays in this browser.`;
       ).join("-")
     ).join(" ");
   }
+  var SECOND_GIVEN = new Set("maria marie mary anna ann anne jane elizabeth louise rose grace ewa zofia john paul peter james michael lee jan piotr paweł andrzej józef jose josé juan luis jean pierre".split(" "));
+  function paxSurname(full) {
+    const words = String(full || "").split(" ").slice(1).map((w) => w.replace(/,+$/, "")).filter(Boolean);
+    while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv)\.?$/i.test(words[words.length - 1])) words.pop();
+    while (words.length > 1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
+    return words.join(" ");
+  }
   function paxFirstName(raw) {
     return formatPaxName(raw).split(" ")[0] || "";
   }
@@ -17296,8 +17303,7 @@ What is typed here stays in this browser.`;
     return prep[0] + form.slice(1);
   }
   function paxNameFacts(full, L, gender) {
-    const words = full ? full.split(" ") : [];
-    const typed2 = words[0] || "", surname = words.length > 1 ? words[words.length - 1] : "";
+    const typed2 = full ? full.split(" ")[0] : "", surname = paxSurname(full);
     const first = L === "pl" && typed2 ? plFirstName(typed2, gender) : typed2;
     const firstVoc = L === "pl" && first ? plVocative(first, gender) : first;
     const firstGen = L === "pl" && first ? plGenitive(first, gender) : first;

@@ -253,12 +253,12 @@ try {
   G.putHandGender(null);
 
   /* ---- 7. {NAME}, and {GENDER} in a card ----------------------------------------------------- */
-  world({ name: "anna MARIA kowalska" });
+  world({ name: "anna  maria kowalska" });
   const card = t => ({ en: t, pl: t });
   check(I.fill("Note: {NAME} wrote.", card("x"), false, "en") === "Note: Anna Maria Kowalska wrote.", "7a {NAME} writes the full name, tidied");
   world({ name: "" });
   const missMark = I.fill("Note: {NAME} wrote.", card("x"), true, "en");
-  check(I.fill("Note: {NAME} wrote.", card("x"), false, "en") === "Note:  wrote." && missMark.indexOf(I.FILL_M_A + "NAME" + I.FILL_M_B) > -1,
+  check(I.fill("Note: {NAME} wrote.", card("x"), false, "en") === "Note:  wrote." && missMark.indexOf(I.FILL_M_A + "customer's name" + I.FILL_M_B) > -1,
     "7b with no name it writes nothing to the clipboard and its marker on screen");
   world({ name: "Sasza Nowak" });
   const gt = "Czy {GENDER:otrzymał Pan|otrzymała Pani|otrzymali Państwo} wiadomość?";
@@ -601,9 +601,17 @@ try {
        "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
-    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
-    try { a = JSON.parse(was.stdout).map(NP).map(NS); b = JSON.parse(now.stdout).map(NP).map(NS); c = JSON.parse(team.stdout).map(NP).map(NS); } catch (e) { /* counted below */ }
-    const diff = a.findIndex((x, i) => gridOwn(a, i) !== b[i]);
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA|scenario|sytuacja)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    /* The empty places read in words now ("your name", "role"), and {NAME}'s as the customer's name. */
+    const NW = s => typeof s !== "string" ? s : [["your name|Twoje imię", "AGENT"], ["role|rola|ROLA", "ROLE"], ["NAME|IMIĘ I NAZWISKO", "PAX"]]
+      .reduce((t, p) => t.replace(new RegExp("\\u0003(?:" + p[0] + ")\\u0004", "g"), "\u0003" + p[1] + "\u0004"), s);
+    try { a = JSON.parse(was.stdout).map(NP).map(NS).map(NW); b = JSON.parse(now.stdout).map(NP).map(NS).map(NW); c = JSON.parse(team.stdout).map(NP).map(NS).map(NW); } catch (e) { /* counted below */ }
+    /* And a reply opening with a name nobody typed: the old tree left its comma, this one takes it and capitalises. */
+    const diff = a.findIndex((x, i) => {
+      let old = gridOwn(a, i);
+      if (old.startsWith(", ") && !b[i].startsWith(", ")) old = b[i].charAt(0) === old.charAt(2) ? old.slice(2) : old.charAt(2).toUpperCase() + old.slice(3);
+      return old !== b[i];
+    });
     check(a.length > 1000 && a.length === b.length && diff < 0,
       "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address"
       + (diff < 0 ? "" : ": the first to differ, " + JSON.stringify([gridOwn(a, diff), b[diff]])) + (was.stderr ? " " + was.stderr.slice(0, 200) : ""));

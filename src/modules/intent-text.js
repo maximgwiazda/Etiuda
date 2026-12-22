@@ -3,7 +3,7 @@ import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-mo
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
-import { formatPaxName, paxFirstName } from "./pax-name.js";
+import { formatPaxName, paxFirstName, paxSurname } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
@@ -178,8 +178,7 @@ function scenarioPreposition(prep,words){
 /* EVERYTHING A RULE CAN ASK AND EVERY WORD IT CAN WRITE, read once per fill and only when a token
    needs it. The time is the copy's, and the gender the glyph's. */
 function paxNameFacts(full,L,gender){
-  const words=full?full.split(" "):[];
-  const typed=words[0]||"", surname=words.length>1?words[words.length-1]:"";
+  const typed=full?full.split(" ")[0]:"", surname=paxSurname(full);
   const first=(L==="pl"&&typed)?plFirstName(typed,gender):typed; /* plant:fc-facts-letters */
   const firstVoc=(L==="pl"&&first)?plVocative(first,gender):first; /* plant:fc-facts-gender */
   const firstGen=(L==="pl"&&first)?plGenitive(first,gender):first;
