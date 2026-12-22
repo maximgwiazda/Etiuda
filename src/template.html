@@ -3299,8 +3299,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
     background-origin:border-box,border-box,padding-box;
     background-clip:border-area,border-area,padding-box}
   /* the Settings group that draws its hairline as an inset ring: the ring pseudo, laid over it */
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card{position:relative}
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card::after{content:"";position:absolute;inset:0;
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){position:relative}
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups))::after{content:"";position:absolute;inset:0;
     border:1px solid transparent;border-radius:inherit;background:var(--rim) border-box;background-clip:border-area;pointer-events:none}
 }
 /* THE SAME SURFACES IN LIGHT carry the reply's own soft shadow (--card-shadow, 0 1px 2px at .05), so a group's edge reads as a
@@ -3308,7 +3308,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
    line again, and the shadow goes only where an edge is drawn today (an invisible wrapper gets none). The corners stay as they
    are. The Settings group that draws its hairline as an inset ring keeps that ring, the shadow beside it as a second layer;
    its rule matches the ring's own selector, so it beats it. */
-:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card{box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
+:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
 :root[data-theme=light] .sgn-top,
 :root[data-theme=light] .sx.lm-mt .mt-sec,
 :root[data-theme=light] .mt-h,
@@ -4409,7 +4409,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .sx-block>h3 button:hover,.sx:not(.lm) .sx-block>h3 button:focus-visible{color:var(--accent)}
 .sx:not(.lm) .sx-block .sx-group{margin:0 0 10px}
 .sx:not(.lm) .sx-block .set-row{min-height:54px;min-width:0}
-.sx:not(.lm) .sx-block .sx-card{border:0;box-shadow:inset 0 0 0 1px var(--line)}
+.sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){border:0;box-shadow:inset 0 0 0 1px var(--line)}
 .sx:not(.lm) .sc-row{min-width:0}
 /* A section alone. Appearance: rows on the left, the desk on the rest. The others: rows as tiles. */
 .sx:not(.lm) .sx-look{display:grid;grid-template-columns:minmax(min(440px,100%),2fr) minmax(0,3fr);gap:28px;align-items:start}
