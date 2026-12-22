@@ -1,8 +1,8 @@
 /* PRIVACY SENDS: what the licence's privacy clause promises, held against what leaves the computer or sits at the relay.
  * node tests/privacy-sends.mjs
- * Three legs, each with a green control beside it: the relay's stored values after a seated hello (P2); the key of a person's synced
- * files, which the licence service keeps with the person's account and which is in nothing else the shell sends (P3); and what the AI connection
- * test sends while AI use is off (P4). A leg is red exactly where the product breaks the clause. P3's plants put a key into what a copy
+ * Two legs, each with a green control beside it: the relay's stored values after a seated hello (P2); and the key of a person's synced
+ * files, which the licence service keeps with the person's account and which is in nothing else the shell sends (P3). A leg is red
+ * exactly where the product breaks the clause. P3's plants put a key into what a copy
  * of the shell's text sends, skipped under ETIUDA_PLANTS=off. No window, no network, no product file is written. */
 import fs from "node:fs";
 import os from "node:os";
@@ -206,61 +206,7 @@ async function keysLeg() {
   check(holds([L.keyText(fk)], fk.k), "p3s the scan finds the key in a text that holds it");
 }
 
-/* ---- P4: the connection test while AI use is off ---- */
-async function aiLeg() {
-  const SRC = shellText(ROOT);
-  const DESK_AI = ["const DESK_AI_FILE =", "const DESK_AI_KEY_FILE =", "const DESK_AI_KIND =", "const DESK_AI_KEY_KIND =",
-    "const DESK_AI_SERVICES =", "const DESK_AI_MODEL_MAX =", "const DESK_AI_KEY_MAX =", "const DESK_AI_CONTROL_RE =",
-    "const DESK_AI_TEST_PROMPT =", "function deskAiService(", "function deskAiEndpointShape(", "function deskAiPolicyFrom(",
-    "function deskAiJoin(", "function deskAiReadyOf(", "function deskAiAnswer(", "function deskAiRefusal(", "function deskAiPath(",
-    "function deskAiPerson(", "function deskAiKeyInner(", "function deskAiKeyFor(", "function deskAiPolicy(", "let deskAiKept =", "function deskAiForget(",
-    "function deskAiNow(", "function deskAiConfig(", "function deskAiSettings(", "function deskAiSave(", "function deskAiProbe(", "function deskAiTest("];
-  const POLICY = ["const POLICY_KEY =", "const POLICY_LEAD_RE =", "const POLICY_HEAD =", "const POLICY_EXPORT_LINE =", "function policyValues(",
-    "function policyRegSz(", "function policyLeadOk(", "function policyNoUpdate(", "function joinPolicyFacts("];
-  const sealed = { encryptString: x => Buffer.from("sealed:" + Buffer.from(String(x)).toString("base64"), "utf8"),
-    decryptString: b => Buffer.from(Buffer.from(b).toString("utf8").slice(7), "base64").toString("utf8") };
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", fs.readFileSync(path.join(ROOT, "shell", "desk-ai.cjs"), "utf8"))(require, mod, mod.exports);
-  const deskAi = mod.exports;
-  /* One desk over a scratch folder, whose fetch is a stand-in that records what it was asked to send and answers as a service would. */
-  function desk() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "privacy-sends-ai-"));
-    const sends = [];
-    const fetchStub = async (url, init) => {
-      sends.push({ url, headers: Object.assign({}, init.headers), body: Buffer.from(init.body).toString("utf8") });
-      const bytes = Buffer.from(JSON.stringify({ content: [{ type: "text", text: "ok" }], choices: [{ message: { content: "ok" } }],
-        candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
-      return { status: 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) };
-    };
-    const body = POLICY.concat(DESK_AI).map(m => sliceDecl(SRC, m)).join("\n");
-    const names = ["deskAiSave", "deskAiTest", "deskAiSettings"];
-    const S = new Function("path", "app", "fs", "safeStorage", "Buffer", "branchSealable", "writeReplacing", "readJoinPolicy", "joinPolicyRead", "process",
-      "harnessLaunch", "deskAi", "policyWaits", "deskAiFetch", body + "\nreturn { " + names.join(", ") + " };")(
-      path, { getPath: () => dir }, fs, sealed, Buffer, () => true, (f, text) => fs.writeFileSync(f, text, "utf8"), () => ({}), { values: null },
-      { env: {} }, () => false, deskAi, () => false, fetchStub);
-    return Object.assign(S, { sends });
-  }
-  const FIELDS = { provider: "openai", model: "model-a", key: "sk-privacy-probe-0001" };
-  /* Control: with the option on and the fields filled the test does send once, to the service, with the key. */
-  const on = desk();
-  on.deskAiSave(Object.assign({ choice: "organisation" }, FIELDS));
-  const onAnswer = await on.deskAiTest();
-  check(on.sends.length === 1 && onAnswer.ok === true && /^https:\/\/api\.openai\.com\//.test(on.sends[0].url) && JSON.stringify(on.sends[0].headers).includes(FIELDS.key),
-    "p4k control: with AI use on and the fields filled the test sends once, to the service, with the key (" + on.sends.length + ", " + JSON.stringify(onAnswer) + ")");
-  /* The leg: the same fields kept, the choice builtin. */
-  const off = desk();
-  off.deskAiSave(Object.assign({ choice: "organisation" }, FIELDS));
-  off.deskAiSave({ choice: "builtin" });
-  const st = off.deskAiSettings();
-  const offAnswer = await off.deskAiTest();
-  const stood = st.choice === "builtin" && st.keyKept === true && st.model === FIELDS.model && st.provider === FIELDS.provider;
-  check(stood, "p4c the scene stands: choice builtin, with the service, model and key kept (" + [st.choice, st.provider, st.model, st.keyKept].join(",") + ")");
-  check(off.sends.length === 0, "p4 with AI use off and the fields filled the connection test sends nothing (sends " + off.sends.length
-    + (off.sends.length ? ": " + off.sends.map(x => x.url + " key-in-headers=" + JSON.stringify(x.headers).includes(FIELDS.key) + " body " + x.body.length + " bytes").join("; ") : "")
-    + ", answer " + JSON.stringify(offAnswer) + ")");
-}
-
-for (const [name, leg] of [["P2", relayLeg], ["P3", keysLeg], ["P4", aiLeg]]) {
+for (const [name, leg] of [["P2", relayLeg], ["P3", keysLeg]]) {
   try { await leg(); } catch (e) { check(false, name + " the leg threw: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e)); }
 }
 console.log("privacy-sends " + (failed ? "FAILED " + failed + " of " : "passed ") + asserted + " check(s)");

@@ -2909,8 +2909,6 @@ const TEAMKEY_EN = "A team key needs a keyring to be kept, and none is open on t
 const TEAMKEY_PL = "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.";
 const SYNCKEY_EN = "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.";
 const SYNCKEY_PL = "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.";
-const AIKEY_EN = "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.";
-const AIKEY_PL = "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany.";
 const SPKI_HEAD = Buffer.from("302a300506032b6570032100", "hex");
 /* The press goes ahead under a key made for the run, never the branch key; that key signs; the view and Account say the sign-in is
    not kept, in English and Polish; which systems count as having no keyring. */
@@ -3076,8 +3074,7 @@ CASES.noKeyringWords = async (s, page, set) => {
     && fixOnce(b[1], [TEAM, A], FIX, K) && fixOnce(b[2], [TEAM, A, TEAM], FIX, K);
   const said = async () => ({ join: words(pg.signinJoinRefusedHtml("keyring")), door: words(pg.signinPanelHtml(pg.signinDoor(pg.signinRead(signed)))),
     acct: words(await acctOf(signed, null, SET)),
-    sync: pg.syncLine({ line: "unavailable", why: "keyring" }, "microsoft"), ai: typeof SET.orgModelWhy === "function" ? SET.orgModelWhy("keyring") : "",
-    winSync: pg.syncLine({ line: "unavailable", why: "" }, "microsoft"), winAi: typeof SET.orgModelWhy === "function" ? SET.orgModelWhy("unsealed") : "" });
+    sync: pg.syncLine({ line: "unavailable", why: "keyring" }, "microsoft"), winSync: pg.syncLine({ line: "unavailable", why: "" }, "microsoft") });
   const en = await said();
   let pl = null;
   storage.lsSet("eUiLang", "pl");
@@ -3089,12 +3086,11 @@ CASES.noKeyringWords = async (s, page, set) => {
   const ok = refusedKind === "keyring"
     && blocksOk(blocks.en, UNKEPT_A_EN, UNKEPT_K_EN, TEAMKEY_EN, KEYRING_FIX_EN) && blocksOk(blocks.pl, UNKEPT_A_PL, UNKEPT_K_PL, TEAMKEY_PL, KEYRING_FIX_PL)
     && en.join === both(TEAMKEY_EN, KEYRING_FIX_EN) && en.acct.indexOf(TEAMKEY_EN) >= 0
-    && en.sync === both(SYNCKEY_EN, KEYRING_FIX_EN) && en.ai === both(AIKEY_EN, KEYRING_FIX_EN)
+    && en.sync === both(SYNCKEY_EN, KEYRING_FIX_EN)
     && pl.join === both(TEAMKEY_PL, KEYRING_FIX_PL) && pl.acct.indexOf(TEAMKEY_PL) >= 0
-    && pl.sync === both(SYNCKEY_PL, KEYRING_FIX_PL) && pl.ai === both(AIKEY_PL, KEYRING_FIX_PL)
+    && pl.sync === both(SYNCKEY_PL, KEYRING_FIX_PL)
     /* Windows' own lines as they were. */
-    && en.winSync.indexOf("this computer cannot keep it locked for this Windows account") >= 0
-    && en.winAi === "The key was not saved. This computer has no open keyring to store it for this account.";
+    && en.winSync.indexOf("this computer cannot keep it locked for this Windows account") >= 0;
   if (!ok && !page && !set) console.log("  ds20f saw " + JSON.stringify({ refusedKind, blocks, en, pl }));
   return ok;
 };
@@ -6927,7 +6923,7 @@ const LEGS = [
   ["ds20h", "noKeyringHeld", "the run's seat, written nowhere, survives the state read again under the same key; with no run key the read is the file's as before"],
   ["ds20e", "noKeyringJoin", "with no keyring a join by invitation or at a door is refused as needing a keyring; on Windows the refusals are as before"],
   ["ds20g", "noKeyringStore", "with no keyring a seated look settles sync as unavailable for want of a keyring and runs no look; Windows' reason is as it was"],
-  ["ds20f", "noKeyringWords", "one fix sentence a block where the no-keyring lines meet in the panel; the team key, sync and AI service key lines with no keyring, and the fix that follows each, in the designer's English and Polish; Windows' lines unchanged"],
+  ["ds20f", "noKeyringWords", "one fix sentence a block where the no-keyring lines meet in the panel; the team key and sync lines with no keyring, and the fix that follows each, in the designer's English and Polish; Windows' lines unchanged"],
   ["ds22a", "certSigned", "a seat certificate is taken only where a delegation from the shipped root, one that may sign licences on the day it was issued, names the key that signed it, for this desk, thirty days at most; each forgery of signature, signer, root, licence right, window, field or key id is not"],
   ["ds22b", "certAsDoor", "the desk takes a certificate exactly where the relay's door takes it (relay/core.cjs certWhy), sample by sample, the genuine one by both, a further field's and a must's included, with one named exception: a genuine desk-only certificate, which the door refuses as \"shape\" and the desk takes (no desk-only licence hands a door)"],
   ["ds22c", "certForgedAnswer", "a forged answer, a made-up signature or a stranger's root with a door on the trusted relay, is no seat and offers no door; signin.json edited to a forged certificate holds no seat, while a genuine one, lapsed too, stays"],

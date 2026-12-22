@@ -1464,7 +1464,7 @@ const IT_ROWS = [["Managed", "REG_DWORD", 1], ["SigninProvider", "REG_SZ", "micr
    answer that tightens the desk refuses its Sign out. */
 const HELD_FILE = JSON.stringify({ format: 2, held: { provider: "microsoft", seed: "5".repeat(64), refresh: "", sub: "sealed-sub", seated: true } });
 let waitDesks = 0;
-/* A desk with a sign-in held, the organisation's model chosen with a key kept for its address, and a relay team pinned by invitation
+/* A desk with a sign-in held and a relay team pinned by invitation
    (was a team pinned beside a team file in the desk's folder; no folder is read as a team now), over `reg`. */
 function waitDesk(reg, shell) {
   const name = "wait-" + (waitDesks++), ud = path.join(LAB, name), mine = path.join(LAB, name + "-folder"), rt = hex(16);
@@ -1477,10 +1477,6 @@ function waitDesk(reg, shell) {
   const L = asWindows(() => loadDesk(name, { keys: { eCatalogFolder: mine, eUiLang: "en" }, teamPins: { [T]: { keyId: "quay", public: HEX } },
     teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: { kind: "relay", rt: rt, url: "https://etiuda.dev/relay/v1" } } }, reg, shell));
   const D = Object.assign({}, L, L.api);
-  const at = D.peek("DESK_AI_SERVICES.openai.endpoint");
-  const seal = text => Buffer.from(Buffer.from(String(text), "utf8").map(b => b ^ 0x5a)).toString("base64");
-  fs.writeFileSync(path.join(ud, "desk-ai.json"), JSON.stringify({ format: 1, kind: "etiuda-desk-ai", choice: "organisation", provider: "openai", endpoint: "", model: "m" }), "utf8");
-  fs.writeFileSync(path.join(ud, "desk-ai-key.json"), JSON.stringify({ format: 1, kind: "etiuda-desk-ai-key", sealed: seal(JSON.stringify({ for: at, key: "k-planted-4410" })) }), "utf8");
   fs.writeFileSync(path.join(mine, "etiuda-team.json"), "{}", "utf8");
   return Object.assign(D, { team: T, folder: mine, rt: rt });
 }
@@ -1492,7 +1488,7 @@ function forbiddenNow(D) {
       waiting: mp.waiting === true, managed: mp.managed === true, closed: mp.closed === true, personal: mp.personal,
       strands: D.peek("managedStrands(managedPolicy())"), providers: D.peek("Object.keys(SIGNIN_PROVIDERS).join()"),
       heldKept: !!D.peek("signinState().held"), viewWaiting: !!(view.managed && view.managed.waiting),
-      ai: D.peek("deskAiConfig()") !== null, store: D.peek("storePolicyNow().on") === true, lookOff: D.peek("updateLookOff()"),
+      store: D.peek("storePolicyNow().on") === true, lookOff: D.peek("updateLookOff()"),
       invite: D.peek("inviteDoor({ lead: { public: " + JSON.stringify(HEX) + " } })"),
     };
     /* A relay withdrawal still owed keeps the team's mirror the catalog folder whatever trust policy leaves the pin, so the heed there
@@ -1515,13 +1511,13 @@ function waitsUntilRead(shell) {
   const problems = [];
   const W = waitDesk(standInReg("late", 65001), shell), w = forbiddenNow(W);
   const want = { waiting: true, managed: true, closed: true, personal: false, strands: true, providers: "", heldKept: true, viewWaiting: true,
-    ai: false, store: false, lookOff: true, invite: "waiting", heeded: false, leaveShown: false, pinKept: true, signedOutRefused: true };
+    store: false, lookOff: true, invite: "waiting", heeded: false, leaveShown: false, pinKept: true, signedOutRefused: true };
   const off = Object.keys(want).filter(k => w[k] !== want[k]);
   if (off.length) problems.push("a read that failed: " + off.map(k => k + " " + JSON.stringify(w[k])).join(", "));
   /* The control: the same desk where the key is not there does each of them, so each line above is the wait's doing. */
   const C = waitDesk(standInReg(null, 65001), shell), c = forbiddenNow(C);
   const plain = { waiting: false, managed: false, closed: false, personal: true, strands: false, providers: "microsoft,google", heldKept: true, viewWaiting: false,
-    ai: true, store: true, lookOff: false, invite: "", heeded: true, leaveShown: true, pinKept: false, signedOutRefused: false };
+    store: true, lookOff: false, invite: "", heeded: true, leaveShown: true, pinKept: false, signedOutRefused: false };
   const coff = Object.keys(plain).filter(k => c[k] !== plain[k]);
   if (coff.length) problems.push("the control, no key: " + coff.map(k => k + " " + JSON.stringify(c[k])).join(", "));
   return problems;
@@ -1530,12 +1526,12 @@ function waitsUntilRead(shell) {
   let problems = [];
   try { problems = waitsUntilRead(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
   check(problems.length === 0, "19p a read that failed is no policy: every provider, another account, sign out, Buy, personal accounts, a new desk key,"
-    + " the organisation's model, sync, the version look, a heed, an invitation and Leave all wait, and the page is told it waits; with the key"
+    + " sync, the version look, a heed, an invitation and Leave all wait, and the page is told it waits; with the key"
     + " not there each goes ahead: " + (problems.join("; ") || "all wait, all go ahead in the control"));
   if (PLANTS_OFF) skip("19p lifting each wait turns 19p red (ETIUDA_PLANTS=off)");
   else {
     const lifts = [["mp-waits", "  if (false) return null;"], ["signin-file-unpinned", "  SIGNIN_PROVIDERS = pinned;"], ["view-waiting", "  void 0;"],
-      ["ai-waits", "  void 0;"], ["store-waits", "  void 0;"], ["heed-waits", "  void 0;"], ["invite-waits", "  void 0;"],
+      ["store-waits", "  void 0;"], ["heed-waits", "  void 0;"], ["invite-waits", "  void 0;"],
       ["leave-waits", "  if (left === true && policyHoldsTeam(team, readJoinPolicy(\"en\"))) return joinView();"]].map(([name, line]) => {
       const src = liftPlant(SHELL, name, line);
       if (!src) return name + " not on exactly one line";
@@ -1543,7 +1539,7 @@ function waitsUntilRead(shell) {
       try { p = waitsUntilRead(src); } catch (e) { p = ["harness: " + e.message]; }
       return p.length ? "" : name + " lifted and 19p still green";
     }).filter(Boolean);
-    check(lifts.length === 0, "19p lifting each of mp-waits, signin-file-unpinned, view-waiting, ai-waits, store-waits, heed-waits, invite-waits and"
+    check(lifts.length === 0, "19p lifting each of mp-waits, signin-file-unpinned, view-waiting, store-waits, heed-waits, invite-waits and"
       + " leave-waits turns 19p red: " + (lifts.join("; ") || "each red"));
   }
 }
@@ -1609,17 +1605,17 @@ function unmanagedAsBefore(shell) {
   const reg = standInReg(null, 65001);
   const D = waitDesk(reg, shell);
   const got = asWindows(() => {
-    for (let i = 0; i < 3; i++) { D.peek("signinState()"); D.peek("managedPolicy()"); D.peek("deskAiConfig()"); D.peek("storePolicyNow()"); D.catalogFolder(); D.heedTeam(); }
+    for (let i = 0; i < 3; i++) { D.peek("signinState()"); D.peek("managedPolicy()"); D.peek("storePolicyNow()"); D.catalogFolder(); D.heedTeam(); }
     return { mp: D.peek("managedPolicy()"), none: D.peek("managedPolicyFrom(null)"), view: D.peek("signinView()"), join: D.joinView(),
       table: D.peek("Object.keys(SIGNIN_PROVIDERS).join()"), armed: D.peek("typeof joinPolicyAgain === 'undefined' ? null : joinPolicyAgain"),
-      ai: D.peek("deskAiConfig()") !== null, store: D.peek("storePolicyNow().on") };
+      store: D.peek("storePolicyNow().on") };
   });
   if (reg.asked().length !== 1) problems.push("reg asked " + reg.asked().length + " times, not once");
   if (got.armed !== null) problems.push("a look was armed");
   if (JSON.stringify(got.mp) !== JSON.stringify(got.none)) problems.push("the managed answer " + JSON.stringify(got.mp));
   if (got.view.managed !== undefined || JSON.stringify(got.view).indexOf("waiting") >= 0) problems.push("the view carries " + JSON.stringify(got.view.managed));
   if (got.join.policySaid !== undefined) problems.push("the join view says " + JSON.stringify(got.join.policySaid));
-  if (got.table !== "microsoft,google" || !got.ai || got.store !== true) problems.push(JSON.stringify({ table: got.table, ai: got.ai, store: got.store }));
+  if (got.table !== "microsoft,google" || got.store !== true) problems.push(JSON.stringify({ table: got.table, store: got.store }));
   return problems;
 }
 {
@@ -1941,7 +1937,7 @@ function shellPolicyFunctions(src) {
     if (end > start) fns.set(m[1], { params: m[2], body: clean.slice(start, end + 2) });
   }
   const readers = new Set(["policyRegSz"]);
-  const SEED_SKIP = new Set(["readJoinPolicy", "policyLookLater", "policyAgainArm", "policyTake", "policyStamp", "policyFresh", "sayJoinPolicy", "deskAiNow"]);
+  const SEED_SKIP = new Set(["readJoinPolicy", "policyLookLater", "policyAgainArm", "policyTake", "policyStamp", "policyFresh", "sayJoinPolicy"]);
   for (const [name, fn] of fns) {
     if (SEED_SKIP.has(name)) continue;
     if (/\bvalues\b/.test(fn.params) || /policyValues\s*\(/.test(fn.body) || /\bjoinPolicyRead\s*(?:&&\s*joinPolicyRead\s*)?\.values\b/.test(fn.body)) {
