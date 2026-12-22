@@ -216,7 +216,7 @@ function deskContext(){
 }
 function varMark(name){
   switch(name){
-    case "NAME": return t("NAME");
+    case "NAME": return t("customer's name");
     case "GENDER": return t("GENDER");
     case "GREET": return t("GREET");
     case "PAX": return t("customer's name");
@@ -224,9 +224,9 @@ function varMark(name){
     case "NAME_GENITIVE": return t("customer's name (genitive)");
     case "NAME_NOMINATIVE": return t("customer's name (nominative)");
     case "SCENARIO_INSTRUMENTAL":
-    case "SCENARIO_NOMINATIVE": return t("SCENARIO");
-    case "AGENT": return t("AGENT");
-    case "ROLE": return t("ROLE");
+    case "SCENARIO_NOMINATIVE": return t("scenario");
+    case "AGENT": return t("your name");
+    case "ROLE": return t("role");
   }
   return name;
 }
@@ -372,8 +372,8 @@ function fill(s,m,mark,inL,X){
     s=r.s;
     if(r.hole && nameless) gap("name");
   };
-  if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));
-  else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("NAME")));
+  if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("customer's name")));
+  else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("customer's name")));
   else without("NAME");
   s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),t("GREET")));
   /* {DAYPART:day|evening} - or three parts for morning|afternoon|evening. The engine
@@ -435,11 +435,11 @@ function fill(s,m,mark,inL,X){
   if(a.display){
     // display already ends in a full stop ("John S.") - don't make "John S.." at "{AGENT}."
     // The sentence's full stop is punctuation, not part of the name, so it stays OUTSIDE the fence.
-    s=s.replace(/\{AGENT\}\./g, ()=>M(a.display.replace(/\.+$/,""),t("AGENT"))+".");
-    s=s.replace(/\{AGENT\}/g, ()=>M(a.display,t("AGENT")));
+    s=s.replace(/\{AGENT\}\./g, ()=>M(a.display.replace(/\.+$/,""),t("your name"))+".");
+    s=s.replace(/\{AGENT\}/g, ()=>M(a.display,t("your name")));
   } else {
     if(s.includes("{AGENT}")) noteBlank("AGENT",false,X);
-    s=s.replace(/\{AGENT\}/g, mark?MISS(t("AGENT")):"");
+    s=s.replace(/\{AGENT\}/g, mark?MISS(t("your name")):"");
   }
   if(s.includes("{INIT}") && !a.init) noteBlank("INIT",false,X);
   s=s.replace(/\{INIT\}/g, ()=>M(a.init,t("INIT")));
@@ -447,11 +447,11 @@ function fill(s,m,mark,inL,X){
   /* Empty ROLE strips the token and any following space, so "{ROLE} chatted" reads
      "chatted"; before punctuation it takes the space in front instead, so "odpowie {ROLE}, bo"
      reads "odpowie, bo" and not "odpowie , bo". */
-  if(w) s=s.replace(/\{ROLE\}/g, ()=>M(w,t("ROLE")));
+  if(w) s=s.replace(/\{ROLE\}/g, ()=>M(w,t("role")));
   else{
     if(s.includes("{ROLE}")) noteBlank("ROLE",false,X);
-    s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("ROLE")):"");
-    s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("ROLE"))+" ":"");
+    s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("role")):"");
+    s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("role"))+" ":"");
   }
   s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),t("ACTION")));
   /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague

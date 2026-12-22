@@ -509,8 +509,11 @@ eq("ep06", [copyOf("{SIGN}", "en", { agent: "", vars: own("SIGN", "Regards, {@ag
        "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
-    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
-    const norm = o => (o.out = (o.out || []).map(NP).map(NS), o.twin = (o.twin || []).map(NP).map(NS), o);
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA|scenario|sytuacja)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    /* The empty places read in words now ("your name", "role"), and {NAME}'s as the customer's name. */
+    const NW = s => typeof s !== "string" ? s : [["your name|Twoje imię", "AGENT"], ["role|rola|ROLA", "ROLE"], ["NAME|IMIĘ I NAZWISKO", "PAX"]]
+      .reduce((t, p) => t.replace(new RegExp("\u0003(?:" + p[0] + ")\u0004", "g"), "\u0003" + p[1] + "\u0004"), s);
+    const norm = o => (o.out = (o.out || []).map(NP).map(NS).map(NW), o.twin = (o.twin || []).map(NP).map(NS).map(NW), o);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
     /* The one declared difference: BASE agreed a {Z} written against {INTENT} with no space ("zezmianą"),
        and this tree leaves a z written against the token as written ("zzmianą"). Counted, so the grid shows it ran. */

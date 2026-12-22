@@ -637,7 +637,7 @@ try {
       const rows = PICK.pickRows("");
       const rowOf = id => (rows.find(r => r.id === id) || {}).x;
       check(!!picked && !("text" in picked) && /Not ready: Gap needs a scenario, and none is chosen yet/.test(picked.say || "")
-          && rowOf("c-gap") === "Thank you for writing about \u0003SCENARIO\u0004.",
+          && rowOf("c-gap") === "Thank you for writing about \u0003scenario\u0004.",
         "4c Quick replies says the line in place of pasting, and its row marks the empty place: " + JSON.stringify([picked, rowOf("c-gap")]));
       const full = PICK.answerPick("copy", JSON.stringify({ id: "c-full", vi: 0 }));
       check(!!full && full.text === "Thank you." && rowOf("c-full") === full.text,
