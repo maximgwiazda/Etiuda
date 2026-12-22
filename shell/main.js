@@ -11031,20 +11031,23 @@ function signinConfirmKnock(out, confirmed) {
   out.joinKnock = { team: confirmed.team, lead: confirmed.key };
   delete out.joinConfirm;
 }
+/* Whether this account leads `team`, by the teams its seat names as theirs (`own`). */
+function signinLeads(held, team) { return Array.isArray(held.own) && held.own.some(x => x.team === team); }
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
    doors may name one team id, so the team alone picks none. Where the Join moved the person, the order that names the team brings this
-   desk there (signinMoveNow, signinOrderNow), so the debt goes without a knock. */
+   desk there (signinMoveNow, signinOrderNow), so the debt goes without a knock; but at the door shown of a team this account leads, which no
+   order joins, the knock is the person's press. */
 function signinJoinKnockOf(held, shown) {
   const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
   const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
   const want = held && held.orders && held.orders.joining;
-  if (team && want && want.team === team) {
+  const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
+  if (team && want && want.team === team && !(d && signinLeads(held, team))) {
     const paid = Object.assign({}, held);
     delete paid.joinKnock;
     return { n: -1, held: paid };
   }
-  const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
   if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
   delete out.joinKnock; /* plant:knock-once */
@@ -11940,20 +11943,20 @@ function signinDoorsShown(held, now) {
     return { n: n, host: host, print: leadPrint(d.lead) };
   }).filter(Boolean);
 }
-/* THE TEAMS THIS ACCOUNT LEADS THAT THIS DESK MAY JOIN, [{n, door, team, leaves?}] by place in the seat's list and the place of its door: on no
-   team, each whose door is offered; on another team of the licence, and on that one alone, each whose door holds, with `leaves` the team its Join
+/* THE TEAMS THIS ACCOUNT LEADS THAT THIS DESK MAY JOIN, [{n, door, team, leaves?, noteam?}] by place in the seat's list and the place of its door: on
+   no team, each whose door is offered, with `leaves` and `noteam` where the account is on another elsewhere; on another team of the licence, and on that one alone, each whose door holds, with `leaves` the team its Join
    takes this desk off. None while the desk is on a team they lead, and none beside a join, a move or an order under way. */
 function signinOwnShown(held, now) {
   const own = held && Array.isArray(held.own) ? held.own : [];
   if (!own.length || teamJoin || teamMove || own.some(x => teamPinStands(x.team))) return [];
   const all = own.map((x, n) => ({ n: n, x: x, door: (held.doors || []).findIndex(d => d.team === x.team && d.lead === x.key) })).filter(e => e.door >= 0);
   const on = Object.keys(teamPins).filter(teamPinStands), offered = signinDoorsShown(held, now).map(d => d.n);
-  if (!on.length) return all.filter(e => offered.indexOf(e.door) >= 0).map(e => ({ n: e.n, door: e.door, team: e.x.label || "" }));
+  const said = e => Object.assign({ n: e.n, door: e.door, team: e.x.label || "" }, e.x.leaves ? { leaves: { name: e.x.leaves.name, leader: e.x.leaves.leader } } : {});
+  if (!on.length) return all.filter(e => offered.indexOf(e.door) >= 0).map(e => Object.assign(said(e), e.x.leaves ? { noteam: true } : {}));
   if (!held.cert || signinMoveDue(held, now) || orderOwed()) return [];
-  return all.filter(e => e.x.leaves && on.join() === e.x.leaves.team && doorHolds(held, held.doors[e.door], now))
-    .map(e => ({ n: e.n, door: e.door, team: e.x.label || "", leaves: { name: e.x.leaves.name, leader: e.x.leaves.leader } }));
+  return all.filter(e => e.x.leaves && on.join() === e.x.leaves.team && doorHolds(held, held.doors[e.door], now)).map(said);
 }
-/* JOIN on a team this account leads: at its door where this desk is on no team, which the service is asked nothing for; else the service's ask, as
+/* JOIN on a team this account leads: at its door where the account is on no other team, which the service is asked nothing for; else the service's ask, as
    an invitation's Join (signinJoinNow), whose order moves this desk. */
 function signinOwnNow(n) {
   const held = signinState().held, e = signinOwnShown(held, Date.now()).find(x => x.n === n);
@@ -12063,7 +12066,7 @@ async function signinJoinNow(n, own) {
     signinJoinKnockNow();
   }
   tellSignin();
-  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" || said === "removed" || said === "cannot-join" ? said : "join" }); /* plant:join-removed-told */
+  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "unreached" || said === "full" || said === "signin" || said === "removed" || said === "cannot-join" ? said : "join" }); /* plant:join-removed-told */
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
@@ -12332,7 +12335,8 @@ function orderTakesRequest(held, want) {
 }
 /* After each renewal and sign-in: what the desk is doing for an order the seat no longer holds is ended, then the team named is asked at its own
    door, where this desk was handed one, the person's own request elsewhere taken back first: as a move where it still holds the team it was
-   taken off, else as a join. A team the person left here after the order stays left. Nothing is done or ended on a seat with no certificate that stands: such an answer says
+   taken off, else as a join; but a team this account leads is joined with nothing to move from by the person's press alone (signinOwnNow), so
+   a computer they took off it stays off. A team the person left here after the order stays left. Nothing is done or ended on a seat with no certificate that stands: such an answer says
    nothing of the orders. */
 function signinOrderNow() {
   if (deskKeys === undefined) deskKeys = readDesk();
@@ -12347,7 +12351,7 @@ function signinOrderNow() {
     const as = teamPinStands(team) ? null : orderMove(held, want);
     const d = as ? null : signinDoorsShown(held, Date.now()).find(x => held.doors[x.n].team === team);
     if (as) signinMoveNow(as);
-    else if (d) signinDoorJoin(d.n);
+    else if (d && !signinLeads(held, team)) signinDoorJoin(d.n); /* plant:order-own-press */
     joined = !!teamJoin && teamJoin.team === team;
     if (joined && !as) { teamJoin.order = want; persistDeskEnvelope(); }
   }
@@ -12627,7 +12631,7 @@ function signinView() {
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
     signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
-    own.length ? { own: own.map(x => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {})) } : {},
+    own.length ? { own: own.map(x => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}, x.noteam ? { noteam: true } : {})) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
     typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */
     typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */

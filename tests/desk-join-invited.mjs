@@ -114,7 +114,7 @@ try {
 let KNOCK = "", knockSliced = "";
 try {
   KNOCK = [lineOf("const SIGNIN_ASKED_MAX ="), lineOf("const SIGNIN_CONFIRM_MS ="), fnOf("function signinAskedOf("), lineOf("const signinAskedWords ="), fnOf("function signinWordsOf("),
-    fnOf("function signinSettleSeat("), fnOf("function signinConfirmedOf("), fnOf("function signinConfirmKnock("), fnOf("function signinJoinKnockOf("),
+    fnOf("function signinSettleSeat("), fnOf("function signinConfirmedOf("), fnOf("function signinConfirmKnock("), fnOf("function signinLeads("), fnOf("function signinJoinKnockOf("),
     fnOf("function signinJoinKnockNow(")].join("\n");
 } catch (e) { knockSliced = e.message; }
 const RENEW_NOW = (() => { try { return fnOf("async function signinRenewNow("); } catch { return ""; } })();
@@ -965,6 +965,11 @@ CASES.ownDrawn = () => {
     ["", noOne, "Joining your own team takes this desk off its present team" + EN + "your team's arrives.", "Dołączenie do własnego zespołu oznacza odejście z obecnego zespołu." + PL + "własnego zespołu."]]) for (const [lang, line] of [["en", en], ["pl", pl]]) {
     const d = say([{ n: 0, team, leaves: from }], lang);
     want(lang + " leaves: " + line, once(d.acct, line) && d.acctJoins === "0" && !d.doorJoins && !has(d.door, lang === "en" ? "Your team" : "Własny zespół"));
+  }
+  /* On a desk of no team, whose account is on another's elsewhere, the panel says it as Account does. */
+  for (const [lang, head, line] of [["en", "Your team", "Joining Claims Porto takes this desk off Claims Lodz" + EN + "Claims Porto's arrives."], ["pl", "Własny zespół", "oznacza odejście z zespołu Claims Lodz." + PL + "zespołu Claims Porto."]]) {
+    const d = say([{ n: 0, team: "Claims Porto", leaves, noteam: true }], lang);
+    want(lang + " elsewhere", [d.door, d.acct].every(h => once(h, head) && once(h, line)) && d.doorJoins === "0" && d.acctJoins === "0");
   }
   const none = say(undefined, "en");
   want("none", !has(none.door + none.acct, "Your team") && !none.acctJoins);

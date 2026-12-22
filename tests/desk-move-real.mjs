@@ -61,7 +61,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 17, PLANTS = 20;
+const LEGS = 17, PLANTS = 22;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -841,8 +841,48 @@ async function ownRun(src) {
     const rec = (keptOn(D) || {})[T.cat.id];
     rows.other = { view: same(v, { own: [{ n: 0, team: "Claims Porto", leaves: { name: "Claims Lodz", leader: "Marta Lis" } }], doors: 0 }), said: same(r, { joined: "accepted" }),
       asked: a.length === 1 && /\/ask$/.test(a[0].url) && a[0].body.kind === "desk" && a[0].body.key === D.me.key && a[0].body.licence === licence && a[0].body.lead === person && a[0].body.team === B.id,
-      once: same(again, { refused: "door" }) && asks(D).length === 1 && still, owed: same(owed, { team: B.id, lead: B.lead.pub }), waits,
+      once: same(again, { refused: "door" }) && asks(D).length === 1 && still, owed: same(owed, { team: B.id, lead: B.lead.pub }), waits, paid: D.peek("!globalThis.__st.held.joinKnock"),
       order: !!o && o.team === B.id && o.invited === true && !!o.from && o.from.team === T.id, moved: !pinned(D, T) && pinned(D, B) && !moveNow(D), kept: !!rec && !!rec.left && rec.left.team === T.id, after: view(D).own === undefined };
+  }
+  /* What the shell runs after every renewal, on the seat as it stands. */
+  const renewed = D => D.peek("signinMoveNow(); signinJoinKnockNow(); signinOrderNow(); 0");
+  /* Taken off that team, or never on it, with the order of their Join still standing: no renewal brings the desk there, the press does. */
+  {
+    const fresh = desk("mr17e-" + hex(3)), N = teamAhead(), D = desk("mr17f-" + hex(3)), T = memberOf(D, teamOn(D)), seat = (t, team) => ({ doors: [t], own: [ownOf(t)], orders: { joining: Object.assign(joining(t).joining, { invited: true, name: team || "Claims Porto" }), off: [] } });
+    D.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; 0");
+    const row = {};
+    for (const [name, X, t] of [["off", D, T], ["next", fresh, N]]) {
+      const quiet = [];
+      for (let i = 0; i < 2; i++) { X.seat(seat(t)); renewed(X); quiet.push(joinNow(X) === "" && !moveNow(X) && same(view(X), { own: [{ n: 0, team: "Claims Porto" }], doors: 0 })); }
+      const r = await press(X), nonce = X.peek("teamJoin ? teamJoin.nonce : ''");
+      renewed(X);
+      row[name] = quiet.every(Boolean); row[name + "Pressed"] = same(r, { joined: "accepted" }) && joinNow(X) === t.id && X.peek("teamJoin.nonce") === nonce && asks(X).length === 0;
+    }
+    /* A second computer of theirs, still on the team the first one's press left, moves by the order as before. */
+    const W = desk("mr17g-" + hex(3)), F = memberOf(W, teamOn(W)), B = teamAhead();
+    W.seat({ doors: [B], own: [ownOf(B)], orders: { joining: Object.assign(joining(B, 0, F).joining, { invited: true }), off: [{ team: F.id, name: "Claims Lodz", at: NOW - 5000 }] } });
+    renewed(W);
+    const mv = moveNow(W);
+    rows.byPress = Object.assign(row, { second: joinNow(W) === B.id && !!mv && mv.from === F.id && pinned(W, F) });
+  }
+  /* On no team while the account is on someone else's elsewhere: it says so, and the press is the service's one move, which this desk joins by. */
+  for (const [name, renews] of [["both", true], ["bothLater", false]]) {
+    const D = desk("mr17h-" + hex(3)), T = teamAhead(), B = teamAhead(), was = { doors: [B], own: [ownOf(B, T)] };
+    D.seat(was);
+    const v = view(D);
+    globalThis.__seatMoved = () => { if (renews) D.seat({ doors: [B], move: [T, B], orders: { joining: Object.assign(joining(B, 0, T).joining, { invited: true }), off: [{ team: T.id, name: "Claims Lodz", at: NOW - 5000 }] }, own: [ownOf(B)] }); };
+    D.peek("signinRenewNow = () => { const owed = globalThis.__st.held.joinKnock; globalThis.__seatMoved(); globalThis.__st.held = globalThis.__held = Object.assign({}, globalThis.__held, owed ? { joinKnock: owed } : {}); if (" + renews + ") { signinMoveNow(); signinJoinKnockNow(); signinOrderNow(); } return Promise.resolve(''); }; 0");
+    const r = await press(D), a = asks(D);
+    rows[name] = { view: same(v, { own: [{ n: 0, team: "Claims Porto", leaves: { name: "Claims Lodz", leader: "Marta Lis" }, noteam: true }], doors: 0 }), said: same(r, { joined: "accepted" }),
+      asked: a.length === 1 && a[0].body.team === B.id && a[0].body.lead === person, join: joinNow(D) === B.id && !moveNow(D), paid: D.peek("!globalThis.__st.held.joinKnock") };
+  }
+  /* The service not reached: said as that, nothing changed and the offer still there; an invitation's Join says the same. */
+  {
+    const D = desk("mr17i-" + hex(3)), T = memberOf(D, teamOn(D)), B = teamAhead();
+    D.seat({ doors: [B], own: [ownOf(B, T)] });
+    D.peek("signinIo = () => ({ serviceAsk: () => Promise.reject(new Error('offline')) }); 0");
+    const r = await press(D);
+    rows.offline = { said: same(r, { refused: "unreached" }), still: view(D).own.length === 1 && joinNow(D) === "" && !moveNow(D) && D.peek("!globalThis.__st.held.joinKnock") };
   }
   /* Said on no other desk, and a refusal changes nothing. */
   {
@@ -891,7 +931,7 @@ const CASES = {
   mr14: [ordersReadRun, "orders are read field by field, kept with the seat and its file, and replaced only by an answer with a certificate"],
   mr15: [offRun, "taken off with no new team, the catalog in use, the pin and the keys stand across a restart, and the row says the desk is off"],
   mr16: [doorLeaveRun, "a team left at the door the person asked at is kept on the list first, and not left where it cannot be"],
-  mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; offered on no other desk, a refusal changing nothing"],
+  mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {
@@ -929,6 +969,8 @@ const PLANTED = [
   ["mr9", "    && roster.desks.indexOf(me.id) >= 0; /* plant:move-member */", "    && false;", "a desk the new team already admitted is left joining it for ever"],
   ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
+  ["mr17", "    else if (d && !signinLeads(held, team)) signinDoorJoin(d.n); /* plant:order-own-press */", "    else if (d) signinDoorJoin(d.n);", "a leader's computer they took off their own team joins it again at the next renewal"],
+  ["mr17", "{ refused: said === \"stale\" || said === \"unreached\" || ", "{ refused: said === \"stale\" || ", "a Join pressed with the service not reached is told as a team no longer offered"],
 ];
 for (const [id, from, to, what] of PLANTED) {
   const line = "p " + id + " " + what + " turns " + id + " red";

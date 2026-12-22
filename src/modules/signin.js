@@ -117,7 +117,7 @@ function signinInvitedRead(v){
     .map(x=>Object.assign({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true, offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true}, leaves(x.leaves))); /* plant:read-offered */
 }
 function signinOwnRead(v){
-  return signinInvitedRead(v).map(x=>Object.assign({n:x.n, team:x.team}, x.leaves ? {leaves:x.leaves} : {}));
+  return signinInvitedRead(v).map(x=>Object.assign({n:x.n, team:x.team}, x.leaves ? {leaves:x.leaves} : {}, v.some(o=>o && o.n===x.n && o.noteam===true) ? {noteam:true} : {}));
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
@@ -996,8 +996,9 @@ function signinInvitedHtml(invited, refused){
     +signinInviteJoinHtml(x)+'</div>').join("")
     +(refused ? signinJoinRefusedHtml() : "");
 }
-/* THE TEAMS THIS ACCOUNT LEADS that this desk may join, in the invitation's own row and with its Join; `signinOwnHere` those of a desk on no team. */
-function signinOwnHere(v){ return v.signedIn ? (v.own||[]).filter(x=>!x.leaves) : []; }
+/* THE TEAMS THIS ACCOUNT LEADS that this desk may join, in the invitation's own row and with its Join; `signinOwnHere` those of a desk on no team (`noteam` where its Join
+   takes the account off one elsewhere). */
+function signinOwnHere(v){ return v.signedIn ? (v.own||[]).filter(x=>!x.leaves || x.noteam) : []; }
 function signinOwnHeading(own){ return own.length>1 ? t("Your teams") : t("Your team"); }
 function signinOwnTeam(x){ return x.team && !isDefaultName(x.team, accountName()) ? x.team : ""; }
 function signinOwnLine(x){

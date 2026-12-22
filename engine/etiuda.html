@@ -33435,7 +33435,7 @@ What is typed here stays in this browser.`;
     return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => Object.assign({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true, offered: x.offered === true, passed: x.offered === true && x.passed === true, ended: x.offered === true && x.ended === true }, leaves(x.leaves)));
   }
   function signinOwnRead(v) {
-    return signinInvitedRead(v).map((x) => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}));
+    return signinInvitedRead(v).map((x) => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}, v.some((o) => o && o.n === x.n && o.noteam === true) ? { noteam: true } : {}));
   }
   function signinTimeRead(v) {
     return Number.isSafeInteger(v) && v > 0 && v <= 864e13 ? v : 0;
@@ -34449,7 +34449,7 @@ What is typed here stays in this browser.`;
     return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + signinLeavesHtml(x) + "</span>" + signinInviteJoinHtml(x) + "</div>").join("") + (refused ? signinJoinRefusedHtml() : "");
   }
   function signinOwnHere(v) {
-    return v.signedIn ? (v.own || []).filter((x) => !x.leaves) : [];
+    return v.signedIn ? (v.own || []).filter((x) => !x.leaves || x.noteam) : [];
   }
   function signinOwnHeading(own) {
     return own.length > 1 ? t("Your teams") : t("Your team");
