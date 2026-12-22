@@ -12,7 +12,7 @@ import { v2ChangedAt } from "./catalog-v2.js";
 //   "cards": [
 //     { "id","c","t","en","pl", optional: text fields per cardStorageKeys() - today
 //       "k","note","notePl","tPl" - plus "lockLang","alt","seq",
-//       "allIntents","intentTop","intents","retired","commits","next","changedAt","ext" }
+//       "intents","retired","commits","next","changedAt","ext" }
 //   ]
 // }
 // Flag fields are 0/1. intents: numbers (base index) and/or strings ("i:0").
@@ -32,8 +32,6 @@ function cardToExportPlain(m){
   CARD_PLAIN_FIELDS.forEach(f=>{ if(m[f]) o[f]=m[f]; });
   if(m.alt) o.alt=1;
   if(m.seq) o.seq=1;
-  if(m.allIntents) o.allIntents=1;
-  if(m.intentTop) o.intentTop=1;
   if(Array.isArray(m.intents)&&m.intents.length) o.intents=m.intents.slice();
   if(m.retired) o.retired=1;
   if(m.commits) o.commits=1;
@@ -111,8 +109,6 @@ function parseMacrosData(data){
     });
     if(truthyFlag(rawM.alt)) entry.alt=1;
     if(truthyFlag(rawM.seq)) entry.seq=1;
-    if(truthyFlag(rawM.allIntents)) entry.allIntents=1;
-    if(truthyFlag(rawM.intentTop)) entry.intentTop=1;
     if(Array.isArray(rawM.intents)&&rawM.intents.length){
       entry.intents=rawM.intents.map(x=>{
         if(typeof x==="number"&&Number.isFinite(x)) return x;

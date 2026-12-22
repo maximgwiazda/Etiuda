@@ -12,7 +12,7 @@
  *   t4 at width where columns stand aside, card hover lists one line per hidden column in order, none for shown
  *   t5 node: 1d, 29d, 31d ago count 2 in Sent 30d, 1 in default 28d; page category shows sum, card with none empty
  *   t6 added card reads 'yours', edited 'changed here', untouched and only moved 'catalog'
- *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N / every scenario;
+ *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N;
  *      Opens with no brace, a variable as underlined words, skips leading greet+pax; Sent hover lifetime count; no mod/Nx badge
  *   t8 click on Sent sorts inside category most first, second least first, third catalog order; pack.cardOrder byte-equal;
  *      while sorted drag moves nothing and copywriter line shows; third click dragging works again

@@ -11,8 +11,6 @@
  *   i5 after the page scrolls by 600 px, the heading row's top is still at the top of the scrolling box, within 2 px
  *   i6 between 420 and 520 px the chips stand under the name, the buttons on its line; under 420 px buttons stand below at right, name takes row width and wraps whole
  *   i8 the number's hover reads "Linked replies: {N}" with its own number
- *   i9 the lede reads "Replies linked to every scenario: {N}." with N the sample's cards marked allIntents; with those
- *      cards put away, the sentence is gone
  *   i10 in an 860 px box, a chevron outside the chips stands on exactly the rows whose chips overflow; pressing one
  *      wraps that row's chips whole inside it, every chip pressable, the mark, name and number centred on the first chip
  *      line within 2 px; pressing again closes it. 860 keeps the chip column above the 320 px line where an open row
@@ -701,36 +699,6 @@ try {
   check(i14Res && i14Res.live === 1 && i14Res.made >= 1, "i14 after several repaints one ResizeObserver watches the intents list", i14Res);
   await roPage.close();
 
-  /* --- i9: the every-intent sentence, counted live from the catalog's own marks --- */
-  const sample = JSON.parse(fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8"));
-  const everyIds = (sample.cards || []).filter(c => c && c.allIntents === true).map(c => c.id);
-  const ledeText = () => page.evaluate(async () => {
-    if (window.openManage) window.openManage();
-    await new Promise(r => setTimeout(r, 100));
-    const s = document.querySelector('.sx-sec[data-lm="intents"]');
-    if (s) s.click();
-    await new Promise(r => setTimeout(r, 100));
-    const l = document.getElementById("libLede");
-    return l ? l.textContent : null;
-  });
-  const ledeOn = await ledeText();
-  const hid = await page.evaluate(async ids => {
-    const s = document.querySelector('.sx-sec[data-lm="catmac"]');
-    if (s) s.click();
-    await new Promise(r => setTimeout(r, 100));
-    let n = 0;
-    for (const id of ids) {
-      const b = [...document.querySelectorAll("[data-hide-card]")].find(x => x.getAttribute("data-hide-card") === id);
-      if (b) { b.click(); n++; await new Promise(r => setTimeout(r, 400)); }
-    }
-    return n;
-  }, everyIds);
-  const ledeOff = await ledeText();
-  const wantOn = "Replies linked to every scenario: " + everyIds.length + ".";
-  check(everyIds.length > 0 && !!ledeOn && ledeOn.includes(wantOn) && hid === everyIds.length && !!ledeOff && !/every scenario/.test(ledeOff),
-    "i9 the lede reads 'Replies linked to every scenario: {N}.' with the catalog's own count, and drops it when those cards are put away",
-    { everyIds: everyIds.length, ledeOn, hid, ledeOff });
-
   /* --- i11: a Library search for an intent's name shows the Intents section and that row (the filter once
      named a class no intent row carries, so a search never showed Intents at all) --- */
   const i11Res = await page.evaluate(async () => {
@@ -768,6 +736,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=14");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=13");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 14 ? 1 : 0);
+process.exit(fails || checks !== 13 ? 1 : 0);

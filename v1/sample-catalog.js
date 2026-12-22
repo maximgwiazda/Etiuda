@@ -24,7 +24,8 @@ window.PB_SAMPLE={
   "gift-cards": "Gift cards",
   "trade": "Trade and wholesale",
   "availability": "Availability",
-  "account": "Account and newsletter"
+  "account": "Account and newsletter",
+  "often-asked": "Often asked"
  },
  "icons": {
   "opening": "bubble",
@@ -43,7 +44,8 @@ window.PB_SAMPLE={
   "gift-cards": "gift",
   "trade": "cup",
   "availability": "clock",
-  "account": "key"
+  "account": "key",
+  "often-asked": "person"
  },
  "colors": {
   "opening": 0,
@@ -62,13 +64,15 @@ window.PB_SAMPLE={
   "gift-cards": 4,
   "trade": 0,
   "availability": 1,
-  "account": 2
+  "account": 2,
+  "often-asked": 6
  },
  "roles": {
   "always": [
    "opening",
    "holding",
-   "closing"
+   "closing",
+   "often-asked"
   ]
  },
  "intents": {
@@ -2671,13 +2675,12 @@ window.PB_SAMPLE={
   },
   {
    "id": "c-care-the-dishwasher",
-   "c": "care",
+   "c": "often-asked",
    "t": "Care, the dishwasher",
    "tPl": "Pielęgnacja, zmywarka",
    "en": "Yes, everything we make can go in the dishwasher. Washing by hand keeps the glaze bright for longer, though, especially the darker colours, so the mugs you reach for every day may thank you for it.",
    "pl": "Tak, wszystko z naszej pracowni można myć w zmywarce. Szkliwo dłużej zachowa jednak połysk przy myciu ręcznym, zwłaszcza w ciemnych kolorach, więc ulubionym kubkom warto czasem oszczędzić zmywarki.",
    "k": "zmywarka zmywarce dishwasher mycie washing połysk shine",
-   "intentTop": 1,
    "intents": [
     47
    ]
@@ -3586,7 +3589,7 @@ window.PB_SAMPLE={
   },
   {
    "id": "c-availability-back-in-stock",
-   "c": "availability",
+   "c": "often-asked",
    "t": "Back in stock",
    "tPl": "Dostępność, kiedy wróci",
    "en": "The next batch in that glaze comes out of the kiln on [date]. On the product page, click Let me know, and an email will reach you the moment it's back in the shop.",
@@ -3594,7 +3597,6 @@ window.PB_SAMPLE={
    "note": "Firing dates are on the studio calendar: give the date from it, never an estimate.",
    "notePl": "Terminy wypałów są w kalendarzu pracowni: podajemy datę z kalendarza, a nie szacunkową.",
    "k": "restock zapas powiadomienie notify",
-   "intentTop": 1,
    "intents": [
     68
    ]
@@ -3714,19 +3716,18 @@ window.PB_SAMPLE={
   },
   {
    "id": "c-account-order-number",
-   "c": "account",
+   "c": "opening",
    "t": "Order number, where to find it",
    "tPl": "Numer zamówienia, gdzie go znaleźć",
    "en": "Could you send me the order number, {PAX}? It's at the top of the confirmation email. If that email is hard to find, the address you ordered with works as well, and I'll find the order from that.",
    "pl": "Czy mogę prosić o numer zamówienia, {PAX}? Jest na górze maila z potwierdzeniem. Jeśli trudno go znaleźć, wystarczy adres e-mail użyty przy zamówieniu, a zamówienie odszukam po nim.",
    "k": "numer number zamówienie order potwierdzenie confirmation",
    "firstOnly": 1,
-   "allIntents": 1,
    "paxVoc": 1
   },
   {
    "id": "c-account-privacy-confirming-the-email",
-   "c": "account",
+   "c": "opening",
    "t": "Privacy, confirming the email",
    "tPl": "Prywatność, potwierdzenie adresu",
    "en": "Before I go into the order, {PAX}, could you confirm the email address it was placed with? It's only to make sure I'm talking to the right person, and it keeps your details where they belong.",
@@ -3735,7 +3736,6 @@ window.PB_SAMPLE={
    "notePl": "Przed podaniem na czacie adresu, płatności lub faktury.",
    "k": "prywatność privacy potwierdzenie verify tożsamość identity adres address",
    "firstOnly": 1,
-   "allIntents": 1,
    "paxVoc": 1
   },
   {
@@ -3834,7 +3834,8 @@ window.PB_SAMPLE={
   "gift-cards": "Karty podarunkowe",
   "trade": "Kawiarnie i firmy",
   "availability": "Dostępność",
-  "account": "Konto i newsletter"
+  "account": "Konto i newsletter",
+  "often-asked": "Częste pytania"
  },
  "who": [
   "Zosia",

@@ -65,6 +65,9 @@ const EXPORT_LOSS = {
   exported: "exported dropped, format 2 records no time of export",
 };
 
+/* The two card marks format 2 no longer has. */
+const MARK_LOSS = "allIntents and intentTop dropped, format 2 has neither";
+
 /* What the way back does to a body's preposition that format 1 cannot carry, each by its loss: a body
    that differs is declared only where these, and nothing else, turn it into what came back. */
 function prepositionLosses(was, now, code) {
@@ -86,8 +89,8 @@ function v1ClauseBorrowed(before, after, code) {
     && written.every((v, i) => v === (own(i).trim() ? own(i) : String(topics[i] || "").trim()));
 }
 
-/* Three losses are the format's own decisions rather than faults, and each is counted so that
-   a fourth cannot hide among them. */
+/* Each loss here is the format's own decision rather than a fault, and each is counted so that
+   another cannot hide among them. */
 function classify(diffs, before, after) {
   const declared = { "intents.cat dropped, it decided nothing after 1.6.0": 0,
                      "card id assigned at conversion, the file carried none it could keep": 0,
@@ -98,7 +101,7 @@ function classify(diffs, before, after) {
                      "roles.opener dropped, that role no longer exists": 0,
                      [EXPORT_LOSS.name]: 0, [EXPORT_LOSS.exported]: 0,
                      [SCENARIO_LOSS.english]: 0, [SCENARIO_LOSS.away]: 0, [SCENARIO_LOSS.hand]: 0,
-                     [SCENARIO_LOSS.nominative]: 0 };
+                     [SCENARIO_LOSS.nominative]: 0, [MARK_LOSS]: 0 };
   const unexpected = [];
   /* `always` is a set the engine resolves against the categories that exist, so the order it
      is written in decides nothing. Declared only where the MEMBERS are the same: a lost role
@@ -126,6 +129,7 @@ function classify(diffs, before, after) {
     const clause = d.path.match(/^intents\.(en|pl)(?:\[\d+\]|\.length)?$/);
     if (clause && v1ClauseBorrowed(before, after, clause[1])) { declared[SCENARIO_LOSS.nominative]++; continue; } /* plant:roundtrip-scenario-clause */
     const card = d.path.match(/^cards\[(\d+)\]\.(\w+)$/);
+    if (card && (card[2] === "allIntents" || card[2] === "intentTop") && d.kind === "only-before") { declared[MARK_LOSS]++; continue; }
     /* An id format 2 can carry must come back exactly as it went, so only the FIRST minting is
        a declared loss: a file with no id, or one shaped in a way format 2 cannot hold, had no
        identity here to keep. A legal id that moved is a fault and falls through to unexpected. */
@@ -249,4 +253,4 @@ if (process.argv[1] && import.meta.url.startsWith("file:") && resolve(process.ar
   process.exitCode = Number(passed !== checks.length);
 }
 
-export { roundTrip, walk, classify, blocksNorm, scenarioRoundTripChecks, SCENARIO_LOSS, EXPORT_LOSS };
+export { roundTrip, walk, classify, blocksNorm, scenarioRoundTripChecks, SCENARIO_LOSS, EXPORT_LOSS, MARK_LOSS };

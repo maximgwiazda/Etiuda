@@ -19,15 +19,14 @@ function normalizeCardIntents(m){
 /* THE definition of "this card belongs to this intent" - everything green derives from
    it. One function on purpose: two copies drifted the moment a third way of linking was
    added, and the pill and the cards inside it disagreed about the same intent. The links
-   are read in cardIntentLinks, which a one-pass reader shares: null for none, true for all. */
+   are read in cardIntentLinks, which a one-pass reader shares: null for none. */
 function cardIntentLinks(m){
   if(!m||m._hidden) return null;
-  if(m.allIntents) return true;               // linked to every intent, card by card
   return normalizeCardIntents(m);
 }
 function cardLinksIntent(m,want){
   const l=cardIntentLinks(m);
-  return l===true || (!!l && l.indexOf(want)>-1);
+  return !!l && l.indexOf(want)>-1;
 }
 function cardHitsSelectedIntent(m){
   if(!intentIdxs.length) return false;
@@ -41,27 +40,15 @@ function cardHitsSelectedIntent(m){
 function cardHitsAlwaysCat(m){
   return !!(intentIdxs.length && m && !m._hidden && isAlwaysCat(m.c) && !cardHitsSelectedIntent(m));
 }
-/* Lower rank sorts first: intentTop greens -> green+fav -> greens -> blue+fav -> blues
-   -> rest. INTENT-TOP OUTRANKS A STAR inside the band: a star is a fact about the agent,
-   intentTop is where this intent STARTS. The star still lifts within every band. NEVER
-   key behaviour off catalog text - a rename must not move a card between bands. */
+/* Lower rank sorts first: green+fav -> greens -> blue+fav -> blues -> fav -> rest. The
+   star lifts within every band. NEVER key behaviour off catalog text - a rename must not
+   move a card between bands. */
 function intentHitRank(m){
-  const hit=cardHitsSelectedIntent(m);
-  if(hit){
-    /* Star before "top of group", matching the band - see cmpCardDisplay. A filtered view has
-       no band, so this is the same ruling reaching the same cards by the other path. */
-    if(isFavourite(m&&m.id)) return 0;
-    if(m&&m.intentTop) return 1;
-    return 2;
-  }
-  if(cardHitsAlwaysCat(m)){
-    if(isFavourite(m&&m.id)) return 3;
-    return 4;
-  }
+  if(cardHitsSelectedIntent(m)) return isFavourite(m&&m.id) ? 0 : 1;
+  if(cardHitsAlwaysCat(m)) return isFavourite(m&&m.id) ? 2 : 3;
   /* A star lifts within EVERY band - one undifferentiated rest-rank made starring an
      unlinked card move nothing while the star lit up. */
-  if(isFavourite(m&&m.id)) return 5;
-  return 6;
+  return isFavourite(m&&m.id) ? 4 : 5;
 }
 // Sort / drag band when an intent is on (numeric). When no intent, use displayBandKey.
 function relevanceRank(m){
@@ -76,9 +63,6 @@ function relevanceRank(m){
 /* Derived: it names what will actually ring green. Role categories are left out - the
    link role puts them on every intent, and a label identical everywhere says nothing. */
 function intentTagCats(i){
-  /* Only categories this intent reaches SPECIFICALLY. A card flagged linked-to-every-intent puts
-     its category on every intent, so naming it here would repeat the same word under every row -
-     and a label identical everywhere tells you nothing while hiding the real differences. */
   const want=intentIdAt(i), out=[], seen={};
   (cards||[]).forEach(m=>{
     if(!m||!m.c||!CATS[m.c]||seen[m.c]) return;
@@ -120,18 +104,11 @@ function intentCardCounts(){
   (cards||[]).forEach(m=>{ if(m && !m._hidden) new Set(normalizeCardIntents(m)).forEach(id=>n.set(id,(n.get(id)||0)+1)); });
   return n;
 }
-/* The cards linked to every intent, read through cardIntentLinks as the conversation reads them, so a
-   put-away card is not counted. intentCardCounts leaves these out of every intent's own number. */
-function allIntentCardCount(){
-  return (cards||[]).reduce((n,m)=>n+(cardIntentLinks(m)===true?1:0),0);
-}
-
 export {
   intentTagCats,
   primaryCatLabel,
   primaryCatKeys,
   intentCardCounts,
-  allIntentCardCount,
   normalizeCardIntents,
   cardIntentLinks,
   cardLinksIntent,

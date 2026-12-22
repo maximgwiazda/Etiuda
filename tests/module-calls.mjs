@@ -1474,6 +1474,35 @@ const CARD_B = {
     () => eq(String(O.displayBandKey(CARD_A)).indexOf("gen"), 0));
   check("card-order.js", "the comparator is a number, so a sort using it is defined",
     () => eq(typeof O.cmpCardDisplay(CARD_A, CARD_B), "number"));
+  {
+    const fs = await import("node:fs");
+    const V = await import(MOD("catalog-v2.js")), CM = await import(MOD("content-model.js")), II = await import(MOD("intent-id.js"));
+    const APP = await import(MOD("app-state.js"));
+    const sample = V.catalogFromV2(JSON.parse(fs.readFileSync(join(HERE, "..", "shell", "sample-catalog.ec"), "utf8")));
+    check("card-order.js", "over the sample, every scenario lists the same with the old marks on replies as without them", () => {
+      const had = { en: CM.SW_STORE.en.slice(), ids: CM.SW_IDS.slice(), order: II.intentOrder, cards: APP.cards, idxs: APP.intentIdxs };
+      try {
+        CM.SW_STORE.en.length = 0; sample.intents.en.forEach(x => CM.SW_STORE.en.push(x));
+        CM.setIntentIds(sample.intentIds); II.snapshotBaseIntents();
+        const listed = marked => {
+          APP.setCards(sample.cards.map((m, i) => Object.assign({}, m, marked && i % 3 === 0 ? { allIntents: 1 } : {},
+            marked && i % 5 === 0 ? { intentTop: 1 } : {})));
+          O.cardOrderTouched();
+          return sample.intentIds.map((_, i) => {
+            APP.setIntentIdxs([i]);
+            return APP.cards.slice().sort(O.cmpCardDisplay).map(m => m.id).join(" ");
+          });
+        };
+        const plain = listed(false), marked = listed(true);
+        const moved = plain.filter((s, i) => s !== marked[i]).length;
+        return plain.length > 20 && !moved ? true : moved + " of " + plain.length + " scenarios list otherwise";
+      } finally {
+        CM.SW_STORE.en.length = 0; had.en.forEach(v => CM.SW_STORE.en.push(v));
+        CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+        APP.setCards(had.cards); APP.setIntentIdxs(had.idxs); O.cardOrderTouched();
+      }
+    });
+  }
   /* movedCardIds is asked once per built card, so a call over an order that did not move must
      not read it through, or a whole rebuild is quadratic. Counted by a proxy over pack.cardOrder
      tallying index reads; the two CONTROLS are that a move is still seen, both ways it happens. */
@@ -1734,10 +1763,10 @@ const CARD_B = {
   check("card-intent.js", "a card links the intent it names and not another",
     () => eq(C.cardLinksIntent({ intents: ["t:a-refund"] }, "t:a-refund")
       + "|" + C.cardLinksIntent({ intents: ["t:a-refund"] }, "t:a-delay"), "true|false"));
-  check("card-intent.js", "the allIntents flag links every scenario, card by card",
-    () => eq(C.cardLinksIntent({ allIntents: 1, intents: [] }, "t:anything"), true));
+  check("card-intent.js", "an old mark on a reply links nothing: it links the scenarios it names and no other",
+    () => eq(C.cardLinksIntent({ allIntents: 1, intents: [] }, "t:anything"), false));
   check("card-intent.js", "a hidden card links nothing, so hiding gets it out of the way",
-    () => eq(C.cardLinksIntent({ _hidden: 1, allIntents: 1 }, "t:anything"), false));
+    () => eq(C.cardLinksIntent({ _hidden: 1, intents: ["t:anything"] }, "t:anything"), false));
   check("card-intent.js", "with no intent chosen a favourite outranks a plain card",
     () => eq(C.relevanceRank(CARD_A) >= 0, true));
   const AS = await import(MOD("app-state.js"));
@@ -1745,7 +1774,7 @@ const CARD_B = {
     () => {
       const had = AS.cards;
       AS.setCards([{ id: "a", c: "x", intents: ["t:one", "t:one", "t:two"] }, { id: "b", intents: ["t:one"] },
-        { id: "c", allIntents: 1, intents: [] }]);
+        { id: "c", intents: [] }]);
       let n;
       try { n = C.intentCardCounts(); } finally { AS.setCards(had); }
       return eq([n.get("t:one"), n.get("t:two"), n.size].join("|"), "2|1|2");
@@ -2619,7 +2648,7 @@ const CARD_B = {
       () => {
         const CR = CAT_REL;
         AS.setCards([card("k1", "e-alpha", ["t:q3"]), card("k2", "e-beta", [5]), card("k3", "e-alpha", []),
-          Object.assign(card("k5", "e-alpha", ["t:q7"]), { _hidden: 1 }), Object.assign(card("k6", "e-beta", []), { allIntents: 1 }),
+          Object.assign(card("k5", "e-alpha", ["t:q7"]), { _hidden: 1 }), card("k6", "e-beta", []),
           card("k7", "e-none", ["t:q9"]), card("k8", "", ["t:q9"])]);
         const has = CR.intentCatSets(), bad = [];
         for (let i = 0; i < 20; i++) {
@@ -3394,7 +3423,7 @@ const CARD_B = {
   check("card-editor.js", "814Q a save writes the stamp and the list: whole into a custom entry after the carry, through the override for a catalog card",
     () => {
       const ed = src("card-editor.js"), carry = ed.indexOf("carryUnwritten(entry,"), put = ed.indexOf("if(own&&own.length) entry.next=own; else delete entry.next;");
-      return eq([carry > -1 && put > carry, ed.indexOf("intentTop,lockLang,commits,intents:intentsStored}") > -1,
+      return eq([carry > -1 && put > carry, ed.indexOf("{alt,seq,lockLang,commits,intents:intentsStored}") > -1,
         ed.indexOf("lockLang, commits}, nx.fields())") > -1].join(","), "true,true,true");
     });
   check("card-editor.js", "1007pa1 a save reads no form of address and carries no dead name fields",
@@ -4383,11 +4412,11 @@ const CARD_B = {
     check("card-editor.js", "1007pl1 the editor draws no switch, no forms of address and no name boxes on a card that carries them",
       () => { const h = run().drawn;
         return eq([h.length > 0, /id="me(Own|OwnRow|OwnBody|First|Voc)"|mf-own|mf-addr|mf-switch|meAddr_/.test(h)].join(","), "true,false"); });
-    check("card-editor.js", "1007pl2 the shape and the language are radios, and the ticks a save reads stand hidden behind them, the two ranking flags carried with no control",
+    check("card-editor.js", "1007pl2 the shape and the language are radios, the ticks a save reads stand hidden behind them, and no tick is left for the two old marks",
       () => { const h = run().drawn, hid = id => new RegExp('<input type="checkbox" id="' + id + '"[^>]* hidden').test(h);
-        return eq([["meAlt", "meSeq", "meAllIntents", "meIntentTop"].map(hid).join(""), ["plain", "alts", "steps"].every(x => h.indexOf('data-shape="' + x + '"') > -1),
+        return eq([["meAlt", "meSeq"].map(hid).join(""), /meAllIntents|meIntentTop/.test(h), ["plain", "alts", "steps"].every(x => h.indexOf('data-shape="' + x + '"') > -1),
           [""].concat(CM.CONTENT_LANGS).every(l => h.indexOf('data-v="' + l + '"') > -1), h.indexOf('id="meLockSeg"') > -1, /mf-cols|mf-pin/.test(h)].join(","),
-          "truetruetruetrue,true,true,true,false"); });
+          "truetrue,false,true,true,true,false"); });
     check("card-editor.js", "1007pl3 an own card saves without error and dead name fields are not stored",
       () => { const r = run(), e = (PK.pack.custom || []).find(x => x && x.id === "u:name-a") || {};
         return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(() => undefined))); });

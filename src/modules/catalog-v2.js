@@ -40,11 +40,10 @@ function v2CatKey(code,primary){
   if(c===v2Str(primary)) return "categories";
   return Object.prototype.hasOwnProperty.call(CAT_LABEL_KEY,c) ? CAT_LABEL_KEY[c] : ("categories:"+c);
 }
-const CARD_FLAGS=["allIntents","intentTop"];
 /* Every key this build names, on a card and in the header. ANY OTHER KEY IS CARRIED WHOLE, in the
    runtime's `ext`, so a field a newer build adds survives a round trip here. hash, sig and
-   modified are named so they are never carried: an export re-makes them. So is name, which the
-   format no longer has and no file of this build may give back. */
+   modified are named so they are never carried: an export re-makes them. So are name, allIntents and
+   intentTop, which the format no longer has and no file of this build may give back. */
 const V2_CARD_NAMED=["id","shelf","title","body","note","bodyShape","k","firstOnly","allIntents","intentTop",
   "paxVoc","paxOwn","address","lockLang","requests","retired","next","commits","changedAt","from"];
 const V2_HEAD_NAMED=["format","kind","id","rev","date","langs","commentLang","tags","cards","role","facts",
@@ -732,7 +731,6 @@ function catalogFromV2(data){
     if(c.k) m.k=v2Str(c.k);
     if(c.bodyShape==="steps"){ m.alt=1; m.seq=1; }
     else if(c.bodyShape==="alts"){ m.alt=1; }
-    CARD_FLAGS.forEach(f=>{ if(c[f]) m[f]=1; });
     if(c.lockLang) m.lockLang=v2Str(c.lockLang);
     const links=(Array.isArray(c.requests)?c.requests:[]).map(id=>idxOf[v2Str(id)]).filter(i=>i!=null);
     if(links.length) m.intents=links;
@@ -853,7 +851,6 @@ function catalogToV2(c,opts){
     });
     card.bodyShape=shaped;
     const k=v2Str(m.k).trim(); if(k) card.k=k;
-    CARD_FLAGS.forEach(f=>{ if(m[f]) card[f]=true; });
     if(m.lockLang) card.lockLang=v2Str(m.lockLang);
     if(m.retired) card.retired=true;
     if(m.commits) card.commits=true;

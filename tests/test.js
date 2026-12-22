@@ -1757,15 +1757,12 @@ function v2Fns(src = sourceText()) {
     "const V2_GREET_PARTS=", "function v2BodyProblems(", "const V2_LANG_RE=", "function v2LangProblems(",
     "const V2_SHA_RE=", "function v2Missing(", "function v2FlagProblem(", "function v2NextProblems(",
     "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(", "function v2ScenarioForm(",
-    /* CARD_FLAGS is spelled out to its first member: card-fields.js declares the same name
-       and comes first in the source document, so the bare marker slices the wrong one. */
     "const V2_CARD_NAMED=", "const V2_HEAD_NAMED=", "function v2Copy(", "function v2Put(",
     "function v2Extra(", "function v2Restore(", "function v2ChangedAt(",
     "const CARD_KEY=", "const REQ_KEY=", "const V2_RUNTIME_FIELD=", "function v2ColKey(",
     "const CAT_LABEL_KEY=", "function v2CatKey(",
     "const CONTENT_LANGS=", "const BUILT_IN_LANGS=", "function catalogLangs(", "const INTENT_FIELD_KEY=", "function langColumn(",
     "function intentFieldKey(", "function catalogIntentCount(",
-    'const CARD_FLAGS=["allIntents"',
     "function v2Mark(", "function v2Unmark(", "function v2AltLabel(", "function v2PartText(",
     "function catalogToV2(",
     "function catalogFromV2(",
@@ -7041,7 +7038,7 @@ function rankForQuery(F, cards, query, intentIdx) {
   F.setPicked(intentIdx == null ? [] : [intentIdx]);
   const aterms = F.intentAffinityGroups();
   const linked = m => intentIdx == null ? false
-    : !!(m && (m.allIntents || (Array.isArray(m.intents) && m.intents.indexOf(intentIdx) > -1)));
+    : !!(m && Array.isArray(m.intents) && m.intents.indexOf(intentIdx) > -1);
   /* Spell correction happens in cardSearchTerms() in the app, which needs the DOM. Applying the
      same per-term correction here keeps the eval ranking the query the app would actually run. */
   const terms = F.foldDiacritics(String(query || "").trim().toLowerCase()).split(/\s+/).filter(Boolean)
