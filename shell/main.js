@@ -97,7 +97,7 @@ function notifyFirstClose(opts) {
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
 /* Which catalog files are carried or copied: the sync, the set-aside, Reset's warning, Reset's removal and keepCatalogCopy read the same. */
 const { CATALOG_RE: CATALOG_NAME_RE } = require(path.join(__dirname, "sync", "sync.cjs"));
-const { honourPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
+const { honourPendingReset, holdPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
 /* THE EMBEDDED MODEL, where the package carries it beside the asar; a copy of the shell without these files suggests by words. */
 let embedLib = null;
@@ -9128,6 +9128,8 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   /* Nothing goes while something still waits to sync, until the person has read that it will be lost (`read`, after resetSend said so). */
   const waits = resetSyncOn() && !(read === true && !!who && resetRead === who) ? resetWaits() : "";
   if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
+  /* What an earlier Reset still owes is read before anything is sent: while its file is held, this one could not add to it. */
+  try { resetLeaveRead(); } catch (err) { return { ok: false, reason: "held", changed: false, paths: [path.basename(resetLeaveFile())] }; } /* plant:reset-leave-first */
   /* The store is left first, its sync stopped before: a cycle ending before the leave reaches the relay would send the place and let the note
      of it go. Where the list moves at each try nothing has been sent or removed yet, and nothing is. */
   const keys = storeLocal() || storeLeaveKeys();
@@ -9140,7 +9142,10 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
       resetLeaveAdd(owed);
       /* A Reset that then stops short keeps this computer's key, and it enrols again under it. */
       if (owed.store) storeAway(keys.rt, "left");
-    } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
+    } catch (err) {
+      /* Held: nothing is staged, and the sync starts again. Refused in any other way, the reset goes on, as it did before it signed out first. */
+      if (RENAME_BUSY.indexOf(err.code) >= 0) { if (keys) storeTurn(); return { ok: false, reason: "held", changed: false, paths: [path.basename(resetLeaveFile())] }; } /* plant:reset-leave-kept */
+    }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
   const userData = app.getPath("userData");
@@ -9152,6 +9157,7 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   } catch (err) { catalogSetting = err.held && deskKeys ? String(deskKeys[CATALOG_FOLDER_KEY] || "") : ""; }
   const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot(), who: who, apart: storeApart(), ownerOf: storeOwnerName });
   if (staged && staged.ok) {
+    resetNotice = null;
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
   }
@@ -9173,6 +9179,13 @@ ipcMain.handle("etiuda:reset-stop", (e) => {
   resetNotice = null;
   return resetStop();
 });
+/* A marker held at the start says that its Reset waits as soon as it reads, or the next start would run it over the work made since. */
+function resetMark() {
+  const again = setTimeout(() => {
+    if (resetNotice && !holdPendingReset({ userData: app.getPath("userData"), holdsLock: true })) resetMark(); /* plant:reset-mark-again */
+  }, HELD_AGAIN_MS);
+  if (again.unref) again.unref();
+}
 /* The Reset called off. A marker another program holds is asked for again until it goes, or the next start would run the Reset the person stopped. */
 function resetStop() {
   const r = stopPendingReset({ userData: app.getPath("userData"), holdsLock: true });
@@ -17057,7 +17070,8 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
       try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     }
     if (honoured && honoured.notice && Array.isArray(honoured.paths) && honoured.paths.length)
-      resetNotice = { paths: honoured.paths.slice() };
+      resetNotice = { paths: honoured.paths.slice(), unread: honoured.unread === true };
+    if (honoured && honoured.unmarked) resetMark();
   }
   catch (e) { console.error("etiuda: a pending reset could not be finished - " + (e && e.message)); }
   deskAiClearSaved();

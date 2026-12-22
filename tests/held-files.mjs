@@ -572,8 +572,43 @@ async function resetLeg() {
     hold(d.desk);
     const r = M.honourPendingReset(d.o);
     release();
-    const whole = fs.existsSync(d.desk) && fs.existsSync(d.mine), then = M.honourPendingReset(d.o);
-    check(said(r, "desk.json") && whole && then.ok === true && !fs.existsSync(d.desk) && fs.existsSync(d.mine), "a Reset does not judge the folders by a backup while the desk is held, and runs once it reads: " + brief({ r, whole, then: then.ok })); }
+    /* What the person makes after that start, and two starts later. */
+    const since = path.join(d.ud, "typing.json");
+    fs.writeFileSync(since, "since");
+    const next = M.honourPendingReset(d.o), later = M.honourPendingReset(d.o);
+    const whole = fs.existsSync(d.desk) && fs.existsSync(d.mine) && fs.existsSync(since), again = M.retryPendingReset(d.o), then = M.honourPendingReset(d.o);
+    check(said(r, "desk.json") && r.unread === true && said(next, "desk.json") && next.unread === true && said(later, "desk.json") && whole,
+      "a Reset that met a held file waits at every start after it, and takes nothing made since: " + brief({ r, next, whole }));
+    check(again.ok === true && then.ok === true && !fs.existsSync(d.desk) && !fs.existsSync(since) && !fs.existsSync(d.mark) && fs.existsSync(d.mine),
+      "Try again runs it at the next start, once: " + brief({ again: again.ok, then: then.ok })); }
+  /* A later pass of a Reset that has taken part keeps what it still owes. */
+  { const d = staged(WHO_A, WHO_A), stuck = path.join(d.ud, "stuck.txt"), doc = JSON.parse(bytesOf(d.mark));
+    fs.writeFileSync(stuck, "x");
+    fs.writeFileSync(d.mark, JSON.stringify(Object.assign(doc, { owed: [stuck], blocked: stuck, held: false })));
+    hold(d.desk);
+    const r = M.honourPendingReset(d.o);
+    release();
+    const kept = JSON.parse(bytesOf(d.mark)), next = M.honourPendingReset(d.o);
+    M.retryPendingReset(d.o);
+    const then = M.honourPendingReset(d.o);
+    check(said(r, "desk.json") && kept.held === true && kept.nonce === doc.nonce && kept.who === WHO_A && kept.owed.join() === stuck && said(next, "desk.json") && then.ok === true && !fs.existsSync(stuck) && fs.existsSync(d.desk),
+      "a Reset that has taken part and meets a held file keeps what it owes and waits: " + brief({ r, next: next.paths, then: then.ok })); }
+  /* A folder set aside whose owner cannot be read is neither left behind nor taken: the pass waits, and nothing is staged. */
+  { const d = staged(WHO_A, WHO_A), aside = path.join(d.ud, "Previous account", "2026-01-01 1200"), o = Object.assign({ who: WHO_A }, d.o, { ownerOf: () => WHO_A }), owner = path.join(aside, "owner.json");
+    const heldOwner = Object.assign({}, o, { ownerOf: () => { throw Object.assign(new Error("EBUSY"), { code: "EBUSY", held: true, path: owner }); } });
+    fs.mkdirSync(aside, { recursive: true });
+    fs.writeFileSync(path.join(aside, "desk.json"), "{}");
+    const r = M.honourPendingReset(heldOwner), was = bytesOf(d.mark), fresh = M.stageReset(heldOwner), same = bytesOf(d.mark) === was;
+    check(said(r, "owner.json") && fs.existsSync(d.desk) && fresh.ok === false && fresh.reason === "held" && String(fresh.paths) === "owner.json" && same, "a set-aside folder whose owner is held stops the pass and the staging: " + brief({ r, fresh, same }));
+    M.retryPendingReset(o);
+    check(M.honourPendingReset(o).ok === true && !fs.existsSync(aside), "let go and tried again, the person's own set-aside goes with the rest"); }
+  { const d = staged(WHO_A, WHO_A), scope = path.join(d.ud, "catalog-history", "scoped.json");
+    fs.mkdirSync(path.join(d.ud, "catalog-history", "loose"), { recursive: true });
+    fs.writeFileSync(scope, JSON.stringify({ loose: WHO_A }));
+    hold(scope);
+    const r = M.honourPendingReset(d.o);
+    release();
+    check(said(r, "scoped.json") && fs.existsSync(d.desk) && fs.existsSync(scope), "a history whose owner is held stops the pass: " + brief({ r })); }
   { const d = staged(WHO_A, WHO_A);
     hold(d.mark);
     const r = M.honourPendingReset(d.o), again = M.retryPendingReset(d.o), stop = M.stopPendingReset(d.o);
@@ -582,6 +617,22 @@ async function resetLeg() {
     check(said(r, MARK) && again.reason === "held" && again.notice === true && stop.ok === false && stop.reason === "held" && stands, "a Reset's own marker held is neither dropped nor said to be stopped: " + brief({ r, again: again.reason, stop: stop.reason, stands }));
     const done = M.stopPendingReset(d.o);
     check(done.ok === true && !fs.existsSync(d.mark) && fs.existsSync(d.desk), "let go, stopping it removes it and nothing else"); }
+  /* The marker itself held at the start takes the word that it waits as soon as it reads. */
+  { const d = staged(WHO_A, WHO_A), S = boot(d.ud, { main: MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;"), before: () => hold(d.mark) });
+    release();
+    const marked = await until(() => { try { return JSON.parse(bytesOf(d.mark)).held === true; } catch { return false; } }, 2000);
+    const next = M.honourPendingReset(d.o);
+    check(!!S && next.notice === true && fs.existsSync(d.desk), "a Reset whose marker was held at the start waits at the next one too: " + brief({ marked, next: next.paths })); }
+  /* What the Reset still owes the services is not known while its file is held: nothing is sent, nothing staged. */
+  { const ud = scratch("reset"), S = boot(ud, { tail: "\n__test.T.seat = () => { signinState().held = { provider: \"x\" }; }; __test.T.leaveAt = () => resetLeaveFile();" });
+    S.ask("etiuda:desk"); S.T.branchIdentity(true);
+    fs.writeFileSync(S.T.leaveAt(), "{}");
+    hold(S.T.leaveAt());
+    let r = null;
+    S.T.seat();
+    try { r = await S.ask("etiuda:desk-reset", true); } catch (e) { r = { threw: e.message }; }
+    release();
+    check(!!r && r.ok === false && r.reason === "held" && String(r.paths) === path.basename(S.T.leaveAt()) && !fs.existsSync(path.join(ud, MARK)) && fs.existsSync(path.join(ud, "desk.json")), "a Reset pressed while what an earlier one owes is held stages nothing, and names the file: " + brief({ r })); }
   /* A Reset stopped by the person while its marker is held is stopped once it reads. */
   { const d = staged(WHO_A, WHO_A), src = MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;");
     const S = boot(d.ud, { main: src, tail: "\n__test.T.stop = () => (typeof resetStop === \"function\" ? resetStop() : { ok: true });", before: () => hold(d.mark) });

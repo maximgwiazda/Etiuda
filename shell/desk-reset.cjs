@@ -164,10 +164,11 @@ const whoOf = v => (WHO_RE.test(String(v || "")) ? String(v) : "");
 const isDir = p => { const st = lstatOf(p); return !!st && st.isDirectory() && !st.isSymbolicLink(); };
 /* ONE PERSON'S RESET NEVER REMOVES ANOTHER'S WORK. Of those two folders, what is the resetting person's own (`who`, the store's account
    key), in the order it goes, and what stays: another's, and whatever names no owner or cannot be read; with `who` "", all of it.
-   `ownerOf` answers the account a set-aside folder names, or "". A link names none. */
+   `ownerOf` answers the account a set-aside folder names, or "". A link names none. Thrown while what names an owner is held: taken as
+   nobody's, the person's own work would stay behind a Reset said to be done. */
 function splitWork(user, who, ownerOf) {
   const own = [], stays = [];
-  const owner = dir => { try { return whoOf(ownerOf(dir)); } catch (e) { return ""; } };
+  const owner = dir => { try { return whoOf(ownerOf(dir)); } catch (e) { if (e.held) throw e; return ""; } }; /* plant:reset-owner-held */
   const inside = (dir, take) => {
     if (!lstatOf(dir)) return;
     let names = null;
@@ -187,7 +188,7 @@ function splitWork(user, who, ownerOf) {
   inside(path.join(user, HISTORY_DIR), (dir, names) => {
     const scope = path.join(dir, HISTORY_SCOPE);
     let mark = null, loose = false;
-    try { mark = JSON.parse(readHeld(scope, "utf8")); } catch (e) { mark = null; }
+    try { mark = JSON.parse(readHeld(scope, "utf8")); } catch (e) { if (e.held) throw e; mark = null; }
     names.filter(n => n !== HISTORY_SCOPE).forEach(n => {
       const at = path.join(dir, n), whose = WHO_RE.test(n) && isDir(at) ? n : whoOf(mark && mark.loose);
       const mine = !!who && whose === who; /* plant:reset-keep-versions */
@@ -432,13 +433,18 @@ function applyOwed(doc, roots) {
 }
 
 function commitReset(opts) {
-  const plan = planReset(opts);
+  return commitPlan(planReset(opts));
+}
+function commitPlan(plan) {
   if (!plan.ok) return plan;
   return Object.assign({ keep: plan.keep, remove: plan.remove }, applyReset(plan));
 }
 
+/* Nothing is staged on what cannot be read: {reason: "held", paths} names the file in the way. */
+function stageHeld(file) { return { ok: false, reason: "held", changed: false, paths: noticePaths(file) }; }
 function stageReset(opts) {
-  const plan = planReset(opts || {});
+  let plan = null;
+  try { plan = planReset(opts || {}); } catch (e) { if (e.held) return stageHeld(heldFile(e)); throw e; }
   if (!plan.ok) return { ok: false, reason: "refused", changed: false, detail: plan.detail || "" };
   const user = plan.userData;
   const marker = path.join(user, MARKER_NAME);
@@ -450,7 +456,7 @@ function stageReset(opts) {
     fs.renameSync(tmp, marker);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (err) { /* the marker was not written */ }
-    return { ok: false, reason: "refused", changed: false };
+    return HELD_CODES.indexOf(e.code) >= 0 ? stageHeld(marker) : { ok: false, reason: "refused", changed: false };
   }
   return { ok: true, changed: false, marker: marker };
 }
@@ -509,7 +515,7 @@ function honourPendingReset(opts) {
   let doc = null, bytes = null;
   try { bytes = readHeld(marker); doc = JSON.parse(bytes.toString("utf8")); }
   catch (e) {
-    if (e.held) return heldPass(e.held);
+    if (e.held) return heldPass(user, null, e);
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
@@ -524,10 +530,18 @@ function honourPendingReset(opts) {
   /* Another account's desk since an unfinished pass: the Reset ends there, and nothing of that account's goes. */
   let now = "", facts = null;
   try { now = deskWho(user); facts = deskFacts(user); }
-  catch (e) { if (e.held) return heldPass(e.held); throw e; } /* plant:reset-pass-held */
+  catch (e) { if (e.held) return heldPass(user, doc, e); throw e; } /* plant:reset-pass-held */
   if (whoOf(doc.who) && now && now !== whoOf(doc.who)) {
     retireMarker(marker, user, bytes);
     return { pending: false, changed: false };
+  }
+  /* A pass that met a held file, or left something owed, waits for Try again, however many starts come first. */
+  const owes = Array.isArray(doc.owed) && doc.owed.length > 0;
+  if (doc.held === true || (owes && doc.held !== false)) { /* plant:reset-held-waits */
+    return {
+      pending: true, ok: false, changed: false, notice: true, unread: !!doc.unread,
+      paths: noticePaths(doc.unread || doc.blocked || (owes ? doc.owed[0] : marker)), owed: owes ? doc.owed : []
+    };
   }
   let own = "";
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
@@ -538,19 +552,10 @@ function honourPendingReset(opts) {
     defaultCatalog: own, defaultDeskRoot: ownTop, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
     deskIds: facts.ids, place: facts.place, who: whoOf(doc.who), apart: doc.apart === true, ownerOf: opts.ownerOf
   };
-  let done;
-  if (Array.isArray(doc.owed) && doc.owed.length) {
-    if (doc.held !== false) {
-      const blocked = doc.blocked || doc.owed[0];
-      return {
-        pending: true, ok: false, changed: false, notice: true,
-        paths: noticePaths(blocked), owed: doc.owed
-      };
-    }
-    const plan = planReset(planOpts);
-    if (!plan.ok) return { pending: true, ok: false, changed: false };
-    done = applyOwed(doc, plan.roots);
-  } else done = commitReset(planOpts);
+  let plan = null;
+  try { plan = planReset(planOpts); } catch (e) { if (e.held) return heldPass(user, doc, e); throw e; }
+  if (owes && !plan.ok) return { pending: true, ok: false, changed: false };
+  const done = owes ? applyOwed(doc, plan.roots) : commitPlan(plan);
   if (done && done.ok) {
     retireMarker(marker, user, bytes);
     return { pending: true, ok: true, changed: true };
@@ -558,8 +563,23 @@ function honourPendingReset(opts) {
   return rememberOwed(user, doc, done);
 }
 
-/* The pass not begun, since a file it judges by is held: nothing is removed, the marker stands, and the person is told what is in the way. */
-function heldPass(file) { return { pending: true, ok: false, changed: false, notice: true, paths: noticePaths(file) }; }
+const heldFile = e => (typeof e.held === "string" ? e.held : String(e.path || ""));
+/* The pass not begun, since a file it judges by is held: nothing is removed, and the person is told what is in the way (`unread`). The marker
+   says so too, so no later start runs the Reset over work made since; `unmarked` where it did not take that. */
+function heldPass(user, doc, e) {
+  const file = heldFile(e) || path.join(user, MARKER_NAME);
+  const marked = !!doc && writeMarker(user, Object.assign({}, doc, { held: true, unread: file })); /* plant:reset-held-kept */
+  return { pending: true, ok: false, changed: false, notice: true, unread: true, unmarked: !marked, paths: noticePaths(file) };
+}
+/* The same word put on a marker that was itself held. Answers whether nothing is left to mark. */
+function holdPendingReset(opts) {
+  if (!opts || opts.holdsLock !== true || !path.isAbsolute(String(opts.userData || ""))) return true;
+  const user = path.resolve(String(opts.userData)), marker = path.join(user, MARKER_NAME);
+  let doc = null;
+  try { doc = JSON.parse(readHeld(marker, "utf8")); } catch (e) { return !e.held; }
+  if (!doc || doc.v !== 1 || doc.held === true) return true;
+  return writeMarker(user, Object.assign(doc, { held: true, unread: marker }));
+}
 /* Whose desk store.json names now, or "". It goes last in a pass, so while a Reset is unfinished it still names the person resetting.
    Thrown while it is held: read as nobody's, one person's Reset would take the work of another who signed in since. */
 function deskWho(user) {
@@ -582,7 +602,8 @@ function writeMarker(user, doc) {
   const tmp = marker + ".tmp";
   try {
     fs.writeFileSync(tmp, JSON.stringify(doc));
-    fs.renameSync(tmp, marker);
+    const err = attempt(() => fs.renameSync(tmp, marker));
+    if (err) throw err;
     return true;
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (err) { /* the marker was not written */ }
@@ -630,7 +651,7 @@ function retryPendingReset(opts) {
   let doc = null;
   try { doc = JSON.parse(readHeld(marker, "utf8")); }
   catch (e) {
-    if (e.held) return Object.assign(heldPass(e.held), { reason: "held" });
+    if (e.held) return Object.assign(heldPass(user, null, e), { reason: "held" });
     dropMarker(marker);
     return { ok: false, reason: "refused", changed: false };
   }
@@ -639,6 +660,7 @@ function retryPendingReset(opts) {
     return { ok: false, reason: "refused", changed: false };
   }
   doc.held = false;
+  delete doc.unread;
   if (!writeMarker(user, doc)) return { ok: false, reason: "refused", changed: false };
   return { ok: true, changed: false, marker: marker };
 }
@@ -661,7 +683,7 @@ const RESET_NOTICE_CHANNEL = "etiuda:reset-unfinished";
 function deliverResetNotice(win, notice) {
   const paths = notice && Array.isArray(notice.paths) ? notice.paths.filter(p => typeof p === "string" && p) : [];
   if (!paths.length || !win || !win.webContents || typeof win.webContents.send !== "function") return false;
-  win.webContents.send(RESET_NOTICE_CHANNEL, { paths: paths });
+  win.webContents.send(RESET_NOTICE_CHANNEL, { paths: paths, unread: notice.unread === true });
   return true;
 }
 
@@ -685,6 +707,7 @@ module.exports = {
   commitReset: commitReset,
   stageReset: stageReset,
   honourPendingReset: honourPendingReset,
+  holdPendingReset: holdPendingReset,
   retryPendingReset: retryPendingReset,
   stopPendingReset: stopPendingReset,
   deliverResetNotice: deliverResetNotice,
