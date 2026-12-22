@@ -1659,7 +1659,7 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
     const pinned = { open: word(host().querySelector("#mgCatOpen")), change: !!host().querySelector("#mgCatFolder") };
     /* Under 720px of panel a row stacks its parts (MOVED: under about 760px of list the edition and the contents folded under the name). */
     const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
-    const fold = /@container \(max-width:719px\)\{[^@]*#mgCatList \.ec-row\{display:flex;flex-direction:column/.test(tpl);
+    const fold = /@container \(max-width:719px\)\{[^@]*#mgCatList \.ec-row\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/.test(tpl);
     const got = { none, on, actWords, namesOk, cols, pills, pillRow, gone, line, path: word(pathEl), open, change, pinned, fold };
     const want = { none: ["Catalogs"], on: ["Team catalogs", "Personal catalogs"], actWords: ["Load", "Eject", "Load"], namesOk: true, cols: true, pills: ["In use"], pillRow: "In use", gone: true,
       line: "Catalog folder", path: shownDir, open: "Open folder", change: "Change folder…", pinned: { open: "Open folder", change: false }, fold: true };
