@@ -20,6 +20,7 @@
  *   facts-undo               Quick facts dropped by Esc or Cancel come back by Undo
  *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
  *   rename-language          the Library's category row writes the name in the language it shows
+ *   facts-edition            an edited Quick facts takes the new edition's words in, keeping the desk's own
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -43,7 +44,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 26;
+const EXPECTED = 27;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -347,6 +348,11 @@ const approvedHeld = r => r.marker.stored === null && r.marker.kept && r.marker.
 
 async function main() {
   {
+    const r = await factsOverEdition();
+    check(r.fee && !r.oldFee && r.added && r.hours && r.own,
+      "facts-edition a new edition's Quick facts are seen over the desk's own edit, which is kept beside them", r);
+  }
+  {
     const r = await renamedInPolish();
     check(r.before === "W trakcie" && r.polish === "Nowa nazwa" && r.english === "Holding",
       "rename-language a category renamed in the Library under the Polish interface takes the Polish name and keeps the English", r);
@@ -517,6 +523,30 @@ async function renamedInPolish() {
     const polish = await page.evaluate(k => CATS[k], key);
     await page.evaluate(() => setUiLang("en"));
     return { before, polish, english: await page.evaluate(k => CATS[k], key) };
+  });
+}
+
+/* facts-edition. Quick facts edited on the desk, then a new edition of the catalog with other words in them. */
+async function factsOverEdition() {
+  const NEXT = clone(SAMPLE);
+  NEXT.rev = SAMPLE.rev + 1;
+  NEXT.facts = SAMPLE.facts.replace("courier 18", "courier 22") + "\nClosed on 24 December.";
+  return scene(keptLab, "etiuda.html", async page => {
+    const mine = SAMPLE.facts.replace("9:00 to 20:00.", "9:00 to 21:00.") + "\nMy own line.";
+    await page.evaluate(text => {
+      if (!factsPanelOpen()) toggleFactsPanel();
+      document.getElementById("factsEditBtn").click();
+      document.getElementById("factsEdit").value = text;
+      document.getElementById("factsSaveBtn").click();
+    }, mine);
+    await settle(page);
+    await take(page, NEXT);
+    await settle(page);
+    return page.evaluate(() => {
+      const shown = document.getElementById("facts").textContent, has = s => shown.indexOf(s) >= 0;
+      return { fee: has("courier 22"), oldFee: has("courier 18"), added: has("Closed on 24 December."), hours: has("9:00 to 21:00."),
+        own: has("My own line.") };
+    });
   });
 }
 

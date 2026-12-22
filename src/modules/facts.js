@@ -28,8 +28,71 @@ function getFactsText(){
 function factsIsCustom(){
   return !!(pack && typeof pack.facts==="string" && pack.facts!==defaultFacts());
 }
+/* The lines of `to` that stand where `from` differs, each run as {a, b, add}: from[a..b] replaced by add. The runs
+   kept are a longest common sequence of lines. */
+function lineRuns(from,to){
+  const n=from.length, m=to.length, L=[];
+  for(let i=n;i>=0;i--){
+    L[i]=new Array(m+1).fill(0);
+    if(i<n) for(let j=m-1;j>=0;j--) L[i][j]=from[i]===to[j] ? L[i+1][j+1]+1 : Math.max(L[i+1][j], L[i][j+1]);
+  }
+  const out=[];
+  let i=0, j=0, run=null;
+  while(i<n || j<m){
+    if(i<n && j<m && from[i]===to[j]){ if(run) out.push(run); run=null; i++; j++; continue; }
+    if(!run) run={a:i, b:i, add:[]};
+    if(j>=m || (i<n && L[i+1][j]>=L[i][j+1])) run.b=++i; else run.add.push(to[j++]);
+  }
+  if(run) out.push(run);
+  return out;
+}
+/* THE DESK'S OWN EDIT OVER NEW QUICK FACTS. What only one side changed is taken as that side has it; where both changed
+   the same lines, the catalog's stand first and the lines the desk wrote follow, so neither is lost. */
+function mergeFacts(base,mine,theirs){
+  const split=x=>String(x).split(/\r?\n/);
+  const o=split(base), own=lineRuns(o,split(mine)), cat=lineRuns(o,split(theirs));
+  const out=[];
+  let at=0, i=0, j=0;
+  while(i<own.length || j<cat.length){
+    const first=j>=cat.length || (i<own.length && own[i].a<cat[j].a) ? own[i] : cat[j];
+    const a=first.a, mineRuns=[], theirRuns=[];
+    let b=first.b;
+    const meets=r=>!!r && (r.a<b || r.a===a);
+    for(;;){
+      if(meets(cat[j])){ b=Math.max(b,cat[j].b); theirRuns.push(cat[j++]); }
+      else if(meets(own[i])){ b=Math.max(b,own[i].b); mineRuns.push(own[i++]); }
+      else break;
+    }
+    const side=runs=>{
+      const r=[];
+      let p=a;
+      runs.forEach(x=>{ r.push(...o.slice(p,x.a), ...x.add); p=x.b; });
+      return r.concat(o.slice(p,b));
+    };
+    out.push(...o.slice(at,a));
+    if(!mineRuns.length) out.push(...side(theirRuns));
+    else if(!theirRuns.length) out.push(...side(mineRuns));
+    else{
+      const theirsNow=side(theirRuns);
+      out.push(...theirsNow);
+      mineRuns.forEach(x=>x.add.forEach(line=>{ if(line.trim() && theirsNow.indexOf(line)<0) out.push(line); }));
+    }
+    at=b;
+  }
+  return out.concat(o.slice(at)).join("\n");
+}
+/* An edit remembers the catalog's words it was made over (`pack.factsBase`); where the catalog in use now says otherwise,
+   its words are taken into the edit, so they are seen. */
+function settleFacts(){
+  if(typeof pack.facts!=="string" || FACTS===FACTS_BUILT_IN || pack.factsBase===FACTS) return;
+  if(typeof pack.factsBase==="string") pack.facts=mergeFacts(pack.factsBase, pack.facts, FACTS);
+  pack.factsBase=FACTS;
+  if(pack.facts===FACTS){ pack.facts=null; delete pack.factsBase; }
+  savePack();
+}
 function renderFacts(){
   leaveFactsEdit();
+  settleFacts();
   const el=$("#facts");
   if(!el) return;
   const s=getFactsText();
@@ -112,8 +175,8 @@ function exitFactsEdit(save,discard){
   const ta=$("#factsEdit");
   if(save){
     const next=ta?ta.value:getFactsText();
-    if(next===defaultFacts()) pack.facts=null;
-    else pack.facts=next;
+    if(next===defaultFacts()){ pack.facts=null; delete pack.factsBase; }
+    else{ pack.facts=next; if(FACTS!==FACTS_BUILT_IN) pack.factsBase=FACTS; }
     const stored=savePack();
     renderFacts();
     factsDrafts.delete(eLayer());
@@ -182,15 +245,16 @@ function wireFactsEditor(){
   if(resetBtn) resetBtn.onclick=e=>{
     e.stopPropagation();
     const from=originOf(resetBtn, ()=>$("#factsEditBtn"));
-    const was=pack.facts;
+    const was=pack.facts, over=pack.factsBase;
     pack.facts=null;
+    delete pack.factsBase;
     savePack();
     factsDrafts.delete(eLayer());
     if(ta) ta.value=defaultFacts();
     renderFacts();
     setFactsEditMode(false);
     offerUndo("Built-in quick facts restored", ()=>{
-      pack.facts=was; savePack();
+      pack.facts=was; if(typeof over==="string") pack.factsBase=over; savePack();
       if(ta) ta.value=(was!=null)?was:defaultFacts();
       renderFacts();
     }, null, from);
