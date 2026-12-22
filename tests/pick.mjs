@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 214 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 217 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3014,6 +3014,51 @@ try {
   check(whoTab && whoTab.who === tabNow && tabNow === "Jan" && !/Anna/.test(tabNow),
     "1u with a conversation open, the picker's answer is that conversation's own label, which now carries the name (the first name, as a tab shows it): " + JSON.stringify([whoTab && whoTab.who, tabNow]));
   pickAnswer("who", { name: "Anna Nowak" });
+
+  /* A SCREEN TAB IN FRONT IS NOT THE CONVERSATION: the picker reads and writes the record of the conversation in hand. */
+  {
+    const SCR = await import(MOD("screen-tabs.js")), CM = await import(MOD("content-model.js")), GD = await import(MOD("gender-drum.js"));
+    const had = CM.SW_STORE.en.slice(), hadIds = CM.SW_IDS.slice(), cardsWere = AS.cards.slice();
+    CM.SW_STORE.en.length = 0; CM.SW_STORE.en.push("lantern"); CM.setIntentIds(["wick"]);
+    AS.setCards([{ id: "c-about", c: "orders", t: "About", en: "Hello {PAX}, about {SCENARIO_INSTRUMENTAL}, {GENDER:he|she|they}." }]);
+    TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+    const box = document.getElementById("pax");
+    box.value = "Anna Nowak"; TB.scheduleTabSave();
+    GD.setHandGender("m");
+    pickAnswer("suggest-take", { id: "t:wick" });
+    const held = TB.tabs[0];
+    SCR.openScreenTab("settings");
+    const got = pickAnswer("open"), text = (pickAnswer("copy", { id: "c-about", vi: 0 }) || {}).text;
+    check(box.value === "" && got.name === "Anna Nowak" && got.who === "Anna" && got.picked.join() === "t:wick" && text === "Hello Anna, about lantern, he."
+      && held.log.length === 1,
+      "cv1 with a screen tab in front the picker answers with the conversation's own name, scenario and gender, and its copy is filled and kept there: "
+      + JSON.stringify([got.name, got.who, got.picked, text, held.log.length]));
+    const named = pickAnswer("who", { name: "Piotr Nowak" });
+    pickAnswer("lang");
+    await tick(300);
+    const saved = JSON.parse(ST.ssGet(TB.TAB_KEY)).tabs[0];
+    const kept = [named.name, box.value, held.pax, held.lang, saved.pax, saved.lang];
+    SCR.closeScreenTab("settings");
+    check(JSON.stringify(kept) === JSON.stringify(["Piotr Nowak", "", "Piotr Nowak", "pl", "Piotr Nowak", "pl"]) && box.value === "Piotr Nowak" && AS.lang === "pl",
+      "cv2 a name and a language set in the picker then are the conversation's, saved at once and there when the screen closes: " + JSON.stringify([kept, box.value, AS.lang]));
+    pickAnswer("lang");
+    TB.addTab();
+    box.value = "Jan Kowalski"; TB.scheduleTabSave();
+    SCR.openScreenTab("settings");
+    const stepped = pickAnswer("tab", { id: "tabNext" });
+    SCR.openScreenTab("settings");
+    let asked = null;
+    navigator.clipboard = { writeText: t => { asked = t; return { then() {} }; } };
+    pickAnswer("ask", { id: "c-about", vi: 0 });
+    navigator.clipboard = null;
+    check(stepped.name === "Piotr Nowak" && stepped.who === "Piotr" && /^Hello Piotr, about lantern, /.test(String(asked)) && !SCR.screenOn,
+      "cv3 the picker's tab keys step between conversations alone, from the one in hand, and its question to the desk brings that conversation in front: "
+      + JSON.stringify([stepped.name, stepped.who, asked, SCR.screenOn]));
+    SCR.closeScreenTab("settings");
+    AS.setIntentIdxs([]); AS.setCards(cardsWere);
+    CM.SW_STORE.en.length = 0; had.forEach(w => CM.SW_STORE.en.push(w)); CM.setIntentIds(hadIds);
+  }
+
   const SEQ = { id: "c-seq", c: "orders", t: "Sequence", alt: 1, seq: 1, en: "Step 1\n\nStep 2\n\nStep 3", next: [{ to: "c-b" }] };
   deskOf([SEQ, A, B]);
   rest();

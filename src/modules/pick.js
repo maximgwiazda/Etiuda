@@ -22,7 +22,7 @@ import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js"
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
 import { pickIntent } from "./intent-pick.js";
 import { buildSuggestModel } from "./clip-suggest.js";
-import { activeTabName } from "./tabs.js";
+import { activeTabName, frontConversation, stepConversation, withConversation } from "./tabs.js";
 import { tourHeardPick, tourPickBubble, tourPickGo } from "./tour.js";
 import { hooks } from "./hooks.js";
 import { dockNow } from "./next-dock.js";
@@ -400,10 +400,22 @@ function suggestModel(){
 }
 /* Ops whose refusal shape is an empty reply list, which the picker already paints as nothing to show. */
 const PICK_EMPTY_OPS=new Set(["find","who","tab","lang","suggest-take","suggest-rows"]);
+/* What reads or writes the conversation in hand, whichever tab of the desk is in front. */
+const PICK_HAND_OPS=new Set(["open","suggest-take","suggest-rows","who","tab","lang","find","copy"]);
 function answerPick(op,argText){
   if(!deskWorks()) return PICK_EMPTY_OPS.has(op) ? {rows:[], count:""} : null; /* plant:pick-ask-works */
   let a={};
   try{ a=JSON.parse(String(argText||"{}"))||{}; }catch(e){ a={}; }
+  if(op==="tab"){
+    if(a.id==="tabNew") runShortcut(a.id);
+    else if(a.id==="tabNext" || a.id==="tabPrev") stepConversation(a.id==="tabNext" ? 1 : -1);
+    else return null;
+  }
+  /* The desk's question is asked in its window, where the conversation's name and role stand. */
+  if(op==="ask") frontConversation();
+  return PICK_HAND_OPS.has(op) ? withConversation(()=>pickOp(op,a)) : pickOp(op,a);
+}
+function pickOp(op,a){
   if(op==="open"){
     try{ tourHeardPick(); }catch(e){}
     const paxVal=pickDeskPax();
@@ -449,8 +461,6 @@ function answerPick(op,argText){
     return found && {rows:found.rows, count:found.count};
   }
   if(op==="tab"){
-    if(a.id!=="tabNext" && a.id!=="tabPrev" && a.id!=="tabNew") return null;
-    runShortcut(a.id);
     const paxVal=pickDeskPax();
     const out=Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
     if(a.id==="tabNew") out.fresh=true;

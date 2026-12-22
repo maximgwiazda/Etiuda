@@ -14137,6 +14137,7 @@ What is typed here stays in this browser.`;
     escapeLadderStep: () => escapeLadderStep,
     finishTabRename: () => finishTabRename,
     fitTabLabels: () => fitTabLabels,
+    frontConversation: () => frontConversation,
     getActiveTabId: () => getActiveTabId,
     getTabOrder: () => getTabOrder,
     giveTypingDue: () => giveTypingDue,
@@ -14151,6 +14152,7 @@ What is typed here stays in this browser.`;
     setTabBeads: () => setTabBeads,
     settleBarWidth: () => settleBarWidth,
     snapshotActiveTab: () => snapshotActiveTab,
+    stepConversation: () => stepConversation,
     stepTab: () => stepTab,
     switchTab: () => switchTab,
     syncTabBeads: () => syncTabBeads,
@@ -14167,7 +14169,8 @@ What is typed here stays in this browser.`;
     tabs: () => tabs,
     watchTabPath: () => watchTabPath,
     wireTabDrag: () => wireTabDrag,
-    wireTabListBeforeOpen: () => wireTabListBeforeOpen
+    wireTabListBeforeOpen: () => wireTabListBeforeOpen,
+    withConversation: () => withConversation
   });
 
   // src/modules/sx-icons.js
@@ -15475,6 +15478,37 @@ What is typed here stays in this browser.`;
     const i = tabs.findIndex((x) => x.id === activeTabId);
     if (i < 0) return "";
     return tabLabel(Object.assign({}, tabs[i], { pax: pax ? pax.value : tabs[i].pax }), i);
+  }
+  function withConversation(go) {
+    const tb = screenOn && tabs.find((x) => x.id === activeTabId);
+    if (!tb || !pax) return go();
+    const find = intentEl ? intentEl.value : "", scroll = tb.scrollY, was = String(tb.pax || "").trim();
+    pax.value = tb.pax || "";
+    putHandGender(tb.gender);
+    if (intentEl) intentEl.value = tb.intentBox || "";
+    try {
+      return go();
+    } finally {
+      snapshotActiveTab(true);
+      tb.scrollY = scroll;
+      if (String(tb.pax || "").trim()) tb.paxNamed = true;
+      else if (was) endPaxConversation(tb);
+      pax.value = "";
+      if (intentEl) {
+        intentEl.value = find;
+        intentEl.classList.toggle("set", !!find.trim());
+        syncIntentClearBtns();
+      }
+      drawTabs();
+      saveTabSession();
+    }
+  }
+  function frontConversation() {
+    if (screenOn) switchTab(activeTabId, true);
+  }
+  function stepConversation(dir) {
+    const ids = getTabOrder().filter((id) => tabs.some((x) => x.id === id));
+    if (ids.length > 1) switchTab(ids[(ids.indexOf(activeTabId) + dir + ids.length) % ids.length]);
   }
   function snapshotActiveTab(force) {
     if (screenOn && !force || !activeTabId) return;
@@ -50470,6 +50504,7 @@ What is typed here stays in this browser.`;
     return cachedModel;
   }
   var PICK_EMPTY_OPS = /* @__PURE__ */ new Set(["find", "who", "tab", "lang", "suggest-take", "suggest-rows"]);
+  var PICK_HAND_OPS = /* @__PURE__ */ new Set(["open", "suggest-take", "suggest-rows", "who", "tab", "lang", "find", "copy"]);
   function answerPick(op, argText) {
     if (!deskWorks()) return PICK_EMPTY_OPS.has(op) ? { rows: [], count: "" } : null;
     let a = {};
@@ -50478,6 +50513,15 @@ What is typed here stays in this browser.`;
     } catch (e) {
       a = {};
     }
+    if (op === "tab") {
+      if (a.id === "tabNew") runShortcut(a.id);
+      else if (a.id === "tabNext" || a.id === "tabPrev") stepConversation(a.id === "tabNext" ? 1 : -1);
+      else return null;
+    }
+    if (op === "ask") frontConversation();
+    return PICK_HAND_OPS.has(op) ? withConversation(() => pickOp(op, a)) : pickOp(op, a);
+  }
+  function pickOp(op, a) {
     if (op === "open") {
       try {
         tourHeardPick();
@@ -50533,8 +50577,6 @@ What is typed here stays in this browser.`;
       return found && { rows: found.rows, count: found.count };
     }
     if (op === "tab") {
-      if (a.id !== "tabNext" && a.id !== "tabPrev" && a.id !== "tabNew") return null;
-      runShortcut(a.id);
       const paxVal = pickDeskPax();
       const out = Object.assign({ words: pickWords(), who: activeTabName(), name: paxVal, last: pickLastRow(), lang, langs: CONTENT_LANGS.length }, pickFound(""));
       if (a.id === "tabNew") out.fresh = true;

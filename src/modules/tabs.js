@@ -265,6 +265,33 @@ function activeTabName(){
   if(i<0) return "";
   return tabLabel(Object.assign({}, tabs[i], {pax:pax ? pax.value : tabs[i].pax}), i);
 }
+/* A SCREEN TAB IN FRONT IS NOT A CONVERSATION: it empties the name box and holds its own words in the search box. What acts for the
+   conversation from elsewhere runs in here, with the boxes filled from its record and what it changed kept there. */
+function withConversation(go){
+  const tb=screenOn && tabs.find(x=>x.id===activeTabId);
+  if(!tb || !pax) return go();
+  const find=intentEl ? intentEl.value : "", scroll=tb.scrollY, was=String(tb.pax||"").trim();
+  pax.value=tb.pax||"";
+  putHandGender(tb.gender);
+  if(intentEl) intentEl.value=tb.intentBox||"";
+  try{ return go(); }
+  finally{
+    snapshotActiveTab(true);
+    tb.scrollY=scroll;
+    if(String(tb.pax||"").trim()) tb.paxNamed=true; else if(was) endPaxConversation(tb);
+    pax.value="";
+    if(intentEl){ intentEl.value=find; intentEl.classList.toggle("set", !!find.trim()); syncIntentClearBtns(); }
+    drawTabs();
+    saveTabSession();
+  }
+}
+/* The conversation in hand brought in front of the desk, where a screen tab is. */
+function frontConversation(){ if(screenOn) switchTab(activeTabId, true); }
+/* The tab keys of Quick replies walk the conversations alone, from the one in hand. */
+function stepConversation(dir){
+  const ids=getTabOrder().filter(id=>tabs.some(x=>x.id===id));
+  if(ids.length>1) switchTab(ids[(ids.indexOf(activeTabId)+dir+ids.length)%ids.length]);
+}
 function snapshotActiveTab(force){
   if((screenOn && !force) || !activeTabId) return;
   const t=tabs.find(x=>x.id===activeTabId);
@@ -1987,7 +2014,7 @@ export {
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,
-  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName, withConversation, frontConversation, stepConversation,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };
