@@ -199,6 +199,27 @@ try {
         return Promise.resolve(window.__refuse ? { ok: false, reason: "failed" } : { ok: true }); },
     };
   };
+  /* A file with no reply in it cannot be loaded, so its row says so and offers no Load, by pointer or by key. */
+  const emptyHost = () => {
+    const rows = [{ name: "bare.ec", mtime: 1767225700000, cards: 0, macros: 0, intents: 0, cats: 2, edition: "2026-12-01", id: "bare-shop", rev: 1, own: true },
+      { name: "full.ec", mtime: 1767225600000, cards: 2, id: "full-shop", rev: 1, own: true }];
+    window.E_HOST = { catalogFolder: "C:/lab/catalogs", catalogFiles: () => Promise.resolve(rows) };
+  };
+  const said = [];
+  for (const [lang, words] of [["en", "No replies in it"], ["pl", "Nie zawiera odpowiedzi"]]) {
+    const bare = await boot(true, emptyHost, p => p.evaluateOnNewDocument(l => { try { localStorage.setItem("eUiLang", l); } catch (e) {} }, lang));
+    await bare.evaluate(() => window.openManage());
+    await bare.waitForSelector('#mgCatList .ec-row[data-ec-file="bare.ec"]', { timeout: 15000 });
+    await sleep(300);
+    said.push(await bare.evaluate(words => {
+      const row = n => document.querySelector('#mgCatList .ec-row[data-ec-file="' + n + '"]'), r = row("bare.ec");
+      return { says: (r.querySelector(".ec-cnt") || {}).textContent === words, load: !!r.querySelector("[data-ec-load]"),
+        del: !!r.querySelector("[data-ec-delete]"), full: !!row("full.ec").querySelector("[data-ec-load]"), cnt: (r.querySelector(".ec-cnt") || {}).textContent };
+    }, words));
+    await bare.close();
+  }
+  check(said.every(x => x.says && !x.load && x.del && x.full), "x8 a file with no replies says so in English and Polish and offers Delete but no Load, while a file with replies keeps Load", said);
+
   const hosted = await boot(true, hostWith(false));
   await hosted.evaluate(() => window.openManage());
   await hosted.waitForSelector('#mgCatList .ec-row[data-ec-file="other.ec"]', { timeout: 15000 });
@@ -454,6 +475,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=15");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=16");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 15 ? 1 : 0);
+process.exit(fails || checks !== 16 ? 1 : 0);

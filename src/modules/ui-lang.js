@@ -282,6 +282,7 @@ UI_STRINGS.pl={
   "{FILE} is not a catalog file Etiuda can read.":"{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
   "It holds no list of replies.":"Nie zawiera listy odpowiedzi.",
   "It holds no replies.":"Nie zawiera żadnej odpowiedzi.",
+  "No replies in it":"Nie zawiera odpowiedzi",
   "Reply {N} cannot be read.":"Nie da się odczytać odpowiedzi {N}.",
   "Reply {N} has no title.":"Odpowiedź {N} nie ma tytułu.",
   "Reply {N} (\"{TITLE}\") has no text in {LANG}, the primary language.":"Odpowiedź {N} (\"{TITLE}\") nie ma treści w języku głównym ({LANG}).",
