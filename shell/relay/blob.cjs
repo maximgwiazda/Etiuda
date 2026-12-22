@@ -58,6 +58,7 @@ const REASONS = Object.freeze({
   "other-person": "This computer's key on the team belongs to another account.",
   "door-full": "The team's door is full for the moment, so the request was not taken.",
   "trial-over-paid": "This team's licence is paid and has not ended, so a trial's grant was not taken.",
+  "author-ended": "The team's leader has not let that key send that catalog, or no longer does, so the file was left out.",
 });
 
 function refusal(reason) {
@@ -755,6 +756,79 @@ function forkIn(docs, chain, teamId) {
   return null;
 }
 
+/* A CATALOG WRITTEN BY SOMEBODY ELSE THAN THE TEAM'S LEADER. The leader's permission names one author's key, one team and one catalog, and
+   is signed by the leader alone. It stands in the team file as authors: [{catalog, file, by}], and the relay holds the same `by`.
+   `slot` is the catalog as the relay knows it, a hash under the team's id, so the relay learns no catalog's id. `id` is the offer's,
+   so an ended permission posted again is known. `box` is the epoch's public half, made from the team key (authorBox): the author
+   seals to it and every holder of that key opens, so the author writes what it cannot read back from anyone else. */
+/* The furthest one revision of an author's may stand above their last: a leader who stops them always has a number above it to publish under. */
+const AUTHOR_REV_JUMP = 10000;
+const AUTHOR_KIND = "etiuda-author", AUTHOR_SEAL_INFO = "etiuda-relay-author-seal-1", AUTHOR_BOX_INFO = "etiuda-relay-author-box-1";
+const AUTHOR_FIELDS = ["author", "box", "epoch", "format", "id", "kind", "lead", "rt", "sig", "slot", "t", "team"];
+const PKCS8_X25519 = Buffer.from("302e020100300506032b656e04220420", "hex");
+const SPKI_X25519 = Buffer.from("302a300506032b656e032100", "hex");
+const fieldsAre = (v, names) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).sort().join() === names.join();
+const authorSlot = (rt, catalog) => crypto.createHash("sha256").update("etiuda-author-slot\n" + rt + "\n" + String(catalog) + "\n", "utf8").digest("hex").slice(0, 32);
+function authorBytes(by) {
+  const o = {};
+  for (const k of AUTHOR_FIELDS) if (k !== "sig") o[k] = by[k];
+  return Buffer.from(AUTHOR_KIND + "\n" + canon(o), "utf8");
+}
+/* Whether `by` is a permission of the leader whose public half is `lead`: its shape, then that leader's own signature over it. */
+function authorGenuine(by, lead) {
+  if (!fieldsAre(by, AUTHOR_FIELDS) || by.kind !== AUTHOR_KIND || by.format !== 1) return false;
+  const a = by.author, hex64 = v => typeof v === "string" && HEX64.test(v), hex32 = v => typeof v === "string" && HEX32.test(v);
+  if (!fieldsAre(a, ["box", "keyId", "public"]) || !isId(a.keyId) || !hex64(a.public) || !hex64(a.box)) return false;
+  if (!hex32(by.id) || !isId(by.team) || !hex32(by.rt) || !hex32(by.slot) || !hex64(by.box) || !isCount(by.epoch) || !isCount(by.t)) return false;
+  if (!hex64(lead) || by.lead !== lead || a.public === lead) return false;
+  return verifySigned(lead, "", authorBytes(by), by.sig);
+}
+/* The rows of `authors` in a team file the caller has verified that hold: the leader the file names signed each for this team, this relay
+   and this catalog, at one file of the team's folder. A file a handover signed carries the old leader's rows for nothing: they name it. */
+function authorsOf(doc, rt) {
+  const out = [];
+  if (!doc || typeof doc !== "object" || !doc.lead || !Array.isArray(doc.authors) || typeof rt !== "string" || !HEX32.test(rt)) return out;
+  for (const row of doc.authors.slice(0, AUTHORS_MAX)) {
+    if (!fieldsAre(row, ["by", "catalog", "file"]) || typeof row.catalog !== "string" || !row.catalog || typeof row.file !== "string") continue;
+    const p = checkPath(row.file), by = row.by;
+    if (!p.ok || p.path !== row.file || p.folded.length !== 1 || !/\.ec$/i.test(row.file)) continue;
+    if (!authorGenuine(by, doc.lead.public) || by.team !== doc.id || by.rt !== rt || by.slot !== authorSlot(rt, row.catalog)) continue;
+    if (out.some(x => x.catalog === row.catalog || x.slot === by.slot || pathFold(x.file) === pathFold(row.file))) continue;
+    out.push({ catalog: row.catalog, file: row.file, slot: by.slot, id: by.id, keyId: by.author.keyId, public: by.author.public, box: by.author.box, epoch: by.epoch, by });
+  }
+  return out;
+}
+const AUTHORS_MAX = 64;
+const pathFold = v => { const p = checkPath(v); return p.ok ? p.folded.join("/") : String(v); };
+/* The pair of one epoch of one team, from that epoch's team key: {public, privateKey}. */
+function authorBox(teamKey, rt, epoch) {
+  const k = bytesOf(teamKey);
+  if (!k || k.length !== KEY_BYTES || typeof rt !== "string" || !HEX32.test(rt) || !isCount(epoch)) return null;
+  const seed = Buffer.from(crypto.hkdfSync("sha256", k, Buffer.alloc(0), Buffer.from([AUTHOR_BOX_INFO, rt, String(epoch)].join("\n") + "\n", "utf8"), 32));
+  const privateKey = crypto.createPrivateKey({ key: Buffer.concat([PKCS8_X25519, seed]), format: "der", type: "pkcs8" });
+  const spki = crypto.createPublicKey(privateKey).export({ type: "spki", format: "der" });
+  return { public: spki.subarray(spki.length - 32).toString("hex"), privateKey };
+}
+/* The key an author's file is sealed under, from the agreement `dh` of the author's own box and the epoch's: made by the author from the
+   permission, and by the team from its key (authorTeamKey). Bound to the team, the slot, the author's key and the epoch. */
+function authorSealKey(dh, f) {
+  const d = bytesOf(dh);
+  if (!d || d.length !== 32 || d.every(b => b === 0) || !f || !HEX32.test(String(f.rt)) || !HEX32.test(String(f.slot)) || !HEX64.test(String(f.public))
+    || !HEX64.test(String(f.authorBox)) || !HEX64.test(String(f.box)) || !isCount(f.epoch)) return null;
+  const info = Buffer.from([AUTHOR_SEAL_INFO, f.rt, f.slot, f.public, f.authorBox, f.box, String(f.epoch)].join("\n") + "\n", "utf8");
+  return Buffer.from(crypto.hkdfSync("sha256", d, Buffer.alloc(0), info, KEY_BYTES));
+}
+function authorTeamKey(teamKey, rt, epoch, row) {
+  const pair = authorBox(teamKey, rt, epoch);
+  if (!pair || !row || !HEX64.test(String(row.box))) return null;
+  let dh = null;
+  try {
+    const theirs = crypto.createPublicKey({ key: Buffer.concat([SPKI_X25519, Buffer.from(row.box, "hex")]), format: "der", type: "spki" });
+    dh = crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: theirs });
+  } catch { return null; }
+  return authorSealKey(dh, { rt, slot: row.slot, public: row.public, authorBox: row.box, box: pair.public, epoch });
+}
+
 /* The one signer `trust` holds for that key id, or null. `trust` is { lead: { keyId, public }, leads: [{ keyId,
    public }], desks: [{ deskId, keyId, public }] }, from a team file the caller verified; a key id it holds twice is held by nobody. */
 function writerOf(trust, keyId) {
@@ -775,16 +849,20 @@ function writerOf(trust, keyId) {
     if (d && typeof d === "object" && d.keyId === keyId && isDeskId(d.deskId) && publicKeyOf(d.public))
       hits.push({ role: "desk", deskId: d.deskId, keyId: keyId, public: d.public });
   }
+  const a = trust.author;
+  if (a && typeof a === "object" && a.keyId === keyId && typeof a.file === "string" && publicKeyOf(a.public))
+    hits.push({ role: "author", file: a.file, keyId: keyId, public: a.public });
   return hits.length === 1 ? hits[0] : null;
 }
 
 /* Where that writer's file lands: the lead anywhere but desks/, a desk under desks/<its id>/ alone, written
-   with its own id. Outside it a file is outside-place and a deletion forged-delete. */
+   with its own id, an author at the one file its permission names, which it never deletes. Outside it a file is outside-place and a deletion forged-delete. */
 function placeOf(path, role, kind) {
   const p = checkPath(path);
   if (!p.ok) return p;
   const outside = refusal(kind === "delete" ? "forged-delete" : "outside-place");
   if (!role || typeof role !== "object") return outside;
+  if (role.role === "author") return kind === "file" && p.path === role.file ? { ok: true, path: p.path } : outside;
   if (role.role === "lead") return p.folded[0] === "desks" ? outside : { ok: true, path: p.path };
   if (role.role !== "desk" || !isId(role.deskId)) return outside;
   if (p.folded.length < 3 || p.folded[0] !== "desks" || p.folded[1] !== fold(role.deskId)) return outside;
@@ -963,6 +1041,7 @@ module.exports = {
   REASONS, refusal, isId, isDeskId, aadOf, padStep, frame, unframe, uploadBytes, signUpload, verifyUpload, verifySigned, seal, openBlob,
   REFUSED_PREFIX, REFUSED_KIND,
   inviteRefusedSignedBytes, inviteRefusedGenuine,
+  AUTHOR_KIND, AUTHOR_REV_JUMP, authorSlot, authorBytes, authorGenuine, authorsOf, authorBox, authorSealKey, authorTeamKey,
   checkPath, writerOf, placeOf, counterFresh, raiseCounter, revLoad, revCurrent, checkBlobSize, checkTeamSize, checkRate,
   HANDOVER_PREFIX, HANDOVER_KIND, HANDOVER_STEPS, canon, signedBytes, handoverSignedBytes, handoverGenuine, handedTo, genuineChain, forkIn,
 };

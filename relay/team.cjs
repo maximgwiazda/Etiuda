@@ -11,7 +11,7 @@ const JSON_MAX = 256 * 1024;
 const STATUS = {
   "no-hello": 401, "hello-replay": 401, "nonce-stale": 401, "not-enrolled": 403, "bad-signature": 403, "removed": 403,
   "outside-place": 403, "token-spent": 403, "team-size": 403, "recipient-full": 403, "team-count": 403, "epoch": 409, "replay-counter": 409,
-  "replay-rev": 409, "list-moved": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "other-person": 403, "door-full": 429, "trial-over-paid": 403, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
+  "replay-rev": 409, "list-moved": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "other-person": 403, "door-full": 429, "trial-over-paid": 403, "author-ended": 403, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
 };
 const CLOSE = { "no-hello": 4401, "removed": 4403, "handed-over": 4403 };
 const DEFAULT_PREFIX = "/relay/v1/";
@@ -31,11 +31,11 @@ const HELD_PATH = "/etiuda/held";
 const HELD_MARK = "etiuda-held";
 /* One leading slash, one segment, then /v1/ and a trailing slash. A ".." cannot occur in that shape. */
 const PREFIX_RE = /^\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
-const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|whole|invites|door|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
+const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|whole|invites|door|authors|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
 const HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 /* The methods each route answers, in one table the Worker and the object both ask, so that a path or a method no route answers
    is missing before any object is woken to say so. `since` and `b` are the two routes whose names carry an argument. */
-const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], whole: ["POST"], invites: ["POST"], door: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
+const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], whole: ["POST"], invites: ["POST"], door: ["POST"], authors: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
   since: ["GET"], b: ["GET", "PUT"] };
 /* The one path this Worker answers under. API_PREFIX names it where set; with none, the path is /relay/v1/. A value of any
    other shape is not a prefix, and the Worker answers unavailable rather than /relay/v1/. */
@@ -459,7 +459,7 @@ function teamObject(deps) {
       const s = c.session(rt, body, addressOf(request));
       if (s.ok && alarm && (await alarm.get()) == null) await arm(); /* plant:arm-session */
       return answer(s, r => Object.assign(r.invite ? { session: r.session, until: r.until, invite: true, lapse: r.lapse } : { session: r.session, until: r.until, lapse: r.lapse },
-        r.made ? { made: r.made } : {}, r.door ? { door: r.door } : {}));
+        r.made ? { made: r.made } : {}, r.door ? { door: r.door } : {}, r.authors ? { authors: r.authors } : {}));
     }
     /* The service's notice: a store-end or team-end taken is swept here, before the answer, so the team is gone when the service hears ok; a freed
        key's sockets go with the sessions the notice ended. */
@@ -471,6 +471,7 @@ function teamObject(deps) {
       return answer(n, r => ({ ok: true, what: r.what }));
     }
     if (what === "door") return answer(c.door(rt, body), r => ({ ok: true, refs: r.refs }));
+    if (what === "authors") return answer(c.authors(rt, body), r => ({ ok: true, authors: r.authors, ended: r.ended }));
     /* A person's store: a computer enrols or leaves by itself; a computer the cap or the leave takes off loses its sockets as any removal. */
     if (what === "enrol" || what === "leave") {
       const r = what === "enrol" ? c.enrol(rt, body) : c.leave(rt, body);

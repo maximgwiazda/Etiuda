@@ -265,8 +265,13 @@ const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir",
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, setDown: v => { folderDown = v; }, setRelay: v => { __test.relay = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
+/* The folder the app was installed into is an empty one of the test's own: a catalog kept in this checkout's root is not the shell's to list. */
+const APP_PLACE = 'app.getPath("userData"), path.join(__dirname, "..")];', APP_OWN = path.join(WORK, "app");
+fs.mkdirSync(APP_OWN);
 function boot(src, o) {
   const opt = o || {};
+  if (src.split(APP_PLACE).length !== 2) throw new Error("catalogFolders no longer names the app's own folder as this test reads it");
+  src = src.replace(APP_PLACE, () => 'app.getPath("userData"), ' + JSON.stringify(APP_OWN) + "];");
   const UD = opt.ud || fs.mkdtempSync(path.join(WORK, "ud-"));
   const said = [], opened = [], openedPaths = [], ipc = { on: {}, handle: {} }, appOn = {};
   const quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: () => {}, info: () => {}, debug: () => {} };

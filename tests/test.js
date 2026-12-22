@@ -5509,10 +5509,10 @@ function shippedFlagTests() {
   const rowOf = (o, tr) => {
     try {
       return new Function("t", "esc", "trustMarkHtml", "teamLeads", "V2_SIG_VALID", "V2_SIG_NONE", "ICON_SUCCESS",
-        "catalogEdited", "ICON_LOAD", "ICON_EJECT",
+        "catalogEdited", "ICON_LOAD", "ICON_EJECT", "AUTHOR_PRINT",
         ["function ecMetaHtml(", "function ecInUseHtml(", "function ecLeadName(", "function ecSigHtml(", "function ecFileNameHtml(", "function ecRowHtml(", "function ecActHtml("].map(m => extractDecl(offer, m)).join("\n")
         + "\nreturn ecRowHtml;")(
-        tr, s => s, (s, team, who) => "<mark " + s + "|" + team + "|" + who + ">", () => [{ admitted: true, lead: "Ewa" }], "valid", "none", "<svg class=\"ic\">tick</svg>", () => false, "<svg>load</svg>", "<svg>eject</svg>")(o);
+        tr, s => s, (s, team, who) => "<mark " + s + "|" + team + "|" + who + ">", () => [{ admitted: true, lead: "Ewa" }], "valid", "none", "<svg class=\"ic\">tick</svg>", () => false, "<svg>load</svg>", "<svg>eject</svg>", "author")(o);
     } catch (e) { return "ecRowHtml did not run: " + e.message; }
   };
   const sheet = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");

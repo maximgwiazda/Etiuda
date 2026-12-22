@@ -6712,8 +6712,10 @@ async function main() {
        the seat certificate's fields and bytes.
        A leave naming the list revision it was decided on moved it: leaveBytes' optional line, and the list-moved refusal's word and STATUS row (409).
        A computer newly listed saying the relay holds its whole place moved it: the whole route and wholeBytes.
-       Another person's certificate on an enrolled key added one refusal, other-person (403): its reason word and its STATUS row. */
-    const WIRE_SHA = "17f3efe372536fd2b19711484b6d780f35a62062d0fdc4bb5b534c822f5f2629";
+       Another person's certificate on an enrolled key added one refusal, other-person (403): its reason word and its STATUS row.
+       A catalog written by somebody else than the leader moved it: the authors route and its byte form, the author-end notice's fields, and
+       one refusal, author-ended (403). */
+    const WIRE_SHA = "3bebb95384fcb1334213cd4b6e0050fd1d735408fed6b4a877ea78421c0a0e6d";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

@@ -43,7 +43,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
-import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, heldChangedHands, signedByWriter, leadsAsked, AUTHOR_PRINT, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
@@ -185,7 +185,7 @@ function ecLeadName(print){
 /* A row's signature, the shield at the end of its name's line (catalog-trust.js trustMarkHtml); the span stays as the slot the
    state arrives in. */
 function ecSigHtml(state,team,print){
-  const mark=trustMarkHtml(state||"",!!team,ecLeadName(print));
+  const mark=trustMarkHtml(state||"",!!team,ecLeadName(print),print===AUTHOR_PRINT);
   return '<span class="ec-sig'+(mark?'':' none')+'" data-trust="'+esc(state||"")+'">'+mark+'</span>';
 }
 /* A file's name with its .ec in the dim ink: the name is what is read, the suffix only says it is a file. */
@@ -817,8 +817,11 @@ function eOfferCatalogDialog(c,src){
   const leadNext=!src.leadChecked && leadNextMaybe(c,src,active); /* plant:lead-next-auto */
   if(leadNext){
     whenTrusted(c).then(state=>{
-      const ours=state===V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c)); /* plant:lead-next-verified */
-      if(ours) loadAtGap(c,src); else eOfferCatalogDialog(c,Object.assign({},src,{leadChecked:true}));
+      const ours=state===V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c)) && leadDue(c,active); /* plant:lead-next-verified */
+      if(ours) loadAtGap(c,src);
+      /* The team leader's own, while the team file here still names an author: it lands ahead of the team file that ends that, and is due then. */
+      else if(state===V2_SIG_VALID && signedByLead(c) && !signedByWriter(c)) return; /* plant:lead-ahead */
+      else eOfferCatalogDialog(c,Object.assign({},src,{leadChecked:true}));
     });
     return true;
   }
@@ -1052,15 +1055,16 @@ function eOfferCatalogDialog(c,src){
   return true;
 }
 /* A FILE THAT MAY BE THE TEAM LEADER'S NEXT REVISION, before its signature is read: found rather than pointed at, from inside
-   the team, a higher rev of a catalog in use that came from a pinned lead, of no earlier date, and signed.
-   Anything else is asked about at once, as before. */
+   the team, a signed file of a catalog in use that came from a pinned lead. Its number is judged once the signature is read, with who
+   writes the catalog asked afresh (leadDue). Anything else is asked about at once, as before. */
 function leadNextMaybe(c,src,active){
   if(!active || !heldFromLead() || src.asked || src.reopened || typeof src.accept!=="function") return false;
   if(src.offTeam) return false; /* plant:lead-next-team */
   const doc=catalogDocOf(c), signed=!!(doc && doc.sig && doc.sig.keyId);
-  return isCatalogUpdate(c,active) && String(c.id||"")!=="" && String(c.id)===String(active.id||"")
-    && +c.rev>(+active.rev||0) && signed && !catalogEditionOlder(c.version,active.version);
+  return isCatalogUpdate(c,active) && String(c.id||"")!=="" && String(c.id)===String(active.id||"") && signed;
 }
+/* Newer than the catalog in use by its number and of no earlier date, or, where somebody else writes it now, that writer's whatever its number. */
+function leadDue(c,held){ return heldChangedHands(String(c.id||"")) ? signedByWriter(c) : +c.rev>(+held.rev||0) && !catalogEditionOlder(c.version,held.version); }
 /* THE TEAM LEADER'S NEXT REVISION WAITS FOR A GAP between conversations, then loads by the accept a Yes would run, and says once
    what it brought. While it waits the name wears the waiting dot, and a press on it loads it at once (loadLeadNow). A higher rev
    takes the place of one waiting; one no longer newer than the catalog in use is dropped. */
@@ -1068,7 +1072,7 @@ const GAP_EVERY_MS=2000;
 let gapNext=null, gapTimer=0;
 function loadAtGap(c,src){
   leadNoteFound(c);
-  if(gapNext && +gapNext.c.rev>+c.rev) return;
+  if(gapNext && +gapNext.c.rev>+c.rev && leadStillDue(gapNext,storedCatalog())) return;
   gapNext={c:c, src:src};
   tryGap();
 }
@@ -1089,7 +1093,7 @@ function loadLeadNow(pressed){
   acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true, pressed:pressed===true});
 }
 function leadStillDue(w,held){
-  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0); /* plant:lead-still-due */
+  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && leadDue(w.c,held); /* plant:lead-still-due */
 }
 /* The revision waiting for a gap, judged again when the name asks: one no longer due is dropped, never shown as waiting. */
 function waitingNow(){
@@ -1595,6 +1599,9 @@ function offerListed(f,mustBeValid){
 function offerFromListing(files,held,skip){
   const higher=files.filter(f=>f.id===held.id && f.rev>(+held.rev||0)).sort((a,b)=>b.rev-a.rev||b.mtime-a.mtime)[0];
   if(higher){ offerListed(higher,false); return; }
+  /* Asked afresh, since the leader may have let an author write it, or stopped one, while this page was open. */
+  const back=files.filter(f=>f.id===held.id && f.leadSigned===true && f.sha!==held.pin).sort((a,b)=>b.rev-a.rev||b.mtime-a.mtime)[0];
+  if(back) leadsAsked().then(()=>{ if(heldChangedHands(held.id)) offerListed(back,true); });
   const grown=files.filter(f=>f.grew && f.id!==held.id);
   if(!grown.length) return;
   const mine=eBranchIdentity(false).then(who=>who?branchFileId(who,held):"");

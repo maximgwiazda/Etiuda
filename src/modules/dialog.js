@@ -1118,6 +1118,7 @@ function edAfterOpen(cfg){
     edEntry=entry;
     edRefresh=typeof cfg.refresh==="function" ? cfg.refresh : null;
     edMulti();
+    mountModalBody();   // before the opener puts its caret: moving a focused field drops its focus
   }
   if(!edStepping) edRestEnd();   // the editor redrawing itself keeps the desk in front
   placeDialog(cfg.place);

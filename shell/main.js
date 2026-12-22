@@ -845,14 +845,31 @@ function catalogLeadOk(data) {
   for (const k of bound) {
     if (catalogSigValid(data, k.public, k.keyId)) return String(k.public);
   }
-  return "";
+  return authorPub(data, folderTeamDoc());
+}
+/* THE AUTHORS THE TEAM'S LEADER LETS WRITE ONE CATALOG EACH, from the team file `doc` the caller has read whole: none where its lead is not
+   the one pinned for that team. The rule is shell/relay/blob.cjs authorsOf, the relay channel's own; read once for each signed file. */
+let authorsRead = { mark: "", rows: [] };
+function teamAuthors(doc) {
+  if (!doc || !Array.isArray(doc.authors) || !doc.authors.length || !doc.lead || !doc.channel || doc.channel.kind !== "relay") return [];
+  const pin = pinTrusted(doc.id);
+  if (!pin || pin.keyId !== doc.lead.keyId || pin.public !== doc.lead.public) return [];
+  const mark = JSON.stringify([doc.id, doc.lead.public, doc.channel.rt, doc.authors]);
+  if (authorsRead.mark !== mark) authorsRead = { mark: mark, rows: RelayChannel().authorsOf(doc, String(doc.channel.rt || "")) };
+  return authorsRead.rows;
+}
+/* The public of the author `data` is signed by, where `doc` lets that key write that very catalog; "" for any other. */
+function authorPub(data, doc) {
+  if (!data || !data.sig) return "";
+  const row = teamAuthors(doc).find(a => a.catalog === String(data.id || "") && catalogSigValid(data, a.public, a.keyId));
+  return row ? row.public : "";
 }
 /* The public a catalog verifies under as this desk trusts it: while a lead is pinned, that lead's (catalogLeadOk), so the
    share's unsigned ring file never stands in for it; else the ring's. */
 function catalogTrustedPub(data) {
   return pinnedLeadPubs().length ? catalogLeadOk(data) : catalogSigValid(data); /* plant:trusted-pub-lead */
 }
-/* The leads the page verifies against, the same publics catalogLeadOk uses. The folder's own team narrows them,
+/* The leads the page verifies against, the same publics catalogLeadOk uses, an author's naming its one `catalog`. The folder's own team narrows them,
    team file or none. Where that lead is not pinned, one key that verifies nothing, so another team's pin and the
    ring are not read in its place. */
 function leadsForPage() {
@@ -862,7 +879,8 @@ function leadsForPage() {
   const doc = folderTeamDoc();
   if (doc) {
     const pin = pinTrusted(doc.id);
-    if (pin && bound.indexOf(String(pin.public)) >= 0) return [{ keyId: pin.keyId, public: String(pin.public) }];
+    if (pin && bound.indexOf(String(pin.public)) >= 0) return [{ keyId: pin.keyId, public: String(pin.public) }]
+      .concat(teamAuthors(doc).map(a => ({ keyId: a.keyId, public: a.public, catalog: a.catalog })));
   }
   const keys = pinnedLeadKeys().filter(k => k && bound.indexOf(String(k.public)) >= 0);
   return keys.length ? keys : [LEAD_NONE];
@@ -3973,14 +3991,19 @@ function teamListedDoc(doc, use) {
   const pub = String(use.seal && use.seal.lead && use.seal.lead.public || ""), kid = String(use.seal && use.seal.lead && use.seal.lead.keyId || "");
   if (use.catalogs.indexOf(String(doc.id)) >= 0) {
     let own = true;
-    own = catalogSigValid(doc, pub, kid) === true; /* plant:s5-listed-lead */
+    own = catalogSigValid(doc, pub, kid) === true || !!authorPub(doc, authorsFileOf(use)); /* plant:s5-listed-lead */
     return own;
   }
   const ids = lineageOf(doc);
   const hop = ids.length === 2 ? String(doc.grew && doc.grew.sha || "") : ids.length > 2 ? firstHopSha(ids[ids.length - 2], ids[ids.length - 1]) : "";
   let first = true;
-  first = leadSignedPin(hop, pub, kid); /* plant:s5-first-hop */
+  first = leadSignedPin(hop, pub, kid, authorsFileOf(use)); /* plant:s5-first-hop */
   return first;
+}
+/* The team file of the team `use` names, where this folder is that team's: what its authors are read from. */
+function authorsFileOf(use) {
+  const doc = folderTeamDoc();
+  return doc && use && use.seal && String(doc.id) === String(use.seal.team) ? doc : null;
 }
 /* The grew.sha of the copy `id` that grew from `root`: as seen this run, else read from the catalog folder's root or from this
    desk's own desks/ folder, a file there counting only where this desk signed it; another desk's folder is that desk's to write.
@@ -4010,7 +4033,7 @@ function hopShaOnDisk(id, root) {
 /* True where `pin` is the signed hash of an edition `leadPublic` signed, found among what this desk was handed or holds in its
    catalog folder, envelopes it can open included. Kept once found; anything not found is false. */
 const leadPinsSeen = new Set();
-function leadSignedPin(pin, leadPublic, leadKeyId) {
+function leadSignedPin(pin, leadPublic, leadKeyId, authorsFile) {
   if (!PIN_RE.test(pin) || !/^[0-9a-f]{64}$/.test(leadPublic)) return false;
   const key = pin + "|" + leadPublic + "|" + String(leadKeyId || "");
   if (leadPinsSeen.has(key)) return true;
@@ -4023,7 +4046,7 @@ function leadSignedPin(pin, leadPublic, leadKeyId) {
     const d = t ? catalogDocIn(t) : null;
     let sha = "";
     try { sha = d ? signedSha(d) : ""; } catch { sha = ""; }
-    if (sha === pin && catalogSigValid(d, leadPublic, leadKeyId) === true) { leadPinsSeen.add(key); return true; }
+    if (sha === pin && (catalogSigValid(d, leadPublic, leadKeyId) === true || authorPub(d, authorsFile))) { leadPinsSeen.add(key); return true; }
   }
   return false;
 }
@@ -5369,7 +5392,7 @@ function teamSealedHere(team) {
     if (!(d && d.kind === SEALED_KIND && String(d.team) === team && Number.isInteger(d.epoch) && kept[d.epoch])) continue;
     let rev = -1, doc = null;
     try { const text = openSealed(teamKeyAt(team, d.epoch), d); doc = text ? JSON.parse(text) : null; } catch { doc = null; }
-    if (!(doc && pin && catalogSigValid(doc, String(pin.public || ""), pin.keyId))) continue; /* plant:sealed-lead-only */
+    if (!(doc && pin && (catalogSigValid(doc, String(pin.public || ""), pin.keyId) || authorPub(doc, folderTeamDoc())))) continue; /* plant:sealed-lead-only */
     if (Number.isInteger(doc.rev)) rev = doc.rev;
     if (typeof doc.id === "string") ids.add(doc.id);
     if (d.epoch > bestEpoch || (d.epoch === bestEpoch && rev > bestRev)) { best = path.basename(f); bestEpoch = d.epoch; bestRev = rev; } /* plant:relay-open-newest */
@@ -6974,6 +6997,11 @@ function relayRun() {
     },
     keyFor: e => teamKeyAt(team, e),
     sealEpoch: () => newestEpoch(team) || null,
+    /* A catalog somebody else than the leader writes comes sealed to the team's box: kept here as every edition of the team is. */
+    sealEdition: text => {
+      const e = newestEpoch(team), key = e ? teamKeyAt(team, e) : null;
+      return key ? JSON.stringify(sealCatalog(key, team, e, text)) : null;
+    },
     reads: () => teamReadsOn(team), /* plant:handed-reads */
     invite: () => {
       /* A join at the team's standing door knocks with this desk's certificate. */
@@ -8687,7 +8715,7 @@ function ecFactsLeadsMark() {
     const relay = relayRingAt(root);
     ring = relay === undefined ? fileStamp(path.join(root, RING_NAME)) : JSON.stringify(relay);
   }
-  return JSON.stringify([keys, root, ring]);
+  return JSON.stringify([keys, root, ring, keys.length ? teamAuthors(folderTeamDoc()).map(a => [a.catalog, a.public]) : []]);
 }
 /* SHA-256 of a document's signed bytes, the engine's pin: the same function on both sides of a comparison. */
 function signedSha(data) { return "sha256:" + crypto.createHash("sha256").update(signedBytesOf(data)).digest("hex"); }
@@ -12134,10 +12162,11 @@ let moveUnkept = false;
 function moveArrived(t) {
   const pin = pinTrusted(t.move.team);
   if (!pin || pin.public !== t.move.lead) return false;
+  const file0 = teamTextChosen(relayMirrorOf(t.move.rt)).doc, whole = file0 && teamWhole(file0) ? file0 : null;
   for (const file of ecFilesIn(relayMirrorOf(t.move.rt))) {
     let peeked = null;
     try { peeked = catalogPeek(fs.readFileSync(file, "utf8")); } catch { peeked = null; }
-    if (peeked && isV2(peeked.data) && catalogSigValid(peeked.data, pin.public, pin.keyId)) return true; /* plant:move-arrived */
+    if (peeked && isV2(peeked.data) && (catalogSigValid(peeked.data, pin.public, pin.keyId) || authorPub(peeked.data, whole))) return true; /* plant:move-arrived */
   }
   return false;
 }
@@ -12173,7 +12202,7 @@ function moveSettle(team) {
   return true;
 }
 /* THE CATALOGS OF A TEAM ABOUT TO BE LEFT, kept on the desk's own list (the page's eKeptCatalogs) while its keys still open them: the newest
-   of each its lead signed, as the file's own text, which the page reads at its next look, `left` naming the team. True where every one this
+   of each its lead signed, or an author its lead lets write it, as the file's own text, which the page reads at its next look, `left` naming the team. True where every one this
    desk can open is in the desk file, or there is none; false where one could not be read or written, and then the team is not left. */
 function keepTeamCatalogs(team, name) {
   /* The pin kept, not the one trusted: machine policy naming another lead leaves this team's own catalogs to keep. */
@@ -12182,6 +12211,9 @@ function keepTeamCatalogs(team, name) {
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
   try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { if (e.code !== "ENOENT") return stopped(e.message); }
+  const file0 = teamTextChosen(dir).doc;
+  const authors = file0 && teamWhole(file0) && file0.lead.public === pin.public ? RelayChannel().authorsOf(file0, String(ch.rt)) : [];
+  const teams = doc => catalogSigValid(doc, pin.public, pin.keyId) || authors.some(a => a.catalog === doc.id && catalogSigValid(doc, a.public, a.keyId));
   for (const n of names) {
     let doc = null;
     try { doc = catalogPayload(fs.readFileSync(path.join(dir, n), "utf8")).data; }
@@ -12192,13 +12224,13 @@ function keepTeamCatalogs(team, name) {
       if (!key) return stopped("its key could not be opened");
       try { doc = JSON.parse(openSealed(key, doc)); } catch { doc = null; }
     }
-    if (!isV2(doc) || typeof doc.id !== "string" || !doc.id || !catalogSigValid(doc, pin.public, pin.keyId)) continue;
+    if (!isV2(doc) || typeof doc.id !== "string" || !doc.id || !teams(doc)) continue;
     const had = newest.get(doc.id);
     if (!had || (+doc.rev || 0) > (+had.doc.rev || 0)) newest.set(doc.id, { doc: doc, from: n });
   }
   /* The catalog in use too, where the folder no longer gives it: taken off, damaged or without its key. */
   const held = loadedText ? catalogDocIn(loadedText) : null;
-  if (held && isV2(held) && typeof held.id === "string" && held.id && !newest.has(held.id) && catalogSigValid(held, pin.public, pin.keyId))
+  if (held && isV2(held) && typeof held.id === "string" && held.id && !newest.has(held.id) && teams(held))
     newest.set(held.id, { doc: held, from: String(deskKeys.eCatalogFrom || "") });
   if (!newest.size) return true;
   let all = null;

@@ -250,6 +250,8 @@ UI_STRINGS.pl={
   "{TEAM}: everyone on the team works from the same revision.":"{TEAM}: cały zespół pracuje na tej samej wersji.",
   "Your own; one marked Private is never sent to the team.":"Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
   "Signed by the team leader":"Podpis lidera zespołu",
+  "Signed by its author":"Podpis autora",
+  "Signed by its author, whom the team leader has accepted":"Podpis autora, którego przyjął lider zespołu",
   "Not signed":"Bez podpisu",
   "Teams":"Zespoły",
   "The team is paused. The team leader has been notified.":"Zespół jest wstrzymany. Powiadomiono lidera zespołu.",

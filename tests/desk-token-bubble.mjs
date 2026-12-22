@@ -415,6 +415,8 @@ const pickRun = async (url, ui) => {
   await step(async () => { o.note = await noteRead(page); });
   await step(async () => { o.picked = await pickOnRail(page, ui === "pl" ? PICK.topic.pl : PICK.topic.en); await sleep(300); });
   await openEditor(page);
+  /* The editor opens on the language the reply is read in. */
+  await paneTo(page, "en"); await sleep(200);
   await typeIn(page, T_EN); await sleep(300);
   await step(async () => { await rest(page, "{SCENARIO_INSTRUMENTAL}"); o.instEn = await tokRead(page); });
   await step(async () => { await rest(page, "{SCENARIO_NOMINATIVE}"); o.nomEn = await tokRead(page); });
