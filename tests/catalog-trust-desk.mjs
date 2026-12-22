@@ -798,7 +798,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 144 + 6 + 16 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 3); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82o and 82q, and 82p1 to 82p8, 82p10 and 82p11 with plants on; 1150gp and 1150hp with plants on */
+  const EXPECTED = 144 + 6 + 16 + 3 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 3); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82o and 82q, and 82p1 to 82p8, 82p10 and 82p11 with plants on; 1150gp and 1150hp with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2650,6 +2650,66 @@ async function parent() {
       && S6.heldRev === 3 && S7.heldRev === 5 && same(notes(S7), ["Fifth."]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
       "82n the notes nobody closed stand in the one bubble, newest first, with that of a revision seen here and passed over; Close closes them all, and an older revision opened on purpose brings the notes after it back: "
       + JSON.stringify({ waiting: S1.reloaded, second: notes(S2), third: notes(S3), said: told82(S3), fourth: notes(S4), closed: notesOf(S5).map(x => x.up), older: S6.heldRev, again: [S7.heldRev, notes(S7)], errors: errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7) }));
+    /* 83: A CATALOG SOMEBODY ELSE WRITES. The team's leader lets one author write it, in the signed team file; the author signs with a key of
+       their own and counts their own numbers, so the first of the author's and the leader's put back load whatever their number. */
+    const AUTHOR83 = crypto.generateKeyPairSync("ed25519"), OTHER83 = crypto.generateKeyPairSync("ed25519"), AID83 = "studio-" + "83".repeat(8), OID83 = "studio-" + "84".repeat(8);
+    const TEAM83 = "t-" + "83".repeat(8), LEAD83 = { keyId: KEY_ID, public: pubHex(pair.publicKey) }, BLOB83 = nodeRequire(path.join(ROOT, "shell", "relay", "blob.cjs"));
+    const raw83 = k => k.export({ type: "spki", format: "der" }).subarray(-32).toString("hex"), box83 = () => raw83(crypto.generateKeyPairSync("x25519").publicKey);
+    const lets83 = (key, keyId, catalog, signer) => {
+      const rt = relayChannelOf(TEAM83).rt;
+      const by = { kind: BLOB83.AUTHOR_KIND, format: 1, id: crypto.randomBytes(16).toString("hex"), team: TEAM83, rt: rt, slot: BLOB83.authorSlot(rt, catalog),
+        author: { keyId: keyId, public: raw83(key.publicKey), box: box83() }, lead: LEAD83.public, box: box83(), epoch: 1, t: 1790000000000 };
+      by.sig = crypto.sign(null, BLOB83.authorBytes(by), (signer || pair).privateKey).toString("hex");
+      return { catalog: catalog, file: "lamp.ec", by: by };
+    };
+    const team83 = authors => signByR17(Object.assign({ format: 1, kind: "etiuda-team", id: TEAM83, catalogs: [ID], lead: LEAD83, sealed: false, exportsSealed: false, epoch: 1,
+      channel: relayChannelOf(TEAM83), roster: [] }, authors ? { authors: authors } : {}), pair.privateKey, KEY_ID);
+    const put83 = (lab, doc, authors) => {
+      if (doc) fs.writeFileSync(path.join(lab, "catalogs", "lamp.ec"), JSON.stringify(doc), "utf8");
+      fs.writeFileSync(path.join(lab, "catalogs", "etiuda-team.json"), JSON.stringify(team83(authors)), "utf8");
+      relayMirrorProgram({ store: path.join(lab, "catalogs"), mirror: relayMirrorOf(path.join(lab, "userdata"), TEAM83) }).syncOnce();
+    };
+    const byAuthor83 = (doc, key, keyId) => signByR17(doc, (key || AUTHOR83).privateKey, keyId || AID83);
+    const rev83 = rev => { const d = plain2(); d.rev = rev; return d; };
+    const desk83 = (doc, authors) => {
+      const lab = scenario([["catalogs/lamp.ec", doc]]), dj = path.join(lab, "userdata", "desk.json"), d = JSON.parse(fs.readFileSync(dj, "utf8"));
+      d.teamPins = { [TEAM83]: LEAD83 };
+      fs.writeFileSync(dj, JSON.stringify(d));
+      relayizeDesk(path.join(lab, "userdata"));
+      put83(lab, null, authors);
+      return { lab: lab, setup: [run(lab, ["boot", "settle", "offer", "yes", "settle"])] };
+    };
+    const START83 = ["desk", "boot", "settle", "offer", "wait:2600"], view83 = o => [o.heldRev, o.heldAtEnd];
+    const mine83 = [lets83(AUTHOR83, AID83, ID)];
+    /* The leader's rev 5 is in use, the author's rev 2 is taken; then the author's rev 3; then the leader stops the author and puts rev 2 back. */
+    const led5 = Object.assign(ed1(), { rev: 5 }), a83 = desk83(sign(led5));
+    put83(a83.lab, byAuthor83(rev83(2)), mine83);
+    const A83 = run(a83.lab, START83), A83b = run(a83.lab, ["library"]), A83k = row(A83b, "lamp.ec");
+    put83(a83.lab, byAuthor83(rev83(3)), mine83);
+    const B83 = run(a83.lab, START83), B83b = run(a83.lab, ["library"]);
+    check(a83.setup[0].heldRev === 5 && A83.reloaded === true && !(A83.offers[0] || {}).shown && same(view83(A83b), [2, V2.V2_SIG_VALID])
+      && !!A83k && !!A83k.key && A83k.key.valid && A83k.key.shown && A83k.key.word === "Signed by its author"
+      && B83.reloaded === true && same(view83(B83b), [3, V2.V2_SIG_VALID]) && !errs82(...a83.setup, A83, A83b, B83, B83b).length,
+      "83a an author the leader lets write the catalog is taken for it: the first of theirs loads by itself over the leader's higher number, the next as any next one, its row naming the author's signature: "
+      + JSON.stringify({ first: a83.setup[0].heldRev, started: A83.reloaded, asked: (A83.offers[0] || {}).title || "", held: view83(A83b), row: said(A83k), next: view83(B83b), errors: errs82(...a83.setup, A83, A83b, B83, B83b) }));
+    put83(a83.lab, sign(rev83(2)), null);
+    const C83 = run(a83.lab, START83), C83b = run(a83.lab, ["library"]), C83k = row(C83b, "lamp.ec");
+    check(C83.reloaded === true && !(C83.offers[0] || {}).shown && same(view83(C83b), [2, V2.V2_SIG_VALID]) && !!C83k && C83k.key.word === "Signed by the team leader" && !errs82(C83, C83b).length,
+      "83b the author stopped, the leader's own put back loads by itself under its lower number and is the leader's from then on: "
+      + JSON.stringify({ started: C83.reloaded, asked: (C83.offers[0] || {}).title || "", held: view83(C83b), row: said(C83k), errors: errs82(C83, C83b) }));
+    /* Each of these is a higher number over the leader's rev 5: none loads, whatever it says. */
+    const higher = Object.assign(plain2(), { rev: 9 }), stranger83 = lets83(AUTHOR83, AID83, ID, OTHER83);
+    const WRONG83 = [["a stranger's key", byAuthor83(higher, OTHER83, OID83), mine83], ["a stranger under the author's key id", byAuthor83(higher, OTHER83, AID83), mine83],
+      ["a former author", byAuthor83(higher), null], ["an author of another catalog", byAuthor83(higher), [lets83(AUTHOR83, AID83, "other-shop")]],
+      ["a permission the leader did not sign", byAuthor83(higher), [stranger83]], ["another author's permission", byAuthor83(higher, OTHER83, OID83), mine83]];
+    const got83 = WRONG83.map(([name, doc, authors]) => {
+      const d = desk83(sign(led5));
+      put83(d.lab, doc, authors);
+      const o = run(d.lab, ["desk", "boot", "settle", "wait:2600"]), l = run(d.lab, ["library"]), r = row(l, "lamp.ec");
+      return { name: name, started: o.reloaded === true, rev: l.heldRev, valid: !!(r && r.key && r.key.valid && !r.loaded), errors: errs82(...d.setup, o, l) };
+    });
+    check(got83.every(g => !g.started && g.rev === 5 && !g.valid && !g.errors.length),
+      "83c a stranger's, a former author's, another catalog's author's and a self-made permission's edition loads nothing and wears no signature the desk trusts: " + JSON.stringify(got83));
     if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p8 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press, plant:gap-held and plant:lead-still-due (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());

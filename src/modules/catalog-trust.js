@@ -14,14 +14,15 @@ const TRUST_KEY="CatalogTrust";
 const SIGNER_KEY="CatalogSigner";
 const SIGNER_PUB_KEY="CatalogSignerPub";
 const LED_KEY="CatalogLed";
+const AUTHORED_KEY="CatalogAuthored";
 const TRUST_WAIT_MS=2000;
 const TRUST_OF=(typeof WeakMap==="function")?new WeakMap():null;
 /* The leads the host last answered, as one string: a check made under other leads is made again (catalogTrust). */
-let trustLeadsSeen="";
+let trustLeadsSeen="", trustLeadRows=[];
 /* The public the catalog in use was held under and its print (heldCatalogPrint). */
 let heldPrintOf={pub:"", print:""};
-function leadsMarkOf(leads){ return (leads||[]).map(l=>String(l&&l.keyId||"")+":"+String(l&&l.public||"")).join(","); }
-function leadsAsked(){ return eCatalogLeads().then(leads=>{ trustLeadsSeen=leadsMarkOf(leads); return leads; }); }
+function leadsMarkOf(leads){ return (leads||[]).map(l=>String(l&&l.keyId||"")+":"+String(l&&l.public||"")+(l&&l.catalog!==undefined ? "@"+String(l.catalog) : "")).join(","); }
+function leadsAsked(){ return eCatalogLeads().then(leads=>{ trustLeadsSeen=leadsMarkOf(leads); trustLeadRows=leads; return leads; }); }
 /* The first 16 hex of the SHA-256 of a raw public, the print the shell gives a lead (leadPrint) and the desks compare.
    "" for anything that is not a public, or where there is no digest. */
 function keyPrintOf(pubHex){
@@ -41,7 +42,8 @@ function keyPrintOf(pubHex){
    own key id, with a ring beside it or none, and never valid otherwise, whatever the ring says, since the ring is the share's to write. The ring
    may still say what is wrong: a file changed since it was signed. A file naming a pinned lead's key id that the lead's
    key does not verify has changed since it was signed too, and any other signature is a key this desk does not know.
-   A desk outside any team reads the ring alone, as before. Resolves {state, pub}, pub the public that verified it. */
+   An author's key counts for the one catalog its row names (`catalog`). A desk outside any team reads the ring alone, as before.
+   Resolves {state, pub, author}, pub the public that verified it, author where that is an author's. */
 function deskSigState(doc,leads){
   const sig=doc.sig;
   const kid=String(sig&&sig.keyId!=null?sig.keyId:""), id=String(doc.id==null?"":doc.id);
@@ -53,10 +55,10 @@ function deskSigState(doc,leads){
   if(!sig || typeof sig!=="object" || sig.value==null || String(sig.value)==="") return Promise.resolve({state:V2_SIG_NONE, pub:""});
   // The shell's own test of the signature's form, so a value it would not verify is not verified here.
   const formed=sig.alg===V2_SIG_ALG && /^[0-9a-fA-F]{128}$/.test(String(sig.value)); /* plant:page-hex-case */
-  const byLead=l=>formed && (!l.keyId || l.keyId===kid) ? v2SigState(doc,{[id]:{[kid]:l.public}}).then(s=>s===V2_SIG_VALID ? l.public : "") : Promise.resolve("");
-  return leads.reduce((was,l)=>was.then(pub=>pub || byLead(l)),Promise.resolve(""))
-    .then(pub=>pub ? {state:V2_SIG_VALID, pub:pub} : byRing().then(r=>({pub:"", state:
-      r.state===V2_SIG_INVALID || (r.state===V2_SIG_UNKNOWN && leads.some(l=>l.keyId===kid)) ? V2_SIG_INVALID : V2_SIG_UNKNOWN})));
+  const byLead=l=>formed && (!l.keyId || l.keyId===kid) && (l.catalog===undefined || l.catalog===id) ? v2SigState(doc,{[id]:{[kid]:l.public}}).then(s=>s===V2_SIG_VALID ? l : null) : Promise.resolve(null);
+  return leads.reduce((was,l)=>was.then(hit=>hit || byLead(l)),Promise.resolve(null))
+    .then(hit=>hit ? {state:V2_SIG_VALID, pub:hit.public, author:hit.catalog!==undefined} : byRing().then(r=>({pub:"", state:
+      r.state===V2_SIG_INVALID || (r.state===V2_SIG_UNKNOWN && leads.some(l=>l.keyId===kid && (l.catalog===undefined || l.catalog===id))) ? V2_SIG_INVALID : V2_SIG_UNKNOWN})));
 }
 /* Begun once per catalog object and set of leads, and "" for one with no document behind it. The document is
    copied before the leads and the ring are awaited, so the bytes verified are the file as it was read.
@@ -68,13 +70,13 @@ function catalogTrust(c){
   if(had && (!had.done || had.leads===trustLeadsSeen)) return had.wait; /* plant:trust-leads-keyed */
   let snap=null;
   try{ snap=JSON.parse(JSON.stringify(doc)); }catch(e){ snap=null; }
-  const entry={done:false, state:"", pub:"", print:"", led:false, leads:trustLeadsSeen};
-  entry.wait=(snap ? leadsAsked().then(leads=>{ entry.led=leads.length>0; entry.leads=leadsMarkOf(leads); return deskSigState(snap,leads); }) : Promise.resolve({state:"", pub:""}))
-    .then(r=>keyPrintOf(r.pub).then(print=>({state:r.state, pub:r.pub, print:print})))
+  const entry={done:false, state:"", pub:"", print:"", led:false, author:false, rows:[], leads:trustLeadsSeen};
+  entry.wait=(snap ? leadsAsked().then(leads=>{ entry.led=leads.length>0; entry.leads=leadsMarkOf(leads); entry.rows=leads; return deskSigState(snap,leads); }) : Promise.resolve({state:"", pub:""}))
+    .then(r=>keyPrintOf(r.pub).then(print=>({state:r.state, pub:r.pub, author:r.author===true, print:print})))
     .catch(()=>({state:"", pub:"", print:""}))
     .then(r=>{
       entry.done=true; entry.state=String(r.state||"");
-      entry.pub=entry.state===V2_SIG_VALID ? String(r.pub||"") : ""; entry.print=entry.pub ? String(r.print||"") : "";
+      entry.pub=entry.state===V2_SIG_VALID ? String(r.pub||"") : ""; entry.author=!!entry.pub && r.author===true; entry.print=entry.pub ? String(r.print||"") : "";
       return entry.state;
     });
   TRUST_OF.set(c,entry);
@@ -85,8 +87,9 @@ function trustEntry(c){
   return (e && e.done) ? e : null;
 }
 function trustSettled(c){ const e=trustEntry(c); return e ? e.state : ""; }
-/* The print of the public that verified this catalog, once its check has answered valid; "" otherwise. */
-function trustPrint(c){ const e=trustEntry(c); return e ? e.print : ""; }
+/* The print of the public that verified this catalog, or AUTHOR_PRINT where that is an author's the leader lets write it. */
+const AUTHOR_PRINT="author";
+function trustPrint(c){ const e=trustEntry(c); return !e ? "" : e.author ? AUTHOR_PRINT : e.print; }
 /* Whether a team leader was pinned when this catalog's check answered. */
 function trustLed(c){ const e=trustEntry(c); return !!(e && e.led); }
 /* Settles with the state, or with "" once the wait is over: loading never hangs on a signature. */
@@ -112,6 +115,8 @@ function holdTrust(c,state){
   const e=trustEntry(c), pub=state===V2_SIG_VALID && e ? e.pub : "";
   if(pub) nsSet(SIGNER_PUB_KEY,pub); else nsDel(SIGNER_PUB_KEY);
   if(pub && e.led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
+  /* Kept while the answer about the same catalog is no longer valid: an author the leader has stopped wrote it all the same. */
+  if(pub && e.author) nsSet(AUTHORED_KEY,pub); else if(pub) nsDel(AUTHORED_KEY);
   if(pub && e.print) heldPrintOf={pub:pub, print:e.print};
 }
 /* The catalog in use read again, itself unchanged: a new answer about its key does not change that it came from a lead. */
@@ -122,7 +127,7 @@ function holdAgain(c,state){
 }
 /* Every activation writes the state of what it stores, or clears it, so the key never speaks for
    a catalog it was not read from. */
-function recordCatalogTrust(c){ holdTrust(c,trustSettled(c)); }
+function recordCatalogTrust(c){ nsDel(AUTHORED_KEY); holdTrust(c,trustSettled(c)); }
 function heldCatalogTrust(){ return nsGet(TRUST_KEY)||""; }
 function heldCatalogSigner(){ return nsGet(SIGNER_KEY)||""; }
 /* The print of the public the catalog in use is held valid under, or "" until it is known: kept beside the stored public
@@ -130,6 +135,7 @@ function heldCatalogSigner(){ return nsGet(SIGNER_KEY)||""; }
 function heldCatalogPrint(){
   const pub=heldCatalogTrust()===V2_SIG_VALID ? (nsGet(SIGNER_PUB_KEY)||"") : "";
   if(!pub) return "";
+  if(nsGet(AUTHORED_KEY)===pub) return AUTHOR_PRINT;
   if(heldPrintOf.pub===pub) return heldPrintOf.print;
   keyPrintOf(pub).then(print=>{ if(print && (nsGet(SIGNER_PUB_KEY)||"")===pub) heldPrintOf={pub:pub, print:print}; });
   return "";
@@ -143,11 +149,25 @@ function heldPrintKnown(){
 /* Whether this catalog verified under the very public that verified the catalog in use, a pinned lead's where one is pinned. */
 function signedAsHeld(c){ const e=trustEntry(c), pub=nsGet(SIGNER_PUB_KEY)||""; return !!e && e.state===V2_SIG_VALID && !!e.pub && e.pub===pub; }
 /* Whether this catalog is the present team leader's: it verified under the one public the shell names for this folder's team, which still
-   stands. Of several pinned, none is known to lead this catalog's team, so a new key among them is nobody's in particular. */
+   stands, or under the author's the leader now lets write this very catalog. Of several pinned, none is known to lead this catalog's team,
+   so a new key among them is nobody's in particular. */
+const leadPubs=rows=>[...new Set((rows||[]).filter(l=>l.catalog===undefined).map(l=>l.public))];
+const authorPubs=(rows,id)=>(rows||[]).filter(l=>l.catalog!==undefined && l.catalog===id).map(l=>l.public);
 function signedByLead(c){
-  const e=trustEntry(c), pubs=mark=>[...new Set(String(mark||"").split(",").map(l=>l.split(":").pop()))];
-  return !!e && e.state===V2_SIG_VALID && e.led && !!e.pub && [e.leads,trustLeadsSeen].every(m=>pubs(m).join()===e.pub); /* plant:lead-one */
+  const e=trustEntry(c), id=String(c&&c.id||"");
+  if(!(e && e.state===V2_SIG_VALID && e.led && e.pub)) return false;
+  const one=rows=>leadPubs(rows).length===1;
+  return [e.rows,trustLeadRows].every(rows=>one(rows) && (e.author ? authorPubs(rows,id).indexOf(e.pub)>=0 : leadPubs(rows)[0]===e.pub)); /* plant:lead-one */
 }
+/* WHO WRITES THIS CATALOG FOR THE TEAM NOW: the author the leader lets write it while one stands, else the leader. Where that is somebody
+   else than wrote the one in use (an author accepted, stopped or replaced), the writer's edition is due whatever its number, since each
+   counts their own; a file of the other's is never loaded over it unasked. */
+function heldChangedHands(id){
+  if(!heldFromLead() || leadPubs(trustLeadRows).length!==1) return false;
+  const now=authorPubs(trustLeadRows,id)[0]||"", was=nsGet(AUTHORED_KEY)||"";
+  return now!==was;
+}
+function signedByWriter(c){ const e=trustEntry(c); return signedByLead(c) && e.author===authorPubs(trustLeadRows,String(c.id||"")).length>0; }
 /* Whether the catalog in use came from a pinned lead: it was held valid under one's key, replaced since or not. */
 function heldFromLead(){ return nsGet(LED_KEY)==="1"; }
 /* THE RING MAY ARRIVE AFTER THE CATALOG. Where the file this load was handed is the catalog in
@@ -198,16 +218,17 @@ function settleHeldTrustWithin(found,held){
    was signed. A person's own catalog carries none, in any state. What more can be said rides data-tip, for a bubble on hover
    or focus; the team leader is named in it by `who`, the name an invitation gave, and the bubble wears the team leader's disc
    for the first. */
-function trustMarkHtml(state,team,who){
+function trustMarkHtml(state,team,who,author){
   if(!state || !team) return "";
   const name=String(who||"").trim();
   const asLead=(withName,without)=>name ? t(withName).split("{NAME}").join(name) : t(without);
-  const [icon,cls,label,tip]=state===V2_SIG_VALID ? [ICON_SHIELD_SIGNED,"s-valid",t("Signed by the team leader"),asLead("Signed by {NAME}, the team leader","Signed by the team leader")]
+  const [icon,cls,label,tip]=state===V2_SIG_VALID && author ? [ICON_SHIELD_SIGNED,"s-valid",t("Signed by its author"),t("Signed by its author, whom the team leader has accepted")]
+    : state===V2_SIG_VALID ? [ICON_SHIELD_SIGNED,"s-valid",t("Signed by the team leader"),asLead("Signed by {NAME}, the team leader","Signed by the team leader")]
     : state===V2_SIG_NONE ? [ICON_SHIELD_NONE,"s-none",t("Not signed"),asLead("Not signed by the team leader. Ask {NAME} for a signed revision.","Not signed by the team leader. Ask the team leader for a signed revision.")]
     : state===V2_SIG_INVALID ? [ICON_SHIELD_CHANGED,"s-bad",t("Changed since signing"),asLead("Changed after signing. Ask {NAME} for a new revision.","Changed after signing. Ask the team leader for a new revision.")]
     : [ICON_SHIELD_NONE,"s-none",t("Unknown signature"),t("This computer does not recognise the signature.")];
   return '<span class="ec-key '+cls+'" role="img" data-trust="'+esc(state)+'" aria-label="'+esc(label)+'" tabindex="0" data-tip="'+esc(tip)+'"'
-    +(state===V2_SIG_VALID?' data-tip-disc="1"':'')+'>'+icon+'</span>';
+    +(state===V2_SIG_VALID && !author ?' data-tip-disc="1"':'')+'>'+icon+'</span>';
 }
 /* The offer's line. Unsigned is said there where it undoes a signature the desk now has, and wherever a team leader is pinned (`led`). */
 function trustOfferLine(state,updating,led){
@@ -226,6 +247,7 @@ export {
   whenTrusted,
   trustPrint,
   trustLed,
+  AUTHOR_PRINT,
   keyPrintOf,
   recordCatalogTrust,
   heldCatalogTrust,
@@ -233,6 +255,9 @@ export {
   heldCatalogPrint,
   signedAsHeld,
   signedByLead,
+  heldChangedHands,
+  signedByWriter,
+  leadsAsked,
   heldFromLead,
   recheckHeldTrust,
   settleHeldTrust,

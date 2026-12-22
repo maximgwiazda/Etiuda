@@ -8997,6 +8997,8 @@ What is typed here stays in this browser.`;
     "{TEAM}: everyone on the team works from the same revision.": "{TEAM}: cały zespół pracuje na tym samym wydaniu.",
     "Your own; one marked Private is never sent to the team.": "Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
     "Signed by the team leader": "Podpis lidera zespołu",
+    "Signed by its author": "Podpis autora",
+    "Signed by its author, whom the team leader has accepted": "Podpis autora, którego przyjął lider zespołu",
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
     "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
@@ -18768,7 +18770,7 @@ What is typed here stays in this browser.`;
     if (!h || typeof h.catalogLeads !== "function") return Promise.resolve([]);
     const ok = (l) => !!l && typeof l === "object" && typeof l.keyId === "string" && /^[0-9a-f]{64}$/.test(String(l.public || ""));
     try {
-      return Promise.resolve(h.catalogLeads()).then((v) => Array.isArray(v) ? v.filter(ok).map((l) => ({ keyId: l.keyId, public: String(l.public) })) : []).catch(() => []);
+      return Promise.resolve(h.catalogLeads()).then((v) => Array.isArray(v) ? v.filter(ok).map((l) => Object.assign({ keyId: l.keyId, public: String(l.public) }, l.catalog === void 0 ? {} : { catalog: String(l.catalog) })) : []).catch(() => []);
     } catch (e) {
       return Promise.resolve([]);
     }
@@ -24624,13 +24626,16 @@ What is typed here stays in this browser.`;
   // src/modules/catalog-trust.js
   var catalog_trust_exports = {};
   __export(catalog_trust_exports, {
+    AUTHOR_PRINT: () => AUTHOR_PRINT,
     catalogTrust: () => catalogTrust,
     heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
+    heldChangedHands: () => heldChangedHands,
     heldFromLead: () => heldFromLead,
     heldPrintKnown: () => heldPrintKnown,
     keyPrintOf: () => keyPrintOf,
+    leadsAsked: () => leadsAsked,
     rearmTrustRecheck: () => rearmTrustRecheck,
     recheckHeldTrust: () => recheckHeldTrust,
     recordCatalogTrust: () => recordCatalogTrust,
@@ -24638,6 +24643,7 @@ What is typed here stays in this browser.`;
     settleHeldTrustWithin: () => settleHeldTrustWithin,
     signedAsHeld: () => signedAsHeld,
     signedByLead: () => signedByLead,
+    signedByWriter: () => signedByWriter,
     trustLed: () => trustLed,
     trustMarkHtml: () => trustMarkHtml,
     trustOfferLine: () => trustOfferLine,
@@ -24649,16 +24655,19 @@ What is typed here stays in this browser.`;
   var SIGNER_KEY = "CatalogSigner";
   var SIGNER_PUB_KEY = "CatalogSignerPub";
   var LED_KEY = "CatalogLed";
+  var AUTHORED_KEY = "CatalogAuthored";
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
   var trustLeadsSeen = "";
+  var trustLeadRows = [];
   var heldPrintOf = { pub: "", print: "" };
   function leadsMarkOf(leads) {
-    return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "")).join(",");
+    return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "") + (l && l.catalog !== void 0 ? "@" + String(l.catalog) : "")).join(",");
   }
   function leadsAsked() {
     return eCatalogLeads().then((leads) => {
       trustLeadsSeen = leadsMarkOf(leads);
+      trustLeadRows = leads;
       return leads;
     });
   }
@@ -24684,8 +24693,8 @@ What is typed here stays in this browser.`;
     if (!leads.length) return byRing();
     if (!sig2 || typeof sig2 !== "object" || sig2.value == null || String(sig2.value) === "") return Promise.resolve({ state: V2_SIG_NONE, pub: "" });
     const formed = sig2.alg === V2_SIG_ALG && /^[0-9a-fA-F]{128}$/.test(String(sig2.value));
-    const byLead = (l) => formed && (!l.keyId || l.keyId === kid) ? v2SigState(doc, { [id]: { [kid]: l.public } }).then((s) => s === V2_SIG_VALID ? l.public : "") : Promise.resolve("");
-    return leads.reduce((was, l) => was.then((pub) => pub || byLead(l)), Promise.resolve("")).then((pub) => pub ? { state: V2_SIG_VALID, pub } : byRing().then((r) => ({ pub: "", state: r.state === V2_SIG_INVALID || r.state === V2_SIG_UNKNOWN && leads.some((l) => l.keyId === kid) ? V2_SIG_INVALID : V2_SIG_UNKNOWN })));
+    const byLead = (l) => formed && (!l.keyId || l.keyId === kid) && (l.catalog === void 0 || l.catalog === id) ? v2SigState(doc, { [id]: { [kid]: l.public } }).then((s) => s === V2_SIG_VALID ? l : null) : Promise.resolve(null);
+    return leads.reduce((was, l) => was.then((hit) => hit || byLead(l)), Promise.resolve(null)).then((hit) => hit ? { state: V2_SIG_VALID, pub: hit.public, author: hit.catalog !== void 0 } : byRing().then((r) => ({ pub: "", state: r.state === V2_SIG_INVALID || r.state === V2_SIG_UNKNOWN && leads.some((l) => l.keyId === kid && (l.catalog === void 0 || l.catalog === id)) ? V2_SIG_INVALID : V2_SIG_UNKNOWN })));
   }
   function catalogTrust(c) {
     const doc = catalogDocOf(c);
@@ -24698,15 +24707,17 @@ What is typed here stays in this browser.`;
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "", led: false, leads: trustLeadsSeen };
+    const entry = { done: false, state: "", pub: "", print: "", led: false, author: false, rows: [], leads: trustLeadsSeen };
     entry.wait = (snap ? leadsAsked().then((leads) => {
       entry.led = leads.length > 0;
       entry.leads = leadsMarkOf(leads);
+      entry.rows = leads;
       return deskSigState(snap, leads);
-    }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
+    }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, author: r.author === true, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
       entry.state = String(r.state || "");
       entry.pub = entry.state === V2_SIG_VALID ? String(r.pub || "") : "";
+      entry.author = !!entry.pub && r.author === true;
       entry.print = entry.pub ? String(r.print || "") : "";
       return entry.state;
     });
@@ -24721,9 +24732,10 @@ What is typed here stays in this browser.`;
     const e = trustEntry(c);
     return e ? e.state : "";
   }
+  var AUTHOR_PRINT = "author";
   function trustPrint(c) {
     const e = trustEntry(c);
-    return e ? e.print : "";
+    return !e ? "" : e.author ? AUTHOR_PRINT : e.print;
   }
   function trustLed(c) {
     const e = trustEntry(c);
@@ -24754,6 +24766,8 @@ What is typed here stays in this browser.`;
     else nsDel(SIGNER_PUB_KEY);
     if (pub && e.led) nsSet(LED_KEY, "1");
     else nsDel(LED_KEY);
+    if (pub && e.author) nsSet(AUTHORED_KEY, pub);
+    else if (pub) nsDel(AUTHORED_KEY);
     if (pub && e.print) heldPrintOf = { pub, print: e.print };
   }
   function holdAgain(c, state) {
@@ -24762,6 +24776,7 @@ What is typed here stays in this browser.`;
     if (from) nsSet(LED_KEY, "1");
   }
   function recordCatalogTrust(c) {
+    nsDel(AUTHORED_KEY);
     holdTrust(c, trustSettled(c));
   }
   function heldCatalogTrust() {
@@ -24773,6 +24788,7 @@ What is typed here stays in this browser.`;
   function heldCatalogPrint() {
     const pub = heldCatalogTrust() === V2_SIG_VALID ? nsGet(SIGNER_PUB_KEY) || "" : "";
     if (!pub) return "";
+    if (nsGet(AUTHORED_KEY) === pub) return AUTHOR_PRINT;
     if (heldPrintOf.pub === pub) return heldPrintOf.print;
     keyPrintOf(pub).then((print) => {
       if (print && (nsGet(SIGNER_PUB_KEY) || "") === pub) heldPrintOf = { pub, print };
@@ -24791,9 +24807,22 @@ What is typed here stays in this browser.`;
     const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
     return !!e && e.state === V2_SIG_VALID && !!e.pub && e.pub === pub;
   }
+  var leadPubs = (rows) => [...new Set((rows || []).filter((l) => l.catalog === void 0).map((l) => l.public))];
+  var authorPubs = (rows, id) => (rows || []).filter((l) => l.catalog !== void 0 && l.catalog === id).map((l) => l.public);
   function signedByLead(c) {
-    const e = trustEntry(c), pubs = (mark) => [...new Set(String(mark || "").split(",").map((l) => l.split(":").pop()))];
-    return !!e && e.state === V2_SIG_VALID && e.led && !!e.pub && [e.leads, trustLeadsSeen].every((m) => pubs(m).join() === e.pub);
+    const e = trustEntry(c), id = String(c && c.id || "");
+    if (!(e && e.state === V2_SIG_VALID && e.led && e.pub)) return false;
+    const one = (rows) => leadPubs(rows).length === 1;
+    return [e.rows, trustLeadRows].every((rows) => one(rows) && (e.author ? authorPubs(rows, id).indexOf(e.pub) >= 0 : leadPubs(rows)[0] === e.pub));
+  }
+  function heldChangedHands(id) {
+    if (!heldFromLead() || leadPubs(trustLeadRows).length !== 1) return false;
+    const now = authorPubs(trustLeadRows, id)[0] || "", was = nsGet(AUTHORED_KEY) || "";
+    return now !== was;
+  }
+  function signedByWriter(c) {
+    const e = trustEntry(c);
+    return signedByLead(c) && e.author === authorPubs(trustLeadRows, String(c.id || "")).length > 0;
   }
   function heldFromLead() {
     return nsGet(LED_KEY) === "1";
@@ -24852,12 +24881,12 @@ What is typed here stays in this browser.`;
       });
     });
   }
-  function trustMarkHtml(state, team, who) {
+  function trustMarkHtml(state, team, who, author) {
     if (!state || !team) return "";
     const name = String(who || "").trim();
     const asLead = (withName, without) => name ? t(withName).split("{NAME}").join(name) : t(without);
-    const [icon, cls, label2, tip] = state === V2_SIG_VALID ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by the team leader"), asLead("Signed by {NAME}, the team leader", "Signed by the team leader")] : state === V2_SIG_NONE ? [ICON_SHIELD_NONE, "s-none", t("Not signed"), asLead("Not signed by the team leader. Ask {NAME} for a signed revision.", "Not signed by the team leader. Ask the team leader for a signed revision.")] : state === V2_SIG_INVALID ? [ICON_SHIELD_CHANGED, "s-bad", t("Changed since signing"), asLead("Changed after signing. Ask {NAME} for a new revision.", "Changed after signing. Ask the team leader for a new revision.")] : [ICON_SHIELD_NONE, "s-none", t("Unknown signature"), t("This computer does not recognise the signature.")];
-    return '<span class="ec-key ' + cls + '" role="img" data-trust="' + esc(state) + '" aria-label="' + esc(label2) + '" tabindex="0" data-tip="' + esc(tip) + '"' + (state === V2_SIG_VALID ? ' data-tip-disc="1"' : "") + ">" + icon + "</span>";
+    const [icon, cls, label2, tip] = state === V2_SIG_VALID && author ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by its author"), t("Signed by its author, whom the team leader has accepted")] : state === V2_SIG_VALID ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by the team leader"), asLead("Signed by {NAME}, the team leader", "Signed by the team leader")] : state === V2_SIG_NONE ? [ICON_SHIELD_NONE, "s-none", t("Not signed"), asLead("Not signed by the team leader. Ask {NAME} for a signed revision.", "Not signed by the team leader. Ask the team leader for a signed revision.")] : state === V2_SIG_INVALID ? [ICON_SHIELD_CHANGED, "s-bad", t("Changed since signing"), asLead("Changed after signing. Ask {NAME} for a new revision.", "Changed after signing. Ask the team leader for a new revision.")] : [ICON_SHIELD_NONE, "s-none", t("Unknown signature"), t("This computer does not recognise the signature.")];
+    return '<span class="ec-key ' + cls + '" role="img" data-trust="' + esc(state) + '" aria-label="' + esc(label2) + '" tabindex="0" data-tip="' + esc(tip) + '"' + (state === V2_SIG_VALID && !author ? ' data-tip-disc="1"' : "") + ">" + icon + "</span>";
   }
   function trustOfferLine(state, updating, led) {
     if (state === V2_SIG_INVALID) return t("This file has changed since it was signed.");
@@ -43161,7 +43190,7 @@ What is typed here stays in this browser.`;
     return l ? String(l.lead || "").trim() : "";
   }
   function ecSigHtml(state, team, print) {
-    const mark = trustMarkHtml(state || "", !!team, ecLeadName(print));
+    const mark = trustMarkHtml(state || "", !!team, ecLeadName(print), print === AUTHOR_PRINT);
     return '<span class="ec-sig' + (mark ? "" : " none") + '" data-trust="' + esc(state || "") + '">' + mark + "</span>";
   }
   function ecFileNameHtml(name, isFile) {
@@ -43713,7 +43742,7 @@ What is typed here stays in this browser.`;
     const leadNext = !src.leadChecked && leadNextMaybe(c, src, active);
     if (leadNext) {
       whenTrusted(c).then((state) => {
-        const ours = state === V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c));
+        const ours = state === V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c)) && leadDue(c, active);
         if (ours) loadAtGap(c, src);
         else eOfferCatalogDialog(c, Object.assign({}, src, { leadChecked: true }));
       });
@@ -43913,14 +43942,18 @@ What is typed here stays in this browser.`;
     if (!active || !heldFromLead() || src.asked || src.reopened || typeof src.accept !== "function") return false;
     if (src.offTeam) return false;
     const doc = catalogDocOf(c), signed2 = !!(doc && doc.sig && doc.sig.keyId);
-    return isCatalogUpdate(c, active) && String(c.id || "") !== "" && String(c.id) === String(active.id || "") && +c.rev > (+active.rev || 0) && signed2 && !catalogEditionOlder(c.version, active.version);
+    if (!isCatalogUpdate(c, active) || String(c.id || "") === "" || String(c.id) !== String(active.id || "") || !signed2) return false;
+    return heldChangedHands(String(c.id)) || +c.rev > (+active.rev || 0) && !catalogEditionOlder(c.version, active.version);
+  }
+  function leadDue(c, held2) {
+    return heldChangedHands(String(c.id || "")) ? signedByWriter(c) : +c.rev > (+held2.rev || 0);
   }
   var GAP_EVERY_MS = 2e3;
   var gapNext = null;
   var gapTimer = 0;
   function loadAtGap(c, src) {
     leadNoteFound(c);
-    if (gapNext && +gapNext.c.rev > +c.rev) return;
+    if (gapNext && +gapNext.c.rev > +c.rev && leadStillDue(gapNext, storedCatalog())) return;
     gapNext = { c, src };
     tryGap();
   }
@@ -43954,7 +43987,7 @@ What is typed here stays in this browser.`;
     acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held: held2, changes: editionChanges(held2, w.c, pack), name: editionNameOf(w.c), told: true, pressed: pressed2 === true });
   }
   function leadStillDue(w, held2) {
-    return !!w && !!held2 && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
+    return !!w && !!held2 && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && leadDue(w.c, held2);
   }
   function waitingNow() {
     if (gapNext && !leadStillDue(gapNext, storedCatalog())) {
@@ -44465,6 +44498,10 @@ What is typed here stays in this browser.`;
       offerListed(higher, false);
       return;
     }
+    const back = files.filter((f) => f.id === held2.id && f.leadSigned === true && f.sha !== held2.pin).sort((a, b) => b.rev - a.rev || b.mtime - a.mtime)[0];
+    if (back) leadsAsked().then(() => {
+      if (heldChangedHands(held2.id)) offerListed(back, true);
+    });
     const grown = files.filter((f) => f.grew && f.id !== held2.id);
     if (!grown.length) return;
     const mine = eBranchIdentity(false).then((who) => who ? branchFileId(who, held2) : "");
