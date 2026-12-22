@@ -605,8 +605,8 @@ try {
       await keepIt(p2);
       const shell = await held(p2);
       const told = (x) => x.told.join() === "share-kept,share-drop" && !x.bub;
-      check(again.copies === 1 && told(again) && shell.copies === 0 && told(shell),
-        "1013al2 (" + lang + ") a reply kept before a quit is not kept twice: by the desk's own replies or the shell's word, the sender is told and the item dropped", { again, shell });
+      check(again.copies === 1 && told(again) && shell.copies === 0 && !shell.told.length && shell.bub,
+        "1013al2 (" + lang + ") a reply kept before a quit is not kept twice: the sender is told and the item dropped; the shell's word alone, with no such reply here, keeps the item and tells nobody", { again, shell });
       await closePage(p);
       await closePage(p2);
     }
