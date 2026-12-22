@@ -16806,6 +16806,7 @@ What is typed here stays in this browser.`;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       markTabName(r.el, r.span, r.name);
+      watchTabName(r.el);
     }
   }
   function markTabName(el, span, name) {
@@ -16814,7 +16815,8 @@ What is typed here stays in this browser.`;
     el.title = el.dataset && el.dataset.sid ? name : (c.l || c.r ? name + " · " : "") + t("Click to switch, or drag to reorder");
   }
   function watchTabName(el) {
-    if (!el.addEventListener || typeof requestAnimationFrame !== "function") return;
+    if (el.eWatched || !el.addEventListener || typeof requestAnimationFrame !== "function") return;
+    el.eWatched = true;
     const again = () => requestAnimationFrame(() => {
       const span = el.querySelector(".tab-label>span");
       if (el.dataset.narrow !== void 0 && span) markTabName(el, span, span.textContent);
@@ -16912,7 +16914,6 @@ What is typed here stays in this browser.`;
         };
         b.appendChild(lab);
         b.appendChild(x);
-        watchTabName(b);
         b.onpointerdown = (e) => {
           if (e.pointerType === "touch") return;
           if (e.button !== 0) return;
@@ -17015,7 +17016,6 @@ What is typed here stays in this browser.`;
           /* plant:tab-lang-tag (this line draws it) */
           x
         ].forEach((c) => b.appendChild(c));
-        watchTabName(b);
         b.onpointerdown = (e) => {
           if (e.pointerType === "touch") return;
           if (e.button !== 0) return;

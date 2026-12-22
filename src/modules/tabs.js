@@ -1525,6 +1525,7 @@ function fitTabLabels(){
   for(let i=0;i<rows.length;i++){
     const r=rows[i];
     markTabName(r.el,r.span,r.name);
+    watchTabName(r.el);
   }
 }
 /* The name's fade and, for a conversation, the tooltip that says a faded name whole: it has nowhere else to be read. */
@@ -1537,7 +1538,8 @@ function markTabName(el,span,name){
 /* A narrow tab's close button comes and goes with the pointer and the keyboard, and takes its room from the name, which
    no strip pass sees: the name is measured again, a frame on, once the button stands or has gone. */
 function watchTabName(el){
-  if(!el.addEventListener || typeof requestAnimationFrame!=="function") return;
+  if(el.eWatched || !el.addEventListener || typeof requestAnimationFrame!=="function") return;
+  el.eWatched=true;
   const again=()=>requestAnimationFrame(()=>{
     const span=el.querySelector(".tab-label>span");
     if(el.dataset.narrow!==undefined && span) markTabName(el,span,span.textContent);
@@ -1649,7 +1651,6 @@ function drawTabsCore(){
       };
       b.appendChild(lab);
       b.appendChild(x);
-      watchTabName(b);
       b.onpointerdown=e=>{
         if(e.pointerType==="touch") return;
         if(e.button!==0) return;
@@ -1742,7 +1743,6 @@ function drawTabsCore(){
       [lab,
         tl, /* plant:tab-lang-tag (this line draws it) */
         x].forEach(c=>b.appendChild(c));
-      watchTabName(b);
       b.onpointerdown=e=>{
         if(e.pointerType==="touch") return;   // taps are taps - see the rail rows for the story
         if(e.button!==0) return;
