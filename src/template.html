@@ -1399,6 +1399,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-code{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
+.sgn-code .sgn-door-team{flex:1 1 auto;min-width:0;font-weight:600;color:var(--ink)}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
 .sgn-invite small{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:var(--dim)}
 .sgn-join-no{margin-top:8px}
@@ -3439,6 +3440,14 @@ details.mf-fold>summary:focus-visible .acc-tw{color:var(--accent)}
 details.acc>summary:focus-visible .acc-title,details.manage-sec>summary:focus-visible h3,
 details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(--accent);
   text-underline-offset:4px}
+/* In a question's bubble, whose surface is the accent, the fold wears the bubble's ink in every state. */
+.bub-ask details.mf-fold>summary .mf-lab,.bub-ask details.mf-fold[open]>summary .mf-lab,
+.bub-ask details.mf-fold>summary:hover .mf-lab,.bub-ask details.mf-fold>summary:hover .acc-tw,
+.bub-ask details.mf-fold>summary:focus-visible .mf-lab,.bub-ask details.mf-fold>summary:focus-visible .acc-tw{color:var(--bub-ink);text-decoration-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary:focus-visible{outline-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary{margin:0 0 8px}
+.bub-ask details.mf-fold>summary .mf-lab{font:600 13.5px var(--sans);letter-spacing:0;text-transform:none}
+.bub-ask details.mf-fold>summary .acc-tw{color:var(--bub-ink)}
 .manage-sec h3{margin:0 0 8px}
 .manage-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 /* Hidden intent: grey label + inactive star; edit / show stay full strength */
@@ -3845,6 +3854,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
+.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -4431,6 +4441,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
   display:grid!important;grid-template-columns:var(--cols)!important;align-items:center;gap:0 14px;box-sizing:border-box
 }
+/* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
+.mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
 .lw-head{
   padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
   border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none

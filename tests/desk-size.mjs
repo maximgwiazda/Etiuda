@@ -25,7 +25,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 23;
+const EXPECTED = 24;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -129,12 +129,18 @@ async function launchSizePage(browser, cfg) {
       deskSave: txt => { window.__deskStore = JSON.parse(txt); return true; },
       signinState: () => seat, onSignin: () => () => {}, onDeskSynced: () => {},
     };
-    if (c.host) {
+    if (c.shell) {
+      window.E_HOST.sizeState = () => ({ steps, percent: window.__shell.sizeNow() });
+      window.E_HOST.sizeSet = p => ({ steps, percent: window.__shell.sizeSet(p) });
+      window.E_HOST.trayNotesState = () => ({ on: window.__shell.notesOn() });
+      window.E_HOST.setTrayNotes = on => window.__shell.setTrayNotes(!!on);
+    } else if (c.host) {
       window.E_HOST.sizeState = () => ({ steps, percent: window.__size });
       window.E_HOST.sizeSet = p => { window.__sets.push(p); window.__size = steps.reduce((b, s) => (Math.abs(s - p) < Math.abs(b - p) ? s : b), 100); return { steps, percent: window.__size }; };
       window.E_HOST.onSize = fn => { window.__onSize = fn; };
     }
   }, cfg, seat);
+  if (cfg.shell) await page.evaluateOnNewDocument(cfg.shell);
   await page.goto(cfg.url || ENGINE_URL, { waitUntil: "load", timeout: 30000 });
   await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 15000 });
   return { ctx, page };
@@ -196,6 +202,33 @@ try {
   domPlants.push(["ds21 lifting plant:size-desk turns ds4 red", async () => !deskLoad(cutOf("size-desk"))]);
   domPlants.push(["ds17 lifting plant:size-windows turns ds15 red", async () => !windowsOk(shellReads(cutOf("size-windows")))]);
   domPlants.push(["ds18 lifting plant:size-picker turns ds16 red", async () => !pickerOk(cutOf("size-picker"))]);
+
+  /* ds24: the shell's own writes fail, and Settings shows what is stored on a choice (Size) and a switch (Notifications). */
+  {
+    const fns = ["patchWindowMeta", "sizeSnap", "sizeNow", "sizeSet", "notesOn", "setTrayNotes"].map(n => fnOf(mainText, n)).join("\n");
+    const shell = "window.__shell=(()=>{ let meta={}; const SIZE_STEPS=" + STEPS + ";"
+      + "const readWindowMeta=()=>JSON.parse(JSON.stringify(meta)), windowFile=()=>'window.json', deskWindow=()=>null, sizeWindows=()=>[], rebuildTrayMenu=()=>{};"
+      + "const console={error(){}}; const writeReplacing=(f,text)=>{ if(window.__fail!==false) throw new Error('disk'); meta=JSON.parse(text); };"
+      + fns + "; return { sizeNow, sizeSet, notesOn, setTrayNotes }; })();";
+    const { ctx, page } = await launchSizePage(browser, { host: true, shell });
+    await page.evaluate(() => { hooks.openSettings("all"); });
+    await page.waitForSelector('.set-row[data-row="size"]', { timeout: 15000 });
+    const press = (row, val) => page.evaluate((row, val) => document.querySelector('.set-row[data-row="' + row + '"] .set-seg button[data-val="' + val + '"]').click(), row, val);
+    const look = () => page.evaluate(() => Object.fromEntries(["size", "notesmaster"].map(k => {
+      const r = document.querySelector('.set-row[data-row="' + k + '"]');
+      return [k, { on: r.querySelector(".set-seg button.on").getAttribute("data-val"), says: [...r.querySelectorAll(".set-unsaved")].map(e => e.textContent).join("|") }];
+    })));
+    await press("size", "125"); await press("notesmaster", "off");
+    const refused = await look();
+    await page.evaluate(() => { window.__fail = false; });
+    await press("size", "125"); await press("notesmaster", "off");
+    const kept = await look();
+    await ctx.close();
+    const words = "That setting could not be saved.";
+    check(say(refused) === say({ size: { on: "100", says: words }, notesmaster: { on: "on", says: words } })
+      && say(kept) === say({ size: { on: "125", says: "" }, notesmaster: { on: "off", says: "" } }),
+      "ds24 a Size or a Notifications choice the shell could not store shows what is stored and says so on its row, and one it could store says nothing", { refused, kept });
+  }
 
   /* ds5 to ds8: the page's wheel */
   const wheelRun = async url => {

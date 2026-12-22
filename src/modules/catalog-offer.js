@@ -28,7 +28,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
@@ -518,7 +518,10 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    const keptLine=t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
+    /* A desk on no team has nobody to send them to: a team is one the desk joined and has not left. Unheard counts as joined. */
+    const inTeam=!heldOff() && (teamsUnheard() || !!(content && content.team) || teamLeads().some(l=>l && !l.removed));
+    const keptLine=!inTeam ? t("Your edits are saved on this computer.")
+      : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
       ? ecMineHtml(ownReached
           ? t("Your edits are with the team")
@@ -549,7 +552,9 @@ function paintCatalogList(){
        hundred visible cards is worse than useless. A colleague's file worked from is its own row. */
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
-      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:shownCatalogName(catalogFileName()), stale:!!off,
+      /* Where only the person's own replies are on screen the row is named for them, never as a catalog that is loaded. */
+      const rowName=held || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
+      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:rowName, stale:!!off,
         loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
         lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
     }

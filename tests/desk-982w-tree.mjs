@@ -24,6 +24,8 @@
  *       accessible name read "Replies in this category: {N}"
  *   t15 while a sort is on, every card's hover opens with "Dragging waits for the catalog's order..."; cleared, with "Drag to reorder"
  *   t16 in Polish a search matching nothing reads the Polish line, and the new category field's placeholder and label are Polish
+ *   t17 a search leaves no reply it does not match on screen in an open category
+ *   t18 All sections narrowed from 1600 to 1100, 900 and 760, in the Library and in Settings, holds the columns the width allows and no more
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -849,6 +851,50 @@ try {
   check(!t12bad.length, "t12 in Polish under 420 px of box every category's name shows its words whole", t12bad.slice(0, 4));
   check(!t13bad.length, "t13 in Polish at 546-2560 every heading shown holds its words inside its column", t13bad.slice(0, 4));
 
+  const s = await boot();
+  await s.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1 });
+  await openCatmac(s);
+  const word = await s.evaluate(() => {
+    const rows = [...document.querySelectorAll(".mg-cat.is-open .mg-card-lab")].map(e => e.textContent.toLowerCase());
+    return rows.join(" ").split(/[^a-z]+/).find(w => w.length > 5 && rows.filter(r => r.includes(w)).length === 1) || "";
+  });
+  await s.click("#intent");
+  await s.type("#intent", word || "no-word");
+  await sleep(500);
+  const t17Res = await s.evaluate(() => {
+    const rows = [...document.querySelectorAll(".mg-cat.is-open:not([hidden]) .mg-card-row")];
+    return { rows: rows.length, left: rows.filter(r => r.hidden).length, drawnAnyway: rows.filter(r => r.hidden && r.getClientRects().length).length,
+      found: rows.filter(r => !r.hidden && r.getClientRects().length).length };
+  });
+  check(!!word && t17Res.left > 0 && t17Res.found > 0 && t17Res.drawnAnyway === 0, "t17 a search leaves no reply it does not match on screen in an open category", t17Res);
+  await s.evaluate(() => { const i = document.getElementById("intent"); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  await sleep(300);
+
+  const t18bad = [];
+  for (const [name, sel] of [["library", "#libPage>.sx-card"], ["settings", ".sx .sx-all"]]) {
+    await s.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1 });
+    await s.evaluate(at => {
+      if (at === "library") { window.openManage(); const b = document.querySelector('.sx-sec[data-lm="all"]'); if (b) b.click(); }
+      else document.querySelector('[data-act="settings"]').click();
+    }, name);
+    await sleep(600);
+    for (const w of [1600, 1100, 900, 760]) {
+      await s.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+      await sleep(600);
+      const got = await s.evaluate(sel => {
+        const g = document.querySelector(sel);
+        if (!g) return null;
+        const width = g.getBoundingClientRect().width, gap = parseFloat(getComputedStyle(g).columnGap) || 0;
+        return { width, want: Math.max(1, Math.floor((width + gap) / (Math.min(width, 430) + gap))),
+          cols: getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length,
+          narrow: [...g.children].filter(k => k.getClientRects().length && k.getBoundingClientRect().width < Math.min(width, 430) - 1).length };
+      }, sel);
+      if (!got || got.cols !== got.want || got.narrow) t18bad.push(Object.assign({ name, w }, got));
+    }
+  }
+  check(!t18bad.length, "t18 All sections narrowed, in the Library and in Settings, holds the columns the width allows and no more", t18bad.slice(0, 4));
+  await s.close();
+
 } catch (e) {
   check(false, "run crashed: " + e.message, e.stack);
 } finally {
@@ -856,6 +902,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=17");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=19");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 17 ? 1 : 0);
+process.exit(fails || checks !== 19 ? 1 : 0);

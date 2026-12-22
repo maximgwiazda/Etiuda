@@ -66,7 +66,7 @@ function savedList(more) {
   const other = { path: "D:/elsewhere/garden.ec", name: "garden.ec", place: "other", dir: "D:/elsewhere" };
   const v = (f, i, extra) => Object.assign({}, f, { sha: (f.place === "own" ? "a" : "b") + i, first: T0 - i * DAY, rev: 7 - i, date: "",
     cards: 248, macros: 300, intents: 75, cats: 17 }, extra);
-  const list = [v(own, 0, { current: true }), v(own, 1, { put: true, mine: true }), v(own, 2, { put: true, mine: true }), v(own, 3, { put: true, mine: true })];
+  const list = [v(own, 0, { current: true, mine: true }), v(own, 1, { put: true, mine: true }), v(own, 2, { put: true, mine: true }), v(own, 3, { put: true, mine: true })];
   for (let i = 0; i < 3 + (more || 0); i++) list.push(v(other, 10 + i, {}));
   return list;
 }

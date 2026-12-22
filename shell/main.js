@@ -1727,6 +1727,7 @@ function deskEnvelopeBody(keysText) {
     + (teamOpened.size ? ',"teamOpened":' + JSON.stringify(Array.from(teamOpened)) : "")
     + (teamBarred.size ? ',"teamBarred":' + JSON.stringify(Array.from(teamBarred)) : "")
     + (Object.keys(teamLeft).length ? ',"teamLeft":' + JSON.stringify(teamLeft) : "")
+    + (Object.keys(teamKnown).length ? ',"teamKnown":' + JSON.stringify(teamKnown) : "")
     + (Object.keys(teamLapseSeen).length ? ',"teamLapseSeen":' + JSON.stringify(teamLapseSeen) : "")
     + (Object.keys(teamContentSaid).length ? ',"teamContentSaid":' + JSON.stringify(teamContentSaid) : "")
     + (Object.keys(teamContentLead).length ? ',"teamContentLead":' + JSON.stringify(teamContentLead) : "")
@@ -2949,7 +2950,7 @@ function deskSetForget() {
   deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
   branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
   teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
-  teamLeft = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
   shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
   for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamHanded, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
   for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
@@ -3721,12 +3722,19 @@ function libraryTake(raw) {
   return out;
 }
 function libraryKey(list) { return JSON.stringify(list); }
+/* Another team's catalog by id: opened from an envelope, and no edition this desk holds under it is `team`'s. */
+function openedElsewhere(id, team, judged) {
+  const pins = judged.filter(h => h.id === id).map(h => h.pin);
+  return (pins.length ? pins : [""]).every(pin => openedForOther(id, pin, team));
+}
 function libraryNamed(use) {
   if (!(use && use.member && use.seal)) return [];
   const judged = deskLibrary.length ? heldJudged(use) : [];
   const out = [];
   deskLibrary.forEach(r => {
-    if (!idTeamHere(r.id, judged) && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    const theirs = !idTeamHere(r.id, judged);
+    if (theirs && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    if (theirs && lineageOfId(r.id).some(c => openedElsewhere(c, use.seal.team, judged))) return;
     const row = { name: r.name };
     if (r.loaded) row.loaded = true;
     out.push(row);
@@ -3747,10 +3755,12 @@ function libraryTell(raw, win) {
   return { ok: true };
 }
 /* Whether in-use.ec may name `doc` to the team `use` names: a catalog that is the team's (teamListedDoc) always; a personal
-   catalog unless it is marked private, which is the member's whole control. */
+   catalog unless it is marked private, which is the member's whole control, or opened from another team's envelope. */
 function inUseNames(doc, use) {
   if (teamListedDoc(doc, use)) return true;
-  return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team);
+  let pin = "";
+  try { pin = signedSha(doc); } catch { pin = ""; }
+  return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team) && !sealedForOther(doc, pin, use.seal.team);
 }
 /* The catalog in use is kept on this desk and named nowhere: in-use.ec is written cleared, naming no catalog, under the key
    held now, so Studio reads the desk as using none, refuses an older file that named one (its n floor), and still sees the desk
@@ -4055,6 +4065,8 @@ function branchGate(doc) {
   if (!onTeam && teamWriteHere()) return { hold: true }; /* plant:team-write-hold */
   if (!onTeam) return {};
   if (teamListedDoc(doc, use)) return {};
+  /* A copy of another team's catalog is not this leader's to read. A copy is judged by what it grew from, not its own id. */
+  if (sealedForOther(doc.grew && doc.grew.id ? { grew: doc.grew } : doc, "", use.seal.team)) return { hold: true };
   if (!/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return { hold: true };
   return { box: use.seal, at: contentStamp(use.seal.team) };
 }
@@ -4345,6 +4357,7 @@ const teamElsewhere = new Set();               // team ids whose last file read 
 const teamOpened = new Set();                  // catalog ids this desk has opened from an envelope, kept in the desk envelope
 const teamBarred = new Set();                  // teams whose lead the agent forgot: no first admission but by an answered request
 let teamLeft = {};                             // of those, a team the agent left with Leave this team -> when, as an ISO date
+let teamKnown = {};                            // team id -> {public, name, lead}: what a forgotten team was called, under the lead it was pinned by
 let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed; it holds for every later step of that lapse (the same until), so a renewed grant's next lapse shows again
 let teamContentLead = {};                      // team id -> the lead key (keyId:public) the stamp was minted under (contentStamp)
 let teamContentSaid = {};                      // team id -> ISO timestamp the stamp (contentStamp) was minted
@@ -6783,6 +6796,9 @@ function forgetLead(team) {
      said about the team. The mirror is the relay's; releaseInUse below runs after the channel is gone and reaches neither. */
   const mirrorOfTeam = ch && ch.kind === "relay" && /^[0-9a-f]{32}$/.test(String(ch.rt)) ? relayMirrorOf(ch.rt) : ""; /* plant:forget-note-relay */
   const noteInMirror = deskBranch && mirrorOfTeam ? path.join(mirrorOfTeam, "desks", branchIdOf(deskBranch.sign.pub), IN_USE_STEM + ".ec") : "";
+  /* What the team was called, kept past its forgetting so that a door back to it is offered by name. */
+  const was = teamShown[team];
+  if (was && (was.name || was.lead)) teamKnown[team] = { public: teamPins[team].public, name: was.name || "", lead: was.lead || "" };
   delete teamPins[team];
   delete teamKeys[team];
   delete teamShown[team];
@@ -6834,6 +6850,17 @@ function forgetLead(team) {
   catalogFolderChanged();
   console.error("etiuda: the lead of team " + team + " is forgotten, with the keys this desk kept for it");
   return joinView();
+}
+
+/* LEAVE THIS TEAM, the person's own press: its catalogs go on the desk's kept list while its keys still open them, as at a move, and then
+   the team is forgotten. Where one cannot be kept the team is not left, and the press can be made again. */
+function leaveTeam(team) {
+  team = String(team || "");
+  if (deskKeys === undefined) deskKeys = readDesk();
+  /* What forgetLead would refuse keeps nothing, so no catalog is marked left for a team that stays. */
+  if (!SEALED_TEAM_RE.test(team) || !teamPins[team] || policyWaits() || policyHoldsTeam(team, readJoinPolicy("en"))) return joinView();
+  if (!keepTeamCatalogs(team, "", true)) return Object.assign({}, joinView(), { refused: "kept" });
+  return forgetLead(team);
 }
 
 /* ---- the relay: the team folder as a mirror the channel layer keeps -----------------
@@ -7745,6 +7772,10 @@ function readDesk() {
     if (doc && table(doc.teamLeft)) Object.keys(doc.teamLeft).forEach(t => {
       const at = doc.teamLeft[t];
       if (SEALED_TEAM_RE.test(t) && typeof at === "string" && /^\d{4}-\d\d-\d\dT[0-9:.]+Z$/.test(at)) teamLeft[t] = at;
+    });
+    if (doc && table(doc.teamKnown)) Object.keys(doc.teamKnown).forEach(t => {
+      const k = doc.teamKnown[t], said = v => typeof v === "string" && v.length <= 120 && !/[\u0000-\u001f\u007f]/.test(v);
+      if (SEALED_TEAM_RE.test(t) && k && typeof k.public === "string" && said(k.name) && said(k.lead)) teamKnown[t] = { public: k.public, name: k.name, lead: k.lead };
     });
     if (doc && table(doc.teamLapseSeen)) Object.keys(doc.teamLapseSeen).forEach(t => {
       const v = doc.teamLapseSeen[t];
@@ -9469,7 +9500,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "cancel" ? cancelJoin() : op === "order-seen" ? orderSeen(file) : op === "arrived" ? orderArrived(file) : op === "gone-seen" ? goneSaid(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
-  : op === "leave" ? forgetLead(file) : joinView()));
+  : op === "leave" ? leaveTeam(file) : joinView()));
 
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
    page: the shell has no t(), and a dialog captioned in two languages at once is captioned in
@@ -11934,6 +11965,11 @@ function doorLeavesOwed(at) {
 function signinDoorLeaves(team) {
   return otherTeamsHeld(team).filter(t => !teamPinStands(t));
 }
+/* What a door's team was called while this desk held it, for that lead alone; nothing where the desk never knew. */
+function doorNamed(d) {
+  const k = teamKnown[d.team];
+  return k && k.public === d.lead ? { name: k.name, leadName: k.lead } : null;
+}
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
    two doors of one team id from two leads are told apart and the person presses one. */
@@ -11953,7 +11989,7 @@ function signinDoorsShown(held, now) {
     if (pin && (pin.keyId !== d.keyId || pin.public !== d.lead)) return null; /* plant:door-pinned */
     let host = "";
     try { host = new URL(d.url).host; } catch { host = ""; }
-    return { n: n, host: host, print: leadPrint(d.lead) };
+    return Object.assign({ n: n, host: host, print: leadPrint(d.lead) }, typeof doorNamed === "function" ? doorNamed(d) : null);
   }).filter(Boolean);
 }
 /* THE TEAMS THIS ACCOUNT LEADS THAT THIS DESK MAY JOIN, [{n, door, team, leaves?, noteam?}] by place in the seat's list and the place of its door: on
@@ -12256,13 +12292,13 @@ function moveSettle(team) {
 /* THE CATALOGS OF A TEAM ABOUT TO BE LEFT, kept on the desk's own list (the page's eKeptCatalogs) while its keys still open them: the newest
    of each its lead signed, as the file's own text, which the page reads at its next look, `left` naming the team. True where every one this
    desk can open is in the desk file, or there is none; false where one could not be read or written, and then the team is not left. */
-function keepTeamCatalogs(team, name) {
+function keepTeamCatalogs(team, name, inUse) {
   /* The pin kept, not the one trusted: machine policy naming another lead leaves this team's own catalogs to keep. */
   const pin = teamPins[team], ch = teamChannel[team], newest = new Map();
   if (!pin || !ch || ch.kind !== "relay") return true;
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
-  try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { return e.code === "ENOENT" ? true : stopped(e.message); }
+  try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { if (e.code !== "ENOENT") return stopped(e.message); }
   for (const n of names) {
     let doc = null;
     try { doc = catalogPayload(fs.readFileSync(path.join(dir, n), "utf8")).data; }
@@ -12277,6 +12313,10 @@ function keepTeamCatalogs(team, name) {
     const had = newest.get(doc.id);
     if (!had || (+doc.rev || 0) > (+had.doc.rev || 0)) newest.set(doc.id, { doc: doc, from: n });
   }
+  /* The catalog in use too, where the folder no longer gives it: taken off, damaged or without its key. */
+  const held = inUse && loadedText ? catalogDocIn(loadedText) : null;
+  if (held && isV2(held) && typeof held.id === "string" && held.id && !newest.has(held.id) && catalogSigValid(held, pin.public, pin.keyId))
+    newest.set(held.id, { doc: held, from: String(deskKeys.eCatalogFrom || "") });
   if (!newest.size) return true;
   let all = null;
   try { all = JSON.parse(deskKeys[KEPT_CATALOGS_KEY] || "{}"); } catch { all = null; }
@@ -15386,8 +15426,8 @@ function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
-  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
-  return to;
+  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", sizeNow()); } catch { /* the page has gone */ }
+  return sizeNow();
 }
 ipcMain.on("etiuda:size-state", (e) => {
   e.returnValue = fromEngine(e) ? { steps: SIZE_STEPS, percent: sizeNow() } : null;
@@ -15835,10 +15875,11 @@ ipcMain.on("etiuda:pick-grow", (e) => {
 });
 /* The person's own switch, set from Settings: stored as a file of its own; a result already made for the picker's Enter is let go, and a press from a window opened before refuses at its own door. */
 ipcMain.on("etiuda:reword-set", (e, on) => {
-  if (!fromEngine(e)) return;
+  if (!fromEngine(e)) { e.returnValue = false; return; }
   const wasOff = rewordOffNow;
+  e.returnValue = true;
   rewordOffNow = !on;
-  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { if (on) rewordOffNow = wasOff; }
+  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { e.returnValue = false; if (on) rewordOffNow = wasOff; }
   if (!on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */

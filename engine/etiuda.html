@@ -1399,6 +1399,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-code{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
+.sgn-code .sgn-door-team{flex:1 1 auto;min-width:0;font-weight:600;color:var(--ink)}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
 .sgn-invite small{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:var(--dim)}
 .sgn-join-no{margin-top:8px}
@@ -3439,6 +3440,14 @@ details.mf-fold>summary:focus-visible .acc-tw{color:var(--accent)}
 details.acc>summary:focus-visible .acc-title,details.manage-sec>summary:focus-visible h3,
 details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(--accent);
   text-underline-offset:4px}
+/* In a question's bubble, whose surface is the accent, the fold wears the bubble's ink in every state. */
+.bub-ask details.mf-fold>summary .mf-lab,.bub-ask details.mf-fold[open]>summary .mf-lab,
+.bub-ask details.mf-fold>summary:hover .mf-lab,.bub-ask details.mf-fold>summary:hover .acc-tw,
+.bub-ask details.mf-fold>summary:focus-visible .mf-lab,.bub-ask details.mf-fold>summary:focus-visible .acc-tw{color:var(--bub-ink);text-decoration-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary:focus-visible{outline-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary{margin:0 0 8px}
+.bub-ask details.mf-fold>summary .mf-lab{font:600 13.5px var(--sans);letter-spacing:0;text-transform:none}
+.bub-ask details.mf-fold>summary .acc-tw{color:var(--bub-ink)}
 .manage-sec h3{margin:0 0 8px}
 .manage-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 /* Hidden intent: grey label + inactive star; edit / show stay full strength */
@@ -3845,6 +3854,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
+.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -4431,6 +4441,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
   display:grid!important;grid-template-columns:var(--cols)!important;align-items:center;gap:0 14px;box-sizing:border-box
 }
+/* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
+.mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
 .lw-head{
   padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
   border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none
@@ -8344,11 +8356,21 @@ What is typed here stays in this browser.`;
     return focusRingEl === el && el.isConnected !== false;
   }
   var flowWatch = /* @__PURE__ */ new WeakMap();
+  var flowWidth = /* @__PURE__ */ new WeakMap();
   var flowGrids = /* @__PURE__ */ new Set();
   var flowRo = null;
   function flowColumns(grid) {
     if (!grid || !grid.children || typeof getComputedStyle !== "function") return;
-    const kids = [...grid.children], cs = getComputedStyle(grid);
+    const kids = [...grid.children];
+    if (flowWidth.get(grid) !== grid.clientWidth) {
+      flowWidth.set(grid, grid.clientWidth);
+      kids.forEach((k) => {
+        k.style.gridRow = "";
+        k.style.gridColumn = "";
+        k.style.marginTop = "";
+      });
+    }
+    const cs = getComputedStyle(grid);
     const n = cs.display === "grid" ? String(cs.gridTemplateColumns || "").split(" ").filter(Boolean).length : 0;
     const put2 = (k, row2, col, top) => {
       if (k.style.gridRow !== row2) k.style.gridRow = row2;
@@ -9618,26 +9640,35 @@ What is typed here stays in this browser.`;
     "Export…": "Eksportuj…",
     "Clear local changes": "Wyczyść zmiany lokalne",
     "Clear content changes": "Wyczyść zmiany treści",
-    "This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji, i synchronizacja zostanie włączona. Wszystko, czego nie ma w tej kopii, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+    "This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer.": "Z tego komputera znikną katalogi z własnego folderu Etiudy Desk, zespół, ustawienia, rozmowy i zmiany.",
+    "Your synced changes, catalogs and settings come back when this account signs in again with sync on. Conversations do not.": "Zsynchronizowane zmiany, katalogi i ustawienia wrócą, gdy to konto zaloguje się ponownie z włączoną synchronizacją. Rozmowy nie wrócą.",
+    "Anything not in the synced copy, such as changes made since sync was turned off, will be lost.": "Wszystko, czego nie ma w zsynchronizowanej kopii, na przykład zmiany wprowadzone po wyłączeniu synchronizacji, zostanie utracone.",
+    "This cannot be undone.": "Tego nie można cofnąć.",
+    "Some changes or catalogs could not be synced and will be lost. Confirm resets anyway.": "Niektórych zmian lub katalogów nie udało się zsynchronizować i zostaną utracone. Potwierdź wykona reset mimo to.",
+    "Etiuda Desk could not check whether everything is synced, and anything that is not will be lost. Confirm resets anyway.": "Etiuda Desk nie mogła sprawdzić, czy wszystko jest zsynchronizowane, a to, co nie jest, zostanie utracone. Potwierdź wykona reset mimo to.",
+    "Catalog files in other folders are kept.": "Pliki katalogów w innych folderach zostają.",
+    "This computer is signed out, and the account keeps its seat.": "Ten komputer zostanie wylogowany, a konto zachowa miejsce w licencji.",
+    "Other accounts' work on this computer is kept.": "Praca innych kont na tym komputerze zostaje.",
+    "The synced copy is kept while this account has a seat and for 90 days after it, or for 30 days after a trial. It comes back when the account signs in with a seat and sync on.": "Zsynchronizowana kopia jest przechowywana, dopóki konto ma miejsce w licencji, i przez 90 dni potem, a po okresie próbnym przez 30 dni. Wraca, gdy konto zaloguje się z miejscem w licencji i włączoną synchronizacją.",
+    "Your edits, own replies and scenarios, stars and order in every catalog are removed from all your synced computers. Undo works until Etiuda Desk closes here.": "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną ze wszystkich synchronizowanych komputerów. Cofnięcie działa do zamknięcia Etiudy Desk na tym komputerze.",
+    "Your edits, own replies and scenarios, stars and order in every catalog are removed here now, and from your other computers when sync is turned on again. Undo works until Etiuda Desk closes here.": "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną tutaj od razu, a z pozostałych komputerów po ponownym włączeniu synchronizacji. Cofnięcie działa do zamknięcia Etiudy Desk na tym komputerze.",
+    "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes.": "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną z tego komputera. Cofnięcie działa do zamknięcia Etiudy Desk.",
+    "Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well.": "Znikną też ukrycia odpowiedzi oraz zmiany kategorii, ról i zmiennych. Każdy katalog wróci do stanu, w jakim go dostarczono. Znikną także odpowiedzi utworzone bez katalogu.",
+    "Flags are cleared on this computer only.": "Zgłoszenia są usuwane tylko na tym komputerze.",
+    "Flags are cleared too.": "Zgłoszenia też zostaną usunięte.",
+    "A computer now offline clears them when it next connects.": "Komputer bez połączenia usunie je, gdy połączy się ponownie.",
+    "The changes shared with the team leader are removed too, including any not yet reviewed.": "Znikną też zmiany przekazane liderowi zespołu, także te jeszcze nieprzejrzane.",
     "Removes your changes to the content here now, and from your other computers when sync is turned on again.": "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
-    "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
-    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda Desk closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy Desk na tym komputerze. Później nie można ich już przywrócić.",
     "Until Etiuda Desk closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy Desk na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono.",
     "Clear content changes?": "Wyczyścić zmiany treści?",
     "Content changes cleared": "Wyczyszczono zmiany treści",
     "Bring back content changes": "Przywróć zmiany treści",
     "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.": "Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
-    "Every change made to the content is removed from all your computers that sync: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.": "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
-    "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda Desk closes here; after that, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy Desk na tym komputerze. Później nie można ich już przywrócić.",
     "Until Etiuda Desk closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered.": "Do zamknięcia Etiudy Desk na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono.",
-    "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.": "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami zostają zachowane, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wrócą, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Bring back local changes": "Przywróć zmiany lokalne",
     "These changes stay on this desk until Etiuda Desk closes; when it opens again, the catalog is as delivered.": "Zmiany zostają na tym stanowisku do zamknięcia Etiudy Desk; po ponownym uruchomieniu katalog jest taki, jak został dostarczony.",
     "Removes every change made to the content on this computer, so the catalog reads as delivered.": "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
     "Clear local changes?": "Wyczyścić zmiany lokalne?",
-    "Every change made to the content on this computer is removed: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. The catalog returns to its delivered state.": "Zostaną usunięte wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Katalog wróci do stanu, w jakim go dostarczono.",
-    "In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.": "W zespole usuwane są też zmiany, które stanowisko udostępniło liderowi zespołu, także te jeszcze nieprzejrzane.",
-    "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają bez zmian. Cofnij przywraca zmiany do zamknięcia Etiudy Desk. Po ponownym uruchomieniu nie można ich już przywrócić.",
     "Eject catalog": "Odłącz katalog",
     "Catalog ejected": "Odłączono katalog",
     "Show in folder": "Pokaż w folderze",
@@ -9687,15 +9718,9 @@ What is typed here stays in this browser.`;
     "Reset Etiuda Desk": "Zresetuj Etiudę Desk",
     "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.": "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
     "Reset Etiuda Desk?": "Zresetować Etiudę Desk?",
-    "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
-    "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. Work kept on this computer for other accounts stays. This computer is signed out first, and its place on the licence becomes available.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Praca przechowywana na tym komputerze dla innych kont zostaje. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
-    "Some changes could not be synced and will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.": "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-    "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.": "Etiuda Desk nie może sprawdzić, czy wszystkie zmiany są zsynchronizowane. Niezsynchronizowane zostaną utracone. To, co już zsynchronizowano, zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.": "Niczego nie zresetowano: na tym komputerze nadal jest praca innego konta, a reset by ją teraz usunął. Etiuda Desk próbuje ją odłożyć przy każdym uruchomieniu, więc może pomóc ponowne uruchomienie programu i ponowny reset.",
     "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.": "Lista synchronizowanych komputerów tego konta właśnie się zmieniła, więc ten komputer nadal na niej jest i niczego nie usunięto. Wystarczy spróbować ponownie.",
     "Sending the latest changes…": "Wysyłanie najnowszych zmian…",
-    "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
-    "This cannot be undone. Joining the team again needs a new invitation from its team leader.": "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
     "Type RESET to confirm.": "Do potwierdzenia trzeba wpisać RESET.",
     "Etiuda Desk is starting again as freshly installed.": "Etiuda Desk uruchamia się ponownie jak po świeżej instalacji.",
     "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.": "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
@@ -10314,12 +10339,10 @@ What is typed here stays in this browser.`;
     "Put back": "Przywróć",
     "Put this version back in the catalog folder, in place of the file there now": "Przywraca tę wersję do folderu z plikami katalogów w miejsce obecnego pliku",
     /* words: placeholder */
-    "Use this version on this desk, in place of the catalog in use": "Używa tej wersji na tym stanowisku, w miejsce katalogu w użyciu",
     "{FILE} as it was on {WHEN}, kept on this desk.": "{FILE} w stanie z {WHEN}, zachowany na tym stanowisku.",
     "{FILE} could not be put back in the catalog folder. The version stays here, ready to try again.": "Nie udało się przywrócić pliku {FILE} do folderu katalogów. Ta wersja zostaje tutaj i można spróbować ponownie.",
     "Version put back": "Przywrócono wersję",
     /* words: placeholder */
-    "{FILE} could not be put back on this desk. The version stays here, ready to try again.": "Nie udało się przywrócić pliku {FILE} na tym stanowisku. Ta wersja zostaje tutaj i można spróbować ponownie.",
     "{FILE} is sealed for its team": "{FILE} jest zapieczętowany dla swojego zespołu",
     "this desk": "to stanowisko",
     "Waiting for the team leader to accept this desk.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.",
@@ -10449,6 +10472,7 @@ What is typed here stays in this browser.`;
     "Your IT department can assign one.": "Rolę może przypisać dział IT organizacji.",
     "Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.": "Zalogowano. Licencja organizacji nie ma wolnego miejsca. Dostęp włączy się automatycznie, gdy miejsce się zwolni.",
     "Etiuda Desk stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation restores it.": "Etiuda Desk zatrzymała się {DATE}: {WHY}. Działanie przywróci licencja, zakup albo zaproszenie od lidera zespołu.",
+    "Etiuda Desk stopped: {WHY}. A licence, a purchase or a team leader's invitation restores it.": "Etiuda Desk zatrzymała się: {WHY}. Działanie przywróci licencja, zakup albo zaproszenie od lidera zespołu.",
     "The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda Desk.": "Licencja tego konta wygasła {DATE}. Etiudę Desk przywróci zakup albo zaproszenie od lidera zespołu.",
     "Buy a licence": "Kup licencję",
     "The signed-in account and its licence.": "Zalogowane konto i jego licencja.",
@@ -10509,7 +10533,7 @@ What is typed here stays in this browser.`;
     "The order page opens in the browser, and the licence bought there is this account's.": "Strona zamówienia otworzy się w przeglądarce, a kupiona tam licencja będzie należeć do tego konta.",
     "A licence is bought for the signed-in account. Sign in first.": "Licencję kupuje się dla zalogowanego konta. Najpierw należy się zalogować.",
     "Buy": "Kup",
-    "Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.": "W tej wersji Etiudy Desk zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj.",
+    "A team leader's invitation gives a seat and appears here.": "Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj.",
     "This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.": "To konto już płaci za licencję, więc ten przycisk otwiera jej subskrypcję w serwisie {PROVIDER}, gdzie dodaje się miejsca dla członków zespołu.",
     "Add seats…": "Dodaj miejsca…",
     "The licence is paid until {DATE}, on the previous owner's account.": "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela.",
@@ -10604,7 +10628,7 @@ What is typed here stays in this browser.`;
     "Off on this computer. To end sync on your other computers too, sign in again in the browser.": "Wyłączona na tym komputerze. Aby zakończyć synchronizację także na pozostałych komputerach, należy zalogować się ponownie w przeglądarce.",
     "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.": "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane.",
     "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.": "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
-    "Edited on two computers. The newer change is active and the earlier version is kept.": "Zmieniono na dwóch komputerach. Obowiązuje nowsza zmiana, a wcześniejszą zachowano.",
+    "Changed on two computers. The newer change is in use.": "Zmieniono na dwóch komputerach. W użyciu jest nowsza zmiana.",
     "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.": "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie.",
     "Not available on this account: {REASON}. Everything works on this computer as before.": "Niedostępna na tym koncie: {REASON}. Na tym komputerze wszystko działa jak dotąd.",
     "Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.": "Synchronizacja między komputerami jest niedostępna na tym koncie: {REASON}. Na tym komputerze wszystko działa jak dotąd.",
@@ -10682,8 +10706,10 @@ What is typed here stays in this browser.`;
     "Signing in again renews it.": "Ponowne zalogowanie je odnowi.",
     "The sign-in did not finish.": "Logowanie nie zostało dokończone.",
     "Nothing changed, and signing in can be tried again.": "Nic się nie zmieniło, a logowanie można ponowić.",
-    "This desk will leave this team.": "To stanowisko opuści ten zespół.",
-    "After leaving a team, this desk can join it again with a new invitation from its team leader.": "Po opuszczeniu zespołu to stanowisko może do niego wrócić z nowym zaproszeniem od lidera zespołu.",
+    "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wydań.",
+    // placeholder: the line below
+    "This desk is still on the team.": "To stanowisko nadal jest w zespole.",
+    "After leaving a team, this desk can ask to join it again in Settings, under Account.": "Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",
     "This desk left this team on {DATE}. Join it again?": "To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
     "This team no longer includes this desk.": "To stanowisko nie należy już do tego zespołu.",
     "The organisation's IT sets this desk's team.": "Zespół tego stanowiska ustawia dział IT organizacji.",
@@ -10782,6 +10808,8 @@ What is typed here stays in this browser.`;
     "A catalog of its own": "Osobny katalog",
     "Your edits are with the team": "Własne zmiany są już u zespołu",
     "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.": "Zmiany są zapisane na tym komputerze i zostaną wysłane do zespołu, gdy będzie mógł je przyjąć. Aby przekazać je od razu, Eksportuj zapisze je w pliku katalogu dla lidera zespołu.",
+    "Your edits are saved on this computer.": "Zmiany są zapisane na tym komputerze.",
+    "Your own replies": "Własne odpowiedzi",
     "Your edits to it come back when it is loaded again": "Własne zmiany w tym katalogu wrócą po jego ponownym wczytaniu",
     "In the team's revision": "W wydaniu zespołu",
     "At {DESK}": "{DESK}",
@@ -10809,6 +10837,9 @@ What is typed here stays in this browser.`;
     "Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}.": "Okres próbny zakończył się {DESK_END}. Katalogi otworzą się ponownie, gdy jeden z tych liderów zespołów przyjmie prośbę: {LEADS}.",
     "Trial, day {N} of 14. Requests to join wait for one of these team leaders: {LEADS}.": "Okres próbny, dzień {N} z 14. Prośby o dołączenie czekają na odpowiedź jednego z liderów zespołów: {LEADS}.",
     "Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request.": "Okres próbny zakończył się {DESK_END}. Katalogi otworzą się ponownie po przyjęciu prośby przez lidera zespołu.",
+    "Catalogs open once the team leader accepts the request: {LEAD}.": "Katalogi otworzą się po przyjęciu prośby przez lidera zespołu: {LEAD}.",
+    "Catalogs open once the team leader accepts the request.": "Katalogi otworzą się po przyjęciu prośby przez lidera zespołu.",
+    "Catalogs open once one of these team leaders accepts a request: {LEADS}.": "Katalogi otworzą się, gdy jeden z tych liderów zespołów przyjmie prośbę: {LEADS}.",
     "This account's trial has ended.": "Okres próbny tego konta się skończył.",
     "The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs.": "Okres próbny zakończył się {DESK_END}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może dodać to konto. Katalogi otworzy też zakup licencji.",
     "It ended on {DESK_END}. Buying a licence opens the catalogs again.": "Skończył się {DESK_END}. Katalogi otworzy ponownie zakup licencji.",
@@ -10828,6 +10859,8 @@ What is typed here stays in this browser.`;
     "This account signed in on another computer. Sign in again to use Etiuda Desk here.": "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy Desk, należy zalogować się ponownie.",
     "Ask the team leader for a new invitation to this email address, then sign in again.": "Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
     "Sign in again": "Zaloguj się ponownie",
+    "The sign-in has not been checked since {DATE}.": "Od {DATE} nie można było sprawdzić logowania.",
+    "Connect to the internet, or sign in again.": "Potrzebne jest połączenie z internetem albo ponowne zalogowanie.",
     "Etiuda Desk has stopped on this computer.": "Etiuda Desk zatrzymała się na tym komputerze.",
     "Etiuda Desk stopped on {DATE}: {WHY}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account.": "Etiuda Desk zatrzymała się {DATE}: {WHY}. Należy zalogować się kontem z miejscem w licencji, kupić licencję albo poprosić lidera zespołu o dodanie tego konta.",
     "its trial ended": "skończył się jej okres próbny",
@@ -20090,6 +20123,7 @@ What is typed here stays in this browser.`;
     teamSaid: () => teamSaid,
     teamShareState: () => teamShareState,
     teamTitle: () => teamTitle,
+    teamsUnheard: () => teamsUnheard,
     tellLibrary: () => tellLibrary,
     wireTeamJoin: () => wireTeamJoin,
     wireTeamJoinEmpty: () => wireTeamJoinEmpty
@@ -21949,6 +21983,9 @@ What is typed here stays in this browser.`;
   function teamLeads() {
     return (joinNow && joinNow.leads || []).slice();
   }
+  function teamsUnheard() {
+    return !joinNow && eHasJoin();
+  }
   function teamNameOf(l) {
     let ok = false;
     ok = !!l && v2TeamNameWhy(l.name) === "";
@@ -22642,10 +22679,13 @@ What is typed here stays in this browser.`;
     });
   }
   function forgetTeamLead(team, then) {
-    return joinAsk("leave", team).then((v) => {
+    let raw = null;
+    return joinAsk("leave", team, "", (v) => {
+      raw = v;
+    }).then(() => {
       teamContent();
       if (typeof then === "function") then();
-      return v;
+      return raw;
     });
   }
   function teamShareState() {
@@ -24902,6 +24942,7 @@ What is typed here stays in this browser.`;
   __export(dialog_exports, {
     accHtml: () => accHtml,
     accOpen: () => accOpen,
+    askDetails: () => askDetails,
     catToggle: () => catToggle,
     closeAllDialogs: () => closeAllDialogs,
     closeModal: () => closeModal,
@@ -25037,6 +25078,10 @@ What is typed here stays in this browser.`;
   }
   function mfSec(o) {
     return '<details class="mf mf-fold' + (o.cls ? " " + o.cls : "") + '" data-fold="' + esc(o.key) + '"' + (o.open ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + '</span><span class="mf-lab">' + esc(o.label) + "</span>" + (o.sum == null ? "" : '<span class="mf-sum"' + (o.sumId ? ' id="' + esc(o.sumId) + '"' : "") + (o.sumSkip ? " data-i18n-skip" : "") + ">" + o.sum + "</span>") + "</summary>" + o.body + "</details>";
+  }
+  function askDetails(lines) {
+    if (!lines.length) return "";
+    return '<details class="mf-fold ask-more"><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + '</span><span class="mf-lab">' + esc(t("Details")) + "</span></summary>" + lines.map((x) => "<p>" + esc(x) + "</p>").join("") + "</details>";
   }
   function catToggle(el, key) {
     if (!el) return;
@@ -28230,6 +28275,8 @@ What is typed here stays in this browser.`;
     let bottom = 0;
     const header = document.querySelector("header");
     if (header) bottom = Math.max(bottom, header.getBoundingClientRect().bottom);
+    const band = document.getElementById("doorBand");
+    if (band && !band.hidden) bottom = Math.max(bottom, band.getBoundingClientRect().bottom);
     return Math.ceil(bottom);
   }
   function syncRailGeometry() {
@@ -28407,7 +28454,7 @@ What is typed here stays in this browser.`;
       scheduleRailGeometry();
       syncFactsGeometry();
     });
-    ["header", "#pillsSlot", "#pills"].forEach((sel) => {
+    ["header", "#doorBand", "#pillsSlot", "#pills"].forEach((sel) => {
       const el = document.querySelector(sel);
       if (el) railRO.observe(el);
     });
@@ -31783,12 +31830,14 @@ What is typed here stays in this browser.`;
   }
   function rewordSwitchSet(on) {
     const h = eHost();
+    let held2 = true;
     try {
-      if (h && typeof h.setReword === "function") h.setReword(!!on);
+      if (h && typeof h.setReword === "function") held2 = h.setReword(!!on) !== false;
     } catch (e) {
     }
     rwHostAt = 0;
     if (!on) closeRewordMenu();
+    return held2;
   }
   function rewordButtonHtml() {
     if (!rewordHostNow()) return "";
@@ -35112,7 +35161,13 @@ What is typed here stays in this browser.`;
       outStale: !signedIn && o.outOwed === true && o.outStale === true,
       /* The doors the sign-in handed, offered while the desk keeps no team (the door-finding): each by its place, the relay's host
          and the lead's print, so two leads' doors of one team are told apart. */
-      doors: signedIn && Array.isArray(o.doors) ? o.doors.filter((d) => d && Number.isInteger(d.n) && typeof d.host === "string" && d.host.length <= 256 && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0, 16).map((d) => ({ n: d.n, host: d.host, print: String(d.print) })) : [],
+      doors: signedIn && Array.isArray(o.doors) ? o.doors.filter((d) => d && Number.isInteger(d.n) && typeof d.host === "string" && d.host.length <= 256 && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0, 16).map((d) => ({
+        n: d.n,
+        host: d.host,
+        print: String(d.print),
+        name: typeof d.name === "string" && d.name.length <= 120 ? d.name : "",
+        leadName: typeof d.leadName === "string" && d.leadName.length <= 120 ? d.leadName : ""
+      })) : [],
       /* Machine policy (decision 49), only where it sets anything: {on, shared, personal, provider, closed, contact}. */
       managed: signinManagedRead(o.managed),
       /* Whether the desk works, judged by the shell on its own clock: that clock, the held certificate's end, the last one's where it
@@ -35349,7 +35404,7 @@ What is typed here stays in this browser.`;
     const v = signinChoosing && signinV.signedIn && !signinV.busy ? Object.assign({}, signinV, { signedIn: "", said: "", choosing: true }) : signinV;
     const d = signinDoor(v);
     const ds = deskDoorState(v);
-    const doorish = ds.state === "waiting" || ds.state === "trial-over-org" || ds.state === "trial-over" || ds.state === "stopped" || ds.state === "first" || ds.state === "first-offline";
+    const doorish = ds.state === "waiting" || ds.state === "trial-over-org" || ds.state === "trial-over" || ds.state === "stopped" || ds.state === "unchecked" || ds.state === "first" || ds.state === "first-offline";
     el.innerHTML = doorish || d ? firstSigninHtml(v, { forceFirst: !doorish && d.moment === "before", panel: true }) : firstSigninHtml(v, { doorKind: "no-signin" });
     if (was) doorFocus(el, was);
     hugDottedGround(el);
@@ -35659,10 +35714,12 @@ What is typed here stays in this browser.`;
       const left = Math.round((deskEnd - v.now) / 864e5);
       day = Math.max(1, Math.min(14, 14 - left));
     }
+    const unchecked = !works && v.signedIn && v.seat !== "none" && v.stoppedAt > 0 && ends > v.stoppedAt && !(v.ended > 0) && !signinNoSeat(v) && ["signin", "no-role", "signin-notassigned", "removed", "replaced"].indexOf(v.refused) < 0;
     let state = "none";
     if (works && v.ended > 0) state = "ended";
     else if (!works && v.signedIn && v.freed > 0 && v.refused !== "no-role") state = "freed";
     else if (!works && v.signedIn && v.refused === "replaced") state = "replaced";
+    else if (unchecked) state = "unchecked";
     else if (!works && v.signedIn && waitingOnLead && (trialOver || !seatOn && !(v.stoppedAt > 0))) state = "waiting";
     else if (!works && v.signedIn && trialOpen && orgLicence) state = "trial-over-org";
     else if (!works && v.signedIn && trialOpen) state = "trial-over";
@@ -35672,6 +35729,7 @@ What is typed here stays in this browser.`;
     else if (!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said) < 0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state = "first";
     return {
       state,
+      at: v.at || 0,
       lead,
       deskEnd,
       studioEnd,
@@ -35725,11 +35783,11 @@ What is typed here stays in this browser.`;
     if (ds.state === "waiting" && ds.askedMany) return [
       t("The requests to join are waiting."),
       /* plant:door-asked-head */
-      fill2(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), { "{LEADS}": ds.askedMany, "{DESK_END}": trial })
+      fill2(trial ? t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}.") : t("Catalogs open once one of these team leaders accepts a request: {LEADS}."), { "{LEADS}": ds.askedMany, "{DESK_END}": trial })
     ];
     if (ds.state === "waiting") return [
       t("The request to join is waiting."),
-      lead ? fill2(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), { "{LEAD}": lead, "{DESK_END}": trial }) : fill2(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), { "{DESK_END}": trial })
+      lead ? fill2(trial ? t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}.") : t("Catalogs open once the team leader accepts the request: {LEAD}."), { "{LEAD}": lead, "{DESK_END}": trial }) : fill2(trial ? t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request.") : t("Catalogs open once the team leader accepts the request."), { "{DESK_END}": trial })
     ];
     if (ds.state === "trial-over-org") return [
       t("This account's trial has ended."),
@@ -35753,6 +35811,10 @@ What is typed here stays in this browser.`;
     if (ds.state === "replaced") return [
       t("Signed out by a newer sign-in"),
       t("This account signed in on another computer. Sign in again to use Etiuda Desk here.")
+    ];
+    if (ds.state === "unchecked") return [
+      fill2(t("The sign-in has not been checked since {DATE}."), { "{DATE}": dayAt(ds.at || ds.stoppedAt) }),
+      t("Connect to the internet, or sign in again.")
     ];
     if (ds.state === "stopped") return [
       t("Etiuda Desk has stopped on this computer."),
@@ -35936,6 +35998,10 @@ What is typed here stays in this browser.`;
     const day = (at) => at ? doorDay(at, ds.now) : "";
     if (signinNoSeat(v) && (signinManaged(v) || v.licenceManaged))
       return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
+    if (signinNoSeat(v) && v.refused !== "trial-full" && !v.askLead && !v.joinWait && !(v.asked && v.asked.length))
+      return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
+    if (ds.state === "stopped" && !ds.stoppedAt)
+      return deskWhySentence(ds.why, ds.lead) ? named(t("Etiuda Desk stopped: {WHY}. A licence, a purchase or a team leader's invitation restores it."), "{WHY}", deskWhySentence(ds.why, ds.lead)) : signinSay("nolicence", v).join(" ");
     if (ds.state === "stopped" && ds.why === "own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda Desk."), "{DATE}", day(ds.stoppedAt));
     if (ds.state === "stopped") return named(named(t("Etiuda Desk stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation restores it."), "{DATE}", day(ds.stoppedAt)), "{WHY}", deskWhySentence(ds.why, ds.lead));
     const pair = deskDoorLines(ds);
@@ -35946,17 +36012,19 @@ What is typed here stays in this browser.`;
     const checkFilled = ds.state === "waiting";
     const freed = ds.state === "freed";
     const replaced = ds.state === "replaced";
+    const unchecked = ds.state === "unchecked";
     let acts = "";
     if (managedFull) acts = doorPress(t("Check now"), true, "check");
     else if (replaced) acts = doorPress(t("Sign in again"), true, "another");
+    else if (unchecked) acts = doorPress(t("Sign in again"), true, "another") + doorPress(t("Check now"), false, "check");
     else {
       if (checkFilled) acts += doorPress(t("Check now"), true, "check");
       if (buyOffered()) acts += doorPress(t("Buy a licence"), !checkFilled, "buy");
       if (!checkFilled && !freed) acts += doorPress(t("Check now"), !buyOffered(), "check");
     }
-    const note = buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.")) + "</p>";
+    const note = buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
     const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
-    const quiet = managedFull ? [] : replaced ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
+    const quiet = managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
     const out = ds.state !== "waiting" && !managedFull;
     const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
@@ -35973,7 +36041,7 @@ What is typed here stays in this browser.`;
     if (!v) return "";
     const ds = deskDoorState(v);
     if (ds.state === "replaced") return doorLaterHtml(v, ds);
-    if (ds.state === "waiting" || ds.state === "trial-over-org" || ds.state === "trial-over" || ds.state === "stopped" || ds.state === "freed") return doorLaterHtml(v, ds);
+    if (ds.state === "waiting" || ds.state === "trial-over-org" || ds.state === "trial-over" || ds.state === "stopped" || ds.state === "freed" || ds.state === "unchecked") return doorLaterHtml(v, ds);
     if (ds.state === "first" || ds.state === "first-offline" || o.forceFirst) return doorFirstHtml(v, ds);
     if (!v.signedIn && signinShown(v)) return doorFirstHtml(v, ds);
     if (o.panel && v.signedIn) {
@@ -36089,7 +36157,7 @@ What is typed here stays in this browser.`;
         heading: endedPair[0],
         line: endedPair[1],
         acts,
-        nobuy: buyOffered() ? "" : t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.")
+        nobuy: buyOffered() ? "" : t("A team leader's invitation gives a seat and appears here.")
         /* plant:panel-nobuy-line */
       };
     }
@@ -36247,8 +36315,13 @@ What is typed here stays in this browser.`;
   function signinSeatTaken(ds) {
     return ds.state === "working" && (ds.seatOn === "team" || ds.seatOn === "org" || ds.seatOn === "own");
   }
+  function signinDoorSaid(d) {
+    const name = teamNameOf({ name: d.name, lead: d.leadName }), by = d.leadName;
+    const said2 = name ? (by ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map((x) => esc(named(x, "{LEAD}", by))).join("<span data-i18n-skip>" + esc(name) + "</span>") : esc(teamDefaultName(by));
+    return said2 ? '<span class="sgn-door-team">' + said2 + "</span>" : '<span class="k">' + esc(d.host) + "</span><code>" + esc(d.print) + "</code>";
+  }
   function signinDoorsHtml(doors) {
-    return doors.map((d) => '<div class="sgn-code" data-signin-door-row><span class="k">' + esc(d.host) + "</span><code>" + esc(d.print) + '</code><button type="button" class="btn primary" data-signin-act="door" data-signin-door="' + esc(String(d.n)) + '">' + esc(t("Ask to join")) + "</button></div>").join("");
+    return doors.map((d) => '<div class="sgn-code" data-signin-door-row>' + signinDoorSaid(d) + '<button type="button" class="btn primary" data-signin-act="door" data-signin-door="' + esc(String(d.n)) + '">' + esc(t("Ask to join")) + "</button></div>").join("");
   }
   function signinActsHtml(acts) {
     return '<div class="sgn-acts">' + acts.map((a) => '<button type="button" class="btn' + (a.solid ? " primary" : "") + '" data-signin-act="' + esc(a.act) + '">' + esc(signinCheckWords(a.act, a.label)) + "</button>").join("") + "</div>";
@@ -36776,7 +36849,7 @@ What is typed here stays in this browser.`;
     if (s.line === "again" || s.line === "spent" || s.line === "refused") return syncPassing(s);
     if (s.line === "lapsed") return t("Sync paused while offline. Resumes when connected.");
     if (s.line === "paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."), "{DATE}", dateWords(s.since));
-    if (s.line === "conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
+    if (s.line === "conflict") return t("Changed on two computers. The newer change is in use.");
     if (s.line === "full") return t("Sync is full, so new changes stay on this computer until something is removed.");
     if (s.line === "noseat") return t("Sync paused until this account holds a seat.");
     if (s.line === "ask") return t("Account sync did not complete. Etiuda Desk retries on next start and daily.");
@@ -40101,8 +40174,16 @@ What is typed here stays in this browser.`;
   function heldOff() {
     const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", all = id ? keptStore() : null, r = all && all[id];
     if (!id) return null;
+    const print = heldCatalogPrint(), own = print ? teamLeads().filter((x) => x.print === print) : [];
+    if (own.some((l2) => !l2.removed && !l2.off)) {
+      if (r && r.left) {
+        delete r.left;
+        keptWrite(all);
+      }
+      return null;
+    }
     if (r && r.left && !onTeam(String(r.left.team))) return { team: String(r.left.team || ""), name: String(r.left.name || "") };
-    const print = heldCatalogPrint(), l = print ? teamLeads().find((x) => x.print === print && (x.removed || x.off)) : null;
+    const l = own.find((x) => x.removed || x.off);
     return l ? { team: l.team, name: teamNameOf(l) } : null;
   }
   function keptWrite(all) {
@@ -40112,7 +40193,7 @@ What is typed here stays in this browser.`;
   function keepOutgoing(always) {
     const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", keep = always === true || teamLeads().some((l) => l.removed || l.off);
     if (!id || nsGet("CatalogFile") && !keep) return true;
-    const all = keptStore(), off = heldOff();
+    const off = heldOff(), all = keptStore();
     if (!all) return false;
     const left = off || all[id] && all[id].left;
     all[id] = Object.assign({ id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") }, left ? { left: { team: left.team, name: left.name } } : {});
@@ -41374,31 +41455,34 @@ What is typed here stays in this browser.`;
     return el;
   }
   var RESET_WARNS = {
-    on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
-    off: "This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
-    "": "This cannot be undone. Joining the team again needs a new invitation from its team leader."
+    on: "Your synced changes, catalogs and settings come back when this account signs in again with sync on. Conversations do not.",
+    off: "Anything not in the synced copy, such as changes made since sync was turned off, will be lost.",
+    "": "This cannot be undone."
   };
   var RESET_WAITS = {
-    some: "Some changes could not be synced and will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
-    unknown: "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
+    some: "Some changes or catalogs could not be synced and will be lost. Confirm resets anyway.",
+    unknown: "Etiuda Desk could not check whether everything is synced, and anything that is not will be lost. Confirm resets anyway."
   };
   var RESET_OTHERS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
   var RESET_MOVED = "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
   var RESET_STOPS = { others: RESET_OTHERS, "list-moved": RESET_MOVED };
-  function resetGoes() {
+  function resetDetails() {
     const h = eHost(), signed2 = signinNow().signedIn;
     let others = false;
     try {
       others = !!h && typeof h.resetKeeps === "function" && h.resetKeeps() === true;
     } catch (e) {
     }
-    if (signed2 && others) return t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. Work kept on this computer for other accounts stays. This computer is signed out first, and its place on the licence becomes available.");
-    return signed2 ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.") : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.");
+    return askDetails([t("Catalog files in other folders are kept.")].concat(
+      signed2 ? [t("This computer is signed out, and the account keeps its seat.")] : [],
+      signed2 && others ? [t("Other accounts' work on this computer is kept.")] : [],
+      syncClearKind() ? [t("The synced copy is kept while this account has a seat and for 90 days after it, or for 30 days after a trial. It comes back when the account signs in with a seat and sync on.")] : []
+    ));
   }
   function openResetConfirm(waits) {
     const el = resetAsk(
       "mt-reset-confirm",
-      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda Desk?")) + "</h3><p>" + esc(resetGoes()) + '</p><p class="mt-reset-warn" id="mtResetWarn">' + esc(t(RESET_WARNS[syncClearKind()])) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
+      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda Desk?")) + "</h3><p>" + esc(t("This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer.")) + '</p><p class="mt-reset-warn" id="mtResetWarn">' + esc(t(RESET_WARNS[syncClearKind()])) + "</p>" + resetDetails() + "<label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
       "mtResetCancel"
     );
     const word = el.querySelector("#mtResetWord"), go = el.querySelector("#mtResetGo"), warn = el.querySelector("#mtResetWarn"), sends = el.querySelector("#mtResetSends");
@@ -42933,7 +43017,12 @@ What is typed here stays in this browser.`;
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eClearAskT");
     const kind2 = syncClearKind();
-    el.innerHTML = '<h3 id="eClearAskT">' + esc(t(kind2 ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(kind2 === "on" ? "Every change made to the content is removed from all your computers that sync: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : kind2 === "off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state." : "Every change made to the content on this computer is removed: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t(kind2 === "on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda Desk closes here; after that, they cannot be restored." : kind2 === "off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda Desk closes here; after that, they cannot be restored." : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
+    el.innerHTML = '<h3 id="eClearAskT">' + esc(t(kind2 ? "Clear content changes?" : "Clear local changes?")) + "</h3><p>" + esc(t(kind2 === "on" ? "Your edits, own replies and scenarios, stars and order in every catalog are removed from all your synced computers. Undo works until Etiuda Desk closes here." : kind2 === "off" ? "Your edits, own replies and scenarios, stars and order in every catalog are removed here now, and from your other computers when sync is turned on again. Undo works until Etiuda Desk closes here." : "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes.")) + (eHasBranch() ? " " + esc(t("The changes shared with the team leader are removed too, including any not yet reviewed.")) : "") + "</p>" + askDetails([
+      t("Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well."),
+      kind2 ? t("Flags are cleared on this computer only.") : t("Flags are cleared too.")
+    ].concat(
+      kind2 === "on" ? [t("A computer now offline clears them when it next connects.")] : []
+    )) + '<div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("mgWipe"), { leave: () => dismissNode(el) });
     el.querySelector("#eClearGo").onclick = () => {
@@ -43361,7 +43450,8 @@ What is typed here stays in this browser.`;
       const ownEntry = ownOf(heldId);
       const ownReached = !!(ownEntry && ownEntry.reached);
       const holdsEdits = deskBranchHolds();
-      const keptLine = t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
+      const inTeam = !heldOff() && (teamsUnheard() || !!(content && content.team) || teamLeads().some((l) => l && !l.removed));
+      const keptLine = !inTeam ? t("Your edits are saved on this computer.") : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";
       const kept = listKept();
@@ -43400,8 +43490,9 @@ What is typed here stays in this browser.`;
       });
       if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
         const share = rowShareParts(heldId, held2 && held2.pin, content);
+        const rowName = held2 || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
         tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off, html: ecRowHtml({
-          name: shownCatalogName(catalogFileName()),
+          name: rowName,
           stale: !!off,
           loaded: true,
           newer: false,
@@ -44546,7 +44637,6 @@ What is typed here stays in this browser.`;
     eHasHistory: () => eHasHistory,
     historyActs: () => historyActs,
     historyGroups: () => historyGroups,
-    historyPutRoute: () => historyPutRoute,
     openHistory: () => openHistory,
     toggleHistory: () => toggleHistory
   });
@@ -44568,11 +44658,8 @@ What is typed here stays in this browser.`;
     const groups = Array.from(by.values()).map((vs) => vs.sort(newest));
     return groups.sort((a, b) => newest(a[0], b[0]) || (a[0].path < b[0].path ? -1 : 1));
   }
-  function historyActs(v) {
-    return v && v.put === true && !v.current ? ["open", "put"] : ["open"];
-  }
-  function historyPutRoute(v, h) {
-    return v && v.mine === true && h && typeof h.historyPut === "function" ? "place" : "desk";
+  function historyActs(v, h) {
+    return v && v.put === true && v.mine === true && !v.current && h && typeof h.historyPut === "function" ? ["open", "put"] : ["open"];
   }
   function historyFileName(g) {
     const v = g[0], name = String(v.name || "");
@@ -44590,10 +44677,8 @@ What is typed here stays in this browser.`;
       ed.r != null || ed.e ? editionLabel(ed) : "",
       +v.cards >= 0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}", +v.cards, +v.macros, +v.intents, +v.cats) : ""
     ].filter(Boolean).map(esc).join(" · ");
-    const acts = historyActs(v);
-    let putTitle = t("Use this version on this desk, in place of the catalog in use");
-    if (historyPutRoute(v, eHost()) === "place") putTitle = t("Put this version back in the catalog folder, in place of the file there now");
-    return '<div class="eh-row' + (v.current ? " is-current" : "") + '" data-eh-row="' + key + '" tabindex="-1"><span class="ec-name"><b>' + esc(dateWords(v.first, { time: true })) + "</b>" + (meta ? '<small class="ec-meta">' + meta + "</small>" : "") + "</span>" + (v.current ? '<span class="eh-tag eh-cur">' + esc(t("Current")) + "</span>" : "") + (v.wrote && v.place !== "own" ? '<span class="eh-tag">' + esc(t("Saved on this desk")) + "</span>" : "") + (acts.indexOf("put") > -1 ? '<button type="button" class="btn" data-eh-put="' + key + '" title="' + esc(putTitle) + '">' + esc(t("Put back")) + "</button>" : "") + '<button type="button" class="btn" data-eh-open="' + key + '" title="' + esc(t("Open this copy")) + '">' + esc(t("Open")) + "</button></div>";
+    const acts = historyActs(v, eHost());
+    return '<div class="eh-row' + (v.current ? " is-current" : "") + '" data-eh-row="' + key + '" tabindex="-1"><span class="ec-name"><b>' + esc(dateWords(v.first, { time: true })) + "</b>" + (meta ? '<small class="ec-meta">' + meta + "</small>" : "") + "</span>" + (v.current ? '<span class="eh-tag eh-cur">' + esc(t("Current")) + "</span>" : "") + (v.wrote && v.place !== "own" ? '<span class="eh-tag">' + esc(t("Saved on this desk")) + "</span>" : "") + (acts.indexOf("put") > -1 ? '<button type="button" class="btn" data-eh-put="' + key + '" title="' + esc(t("Put this version back in the catalog folder, in place of the file there now")) + '">' + esc(t("Put back")) + "</button>" : "") + '<button type="button" class="btn" data-eh-open="' + key + '" title="' + esc(t("Open this copy")) + '">' + esc(t("Open")) + "</button></div>";
   }
   function historyBodyHtml(groups) {
     if (!groups.length)
@@ -44656,34 +44741,18 @@ What is typed here stays in this browser.`;
   }
   function historyPutBack(v, from) {
     const h = historyHost();
-    if (!h) return;
-    if (historyPutRoute(v, h) === "place") {
-      const refuse2 = () => toastRefusal(t("{FILE} could not be put back in the catalog folder. The version stays here, ready to try again.").split("{FILE}").join(String(v.name || "")));
-      Promise.resolve(h.historyPut(v.sha, v.path)).then((r) => {
-        if (!r || !r.ok) {
-          refuse2();
-          return;
-        }
-        historyRepaint();
-        if (r.replaced) offerUndo("Version put back", () => Promise.resolve(h.historyPut(r.replaced, v.path)).then((u) => {
-          if (!u || !u.ok) refuse2();
-          else historyRepaint();
-        }), null, from);
-      }).catch(refuse2);
-      return;
-    }
-    const refuse = () => toastRefusal(t("{FILE} could not be put back on this desk. The version stays here, ready to try again.").split("{FILE}").join(String(v.name || "")));
-    Promise.resolve(h.historyRead(v.sha, v.path)).then((got) => {
-      let c = null;
-      try {
-        c = parseCatalogFile(String(got && got.text || ""));
-      } catch (e) {
+    if (!h || typeof h.historyPut !== "function") return;
+    const refuse = () => toastRefusal(t("{FILE} could not be put back in the catalog folder. The version stays here, ready to try again.").split("{FILE}").join(String(v.name || "")));
+    Promise.resolve(h.historyPut(v.sha, v.path)).then((r) => {
+      if (!r || !r.ok) {
         refuse();
         return;
       }
-      hooks.openManage(true);
-      if (activateCatalog(c, { sig: eCatalogSignature(c), from: String(got.name || v.name || "") }) === false) refuse();
-      else historyRepaint();
+      historyRepaint();
+      if (r.replaced) offerUndo("Version put back", () => Promise.resolve(h.historyPut(r.replaced, v.path)).then((u) => {
+        if (!u || !u.ok) refuse();
+        else historyRepaint();
+      }), null, from);
     }).catch(refuse);
   }
   var EH_WIDE = 560;
@@ -45774,7 +45843,7 @@ What is typed here stays in this browser.`;
   var libOn = "all";
   var libQuery = "";
   var libFind = () => t("Search the library");
-  var libHasCatalog = () => catalogLoaded() || !!storedCatalog();
+  var libHasCatalog = () => catalogLoaded() || !!storedCatalog() || catalogEdited();
   function libOffTitle() {
     return ' title="' + esc(t("Needs a catalog")) + '"';
   }
@@ -47008,7 +47077,7 @@ What is typed here stays in this browser.`;
   function teamRowHtml(l, status, bar) {
     const notes = [
       l.removed ? heldOffTeam() === l.team ? "" : t("This team no longer includes this desk.") : status,
-      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t("After leaving a team, this desk can join it again with a new invitation from its team leader.") : ""
+      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t("After leaving a team, this desk can ask to join it again in Settings, under Account.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
     if (l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
@@ -47035,13 +47104,17 @@ What is typed here stays in this browser.`;
     const repaint = () => {
       if (document.getElementById("setBody")) paintSettings();
     };
-    offerUndo("This desk will leave this team.", () => {
+    offerUndo("This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
       drop();
       repaint();
     }, () => {
       if (leaveHold !== team) return;
       leaveHold = "";
-      forgetTeamLead(team, repaint);
+      forgetTeamLead(team, repaint).then((v) => {
+        if (v && !v.refused) return;
+        const why = v && v.refused === "kept" ? catalogStoreRefusal(eDeskFileShown()) + " " : "";
+        toastRefusal(why + t("This desk is still on the team."));
+      });
     }, from);
   }
   function wireTeamRows(box) {
@@ -48142,7 +48215,10 @@ What is typed here stays in this browser.`;
             if (v === "system") toast(t("Theme follows the system"));
           } else if (seg3 === "size") {
             const z = eSizeSet(+v);
-            if (z) eSizeShow(z.percent);
+            if (z) {
+              eSizeShow(z.percent);
+              segStored(sbox, String(z.percent), v);
+            }
           } else if (seg3 === "cols") {
             nsSet("Cols", v);
             rebuildRailMQ();
@@ -48163,7 +48239,8 @@ What is typed here stays in this browser.`;
             syncAiWords();
             toast(on ? aiWords(orgModel(), t("Suggestions from the built-in model"), t("Suggestions from the organisation's model")) : t("Suggestions from matching words"));
           } else if (seg3 === "aireword") {
-            rewordSwitchSet(on);
+            const held2 = rewordSwitchSet(on);
+            segStored(sbox, rewordState().on ? "on" : "off", v, held2);
             syncOrgMark();
             syncAiWords();
             try {
@@ -48197,6 +48274,12 @@ What is typed here stays in this browser.`;
                 host.setLoginItem(on);
               } catch (e) {
               }
+              let now = null;
+              try {
+                now = host.loginItemState();
+              } catch (e) {
+              }
+              if (now) segStored(sbox, now.openAtLogin ? "on" : "off", v);
             }
           } else if (seg3 === "closehow") {
             const quit = v === "quit";
@@ -48217,6 +48300,12 @@ What is typed here stays in this browser.`;
                 host.setTrayNotes(on);
               } catch (e) {
               }
+              let now = null;
+              try {
+                now = host.trayNotesState();
+              } catch (e) {
+              }
+              if (now) segStored(sbox, now.on === false ? "off" : "on", v);
             }
           } else if (seg3 === "notecatalog") {
             if (on) lsDel("eNotifyCatalogOff");
@@ -48239,6 +48328,13 @@ What is typed here stays in this browser.`;
       toast(t("Interface language") + ": " + name);
     };
     syncDeskLook();
+  }
+  function segStored(sbox, holds, asked, held2) {
+    const label2 = sbox.closest(".set-row").querySelector(".set-label"), was = label2.querySelector(".set-unsaved");
+    if (was) was.remove();
+    if (holds === asked && held2 !== false) return;
+    sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
+    label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(t("That setting could not be saved.")) + "</small>");
   }
   function paintKeysInline() {
     const host = settingsHost(), box = host && host.querySelector("#scListInline");

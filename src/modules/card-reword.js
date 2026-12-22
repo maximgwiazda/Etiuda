@@ -43,11 +43,14 @@ function rewordState(){
   const s=eAsk("aiState");
   return { at:s && typeof s.rewordAt==="string" ? s.rewordAt : "", on:!s || s.rewordOn!==false };
 }
+/* False where the shell says the choice was not written. */
 function rewordSwitchSet(on){
   const h=eHost();
-  try{ if(h && typeof h.setReword==="function") h.setReword(!!on); }catch(e){}
+  let held=true;
+  try{ if(h && typeof h.setReword==="function") held=h.setReword(!!on)!==false; }catch(e){}
   rwHostAt=0;
   if(!on) closeRewordMenu();
+  return held;
 }
 function rewordButtonHtml(){
   if(!rewordHostNow()) return "";
