@@ -143,8 +143,8 @@ function editionMarkGone(id){
  *  and, through the hidden words, for the ear. `was` and `now` are the block filled as the card shows
  *  it; `pairs` maps each fill marker to the markup it stands for, as escFilled() does; `words` are the
  *  hidden words before a struck and a marked span. A marked span is closed round every fill marker
- *  inside it, so the two kinds of span never cross. */
-function editionDiffHtml(was,now,pairs,words){
+ *  inside it, so the two kinds of span never cross. `group` gathers the moved words, as byPhrase does. */
+function editionDiffHtml(was,now,pairs,words,group){
   const marker=new Map(pairs||[]);
   const split=s=>{
     let text=""; const at=[];
@@ -165,7 +165,8 @@ function editionDiffHtml(was,now,pairs,words){
       html+=esc(b.text.slice(pos,next)); pos=next;
     }
   };
-  wordDiff(a.text,b.text).forEach(o=>{
+  const ops=wordDiff(a.text,b.text);
+  (group ? group(ops) : ops).forEach(o=>{
     if(o.op==="del"){
       marked=true;
       html+='<del class="e-del"><span class="e-vh">'+esc(words.del)+'</span>'+esc(o.text)+'</del>';

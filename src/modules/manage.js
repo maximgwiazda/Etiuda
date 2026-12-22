@@ -1,5 +1,5 @@
 import { ensureCustomCat, openCardEditor, hideCard } from "./card-editor.js";
-import { baseCard, cardCommits, cardTitle, findCard, cardLang, cardText, parts, putOverride, stampChanged } from "./card-model.js";
+import { baseCard, cardCommits, cardTitle, findCard, cardLang, cardText, ownParts, putOverride, stampChanged } from "./card-model.js";
 import { stampHtml } from "./card-chain.js";
 import { movedCardIds, cardOrderIdx, catSortIdx, ensureCardOrder, cardOrderTouched, moveCardWithin } from "./card-order.js";
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
@@ -107,7 +107,7 @@ function stripLeadingGreetingAndPax(s){
 
 function mgCardOpensWithText(m){
   const l = cardLang(m);
-  const ps = parts(m, l);
+  const ps = ownParts(m, l);
   const raw = (ps && ps[0]) || "";
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);
@@ -116,7 +116,7 @@ function mgCardOpensWithText(m){
 
 function mgCardOpensWithHtml(m){
   const l = cardLang(m);
-  const ps = parts(m, l);
+  const ps = ownParts(m, l);
   const raw = (ps && ps[0]) || "";
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);

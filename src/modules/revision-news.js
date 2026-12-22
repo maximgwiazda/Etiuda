@@ -6,7 +6,7 @@ import { pack, isFavourite } from "./pack.js";
 import { cardText, cardTitle } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
-import { wordDiff } from "./edition-changes.js";
+import { wordDiff, byPhrase } from "./edition-changes.js";
 
 const NEWS="News";
 // An agent uses a reply that was copied in these days, rewritten or starred.
@@ -83,18 +83,7 @@ const clean=s=>String(s||"").replace(/,? ?\{[A-Z_]+\}/g,"").replace(/^[\s.,]+/,"
 function movedWords(a,b){
   const cut=s=>String(s).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g)||[];
   const ops=wordDiff(cut(a).join(" \u0001"),cut(b).join(" \u0001")).map(o=>({op:o.op, text:o.text.replace(/ \u0001|\u0001/g,"")}));
-  const out=[];
-  let d="", x="";
-  const flush=()=>{ if(d) out.push({op:"del",text:d}); if(x) out.push({op:"ins",text:x}); d=x=""; };
-  ops.forEach((o,k)=>{
-    if(!o.text) return;
-    if(o.op!=="same"){ if(o.op==="del") d+=o.text; else x+=o.text; return; }
-    const nx=ops[k+1];
-    if((d||x) && nx && /^\s+$/.test(o.text)){ d+=o.text; x+=o.text; return; }
-    flush(); out.push(o);
-  });
-  flush();
-  return out;
+  return byPhrase(ops);
 }
 /* {ops, before, after}: `before` and `after` say that words were left out there, so the ends of the excerpt fade. */
 function excerpt(a,b){

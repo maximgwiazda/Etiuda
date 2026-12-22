@@ -113,8 +113,24 @@ function wordDiff(a,b){
   put("same",A.slice(ea).join(""));
   return out;
 }
+/* Changes with only a space between them are one phrase: the two sides of a run of them, gathered. */
+function byPhrase(ops){
+  const out=[];
+  let d="", x="";
+  const flush=()=>{ if(d) out.push({op:"del",text:d}); if(x) out.push({op:"ins",text:x}); d=x=""; };
+  ops.forEach((o,k)=>{
+    if(!o.text) return;
+    if(o.op!=="same"){ if(o.op==="del") d+=o.text; else x+=o.text; return; }
+    const nx=ops[k+1];
+    if((d||x) && nx && /^\s+$/.test(o.text)){ d+=o.text; x+=o.text; return; }
+    flush(); out.push(o);
+  });
+  flush();
+  return out;
+}
 
 export {
+  byPhrase,
   EDITION_KINDS,
   editionFieldKeys,
   editionChanges,

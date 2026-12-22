@@ -25,7 +25,7 @@ function dropCardPool(){ cardPool=new Map(); }
 function patchCard(el,it){
   // className is assigned WHOLE: a class put on a card from outside the render dies at the next pick,
   // all but the deck's own, which the same render reads again: see deckCarry.
-  el.className="card"+(it.hidden?" is-hidden":"")+(it.folded?" is-folded":"")+(it.rw?" rw-on":"")+(it.hit?" intent-hit":"")
+  el.className="card"+(it.hidden?" is-hidden":"")+(it.folded?" is-folded":"")+(it.rw?" rw-on":"")+(it.busy?" rw-busy":"")+(it.hit?" intent-hit":"")
     +(it.catHit?" cat-hit":"")+(it.own?" in-own":"")+(it.dragging?" dragging":"")+deckCarry(el);
   el.setAttribute("title",it.dragTip);
   el.setAttribute("data-i",it.i);

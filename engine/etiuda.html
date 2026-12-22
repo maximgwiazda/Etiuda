@@ -5053,17 +5053,22 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
-/* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
-   stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
-.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
-.rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
+/* REWORD ON A CARD (card-reword.js): the menu's ways on the fill, in the bubble's own ink, and the card while a rewording stands or is
+   waited for, its slabs' own line dashed, the new words tinted and a bar running at the foot of the words being reworded. */
+.rw-ways{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}
+.rw-ways .btn{flex:1 1 auto}
+.rw-bub .rw-ways .btn,.rw-bub .rw-own .btn{background:rgba(0,0,0,.18);border-color:transparent;color:var(--bub-ink)}
+.rw-bub .rw-ways .btn:not([disabled]):hover,.rw-bub .rw-own .btn:not([disabled]):hover{background:rgba(0,0,0,.32);color:var(--bub-ink)}
+.rw-bub .rw-ways .btn:focus-visible,.rw-bub .rw-own .btn:focus-visible{background:rgba(0,0,0,.18);color:var(--bub-ink);outline:2px solid var(--bub-ink);outline-offset:1px}
+.rw-own{display:flex;gap:7px;margin-bottom:12px}
+.bub .rw-own .rw-how{flex:1;margin:0;min-width:0;width:auto}
+.rw-bub .rw-own .btn:disabled{opacity:.55}
+#list .card.rw-busy .txt{overflow:hidden}
+.rw-run{position:absolute;left:0;bottom:0;height:2px;width:34%;background:var(--accent);animation:sgnRun var(--m-nudge) ease-in-out 150}
+html.e-still .rw-run{animation:none;width:100%}
+.card.rw-on .e-ins{padding:0;margin:0;background:color-mix(in srgb,var(--ok) 20%,transparent);color:inherit;text-decoration:none;border-radius:3px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
-.rw-chip{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;color:var(--dim)}
-.rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
-.rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
-.rw-no+.rw-ans{margin-top:0}
 /* The team's new text under the agent's own wording, until they answer. */
 .e-own{margin:0 0 12px 14px;padding:9px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--bg)}
 #list .card .txt:has(+ .e-own){margin-bottom:0}
@@ -5092,6 +5097,10 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-line-t:focus-visible,.e-line-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .e-line-flag .ic-flag{color:var(--flag)}
 .e-line-ans .ic-flag{color:var(--accent)}
+.e-line-done .e-line-say{color:var(--dim)}
+.e-line-done .e-line-say b{color:var(--ink);margin-right:8px}
+.e-line-fail .e-line-say{color:#b4400c}
+:root:not([data-theme=light]) .e-line-fail .e-line-say{color:#ffab78}
 /* Under the larger replies of a short list the team's text is set as large as theirs. */
 #list.e-few .e-own{padding-left:20px}
 #list.e-few .e-own-h{font-size:13.5px}
@@ -8110,6 +8119,7 @@ What is typed here stays in this browser.`;
     findCard: () => findCard,
     noteFor: () => noteFor,
     overrideAgainstBase: () => overrideAgainstBase,
+    ownParts: () => ownParts,
     parts: () => parts,
     putOverride: () => putOverride,
     reorderMacroBlocks: () => reorderMacroBlocks,
@@ -8118,6 +8128,10 @@ What is typed here stays in this browser.`;
     rewordHand: () => rewordHand,
     rewordHeld: () => rewordHeld,
     rewordKeep: () => rewordKeep,
+    rewordRun: () => rewordRun,
+    rewordRunDrop: () => rewordRunDrop,
+    rewordRunKeep: () => rewordRunKeep,
+    rewordRunsStop: () => rewordRunsStop,
     rewordShown: () => rewordShown,
     rewordSig: () => rewordSig,
     splitPartsRaw: () => splitPartsRaw,
@@ -8931,17 +8945,6 @@ What is typed here stays in this browser.`;
     "Waiting for the service at {ADDRESS}…": "Oczekiwanie na usługę pod adresem {ADDRESS}…",
     "Paraphrase": "Sparafrazuj",
     "Or say how, then Enter": "Albo opis zmiany, potem Enter",
-    "The reply itself changes only if you approve the result.": "Odpowiedź zmieni się tylko po zatwierdzeniu wyniku.",
-    "Paraphrased: {ACT}": "Sparafrazowano: {ACT}",
-    "Paraphrased as described": "Sparafrazowano według opisu",
-    "Spelling fixed": "Poprawiono pisownię",
-    "Translated: {LANGUAGE}": "Przetłumaczono: {LANGUAGE}",
-    "Not saved.": "Niezapisane.",
-    "Shown until Etiuda Desk is next opened, unless you approve it.": "Widoczne do ponownego uruchomienia Etiudy Desk, chyba że zostanie zatwierdzone.",
-    "Approve": "Zatwierdź",
-    "Keep these words as your own edit of the reply": "Zachowaj tę treść jako własną zmianę odpowiedzi",
-    "Revert": "Przywróć",
-    "Show the reply as it was": "Pokaż odpowiedź w pierwotnej postaci",
     "The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them.": "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować.",
     "The service at {ADDRESS} did not answer in time. Your words are as you wrote them.": "Usługa pod adresem {ADDRESS} nie odpowiedziała na czas. Zaznaczony tekst pozostał bez zmian.",
     "The service at {ADDRESS} did not answer in time. The reply is as it was.": "Usługa pod adresem {ADDRESS} nie przysłała wyniku na czas. Ta odpowiedź pozostała bez zmian.",
@@ -10004,6 +10007,24 @@ What is typed here stays in this browser.`;
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
     "Add a note": "Dodaj notatkę",
+    "Paraphrase this reply": "Sparafrazuj tę odpowiedź",
+    "Or say how": "Albo własnymi słowami",
+    "Go": "Dalej",
+    "As described": "Zgodnie z opisem",
+    "Making it shorter…": "Skracanie…",
+    "Making it friendlier…": "Dodawanie życzliwości…",
+    "Making it more natural…": "Szukanie naturalnych słów…",
+    "Making it more compassionate…": "Dodawanie empatii…",
+    "Making it more formal…": "Szukanie oficjalnych słów…",
+    "Rewriting it as described…": "Zmiana zgodnie z opisem…",
+    "not saved": "niezapisane",
+    "Another try": "Jeszcze raz",
+    "Saved as your wording: {TITLE}": "Zapisano własną treść: {TITLE}",
+    "Too long to paraphrase: the limit is 4000 characters.": "Tekst jest za długi do sparafrazowania. Limit to 4000 znaków.",
+    "The paraphrasing service is busy. Try again in a moment.": "Usługa parafrazowania jest zajęta. Można spróbować za chwilę.",
+    "The result lost a name or a part of the reply, so it is not shown.": "Wynik zgubił imię albo część odpowiedzi, więc nie jest pokazany.",
+    "Paraphrasing is not available now.": "Parafrazowanie jest teraz niedostępne.",
+    "The paraphrasing service did not answer.": "Usługa parafrazowania nie odpowiedziała.",
     "Note to the team leader": "Notatka do lidera zespołu",
     "The answer comes with the team's next revision.": "Odpowiedź przyjdzie z następną wersją katalogu.",
     "What looks wrong? (optional)": "Co się nie zgadza? (nieobowiązkowo)",
@@ -13527,6 +13548,7 @@ What is typed here stays in this browser.`;
     return cardText(m, "body", want) ? want : ls[0];
   }
   var rwKept = /* @__PURE__ */ new Map();
+  var rwRuns = /* @__PURE__ */ new Map();
   var rwHand = "";
   function rewordHand(conv) {
     rwHand = String(conv || "");
@@ -13537,15 +13559,31 @@ What is typed here stays in this browser.`;
   var rwAt = (id, conv) => (conv === void 0 ? rwHand : conv) + "\n" + id;
   var REWORDED = { get: (id) => rwKept.get(rwAt(id)), delete: (id) => rwKept.delete(rwAt(id)) };
   function rewordHeld(conv) {
-    return [...rwKept.keys()].some((k) => k.startsWith(conv + "\n"));
+    return [...rwKept.keys(), ...rwRuns.keys()].some((k) => k.startsWith(conv + "\n"));
   }
   var rewordN = 0;
   function rewordKeep(id, r, conv) {
     rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));
   }
+  function rewordRun(id, conv) {
+    return rwRuns.get(rwAt(id, conv));
+  }
+  function rewordRunKeep(id, run, conv) {
+    const kept = Object.assign({ n: ++rewordN }, run);
+    rwRuns.set(rwAt(id, conv), kept);
+    return kept.n;
+  }
+  function rewordRunDrop(id, conv) {
+    rwRuns.delete(rwAt(id, conv));
+  }
+  function rewordRunsStop() {
+    [...rwRuns.keys()].forEach((k) => {
+      if (rwRuns.get(k).state === "wait") rwRuns.delete(k);
+    });
+  }
   function rewordSig(id) {
-    const r = REWORDED.get(id);
-    return r ? "rw" + r.n : "";
+    const r = REWORDED.get(id), run = rewordRun(id);
+    return (r ? "rw" + r.n + (r.no ? "!" : "") : "") + (run ? "|" + run.n + run.state : "");
   }
   function rewordShown(m) {
     const r = m && REWORDED.get(m.id), L = r ? cardLang(m) : "";
@@ -13553,7 +13591,12 @@ What is typed here stays in this browser.`;
   }
   function parts(m, l) {
     const rw = m && REWORDED.get(m.id);
-    const raw = rw && rw.at === eLayer() && rw.L === l && cardText(m, "body", l) === rw.from ? rw.text : cardText(m, "body", l);
+    return partsOfRaw(m, rw && rw.at === eLayer() && rw.L === l && cardText(m, "body", l) === rw.from ? rw.text : cardText(m, "body", l));
+  }
+  function ownParts(m, l) {
+    return partsOfRaw(m, cardText(m, "body", l));
+  }
+  function partsOfRaw(m, raw) {
     if (!raw) return [];
     if (!m.alt) return [raw];
     return raw.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean).map(v2PartText);
@@ -20127,6 +20170,7 @@ What is typed here stays in this browser.`;
   var edition_changes_exports = {};
   __export(edition_changes_exports, {
     EDITION_KINDS: () => EDITION_KINDS,
+    byPhrase: () => byPhrase,
     editionChanges: () => editionChanges,
     editionFieldKeys: () => editionFieldKeys,
     editionNoteText: () => editionNoteText,
@@ -20264,6 +20308,33 @@ What is typed here stays in this browser.`;
     put2("same", A.slice(ea).join(""));
     return out;
   }
+  function byPhrase(ops) {
+    const out = [];
+    let d = "", x = "";
+    const flush = () => {
+      if (d) out.push({ op: "del", text: d });
+      if (x) out.push({ op: "ins", text: x });
+      d = x = "";
+    };
+    ops.forEach((o, k) => {
+      if (!o.text) return;
+      if (o.op !== "same") {
+        if (o.op === "del") d += o.text;
+        else x += o.text;
+        return;
+      }
+      const nx = ops[k + 1];
+      if ((d || x) && nx && /^\s+$/.test(o.text)) {
+        d += o.text;
+        x += o.text;
+        return;
+      }
+      flush();
+      out.push(o);
+    });
+    flush();
+    return out;
+  }
 
   // src/modules/revision-news.js
   var NEWS = "News";
@@ -20359,31 +20430,7 @@ What is typed here stays in this browser.`;
   function movedWords(a, b) {
     const cut = (s) => String(s).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g) || [];
     const ops = wordDiff(cut(a).join(" "), cut(b).join(" ")).map((o) => ({ op: o.op, text: o.text.replace(/ \u0001|\u0001/g, "") }));
-    const out = [];
-    let d = "", x = "";
-    const flush = () => {
-      if (d) out.push({ op: "del", text: d });
-      if (x) out.push({ op: "ins", text: x });
-      d = x = "";
-    };
-    ops.forEach((o, k) => {
-      if (!o.text) return;
-      if (o.op !== "same") {
-        if (o.op === "del") d += o.text;
-        else x += o.text;
-        return;
-      }
-      const nx = ops[k + 1];
-      if ((d || x) && nx && /^\s+$/.test(o.text)) {
-        d += o.text;
-        x += o.text;
-        return;
-      }
-      flush();
-      out.push(o);
-    });
-    flush();
-    return out;
+    return byPhrase(ops);
   }
   function excerpt(a, b) {
     const ops = movedWords(clean(a), clean(b)), at = ops.findIndex((o) => o.op !== "same");
@@ -20632,7 +20679,7 @@ What is typed here stays in this browser.`;
       all.setAttribute("aria-pressed", "true");
     }
   }
-  function editionDiffHtml(was, now, pairs, words) {
+  function editionDiffHtml(was, now, pairs, words, group) {
     const marker = new Map(pairs || []);
     const split = (s) => {
       let text = "";
@@ -20663,7 +20710,8 @@ What is typed here stays in this browser.`;
         pos = next;
       }
     };
-    wordDiff(a.text, b.text).forEach((o) => {
+    const ops = wordDiff(a.text, b.text);
+    (group ? group(ops) : ops).forEach((o) => {
       if (o.op === "del") {
         marked2 = true;
         html += '<del class="e-del"><span class="e-vh">' + esc(words.del) + "</span>" + esc(o.text) + "</del>";
@@ -30318,11 +30366,12 @@ What is typed here stays in this browser.`;
     closeRewordMenu: () => closeRewordMenu,
     openRewordMenu: () => openRewordMenu,
     revertReword: () => revertReword,
-    rewordAnswersHtml: () => rewordAnswersHtml,
     rewordButtonHtml: () => rewordButtonHtml,
-    rewordChipHtml: () => rewordChipHtml,
+    rewordDiffParts: () => rewordDiffParts,
     rewordHostNow: () => rewordHostNow,
     rewordKeepsShape: () => rewordKeepsShape,
+    rewordLineAct: () => rewordLineAct,
+    rewordLineHtml: () => rewordLineHtml,
     rewordState: () => rewordState,
     rewordSwitchSet: () => rewordSwitchSet
   });
@@ -31259,7 +31308,15 @@ What is typed here stays in this browser.`;
 
   // src/modules/card-reword.js
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["natural", "More natural"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
+  var RW_ACTS = [
+    ["shorter", "Shorter", "Making it shorter…"],
+    ["friendlier", "Friendlier", "Making it friendlier…"],
+    ["natural", "More natural", "Making it more natural…"],
+    ["compassionate", "More compassionate", "Making it more compassionate…"],
+    ["formal", "More formal", "Making it more formal…"]
+  ];
+  var RW_OWN = ["own", "As described", "Rewriting it as described…"];
+  var rwAct = (a) => RW_ACTS.find((x) => x[0] === a) || RW_OWN;
   var rwHostAt = 0;
   var rwHostWas = "";
   function rewordHostNow() {
@@ -31287,20 +31344,85 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     rwHostAt = 0;
-    if (!on) closeRewordMenu();
+    if (!on) {
+      closeRewordMenu();
+      rewordRunsStop();
+    }
   }
   function rewordButtonHtml() {
     if (!rewordHostNow()) return "";
     const w = t("Paraphrase");
     return '<button type="button" data-act="reword" title="' + esc(w) + '" aria-label="' + esc(w) + '" aria-haspopup="dialog" aria-expanded="false">' + ICON_REWORD + "</button>";
   }
-  function rewordChipHtml(r) {
-    const act = RW_ACTS.filter((a) => a[0] === r.act)[0];
-    const chip = act ? t("Paraphrased: {ACT}").split("{ACT}").join(t(act[1])) : r.act === "spelling" ? t("Spelling fixed") : r.act === "translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to)) : t("Paraphrased as described");
-    return '<div class="rw-chip"><span class="rw-badge">' + esc(chip) + '</span><span class="rw-unsaved" title="' + esc(t("Shown until Etiuda Desk is next opened, unless you approve it.")) + '">' + esc(t("Not saved.")) + "</span></div>";
+  function rewordWhy(r) {
+    const w = r && r.why;
+    return w === "toolong" ? ["Too long to paraphrase: the limit is 4000 characters.", false] : w === "paused" || w === "busy" ? ["The paraphrasing service is busy. Try again in a moment.", true] : w === "lost" ? ["The result lost a name or a part of the reply, so it is not shown.", true] : w === "switch" || w === "model" || w === "unavailable" || w === "refused" || w === "off" ? ["Paraphrasing is not available now.", false] : ["The paraphrasing service did not answer.", true];
   }
-  function rewordAnswersHtml(r) {
-    return (r && r.no ? '<p class="rw-no" role="alert">' + esc(marginMarkWords(r.no)) + "</p>" : "") + '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="' + esc(t("Keep these words as your own edit of the reply")) + '">' + esc(t("Approve")) + '</button><button type="button" class="btn" data-rw="revert" title="' + esc(t("Show the reply as it was")) + '">' + esc(t("Revert")) + "</button></div>";
+  function rewordLineHtml(m) {
+    const id = String(m.id || ""), run = rewordRun(id), rw = rewordShown(m);
+    if (run && run.state === "wait") return replyLine("e-line-wait", esc(t(rwAct(run.act)[2])), lineAct("stop", t("Cancel")));
+    if (run && run.state === "fail") return replyLine(
+      "e-line-fail",
+      ICON_LINT_WARNING + esc(t(run.why[0])),
+      (run.why[1] ? lineAct("again", t("Try again")) : "") + lineShut("stop")
+    );
+    if (!rw) return "";
+    return replyLine(
+      "e-line-done",
+      "<b>" + esc(t(rwAct(rw.act)[1])) + "</b>" + esc(t("not saved")),
+      lineAct("back", t("Put back")) + lineAct("again", t("Another try")) + lineAct("keep-rw", t("Save"), true)
+    ) + (rw.no ? replyLine("e-line-fail", ICON_LINT_WARNING + esc(marginMarkWords(rw.no)), "") : "");
+  }
+  var FILL_SPANS = [[FILL_A, '<span class="fillx">'], [FILL_B, "</span>"], [FILL_M_A, '<span class="fillmiss">'], [FILL_M_B, "</span>"]];
+  function rewordDiffParts(m, L, ps, rw) {
+    const old = m.alt ? splitPartsRaw(rw.from).map(v2PartText) : [rw.from];
+    if (old.length !== ps.length) return null;
+    return ps.map((p, i) => {
+      const h = editionDiffHtml(fill(old[i], m, true), fill(p, m, true), FILL_SPANS, { del: "", ins: "" }, byPhrase);
+      return h && h.replace(/<del class="e-del">[\s\S]*?<\/del>/g, "");
+    });
+  }
+  function rewordLineAct(id, act) {
+    if (act === "stop") {
+      rewordRunDrop(id);
+      hooks.rebuildCards();
+    } else if (act === "again") {
+      const x = rewordRun(id) || REWORDED.get(id);
+      if (x) rewordStart(id, x.act, x.how);
+    } else if (act === "back") {
+      rewordRunDrop(id);
+      revertReword(id);
+    } else if (act === "keep-rw") approveReword(id);
+    else return false;
+    return true;
+  }
+  function rewordStart(id, act, how) {
+    const m = findCard(id), h = eHost();
+    if (!m || !h || typeof h.reword !== "function") return;
+    const L = cardLang(m), from = cardText(m, "body", L);
+    if (!from) return;
+    const conv = rewordConv();
+    REWORDED.delete(id);
+    const n = rewordRunKeep(id, { act, how: how || "", state: "wait" }, conv);
+    const mine = () => {
+      const x = rewordRun(id, conv);
+      return !!x && x.n === n;
+    };
+    const fail = (r) => {
+      if (!mine()) return;
+      rewordRunKeep(id, { act, how: how || "", state: "fail", why: rewordWhy(r) }, conv);
+      hooks.rebuildCards();
+    };
+    hooks.rebuildCards();
+    Promise.resolve(h.reword({ act, words: from, how: act === "own" ? String(how || "") : "", to: "" })).then((r) => {
+      if (!mine()) return;
+      if (!r || r.ok !== true || typeof r.text !== "string") return fail(r);
+      if (!rewordKeepsShape(from, r.text, !!m.alt)) return fail({ why: "lost" });
+      rewordRunDrop(id, conv);
+      const now = findCard(id);
+      if (now && cardText(now, "body", L) === from) rewordKeep(id, { L, from, text: r.text, act, how: how || "", at: eLayer() }, conv);
+      hooks.rebuildCards();
+    }, () => fail(null));
   }
   var RW_MARK_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
   function rewordTokens(s) {
@@ -31318,19 +31440,7 @@ What is typed here stays in this browser.`;
     const rest = (p) => (mark(p) ? String(p).split("\n").slice(1).join("\n") : String(p)).trim();
     return a.every((p, i) => mark(p) === mark(b[i]) && rest(b[i]).length > 0);
   }
-  function rewordPartEmpty(from, to, alt) {
-    if (!alt || rewordTokens(from) !== rewordTokens(to)) return false;
-    const a = splitPartsRaw(from), b = splitPartsRaw(to);
-    if (a.length - b.length) return false;
-    const mark = (p) => {
-      const first = (String(p).split("\n")[0] || "").trim();
-      return RW_MARK_RE.test(first) ? first : "";
-    };
-    const rest = (p) => (mark(p) ? String(p).split("\n").slice(1).join("\n") : String(p)).trim();
-    return a.every((p, i) => mark(p) === mark(b[i])) && b.some((p) => rest(p).length === 0);
-  }
   var rwMenu = null;
-  var rwAsk = 0;
   function rwButtonOf(id) {
     return [...document.querySelectorAll('#list .card[data-id] .cacts [data-act="reword"]')].filter((b) => b.closest(".card").dataset.id === id)[0] || null;
   }
@@ -31338,7 +31448,6 @@ What is typed here stays in this browser.`;
     if (!rwMenu) return;
     const was = rwMenu;
     rwMenu = null;
-    rwAsk++;
     try {
       was.drop();
     } catch (e) {
@@ -31361,15 +31470,11 @@ What is typed here stays in this browser.`;
     el.id = "eReword";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-labelledby", "eRewordTitle");
-    const how = t("Or say how, then Enter");
-    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Paraphrase")) + '</h3><div class="tour-actions rw-bacts">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
+    const how = t("Or say how");
+    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Paraphrase this reply")) + '</h3><div class="rw-ways">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><div class="rw-own"><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><button type="button" class="btn" data-rw-go disabled>' + esc(t("Go")) + '</button></div><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
-    const line = el.querySelector(".rw-bline"), field = el.querySelector("#eRewordHow");
-    const say = (s) => {
-      line.textContent = String(s || "").split("{ADDRESS}").join(host);
-    };
-    say(t("The reply itself changes only if you approve the result."));
+    const field = el.querySelector("#eRewordHow"), go = el.querySelector("[data-rw-go]");
     const drop = hangBubble(el, () => replyText(id) || rwButtonOf(id), { width: 372, leave: closeRewordMenu });
     const outside = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu();
@@ -31377,23 +31482,31 @@ What is typed here stays in this browser.`;
     addEventListener("mousedown", outside, true);
     rwMenu = { el, id, drop, outside };
     btn.setAttribute("aria-expanded", "true");
+    const run = (act) => {
+      const words = act === "own" ? field.value.trim() : "";
+      if (act === "own" && !words) return;
+      closeRewordMenu();
+      rewordStart(id, act, words);
+    };
     el.addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("button[data-rw-act]");
-      if (b) rewordPress(id, b.getAttribute("data-rw-act"), "", say);
+      if (b) run(b.getAttribute("data-rw-act"));
     });
+    go.onclick = () => run("own");
+    field.oninput = () => {
+      go.disabled = !field.value.trim();
+    };
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         closeRewordMenu();
-        try {
-          btn.focus({ preventScroll: true });
-        } catch (_) {
-        }
-      } else if (e.key === "Enter" && e.target === field) {
+        const b = rwButtonOf(id);
+        if (b) b.focus({ preventScroll: true });
+      } else if (e.key === "Enter" && e.target === field && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
-        if (field.value.trim()) rewordPress(id, "own", field.value, say);
+        run("own");
       }
     });
     el.querySelector("#eRewordNo").onclick = () => closeRewordMenu();
@@ -31402,39 +31515,8 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function rewordPress(id, act, how, say) {
-    const m = findCard(id), h = eHost(), menu = rwMenu;
-    if (!m || !menu || menu.id !== id || !h || typeof h.reword !== "function") return;
-    const L = cardLang(m), from = cardText(m, "body", L);
-    if (!from) return;
-    const mine = ++rwAsk, conv = rewordConv();
-    menu.el.querySelectorAll("button[data-rw-act]").forEach((b) => b.classList.toggle("tour-sel", b.getAttribute("data-rw-act") === act));
-    say(t("Waiting for the service at {ADDRESS}…"));
-    const why = (r) => r && r.why;
-    const fail = (r) => say(why(r) === "late" ? t("The service at {ADDRESS} did not answer in time. The reply is as it was.") : why(r) === "busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The reply is as it was.") : why(r) === "paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. The reply is as it was.") : why(r) === "toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The reply is as it was.") : why(r) === "switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.") : why(r) === "model" ? t("The organisation's model is no longer set, so nothing was sent. The reply is as it was.") : why(r) === "unavailable" || why(r) === "refused" || why(r) === "off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.") : t("No result came back from {ADDRESS}. The reply is as it was."));
-    Promise.resolve(h.reword({ act, words: from, how: act === "own" ? String(how || "") : "", to: "" })).then((r) => {
-      if (mine !== rwAsk || rwMenu !== menu) return;
-      menu.el.querySelectorAll("button.tour-sel").forEach((b) => b.classList.remove("tour-sel"));
-      if (!r || r.ok !== true || typeof r.text !== "string") {
-        fail(r);
-        return;
-      }
-      if (!rewordKeepsShape(from, r.text, !!m.alt)) {
-        const empty = !String(r.text || "").trim();
-        say(empty ? t("The result came back empty, so it is not shown. The reply is as it was; another try may do better.") : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.") : t("The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them."));
-        return;
-      }
-      const now = findCard(id);
-      closeRewordMenu();
-      if (!now || cardText(now, "body", L) !== from) return;
-      rewordKeep(id, { L, from, text: r.text, act, at: eLayer() }, conv);
-      hooks.rebuildCards();
-    }, () => {
-      if (mine === rwAsk && rwMenu === menu) fail(null);
-    });
-  }
   function approveReword(id) {
-    const r = REWORDED.get(id), m = findCard(id);
+    const r = REWORDED.get(id), m = findCard(id), conv = rewordConv();
     const line = r && m ? v2PlainMarker(m.alt, r.text) : "";
     if (line && rewordShown(m) === r) {
       rewordKeep(id, Object.assign({}, r, { no: line }));
@@ -31448,7 +31530,7 @@ What is typed here stays in this browser.`;
       return false;
     }
     const card = '#list .card[data-id="' + cssEsc(id) + '"]';
-    const from = originOf(document.querySelector(card + ' [data-rw="approve"]'), () => document.querySelector(card + " > .chead"));
+    const from = originOf(document.querySelector(card + ' [data-line="keep-rw"]'), () => document.querySelector(card + " > .chead"));
     const snapshot = packSnapshot();
     const moved = { [key]: r.text };
     if (m._custom) {
@@ -31470,12 +31552,17 @@ What is typed here stays in this browser.`;
     const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
-    offerUndo("Reply saved", () => {
-      back();
-      savePack([id]);
-      rewordKeep(id, r);
-      hooks.rebuildCards();
-    }, null, from);
+    offerUndo(
+      t("Saved as your wording: {TITLE}").split("{TITLE}").join(cardTitle(findCard(id) || m)),
+      () => {
+        back();
+        savePack([id]);
+        rewordKeep(id, r, conv);
+        hooks.rebuildCards();
+      },
+      null,
+      from
+    );
     return true;
   }
   function revertReword(id) {
@@ -31883,23 +31970,12 @@ What is typed here stays in this browser.`;
         e.preventDefault();
         e.stopPropagation();
         const card2 = line.closest(".card"), id = card2 && card2.dataset.id;
-        if (id) flagLineAct(id, line.dataset.line);
+        if (id && !flagLineAct(id, line.dataset.line)) rewordLineAct(id, line.dataset.line);
         return;
       }
       const choice = e.target.closest("button[data-choice]");
       if (choice) {
         answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice === "take");
-        return;
-      }
-      const rwBtn = e.target.closest(".rw-ans button[data-rw]");
-      if (rwBtn) {
-        e.preventDefault();
-        e.stopPropagation();
-        const card2 = rwBtn.closest(".card"), id = card2 && card2.dataset.id;
-        if (id) {
-          if (rwBtn.dataset.rw === "approve") approveReword(id);
-          else revertReword(id);
-        }
         return;
       }
       const shareShow = e.target.closest("#eShareShow");
@@ -32013,8 +32089,8 @@ What is typed here stays in this browser.`;
     const hit = ctx.hit, catHit = ctx.catHit, fav = ctx.fav, band = ctx.band, other = ctx.other, dragTip = ctx.dragTip;
     let cardH = "";
     const foldOn = cardFoldOffered(m.id), folded = foldOn && isCardFolded(m.id);
-    const rw = folded ? null : rewordShown(m);
-    cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
+    const rw = folded ? null : rewordShown(m), run = folded ? null : rewordRun(m.id), busy = !!run && run.state === "wait";
+    cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (busy ? " rw-busy" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
     cardH += '<div class="chead">';
     cardH += catMarkHtml(m.c) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
     const hitBadge = '<span class="cbadge hit" title="' + esc(t("Linked to the selected scenario")) + '">' + esc(t("Linked")) + "</span>";
@@ -32036,21 +32112,19 @@ What is typed here stays in this browser.`;
     cardH += '<span class="cacts">' + (folded ? "" : rewordButtonHtml()) + (_note ? '<button type="button" data-act="note" title="' + esc(t("Internal note")) + '" aria-label="' + esc(t("Internal note")) + '" aria-expanded="false">' + _svg("ic", _NOTE) + "</button>" : "") + '<button type="button" data-act="edit" title="' + esc(t("Edit this reply")) + '" aria-label="' + esc(t("Edit this reply")) + '">' + ICON_EDIT + "</button>" + shareButtonHtml(m) + flagButtonHtml(String(m.id || "")) + hideBtn + foldBtn + '<button type="button" class="star-btn' + (fav ? " on" : "") + '" data-act="fav" title="' + esc(favTip) + '" aria-label="' + esc(favTip) + '" aria-pressed="' + (fav ? "true" : "false") + '">' + (fav ? ICON_STAR_ON : ICON_STAR_OFF) + "</button></span></div>";
     if (folded) return { cardH: cardH + flagLineHtml(String(m.id || "")) + "</div>", hitBadge, catBadge };
     const _L = cardLang(m);
-    const ps = parts(m, _L), cls = _L === CONTENT_LANGS[0] ? "" : " plx", edDiff = editionDiffParts(m, _L, ps);
-    if (rw) cardH += rewordChipHtml(rw);
+    const ps = parts(m, _L), cls = _L === CONTENT_LANGS[0] ? "" : " plx", edDiff = rw ? rewordDiffParts(m, _L, ps, rw) : editionDiffParts(m, _L, ps);
     if (ps.length) {
       const many = ps.length > 1, word = m.seq ? t("STEP") : _L.toUpperCase();
       cardH += ps.map((p, vi) => {
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
-        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + (m.seq ? esc(tag) : '<i class="lm">' + esc(word) + "</i>" + esc(tag.slice(word.length))) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
+        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + (m.seq ? esc(tag) : '<i class="lm">' + esc(word) + "</i>" + esc(tag.slice(word.length))) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + (busy && vi === ps.length - 1 ? '<i class="rw-run" aria-hidden="true"></i>' : "") + "</div>";
       }).join("");
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
     }
-    if (rw) cardH += rewordAnswersHtml(rw);
-    cardH += choiceHtml(m, _L) + flagLineHtml(String(m.id || ""));
+    cardH += choiceHtml(m, _L) + rewordLineHtml(m) + flagLineHtml(String(m.id || ""));
     const sws = lang === "pl" ? m.swpl || m.sw : m.sw || m.swpl;
     if (sws && !railActive()) cardH += swapStripHtml(sws);
     cardH += "</div>";
@@ -32111,7 +32185,7 @@ What is typed here stays in this browser.`;
     cardPool = /* @__PURE__ */ new Map();
   }
   function patchCard(el, it) {
-    el.className = "card" + (it.hidden ? " is-hidden" : "") + (it.folded ? " is-folded" : "") + (it.rw ? " rw-on" : "") + (it.hit ? " intent-hit" : "") + (it.catHit ? " cat-hit" : "") + (it.own ? " in-own" : "") + (it.dragging ? " dragging" : "") + deckCarry(el);
+    el.className = "card" + (it.hidden ? " is-hidden" : "") + (it.folded ? " is-folded" : "") + (it.rw ? " rw-on" : "") + (it.busy ? " rw-busy" : "") + (it.hit ? " intent-hit" : "") + (it.catHit ? " cat-hit" : "") + (it.own ? " in-own" : "") + (it.dragging ? " dragging" : "") + deckCarry(el);
     el.setAttribute("title", it.dragTip);
     el.setAttribute("data-i", it.i);
     el.setAttribute("data-rank", it.band);
@@ -34014,6 +34088,7 @@ What is typed here stays in this browser.`;
         hidden: !!m._hidden,
         folded: isCardFolded(m.id),
         rw: !isCardFolded(m.id) && !!rewordShown(m),
+        busy: !isCardFolded(m.id) && (rewordRun(m.id) || {}).state === "wait",
         i,
         band,
         own,
@@ -45014,7 +45089,7 @@ What is typed here stays in this browser.`;
   }
   function mgCardOpensWithText(m) {
     const l = cardLang(m);
-    const ps = parts(m, l);
+    const ps = ownParts(m, l);
     const raw = ps && ps[0] || "";
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
@@ -45022,7 +45097,7 @@ What is typed here stays in this browser.`;
   }
   function mgCardOpensWithHtml(m) {
     const l = cardLang(m);
-    const ps = parts(m, l);
+    const ps = ownParts(m, l);
     const raw = ps && ps[0] || "";
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);

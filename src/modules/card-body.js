@@ -3,7 +3,7 @@ import { ICON_CHEVRON_R, ICON_EDIT, ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_STAR_OFF,
 import { isCardFolded, cardFoldOffered } from "./collapse.js";
 import { stampHtml } from "./card-chain.js";
 import { cardDrag } from "./list-pointer.js";
-import { altLabelAt, cardCommits, cardLang, cardTitle, noteFor, parts, rewordShown } from "./card-model.js";
+import { altLabelAt, cardCommits, cardLang, cardTitle, noteFor, parts, rewordRun, rewordShown } from "./card-model.js";
 import { catMarkHtml, catSlot } from "./cat-identity.js";
 import { esc } from "./esc.js";
 import { escFilled, fill, FILL_A, FILL_B, FILL_M_A, FILL_M_B } from "./intent-text.js";
@@ -19,7 +19,7 @@ import { t } from "./ui-lang.js";
 import { entrySel, lang, intentIdxs, editionView } from "./app-state.js";
 import { flagButtonHtml, flagLineHtml } from "./card-flag-desk.js";
 import { shareButtonHtml, shareFromBadgeHtml, shareKeptBadgeHtml } from "./card-share.js";
-import { rewordButtonHtml, rewordChipHtml, rewordAnswersHtml } from "./card-reword.js";
+import { rewordButtonHtml, rewordLineHtml, rewordDiffParts } from "./card-reword.js";
 
 /* The card body, extracted so a language flip can rebuild one card at a time - the
    render map and the flip's idle chunks must write the same bytes (verifyPool checks).
@@ -33,8 +33,8 @@ function cardBodyHtml(m,i,ctx){
         other=ctx.other, dragTip=ctx.dragTip;
   let cardH="";
     const foldOn=cardFoldOffered(m.id), folded=foldOn && isCardFolded(m.id);
-    const rw=folded?null:rewordShown(m);
-    cardH+='<div class="card'+(m._hidden?" is-hidden":"")+(folded?" is-folded":"")+(rw?" rw-on":"")+(hit?" intent-hit":"")+(catHit?" cat-hit":"")+(ctx.own?" in-own":"")
+    const rw=folded?null:rewordShown(m), run=folded?null:rewordRun(m.id), busy=!!run && run.state==="wait";
+    cardH+='<div class="card'+(m._hidden?" is-hidden":"")+(folded?" is-folded":"")+(rw?" rw-on":"")+(busy?" rw-busy":"")+(hit?" intent-hit":"")+(catHit?" cat-hit":"")+(ctx.own?" in-own":"")
       +(cardDrag&&cardDrag.moved&&cardDrag.key===m.id?" dragging":"")
       +'" data-i="'+i+'" data-id="'+esc(m.id||'')+'" data-rank="'+esc(band)+'"'
       +(catSlot(m.c)>=0?' data-ec="'+catSlot(m.c)+'"':'')
@@ -91,8 +91,7 @@ function cardBodyHtml(m,i,ctx){
     /* Spec 2.6: the primary is untinted and every other language shares the secondary tint.
      Written as "is it Polish" while there were two, which tinted nothing at all on a desk
      whose primary is Polish. */
-  const ps=parts(m,_L), cls=_L===CONTENT_LANGS[0]?"":" plx", edDiff=editionDiffParts(m,_L,ps);
-    if(rw) cardH+=rewordChipHtml(rw);
+  const ps=parts(m,_L), cls=_L===CONTENT_LANGS[0]?"":" plx", edDiff=rw ? rewordDiffParts(m,_L,ps,rw) : editionDiffParts(m,_L,ps);
     if(ps.length){
       // _L, never lang: on a pinned card the badge must name the language actually shown.
       const many=ps.length>1, word=m.seq?t("STEP"):_L.toUpperCase();
@@ -106,15 +105,15 @@ function cardBodyHtml(m,i,ctx){
         /* The language mark waits for the pointer or the keys; a step's or an alternative's number stands. */
         '<span class="tag">'+(m.seq ? esc(tag) : '<i class="lm">'+esc(word)+'</i>'+esc(tag.slice(word.length)))+'</span>'+
         (tag.length>4?'<i class="troom" style="--n:'+tag.length+'"></i>':'')+
-        (edDiff&&edDiff[vi]!=null?edDiff[vi]:escFilled(fill(p,m,true)))+'</div>';
+        (edDiff&&edDiff[vi]!=null?edDiff[vi]:escFilled(fill(p,m,true)))
+        +(busy && vi===ps.length-1 ? '<i class="rw-run" aria-hidden="true"></i>' : '')+'</div>';
       }).join("");
     } else {
       // a one-language card, which the maintenance panel counts: the other language's text is all it has
       cardH+='<div class="miss">'+esc(t("No {LANG} version for this reply").replace("{LANG}",_L.toUpperCase()))
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
-    if(rw) cardH+=rewordAnswersHtml(rw);
-    cardH+=choiceHtml(m,_L)+flagLineHtml(String(m.id||""));
+    cardH+=choiceHtml(m,_L)+rewordLineHtml(m)+flagLineHtml(String(m.id||""));
     // In-card chips only when the side rail is off - otherwise the left panel is the list.
     const sws=(lang==="pl"?(m.swpl||m.sw):(m.sw||m.swpl));
     if(sws && !railActive()) cardH+=swapStripHtml(sws);

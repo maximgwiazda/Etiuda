@@ -28,7 +28,7 @@ import { flagPressed, flagLineAct } from "./card-flag-desk.js";
 import { sharePressed, openInboxBubble } from "./card-share.js";
 import { eHost, eHotkey, eHotkeyLabel } from "./host.js";
 import { nsGet, nsSet } from "./storage.js";
-import { openRewordMenu, approveReword, revertReword } from "./card-reword.js";
+import { openRewordMenu, rewordLineAct } from "./card-reword.js";
 
 // ---- card drag-reorder (within same relevance band only) ----------------
 let cardDrag=null, cardSwapLock=0, cardSuppressClick=false;
@@ -430,18 +430,11 @@ function wireListPointer(){
     if(line){
       e.preventDefault(); e.stopPropagation();
       const card=line.closest(".card"), id=card && card.dataset.id;
-      if(id) flagLineAct(id, line.dataset.line);
+      if(id && !flagLineAct(id, line.dataset.line)) rewordLineAct(id, line.dataset.line);
       return;
     }
     const choice=e.target.closest("button[data-choice]");
     if(choice){ answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice==="take"); return; }
-    const rwBtn=e.target.closest(".rw-ans button[data-rw]");
-    if(rwBtn){
-      e.preventDefault(); e.stopPropagation();
-      const card=rwBtn.closest(".card"), id=card && card.dataset.id;
-      if(id){ if(rwBtn.dataset.rw==="approve") approveReword(id); else revertReword(id); }
-      return;
-    }
     const shareShow=e.target.closest("#eShareShow");
     if(shareShow){ e.preventDefault(); e.stopPropagation(); openInboxBubble(); return; }
     const actBtn=e.target.closest(".cacts button");
