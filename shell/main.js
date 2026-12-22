@@ -8127,6 +8127,16 @@ ipcMain.handle("etiuda:desk-patch", (e, text, took) =>
    is written and closing asks as ruled. The next start unlinks and restores every window's saved tabs. */
 const sessionHeld = new Map();
 let pendingSavedTabs = null;
+/* Saved conversations another program held when they were asked for: read again at each page's load and before each write, which adds them to
+   what is open. savedTabsLate is false while they are still held, and nothing is then written over them. */
+let tabsUnread = false;
+function savedTabsLate(keep) {
+  if (!tabsUnread || (!keep && storeTabsLeft())) return true; /* storeTabsBack reads the copy of whoever left itself */
+  const text = readSavedTabs(tabsFile(), keep);
+  if (text === null) return false;
+  pendingSavedTabs = text;
+  return true;
+}
 
 function tabsFile() {
   return path.join(app.getPath("userData"), "tabs.json");
@@ -8139,6 +8149,7 @@ function writeSavedTabs(win, file = tabsFile()) {
   /* plant:installer-keeps-draft */
   /* The copy of whoever left stands in this file: nobody signed in has that copy kept already, and another person's are not written over it. */
   if (file === tabsFile() && storeTabsLeftOther()) return storeTabsWait();
+  if (!savedTabsLate(true)) return false; /* plant:tabs-unread */
   const typed = !(file === tabsFile() && signinWorksNow());
   const typingOf = parsed => typed && tabsTyped(parsed) ? { typing: parsed.typing } : {};
   try {
@@ -8168,6 +8179,10 @@ function writeSavedTabs(win, file = tabsFile()) {
         } catch (_) {}
       }
     }
+    if (pendingSavedTabs) {
+      const late = JSON.parse(pendingSavedTabs);
+      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typingOf(late))); /* plant:tabs-late */
+    }
     if (windowSessions.length === 0) return "empty";
     if (!branchSealable()) return false;
     const payload = JSON.stringify({ v: 1, windows: windowSessions });
@@ -8183,13 +8198,15 @@ function writeSavedTabs(win, file = tabsFile()) {
   }
 }
 
+/* The conversations as one session's text, "" for none, null while another program holds the file. */
 function readSavedTabs(file = tabsFile(), keep = false) {
   /* plant:installer-restores-draft */
   /* The copy of whoever left is read by storeTabsBack alone, which knows whose it is. */
   if (!keep && file === tabsFile() && storeTabsLeft()) return "";
   try {
     if (!fs.existsSync(file)) return "";
-    const sealed = fs.readFileSync(file);
+    const sealed = readOwn(file);
+    if (file === tabsFile()) tabsUnread = false;
     let plain = "";
     try {
       plain = safeStorage.decryptString(sealed);
@@ -8233,6 +8250,7 @@ function readSavedTabs(file = tabsFile(), keep = false) {
     return "";
   } catch (e) {
     console.error("etiuda: saved tabs could not be read - " + e.message);
+    if (e.held) { if (file === tabsFile()) tabsUnread = true; return null; } /* plant:tabs-held */
     return "";
   }
 }
@@ -14421,30 +14439,34 @@ function storeTabsTurn() {
 }
 /* The page's last save can follow the end of the sign-in: the copy takes it. */
 function storeTabsAgain() { if (tabsIn && !signinWorksNow() && storeTabsLeft() && storeTabsOpen() && writeSavedTabs() === true) typingGone(); }
-/* What the page holds for the person leaving, where it can be sealed and is not, stops the set-aside: the sign-in waits rather than the page
+/* What the page holds for the person leaving, where it can be sealed and is not, or their saved copy while another program holds it, stops the set-aside: the sign-in waits rather than the page
    putting it down unsealed. Where the system cannot seal, it goes with the page as the close question says. */
 function storeTabsAside(dir, owner) {
   const file = path.join(dir, STORE_TABS_FILE), note = storeTabsNote(app.getPath("userData"));
   let unsealed = null;
   try {
     if (note.who === owner) {
-      if (storeTabsLeft()) fs.copyFileSync(tabsFile(), file);
+      if (storeTabsLeft()) writeReplacing(file, readOwn(tabsFile()));
       storeTabsNoteKeep(dir, note);
       typingGone();
       return;
     }
-    if (tabsWho === owner && storeTabsOpen()) {
+    if (tabsWho === owner && (storeTabsOpen() || pendingSavedTabs)) {
       if (writeSavedTabs(null, file) !== true) {
         if (branchSealable()) unsealed = new Error("the open conversations and typing could not be sealed");
         else console.error("etiuda: the open conversations could not be sealed, so they were not set aside");
       }
     } else if (pendingSavedTabs === null && fs.existsSync(tabsFile())) {
-      fs.copyFileSync(tabsFile(), file);
+      const sealed = readOwn(tabsFile());
+      writeReplacing(file, sealed);
       /* Reading takes the copy away, so one with no work in it leaves nothing to keep or to say; one that does not open stays. */
-      if (tabsHeld(readSavedTabs(file))) fs.copyFileSync(tabsFile(), file);
+      if (tabsHeld(readSavedTabs(file))) writeReplacing(file, sealed);
     }
     if (fs.existsSync(file)) { storeTabsNoteKeep(dir, { at: Date.now() }); typingGone(); }
-  } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
+  } catch (e) {
+    if (e.held) unsealed = e; /* plant:tabs-aside-held */
+    else console.error("etiuda: the open conversations could not be set aside - " + e.message);
+  }
   if (unsealed) throw unsealed; /* plant:tabs-aside-unsealed */
 }
 /* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. The copy of whoever
@@ -14455,7 +14477,7 @@ function storeTabsTaken(dir) {
   try { whole = !!left && fs.readFileSync(copy).equals(fs.readFileSync(tabsFile())); } catch { whole = false; }
   if (storeTabsNote(app.getPath("userData")).who && (!left || whole)) storeTabsForget();
   if (storeTabsLeft()) return;
-  if (pendingSavedTabs !== null || !fs.existsSync(copy)) return;
+  if (pendingSavedTabs === "" || !fs.existsSync(copy)) return;
   try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
   pendingSavedTabs = "";
 }
@@ -14464,10 +14486,21 @@ function storeTabsTaken(dir) {
    (storeTabsUnsaid). Nothing else of a set has a limit. */
 const STORE_TABS_DAYS = 30;
 const STORE_TABS_AT = "tabs-at.json";
+/* The note in a folder, {} for none. While another program holds it the one this run last read or wrote stands; with none known, `held` is the
+   refusal, and the note is neither written anew nor taken as gone. */
+const storeTabsNotes = new Map();
 function storeTabsNote(dir) {
-  try { const d = JSON.parse(fs.readFileSync(path.join(dir, STORE_TABS_AT), "utf8")); return d && d.format === 1 ? d : {}; } catch { return {}; }
+  let d = null;
+  try { d = readOwnJson(path.join(dir, STORE_TABS_AT)); }
+  catch (e) { return storeTabsNotes.get(dir) || { held: e }; } /* plant:tabs-note-held */
+  const note = d && d.format === 1 ? d : {};
+  storeTabsNotes.set(dir, note);
+  return note;
 }
-function storeTabsNoteKeep(dir, note) { writeReplacing(path.join(dir, STORE_TABS_AT), JSON.stringify(Object.assign({ format: 1 }, note)) + "\n"); }
+function storeTabsNoteKeep(dir, note) {
+  writeReplacing(path.join(dir, STORE_TABS_AT), JSON.stringify(Object.assign({ format: 1 }, note)) + "\n");
+  storeTabsNotes.set(dir, Object.assign({ format: 1 }, note));
+}
 /* Every person's, at each start, each page's load and through the day, whoever is signed in. A time that cannot be read or lies ahead is
    written anew as now, so it neither removes at once nor keeps for good. */
 function storeTabsSweep() {
@@ -14479,6 +14512,7 @@ function storeTabsSweep() {
     if (!fs.existsSync(file)) continue;
     try {
       const note = storeTabsNote(dir), at = note.at;
+      if (note.held) continue; /* judged at the next sweep */
       if (!Number.isSafeInteger(at) || at <= 0 || at > now) storeTabsNoteKeep(dir, Object.assign({}, note, { at: now }));
       else if (now - at >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) {
         storeTabsNoteKeep(dir, Object.assign({}, note, { removed: now })); fs.unlinkSync(file);
@@ -14507,6 +14541,13 @@ function storeTabsBack(id) {
   storeTabsSweep();
   storeTabsTurn();
   const who = storeWho(signinState().held), m = sessionHeld.get(id), left = storeTabsLeft();
+  savedTabsLate(false);
+  if (m && pendingSavedTabs) {
+    const late = JSON.parse(pendingSavedTabs), here = m.get("eSessionTabs"), open = tabsHeld(here) ? JSON.parse(here) : { tabs: [] };
+    const typing = tabsTyped(open) || tabsTyped(late) ? typingJoin(open.typing, late.typing) : null;
+    m.set("eSessionTabs", JSON.stringify(Object.assign({ v: 1, tabs: late.tabs.map(t => (open.tabs.some(o => o.id === t.id) ? Object.assign({}, t, { id: t.id + "-late" }) : t)).concat(open.tabs), activeTabId: open.activeTabId || late.activeTabId }, typing ? { typing } : {})));
+    pendingSavedTabs = "";
+  }
   if (m && left && (!who || left.who === who) && !tabsWork(m.get("eSessionTabs")).length) {
     const text = readSavedTabs(tabsFile(), true);
     if (tabsHeld(text)) { m.set("eSessionTabs", text); tabsWho = left.who; tabsIn = true; storeTabsTurn(); }
@@ -14523,7 +14564,8 @@ function storeTabsBack(id) {
       m.set("eSessionTabs", JSON.stringify(Object.assign({ v: 1, tabs: tabs.length ? tabs : from.tabs, activeTabId: from.activeTabId }, typing ? { typing } : {})));
     }
     if (fs.existsSync(file)) continue;
-    if (!(storeTabsNote(a.dir).removed > 0)) storeTabsDone(a);
+    const note = storeTabsNote(a.dir);
+    if (!note.held && !(note.removed > 0)) storeTabsDone(a);
   }
 }
 /* What a page's load is told: whether the system can seal conversations, left out where the computer keeps no profile between sessions
@@ -16999,7 +17041,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
     return held ? startWaits(held).then(read => (read ? openStart() : undefined)) : openStart(); /* plant:start-held */
   });
 }
-/* THE START WAITS FOR A FILE ANOTHER PROGRAM HOLDS. The desk, the sign-in, the store's state and the note on conversations left are read
+/* THE START WAITS FOR A FILE ANOTHER PROGRAM HOLDS. The desk, the sign-in, the store's state and the saved conversations are read
    before anything acts on them, and each stays in memory for the run. While one is held no page opens, no backup stands in for it and
    nothing is written: it is asked for quietly for START_QUIET_MS, then a small window says so and offers Try again or Close, and goes by
    itself once the file reads. Null where all have been read, else the refusal. */
@@ -17009,7 +17051,9 @@ function startReads() {
   try {
     if (deskKeys === undefined) deskKeys = readDesk();
     signinState(); storeState();
-    storeTabsNote(app.getPath("userData"));
+    const note = storeTabsNote(app.getPath("userData"));
+    if (note.held) throw note.held;
+    try { readOwn(tabsFile()); } catch (e) { if (e.held) throw e; } /* the conversations are read for good at the first page's load */
     deskSetSettle();
   } catch (e) {
     if (e && e.held) return e; /* plant:start-held-waits */

@@ -365,7 +365,84 @@ function syncLeg() {
     check(list.length === 0 && list.held === true && local === null && back === false && S.T.asides(WHO_A).length === 1, "a set-aside folder whose owner is held is not passed over: no merge, and its return is not called done: " + brief({ held: list.held, local, back })); }
 }
 
+/* ---- the conversations open on the desk ---- */
+async function tabsLeg() {
+  const more = "\n__test.T.write = (w, f) => writeSavedTabs(w || null, f || tabsFile()); __test.T.pages = () => sessionHeld.clear(); __test.T.aside = (d, o) => storeTabsAside(d, o); __test.T.taken = d => storeTabsTaken(d); __test.T.sweep = () => storeTabsSweep();"
+    + "\n__test.T.back = id => storeTabsBack(id); __test.T.whose = w => { tabsWho = w; }; __test.T.pend = () => pendingSavedTabs;";
+  const talk = (id, pax) => JSON.stringify({ v: 1, tabs: [{ id, pax }], activeTabId: id });
+  const said = text => { try { return JSON.parse(text).tabs.map(t => t.pax).sort().join(); } catch { return ""; } };
+  const saved = (ud, id, pax) => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); S.ask("etiuda:session", "set", "eSessionTabs", talk(id, pax)); return S.T.write() === true; };
+  const open = ud => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); return S; };
+  const inFile = ud => { const S = open(ud); return said(S.ask("etiuda:session", "get", "eSessionTabs")); };
+  /* Held at the start: the desk waits for them as for its own file. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    const wrote = saved(ud, "t1", "earlier");
+    hold(at);
+    const S = boot(ud, { start: true, tail: more });
+    await rest(500);
+    const waits = S.opened() === 0;
+    release();
+    await until(() => S.opened());
+    const got = said(S.ask("etiuda:session", "get", "eSessionTabs"));
+    check(wrote && waits && got === "earlier", "saved conversations held at the start are waited for and come back: " + brief({ waits, got })); }
+  /* Held as the page asks: a quit writes nothing over them, and once they read the quit keeps both, the same id or not. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    saved(ud, "t1", "earlier");
+    const was = fs.readFileSync(at), S = open(ud);
+    hold(at);
+    const none = S.ask("etiuda:session", "get", "eSessionTabs");
+    S.ask("etiuda:session", "set", "eSessionTabs", talk("t1", "since"));
+    const refused = S.T.write(), whole = REAL.readFileSync(at).equals(was);
+    release();
+    const wrote = S.T.write(), again = S.T.write(), got = inFile(ud);
+    check(none === null && refused === false && whole && wrote === true && again === true && got === "earlier,since", "conversations held as the page loads are not written over by a quit, which keeps them with those opened since: " + brief({ refused, whole, wrote, got })); }
+  /* With nothing opened since, the quit's empty answer does not remove them. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    saved(ud, "t1", "earlier");
+    const S = open(ud);
+    hold(at);
+    S.ask("etiuda:session", "get", "eSessionTabs");
+    const refused = S.T.write();
+    release();
+    check(refused === false && inFile(ud) === "earlier", "a quit with nothing open never answers that nothing is saved while the file is held: " + brief({ refused })); }
+  /* The page's next load is handed them, beside what it holds. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    saved(ud, "t1", "earlier");
+    const S = open(ud);
+    hold(at);
+    S.ask("etiuda:session", "get", "eSessionTabs");
+    S.ask("etiuda:session", "set", "eSessionTabs", talk("t2", "since"));
+    release();
+    S.T.back(7);
+    const got = said(S.ask("etiuda:session", "get", "eSessionTabs"));
+    check(got === "earlier,since" && !fs.existsSync(at) && S.T.pend() === "", "the next load of the page is handed them beside what is open: " + brief({ got })); }
+  /* Another account signs in while they are held: the set-aside waits, so they reach nobody else and are not lost. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), dir = path.join(ud, "Previous account", "2026-01-02 03.04");
+    saved(ud, "t1", "earlier");
+    fs.mkdirSync(dir, { recursive: true });
+    const S = open(ud);
+    S.T.whose(WHO_A);
+    hold(at);
+    let stopped = false;
+    try { S.T.aside(dir, WHO_A); } catch { stopped = true; }
+    release();
+    const there = fs.existsSync(at);
+    S.T.aside(dir, WHO_A); S.T.taken(dir);
+    check(stopped && there && fs.existsSync(path.join(dir, "tabs.json")) && !fs.existsSync(at), "a set-aside waits for conversations another program holds: " + brief({ stopped, there })); }
+  /* The note saying whose they are and since when. */
+  { const ud = scratch("tabs"), dir = path.join(ud, "Previous account", "2026-01-02 03.04"), note = path.join(dir, "tabs-at.json"), at = Date.now() - 5 * 24 * 60 * 60 * 1000;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "tabs.json"), "sealed");
+    fs.writeFileSync(note, JSON.stringify({ format: 1, at, who: WHO_A }));
+    const was = bytesOf(note), S = open(ud);
+    hold(note);
+    S.T.sweep();
+    release();
+    check(bytesOf(note) === was, "a note held is not written anew, so the thirty days and the owner stand: " + brief({ whole: bytesOf(note) === was })); }
+}
+
 if (wanted("channel")) channelLeg();
+if (wanted("tabs")) await tabsLeg();
 if (wanted("sync")) syncLeg();
 if (wanted("start")) await startLeg();
 
