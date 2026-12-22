@@ -111,12 +111,9 @@ try {
           { ETIUDA_CHROME: path.join(tmp, "no-such-browser.exe") });
   ok(r.code === E.NO_VERDICT && /is not there/.test(r.out), "a browser named in the environment and absent refuses, exit " + r.code);
 
-  /* 10: the finding that started this folder. The engine is not the redirect stub, and the
-     stub is still at the root where a link in the wild points at it. */
-  const engine = fs.statSync(E.ENGINE_PATH).size, stub = path.join(E.ROOT, "Etiuda.html");
+  /* 10: what the harness reads is the engine itself. */
+  const engine = fs.statSync(E.ENGINE_PATH).size;
   ok(engine > 500000, "engine/etiuda.html is the engine, " + engine + " bytes");
-  ok(fs.existsSync(stub) && fs.statSync(stub).size < 2000,
-     "the root Etiuda.html is still the redirect stub, " + fs.statSync(stub).size + " bytes, and is not what runs");
   ok(/PB_VERSION|E_VERSION/.test(E.engineSource()), "the engine source carries its version constant");
 
   /* 11 to 17. THE TIE BETWEEN src/ AND THE ARTEFACT, and whether it still bites now that there

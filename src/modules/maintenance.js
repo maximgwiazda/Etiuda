@@ -638,7 +638,10 @@ const RESET_WAITS={
 const RESET_OTHERS="Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
 /* Nothing reset: the list of the account's computers moved each time this one was to leave it. */
 const RESET_MOVED="The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
-const RESET_STOPS={others:RESET_OTHERS, "list-moved":RESET_MOVED};
+/* A file the reset judges by could not be read: at its start, or at the press, before anything was staged. */
+const RESET_UNREAD="The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.";
+const RESET_STOPS={others:RESET_OTHERS, "list-moved":RESET_MOVED, held:RESET_UNREAD};
+const namesIn=info=>info && Array.isArray(info.paths) ? info.paths.filter(p=>typeof p==="string" && p) : [];
 /* What stays, and how long the synced copy is kept: folded under the question, each line only where it holds. */
 function resetDetails(){
   const h=eHost(), signed=signinNow().signedIn;
@@ -651,7 +654,7 @@ function resetDetails(){
 }
 /* The press stays disabled until the field is exactly the word, and the page never touches the disk. With sync on the first Confirm sends
    what waits; where something still does, the question stays with the line that says it will be lost, and the next Confirm goes on. */
-function openResetConfirm(waits){
+function openResetConfirm(waits, info){
   const el=resetAsk("mt-reset-confirm",
     '<h3 id="eResetAskT">'+esc(t("Reset Etiuda Desk?"))+'</h3>'
     +'<p>'+esc(t("This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer."))+'</p>'
@@ -665,7 +668,7 @@ function openResetConfirm(waits){
   const word=el.querySelector("#mtResetWord"), go=el.querySelector("#mtResetGo"), warn=el.querySelector("#mtResetWarn"), sends=el.querySelector("#mtResetSends");
   const ready=()=>/^reset$/i.test(String(word.value||"").trim());
   let sending=false, read=false;
-  const hold=why=>{ if(RESET_STOPS[why]){ warn.textContent=t(RESET_STOPS[why]); return; } read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
+  const hold=why=>{ if(RESET_STOPS[why]){ warn.textContent=t(RESET_STOPS[why]).replace("{PATH}", namesIn(info).join(", ")); return; } read=true; warn.textContent=t(RESET_WAITS[why]||RESET_WAITS.unknown); };
   const busy=on=>{ sending=on; go.disabled=on || !ready(); sends.textContent=on ? t("Sending the latest changes…") : ""; };
   sends.style.marginRight="auto";
   if(waits) hold(waits);
@@ -676,7 +679,7 @@ function openResetConfirm(waits){
     let answer=null;
     try{ answer=h.resetDesk(read); }catch(e){ return; }
     const say=()=>{ try{ toast(t("Etiuda Desk is starting again as freshly installed.")); }catch(e){} };
-    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); else if(r && RESET_STOPS[r.reason]) openResetConfirm(r.reason); };
+    const take=r=>{ if(r && r.ok) say(); else if(r && r.reason==="unsent") openResetConfirm(r.waits||"unknown"); else if(r && RESET_STOPS[r.reason]) openResetConfirm(r.reason, r); };
     if(answer && typeof answer.then==="function") answer.then(take,()=>{});
     else take(answer);
   };
@@ -702,9 +705,9 @@ function openResetConfirm(waits){
 }
 const RESET_LEFT="The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
 const RESET_NEXT="Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
+const RESET_NEXT_FILE="Trying again finishes it once the file is no longer in use; stopping it keeps this desk as it is now.";
 function unfinishedLine(info){
-  const names=info && Array.isArray(info.paths) ? info.paths.filter(p=>typeof p==="string" && p) : [];
-  return t(RESET_LEFT).replace("{PATH}", names.join(", "));
+  return t(info && info.unread===true ? RESET_UNREAD : RESET_LEFT).replace("{PATH}", namesIn(info).join(", "));
 }
 /* Said at the start that found the reset unfinished, from the reset's own button: Maintenance opens on the page that
    holds it. The path is filled after translation, so the sentence stays the copywriter's in both languages. */
@@ -716,7 +719,7 @@ function openUnfinishedReset(info){
   if(page && !page.classList.contains("on")) page.click();
   const el=resetAsk("mt-reset-unfinished",
     '<h3 id="eResetAskT" data-i18n-skip></h3>'
-    +'<p>'+esc(t(RESET_NEXT))+'</p>'
+    +'<p>'+esc(t(info && info.unread===true ? RESET_NEXT_FILE : RESET_NEXT))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn danger" id="mtResetAgain">'+esc(t("Try again"))+'</button>'
     +'<button type="button" class="btn primary" id="mtResetStop">'+esc(t("Stop the reset"))+'</button></div>',
     "mtResetStop", true);
@@ -737,7 +740,7 @@ function openUnfinishedReset(info){
     try{ answer=h.retryReset(); }catch(e){ return; }
     const take=r=>{
       if(r && r.ok){ done(); return; }
-      if(r && r.notice && Array.isArray(r.paths)) openUnfinishedReset({paths:r.paths});
+      if(r && r.notice && Array.isArray(r.paths)) openUnfinishedReset({paths:r.paths, unread:r.unread===true});
     };
     if(answer && typeof answer.then==="function") answer.then(take, ()=>{});
     else take(answer);

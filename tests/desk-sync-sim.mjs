@@ -909,7 +909,7 @@ function plants(green) {
     ["d", "a team's keys follow", swap("return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)); /* plant:follows */", "return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)) || s === \"k:eTeamKeys\"; /* plant:follows */")],
     ["e", "a computer's place holds no catalog bytes", swap("if (item.startsWith(\"f:\") && has(after, item)) own[fileRel(me, item)] = after[item];", "if (item.startsWith(\"f:\") && has(after, item) && false) own[fileRel(me, item)] = after[item];")],
     ["f", "an untouched sample on a joining computer recorded as its own", lift("join-pristine")],
-    ["j", "a computer whose sync state was begun again does not take its own earlier place in (the last read's finding 1)", swap('const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;', "const ownDoc = null;")],
+    ["j", "a computer whose sync state was begun again does not take its own earlier place in (the last read's finding 1)", swap('const ownDoc = state.ownTake === true ? syncRead(String(look(io, syncRel(o.me.id)) || ""), o.me.id) : null;', "const ownDoc = null;")],
   ];
   const product = fs.readFileSync(SYNC_PATH, "utf8"), digest = sha(product);
   let n = 0;

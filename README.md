@@ -7,17 +7,7 @@ Named for the etude: the short study you practise until it plays itself.
 
 Etiuda 2.x is being built in this repository, on `main`.
 
-Etiuda 1.x is finished and runs today. It is the single file `v1/Etiuda.html`, under the MIT
-licence, with its whole history behind it, and it opens straight from
-[maximgwiazda.github.io/Etiuda/v1/Etiuda.html](https://maximgwiazda.github.io/Etiuda/v1/Etiuda.html)
-or from [etiuda.dev/v1](https://etiuda.dev/v1). The older `etiuda-v1` repository now redirects
-here and keeps the 1.x history and every 1.x tag.
-
-The copy served at etiuda.dev/v1 counts its use (how long it is open and in use, and how many cards are used) and
-says so in a line under its footer; the file itself, run from disk or served elsewhere, sends nothing.
-
-`Etiuda.html` at the root is a redirect to `v1/Etiuda.html`, kept so an older link carries on
-working.
+Etiuda 1 is retired. Its source stays in `v1/`, under the MIT licence.
 
 ## Running the prototype
 
@@ -175,5 +165,3 @@ began as the finished 1.16.7 engine, carried here so the prototype had something
 
 Etiuda 1.x is MIT and stays MIT. `v1/` carries its own `LICENSE`, and the directory is the
 boundary: a file under `v1/` is MIT, a file anywhere else is under the licence at the root.
-The 1.x history and every 1.x tag are kept in the `etiuda-v1` repository, which now redirects
-here.

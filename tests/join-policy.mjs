@@ -1864,7 +1864,7 @@ function oneKeyTwoTeams(shell) {
    the one place or is named, with its reason, by whoever adds it. Reading teamPins in folderLeadPublics again turns it red. */
 const PIN_PLACE = ["pinTrusted", "pinnedLeadKeys"];
 const PIN_KEEPERS = {
-  deskEnvelopeBody: "writes the pins into desk.json", readDesk: "reads them out of it",
+  deskEnvelopeBody: "writes the pins into desk.json", deskFilesRead: "reads them out of it",
   heedTeam: "judges a team file and writes the pin, policy applied by memberHeedUnderPolicy",
   policyLetsInviteGo: "lets a join go at the policy's read", inviteBefore: "keeps what an invitation replaces", undoInvite: "puts it back",
   signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone", tryMoveOwed: "keeps a move's owed writes while the pin they are owed to stands",

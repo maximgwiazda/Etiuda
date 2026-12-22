@@ -205,10 +205,10 @@ try {
 
   /* ds24: the shell's own writes fail, and Settings shows what is stored on a choice (Size) and a switch (Notifications). */
   {
-    const fns = ["whyRefused", "saveRefusedBy", "patchWindowMeta", "sizeSnap", "sizeNow", "sizeSet", "notesOn", "setTrayNotes"].map(n => fnOf(mainText, n)).join("\n");
+    const fns = ["whyRefused", "saveRefusedBy", "writeWindowMeta", "patchWindowMeta", "sizeSnap", "sizeNow", "sizeSet", "notesOn", "setTrayNotes"].map(n => fnOf(mainText, n)).join("\n");
     const shell = "window.__shell=(()=>{ let meta={}; const SIZE_STEPS=" + STEPS + ";"
       + "const readWindowMeta=()=>JSON.parse(JSON.stringify(meta)), windowFile=()=>'window.json', deskWindow=()=>null, sizeWindows=()=>[], rebuildTrayMenu=()=>{};"
-      + "let saveRefused=''; const console={error(){}}; const writeReplacing=(f,text)=>{ if(window.__fail!==false) throw new Error('disk'); meta=JSON.parse(text); };"
+      + "let saveRefused='', windowMetaKept=null; const console={error(){}}; const writeReplacing=(f,text)=>{ if(window.__fail!==false) throw new Error('disk'); meta=JSON.parse(text); };"
       + fns + "; return { sizeNow, sizeSet, notesOn, setTrayNotes }; })();";
     const { ctx, page } = await launchSizePage(browser, { host: true, shell });
     await page.evaluate(() => { hooks.openSettings("all"); });

@@ -54,7 +54,6 @@ const ROWS = {
     maker: "Made by Stardust.",
     earlier: "Earlier versions of Etiuda", close: "Close",
     e2: "{VERSION}, built on {DATE}",
-    e4: ["Up to 1.16.7.", "Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1."],
     back: "Back",
     reserve: "A program of its own.",
     months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -78,7 +77,6 @@ const ROWS = {
     maker: "Etiuda. Tworzy ją Stardust.",
     earlier: "Poprzednie wersje Etiudy", close: "Zamknij",
     e2: "{VERSION}, z {DATE}",
-    e4: ["Do wersji 1.16.7.", "Etiuda w jednym pliku, otwierana w przeglądarce, na licencji MIT. Ostatnia z nich, 1.16.7, wciąż otwiera się pod adresem etiuda.dev/v1."],
     back: "Wróć",
     reserve: "Osobny program.",
     months: ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"],
@@ -195,7 +193,7 @@ if (ready) {
     const earlierIn = lang => {
       const h = pageIn(lang, true), r = ROWS[lang];
       const folds = (h.match(/<details class="acc" data-acc="[^"]+"/g) || []).map(x => /data-acc="([^"]+)"/.exec(x)[1]);
-      const gone = h.indexOf(r.earlier) < 0 && h.indexOf(r.e4[0]) < 0 && h.indexOf(r.e4[1]) < 0 && h.indexOf("about-earlier") < 0;
+      const gone = h.indexOf(r.earlier) < 0 && h.indexOf("about-earlier") < 0;
       return { ok: gone && folds.join() === "about-licence", folds, gone };
     };
     const een = earlierIn("en"), epl = earlierIn("pl");

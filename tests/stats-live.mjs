@@ -353,7 +353,7 @@ try {
       const inner = (() => { try { return JSON.parse(box.D.api.openStatsSealed(boxB.privateKey, JSON.parse(fs.readFileSync(statsAt(box), "utf8")), box.me.id)); } catch { return null; } })();
       return !!inner && inner.cards[0].n === 2 && !opens(box, leadBox.privateKey);
     };
-    const e = await proveOr("930e", "if (now && now.seal && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, \"span\"); /* plant:stats-box-reseal */",
+    const e = await proveOr("930e", "if (now && now.seal && last && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, \"span\"); /* plant:stats-box-reseal */",
       "/* plant:stats-box-reseal */", runE);
     check(e.ok, "930e a team file naming another box for the lead seals the unchanged figures again to that box, and the old box opens the file no more"
       + (e.why ? ": " + e.why.split("\n")[0] : ""));

@@ -1214,7 +1214,7 @@ async function main() {
   const scenes = Object.fromEntries(LEGS.map(([id, scene]) => [id, scene]));
   const PLANTS = [
     ["own place skipped", "O1", lift("own-taken"), "a fresh state takes nothing from this computer's own earlier place, so its first write empties it in the store"],
-    ["own place written over", "O1", swap(" ? syncRead(String(io.read(syncRel(o.me.id)) || \"\"), o.me.id) : null;", " ? null : null;"), "a fresh state never reads its own place, so the store's copy of it is written over"],
+    ["own place written over", "O1", swap(" ? syncRead(String(look(io, syncRel(o.me.id)) || \"\"), o.me.id) : null;", " ? null : null;"), "a fresh state never reads its own place, so the store's copy of it is written over"],
     ["removal never held taken as seen", "R1", lift("unseen-taken"), "a removal taken where the desk held nothing is read as seen, so the new file is made over it and no computer keeps it"],
     ["new file made over the removal", "R1", swap("was.by === me || unseen.has(item) ? Object.assign", "was.by === me ? Object.assign"), "the new file made over a removal its desk never held, so no computer keeps it"],
     ["refused first merge taken as finished", "U1", lift("first-unfinished"), "a first merge whose desk refused an item is taken as finished, so the next merge stamps the joiner's held setting now and it overrides the other computer's later one"],

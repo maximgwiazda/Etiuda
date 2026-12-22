@@ -168,6 +168,7 @@ const step = async (label, body, opts) => {
  *     The same anchored grep returns 128 here.
  *   - 130: 1a0 and 5f0 are the two sites added, the shell's own line naming the event that showed the window, on an
  *     ordinary launch and on the refused pin's. The same anchored grep returns 130 here.
+ *   - 130: 1k and 1k2 are the two sites added, a start whose desk.json another program holds. The same anchored grep returns 130 here.
  *
  *     THE METHOD FIRST WRITTEN HERE DID NOT SURVIVE THIS PARAGRAPH, corrected 2026-09-20 under
  *     board item 630. It was `grep -n "check(" | grep -v "const check = "`, said to return 111
@@ -186,7 +187,7 @@ const step = async (label, body, opts) => {
  * it is what the count now sees: a mismatch is NO VERDICT, exit 78, not a tally.
  */
 const PHASE_MAJORS = ["0", "1", "2", "3", "5", "6", "7"];
-const EXPECTED = KEEP ? null : 128;
+const EXPECTED = KEEP ? null : 130;
 /* 1g3 may record NOT RUN instead of calling its check (board 655). NOT RUN only when an early
    sample, taken straight after connect, was on a display and not iconic, and the late sample
    is iconic. iconic is the window pickWindow chose. Already iconic at the early sample is a
@@ -441,26 +442,31 @@ function seatedElectron() {
   const dir = path.join(E.ROOT, "node_modules", "electron");
   return path.join(dir, "dist", fs.readFileSync(path.join(dir, "path.txt"), "utf8").trim());
 }
-/* THE ASSOCIATION'S SHAPE, SEATED: a split argv would hand electron.exe a fragment for its app, so this tree's Electron runs from
-   a folder whose name holds a space, by hard links (the lab is removed whole), with the seated app as resources/app, which it
-   loads with no argument. Null where a link cannot be made. */
-let SEATED_ASSOC;
+/* THE ASSOCIATION'S SHAPE, SEATED: a split argv would hand electron.exe a fragment for its app, so this tree's Electron runs from a folder
+   whose name holds a space, the seated app as its resources/app. By hard links, and by copies from the first link refused on, since none
+   crosses two drives. Null where neither can be made; SEATED_ASSOC_HOW says which it was, and why. */
+let SEATED_ASSOC, SEATED_ASSOC_HOW = "by hard links";
 function seatedAssocExe() {
   if (SEATED_ASSOC !== undefined) return SEATED_ASSOC;
   const exe = seatedElectron(), dist = path.dirname(exe), dir = path.join(LAB, "Etiuda Program");
+  let refused = "";
+  const place = (from, to) => {
+    if (!refused) try { fs.linkSync(from, to); return; } catch (e) { refused = String(e.code || e.message); SEATED_ASSOC_HOW = "by copies, a link being refused with " + refused; }
+    fs.copyFileSync(from, to);
+  };
   const linkAll = (from, to) => {
     fs.mkdirSync(to, { recursive: true });
     for (const e of fs.readdirSync(from, { withFileTypes: true })) {
       if (from === dist && e.name === "resources") continue;
       if (e.isDirectory()) linkAll(path.join(from, e.name), path.join(to, e.name));
-      else fs.linkSync(path.join(from, e.name), path.join(to, e.name));
+      else place(path.join(from, e.name), path.join(to, e.name));
     }
   };
   try {
     linkAll(dist, dir);
     linkAll(seatedApp(), path.join(dir, "resources", "app"));
     SEATED_ASSOC = path.join(dir, path.basename(exe));
-  } catch (e) { SEATED_ASSOC = null; }
+  } catch (e) { SEATED_ASSOC = null; SEATED_ASSOC_HOW = String(e && e.message); }
   return SEATED_ASSOC;
 }
 
@@ -580,13 +586,15 @@ function hostRevOf(file) {
   return +d.rev || 0;
 }
 /* The line catalogStamp leads with, as the page renders it. t("rev {R}") is the page's own
-   wording, so this leg does not write the English. A dated edition and no rev is that edition
+   wording and editionDay its own form of a date, so this leg writes neither. A dated edition and no rev is that edition
    alone. Neither returns "", and the row then has to read the file's write time. */
 const REV_LINE = (rev, edition) => {
   const n = editionNameOf({ version: edition, rev: rev });
-  if (n.r != null) return t("rev {R}").split("{R}").join(String(n.r) + (n.e ? " (" + n.e + ")" : ""));
-  return n.e ? String(n.e) : "";
+  if (n.r != null) return t("rev {R}").split("{R}").join(String(n.r) + (n.e ? " (" + editionDay(n.e) + ")" : ""));
+  return n.e ? editionDay(n.e) : "";
 };
+/* A file's write time as the page writes one. */
+const wroteLine = (p, file) => p.evaluate(at => dateWords(at, { time: true }), fs.statSync(file).mtimeMs);
 
 const SEEN = () => ({
   booted: typeof window.E_VERSION === "string",
@@ -806,6 +814,16 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(s.said.some(l => l.indexOf("etiuda-catalog.ec, " + FIXTURE_CARDS + " cards") > -1),
     "2b the shell read it from the user-data folder and said so, with the same count");
 
+  /* The system's own setting for motion is taken out of the question: a runner's Windows can have animations off, and html.e-still then
+     stands with no key. */
+  const systemMoves = async p => {
+    await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    await p.reload({ waitUntil: "load" });
+    for (let i = 0; i < 40 && !(await p.evaluate(() => typeof window.E_VERSION === "string").catch(() => false)); i++) await sleep(250);
+    await sleep(3500);
+    return p.evaluate(SEEN);
+  };
+  seen = await systemMoves(s.p);
   before = deskKeys(udA);
   check(before.eMotionOff === undefined && !seen.still,
     "3a before the drive the key is in neither the desk file nor the page's classes (eMotionOff "
@@ -841,7 +859,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
 
   s = await launch(udA);
-  seen = await s.p.evaluate(SEEN);
+  seen = await systemMoves(s.p);
   kept = deskKeys(udA);
   check(kept.eMotionOff === "1" && seen.still === true,
     "3d and it survives a relaunch: eMotionOff " + JSON.stringify(kept.eMotionOff)
@@ -1034,6 +1052,58 @@ const placeEc = (dir, from, as, minutesOld) => {
     "1h4 and its Restart, clicked, reloads the desk, which boots again (" + againUp + "), closes the recovery window and"
     + " takes its page's file away: clicked " + clickedRestart + ", file " + boxFile + " still there: " + (!!boxFile && fs.existsSync(boxFile)));
   await s.stop();
+  });
+  /* ---- 1k: a start whose desk.json another program holds ---------------------------------------
+     A real exclusive handle, taken before the launch and let go once the waiting window is read. That window closes before the desk's own
+     opens, so for a moment the app has none: that it stays alive through it is what no stand-in shows. */
+  await step("[1k/7] a desk file held at the start", async () => {
+  phase("[1k/7] a desk file held at the start");
+  const udK = newUserData("heldfile", withFixture), fileK = path.join(udK, "desk.json"), wasK = fs.readFileSync(fileK);
+  const holder = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "$f=[IO.File]::Open($env:HELD_FILE,'Open','ReadWrite','None');[Console]::Out.WriteLine('held');[Console]::In.ReadLine()|Out-Null;$f.Close()"],
+    { env: Object.assign({}, process.env, { HELD_FILE: fileK }), stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  live.add(holder.pid);
+  await new Promise((ok, no) => { holder.stdout.once("data", ok); holder.once("exit", () => no(new Error("desk.json could not be held"))); });
+  /* The wall reads desk.json for the folder this profile is pinned to, and cannot while it is held: the launch is confined by the lab's own
+     Documents too. */
+  const docsK = path.join(LAB, "docs-heldfile");
+  fs.mkdirSync(docsK, { recursive: true });
+  port++;
+  const saidK = [], childK = E.shellLaunch("tests/shell-smoke.js", path.join(APPDIR, "Etiuda Desk.exe"), ["--remote-debugging-port=" + port, "--user-data-dir=" + udK],
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsK }) });
+  live.add(childK.pid);
+  for (const out of [childK.stdout, childK.stderr]) out.on("data", d => saidK.push(String(d).trim()));
+  const bK = await E.connectShell({ port, child: childK, said: saidK, beforeExit: () => { killPid(childK.pid); killPid(holder.pid); } });
+  /* A window that closes while the pages are listed makes the listing throw: it is asked again. */
+  const pagesK = async () => { for (let i = 0; i < 8; i++) { try { return await bK.pages(); } catch (x) { await sleep(250); } } return []; };
+  const pageK = async (re, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) { const x = (await pagesK()).find(q => re.test(q.url())); if (x) return x; } return null; };
+  const boxK = await pageK(/etiuda-recovery-\d+\.html$/, 20000);
+  let seenK = null;
+  if (boxK) {
+    await sleep(1000); /* its page read whole, not as it loads */
+    const c = await boxK.target().createCDPSession();
+    try {
+      const { root } = await c.send("DOM.getDocument", { depth: -1 }), html = (await c.send("DOM.getOuterHTML", { nodeId: root.nodeId })).outerHTML;
+      seenK = { h1: (/<h1>([^<]*)<\/h1>/.exec(html) || [])[1], file: (/<p>([^<]*)<\/p>/.exec(html) || [])[1], links: (html.match(/<a href="\?answer-\d"/g) || []).length };
+    } catch (x) { seenK = { err: x.message }; }
+    await c.detach().catch(() => {});
+  }
+  const deskShut = !(await pagesK()).some(x => /etiuda\.html/.test(x.url()));
+  check(!!seenK && /^Etiuda Desk (could not read its saved file|nie mogła odczytać swojego pliku z zapisanymi danymi)\.$/.test(String(seenK.h1)) && path.basename(String(seenK.file)) === "desk.json" && seenK.links === 2 && deskShut,
+    "1k a desk whose desk.json another program holds opens no page and asks in a window of its own, which names the file: " + JSON.stringify(seenK) + ", the desk's page shut: " + deskShut);
+  holder.stdin.write("\n"); holder.stdin.end();
+  await new Promise(r => { if (holder.exitCode !== null) r(); else { holder.once("exit", r); setTimeout(r, 5000); } });
+  live.delete(holder.pid);
+  const deskK = await pageK(/etiuda\.html/, 30000);
+  let upK = false;
+  for (let i = 0; i < 60 && deskK && !upK; i++) { upK = await deskK.evaluate(() => typeof window.E_VERSION === "string").catch(() => false); if (!upK) await sleep(250); }
+  const goneK = !(await pagesK()).some(x => /etiuda-recovery-/.test(x.url())), keysK = deskKeys(udK), askedK = JSON.parse(wasK).keys;
+  const keptK = Object.keys(askedK).every(k => keysK[k] === askedK[k]);
+  check(upK && goneK && keptK && childK.exitCode === null,
+    "1k2 the handle let go, the window that asked closes and the desk opens on its own file, the app alive between the two: opened " + upK + ", the asking window gone " + goneK + ", what desk.json held kept " + keptK + ", exit code " + childK.exitCode);
+  try { bK.disconnect(); } catch (x) { /* the app has gone */ }
+  killPid(childK.pid);
+  await sleep(1000);
   });
   await step("[2/7] the catalog on screen", async () => {
   phase("[2/7] the catalog on screen");
@@ -1678,19 +1748,20 @@ const placeEc = (dir, from, as, minutesOld) => {
              codes: last ? Array.from(last.querySelectorAll("code")).map(c => c.title || c.textContent) : null,
              yes: !!m.querySelector("#ecYes"), no: !!m.querySelector("#ecNo") };
   };
-  const askedAt = await s.p.evaluate(DIALOG);
+  const askedAt = await s.p.evaluate(DIALOG), fixDay = await s.p.evaluate(e => editionDay(e), FIX_EDITION);
+  const dayNamed = !!fixDay && String(askedAt.body).indexOf(fixDay) > -1;
   check(askedAt.step === "read" && askedAt.title === "Load catalog file?"
         && !!askedAt.codes && askedAt.codes[0] === "one-edition.ec"
         && askedAt.codes[1] === catFolder("back")
-        && askedAt.body.indexOf(FIX_EDITION) > -1
+        && dayNamed
         && askedAt.counts.indexOf(String(FIXTURE_CARDS)) > -1
         && askedAt.yes && askedAt.no,
     "2p an empty desk whose folder holds two .ec files is asked at launch by the DIALOG, over the"
     + " NEWER of the two, with its edition and its counts and both answers: "
     + JSON.stringify(askedAt.title) + " over " + JSON.stringify(askedAt.codes) + ", counts "
     + JSON.stringify(askedAt.counts) + " and the edition "
-    + (askedAt.body.indexOf(FIX_EDITION) > -1 ? "in" : "NOT in") + " the line above them (the"
-    + " fixture\'s own edition being " + JSON.stringify(FIX_EDITION) + " and its size "
+    + (dayNamed ? "in" : "NOT in") + " the line above them (the"
+    + " fixture\'s own edition being " + JSON.stringify(FIX_EDITION) + ", which the page writes " + JSON.stringify(fixDay) + ", and its size "
     + FIXTURE_CARDS + " cards)");
 
   const said_no = await s.p.evaluate(() => {
@@ -1719,7 +1790,6 @@ const placeEc = (dir, from, as, minutesOld) => {
              dialog: !!document.getElementById("eCatalogOffer"),
              says: (box.querySelector(".empty") || {}).textContent || "" };
   });
-  const DATE_RE = /^[0-3][0-9]\.[0-1][0-9]\.20[0-9][0-9] [0-2][0-9]:[0-5][0-9]/;
   /* A ROW\'S SMALL PRINT, read as the parts it is built from rather than as one string: the
      separator is a middot between ordinary spaces, and every count holds its number to its noun
      with a no-break space, so a part is "258\u00a0replies" and each is named one at a time. Five
@@ -1737,11 +1807,11 @@ const placeEc = (dir, from, as, minutesOld) => {
   };
   /* The first part is the rev line wherever the file has a rev or a dated edition, and the
      file's write time only where it has neither. The write time is what the Newer tag measures,
-     and nothing else on this line. */
-  const stampLeads = (meta, rendered) => {
+     and nothing else on this line. `wrote` is that time as the page writes it. */
+  const stampLeads = (meta, rendered, wrote) => {
+    if (!wrote) return false;
     const first = metaParts(meta)[0];
-    if (rendered) return first === rendered && !DATE_RE.test(String(meta || ""));
-    return DATE_RE.test(String(meta || ""));
+    return rendered ? first === rendered && String(meta || "").indexOf(wrote) < 0 : first === wrote;
   };
   check(bareEmpty.step === "read" && !bareEmpty.offerBox && bareEmpty.rows === 0
         && !bareEmpty.load && !bareEmpty.asks && !bareEmpty.dialog
@@ -1793,14 +1863,15 @@ const placeEc = (dir, from, as, minutesOld) => {
   const emptyLine = await s.p.evaluate(REV_LINE, "", "");
   const stamped = await s.p.evaluate((rev, edition) => catalogStamp(edition, Date.now(), rev),
     hostRevOf(FIX), FIX_EDITION);
-  const neitherTime = await s.p.evaluate(() => catalogStamp("", Date.now(), ""));
+  const edWrote = await wroteLine(s.p, path.join(catFolder("back"), "one-edition.ec")), noWrote = await wroteLine(s.p, path.join(catFolder("back"), "another.ec"));
+  const neitherTime = await s.p.evaluate(at => catalogStamp("", at, ""), fs.statSync(path.join(catFolder("back"), "one-edition.ec")).mtimeMs);
   check(lib.step === "open" && lib.rows.length === 2
         && lib.rows.filter(r => r.name === "one-edition.ec").length === 1
         && lib.rows.filter(r => r.name === "another.ec").length === 1
         && lib.rows.every(r => r.act === "Load" && r.del && r.box[0] > 0 && r.box[1] > 0 && !r.loaded)
         && edLine !== "" && noLine !== "" && emptyLine === ""
-        && stamped === edLine && DATE_RE.test(neitherTime)
-        && stampLeads(edRow.meta, edLine) && stampLeads(noEdRow.meta, noLine)
+        && stamped === edLine && stampLeads(neitherTime, "", edWrote)
+        && stampLeads(edRow.meta, edLine, edWrote) && stampLeads(noEdRow.meta, noLine, noWrote)
         && lib.path && lib.change,
     "2q the Library lists every .ec in the folder, each with the rev line the page renders"
     + " wherever the file has a rev or a dated edition (" + JSON.stringify(edRow.meta)
@@ -2122,10 +2193,11 @@ const placeEc = (dir, from, as, minutesOld) => {
   const rowPage = (await s.b.pages())[0];
   const onLine = await rowPage.evaluate(REV_LINE, hostRevOf(FIX), FIX_EDITION);
   const offLine = await rowPage.evaluate(REV_LINE, hostRevOf(SAMPLE_NOED), "");
+  const onWrote = await wroteLine(rowPage, path.join(catFolder("loadedrow"), "one-edition.ec")), offWrote = await wroteLine(rowPage, path.join(catFolder("loadedrow"), "another.ec"));
   check(tookRow && libL.step === "open" && onRow.name === "one-edition.ec"
         && fiveCounts(onRow.meta) && onParts[0] === onLine
         && onParts[1] === FIXTURE_CARDS + NBSP + "replies"
-        && stampLeads(onRow.meta, onLine),
+        && stampLeads(onRow.meta, onLine, onWrote),
     "2q7 the loaded row's small print is the rev line the page renders for that catalog's rev"
     + " and edition, and then the four counts the summary line above used to carry, and no"
     + " disk time: " + JSON.stringify(onRow.meta)
@@ -2138,7 +2210,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      cards part compared whole. */
   const offParts = metaParts(offRow.meta);
   check(libL.rows.length === 2 && offRow.name === "another.ec"
-        && offLine !== "" && stampLeads(offRow.meta, offLine)
+        && offLine !== "" && stampLeads(offRow.meta, offLine, offWrote)
         && offParts.indexOf(SAMPLE_CARDS + NBSP + "replies") > -1,
     "2q8 and the row beside it, which keeps its rev and names no edition, reads that rev line"
     + " and its size, not a write time: " + JSON.stringify(offRow.meta) + " in " + offParts.length
@@ -2948,8 +3020,8 @@ const placeEc = (dir, from, as, minutesOld) => {
   phase("[2f/7] the shape the .ec association launches");
   /* Seated, because a packaged desk with no sign-in stands behind its door and holds every offer back until it lowers. */
   const assocExe = seatedAssocExe();
-  if (!assocExe) throw new Error("the association's exe could not be linked into a folder whose name holds a space");
-  note("the association's exe here is " + assocExe + ", whose path "
+  if (!assocExe) throw new Error("the association's exe could not be placed in a folder whose name holds a space: " + SEATED_ASSOC_HOW);
+  note("the association's exe here is " + assocExe + ", placed " + SEATED_ASSOC_HOW + ", whose path "
     + (assocExe.indexOf(" ") > -1 ? "HOLDS a space, so the child's argv splits at it as a real"
        + " install under Program Files does" : "holds NO space, so this leg is the quoting shape"
        + " without the split"));
