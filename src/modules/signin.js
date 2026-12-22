@@ -1003,7 +1003,7 @@ function signinOwnHeading(own){ return own.length>1 ? t("Your teams") : t("Your 
 function signinOwnTeam(x){ return x.team && !isDefaultName(x.team, accountName()) ? x.team : ""; }
 function signinOwnLine(x){
   const team=signinOwnTeam(x), says=team ? named(t("This account leads {TEAM}."),"{TEAM}",team) : t("This account leads a team.");
-  return [says, ownLeavesSaid(x.leaves, team)].filter(Boolean).join(" ");
+  return [says, ownLeavesSaid(x.leaves, team, x.noteam)].filter(Boolean).join(" ");
 }
 function signinOwnJoinHtml(x){
   return '<button type="button" class="btn primary" data-signin-act="own" data-signin-own="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';

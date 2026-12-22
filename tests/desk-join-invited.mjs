@@ -966,11 +966,16 @@ CASES.ownDrawn = () => {
     const d = say([{ n: 0, team, leaves: from }], lang);
     want(lang + " leaves: " + line, once(d.acct, line) && d.acctJoins === "0" && !d.doorJoins && !has(d.door, lang === "en" ? "Your team" : "Własny zespół"));
   }
-  /* On a desk of no team, whose account is on another's elsewhere, the panel says it as Account does. */
-  for (const [lang, head, line] of [["en", "Your team", "Joining Claims Porto takes this desk off Claims Lodz" + EN + "Claims Porto's arrives."], ["pl", "Własny zespół", "oznacza odejście z zespołu Claims Lodz." + PL + "zespołu Claims Porto."]]) {
-    const d = say([{ n: 0, team: "Claims Porto", leaves, noteam: true }], lang);
-    want(lang + " elsewhere", [d.door, d.acct].every(h => once(h, head) && once(h, line)) && d.doorJoins === "0" && d.acctJoins === "0");
-  }
+  /* On a desk of no team, whose account is on another's elsewhere, the panel and Account say what the account leaves, and nothing of a catalog. */
+  for (const [team, from, en, pl] of [
+    ["Claims Porto", leaves, "Joining Claims Porto takes you off Claims Lodz on all your computers.", "Dołączenie do zespołu Claims Porto oznacza opuszczenie zespołu Claims Lodz na wszystkich komputerach tego konta."],
+    ["Claims Porto", noOne, "Joining Claims Porto takes you off your current team on all your computers.", "Dołączenie do zespołu Claims Porto oznacza opuszczenie obecnego zespołu na wszystkich komputerach tego konta."],
+    ["", leaves, "Joining your own team takes you off Claims Lodz on all your computers.", "Dołączenie do własnego zespołu oznacza opuszczenie zespołu Claims Lodz na wszystkich komputerach tego konta."],
+    ["", noOne, "Joining your own team takes you off your current team on all your computers.", "Dołączenie do własnego zespołu oznacza opuszczenie obecnego zespołu na wszystkich komputerach tego konta."]])
+    for (const [lang, head, line, not] of [["en", "Your team", en, "catalog"], ["pl", "Własny zespół", pl, "katalog"]]) {
+      const d = say([{ n: 0, team, leaves: from, noteam: true }], lang);
+      want(lang + " elsewhere: " + line, [d.door, d.acct].every(h => once(h, head) && once(h, line)) && !has(d.door, not) && d.doorJoins === "0" && d.acctJoins === "0");
+    }
   const none = say(undefined, "en");
   want("none", !has(none.door + none.acct, "Your team") && !none.acctJoins);
   if (off.length) console.log("    (" + off.join("; ") + ")");

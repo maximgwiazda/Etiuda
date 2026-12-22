@@ -182,11 +182,16 @@ function leavesSaid(leaves, team, lead){
   return orderFill(s,{OLD:old, OLDLEAD:who, NEW:to});
 }
 /* WHAT A JOIN OF THE TEAM THE PERSON LEADS TAKES THIS DESK OFF, for its row in Settings: `team` its own name or "", `leaves` {name, leader} of the
-   team left, said by its leader where it has no name of its own. */
-function ownLeavesSaid(leaves, team){
+   team left, said by its leader where it has no name of its own. `noteam`: this desk is on no team, so none of its catalogs is spoken of. */
+function ownLeavesSaid(leaves, team, noteam){
   if(!leaves) return "";
   const old=teamSaid(isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name||""), leaves.leader), to=String(team||"");
-  const s=to
+  const s=noteam
+    ? to ? old ? t("Joining {NEW} takes you off {OLD} on all your computers.")
+        : t("Joining {NEW} takes you off your current team on all your computers.")
+      : old ? t("Joining your own team takes you off {OLD} on all your computers.")
+        : t("Joining your own team takes you off your current team on all your computers.")
+    : to
     ? old ? t("Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.")
       : t("Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.")
     : old ? t("Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.")

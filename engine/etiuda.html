@@ -10248,6 +10248,10 @@ What is typed here stays in this browser.`;
     "Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.": "Dołączenie do zespołu {NEW} oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
     "Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.": "Dołączenie do własnego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu własnego zespołu.",
     "Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.": "Dołączenie do własnego zespołu oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu własnego zespołu.",
+    "Joining {NEW} takes you off {OLD} on all your computers.": "Dołączenie do zespołu {NEW} oznacza opuszczenie zespołu {OLD} na wszystkich komputerach tego konta.",
+    "Joining {NEW} takes you off your current team on all your computers.": "Dołączenie do zespołu {NEW} oznacza opuszczenie obecnego zespołu na wszystkich komputerach tego konta.",
+    "Joining your own team takes you off {OLD} on all your computers.": "Dołączenie do własnego zespołu oznacza opuszczenie zespołu {OLD} na wszystkich komputerach tego konta.",
+    "Joining your own team takes you off your current team on all your computers.": "Dołączenie do własnego zespołu oznacza opuszczenie obecnego zespołu na wszystkich komputerach tego konta.",
     /* An invitation whose Join moves the person, the designer's words. */
     "This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu {OLD} (prowadzi: {OLDLEAD}). Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
     "This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu {OLD}. Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
@@ -19889,10 +19893,10 @@ What is typed here stays in this browser.`;
     const s = to ? old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : old ? t("This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : who ? t("This account is on {OLDLEAD}'s team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.") : t("This account is on another team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.") : old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.") : old ? t("This account is on {OLD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.") : who ? t("This account is on {OLDLEAD}'s team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.") : t("This account is on another team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.");
     return orderFill(s, { OLD: old, OLDLEAD: who, NEW: to });
   }
-  function ownLeavesSaid(leaves, team) {
+  function ownLeavesSaid(leaves, team, noteam) {
     if (!leaves) return "";
     const old = teamSaid(isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name || ""), leaves.leader), to = String(team || "");
-    const s = to ? old ? t("Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : t("Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.") : old ? t("Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.") : t("Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.");
+    const s = noteam ? to ? old ? t("Joining {NEW} takes you off {OLD} on all your computers.") : t("Joining {NEW} takes you off your current team on all your computers.") : old ? t("Joining your own team takes you off {OLD} on all your computers.") : t("Joining your own team takes you off your current team on all your computers.") : to ? old ? t("Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : t("Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.") : old ? t("Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.") : t("Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.");
     return orderFill(s, { OLD: old, NEW: to });
   }
   function orderFromSaid(o) {
@@ -34461,7 +34465,7 @@ What is typed here stays in this browser.`;
   }
   function signinOwnLine(x) {
     const team = signinOwnTeam(x), says = team ? named(t("This account leads {TEAM}."), "{TEAM}", team) : t("This account leads a team.");
-    return [says, ownLeavesSaid(x.leaves, team)].filter(Boolean).join(" ");
+    return [says, ownLeavesSaid(x.leaves, team, x.noteam)].filter(Boolean).join(" ");
   }
   function signinOwnJoinHtml(x) {
     return '<button type="button" class="btn primary" data-signin-act="own" data-signin-own="' + esc(String(x.n)) + '">' + esc(t("Join")) + "</button>";
