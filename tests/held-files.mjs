@@ -140,7 +140,8 @@ function boot(ud, o) {
     net: { fetch: () => Promise.reject(new TypeError("fetch failed")) },
   };
   const said = [], quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: noop, info: noop, debug: noop }, holder = { opened: 0 };
-  const main = MAIN.replace("START_QUIET_MS = 4000", "START_QUIET_MS = 300");
+  if (opt.before) opt.before();
+  const main = (opt.main || MAIN).replace("START_QUIET_MS = 4000", "START_QUIET_MS = 300");
   new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(main + TAIL + (opt.tail || "")))(
     shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), main, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, holder, setTimeout, clearTimeout);
@@ -546,7 +547,52 @@ async function storesLeg() {
     check(look === "failed" && whole && S.X.weighed && S.X.weighed.serial === 9, "a version note held is not replaced by one it was not weighed against: " + brief({ look, whole, weighed: S.X.weighed && S.X.weighed.serial })); }
 }
 
+/* ---- a Reset finished at the start ---- */
+async function resetLeg() {
+  const M = nodeRequire(path.join(ROOT, "shell", "desk-reset.cjs")), MARK = M.MARKER_NAME;
+  /* A desk of `now`'s, with a Reset staged by `who` and one card kept in its file. */
+  const staged = (who, now) => {
+    const ud = scratch("reset"), folder = scratch("catalogs"), o = { userData: ud, holdsLock: true, defaultCatalog: folder, defaultDeskRoot: folder, ownerOf: () => "" };
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "mine.ec"), "a catalog");
+    fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", keys: { eCatalogFolder: path.join(ud, "chosen") } }));
+    fs.writeFileSync(path.join(ud, "store.json"), JSON.stringify({ format: 1, who: now, last: now }));
+    const r = M.stageReset(Object.assign({ who }, o));
+    return { ud, o, ok: r.ok, desk: path.join(ud, "desk.json"), store: path.join(ud, "store.json"), mark: path.join(ud, MARK), mine: path.join(folder, "mine.ec") };
+  };
+  const said = (r, name) => !!r && r.ok === false && r.changed === false && r.notice === true && Array.isArray(r.paths) && r.paths.join() === name;
+  { const d = staged(WHO_A, WHO_B);
+    hold(d.store);
+    const r = M.honourPendingReset(d.o);
+    release();
+    const whole = fs.existsSync(d.desk) && fs.existsSync(d.store) && fs.existsSync(d.mark), then = M.honourPendingReset(d.o);
+    check(d.ok && said(r, "store.json") && whole && then.changed === false && fs.existsSync(d.desk), "a Reset does not run while the file naming whose desk it is is held, and another account's desk stays: " + brief({ r, whole })); }
+  { const d = staged(WHO_A, WHO_A);
+    fs.writeFileSync(path.join(d.ud, "desk.bak1.json"), JSON.stringify({ kind: "etiuda-desk", keys: {} }));
+    hold(d.desk);
+    const r = M.honourPendingReset(d.o);
+    release();
+    const whole = fs.existsSync(d.desk) && fs.existsSync(d.mine), then = M.honourPendingReset(d.o);
+    check(said(r, "desk.json") && whole && then.ok === true && !fs.existsSync(d.desk) && fs.existsSync(d.mine), "a Reset does not judge the folders by a backup while the desk is held, and runs once it reads: " + brief({ r, whole, then: then.ok })); }
+  { const d = staged(WHO_A, WHO_A);
+    hold(d.mark);
+    const r = M.honourPendingReset(d.o), again = M.retryPendingReset(d.o), stop = M.stopPendingReset(d.o);
+    release();
+    const stands = fs.existsSync(d.mark);
+    check(said(r, MARK) && again.reason === "held" && again.notice === true && stop.ok === false && stop.reason === "held" && stands, "a Reset's own marker held is neither dropped nor said to be stopped: " + brief({ r, again: again.reason, stop: stop.reason, stands }));
+    const done = M.stopPendingReset(d.o);
+    check(done.ok === true && !fs.existsSync(d.mark) && fs.existsSync(d.desk), "let go, stopping it removes it and nothing else"); }
+  /* A Reset stopped by the person while its marker is held is stopped once it reads. */
+  { const d = staged(WHO_A, WHO_A), src = MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;");
+    const S = boot(d.ud, { main: src, tail: "\n__test.T.stop = () => (typeof resetStop === \"function\" ? resetStop() : { ok: true });", before: () => hold(d.mark) });
+    const first = S.T.stop();
+    release();
+    await until(() => !fs.existsSync(d.mark), 2000);
+    check(src !== MAIN && first.ok === false && !fs.existsSync(d.mark), "a Reset stopped while its marker is held goes once the marker reads: " + brief({ first })); }
+}
+
 if (wanted("channel")) channelLeg();
+if (wanted("reset")) await resetLeg();
 if (wanted("stores")) await storesLeg();
 if (wanted("history")) historyLeg();
 if (wanted("tabs")) await tabsLeg();

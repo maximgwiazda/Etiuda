@@ -9171,8 +9171,14 @@ ipcMain.handle("etiuda:reset-retry", (e) => {
 ipcMain.handle("etiuda:reset-stop", (e) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
   resetNotice = null;
-  return stopPendingReset({ userData: app.getPath("userData"), holdsLock: true });
+  return resetStop();
 });
+/* The Reset called off. A marker another program holds is asked for again until it goes, or the next start would run the Reset the person stopped. */
+function resetStop() {
+  const r = stopPendingReset({ userData: app.getPath("userData"), holdsLock: true });
+  if (r.reason === "held") { const again = setTimeout(resetStop, HELD_AGAIN_MS); if (again.unref) again.unref(); } /* plant:reset-stop-again */
+  return r;
+}
 /* THE LISTING IS SENT, not only asked for: once at boot, and again whenever the set of files in it, by place, id,
    edition and hash, changes, so a rename or a newer edition under another name reaches the page, which decides what
    it means. A date moving alone is no change, and nothing is sent while the folder does not answer. This is not

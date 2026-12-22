@@ -124,14 +124,28 @@ function refused(detail, userData, roots, keep) {
   };
 }
 
+/* A file this pass judges by, asked for again for a short while where another program holds it, then thrown with `held` its path: nothing is
+   removed on a guess of what it says. */
+const READ_TRIES = 10, HELD_CODES = ["EPERM", "EACCES", "EBUSY"];
+function readHeld(file, enc) {
+  for (let i = 1; ; i++) {
+    try { return fs.readFileSync(file, enc); }
+    catch (e) {
+      if (HELD_CODES.indexOf(e.code) < 0) throw e; /* plant:reset-read-held */
+      if (i >= READ_TRIES) { e.held = file; throw e; }
+      pause();
+    }
+  }
+}
 /* What the desk file says about the folders a reset may touch: the catalog folder setting, and this desk's own ids under desks/
-   (its key now and every key kept aside), read from desk.json or the newest backup that parses; empty where none does. */
+   (its key now and every key kept aside), read from desk.json or the newest backup that parses; empty where none does, thrown where
+   the one to read is held. */
 function deskFacts(user) {
   const names = ["desk.json"];
   for (let n = 1; n <= 9; n++) names.push("desk.bak" + n + ".json");
   for (let i = 0; i < names.length; i++) {
     let doc = null;
-    try { doc = JSON.parse(fs.readFileSync(path.join(user, names[i]), "utf8")); } catch (e) { continue; }
+    try { doc = JSON.parse(readHeld(path.join(user, names[i]), "utf8")); } catch (e) { if (e.held) throw e; continue; }
     if (!doc || typeof doc !== "object") continue;
     let keys = doc.keys;
     if (typeof keys === "string") { try { keys = JSON.parse(keys || "{}"); } catch (e) { keys = {}; } }
@@ -173,7 +187,7 @@ function splitWork(user, who, ownerOf) {
   inside(path.join(user, HISTORY_DIR), (dir, names) => {
     const scope = path.join(dir, HISTORY_SCOPE);
     let mark = null, loose = false;
-    try { mark = JSON.parse(fs.readFileSync(scope, "utf8")); } catch (e) { mark = null; }
+    try { mark = JSON.parse(readHeld(scope, "utf8")); } catch (e) { mark = null; }
     names.filter(n => n !== HISTORY_SCOPE).forEach(n => {
       const at = path.join(dir, n), whose = WHO_RE.test(n) && isDir(at) ? n : whoOf(mark && mark.loose);
       const mine = !!who && whose === who; /* plant:reset-keep-versions */
@@ -454,7 +468,7 @@ function doneFile(user, key) { return path.join(user, "reset-done-" + key + ".js
 function retireMarker(marker, user, raw) {
   const st = lstatOf(marker);
   if (!st || st.isSymbolicLink() || !st.isFile()) return;
-  if (raw === null) { try { raw = fs.readFileSync(marker); } catch (e) { raw = null; } }
+  if (raw === null) { try { raw = readHeld(marker); } catch (e) { raw = null; } }
   if (raw !== null) {
     let doc = null;
     try { doc = JSON.parse(raw.toString("utf8")); } catch (e) { doc = null; }
@@ -493,8 +507,9 @@ function honourPendingReset(opts) {
     return { pending: true, ok: false, changed: false };
   }
   let doc = null, bytes = null;
-  try { bytes = fs.readFileSync(marker); doc = JSON.parse(bytes.toString("utf8")); }
+  try { bytes = readHeld(marker); doc = JSON.parse(bytes.toString("utf8")); }
   catch (e) {
+    if (e.held) return heldPass(e.held);
     dropMarker(marker);
     return { pending: true, ok: false, changed: false };
   }
@@ -507,7 +522,9 @@ function honourPendingReset(opts) {
     return { pending: true, ok: false, changed: false };
   }
   /* Another account's desk since an unfinished pass: the Reset ends there, and nothing of that account's goes. */
-  const now = deskWho(user);
+  let now = "", facts = null;
+  try { now = deskWho(user); facts = deskFacts(user); }
+  catch (e) { if (e.held) return heldPass(e.held); throw e; } /* plant:reset-pass-held */
   if (whoOf(doc.who) && now && now !== whoOf(doc.who)) {
     retireMarker(marker, user, bytes);
     return { pending: false, changed: false };
@@ -516,7 +533,6 @@ function honourPendingReset(opts) {
   try { own = String((typeof opts.defaultCatalog === "function" ? opts.defaultCatalog() : opts.defaultCatalog) || ""); } catch (e) { own = ""; }
   let ownTop = "";
   try { ownTop = String((typeof opts.defaultDeskRoot === "function" ? opts.defaultDeskRoot() : opts.defaultDeskRoot) || ""); } catch (e) { ownTop = ""; }
-  const facts = deskFacts(user);
   const planOpts = {
     userData: user,
     defaultCatalog: own, defaultDeskRoot: ownTop, catalogSetting: facts.setting || String(doc.catalogSetting || ""), /* plant:reset-own-default */
@@ -542,9 +558,12 @@ function honourPendingReset(opts) {
   return rememberOwed(user, doc, done);
 }
 
-/* Whose desk store.json names now, or "". It goes last in a pass, so while a Reset is unfinished it still names the person resetting. */
+/* The pass not begun, since a file it judges by is held: nothing is removed, the marker stands, and the person is told what is in the way. */
+function heldPass(file) { return { pending: true, ok: false, changed: false, notice: true, paths: noticePaths(file) }; }
+/* Whose desk store.json names now, or "". It goes last in a pass, so while a Reset is unfinished it still names the person resetting.
+   Thrown while it is held: read as nobody's, one person's Reset would take the work of another who signed in since. */
 function deskWho(user) {
-  try { const s = JSON.parse(fs.readFileSync(path.join(user, "store.json"), "utf8")); return whoOf(s.who) || whoOf(s.last); } catch (e) { return ""; }
+  try { const s = JSON.parse(readHeld(path.join(user, "store.json"), "utf8")); return whoOf(s.who) || whoOf(s.last); } catch (e) { if (e.held) throw e; return ""; }
 }
 
 function noticePaths(blocked) {
@@ -609,8 +628,9 @@ function retryPendingReset(opts) {
   const mst = lstatOf(marker);
   if (!mst || mst.isSymbolicLink() || !mst.isFile()) return { ok: false, reason: "none", changed: false };
   let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(marker, "utf8")); }
+  try { doc = JSON.parse(readHeld(marker, "utf8")); }
   catch (e) {
+    if (e.held) return Object.assign(heldPass(e.held), { reason: "held" });
     dropMarker(marker);
     return { ok: false, reason: "refused", changed: false };
   }
@@ -630,7 +650,9 @@ function stopPendingReset(opts) {
   const user = path.resolve(raw);
   const marker = path.join(user, MARKER_NAME);
   if (pathOutside([user], marker)) return { ok: false, reason: "refused" };
-  retireMarker(marker, user, null);
+  let bytes = null;
+  try { bytes = readHeld(marker); } catch (e) { if (e.held) return { ok: false, reason: "held" }; } /* plant:reset-stop-held */
+  retireMarker(marker, user, bytes);
   return { ok: true };
 }
 
