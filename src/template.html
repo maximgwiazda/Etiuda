@@ -4475,6 +4475,21 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .sx:not(.lm) .set-row{padding-left:12px;padding-right:12px}
   .sx:not(.lm) .set-seg button{padding-left:4px;padding-right:4px}
 }
+/* ---------- The Desk's set pages: the Library, Settings and Maintenance ---------- */
+/* One set of measures for all three: heading, card, group label, row and button. A page's own rules add only what differs. */
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page{padding:16px 14px 32px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page>h2{font:300 30px/34.5px var(--sans-display);margin:0 0 4px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.lede,.mt-sub){font:13.5px/20px var(--sans);color:var(--dim)}
+:is(.sx:not(.lm) .sx-block>h3,.sx.lm-lib .sx-page details.manage-sec>summary h3){font:350 21px/26px var(--sans-display);letter-spacing:0;text-transform:none}
+/* A group's label and a table's column names. */
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.sx-group>h3,.sx-lookside>h3,.sc-group>h3,.mt-sec h3,.ai-facts dt,.sc-sep,.ec-group,.lw-head,.lw-ihead){font:600 11.5px/16px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.sx-card,.sgn-top,.mt-sec,.mt-h){border-radius:var(--radius)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.set-row,.sc-row){box-sizing:border-box;min-height:43px;padding:10px 18px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.set-label,.sc-label){font:600 14px/20px var(--sans)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.set-label,.sc-label) small{font:400 13px/19px var(--sans);color:var(--dim);margin-top:0}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page .btn{flex:0 0 auto;height:30px;min-height:30px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font:600 12.5px/16px var(--sans);border-radius:8px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page .btn:not(.primary):not(.danger){border-color:var(--line-strong);background:var(--panel)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page .btn:not(.primary):not(.danger):not([disabled]):is(:hover,:focus-visible){color:var(--accent);background:var(--accent-soft)}
 /* ---------- Library and Maintenance, in the Settings shell ---------- */
 /* Their own selectors, so a search bar restored on every screen tab can land beside them.
    The header hide stays the layered rule it is; nothing here fights it. */
