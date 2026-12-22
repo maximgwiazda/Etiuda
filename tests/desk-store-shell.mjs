@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 348;
+const EXPECTED = 349;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3896,6 +3896,51 @@ async function typingKilledScene(src) {
   const s = shell.T.get().storeSyncing; if (s) s.stop();
   return { ok: Object.values(out).every(x => x === true), detail: brief(out) };
 }
+/* (ct8) TYPING KEPT WAITS FOR ITS OWNER: a start with nobody seated leaves the file as it is, and its owner's next start is handed it; put
+   by while another account has the desk, it comes back to them at a start too. Sealed with the conversations as well by a desk ended
+   before the file went, it comes back once. */
+async function typingWaitsScene(src) {
+  const r = await renewScene(src), w = r.world, UD = r.shell.UD, at = path.join(UD, "typing.json"), out = {};
+  const pause = () => new Promise(ok => setTimeout(ok, 1250)), there = () => fs.existsSync(at), file = n => path.join(UD, n);
+  const killed = async shell => { const s = shell.T.get().storeSyncing, c = s && s.channel(); if (s) s.stop(); if (c) await c.stop(); return boot(src, { ud: UD, world: w, lab: labOf() }); };
+  let shell = r.shell;
+  const A = { held: shell.T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  pageStart(shell); pageTyped(shell, ""); await pause();
+  const sealed = fs.readFileSync(at), was = ["signin.json", "store.json"].map(n => [n, fs.readFileSync(file(n))]);
+  const nobody = async () => {
+    const s = JSON.parse(fs.readFileSync(file("store.json"), "utf8"));
+    fs.writeFileSync(file("store.json"), JSON.stringify(Object.assign(s, { ask: "e".repeat(32) })));
+    fs.writeFileSync(file("signin.json"), JSON.stringify({ format: 2, held: null }));
+    shell = await killed(shell);
+  };
+  await nobody();
+  const handed = typedAt(shell);
+  shell.T.closeAnswered({ etiudaCloseAsking: true, isDestroyed: () => false, close() {}, webContents: { id: 0 } }, "close");
+  out.waits = !handed && there() && !fs.existsSync(file("typing.unread.json"));
+  for (const [n, b] of was) fs.writeFileSync(file(n), b);
+  shell = await killed(shell);
+  out.back = typedAt(shell);
+  /* B seated over A's file, then A again */
+  pageTabs(shell, "");
+  await seatOf(shell.T, w, B, UD);
+  fs.writeFileSync(at, sealed);
+  shell = await killed(shell);
+  out.notForB = !typedAt(shell) && !there();
+  await seatOf(shell.T, w, A, UD);
+  shell = await killed(shell);
+  out.afterB = typedAt(shell);
+  /* ended between the sealing and the removal */
+  pageTabs(shell, ""); pageTyped(shell, ""); await pause();
+  const twice = fs.readFileSync(at);
+  shell.T.signinOutNow();
+  out.sealed = !there();
+  fs.writeFileSync(at, twice);
+  shell = await killed(shell);
+  const e = pageEvent(); shell.ipc.on["etiuda:host"](e);
+  out.once = (JSON.parse(String((e.returnValue.session || {}).eSessionTabs || "{}")).typing || { editors: [] }).editors.length === 1;
+  const s = shell.T.get().storeSyncing; if (s) s.stop();
+  return { ok: Object.values(out).every(x => x === true), detail: brief(out) };
+}
 /* (ct5) THE COPY OF WHOEVER LEFT IS FORGOTTEN ONLY ONCE IT IS SET ASIDE WHOLE: A signs out with a conversation open, sealed there; B is
    seated and the copy into A's folder fails, every other write succeeding. B is handed none of it, and A back finds the conversation. */
 async function tabsCopyFailScene(src) {
@@ -4654,6 +4699,7 @@ const LEGS = [
   ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
   ["ct6", typingAsideScene, "an editor's unsaved typing and a Quick facts draft go aside sealed with their person, B's page is handed none of it and A back is handed it, a quit between or not; a quit while signed in keeps the conversations and not the typing"],
   ["ct7", typingKilledScene, "typing is on the disk after a pause, sealed and with no conversation, and a desk ended with no close hands it back at its next start; it is gone once saved or by a close confirmed, no other account is handed it, and a file that does not open is put by"],
+  ["ct8", typingWaitsScene, "typing kept is left in place by a start with nobody seated and handed to its owner at theirs, another account's start in between included, and comes back once where it was sealed with the conversations too"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
   ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
   ["ct4", tabsLeftScene, "a sign-in that ends seals the open conversations at once: a close loses none, the same person has the page's own, another's set-aside takes the one copy and its count, the close question leaves them out, and the 30th day takes them from the page"],

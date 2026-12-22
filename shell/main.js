@@ -14332,7 +14332,7 @@ function tabsTyped(s) {
 }
 function typingJoin(a, b) {
   const eds = x => (x && Array.isArray(x.editors) ? x.editors : []), facts = x => (x && x.facts && typeof x.facts === "object" ? x.facts : {});
-  return { editors: eds(a).concat(eds(b)), facts: Object.assign({}, facts(b), facts(a)) };
+  return { editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) };
 }
 /* A session holding work: a conversation with something in it, or typing not saved. */
 const tabsHeld = text => tabsWork(text).length > 0 || tabsTyped(text);
@@ -14537,27 +14537,36 @@ function typingWrite() {
     typingWait(TYPING_MOST_MS);
   }
 }
-/* The file goes: its typing is sealed in another copy, or let go. */
+/* The file goes: its typing is sealed in another copy, or let go. One no page of this run was handed is not this page's to remove. */
 function typingGone() {
   clearTimeout(typingTimer);
   typingTimer = null;
   typingNow = "";
-  try { fs.rmSync(typingAt(TYPING_FILE), { force: true }); typingKept = ""; } catch (e) { console.error("etiuda: the typing kept could not be removed - " + e.message); }
+  if (!typingOpened) return;
+  try { fs.rmSync(typingAt(TYPING_FILE), { force: true, maxRetries: 4, retryDelay: 50 }); typingKept = ""; } catch (e) { console.error("etiuda: the typing kept could not be removed - " + e.message); }
 }
 function typingLetGo() { typingOver = true; typingGone(); }
 /* At the run's first page: what an earlier run left typed goes into the session window `id` is about to be handed, for the account it is of
-   and no other. A file that does not open, or is another account's, is put by for STORE_TABS_DAYS, never handed over; one held by another
-   program waits for the next page. */
+   and no other. With nobody seated it waits where it is for its owner. A file that does not open, or is another account's, is put by for
+   STORE_TABS_DAYS, and read again only for the account it is of; one held by another program waits for the next page. */
+function typingRead(name) {
+  const raw = fs.readFileSync(typingAt(name));
+  let d = null;
+  try { d = JSON.parse(safeStorage.decryptString(raw)); } catch { return null; }
+  return d && d.v === 1 && tabsTyped(d) ? d : null;
+}
 function typingBack(id) {
   typingOver = false;
   const m = sessionHeld.get(id);
   if (typingOpened || !m) return;
-  try { if (Date.now() - fs.statSync(typingAt(TYPING_UNREAD)).mtimeMs >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) fs.unlinkSync(typingAt(TYPING_UNREAD)); } catch { /* none was put by */ }
-  let raw = null, kept = null;
-  try { raw = fs.readFileSync(typingAt(TYPING_FILE)); } catch (e) { typingOpened = !!e && e.code === "ENOENT"; return; }
+  for (const n of tabsWho ? [TYPING_UNREAD] : [TYPING_UNREAD, TYPING_FILE])
+    try { if (Date.now() - fs.statSync(typingAt(n)).mtimeMs >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) fs.unlinkSync(typingAt(n)); } catch { /* none waits */ }
+  if (!tabsWho) return;
+  try { const by = fs.existsSync(typingAt(TYPING_FILE)) ? null : typingRead(TYPING_UNREAD); if (by && by.who === tabsWho) renamePatiently(typingAt(TYPING_UNREAD), typingAt(TYPING_FILE)); } catch { /* none was put by */ }
+  let kept = null;
+  try { kept = typingRead(TYPING_FILE); } catch (e) { typingOpened = !!e && e.code === "ENOENT"; return; }
   typingOpened = true;
-  try { kept = JSON.parse(safeStorage.decryptString(raw)); } catch { kept = null; }
-  if (!kept || kept.v !== 1 || !tabsTyped(kept) || kept.who !== tabsWho || (signinWorksNow() && !typingMine())) {
+  if (!kept || kept.who !== tabsWho || (signinWorksNow() && !typingMine())) {
     try { renamePatiently(typingAt(TYPING_FILE), typingAt(TYPING_UNREAD)); } catch (e) { typingOpened = false; console.error("etiuda: the typing kept could not be put by - " + e.message); }
     return;
   }
