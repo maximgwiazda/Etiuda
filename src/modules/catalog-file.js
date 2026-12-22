@@ -13,12 +13,10 @@ import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
 import { FACTS, normWhoList } from "./stock.js";
 import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, nsGet, nsSet, nsDel, layerNsOf, eLayer, eLayers, lyGet, lySet, eDeskHome, eHomeless, eDeskHolds } from "./storage.js";
-import { cutLeaves, dismissNode } from "./motion.js";
 import { esc } from "./esc.js";
 import { newCatalogId } from "./ids.js";
-import { t, catalogCountsLine, toast, toastRefusal } from "./ui-lang.js";
-import { placeBubble, hangBubble } from "./bubble.js";
-import { originOf } from "./dom.js";
+import { t, catalogCountsLine, toast, toastRefusal, sayAfterLoad } from "./ui-lang.js";
+import { placeBubble } from "./bubble.js";
 import { BASE_CATS, BASE_M, pack, whoOptions, flushStats, retiredCards } from "./pack.js";
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
@@ -270,13 +268,12 @@ function exportFellShort(file){
 }
 /* NOTHING STANDS BETWEEN THE BUTTON AND THE SAVE DIALOG. What is written is the .ec document itself,
    the shape every reader parses as it stands. Resolves to the saved file's name, or null where
-   nothing was saved or the file is not seen to hold every reply. Loading a catalog erases the empty desk's replies on that word, so
-   the mark that they are exported is taken with the text: one edited while the file was written is not in it. */
+   nothing was saved or the file is not seen to hold every reply. */
 function exportCatalog(){
   if(!(cards||[]).length){ toast("Export is ready once the catalog holds a reply."); return Promise.resolve(null); }
-  let c=null, mark="", macros=0;
+  let c=null, macros=0;
   const build=()=>{
-    c=currentCatalog(); mark=looseMark();
+    c=currentCatalog();
     macros=catalogMacroCount({langs:c.langs, cards:cards});   // before the empty blocks a shorter language is filled with
     return JSON.stringify(catalogToV2(c),null,1)+"\n";
   };
@@ -284,7 +281,6 @@ function exportCatalog(){
   return saveCatalogFile(catalogFileStem(catalogNameOfFile(catalogFileName()))+".ec", build, from).then(saved=>{
     if(!saved || !c) return null;                    // cancelled in the Save dialog
     if(!exportHolds(c,saved.back)){ exportFellShort(saved.name); return null; } /* plant:export-read-back */
-    if(!catalogLoaded()) lySet("Exported",mark);
     toast((saved.sealed ? catalogCountsLine("Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
       c.cards.length, macros, 0, 0) : catalogCountsLine("Exported {FILE} with {MACROS} in {CARDS}",
       c.cards.length, macros, 0, 0)).replace("{FILE}",saved.name));
@@ -342,7 +338,7 @@ function sha256Hex(bytes){
 }
 /* THE EDITION IN USE, PINNED. A signature covers the document and the stored copy keeps only what
    the runtime reads, so the pin is made where the document is still in hand: every route to a
-   catalog ends in takeCatalog. A catalog stored without one has no desk file until it is loaded again. */
+   catalog ends in activateCatalog. A catalog stored without one has no desk file until it is loaded again. */
 function pinned(c){
   const doc=catalogDocOf(c);
   if(!doc) return c;
@@ -390,7 +386,7 @@ function pinStoredFrom(found){
   return !!p && storeCatalog(Object.assign({},held,{pin:p}));
 }
 /* THE FILE THE CATALOG IN USE IS KEPT IN HAS A NEW NAME, found by the identity rule: the remembered names are
-   written as takeCatalog writes them, and the top bar's `from` follows only where it was the old name. */
+   written as activateCatalog writes them, and the top bar's `from` follows only where it was the old name. */
 function followRenamedFile(old,name,at){
   if(!name || name===old) return false;
   const from=nsGet("CatalogFrom");
@@ -499,52 +495,9 @@ function todayEdition(){
   const d=new Date(), p=v=>String(v).padStart(2,"0");
   return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
 }
-/* WHAT AN EXPORT OF THE LOOSE LAYER CARRIED, so a later load can tell loose content saved as a
-   catalog from content that exists nowhere else. The fields are the ones sampleUntouched reads. */
+/* WHAT AN EXPORT CARRIES of a person's own, read to say whether a layer holds any. */
 const LOOSE_FIELDS=["overrides","custom","removed","removedCats","intentRemoved","catLabels","catLabelsPl",
   "customCats","catRoles","catIcons","catColors","intentOverrides","intentCustom","facts","who","cardOrder"];
-function looseMark(){
-  const o={};
-  LOOSE_FIELDS.forEach(k=>{ o[k]=(pack||{})[k]; });
-  const s=JSON.stringify(o);
-  let h=5381;
-  for(let i=0;i<s.length;i++) h=(((h<<5)+h)^s.charCodeAt(i))>>>0;
-  return s.length+"|"+h.toString(36);
-}
-function looseUnexported(){
-  return !catalogLoaded() && catalogEdited() && lyGet("Exported")!==looseMark();
-}
-/* LOADING A CATALOG ERASES THE EMPTY DESK'S OWN CONTENT, so content never exported is offered its
-   own catalog first: Export saves it and then loads, Load anyway loads without it, Escape does
-   neither. */
-function askLoose(go){
-  /* FROM THE LOAD THAT WAS PRESSED, which a click leaves holding the focus; a dropped file, or an offer whose bubble went
-     with its press, leaves none, and the catalog's name in the bar answers. */
-  const a=document.activeElement;
-  const from=originOf(a && a.tagName==="BUTTON" ? a : null, ()=>document.getElementById("catNow"));
-  const was=document.getElementById("eLoose");
-  if(was) was.remove();
-  const el=document.createElement("div");
-  el.className="bub bub-ask e-undo";
-  el.id="eLoose";
-  el.setAttribute("role","alertdialog");
-  el.setAttribute("data-side","none");
-  el.innerHTML='<p>'+esc(t("Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?"))+'</p>'
-    +'<div class="tour-actions">'
-    +'<button type="button" class="btn" id="eLooseLoad">'+esc(t("Confirm"))+'</button>'
-    +'<button type="button" class="btn primary" id="eLooseExport">'+esc(t("Export…"))+'</button></div>';
-  cutLeaves();
-  document.body.appendChild(el);
-  hangBubble(el, from, {leave:()=>close()});
-  const close=()=>dismissNode(el);
-  el.querySelector("#eLooseLoad").onclick=()=>{ close(); go(); };
-  el.querySelector("#eLooseExport").onclick=()=>{ close(); exportCatalog().then(saved=>{ if(saved){ if(looseUnexported()) askLoose(go); else go(); } }); };
-  el.addEventListener("keydown",e=>{
-    if(e.key!=="Escape") return;
-    e.preventDefault(); e.stopPropagation(); close();
-  });
-  el.querySelector("#eLooseExport").focus();
-}
 /* Whatever the layer in view still owes its keys, written before another layer takes its place. */
 function flushLayer(){
   try{ hooks.flushPillState(); }catch(e){}
@@ -559,12 +512,8 @@ function deskMarkOf(c){
 /** Make a catalog the active one, and the desk starts again with it in place. The personal layer
  *  in view goes with the catalog it orbits; a new edition of the same catalog carries it forward. */
 function activateCatalog(c,opts){
-  if(looseUnexported()){ askLoose(()=>takeCatalog(c,opts)); return true; }
-  return takeCatalog(c,opts);
-}
-function takeCatalog(c,opts){
   const same=catalogLoaded() && layerNsOf(c)===eLayer();
-  const loose=!catalogLoaded();
+  const loose=eLayer()===E_NS && (pack.custom||[]).length>0;
   flushLayer();
   /* A CATALOG NO FOLDER FILE HOLDS stays loadable once another takes its place; one that cannot be kept stops the take, nothing changed. */
   if(!same && !keepOutgoing(!!(opts&&opts.keep))){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
@@ -572,10 +521,10 @@ function takeCatalog(c,opts){
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);
   if(!storeCatalog(kept)) return false;
-  /* The yes is remembered once the catalog is in: one given and then let go at the question over loose replies is no yes. */
+  /* The yes is remembered once the catalog is in. */
   if(opts && opts.sig) lsSet(E_CATALOG_KEY,opts.sig); /* plant:accepted-once-in */
   tellTaken(c);
-  carryCatalogState(c,same,loose);
+  carryCatalogState(c,same);
   nsDel("CatalogNo");
   /* Set here, because EVERY route to a catalog passes
      through this function - an import, a Library row, accepting a handed file. Loading
@@ -603,6 +552,7 @@ function takeCatalog(c,opts){
   }catch(e){}
   edCatalogTaken(same);
   hooks.restartDesk();
+  if(loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
   /* A marked file just opened shows the bubble. Boot reads the stored copy and never comes through here. */
   try{
     const sentence=deskMarkSentence(deskMarkOf(c));
@@ -1216,7 +1166,6 @@ export {
   keptCatalog,
   dropKept,
   putKept,
-  askLoose,
   catalogEdited,
   sampleUntouched,
   syncSampleMark,

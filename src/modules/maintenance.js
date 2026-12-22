@@ -5,7 +5,7 @@ import { heldCatalogTrust } from "./catalog-trust.js";
 import { tourActive, tourDueAtBoot } from "./tour.js";
 import { catalogMacroCount, sampleUntouched } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
-import { remPx, colMode, colFloor, colCount, COL_GAP } from "./columns.js";
+import { remPx, colMode, colCount, COL_FLOOR, COL_GAP } from "./columns.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { closeModal, edDirty, modalFront } from "./dialog.js";
 import { E_VERSION } from "./env.js";
@@ -27,7 +27,6 @@ import { list, $, flowColumns } from "./dom.js";
 import { foldAccents } from "./words.js";
 import { systemTheme, themeChoice, themeTrace, traceNote } from "./theme.js";
 import { copy } from "./mark.js";
-import { pillsLocked } from "./pills-box.js";
 import { cards, lang } from "./app-state.js";
 import { signinNow, syncClearKind, syncNow } from "./signin.js";
 import { teamLeads } from "./team-join.js";
@@ -154,12 +153,7 @@ function mtReadings(){
     const r=sc.getBoundingClientRect();
     return Math.round(r.height)+" of "+sc.scrollHeight+" from y "+Math.round(r.top);
   }));
-  row("locked open",S(()=>{
-    const a=[];
-    if(railLocked()) a.push("scenario panel");
-    if(pillsLocked()) a.push("category bar");
-    return a.length?a.join(", "):"nothing";
-  }));
+  row("locked open",S(()=>railLocked()?"scenario panel":"nothing"));
   row("columns",S(()=>{
     const n=colCount();
     return n+" ("+colMode()+")";
@@ -167,12 +161,8 @@ function mtReadings(){
   row("list width",S(()=>{
     if(!list) return "-";
     const w=Math.round(list.getBoundingClientRect().width);
-    const f=Math.round(colFloor()*remPx());
+    const f=Math.round(COL_FLOOR*remPx());
     return w+"px  (fits "+Math.max(1,Math.floor((w+COL_GAP)/(f+COL_GAP)))+" at "+f+"px)";
-  }));
-  row("narrowest column",S(()=>{
-    const f=colFloor();
-    return f+"rem ("+Math.round(f*remPx())+"px)";
   }));
   /* Card and text width, plus what the reading cap is doing. The gap between them is the
      number that decided this feature: .txt holds its line at 105ch and grows its padding, so
@@ -272,7 +262,7 @@ function mtReadings(){
   row("categories renamed",S(()=>Object.keys(pack.catLabels||{}).length
     +Object.keys(pack.catLabelsPl||{}).length));
   row("sample untouched",S(()=>(sampleUntouched()?"yes":"no")));
-  row("blur effects",S(()=>document.body.classList.contains("glass-off")?"off (rescue)":"on"));
+  row("blur effects",S(()=>document.body.classList.contains("glass-off")?"off (system)":"on"));
   return r;
 }
 /* The REPORT stays English whatever the interface language is: it is pasted into a ticket or
@@ -472,7 +462,7 @@ function wireMaintenanceWatch(){
 try{
   const h=eHost();
   if(h && h.recovering && h.lostPage) traceNote(["lost",String(h.lostPage.reason),h.lostPage.exitCode,+h.lostPage.at||0]);
-  ["(prefers-color-scheme: light)",M_STILL_Q,"(forced-colors: active)"]
+  ["(prefers-color-scheme: light)",M_STILL_Q,"(prefers-reduced-transparency: reduce)","(forced-colors: active)"]
     .forEach(q=>{
       const m=matchMedia(q);
       if(m.addEventListener) m.addEventListener("change",mtRefreshLive);

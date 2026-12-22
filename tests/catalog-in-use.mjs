@@ -1201,7 +1201,7 @@ try {
     const named = openSealedDoc(hist.D, histUse, hist.key);
     const fileSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-file.js"), "utf8");
     const histSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-history.js"), "utf8");
-    const takeAt = fileSrc.indexOf("function takeCatalog(");
+    const takeAt = fileSrc.indexOf("function activateCatalog(");
     const takeFn = fileSrc.slice(takeAt, fileSrc.indexOf("function sampleUntouched(", takeAt));
     const openAt = histSrc.indexOf("function historyOpen(");
     const openFn = histSrc.slice(openAt, histSrc.indexOf("function historyPutBack(", openAt));

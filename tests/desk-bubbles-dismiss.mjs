@@ -40,7 +40,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 16 + 12;
+const EXPECTED = 16 + 11;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -228,12 +228,6 @@ const hangRun = async url => {
     await gone("#eClearAsk", "clearGone");
   });
   await step(async () => {
-    await p.evaluate(() => { openManage(); const b = document.getElementById("mgImportCatalog"); b.focus(); askLoose(() => {}); });
-    await sleep(500);
-    out.looseOpen = await here(p, "#eLoose");
-    await gone("#eLoose", "looseGone");
-  });
-  await step(async () => {
     await p.evaluate(() => { openMaintenance(); const s = document.querySelector('.sx-sec[data-mt="storage"]'); if (s) s.click(); document.getElementById("mtReset").click(); });
     await sleep(500);
     out.resetOpen = await here(p, "#eResetAsk");
@@ -293,7 +287,7 @@ const hangRun = async url => {
 };
 const h1 = r => r.rwOpen && !r.rwScreen && !r.rwBack && r.rwAgain;
 const h1c = r => r.rwAgain && !r.rwCard;
-const h2 = r => r.clearOpen && r.clearGone && r.looseOpen && r.looseGone && r.resetOpen && r.resetGone;
+const h2 = r => r.clearOpen && r.clearGone && r.resetOpen && r.resetGone;
 const h6 = r => r.invOpen && r.invGone && !!r.invHeld && r.invHeld.mode === "" && r.invHeld.stands === false && r.invHeld.cancelled === 1 && !r.invBack;
 const h3 = r => r.closeStays && r.proxyStays && r.unfinished.stays && r.unfinished.side !== "none" && r.unfinished.gap <= 16 && r.unfinished.over;
 
@@ -343,13 +337,13 @@ try {
   const hr = await hangRun("");
   check(h1(hr), "h1a Reword's bubble from a card's button goes when a screen comes in front and does not come back with it", hr);
   check(h1c(hr), "h1b and goes when its card leaves the list", { again: hr.rwAgain, afterCard: hr.rwCard });
-  check(h2(hr), "h2 Clear local changes?, the catalog load's question and Reset Etiuda Desk? go when another screen comes in front", hr);
+  check(h2(hr), "h2 Clear local changes? and Reset Etiuda Desk? go when another screen comes in front", hr);
   check(h3(hr), "h3 Close Etiuda Desk?, the proxy's sign-in and the reset the shell waits on stay, the last pointing at the Menu once Maintenance is gone", { close: hr.closeStays, proxy: hr.proxyStays, unfinished: hr.unfinished });
   check(h6(hr), "h6 an invitation's confirm goes as Cancel when another view comes in front: the page lets go of the invitation (nothing held, the tour not kept waiting), its Cancel is told, and no confirm comes back with the next paint", { open: hr.invOpen, gone: hr.invGone, held: hr.invHeld, back: hr.invBack });
   const calls = callsOf();
   const unnamed = calls.filter(c => !c.leaves && !STAYS[c.file]);
   const named = Object.keys(STAYS).filter(f => !calls.some(c => c.file === f));
-  check(calls.length === 19 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
+  check(calls.length === 18 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
   const lines = (f, leaves) => calls.filter(c => c.file === f && c.leaves === leaves).length;
   const teamCalls = [];
   for (const f of fs.readdirSync(MODS).filter(n => n.endsWith(".js"))) {
@@ -364,7 +358,7 @@ try {
       teamCalls.push(f + (/leave\s*:/.test(call) ? (/leave\s*:\s*\(\)\s*=>\s*escape\(\)/.test(call) ? "+escape" : "+other") : "-"));
     }
   }
-  check(lines("card-share.js", true) === 3 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1 && lines("catalog-file.js", true) === 1
+  check(lines("card-share.js", true) === 3 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1
     && lines("local-memory.js", true) === 1 && lines("catalog-offer.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
   "h4b the callers that hang from a card, the Library, Maintenance or Settings' sync rows each pass leave", calls.map(c => c.file + ":" + c.line + (c.leaves ? "+" : "-")));
   check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape", "team-join.js-"].join(),
@@ -391,7 +385,6 @@ try {
   await run("p7 lifting plant:bubble-control-lost turns h1b red", "src/modules/bubble.js", lift("bubble-control-lost"), hangRun, h1c);
   await run("p8 Reword's menu hung with no leave turns h1a red", "src/modules/card-reword.js", swap("width:340, leave:closeRewordMenu}", "width:340}"), hangRun, h1);
   await run("p9 the Clear local changes question hung with no leave turns h2 red", "src/modules/local-memory.js", swap(", {leave:()=>dismissNode(el)}", ""), hangRun, h2);
-  await run("p10 the catalog load's question hung with no leave turns h2 red", "src/modules/catalog-file.js", swap("hangBubble(el, from, {leave:()=>close()});", "hangBubble(el, from);"), hangRun, h2);
   await run("p11 the reset question that the shell waits on hung to leave turns h3 red", "src/modules/maintenance.js", swap("stay ? {prefer:\"above\"} : {prefer:\"above\", leave:answer}", "{prefer:\"above\", leave:answer}"), hangRun, h3);
   await run("p12 lifting plant:join-leave-cancels (the confirm closing as a bare close) turns h6 red", "src/modules/team-join.js", lift("join-leave-cancels"), hangRun, h6);
 } catch (e) {

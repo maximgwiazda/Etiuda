@@ -3,7 +3,7 @@ import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
-import { catalogCountsLine, toast } from "./ui-lang.js";
+import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
 import { CAT_LABELS_PL } from "./icons.js";
 import { CARD_BOOL_FLAGS } from "./card-fields.js";
 import { splitPartsRaw } from "./card-model.js";
@@ -359,13 +359,7 @@ function tellCarried(){
   const say=[];
   if(kept) say.push(catalogCountsLine("Edited replies this catalog does not have are kept as your own: {CARDS}.",kept,0,0,0));
   if(stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.",stars,0,0,0));
-  // After any toast already up: the boot's other carries speak at the same moment.
-  const speak=()=>{
-    const el=document.getElementById("toast");
-    if(el && el.classList.contains("show")) return setTimeout(speak,400);
-    toast(say.join(" "));
-  };
-  setTimeout(speak,1400);
+  sayAfterLoad(say.join(" "));
 }
 
 export {

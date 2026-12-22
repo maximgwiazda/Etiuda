@@ -2,13 +2,13 @@ import { animateTxtReorder } from "./card-blocks.js";
 import { cardCommits, cardLang, cardTitle, findCard, parts } from "./card-model.js";
 import { moveCardOrder } from "./card-order.js";
 import { isCollapsed, toggleCollapsed, isCardFolded, toggleCardFold } from "./collapse.js";
-import { intentPickedLine, fill } from "./intent-text.js";
+import { intentPickedLine, fillForCopy } from "./intent-text.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { mgReduceMotion, E_EASE, CARD_MOVE_MAX, M_MS } from "./motion.js";
 import { pack, savePack, saveStats } from "./pack.js";
 import { bumpCardLang, bumpLang, bumpPair, bumpUse } from "./desk-stats.js";
 import { cardSearchTerms } from "./spell.js";
-import { t, toast } from "./ui-lang.js";
+import { t, toast, TOAST_HAND_MS } from "./ui-lang.js";
 import { toggleFavourite } from "./favourites.js";
 import { listCardsOrdered, markEntrySel } from "./entry-walk.js";
 import { cssEsc } from "./css-esc.js";
@@ -285,6 +285,8 @@ function endCardDrag(){
 function wireListPointer(){
   if(list){
     list.addEventListener("pointerdown",e=>{
+      /* A drag let go outside the list has no click to spend its flag on, so every new press starts clean. */
+      cardSuppressClick=false; txtSuppressClick=false;
       if(e.button!==0) return;
       // Alt/seq block drag (only when multiple parts)
       const txt=e.target.closest(".txt[data-v]");
@@ -295,7 +297,6 @@ function wireListPointer(){
           const n=m&&m.alt?parts(m,cardLang(m)).length:0;
           if(n>1){
             try{ e.preventDefault(); }catch(_){}
-            txtSuppressClick=false;
             txtDrag={mid:card.dataset.id, vi:+txt.dataset.v, x:e.clientX, y:e.clientY, moved:false};
             return;
           }
@@ -311,7 +312,6 @@ function wireListPointer(){
       if(!e.target.closest(".chead") && e.target.closest(".note")) return;
       // Avoid browser text-selection while preparing a drag (empty padding between blocks)
       try{ e.preventDefault(); }catch(_){}
-      cardSuppressClick=false;
       // partner = the card most recently swapped with; it is refused a swap back while the pointer
       // is still inside it, which is what lets the swap fire at the target's edge without thrashing.
       cardDrag={key:card.dataset.id, rank:card.dataset.rank, x:e.clientX, y:e.clientY, moved:false,
@@ -488,7 +488,8 @@ function wireListPointer(){
     txtEl.classList.add("just-picked");
     txtEl.addEventListener("pointerleave", ()=>txtEl.classList.remove("just-picked"), {once:true});
     withAgentName(ps[vi],()=>{
-      copy(fill(ps[vi],m,0,cl), manualToastMsg(m, cl, vi, ps.length), cardCommits(m), tab=>{
+      const text=readyText(m,ps[vi],cl);
+      if(text!=null) copy(text, manualToastMsg(m, cl, vi, ps.length), cardCommits(m), tab=>{
         bumpUseCount(mid, cl, vi, tab);
         eCopyFeedback(mid, vi, txtEl);
       });
@@ -515,6 +516,23 @@ function blockLang(el, m){
 function missingBlockMsg(m, lang, vi){
   return (m&&m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied."))
     .replace("{N}",String((vi|0)+1)).replace("{LANG}",String(lang||"").toUpperCase());
+}
+/* The one line for a reply with an empty place, which is not copied; `gap` is fillForCopy's. */
+function notReadyMsg(m, gap, lang){
+  const line = gap==="scenario" ? t("Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.")
+    : gap==="scenarioWords" ? t("Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.")
+    : gap==="name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.")
+    : gap==="gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.")
+    : gap==="agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.")
+    : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
+  return line.split("{LANG}").join(String(lang||"").toUpperCase()).split("{TITLE}").join(cardTitle(m));
+}
+/* The text a desk copy puts on the clipboard, or null, said, where the reply has an empty place. */
+function readyText(m, raw, lang){
+  const r=fillForCopy(raw,m,lang);
+  if(!r.gap) return r.text;
+  toast(notReadyMsg(m, r.gap, lang), TOAST_HAND_MS);
+  return null;
 }
 function manualToastMsg(m, l, vi, total){
   if(nsGet("PickerHint") !== "1"){
@@ -551,6 +569,8 @@ export {
   blockLang,
   manualToastMsg,
   missingBlockMsg,
+  notReadyMsg,
+  readyText,
   wireListPointer,
   animateFoldAll
 };

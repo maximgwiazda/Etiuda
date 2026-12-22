@@ -1781,7 +1781,7 @@ check("L36 the ROLE preview names each other token as the desk does, in English 
     finally { ST0.lsDel("eUiLang"); }
   };
   const got = { en: holes("en"), pl: holes("pl") };
-  return JSON.stringify(got) === JSON.stringify({ en: ["SCENARIO", "SCENARIO", "SCENARIO"], pl: ["SYTUACJA", "SYTUACJA", "SYTUACJA"] })
+  return JSON.stringify(got) === JSON.stringify({ en: ["scenario", "scenario", "scenario"], pl: ["sytuacja", "sytuacja", "sytuacja"] })
     || JSON.stringify(got);
 });
 

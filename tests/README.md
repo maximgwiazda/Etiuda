@@ -384,8 +384,8 @@ The order was declared in `tools/split-guard/boot-order.list` and the leg refuse
 from it; that check was retired on 2026-11-11 by the harness audit, since only a deliberate reorder could turn it red. The text
 below records how it read the order. **A step is not the source text**, and that is the whole
 design: it is the callee path of the statement, with its first argument where there is one and a
-shape tag where the statement is not a plain call. So `try{ if(storage.lsGet("eGlassOff")) ... }`
-is `try:storage.lsGet("eGlassOff")`, and the three statements that read a stored flag are told
+shape tag where the statement is not a plain call. So `try{ if(storage.lsGet("eMotionOff")) ... }`
+is `try:storage.lsGet("eMotionOff")`, and statements that read a stored flag are told
 apart by the key each reads rather than by where each sits. A re-wrap or a rewritten comment must
 not be a finding and a reorder must be; the self-test carries both directions, and the negative
 one caught a real defect in the first cut of the leg.

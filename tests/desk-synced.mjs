@@ -301,7 +301,7 @@ async function screenDrawn(name) {
     const mark = () => page.evaluate(() => { document.getElementById("setBody").dataset.synced = "before"; });
     const marked = () => page.evaluate(() => { const b = document.getElementById("setBody"); return !!b && b.dataset.synced === "before"; });
     await mark();
-    await arrive(page, { eGlassOff: "1" });
+    await arrive(page, { eHdrPills: "1" });
     const drawn = !(await marked());
     const hasName = await page.evaluate(() => !!document.getElementById("setAgentName"));
     if (!hasName) return JSON.stringify({ drawn, why: "no name field" });
@@ -309,7 +309,7 @@ async function screenDrawn(name) {
     await page.focus("#setAgentName");
     await page.evaluate(() => { const f = document.getElementById("setAgentName"); f.setSelectionRange(f.value.length, f.value.length); });
     await page.keyboard.type(" Typed");
-    await arrive(page, { eNoteHover: "0" });
+    await arrive(page, { eMotionOff: "0" });
     const typing = await page.evaluate(() => {
       const f = document.getElementById("setAgentName");
       return { kept: document.getElementById("setBody").dataset.synced === "before", focus: document.activeElement === f, value: f.value };
@@ -327,19 +327,19 @@ async function screenDrawn(name) {
 async function tookSent(name) {
   const page = await boot(name);
   try {
-    await page.evaluate(() => { window.__desk.tell(JSON.stringify({ eNoteHover: "0" }), 5); });
-    await page.evaluate(() => { window.__desk.sends.length = 0; window.__desk.tooks = []; window.lsSet("eNoteHover", "1"); });
+    await page.evaluate(() => { window.__desk.tell(JSON.stringify({ eMotionOff: "0" }), 5); });
+    await page.evaluate(() => { window.__desk.sends.length = 0; window.__desk.tooks = []; window.lsSet("eMotionOff", "1"); });
     await sleep(60);
     const first = await page.evaluate(() => window.__desk.tooks.slice());
-    await page.evaluate(() => { window.__desk.hold = true; window.lsSet("eNoteHover", "0"); });
+    await page.evaluate(() => { window.__desk.hold = true; window.lsSet("eMotionOff", "0"); });
     await sleep(60);
-    await page.evaluate(() => { window.__desk.tell(JSON.stringify({ eNoteHover: "1" }), 6); });
-    const kept = await page.evaluate(() => window.lsGet("eNoteHover"));
+    await page.evaluate(() => { window.__desk.tell(JSON.stringify({ eMotionOff: "1" }), 6); });
+    const kept = await page.evaluate(() => window.lsGet("eMotionOff"));
     await page.evaluate(() => { window.__desk.hold = false; window.__desk.tooks = []; document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide")); });
     await sleep(60);
     const second = await page.evaluate(() => window.__desk.tooks.slice());
     /* Sends that carry this key: the page's own late writes of other keys may fall in the same window. */
-    const named = l => { const mine = l.map(t => JSON.parse(t)).filter(t => "eNoteHover" in t); return mine.length > 0 && mine.every(t => t.eNoteHover === 5); };
+    const named = l => { const mine = l.map(t => JSON.parse(t)).filter(t => "eMotionOff" in t); return mine.length > 0 && mine.every(t => t.eMotionOff === 5); };
     if (!named(first) || kept !== "0" || !named(second)) return JSON.stringify({ first, kept, second });
     return "";
   } finally { await page.close(); }

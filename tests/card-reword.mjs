@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 31;
+const EXPECTED = 37;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -345,6 +345,14 @@ try {
     const washAfterApprove = await p.evaluate(() => document.querySelectorAll(".e-copy-wash").length), clipAfterApprove = await p.evaluate(() => window.__clip.length);
     const after = await cardFace(p, PLAIN), kept = await stores(p), ov = await overrideOf(p, PLAIN);
     await shotCard(p, PLAIN, "c3-approved-light");
+    /* Approve is taken back from its own bar: the card's earlier words return with the paraphrase proposed again. */
+    const bar = await p.evaluate(() => { const b = document.getElementById("eUndoBtn"); const u = document.getElementById("eUndo"), t = u ? u.textContent : ""; if (b) b.click(); return t; });
+    await sleep(250);
+    const back = { ov: await overrideOf(p, PLAIN), face: await cardFace(p, PLAIN) };
+    check(bar.indexOf("Reply saved") > -1 && !back.ov && back.face.on && back.face.buttons.join() === "Approve,Revert",
+      "cr5c Approve says \"Reply saved\" with an Undo, which gives the earlier words back and proposes the paraphrase again", { bar, back });
+    await p.click(cardSel(PLAIN) + ' .rw-ans button[data-rw="approve"]');
+    await sleep(200);
     /* The editor's own save of the same field on another card, for the shape of what it stores. */
     await p.evaluate(id => window.openCardEditor(id), PLAIN2);
     await p.waitForSelector("#me_body_en", { timeout: 5000 });
@@ -361,6 +369,46 @@ try {
       + keys(ov) + " beside the editor's " + keys(ov2), { beforeHasIt: held.indexOf(MARK) > -1, otherCalls, after, ov, ov2 });
     check(washAfterApprove === 0 && washAfterEditor === 0 && clipAfterApprove === clip.length && washLeft < 3000,
       "cr5b Approve shows no green wash and copies nothing, as the editor's own save shows none: the second green box in c3 was the wash of the stand-in's earlier click on the card, still fading", { washAfterApprove, washAfterEditor, clipAfterApprove, clipBefore: clip.length, washLeftMs: washLeft });
+    await p.keyboard.press("Escape");
+    await sleep(200);
+
+    /* cr5d: a reply of the desk's own, approved and taken back. */
+    const press5 = async id => {
+      await openMenu(p, id);
+      await press(p, "shorter", { ok: true, text: (await raw(p, id)) + " " + MARK });
+      await p.click(cardSel(id) + ' .rw-ans button[data-rw="approve"]');
+      await sleep(250);
+    };
+    const undo5 = async () => {
+      const stood = await p.evaluate(() => { const b = document.getElementById("eUndoBtn"); if (b) b.click(); return !!b; });
+      await sleep(250);
+      return stood;
+    };
+    const OWN = "u:own-reword";
+    await p.evaluate((id, like) => {
+      window.pack.custom.push({ id, c: window.findCard(like).c, t: "Own reply", en: "My own words, as typed.", pl: "" });
+      window.savePack(); window.rebuildCards(); window.render();
+    }, OWN, PLAIN);
+    await sleep(150);
+    await press5(OWN);
+    const ownWas = await raw(p, OWN), ownStood = await undo5(), ownNow = await raw(p, OWN);
+    /* Its paraphrase stands proposed again; put away, so the legs below start from plain cards. */
+    const revert5 = async id => { await p.$eval(cardSel(id) + ' .rw-ans button[data-rw="revert"]', b => b.click()); await sleep(150); };
+    await revert5(OWN);
+    check(ownWas.indexOf(MARK) > -1 && ownStood && ownNow === "My own words, as typed.",
+      "cr5d Undo after Approve on a reply of the desk's own gives its earlier words back", { ownWas, ownStood, ownNow });
+    /* cr5e: an edit saved while the Undo stands is not lost by it. */
+    const teamWas = await raw(p, PLAIN2);
+    await press5(PLAIN2);
+    await p.evaluate(id => window.openCardEditor(id), PLAIN2);
+    await p.waitForSelector("#me_t_en", { timeout: 5000 });
+    await p.evaluate(() => { const f = document.getElementById("me_t_en"); f.value = "A title of my own"; f.dispatchEvent(new Event("input", { bubbles: true })); });
+    await p.click("#meSave");
+    await sleep(300);
+    const teamStood = await undo5(), teamNow = await raw(p, PLAIN2), teamOv = await overrideOf(p, PLAIN2);
+    await revert5(PLAIN2);
+    check(teamStood && teamNow === teamWas && !!teamOv && teamOv.t === "A title of my own",
+      "cr5e Undo after Approve restores what Approve changed, and keeps an edit of the same reply saved since", { teamStood, teamNow, teamOv });
     await p.keyboard.press("Escape");
     await sleep(200);
 
@@ -539,12 +587,85 @@ try {
     await d.close(); await pl.close();
   }
 
+  /* cr15, cr16: a paraphrase is the conversation's it was made in, and no other's. */
+  {
+    const p = await desk({});
+    const look = async () => { await sleep(150); const f = await cardFace(p, PLAIN); return !!(f && f.on && f.text.indexOf(MARK) > -1); };
+    const copied = async () => { await p.evaluate(() => { window.__clip.length = 0; }); await p.click(cardSel(PLAIN) + " > .txt"); await sleep(120);
+      return (await p.evaluate(() => window.__clip.join())).indexOf(MARK) > -1; };
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const seen = { made: await look() };
+    const A = await p.evaluate(() => window.tabs[0].id);
+    await p.evaluate(() => window.addTab());
+    seen.other = await look();
+    seen.otherCopy = await copied();
+    seen.otherRow = await p.evaluate(MARK => window.pickRows("").some(r => r.x.indexOf(MARK) > -1), MARK);
+    const B = await p.evaluate(() => window.tabs[1].id);
+    await p.evaluate(id => window.switchTab(id), A);
+    seen.back = await look();
+    seen.backCopy = await copied();
+    await p.evaluate(id => window.closeTabById(id), A);
+    seen.closed = await look();
+    await p.evaluate(() => window.reopenClosedTab());
+    seen.reopened = await look();
+    await p.evaluate(() => window.restartDesk());
+    await sleep(600);
+    seen.restarted = await look();
+    await p.evaluate(id => window.closeTabById(id), B);
+    await p.evaluate(id => window.closeTabById(id), A);
+    seen.cleared = await look();
+    await p.evaluate(() => window.reopenClosedTab());
+    seen.broughtBack = await look();
+    check(JSON.stringify(seen) === JSON.stringify({ made: true, other: false, otherCopy: false, otherRow: false, back: true, backCopy: true, closed: false,
+      reopened: true, restarted: true, cleared: false, broughtBack: true }),
+      "cr15 a paraphrase is shown, offered and copied in its conversation alone, and closing, bringing back and starting the desk again in place take it with that conversation", seen);
+    await p.close();
+  }
+  {
+    const p = await desk({});
+    const body = await raw(p, PLAIN);
+    await openMenu(p, PLAIN);
+    await p.evaluate(text => { window.__answer = () => new Promise(r => setTimeout(() => r({ ok: true, text }), 400)); }, rewordOf(body));
+    await p.click('#eReword button[data-rw-act="shorter"]');
+    const A = await p.evaluate(() => window.tabs[0].id);
+    /* No frame is painted from here, as in a window covered by the chat, so the menu has not yet left when the answer comes. */
+    await p.evaluate(() => { window.requestAnimationFrame = () => 1; });
+    await p.evaluate(() => window.addTab());
+    await sleep(700);
+    const there = await cardFace(p, PLAIN);
+    await p.evaluate(id => window.switchTab(id), A);
+    await sleep(150);
+    const home = await cardFace(p, PLAIN);
+    check(!there.on && home.on && home.text.indexOf(MARK) > -1,
+      "cr16 an answer that arrives with another conversation in front, before the menu has left, is kept for the one that asked", { there: there.on, home: home.on });
+    await p.close();
+  }
+
+  /* cr17: the name box left empty ends the conversation, its paraphrase with it; a name set right without leaving the box keeps it. */
+  {
+    const p = await desk({});
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const shown = async () => { await sleep(200); const f = await cardFace(p, PLAIN); return !!(f && f.on && f.text.indexOf(MARK) > -1); };
+    const type = async name => { await p.keyboard.type(name); await p.evaluate(() => document.getElementById("pax").blur()); };
+    await p.evaluate(() => { const x = document.getElementById("pax"); x.focus(); x.select(); });
+    await p.keyboard.press("Backspace");
+    await type("Wiktorja Planted");
+    const corrected = await shown();
+    await p.click("#paxClear");
+    await type("Piotr");
+    const next = await shown();
+    check(corrected && !next, "cr17 a name set right in the box keeps the paraphrase, and the box cleared and left for another customer's drops it", { corrected, next });
+    await p.close();
+  }
+
   /* cr10 the plants, on copies of the built page */
   const plants = [
     ["names", "if (!String(to || \"\").trim() || rewordTokens(from) !== rewordTokens(to)) return false;", "if (!String(to || \"\").trim()) return false;"],
     ["parts", "    if (a.length !== b.length) return false;\n", "\n"],
     ["filled", "const L = cardLang(m), from = cardText(m, \"body\", L);", "const L = cardLang(m), from = fill(cardText(m, \"body\", L), m, false, L);"],
-    ["stored", "REWORDED.set(id, Object.assign({}, r, { n: ++rewordN }));", "REWORDED.set(id, Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
+    ["stored", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
     ["words", "No result came back from {ADDRESS}. The reply is as it was.", "No answer from {ADDRESS}. The card is as it was."],

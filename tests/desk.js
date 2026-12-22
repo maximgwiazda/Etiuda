@@ -173,7 +173,7 @@ function migrationTests() {
 
 /* ---- the Electron half -------------------------------------------------------------------- */
 
-const PLANTED = { eTheme: "dark", eUiLang: "pl", eGlassOff: "1", pbLegacy: "1" };
+const PLANTED = { eTheme: "dark", eUiLang: "pl", eMotionOff: "1", pbLegacy: "1" };
 
 function buildApp(into) {
   const dir = into || fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-"));
@@ -397,7 +397,7 @@ const seats = [];
   const seen = await s.p.evaluate(() => ({
     theme: document.documentElement.dataset.theme || null,
     lang: document.documentElement.getAttribute("lang") || null,
-    glassOff: document.body.classList.contains("glass-off") || document.documentElement.classList.contains("glass-off"),
+    still: document.documentElement.classList.contains("e-still"),
     lsKeys: Object.keys(window.localStorage).length,
     lsEKeys: Object.keys(window.localStorage).filter(k => /^e[A-Z]/.test(k)).length,
     box: [window.innerWidth, window.innerHeight, window.outerWidth, window.outerHeight, window.devicePixelRatio],
@@ -423,9 +423,9 @@ const seats = [];
   check(afterCarry.kind === "etiuda-desk" && afterCarry.schema === 1 && typeof afterCarry.saved === "string",
     "the shell rewrote the desk in its own envelope (kind " + afterCarry.kind + ", schema " + afterCarry.schema + ")");
   const k = afterCarry.keys || {};
-  check(k.eTheme === "dark" && k.eUiLang === "pl" && k.eGlassOff === "1",
+  check(k.eTheme === "dark" && k.eUiLang === "pl" && k.eMotionOff === "1",
     "all three planted e* keys stay on disk"
-    + " (eTheme " + k.eTheme + ", eUiLang " + k.eUiLang + ", eGlassOff " + k.eGlassOff + ")");
+    + " (eTheme " + k.eTheme + ", eUiLang " + k.eUiLang + ", eMotionOff " + k.eMotionOff + ")");
   check(k.pbLegacy === "1" && k.eLegacy === undefined && k["e~carried"] === undefined,
     "leftover 1.x keys are ignored, not migrated (pbLegacy " + k.pbLegacy
     + ", eLegacy " + JSON.stringify(k.eLegacy) + ", e~carried " + JSON.stringify(k["e~carried"]) + ")");

@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 214 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 219 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -264,7 +264,7 @@ try {
 
   /* A copy through the picker is a copy by the desk's own rule: the rail's offer is taken. */
   AS.setRailMarkUsed(false);
-  pickAnswer("copy", { id: "c-sign", vi: 0 });
+  pickAnswer("copy", { id: "c-shade", vi: 0 });
   check(AS.railMarkUsed === true, "1q a copy through the picker takes the rail's offer: " + AS.railMarkUsed);
 
   /* A reply that commits the firm is offered with its stamp, as the desk's own lists draw it: the row says so and the
@@ -1210,7 +1210,7 @@ try {
       s0 = since();
       const firstGot = await copyOf("c-lamp");
       await over("5252");
-      const second = copyOf("c-sign");
+      const second = copyOf("c-shade");
       await tick(60);
       const before = did(s0), up = pw.visible;
       const release = caret.hold.splice(0);
@@ -1218,7 +1218,7 @@ try {
       release.forEach(fn => fn());
       const secondGot = await second, after = did(s0);
       check(firstGot === true && before.written === 1 && J(before.pasted) === J(["4242"]) && up && secondGot === true && after.written === 2
-        && J(after.pasted) === J(["4242", "5252"]) && /^Brass/.test(clip[clip.length - 1]),
+        && J(after.pasted) === J(["4242", "5252"]) && /^The shade/.test(clip[clip.length - 1]),
         "cr12 a copy from a second opening leaves the clipboard alone until the first paste has answered, then writes its own and pastes it there: "
         + J({ before, up, after }));
     } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
@@ -3014,6 +3014,92 @@ try {
   check(whoTab && whoTab.who === tabNow && tabNow === "Jan" && !/Anna/.test(tabNow),
     "1u with a conversation open, the picker's answer is that conversation's own label, which now carries the name (the first name, as a tab shows it): " + JSON.stringify([whoTab && whoTab.who, tabNow]));
   pickAnswer("who", { name: "Anna Nowak" });
+
+  /* A SCREEN TAB IN FRONT IS NOT THE CONVERSATION: the picker reads and writes the record of the conversation in hand. */
+  {
+    const SCR = await import(MOD("screen-tabs.js")), CM = await import(MOD("content-model.js")), GD = await import(MOD("gender-drum.js"));
+    const had = CM.SW_STORE.en.slice(), hadIds = CM.SW_IDS.slice(), cardsWere = AS.cards.slice();
+    CM.SW_STORE.en.length = 0; CM.SW_STORE.en.push("lantern"); CM.setIntentIds(["wick"]);
+    AS.setCards([{ id: "c-about", c: "orders", t: "About", en: "Hello {PAX}, about {SCENARIO_INSTRUMENTAL}, {GENDER:he|she|they}." }]);
+    TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+    const box = document.getElementById("pax");
+    box.value = "Anna Nowak"; TB.scheduleTabSave();
+    GD.setHandGender("m");
+    pickAnswer("suggest-take", { id: "t:wick" });
+    const held = TB.tabs[0];
+    SCR.openScreenTab("settings");
+    const got = pickAnswer("open"), text = (pickAnswer("copy", { id: "c-about", vi: 0 }) || {}).text;
+    check(box.value === "" && got.name === "Anna Nowak" && got.who === "Anna" && got.picked.join() === "t:wick" && text === "Hello Anna, about lantern, he."
+      && held.log.length === 1,
+      "cv1 with a screen tab in front the picker answers with the conversation's own name, scenario and gender, and its copy is filled and kept there: "
+      + JSON.stringify([got.name, got.who, got.picked, text, held.log.length]));
+    const named = pickAnswer("who", { name: "Piotr Nowak" });
+    pickAnswer("lang");
+    await tick(300);
+    const saved = JSON.parse(ST.ssGet(TB.TAB_KEY)).tabs[0];
+    const kept = [named.name, box.value, held.pax, held.lang, saved.pax, saved.lang];
+    SCR.closeScreenTab("settings");
+    check(JSON.stringify(kept) === JSON.stringify(["Piotr Nowak", "", "Piotr Nowak", "pl", "Piotr Nowak", "pl"]) && box.value === "Piotr Nowak" && AS.lang === "pl",
+      "cv2 a name and a language set in the picker then are the conversation's, saved at once and there when the screen closes: " + JSON.stringify([kept, box.value, AS.lang]));
+    pickAnswer("lang");
+    TB.addTab();
+    box.value = "Jan Kowalski"; TB.scheduleTabSave();
+    SCR.openScreenTab("settings");
+    const stepped = pickAnswer("tab", { id: "tabNext" });
+    SCR.openScreenTab("settings");
+    let asked = null;
+    navigator.clipboard = { writeText: t => { asked = t; return { then() {} }; } };
+    pickAnswer("ask", { id: "c-about", vi: 0 });
+    navigator.clipboard = null;
+    check(stepped.name === "Piotr Nowak" && stepped.who === "Piotr" && /^Hello Piotr, about lantern, /.test(String(asked)) && !SCR.screenOn,
+      "cv3 the picker's tab keys step between conversations alone, from the one in hand, and its question to the desk brings that conversation in front: "
+      + JSON.stringify([stepped.name, stepped.who, asked, SCR.screenOn]));
+    SCR.closeScreenTab("settings");
+    AS.setIntentIdxs([]); AS.setCards(cardsWere);
+    CM.SW_STORE.en.length = 0; had.forEach(w => CM.SW_STORE.en.push(w)); CM.setIntentIds(hadIds);
+  }
+
+  /* The reply language is the conversation's: a screen in front neither changes it nor lends the picker another. */
+  {
+    const SCR = await import(MOD("screen-tabs.js")), RS = await import(MOD("run-shortcut.js")), cardsWere = AS.cards.slice();
+    AS.setCards([{ id: "c-two", c: "orders", t: "Two", en: "English words.", pl: "Polish words." }]);
+    TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+    SCR.openScreenTab("settings");
+    RS.runShortcut("langToggle");
+    const keyed = AS.lang;
+    AS.putLang("pl"); // any other change of the language under the screen
+    const got = pickAnswer("copy", { id: "c-two", vi: 0 }), kept = TB.tabs[0].lang;
+    AS.putLang("en");
+    SCR.closeScreenTab("settings");
+    check(keyed === "en" && !!got && got.text === "English words." && kept === "en",
+      "cv4 with a screen tab in front the language key does nothing and the picker copies in the conversation's own language, which stays its own: "
+      + JSON.stringify([keyed, got && got.text, kept]));
+    AS.setCards(cardsWere);
+  }
+
+  /* A copy refused for an empty place is judged by the conversation's own name, language and gender, never the screen's boxes. */
+  {
+    const SCR = await import(MOD("screen-tabs.js")), GD = await import(MOD("gender-drum.js")), cardsWere = AS.cards.slice();
+    AS.setCards([{ id: "c-mid", c: "orders", t: "Mid", en: "We told {NAME_VOCATIVE} about it.",
+      pl: "Napisaliśmy, że {NAME_VOCATIVE} już {GENDER:wie|wie o tym|wiedzą}." }]);
+    TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+    AS.putLang("en"); GD.putHandGender(null);
+    SCR.openScreenTab("settings");
+    pickAnswer("lang");
+    const refused = pickAnswer("copy", { id: "c-mid", vi: 0 }), logged = TB.tabs[0].log.length;
+    SCR.closeScreenTab("settings");
+    document.getElementById("pax").value = "Pani Kowalska"; TB.scheduleTabSave();
+    SCR.openScreenTab("settings");
+    const copied = pickAnswer("copy", { id: "c-mid", vi: 0 });
+    pickAnswer("lang");
+    SCR.closeScreenTab("settings");
+    check(!!refused && !("text" in refused) && /potrzebuje imienia klienta|needs the customer's name/.test(refused.say || "") && logged === 0
+      && !!copied && copied.text === "Napisaliśmy, że Pani Kowalska już wie o tym." && TB.tabs[0].log.length === 1,
+      "cv5 behind a screen a reply with no name in mid-sentence is refused, and copied once the conversation has one, in its language and gender: "
+      + JSON.stringify([refused, logged, copied, TB.tabs[0].log.length]));
+    AS.setCards(cardsWere);
+  }
+
   const SEQ = { id: "c-seq", c: "orders", t: "Sequence", alt: 1, seq: 1, en: "Step 1\n\nStep 2\n\nStep 3", next: [{ to: "c-b" }] };
   deskOf([SEQ, A, B]);
   rest();

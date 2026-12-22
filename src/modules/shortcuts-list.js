@@ -1,4 +1,4 @@
-import { SC_DEFS, formatActionChord, formatChord, scChord, scChord2 } from "./shortcuts.js";
+import { SC_DEFS, formatActionChord, scChord } from "./shortcuts.js";
 import { t, toast } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { foldAccents } from "./words.js";
@@ -18,14 +18,14 @@ const SC_GROUPS=[
   {head:"Panels and size", ids:["quickFacts","openMenu","maintenance","zoomIn","zoomOut","zoomReset"]}
 ];
 function shortcutsListHtml(q){
-  const bind=(d,slot)=>{
-    const fixed=!!d.fixed, listening=scCaptureId===d.id&&scCaptureSlot===slot;
-    const c=slot===2?scChord2(d.id):scChord(d.id), empty=!c||(!c.code&&!c.key);
-    const shown=slot===2?formatChord(c):formatActionChord(d.id);
-    // a caption longer than the slot shrinks its type rather than the slot growing
-    return '<button type="button" class="sc-bind'+(fixed?" fixed":"")+(listening?" listening":"")+(slot===2?" sc-alt":"")+(empty?" sc-empty":"")+(shown.length>7?" sc-long":"")+
-      '" data-bind="'+esc(d.id)+'" data-slot="'+slot+'"'+
-      (fixed?" disabled":' title="'+esc(t(slot===2?"An alternative: click, then press the key combo":"Click, then press the new combination"))+'"')+'>'+
+  const bind=d=>{
+    const fixed=!!d.fixed, listening=scCaptureId===d.id;
+    const c=scChord(d.id), empty=!c||(!c.code&&!c.key);
+    const shown=formatActionChord(d.id);
+    // a caption longer than the button shrinks its type rather than the button growing
+    return '<button type="button" class="sc-bind'+(fixed?" fixed":"")+(listening?" listening":"")+(empty?" sc-empty":"")+(shown.length>7?" sc-long":"")+
+      '" data-bind="'+esc(d.id)+'"'+
+      (fixed?" disabled":' title="'+esc(t("Click, then press the new combination"))+'"')+'>'+
       (listening?esc(t("Press keys…")):(empty?esc(t("none")):esc(shown)))+'</button>';
   };
   const row=d=>{
@@ -33,7 +33,7 @@ function shortcutsListHtml(q){
     return '<div class="sc-row" data-sc="'+esc(d.id)+'">'+
       '<div class="sc-label">'+esc(t(d.label))+
         (d.hint?'<small>'+esc(t(d.hint))+'</small>':'')+
-      '</div>'+chg+'<div class="sc-binds">'+bind(d,1)+(d.fixed?"":bind(d,2))+'</div></div>';
+      '</div>'+chg+'<div class="sc-binds">'+bind(d)+'</div></div>';
   };
   /* Each task group is one card of ruled rows; a fixed key stands in its task with its one greyed key, and what they have in
      common is said once, visibly, after the last group: tooltips on disabled buttons never reach keyboard or touch users.
@@ -48,13 +48,11 @@ function shortcutsListHtml(q){
   return body+(SC_DEFS.some(d=>d.fixed && scMatch(d,q)) ? '<div class="sc-sep">'+esc(t("Fixed keys"))+
     '<small>'+esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own."))+'</small></div>' : "");
 }
-/* The capture state is the list's rather than the chord model's: what it is listening
-   for, and for which of the two slots. */
-var scCaptureId=null, scCaptureSlot=1;
+/* The capture state is the list's rather than the chord model's: what it is listening for. */
+var scCaptureId=null;
 /* One write of which row is listening, so every start of a capture does it the same way. */
-function scBeginCapture(id, slot){
+function scBeginCapture(id){
   scCaptureId=id;
-  scCaptureSlot=+slot||1;
 }
 /** Paints the list into `box` and wires capture. `repaint` is how the component asks its host
  *  to draw again - the host owns the surrounding markup, so it decides what redrawing means. */
@@ -68,9 +66,9 @@ function wireShortcutsList(box, repaint, q){
   box.querySelectorAll("[data-bind]").forEach(btn=>{
     if(btn.disabled) return;
     btn.onclick=()=>{
-      scBeginCapture(btn.getAttribute("data-bind"), +btn.getAttribute("data-slot")||1);
+      scBeginCapture(btn.getAttribute("data-bind"));
       repaint();
-      toast(scCaptureSlot===2?"Press the alternative (Esc to cancel, Ctrl+Backspace to clear)":"Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)");
+      toast("Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)");
     };
   });
 }
@@ -85,7 +83,6 @@ function scListShown(){ return typeof document!=="undefined" && !!document.getEl
 export {
   SC_GROUPS,
   scCaptureId,
-  scCaptureSlot,
   scBeginCapture,
   scRepaint,
   scStopCapture,

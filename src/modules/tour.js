@@ -316,7 +316,7 @@ const TOUR_STEPS=[
     sel:"#intentRail",
     tab:"chat",
     title:"Scenario panel",
-    body:"A scenario names what the customer has come about. A click on one brings its replies forward, ringed <b class=\"t-go\">green</b>, with its words filling <span class=\"fillmiss\">SCENARIO</span> wherever a reply uses it. <kbd>Ctrl</kbd>+click picks several, and the star keeps the ones used most at the top.",
+    body:"A scenario names what the customer has come about. A click on one brings its replies forward, ringed <b class=\"t-go\">green</b>, with its words filling <span class=\"fillmiss\">scenario</span> wherever a reply uses it. <kbd>Ctrl</kbd>+click picks several, and the star keeps the ones used most at the top.",
     pad:8,
     prep:tourEnsureRail
   },

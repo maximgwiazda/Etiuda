@@ -376,6 +376,8 @@ function pickPage() {
     if (Array.isArray(o.rest)) { restRows = o.rest; restSaid = o.restCount || ""; }
   }
   const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  /* A reply's words, its empty places marked as the desk marks them (the sentinel pair pick.js sends). */
+  const replyWords = x => esc(x).split("\u0003").join('<span class="miss">').split("\u0004").join("</span>");
   const ICON_AGAIN = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"'
     + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v3h-3"/></svg>';
   const ICON_STAMP = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
@@ -809,9 +811,9 @@ function pickPage() {
         + (replyOn ? ' aria-selected="true"' : ' aria-selected="false"')
         + (r.again ? ' title="' + esc(words.again) + '"' : '') + '>'
         + '<span class="n">' + (key ? '<kbd>' + key + '</kbd>' : '') + '</span>'
-        + (grouped ? (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : '') + '<span class="x">' + esc(r.x) + '</span>'
+        + (grouped ? (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : '') + '<span class="x">' + replyWords(r.x) + '</span>'
           : '<span class="t">' + (r.fav ? favMark() : '') + (r.again ? ICON_AGAIN : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '')
-            + '<span class="x">' + esc(r.x) + '</span>' + (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : ''))
+            + '<span class="x">' + replyWords(r.x) + '</span>' + (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : ''))
         + '</li>';
     }).join("");
     const keep = box.scrollTop;
@@ -1323,6 +1325,7 @@ function pickerDoc() {
     + '.t svg{flex:0 0 auto}\n'
     + '.fv{color:var(--fav)}\n'
     + '.x{flex:1 1 0;min-width:0;overflow:hidden;color:var(--dim);font-size:13px}\n'
+    + '.x .miss{color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 3px}\n'
     + '.cut{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);'
     + 'mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}\n'
     + '.st{flex:0 0 auto;display:flex;color:var(--warn)}\n'

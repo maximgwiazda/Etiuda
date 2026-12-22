@@ -5,7 +5,7 @@ import { syncGenderGlyph } from "./gender-drum.js";
 import { t, translateTree, toast, TOAST_HAND_MS } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { lang } from "./app-state.js";
-import { scheduleTabSave } from "./tabs.js";
+import { forThisConversation, scheduleTabSave } from "./tabs.js";
 import { hooks } from "./hooks.js";
 import { placeBubble } from "./bubble.js";
 import { cutLeaves, dismissNode } from "./motion.js";
@@ -90,7 +90,7 @@ const E_NAME_ASKED="eNameAsked";
 const E_SIGN_RE=/\x7b(?:AGENT|INIT)\x7d/;
 /* ASKED AT THE MOMENT IT IS NEEDED: the first copy of a reply that signs with the name, never at
    boot, when nothing on screen has shown what a name is for. Once for good: Later is an answer and
-   the reply then copies with the gap a missing token always leaves. */
+   the copy is then refused as any empty place is. */
 function wantsAgentName(raw){
   return E_SIGN_RE.test(String(raw||"")) && !agentName() && lsGet(E_NAME_ASKED)!=="1";
 }
@@ -105,7 +105,7 @@ function bringOutRoleWheel(){
   toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."),TOAST_HAND_MS);
   return true;
 }
-/** Runs `go` now, or once the question is answered. Escape answers nothing and copies nothing,
+/** Runs `go` now, or once the question is answered, for the conversation it was asked in. Escape answers nothing and copies nothing,
  *  so the click can simply be made again. `anchor` is the reply the question hangs from. `card`, given where the copy is the
  *  desk's own, holds a reply that names a role while none is chosen: nothing is copied, so the clipboard keeps what it held. */
 function withAgentName(raw,go,anchor,card){
@@ -118,7 +118,7 @@ function withAgentName(raw,go,anchor,card){
   }
   if(names) bringOutRoleWheel();
   if(!wantsAgentName(raw) || document.querySelector(".e-name-inp")){ go(); return; }
-  askAgentName(raw,go,anchor);
+  askAgentName(raw,forThisConversation(go),anchor);
 }
 /* THE ROLE WHEEL WAITS FOR ITS FIRST REPLY on the sample: beside the name it is a control nobody has
    been told about, so it is out of sight until a reply naming somebody of the team is copied, and

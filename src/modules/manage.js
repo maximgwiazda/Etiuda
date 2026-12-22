@@ -21,13 +21,13 @@ import { drawIntentRail } from "./rail-list.js";
 import { normWhoList, WHO_BASE } from "./stock.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
-import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, dateWords, hugDottedGround, setGroundText } from "./ui-lang.js";
+import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, dateWords, hugDottedGround, setGroundText, uiLang } from "./ui-lang.js";
 import { isFavourite, isIntentFavourite, pack, whoOptions, savePack } from "./pack.js";
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
 import { primaryCatKeys, intentCardCounts, allIntentCardCount, normalizeCardIntents } from "./card-intent.js";
 import { catMarkHtml } from "./cat-identity.js";
 import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
-import { applyCatsToGlobal, removeCategory } from "./cat-set.js";
+import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { syncRoleDrum } from "./role-drum.js";
 import { $, flowColumns, focusKey, focusRingOn, focusSame, originOf } from "./dom.js";
@@ -2068,9 +2068,17 @@ function wireLibrary(page){
     const apply=()=>{
       const name=inp.value.replace(/\s+/g," ").trim();
       if(!name || name===orig()){ inp.value=orig(); return; }
-      if(!pack.catLabels) pack.catLabels={};
-      pack.catLabels[k]=name;
-      if(pack.customCats && pack.customCats[k]) pack.customCats[k]=name;
+      /* The name is written in the language it is shown in: the interface's, where the content holds that language. */
+      const primary=CONTENT_LANGS[0]||"en", u=uiLang();
+      if(u!==primary && (CONTENT_LANGS.indexOf(u)>=0 || catCatalogLabel(u,k))){
+        const bag=catPackKey(u,primary);
+        if(!pack[bag]) pack[bag]={};
+        if(name===catCatalogLabel(u,k)) delete pack[bag][k]; else pack[bag][k]=name;
+      }else{
+        if(!pack.catLabels) pack.catLabels={};
+        pack.catLabels[k]=name;
+        if(pack.customCats && pack.customCats[k]) pack.customCats[k]=name;
+      }
       savePack(); applyCatsToGlobal(); drawPills(); render();
       if(typeof drawIntentRail==="function") drawIntentRail();
       inp.value=name;

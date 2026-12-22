@@ -54,7 +54,7 @@ const PLANTS = 452; /* 450 + dsp41b, dsp41c (the service names the person at the
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 260 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 261 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -2789,7 +2789,7 @@ CASES.toldPressed = async (s, page) => {
     && (page ? true : saidIn(acct, SAY_PRESSED("The sign-in service could not be reached.")) && /data-signin-act="choose"[^>]*>Try again</.test(acct));
 };
 /* Check now, the handler evaluated with stand-ins: once per gap, and a clock set back does not hold it up. */
-function loadCheck(swap) {
+function loadCheck(swap, near) {
   const a = WIRING.indexOf('ipcMain.handle("etiuda:signin-check",');
   let text = a < 0 ? "" : WIRING.slice(a, WIRING.indexOf("\n});", a) + 4);
   if (swap) {
@@ -2800,7 +2800,7 @@ function loadCheck(swap) {
   const ipc = { handle: (ch, fn) => { st.handler = fn; } };
   const clock = { now: () => st.at };
   new Function("ipcMain", "fromEngine", "signinRenewNow", "signinPressNow", "signinView", "SIGNIN_CHECK_GAP_MS", "Date", "let signinCheckAt = 0;\n" + text)(
-    ipc, () => true, async () => { st.renews++; return "renewed"; }, async () => { st.renews++; return true; }, () => ({}), 10 * 1000, clock);
+    ipc, () => true, async () => { st.renews++; return "renewed"; }, async () => { if (near) return false; st.renews++; return true; }, () => ({}), 10 * 1000, clock);
   return st;
 }
 CASES.checkGap = async (s, swap) => {
@@ -2812,6 +2812,15 @@ CASES.checkGap = async (s, swap) => {
   st.at -= 3600 * 1000; await press(); const back = st.renews;
   st.at += 11 * 1000; await press(); const after = st.renews;
   return first === 1 && held === 1 && back === 2 && after === 3;
+};
+/* Check now soon after a sign-in, whose own press holds the next one up (signinPressNow answers false and has asked nothing): it asks
+   all the same, once, so what it then says, Checked, is so. */
+CASES.checkAfterSignin = async (s, swap) => {
+  const st = loadCheck(swap, true);
+  if (typeof st.handler !== "function") return false;
+  await st.handler({}); const first = st.renews;
+  st.at += 3000; await st.handler({});
+  return first === 1 && st.renews === 1;
 };
 /* A renewal that reached its end leaves no stale press's refusal standing: the press's said is cleared with it. */
 CASES.saidCleared = async (s, swap) => {
@@ -6886,6 +6895,7 @@ const LEGS = [
   ["ds19b", "toldPressed", "a sign-in pressed while signed in that fails says the desk stays signed in, then the reason's own heading where it has one, with Try again or Use another account; a cancel or a sign-in done says nothing; the door and Account, Polish too"],
   ["ds19c", "checkGap", "Check now asks once per SIGNIN_CHECK_GAP_MS, and a clock set back since the last press does not hold it up"],
   ["ds19d", "saidCleared", "a renewal that reached its end clears a failed press's said, so no stale refusal stands over the desk"],
+  ["ds19cs", "checkAfterSignin", "Check now soon after a sign-in asks all the same, once: a sign-in's own press held it up, and it said Checked with nothing asked"],
   ["ds20a", "renewAsk", "Google authorizes with access_type=offline and select_account alone; a renewal with no refresh token or an unopenable sub asks for sign-in again without reaching the provider, in the copywriter's English and Polish words"],
   ["ds24a", "landSeat", "the sign-in's own reply is answered 303 to a path of the loopback's own with no code, no state and no query; landed, that path's one GET is the seat's page in the copywriter's words under a policy that fetches, frames and runs nothing, and the loopback closes"],
   ["ds24b", "landHeld", "the clean path asked before the desk knows is held unanswered, and land() answers it with that outcome"],

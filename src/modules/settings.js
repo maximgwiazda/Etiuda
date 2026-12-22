@@ -1,4 +1,4 @@
-import { colMode, colFloor, colCount, remPx, COL_FLOOR_MIN, COL_FLOOR_MAX, COL_FLOOR_STEP } from "./columns.js";
+import { colMode, colCount } from "./columns.js";
 import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
 import { lsGet, lsSet, lsDel, nsGet, nsSet, nsDel, nsKey } from "./storage.js";
@@ -10,10 +10,8 @@ import { esc } from "./esc.js";
 import { themeChoice, applyTheme } from "./theme.js";
 import { syncStill } from "./motion.js";
 import { render } from "./render.js";
-import { closeNotePane } from "./note-pane.js";
-import { deckOn, syncDeck } from "./deck.js";
 import { applyUiLang } from "./repaint.js";
-import { pillsLocked, togglePillsLock, syncLayoutPrefs } from "./pills-box.js";
+import { syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
@@ -606,58 +604,22 @@ function appearanceGroups(){
                    {v:"dark",t:t("Dark"),tip:t("Always the dark palette, whatever the computer asks for")},
                    {v:"system",t:t("System"),tip:t("Follows your computer's light or dark setting, and changes with it")}],
         themeChoice() || "system")),
-    row("glass","expand",t("Blur effects"),
-      t("Blurred panel backgrounds and the blur behind dialogs. Turn off if text reads less clearly, or the machine struggles."),
-      onoff("glass", !document.body.classList.contains("glass-off"),
-        t("Panels and the dialog backdrop are blurred"),
-        t("Panels are flat and opaque, and a dialog only darkens what is behind it"))),
     /* Reads as what it GIVES; the stored key still reads as what it takes away, so an existing choice survives. */
     row("motion","refresh",t("Animations"),
       t("Transitions, slides, and the replies re-sorting themselves. Switches itself off when your system asks for reduced motion."),
       onoff("motion", lsGet("eMotionOff")!=="1",
         t("All animations"),
-        t("Every change appears at once, without animation")))
+        t("Every change appears at once, without animation"))),
+    row("cols","layout",t("Columns"),t("How many columns of replies to show. Auto fits as many as the window has room for."),
+      seg("cols",[{v:"1",t:t("1"),tip:t("Always a single column")},
+                  {v:"2",t:t("2"),tip:t("Always two columns, however wide the window is")},
+                  {v:"auto",t:t("Auto"),tip:t("As many as fit without making a column too narrow to read")}], colMode())),
+    row("raillock","intents",t("Lock the scenario panel"),
+      t("Keep it docked even when the window is narrow, instead of letting it hide itself."),
+      onoff("raillock", railLocked(),
+        t("The panel is docked at any window width"),
+        t("The panel hides itself when the window gets narrow")))
   ].filter(Boolean)}];
-}
-function layoutGroups(){
-  return [
-    {head:t("Columns"), rows:[
-      row("cols","layout",t("Columns"),t("How many columns of replies to show. Auto fits as many as the window has room for."),
-        seg("cols",[{v:"1",t:t("1"),tip:t("Always a single column")},
-                    {v:"2",t:t("2"),tip:t("Always two columns, however wide the window is")},
-                    {v:"auto",t:t("Auto"),tip:t("As many as fit without making a column too narrow to read")}], colMode())),
-      row("colfloor","expand",t("Narrowest column"),
-        t("How narrow a column may get before Auto drops one. Wider means fewer, roomier columns."),
-        '<div class="set-slider"><input type="range" id="setColFloor" min="'+COL_FLOOR_MIN+
-          '" max="'+COL_FLOOR_MAX+'" step="'+COL_FLOOR_STEP+'" value="'+colFloor()+
-          '" aria-label="'+esc(t("Narrowest column"))+'">'+
-          '<output id="setColFloorOut">'+Math.round(colFloor()*remPx())+'px</output></div>')
-    ]},
-    {head:t("What stays docked"), rows:[
-      row("raillock","intents",t("Lock the scenario panel"),
-        t("Keep it docked even when the window is narrow, instead of letting it hide itself."),
-        onoff("raillock", railLocked(),
-          t("The panel is docked at any window width"),
-          t("The panel hides itself when the window gets narrow"))),
-      row("pillslock","categories",t("Lock the category bar"),
-        t("Keep every category row visible, instead of collapsing to two lines."),
-        onoff("pillslock", pillsLocked(),
-          t("Every category row is visible"),
-          t("The bar keeps two rows, and Ctrl shows the others")))
-    ]},
-    {head:t("Replies"), rows:[
-      row("notehover","note",t("Notes on hover"),
-        t("Open a reply's internal note when the pointer rests on the reply."),
-        onoff("notehover", document.body.classList.contains("note-hover"),
-          t("The note opens automatically, and the reply shows no i"),
-          t("The i on the reply opens the note"))),
-      row("deck","cards",t("Stack a reply's alternatives and steps"),
-        t("A reply with several alternatives or steps shows the first, with the others behind it until the pointer rests on the reply or the arrow keys reach it."),
-        onoff("deck", deckOn(),
-          t("The first alternative or step in front, the others laid out under the pointer"),
-          t("Every alternative and step laid out on the reply, one below the other")))
-    ]}
-  ];
 }
 function keysGroups(){
   const hk=hotkeyRowHtml();
@@ -948,7 +910,6 @@ function settingsSectionsNow(){
     {id:"account", icon:"user", name:t("Account"), lede:t("The signed-in account and its licence."), groups:accountGroups()},
     {id:"general", icon:"general", name:t("General"), lede:t("The language, and how Etiuda Desk starts and closes."), groups:generalGroups()},
     {id:"appearance", icon:"appearance", name:t("Appearance"), lede:t("How the app looks and moves."), groups:appearanceGroups()},
-    {id:"layout", icon:"layout", name:t("Layout"), lede:t("How the screen is laid out."), groups:layoutGroups()},
     {id:"keys", icon:"keys", name:t("Keyboard shortcuts"), lede:t("Every shortcut, and how to change it."), groups:keysGroups()},
     {id:"notifications", icon:"notifications", name:t("Notifications"), lede:t("What the app tells you, also while its window is closed."), groups:notificationsGroups()},
     {id:"ai", icon:"ai", name:t("AI"), lede:aiLede(), groups:aiGroups()},
@@ -1054,7 +1015,7 @@ function settingsPageHtml(on,query){
   if(s.off) return '<h2 class="team-off"'+teamOffTitle()+'>'+esc(s.name)+'</h2>'
     +'<p class="lede team-off"'+teamOffTitle()+'>'+esc(s.lede)+'</p>';
   const rows=s.groups.map(groupHtml).join("");
-  const body=(s.id==="appearance" || s.id==="layout")
+  const body=s.id==="appearance"
     ? '<div class="sx-look"><div class="sx-lookrows">'+rows+'</div>'+deskLookHtml()+'</div>'
     : s.id==="ai" ? rows : '<div class="sx-tiles">'+rows+'</div>';
   return '<h2>'+esc(s.name)+'</h2>'
@@ -1227,28 +1188,11 @@ function syncDeskLook(){
     cols.innerHTML=miniCols(n);
     cols.setAttribute("data-n", String(n));
   }
-  let floor=22.5;
-  try{ floor=colFloor(); }catch(e){}
-  cols.style.setProperty("--sx-floor", Math.round(28+((floor-12.5)/37.5)*36)+"px");
 }
 function wirePage(box){
   box.querySelectorAll("[data-open]").forEach(b=>{
     b.onclick=()=>showSection(b.getAttribute("data-open"));
   });
-  /* Live while dragging: the whole point is watching the columns re-form. */
-  syncColFloorRow();
-  const cf=box.querySelector("#setColFloor"), cfo=box.querySelector("#setColFloorOut");
-  if(cf){
-    cf.oninput=()=>{
-      const v=+cf.value;
-      if(cfo) cfo.textContent=Math.round(v*remPx())+"px";
-      nsSet("Floor",String(v));
-      /* The floor is a term of the dock threshold, so the panel answers the new setting without a reload. */
-      rebuildRailMQ(); syncRailLayout();
-      render();
-      syncDeskLook();
-    };
-  }
   wireTeamRows(box);
   wireOrgModelRow(box);
   wireAccountRows(box);
@@ -1288,33 +1232,16 @@ function wirePage(box){
           nsSet("Cols",v);
           rebuildRailMQ(); syncRailLayout();   // single column asks the panel for less room
           render();
-          syncColFloorRow();
           syncDeskLook();
           toast(v==="auto"?t("Columns fit the window"):(v==="1"?t("Single column"):t("Two columns")));
-        }
-        else if(seg==="glass"){
-          document.body.classList.toggle("glass-off",!on);
-          if(!on) lsSet("eGlassOff","1"); else lsDel("eGlassOff");
-          toast(on?t("Blur effects on"):t("Blur effects off"));
         }
         else if(seg==="motion"){
           if(on) lsDel("eMotionOff"); else lsSet("eMotionOff","1");
           syncStill();
           toast(on?t("Animations on"):t("Animations reduced"));
         }
-        /* The locks call the app's own togglers rather than writing their keys, so the Menu label, the panel and
-           the pin button follow exactly as they do from the Menu. */
-        else if(seg==="notehover"){
-          document.body.classList.toggle("note-hover",on);
-          if(on) lsDel("eNoteHover"); else lsSet("eNoteHover","0");
-          closeNotePane();
-          toast(on?t("Notes open on hover"):t("Notes open from the i"));
-        }
-        else if(seg==="deck"){
-          if(on) lsDel("eDeckOff"); else lsSet("eDeckOff","1");
-          syncDeck();
-          toast(on?t("Alternatives and steps stack behind the first"):t("Alternatives and steps laid out one below the other"));
-        }
+        /* The lock calls the app's own toggler rather than writing its key, so the panel and the pin button follow
+           exactly as they do from the Menu. */
         else if(seg==="aisuggest"){
           if(on) lsDel(E_AI_OFF_KEY); else lsSet(E_AI_OFF_KEY,"1");
           eTellAi();
@@ -1340,7 +1267,6 @@ function wirePage(box){
         }
         else if(seg==="orgmodel") orgModelSave({choice:v==="organisation"?"organisation":"builtin"});
         else if(seg==="raillock"){ if(railLocked()!==on) toggleRailLock(); }
-        else if(seg==="pillslock"){ if(pillsLocked()!==on) togglePillsLock(); }
         else if(seg==="startwin"){
           const host=closeHost();
           if(host){ try{ host.setLoginItem(on); }catch(e){} }
@@ -1383,17 +1309,6 @@ function paintKeysInline(){
   if(box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q)>=0 ? "" : q);
 }
 
-/* The floor decides how many columns AUTO fits, and nothing at all when the count is fixed. Greyed and
-   disabled rather than hidden: a dimmed control says "this belongs to Auto". */
-function syncColFloorRow(){
-  const sl=document.querySelector("#setColFloor");
-  if(!sl) return;
-  const auto=colMode()==="auto";
-  sl.disabled=!auto;
-  const r=sl.closest(".set-row");
-  if(r) r.classList.toggle("set-row-off",!auto);
-}
-
 /* EVERY SETTING, and nothing that is not one: a card edit, a favourite, a hidden entry or a hand-sorted order is
    WORK and none of it is touched here, which is what lets this be one button that acts at once with an Undo. A
    name typed into a field and the language a tab is worked in are not settings. Every key this clears is named
@@ -1401,12 +1316,12 @@ function syncColFloorRow(){
 function resetAllSettings(){
   const from=originOf(document.getElementById("setReset"));
   const was={};
-  ["eTheme","eGlassOff","eMotionOff","eUiLang","ePillsLock","eRailLock","ePills","eRail",
-   "eShortcuts","eHdrPills","eNoteHover","eDeckOff","eRailW","eFactsW","eFactsH","eEdPlace","eCollapsed",E_HOTKEY_KEY,"eQuitOnClose",
+  ["eTheme","eMotionOff","eUiLang","eRailLock","ePills","eRail",
+   "eShortcuts","eHdrPills","eRailW","eFactsW","eFactsH","eEdPlace","eCollapsed",E_HOTKEY_KEY,"eQuitOnClose",
    "eNotifyCatalogOff",E_AI_OFF_KEY,E_SEARCH_AI_OFF_KEY]
     .forEach(k=>{ was[k]=lsGet(k); try{ lsDel(k); }catch(e){} });
-  was[nsKey("Cols")]=nsGet("Cols"); was[nsKey("Floor")]=nsGet("Floor");
-  nsDel("Cols"); nsDel("Floor");
+  was[nsKey("Cols")]=nsGet("Cols");
+  nsDel("Cols");
   /* Start with Windows is not a desk key. Reset turns the login item off, and tray notices back on. */
   const host=eHost();
   let loginWas=false, notesWere=true, bubbleWas=true;
@@ -1465,10 +1380,7 @@ function applyPrefs(){
   try{ applyDefaultRailWidth(); applyStoredRailWidth(); }catch(e){}
   try{ applyStoredFactsSize(); }catch(e){}
   try{ rereadCollapsed(); }catch(e){}
-  document.body.classList.toggle("note-hover", lsGet("eNoteHover")!=="0");
-  document.body.classList.toggle("glass-off", lsGet("eGlassOff")==="1");
   syncStill();
-  try{ syncDeck(); }catch(e){}
   try{ loadShortcuts(); }catch(e){}
   try{ applyTheme(); }catch(e){}
   try{ applyUiLang(); }catch(e){}

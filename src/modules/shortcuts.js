@@ -11,8 +11,7 @@ const SC_DEFS=[
      types a slash, and anywhere else it switches the language. Stored
      overrides for the retired pair drop via loadShortcuts' unknown-id check. */
   {id:"langToggle",label:"Toggle language",hint:"Switch the replies between English and Polish",
-    def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0},
-    def2:{code:"Backquote",key:"`",ctrl:0,alt:0,shift:0,meta:0}},
+    def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0}},
   /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
      the pair a browser uses, and a new conversation opens on Ctrl+T, which is free in this
      table. Dialogs, covers and the tour return before the dispatch loop and keep an ordinary Tab. */
@@ -124,9 +123,9 @@ const SC_DEFS=[
     hint:"Closes or clears one thing per press: panels, then search, then scenarios, then all tabs",
     def:{code:"Escape",key:"Escape",ctrl:0,alt:0,shift:0,meta:0},inField:1,fixed:1},
   /* The size keys are the shell's (or the browser's), taken before the page sees them, so fixed: listed, never matched here.
-     By the character typed and no code, as the shell reads them, so the keypad's match too; def2 is the unshifted plus key. */
+     By the character typed and no code, as the shell reads them, so the keypad's match too. */
   {id:"zoomIn",label:"Zoom in",hint:"Ctrl with the mouse wheel also changes the size.",
-    def:{code:"",key:"+",ctrl:1,alt:0,shift:0,meta:0},def2:{code:"",key:"=",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
+    def:{code:"",key:"+",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
   {id:"zoomOut",label:"Zoom out",hint:"Ctrl with the mouse wheel also changes the size.",
     def:{code:"",key:"-",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
   {id:"zoomReset",label:"Default size",
@@ -232,52 +231,42 @@ function formatActionChord(id){
     if(id==="expandPills") return "Hold Ctrl";
     return "-";
   }
-  const d=SC_DEFS.find(x=>x.id===id);
-  // An empty binding is named by the alternative, the key that still works.
-  const c=scChord(id);
-  return formatChord((c&&(c.code||c.key))?c:scChord2(id), d);
+  return formatChord(scChord(id), SC_DEFS.find(x=>x.id===id));
 }
 var scMap={}; // var: safe if formatActionChord/scChord run before this block finishes loading
-/* EVERY REBINDABLE ACTION HAS TWO SLOTS: the binding and an alternative, empty unless a def2
-   says otherwise. Stored under the id and the id with "~2", each only when it differs from its
-   default, so an alternative the user removed is stored as an empty chord and stays removed. */
-var scMap2={};
+/* Stored under the action's id, only where the binding differs from its default. */
 function loadShortcuts(){
-  scMap={}; scMap2={};
-  SC_DEFS.forEach(d=>{ scMap[d.id]=cloneChord(d.def); scMap2[d.id]=cloneChord(d.def2||emptyChord()); });
+  scMap={};
+  SC_DEFS.forEach(d=>{ scMap[d.id]=cloneChord(d.def); });
   try{
     const raw=JSON.parse(lsGet("eShortcuts")||"null");
     if(raw&&typeof raw==="object"){
-      Object.keys(raw).forEach(k=>{
-        const alt=/~2$/.test(k), id=alt?k.slice(0,-2):k;
+      Object.keys(raw).forEach(id=>{
         if(!scMap[id]) return;
         const def=SC_DEFS.find(d=>d.id===id);
         if(def&&def.fixed) return;
-        const c=raw[k];
-        /* An empty binding is kept, as an empty alternative is: scTake leaves one where the
-           default belongs to another action, and restoring it would put the key on two. */
-        if(alt) scMap2[id]=(c&&(c.code||c.key))?cloneChord(c):emptyChord();
-        else if(c&&typeof c==="object") scMap[id]=(c.code||c.key)?cloneChord(c):emptyChord();
+        const c=raw[id];
+        /* An empty binding is kept: scTake leaves one where the default belongs to another action, and
+           restoring it would put the key on two. */
+        if(c&&typeof c==="object") scMap[id]=(c.code||c.key)?cloneChord(c):emptyChord();
       });
     }
   }catch(err){}
   scReady=true;
   syncShortcutTitles();
 }
-/* A CHORD HAS ONE OWNER. It leaves whichever slot held it, on any action; a binding it leaves
-   returns to its default, and goes empty where that default is itself taken, since a key on
-   two actions only ever fires the first. */
-function scTake(id,slot,chord){
+/* A CHORD HAS ONE OWNER. It leaves any other action that held it; a binding it leaves returns to its default,
+   and goes empty where that default is itself taken, since a key on two actions only ever fires the first. */
+function scTake(id,chord){
   const back=[];
   SC_DEFS.forEach(d=>{
-    if(d.fixed) return;
-    if(!(d.id===id&&slot===1) && chordsEqual(scMap[d.id],chord)){ scMap[d.id]=cloneChord(d.def); back.push(d.id); }
-    if(!(d.id===id&&slot===2) && chordsEqual(scMap2[d.id],chord)) scMap2[d.id]=emptyChord();
+    if(d.fixed || d.id===id) return;
+    if(chordsEqual(scMap[d.id],chord)){ scMap[d.id]=cloneChord(d.def); back.push(d.id); }
   });
-  if(slot===2) scMap2[id]=cloneChord(chord); else scMap[id]=cloneChord(chord);
+  scMap[id]=cloneChord(chord);
   back.forEach(b=>{
     const c=scMap[b];
-    if(SC_DEFS.some(d=>!d.fixed && d.id!==b && (chordsEqual(scMap[d.id],c) || chordsEqual(scMap2[d.id],c))))
+    if(SC_DEFS.some(d=>!d.fixed && d.id!==b && chordsEqual(scMap[d.id],c)))
       scMap[b]=emptyChord();
   });
 }
@@ -287,8 +276,6 @@ function saveShortcuts(){
     if(d.fixed) return;
     const c=scMap[d.id];
     if(!chordsEqual(c,d.def)) out[d.id]=cloneChord(c);
-    const a=scMap2[d.id]||emptyChord();
-    if(!chordsEqual(a,d.def2||emptyChord())) out[d.id+"~2"]=cloneChord(a);
   });
   try{
     if(Object.keys(out).length) lsSet("eShortcuts",JSON.stringify(out));
@@ -300,11 +287,6 @@ function scChord(id){
   if(scMap&&scMap[id]) return scMap[id];
   if(!scReady) return {code:"",key:"",ctrl:0,alt:0,shift:0,meta:0};
   return cloneChord((SC_DEFS.find(d=>d.id===id)||{}).def);
-}
-function scChord2(id){
-  if(scMap2&&scMap2[id]) return scMap2[id];
-  if(!scReady) return emptyChord();
-  return cloneChord((SC_DEFS.find(d=>d.id===id)||{}).def2||emptyChord());
 }
 function eventMatchesChord(e,c){
   if(!c||(!c.code&&!c.key)) return false;
@@ -319,7 +301,7 @@ function eventMatchesChord(e,c){
   return ek===c.key||e.key===c.key;
 }
 function eventMatchesAction(e,id){
-  return eventMatchesChord(e,scChord(id)) || eventMatchesChord(e,scChord2(id));
+  return eventMatchesChord(e,scChord(id));
 }
 function tabAddTitle(){
   return t("New tab")+" ("+formatActionChord("tabNew")+")"; /* plant:new-tab-title */
@@ -388,11 +370,9 @@ export {
   scTake,
   saveShortcuts,
   scChord,
-  scChord2,
   eventMatchesAction,
   syncShortcutTitles,
   SC_DEFS,
   scReady,
-  scMap,
-  scMap2
+  scMap
 };

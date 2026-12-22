@@ -132,7 +132,7 @@ const eq = (got, want) => got === want ? true : "got " + JSON.stringify(got) + "
    through tabCustomerName (was: tabLabel alone, when it read the raw name). */
 function paxDecls() {
   const pax = readFileSync(join(ROOT, "src", "modules", "pax-name.js"), "utf8");
-  return extractDecl(pax, "function formatPaxName(") + "\n" + extractDecl(pax, "function paxFirstName(") + "\n";
+  return pax.match(/^const PAX_.*$/gm).join("\n") + "\n" + extractDecl(pax, "function formatPaxName(") + "\n" + extractDecl(pax, "function paxFirstName(") + "\n";
 }
 function extractDecl(src, marker) {
   /* In the shell's code (tests/shell-code.cjs) a declaration is cut from the one file holding it. */
@@ -282,7 +282,7 @@ check("template.html", "1123cf9 the sheet turns a fold control as a group's turn
     return rules.length ? "missing " + rules.join(" ; ") : true;
   });
 
-/* A default desk has body.note-hover and a mouse, so a rule inside @media (hover:hover) applies
+/* A default desk has a mouse, so a rule inside @media (hover:hover) applies
    and one inside (hover:none), (pointer:coarse), a width or height breakpoint, or forced-colors
    does not. A card control is out of the tab walk when display is none, visibility is hidden or
    collapse, or content-visibility is hidden, on the control or an ancestor: those skip it, so a
@@ -443,7 +443,7 @@ check("shortcuts-list.js", "810tf5 the shortcuts list shows Ctrl+Tab, Ctrl+Shift
       const at = html.indexOf('data-sc="' + id + '"');
       const nxt = html.indexOf('data-sc="', at + 8);
       const chunk = html.slice(at, nxt < 0 ? html.length : nxt);
-      const chord = (/data-slot="1"[^>]*>([^<]*)</.exec(chunk) || [])[1] || "";
+      const chord = (/class="sc-bind[ "][^>]*>([^<]*)</.exec(chunk) || [])[1] || "";
       const label = (/class="sc-label">([^<]*)</.exec(chunk) || [])[1] || "";
       return label + "=" + chord;
     };
@@ -636,7 +636,7 @@ function cactsNode(tag, o) {
 }
 function cactsAdd(p, c) { c.parent = p; p.kids.push(c); return c; }
 function cactsTree() {
-  const html = cactsNode("html"), body = cactsAdd(html, cactsNode("body", { classes: ["note-hover"] }));
+  const html = cactsNode("html"), body = cactsAdd(html, cactsNode("body"));
   const list = cactsAdd(body, cactsNode("div", { id: "list" }));
   const card = cactsAdd(list, cactsNode("div", { classes: ["card"] }));
   const chead = cactsAdd(card, cactsNode("div", { classes: ["chead"] }));
@@ -650,7 +650,7 @@ function cactsTree() {
 function couldHit(sel) {
   const s = String(sel).toLowerCase();
   if (/(^|[^-\w])\*(?![-\w])/.test(s)) return true;
-  return ["button", "cacts", "card", "chead", "note-hover", "star-btn", "danger", "body", "html"].some(n => s.includes(n));
+  return ["button", "cacts", "card", "chead", "star-btn", "danger", "body", "html"].some(n => s.includes(n));
 }
 function balEnd(s, i, open, close) {
   let d = 0, str = 0;
@@ -848,13 +848,13 @@ function selHits(sel, el, focus) {
 }
 function matcherSelfCheck(tree) {
   const cases = [
-    ["body.note-hover .cacts [data-act=note]", tree.note, null, true],
-    ["body.note-hover .cacts [data-act=note]", tree.star, null, false],
+    ["body .card .cacts [data-act=note]", tree.note, null, true],
+    ["body .card .cacts [data-act=note]", tree.star, null, false],
     [".cacts button.star-btn", tree.star, null, true],
     [".cacts button.star-btn", tree.note, null, false],
     [".cacts button", tree.edit, null, true],
-    ["body.note-hover .cacts [data-act=note]:is(:focus,:focus-visible)", tree.note, null, false],
-    ["body.note-hover .cacts [data-act=note]:is(:focus,:focus-visible)", tree.note, tree.note, true],
+    ["body .card .cacts [data-act=note]:is(:focus,:focus-visible)", tree.note, null, false],
+    ["body .card .cacts [data-act=note]:is(:focus,:focus-visible)", tree.note, tree.note, true],
     ["body.shed-segfold #seg button:not(.on)", tree.note, null, false],
     ["[hidden]", tree.note, null, false],
     ["html.e-veiled body", tree.note, null, false],
