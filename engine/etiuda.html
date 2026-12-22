@@ -27217,6 +27217,7 @@ What is typed here stays in this browser.`;
       setSwapLock(Date.now());
       movePill(from, to);
     }, { passive: true });
+    addEventListener("pointerdown", () => setSuppressClick(false), true);
     addEventListener("pointerup", () => {
       if (!dragState) return;
       if (dragState.moved) {
@@ -28852,7 +28853,6 @@ What is typed here stays in this browser.`;
         if (e.pointerType === "touch") return;
         if (e.button !== 0) return;
         if (e.target.closest && e.target.closest("[data-editcat]")) return;
-        setSuppressClick(false);
         setDragState({ key: id, x: e.clientX, y: e.clientY, moved: false });
       };
       pills.appendChild(b);
@@ -30603,6 +30603,8 @@ What is typed here stays in this browser.`;
   function wireListPointer() {
     if (list) {
       list.addEventListener("pointerdown", (e) => {
+        cardSuppressClick = false;
+        txtSuppressClick = false;
         if (e.button !== 0) return;
         const txt = e.target.closest(".txt[data-v]");
         if (txt) {
@@ -30615,7 +30617,6 @@ What is typed here stays in this browser.`;
                 e.preventDefault();
               } catch (_) {
               }
-              txtSuppressClick = false;
               txtDrag = { mid: card2.dataset.id, vi: +txt.dataset.v, x: e.clientX, y: e.clientY, moved: false };
               return;
             }
@@ -30631,7 +30632,6 @@ What is typed here stays in this browser.`;
           e.preventDefault();
         } catch (_) {
         }
-        cardSuppressClick = false;
         cardDrag = {
           key: card.dataset.id,
           rank: card.dataset.rank,

@@ -117,9 +117,6 @@ function drawPillsCore(){
       if(e.pointerType==="touch") return;   // taps are taps - see the rail rows for the story
       if(e.button!==0) return;
       if(e.target.closest&&e.target.closest("[data-editcat]")) return;   // the pencil is not a drag handle
-      // clear any stale suppression: a drag that ended over a different pill fires its
-      // click on the container, so the flag would otherwise swallow the NEXT real click
-      setSuppressClick(false);
       setDragState({key:id,x:e.clientX,y:e.clientY,moved:false});
     };
     pills.appendChild(b);

@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 35;
+const EXPECTED = 37;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -216,6 +216,43 @@ try {
   const midSwitch = [clickShown("en"), clickShown("pl")].join("|");
   AS.putLang("en"); CM.setContentLangs(keepLangs); AS.setCards(keepCards.map(c => Object.assign({}, c)));
   check(midSwitch === wantBoth && twoGreetings, "1c2 a click copies the language its block shows, its greeting included, also while the language toggle already names the other: " + midSwitch);
+  /* 1c3: a card dragged and let go outside the list has no click of its own, and the next click on a reply is the person's. */
+  {
+    const l3 = new El("div", { id: "list" }), card3 = l3.appendChild(new Hit("div", { class: "card", "data-id": "c-where" }));
+    const head3 = card3.appendChild(new Hit("div", { class: "chead" })), b3 = card3.appendChild(new Hit("p", { class: "txt", "data-v": "0" }));
+    const win = {}, listen = globalThis.addEventListener;
+    globalThis.addEventListener = (n, fn) => { win[n] = fn; };
+    DOC.elementFromPoint = () => null;
+    DOC.documentElement.classList = { add() {}, remove() {} };
+    els["#list"] = l3; Dom.grabDom(); LP.wireListPointer();
+    globalThis.addEventListener = listen;
+    let got = null;
+    navigator.clipboard = { writeText: t => { got = t; return { then() {} }; } };
+    fire(head3, "pointerdown", { button: 0, clientX: 10, clientY: 10 });
+    win.pointermove({ clientX: 10, clientY: 90 });
+    win.pointerup({});
+    fire(b3, "pointerdown", { button: 0, clientX: 10, clientY: 40 });
+    fire(b3, "click", { button: 0 });
+    navigator.clipboard = null;
+    delete els["#list"]; delete DOC.elementFromPoint; delete DOC.documentElement.classList; Dom.grabDom();
+    check(got === WHERE, "1c3 after a card is dragged and let go outside the list, the next click on a reply copies it: " + JSON.stringify(got));
+  }
+  /* 1c4: the category pills the same: a pill dragged and let go outside the bar, then All, which no drag begins on. */
+  {
+    const PT = await import(MOD("paint.js"));
+    const heard = {}, listen = globalThis.addEventListener;
+    globalThis.addEventListener = (n, fn) => { (heard[n] = heard[n] || []).push(fn); };
+    els["#pills"] = new El("div", { id: "pills" }); Dom.grabDom(); PT.wirePillDrag();
+    globalThis.addEventListener = listen;
+    DOC.documentElement.classList = { add() {}, remove() {} };
+    const run = n => (heard[n] || []).forEach(fn => fn({ button: 0 }));
+    AS.setDragState({ key: "orders", moved: true });
+    run("pointerup");
+    const afterDrag = AS.suppressClick;
+    run("pointerdown");
+    check(afterDrag === true && AS.suppressClick === false, "1c4 a press anywhere after a pill drag leaves its own click to land: " + JSON.stringify([afterDrag, AS.suppressClick]));
+    delete els["#pills"]; delete DOC.documentElement.classList; Dom.grabDom();
+  }
   const picked = PICK.answerPick("copy", JSON.stringify({ id: "c-where", vi: 0 }));
   check(!!picked && picked.text === WHERE && !("need" in picked),
     "1d the picker is answered with the text itself, never with anything to fill: " + JSON.stringify(picked));
