@@ -1,15 +1,20 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
-import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
-import { offerUndo, t, tc, toast } from "./ui-lang.js";
+import { offerUndo, t, tc, toast, counted } from "./ui-lang.js";
+import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelMiss } from "./ed-panel.js";
+import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
+import { cardTitle } from "./card-model.js";
+import { normalizeCardIntents } from "./card-intent.js";
+import { markCutText } from "./cut-text.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { removeIntent } from "./favourites.js";
-import { catIconAuto, catIconKey, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
+import { catIconAuto, catIconKey, catIconSvg, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
 import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
@@ -264,21 +269,37 @@ function iePane(l,i,v,showComments){
   const id=f=>langFieldId("ie",f,l);
   const ph=f=>esc((IE_HINT[f]||{})[l]||"");
   const val=f=>esc(v[intentFieldKey(f,l)]||"");
+  const field=(f,label,hint)=>'<div class="mf"><label>'+esc(t(label))+'</label>'
+    +'<input id="'+id(f)+'" value="'+val(f)+'" autocomplete="off" placeholder="'+ph(f)+'">'
+    +'<small class="edp-hint">'+esc(t(hint))+'</small></div>';
   /* NAME FIRST. It is what every surface calls the intent - the panel, the dropdown and this
      dialog's own heading - so it is what you came to write. The clause is the sentence a card
      substitutes, which is a second thing about an intent rather than the first. */
   return langPane(l,i,
-    '<div class="mf"><label>'+esc(t("Nominative"))+'</label>'
-      +'<input id="'+id("topic")+'" value="'+val("topic")+'" autocomplete="off" placeholder="'+ph("topic")+'"></div>'
-    +'<div class="mf"><label>'+esc(t("Instrumental"))+'</label>'
-      +'<input id="'+id("clause")+'" value="'+val("clause")+'" autocomplete="off" placeholder="'+ph("clause")+'"></div>'
-    +(showComments
-      ? '<div class="mf"><label>Comment action</label>'
-        +'<input id="'+id("cmt")+'" value="'+val("cmt")+'" autocomplete="off" placeholder="'+ph("cmt")+'"></div>'
-      : ""));
+    field("topic","Nominative","Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.")
+    +field("clause","Instrumental","Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.")
+    +(showComments ? field("cmt","Comment action","What was done, for an internal comment. It fills {ACTION}.") : ""));
 }
-/** @param fromManage when true, cancel/save/reset/delete returns to Library */
-function openIntentEditor(idx, fromManage){
+/* The replies linked to a scenario, each opening its editor. A reply is linked in its own editor, so this list only reads. */
+function ieLinked(id){
+  return id==null ? [] : (cards||[]).filter(m=>m && normalizeCardIntents(m).indexOf(id)>=0);
+}
+function ieUsedHtml(id){
+  const list=ieLinked(id);
+  return '<div class="edp-head"><div><h3>'+esc(t("Linked replies"))+'</h3>'
+    +(list.length ? '<p>'+esc(t("Offered when this scenario is chosen. A press opens the reply's editor."))+'</p>' : "")+'</div></div>'
+    +(list.length
+      ? '<div class="edp-rows">'+list.map(m=>{
+          const hue=catSlot(m.c);
+          return '<button type="button" class="edp-row" data-reply="'+esc(m.id)+'">'
+            +'<i class="me-disc" style="--c:var(--e-c'+(hue<0?0:hue)+')">'+catIconSvg(m.c,"cat-ic")+'</i>'
+            +'<span class="edp-cut">'+esc(cardTitle(m))+'</span></button>';
+        }).join("")+'</div>'
+      : '<p class="edp-none">'+esc(t("No reply is linked yet. A reply is linked in its own editor, under Scenarios."))+'</p>');
+}
+/** @param fromManage when true, cancel/save/reset/delete returns to Library
+ *  @param onMade told the id of a scenario made here, so what asked for it can take it up */
+function openIntentEditor(idx, fromManage, onMade){
   const isNew=idx==null||idx===undefined||idx==="";
   let newId=null;
   const i=isNew?-1:+idx;
@@ -311,9 +332,16 @@ function openIntentEditor(idx, fromManage){
   openDialog({
     back: fromManage?()=>doneIntentEditor():null,
     title: isNew?"New scenario":"Edit scenario",
+    cls: "edp-card",
+    lead: '<i class="edp-kind">'+edpIcon("scenario")+'</i>',
     place: "intent",
     entry: id,
-    again: ()=>openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage),
+    again: ()=>openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
+    /* A reply linked or renamed elsewhere shows in the list. */
+    refresh: root=>{
+      const box=root && root.querySelector ? root.querySelector('[data-page="used"] > .edp-in') : null;
+      if(box) box.innerHTML=ieUsedHtml(id);
+    },
     subject: ()=>{
       if(isNew) return "";
       const at=intentIdxOfId(id);
@@ -324,17 +352,15 @@ function openIntentEditor(idx, fromManage){
     resetOn: "Discard your edits and restore the catalog wording.",
     resetOff: isCustom||isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
     nav: isNew?"":edNavHtml(),
-    body:
-    langTabs()+CONTENT_LANGS.map((l,i)=>iePane(l,i,val,showComments)).join("")+
     /* No category picker. An intent's categories are not something to choose - they are what
        the cards linked to this intent happen to be filed under, computed wherever they are
        needed. The picker set a second, parallel value that could disagree with the cards, and
        the disagreement was invisible until a pill rang green over a column of grey cards. */
-    /* The nominative is the SUBJECT of the chat as a noun phrase. The instrumental names an ACT and
-       this names a THING, so any sentence that wants a thing reads better with it; comments are one
-       use of it, not its definition. */
-    ""
-    ,actions:
+    body: edPanelHtml({label:esc(t("Sections")), sections:[
+      {key:"names", label:"Names", icon:"name", body:langTabs()+CONTENT_LANGS.map((l,i)=>iePane(l,i,val,showComments)).join("")},
+      {key:"used", label:"Linked replies", icon:"reply", body:ieUsedHtml(id)}
+    ]}),
+    actions:
       /* Same shape as the card editor: the two "undo my work" buttons together at the left, away
          from Save. Delete is offered for BUILT-IN intents as well, which it was not - Manage
          could already delete one, so the editor refusing was the surface disagreeing with
@@ -344,10 +370,30 @@ function openIntentEditor(idx, fromManage){
           'title="Delete this scenario">Delete</button>')+
         '<button type="button" class="btn mf-reset" id="ieReset">Reset</button>'+
       '</span>'+
+      '<span class="edp-status" role="status" data-i18n-skip></span>'+
       '<button type="button" class="btn" id="ieCancel" title="Close without saving any change">Cancel</button>'+
-      '<button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">Save</button>'
+      '<button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">'+(isNew?"Create":"Save")+'</button>'
   });
-  $("#ieCancel").onclick=doneIntentEditor;
+  $("#ieCancel").onclick=()=>dismissModal();
+  const panel=modalCard.querySelector(".edp");
+  const written=l=>["topic","clause"].some(f=>String(($("#"+langFieldId("ie",f,l))||{}).value||"").trim());
+  const says=()=>{
+    const have=CONTENT_LANGS.filter(written), lack=have.length ? CONTENT_LANGS.filter(l=>!written(l)) : [];
+    const n=ieLinked(id).length;
+    return {
+      names:lack.length ? {text:t("No {L} text").replace("{L}",lack.map(edLangName).join(", ")), warn:true}
+        : {text:have.length ? have.map(edLangName).join(", ") : t("not written yet")},
+      used:{text:n ? counted(n,"{N} reply","{N} replies") : t("none yet")}
+    };
+  };
+  if(panel){
+    edPanelWire(panel, {says:says, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
+      shown:()=>markCutText(panel), drawn:()=>{ edMarkTabs(panel, written); markCutText(panel); }});
+    panel.addEventListener("click",e=>{
+      const b=e.target.closest("[data-reply]");
+      if(b) hooks.openCardEditor(b.getAttribute("data-reply"));
+    });
+  }
   if($("#ieReset")) $("#ieReset").onclick=()=>{
     const from=originOf($("#ieReset")), was=packSnapshot();
     delete pack.intentOverrides[id];
@@ -374,14 +420,17 @@ function openIntentEditor(idx, fromManage){
       const k=intentFieldKey(f,l), typed=ieVal(f,l);
       next[k] = (typed!=null) ? typed : (f==="clause" ? "" : val[k]);
     }));
-    const primary=CONTENT_LANGS[0], clause=langFieldId("ie","clause",primary), topic=langFieldId("ie","topic",primary);
+    const primary=CONTENT_LANGS[0], clause=langFieldId("ie","clause",primary);
     const hasForm=next[intentFieldKey("clause",primary)] || next[intentFieldKey("topic",primary)];
-    /* The tab that is missing both forms opens itself, which says which language is wanted better
-       than a message naming it. Only the PRIMARY language is asked for, which is what makes a
-       second language additive. */
-    if(edReportMissing(!hasForm ? [{msg:"Write the nominative or the instrumental",
-      mark:()=>{ markMissing($("#"+clause)); markMissing($("#"+topic)); },
-      land:()=>langFocus(clause,primary)}] : [])) return;
+    /* Only the PRIMARY language is asked for, which is what makes a second language additive. */
+    if(!hasForm){
+      const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+clause); if(el) el.focus(); };
+      edPanelMiss(modalCard, ["topic","clause"].map((f,k)=>{
+        const el=$("#"+langFieldId("ie",f,primary));
+        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("A scenario needs a name."), land:land};
+      }));
+      return;
+    }
     if(isNew){
       newId=uid("ui:");
       pack.intentCustom.push(Object.assign({id:newId},next));
@@ -403,11 +452,13 @@ function openIntentEditor(idx, fromManage){
        index it landed at so a second Save edits it rather than adding another. */
     if(isNew){
       const at=intentIdxOfId(newId);
-      if(at>-1) edReopen(()=>openIntentEditor(at));
+      if(at>-1) edReopen(()=>{ openIntentEditor(at); edPanelSaved(modalCard); });
       else doneIntentEditor();
-    } else { edMarkClean(); refreshDialogChrome(); }   // renamed, and now resettable
+      if(onMade) onMade(newId);
+    } else { edMarkClean(); edPanelSaved(modalCard); refreshDialogChrome(); }   // renamed, and now resettable
   };
   edWireNav(displayIntentRows().map(r=>r.idx), idx, i=>openIntentEditor(i));
+  if(panel) edPanelDraw(panel);
   const focusClause=()=>{
     const el=$("#"+langFieldId("ie","clause",CONTENT_LANGS[0]));
     if(el && el.focus){

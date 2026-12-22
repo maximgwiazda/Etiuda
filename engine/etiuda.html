@@ -3087,6 +3087,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .edp-head h3{font:350 23px/1.25 var(--sans-display)}
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
 .edp-head .btn{margin-top:3px;flex:none}
+.edp-hint{color:var(--edp-di);font-size:12.5px}
 .edp-sub{font-size:13px;font-weight:600}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
@@ -3111,6 +3112,9 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp-card{--edp-ac:var(--accent-fill);--edp-acs:var(--accent-soft);--edp-act:var(--accent);--edp-card:var(--panel-raised);--edp-rail:var(--header-bg);--edp-on:var(--panel);
   --edp-ln:var(--line);--edp-ln2:var(--line-strong);--edp-in:var(--ink);--edp-di:var(--dim);--edp-fd:var(--field);--edp-am:var(--warn);--edp-rd:#b42318;--edp-dot:var(--flag)}
 :root:not([data-theme=light]) .edp-card{--edp-on:var(--field);--edp-rd:#ff8a7d}
+/* Its width before the body is mounted too: a second editor is placed by the width the card has at that moment, and two of
+   one size give no later resize to correct it. */
+.modal .modal-card.edp-card{max-width:760px}
 /* The kind's disc before the title; unsaved work's dot stands after the name. */
 .edp-card>h2>.edp-kind{width:26px;height:26px;flex:none;border-radius:50%;background:var(--edp-acs);color:var(--edp-act);display:grid;place-items:center}
 .edp-card>h2>.edp-kind .edp-ic{width:16px;height:16px}
@@ -3159,6 +3163,8 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 /* Scenarios: the ticks as a plain list, no box of its own to scroll. */
 .edp .intent-pick{max-height:none;overflow:visible;border:0;background:transparent;padding:0}
 .edp .mf .intent-pick label,.edp .intent-pick label{border-bottom:1px solid var(--edp-ln);border-radius:8px}
+.edp .me-tick{display:flex;align-items:center;gap:4px}
+.edp .me-tick>label{flex:1;min-width:0}
 /* Radios as a list: the shape of the text and the language it keeps to. */
 .edp .edp-radios{display:grid;gap:2px}
 .edp .edp-radio{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;color:var(--edp-di);font:13.5px/1.4 var(--sans);cursor:default}
@@ -9734,6 +9740,15 @@ What is typed here stays in this browser.`;
     "Not saved yet": "Jeszcze niezapisane",
     "Saved": "Zapisano",
     "Create": "Utwórz",
+    "Names": "Nazwy",
+    "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.": "Nazwa sytuacji na liście. Wypełnia {SCENARIO_NOMINATIVE}.",
+    "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.": "Czyta się po słowach „pomoc z”. Wypełnia {SCENARIO_INSTRUMENTAL}.",
+    "What was done, for an internal comment. It fills {ACTION}.": "Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
+    "Offered when this scenario is chosen. A press opens the reply's editor.": "Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
+    "No reply is linked yet. A reply is linked in its own editor, under Scenarios.": "Jeszcze żadna. Odpowiedź łączy się w jej edytorze, w części Sytuacje.",
+    "A scenario needs a name.": "Sytuacja musi mieć nazwę.",
+    "Search scenarios": "Szukaj sytuacji",
+    "No scenario has that name.": "Żadna sytuacja nie ma takiej nazwy.",
     "Add a reply: search by its title": "Dodaj odpowiedź: szukaj po tytule",
     "No reply has that title.": "Żadna odpowiedź nie ma takiego tytułu.",
     "Something is missing": "Czegoś brakuje",
@@ -23827,6 +23842,7 @@ What is typed here stays in this browser.`;
       if (!m.field) return;
       m.field.setAttribute("data-missing", m.sec);
       m.field.setAttribute("aria-invalid", "true");
+      if (!m.message) return;
       const say = p.ownerDocument.createElement("div");
       say.className = "edp-missing";
       say.setAttribute("role", "alert");
@@ -40911,6 +40927,35 @@ What is typed here stays in this browser.`;
     openCategoryEditor: () => openCategoryEditor,
     openIntentEditor: () => openIntentEditor
   });
+
+  // src/modules/ed-words.js
+  function edLangName(l) {
+    try {
+      return new Intl.DisplayNames([uiLang()], { type: "language" }).of(l) || l;
+    } catch (e) {
+      return String(l).toUpperCase();
+    }
+  }
+  function edLangTab(root, l) {
+    const b = root.querySelector('.lang-tabs button[data-l="' + l + '"]');
+    if (b) b.click();
+  }
+  function edMarkTabs(root, written) {
+    const some = CONTENT_LANGS.some(written);
+    root.querySelectorAll(".lang-tabs button[data-l]").forEach((b) => {
+      const want = some && !written(b.getAttribute("data-l"));
+      const em = b.querySelector(".ed-lack");
+      if (want && !em) {
+        const x = document.createElement("em");
+        x.className = "ed-lack";
+        x.setAttribute("data-i18n-skip", "");
+        x.textContent = t("not written yet");
+        b.appendChild(x);
+      } else if (!want && em) em.remove();
+    });
+  }
+
+  // src/modules/editors.js
   var CAT_ICON_NAME = {
     notehead: () => tc("icon", "Note"),
     beam: () => t("Two notes"),
@@ -41164,13 +41209,24 @@ What is typed here stays in this browser.`;
     const id = (f) => langFieldId("ie", f, l);
     const ph = (f) => esc((IE_HINT[f] || {})[l] || "");
     const val = (f) => esc(v[intentFieldKey(f, l)] || "");
+    const field = (f, label2, hint) => '<div class="mf"><label>' + esc(t(label2)) + '</label><input id="' + id(f) + '" value="' + val(f) + '" autocomplete="off" placeholder="' + ph(f) + '"><small class="edp-hint">' + esc(t(hint)) + "</small></div>";
     return langPane(
       l,
       i,
-      '<div class="mf"><label>' + esc(t("Nominative")) + '</label><input id="' + id("topic") + '" value="' + val("topic") + '" autocomplete="off" placeholder="' + ph("topic") + '"></div><div class="mf"><label>' + esc(t("Instrumental")) + '</label><input id="' + id("clause") + '" value="' + val("clause") + '" autocomplete="off" placeholder="' + ph("clause") + '"></div>' + (showComments ? '<div class="mf"><label>Comment action</label><input id="' + id("cmt") + '" value="' + val("cmt") + '" autocomplete="off" placeholder="' + ph("cmt") + '"></div>' : "")
+      field("topic", "Nominative", "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.") + field("clause", "Instrumental", "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.") + (showComments ? field("cmt", "Comment action", "What was done, for an internal comment. It fills {ACTION}.") : "")
     );
   }
-  function openIntentEditor(idx, fromManage) {
+  function ieLinked(id) {
+    return id == null ? [] : (cards || []).filter((m) => m && normalizeCardIntents(m).indexOf(id) >= 0);
+  }
+  function ieUsedHtml(id) {
+    const list2 = ieLinked(id);
+    return '<div class="edp-head"><div><h3>' + esc(t("Linked replies")) + "</h3>" + (list2.length ? "<p>" + esc(t("Offered when this scenario is chosen. A press opens the reply's editor.")) + "</p>" : "") + "</div></div>" + (list2.length ? '<div class="edp-rows">' + list2.map((m) => {
+      const hue = catSlot(m.c);
+      return '<button type="button" class="edp-row" data-reply="' + esc(m.id) + '"><i class="me-disc" style="--c:var(--e-c' + (hue < 0 ? 0 : hue) + ')">' + catIconSvg(m.c, "cat-ic") + '</i><span class="edp-cut">' + esc(cardTitle(m)) + "</span></button>";
+    }).join("") + "</div>" : '<p class="edp-none">' + esc(t("No reply is linked yet. A reply is linked in its own editor, under Scenarios.")) + "</p>");
+  }
+  function openIntentEditor(idx, fromManage, onMade) {
     const isNew = idx == null || idx === void 0 || idx === "";
     let newId = null;
     const i = isNew ? -1 : +idx;
@@ -41199,9 +41255,16 @@ What is typed here stays in this browser.`;
     openDialog({
       back: fromManage ? () => doneIntentEditor() : null,
       title: isNew ? "New scenario" : "Edit scenario",
+      cls: "edp-card",
+      lead: '<i class="edp-kind">' + edpIcon("scenario") + "</i>",
       place: "intent",
       entry: id,
-      again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage),
+      again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
+      /* A reply linked or renamed elsewhere shows in the list. */
+      refresh: (root) => {
+        const box = root && root.querySelector ? root.querySelector('[data-page="used"] > .edp-in') : null;
+        if (box) box.innerHTML = ieUsedHtml(id);
+      },
       subject: () => {
         if (isNew) return "";
         const at = intentIdxOfId(id);
@@ -41215,23 +41278,48 @@ What is typed here stays in this browser.`;
       resetOn: "Discard your edits and restore the catalog wording.",
       resetOff: isCustom || isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
       nav: isNew ? "" : edNavHtml(),
-      body: langTabs() + CONTENT_LANGS.map((l, i2) => iePane(l, i2, val, showComments)).join("") + /* No category picker. An intent's categories are not something to choose - they are what
+      /* No category picker. An intent's categories are not something to choose - they are what
          the cards linked to this intent happen to be filed under, computed wherever they are
          needed. The picker set a second, parallel value that could disagree with the cards, and
          the disagreement was invisible until a pill rang green over a column of grey cards. */
-      /* The nominative is the SUBJECT of the chat as a noun phrase. The instrumental names an ACT and
-         this names a THING, so any sentence that wants a thing reads better with it; comments are one
-         use of it, not its definition. */
-      "",
+      body: edPanelHtml({ label: esc(t("Sections")), sections: [
+        { key: "names", label: "Names", icon: "name", body: langTabs() + CONTENT_LANGS.map((l, i2) => iePane(l, i2, val, showComments)).join("") },
+        { key: "used", label: "Linked replies", icon: "reply", body: ieUsedHtml(id) }
+      ] }),
       actions: (
         /* Same shape as the card editor: the two "undo my work" buttons together at the left, away
            from Save. Delete is offered for BUILT-IN intents as well, which it was not - Manage
            could already delete one, so the editor refusing was the surface disagreeing with
            itself rather than a rule being enforced. */
-        '<span class="mf-left">' + (isNew ? "" : '<button type="button" class="btn danger mf-del" id="ieDelete" title="Delete this scenario">Delete</button>') + '<button type="button" class="btn mf-reset" id="ieReset">Reset</button></span><button type="button" class="btn" id="ieCancel" title="Close without saving any change">Cancel</button><button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">Save</button>'
+        '<span class="mf-left">' + (isNew ? "" : '<button type="button" class="btn danger mf-del" id="ieDelete" title="Delete this scenario">Delete</button>') + '<button type="button" class="btn mf-reset" id="ieReset">Reset</button></span><span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ieCancel" title="Close without saving any change">Cancel</button><button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">' + (isNew ? "Create" : "Save") + "</button>"
       )
     });
-    $("#ieCancel").onclick = doneIntentEditor;
+    $("#ieCancel").onclick = () => dismissModal();
+    const panel = modalCard.querySelector(".edp");
+    const written = (l) => ["topic", "clause"].some((f) => String(($("#" + langFieldId("ie", f, l)) || {}).value || "").trim());
+    const says = () => {
+      const have = CONTENT_LANGS.filter(written), lack = have.length ? CONTENT_LANGS.filter((l) => !written(l)) : [];
+      const n = ieLinked(id).length;
+      return {
+        names: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
+        used: { text: n ? counted(n, "{N} reply", "{N} replies") : t("none yet") }
+      };
+    };
+    if (panel) {
+      edPanelWire(panel, {
+        says,
+        words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
+        shown: () => markCutText(panel),
+        drawn: () => {
+          edMarkTabs(panel, written);
+          markCutText(panel);
+        }
+      });
+      panel.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-reply]");
+        if (b) hooks.openCardEditor(b.getAttribute("data-reply"));
+      });
+    }
     if ($("#ieReset")) $("#ieReset").onclick = () => {
       const from = originOf($("#ieReset")), was = packSnapshot();
       delete pack.intentOverrides[id];
@@ -41259,16 +41347,20 @@ What is typed here stays in this browser.`;
         const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
         next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
       }));
-      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary), topic = langFieldId("ie", "topic", primary);
+      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary);
       const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
-      if (edReportMissing(!hasForm ? [{
-        msg: "Write the nominative or the instrumental",
-        mark: () => {
-          markMissing($("#" + clause));
-          markMissing($("#" + topic));
-        },
-        land: () => langFocus(clause, primary)
-      }] : [])) return;
+      if (!hasForm) {
+        const land = () => {
+          edLangTab(modalCard, primary);
+          const el = $("#" + clause);
+          if (el) el.focus();
+        };
+        edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
+          const el = $("#" + langFieldId("ie", f, primary));
+          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("A scenario needs a name."), land };
+        }));
+        return;
+      }
       if (isNew) {
         newId = uid("ui:");
         pack.intentCustom.push(Object.assign({ id: newId }, next));
@@ -41292,14 +41384,20 @@ What is typed here stays in this browser.`;
       toast(isNew ? "Scenario added" : "Scenario saved");
       if (isNew) {
         const at = intentIdxOfId(newId);
-        if (at > -1) edReopen(() => openIntentEditor(at));
+        if (at > -1) edReopen(() => {
+          openIntentEditor(at);
+          edPanelSaved(modalCard);
+        });
         else doneIntentEditor();
+        if (onMade) onMade(newId);
       } else {
         edMarkClean();
+        edPanelSaved(modalCard);
         refreshDialogChrome();
       }
     };
     edWireNav(displayIntentRows().map((r) => r.idx), idx, (i2) => openIntentEditor(i2));
+    if (panel) edPanelDraw(panel);
     const focusClause = () => {
       const el = $("#" + langFieldId("ie", "clause", CONTENT_LANGS[0]));
       if (el && el.focus) {
@@ -41682,7 +41780,7 @@ What is typed here stays in this browser.`;
       const on = sel.has(id);
       const label2 = intentNavName(i) || "(empty)";
       const cats2 = primaryCatLabel(i);
-      return '<label class="' + (on ? "on" : "") + '"><input type="checkbox" value="' + esc(id) + '"' + (on ? " checked" : "") + '><span class="ip-body"><span class="ip-t">' + esc(label2) + '</span><span class="ip-cat">' + esc(cats2) + "</span></span></label>";
+      return '<div class="me-tick"><label class="' + (on ? "on" : "") + '"><input type="checkbox" value="' + esc(id) + '"' + (on ? " checked" : "") + '><span class="ip-body"><span class="ip-t">' + esc(label2) + '</span><span class="ip-cat">' + esc(cats2) + '</span></span></label><button type="button" class="edp-i" data-open-scn="' + esc(id) + '" title="' + esc(t("Edit scenario")) + '" aria-label="' + esc(t("Edit scenario")) + '">' + edpIcon("pen") + "</button></div>";
     }).join("");
     return rows || '<div class="manage-empty">' + esc(t("No scenarios available.")) + "</div>";
   }
@@ -41703,6 +41801,20 @@ What is typed here stays in this browser.`;
       const cb = lab.querySelector("input");
       lab.classList.toggle("on", !!(cb && cb.checked));
     });
+    meFindScenario(root);
+  }
+  function meFindScenario(root) {
+    const box = edScopeEl(root, "meIntents"), find = edScopeEl(root, "meFindScn");
+    if (!box || !find) return;
+    const q = String(find.value || "").trim().toLowerCase();
+    let shownRows = 0;
+    box.querySelectorAll(".me-tick").forEach((row2) => {
+      const name = row2.querySelector(".ip-t");
+      row2.hidden = !!q && !String(name ? name.textContent : "").toLowerCase().includes(q);
+      if (!row2.hidden) shownRows++;
+    });
+    const none = edScopeEl(root, "meNoScn");
+    if (none) none.hidden = !q || shownRows > 0;
   }
   function refreshMeIntentList(keepChecked, follow, root) {
     const box = edScopeEl(root, "meIntents");
@@ -41752,14 +41864,7 @@ What is typed here stays in this browser.`;
   function meLayoutHtml(m) {
     const shape = meShapeOf(m), pin = CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : "";
     const tick = (id, on) => '<input type="checkbox" id="' + id + '" hidden' + (on ? " checked" : "") + ">";
-    return meHead(t("Layout and language")) + '<div class="edp-radios" role="radiogroup" data-i18n-skip aria-label="' + esc(t("Layout")) + '">' + meRadio('data-shape="plain"', shape === "plain", t("One text"), t("One press copies all of it.")) + meRadio('data-shape="alts"', shape === "alts", t("Alternatives"), t("Several ways to say it. The agent picks one.")) + meRadio('data-shape="steps"', shape === "steps", t("Steps"), t("Sent one after another. Each press copies the next.")) + "</div>" + tick("meAlt", m.alt).replace('id="meAlt"', 'id="meAlt" data-me-alt') + tick("meSeq", m.seq).replace('id="meSeq"', 'id="meSeq" data-me-seq') + tick("meAllIntents", m.allIntents) + tick("meIntentTop", m.intentTop) + (CONTENT_LANGS.length < 2 ? "" : '<h4 class="edp-sub">' + esc(t("Language")) + '</h4><div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="' + esc(t("Language")) + '">' + meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply.")) + CONTENT_LANGS.map((l) => meRadio('data-v="' + esc(l) + '"', pin === l, t("Always {L}").replace("{L}", meLangName(l)))).join("") + "</div>");
-  }
-  function meLangName(l) {
-    try {
-      return new Intl.DisplayNames([uiLang()], { type: "language" }).of(l) || l;
-    } catch (e) {
-      return String(l).toUpperCase();
-    }
+    return meHead(t("Layout and language")) + '<div class="edp-radios" role="radiogroup" data-i18n-skip aria-label="' + esc(t("Layout")) + '">' + meRadio('data-shape="plain"', shape === "plain", t("One text"), t("One press copies all of it.")) + meRadio('data-shape="alts"', shape === "alts", t("Alternatives"), t("Several ways to say it. The agent picks one.")) + meRadio('data-shape="steps"', shape === "steps", t("Steps"), t("Sent one after another. Each press copies the next.")) + "</div>" + tick("meAlt", m.alt).replace('id="meAlt"', 'id="meAlt" data-me-alt') + tick("meSeq", m.seq).replace('id="meSeq"', 'id="meSeq" data-me-seq') + tick("meAllIntents", m.allIntents) + tick("meIntentTop", m.intentTop) + (CONTENT_LANGS.length < 2 ? "" : '<h4 class="edp-sub">' + esc(t("Language")) + '</h4><div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="' + esc(t("Language")) + '">' + meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply.")) + CONTENT_LANGS.map((l) => meRadio('data-v="' + esc(l) + '"', pin === l, t("Always {L}").replace("{L}", edLangName(l)))).join("") + "</div>");
   }
   function meFocusField(field, l) {
     langFocus(meFieldId(field, l), l);
@@ -41767,10 +41872,6 @@ What is typed here stays in this browser.`;
   function meBodyBox(l) {
     const one = $("#" + meFieldId("body", l)), alt = $("#meAlt");
     return alt && alt.checked && modalCard.querySelector('.lang-pane[data-l="' + l + '"] .me-bl-text') || one;
-  }
-  function meLangTab(l) {
-    const b = modalCard.querySelector('.lang-tabs button[data-l="' + l + '"]');
-    if (b) b.click();
   }
   function readMeLockLang() {
     const on = $("#meLockSeg .on");
@@ -41798,28 +41899,13 @@ What is typed here stays in this browser.`;
     const n = shape === "plain" ? 0 : Math.max.apply(null, [2].concat(CONTENT_LANGS.map((l) => meSplit(body(l)).length)));
     const lock = readMeLockLang();
     return {
-      content: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(meLangName).join(", ")), warn: true } : { text: have.length ? have.map(meLangName).join(", ") : t("not written yet") },
+      content: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
       cat: { text: cat ? CATS[cat] || cat : none },
-      scn: { text: ids.length ? (first || counted(1, "{N} scenario", "{N} scenarios")) + (ids.length > 1 ? " " + t("and {N} more").replace("{N}", ids.length - 1) : "") : none },
-      next: { text: next.length ? counted(next.length, "{N} reply", "{N} replies") : none },
+      scn: { text: ids.length ? (first || counted(1, "{N} scenario", "{N} scenarios")) + (ids.length > 1 ? " " + t("and {N} more").replace("{N}", ids.length - 1) : "") : none },
+      next: { text: next.length ? counted(next.length, "{N} reply", "{N} replies") : none },
       keys: { text: meWords(($("#me_k") || {}).value) || none },
-      layout: { text: (shape === "plain" ? t("one text") : (shape === "steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}", n)) + (lock ? ", " + t("always {L}").replace("{L}", meLangName(lock)) : "") }
+      layout: { text: (shape === "plain" ? t("one text") : (shape === "steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}", n)) + (lock ? ", " + t("always {L}").replace("{L}", edLangName(lock)) : "") }
     };
-  }
-  function meMarkTabs() {
-    const body = (l) => (($("#" + meFieldId("body", l)) || {}).value || "").trim();
-    const some = CONTENT_LANGS.some(body);
-    modalCard.querySelectorAll(".lang-tabs button[data-l]").forEach((b) => {
-      const want = some && !body(b.getAttribute("data-l"));
-      const em = b.querySelector(".me-lack");
-      if (want && !em) {
-        const x = document.createElement("em");
-        x.className = "me-lack";
-        x.setAttribute("data-i18n-skip", "");
-        x.textContent = t("not written yet");
-        b.appendChild(x);
-      } else if (!want && em) em.remove();
-    });
   }
   function libraryOpenCat() {
     const open = document.querySelectorAll('#screenHost .lib-list details.manage-sec[data-mg="catmac"]:not([hidden]) .mg-cat.is-open:not([hidden])[data-cat]');
@@ -41914,7 +42000,11 @@ What is typed here stays in this browser.`;
           key: "scn",
           label: "Scenarios",
           icon: "scenario",
-          body: meHead(t("Scenarios"), t("What the customer writes about. The reply is offered under each one ticked.")) + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><input type="hidden" id="meCat" data-edp-page="cat" value="' + esc(String(m.c || "")) + '">'
+          body: meHead(
+            t("Scenarios"),
+            t("What the customer writes about. The reply is offered under each one ticked."),
+            '<button type="button" class="btn edp-small" id="meNewScn" data-i18n-skip>' + edpIcon("plus") + esc(t("New scenario")) + "</button>"
+          ) + (intentOrder.filter((i) => !intentIsAway(i)).length > 12 ? '<div class="mf"><input type="text" id="meFindScn" data-ed-skip autocomplete="off" aria-label="' + esc(t("Search scenarios")) + '" placeholder="' + esc(t("Search scenarios")) + '"></div>' : "") + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><p class="edp-none" id="meNoScn" hidden>' + esc(t("No scenario has that name.")) + '</p><input type="hidden" id="meCat" data-edp-page="cat" value="' + esc(String(m.c || "")) + '">'
         },
         {
           key: "next",
@@ -41947,7 +42037,7 @@ What is typed here stays in this browser.`;
         words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
         shown: () => markCutText(panel),
         drawn: () => {
-          meMarkTabs();
+          edMarkTabs(panel, (l) => !!(($("#" + meFieldId("body", l)) || {}).value || "").trim());
           markCutText(panel);
         }
       });
@@ -41976,6 +42066,20 @@ What is typed here stays in this browser.`;
     if ($("#meAlt")) $("#meAlt").onchange = () => {
       if (margin) margin.again();
     };
+    if ($("#meFindScn")) $("#meFindScn").oninput = () => meFindScenario(modalCard);
+    if (panel) {
+      const tickMade = (made) => {
+        const root = panel.closest(".modal-card");
+        if (!root) return;
+        refreshMeIntentList(readMeIntentIds(root).concat(made), false, root);
+        edPanelDraw(panel);
+      };
+      panel.addEventListener("click", (e) => {
+        const pen = e.target.closest("[data-open-scn]");
+        if (pen) hooks.openIntentEditor(intentIdxOfId(pen.getAttribute("data-open-scn")));
+        else if (e.target.closest("#meNewScn")) hooks.openIntentEditor(null, false, tickMade);
+      });
+    }
     if ($("#meDelete")) $("#meDelete").onclick = () => {
       if (removeCard(id)) {
         render();
@@ -42061,7 +42165,7 @@ What is typed here stays in this browser.`;
           after: box && box.parentNode,
           message: say("A reply needs a text."),
           land: () => {
-            meLangTab(primary);
+            edLangTab(modalCard, primary);
             if (box) box.focus();
           }
         });

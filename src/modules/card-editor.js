@@ -7,6 +7,7 @@ import { v2PlainMarker } from "./catalog-v2.js";
 import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
+import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
@@ -14,7 +15,7 @@ import { langTabs, langPane, langFieldId, langFocus, langEndonym } from "./lang-
 import { lySet, eWhenStored } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { screenOn } from "./screen-tabs.js";
-import { t, counted, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
+import { t, counted, toast, toastRefusal, offerUndo } from "./ui-lang.js";
 import { markCutText } from "./cut-text.js";
 import { BASE_CATS, pack, savePack, ePackEpoch, packSnapshot, packUndoFor } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
@@ -164,10 +165,12 @@ function intentPickHtml(selectedIds, preferCat){
     const on=sel.has(id);
     const label=intentNavName(i)||("(empty)");
     const cats=primaryCatLabel(i);
-    return '<label class="'+(on?"on":"")+'">'+
+    return '<div class="me-tick"><label class="'+(on?"on":"")+'">'+
       '<input type="checkbox" value="'+esc(id)+'"'+(on?" checked":"")+'>'+
       '<span class="ip-body"><span class="ip-t">'+esc(label)+'</span>'+
-      '<span class="ip-cat">'+esc(cats)+'</span></span></label>';
+      '<span class="ip-cat">'+esc(cats)+'</span></span></label>'+
+      '<button type="button" class="edp-i" data-open-scn="'+esc(id)+'" title="'+esc(t("Edit scenario"))+'" aria-label="'+esc(t("Edit scenario"))+'">'+
+      edpIcon("pen")+'</button></div>';
   }).join("");
   return rows || '<div class="manage-empty">'+esc(t("No scenarios available."))+'</div>';
 }
@@ -191,6 +194,21 @@ function syncMeIntentPick(root){
     const cb=lab.querySelector("input");
     lab.classList.toggle("on", !!(cb&&cb.checked));
   });
+  meFindScenario(root);
+}
+/* The search hides the rows it does not name; a tick stays ticked whether or not its row shows. */
+function meFindScenario(root){
+  const box=edScopeEl(root, "meIntents"), find=edScopeEl(root, "meFindScn");
+  if(!box || !find) return;
+  const q=String(find.value||"").trim().toLowerCase();
+  let shownRows=0;
+  box.querySelectorAll(".me-tick").forEach(row=>{
+    const name=row.querySelector(".ip-t");
+    row.hidden=!!q && !String(name ? name.textContent : "").toLowerCase().includes(q);
+    if(!row.hidden) shownRows++;
+  });
+  const none=edScopeEl(root, "meNoScn");
+  if(none) none.hidden=!q || shownRows>0;
 }
 // `follow`: drawn only where the list differs, as another entry's change asks.
 function refreshMeIntentList(keepChecked, follow, root){
@@ -266,22 +284,14 @@ function meLayoutHtml(m){
       '<h4 class="edp-sub">'+esc(t("Language"))+'</h4>'
       +'<div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="'+esc(t("Language"))+'">'
       +meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply."))
-      +CONTENT_LANGS.map(l=>meRadio('data-v="'+esc(l)+'"', pin===l, t("Always {L}").replace("{L}",meLangName(l)))).join("")
+      +CONTENT_LANGS.map(l=>meRadio('data-v="'+esc(l)+'"', pin===l, t("Always {L}").replace("{L}",edLangName(l)))).join("")
       +'</div>');
-}
-/* A language's name in the UI's own language, lower case where that language writes it so. */
-function meLangName(l){
-  try{ return new Intl.DisplayNames([uiLang()],{type:"language"}).of(l) || l; }catch(e){ return String(l).toUpperCase(); }
 }
 function meFocusField(field,l){ langFocus(meFieldId(field,l),l); }
 /* The primary language's text box in hand: the one text, else its first block. */
 function meBodyBox(l){
   const one=$("#"+meFieldId("body",l)), alt=$("#meAlt");
   return (alt && alt.checked && modalCard.querySelector('.lang-pane[data-l="'+l+'"] .me-bl-text')) || one;
-}
-function meLangTab(l){
-  const b=modalCard.querySelector('.lang-tabs button[data-l="'+l+'"]');
-  if(b) b.click();
 }
 /** The pinned language the radios say, "" for the conversation's. */
 function readMeLockLang(){
@@ -308,30 +318,15 @@ function meSays(){
   const n=shape==="plain" ? 0 : Math.max.apply(null,[2].concat(CONTENT_LANGS.map(l=>meSplit(body(l)).length)));
   const lock=readMeLockLang();
   return {
-    content:lack.length ? {text:t("No {L} text").replace("{L}",lack.map(meLangName).join(", ")), warn:true}
-      : {text:have.length ? have.map(meLangName).join(", ") : t("not written yet")},
+    content:lack.length ? {text:t("No {L} text").replace("{L}",lack.map(edLangName).join(", ")), warn:true}
+      : {text:have.length ? have.map(edLangName).join(", ") : t("not written yet")},
     cat:{text:cat ? (CATS[cat]||cat) : none},
-    scn:{text:ids.length ? (first||counted(1,"{N} scenario","{N} scenarios"))+(ids.length>1 ? " "+t("and {N} more").replace("{N}",ids.length-1) : "") : none},
-    next:{text:next.length ? counted(next.length,"{N} reply","{N} replies") : none},
+    scn:{text:ids.length ? (first||counted(1,"{N} scenario","{N} scenarios"))+(ids.length>1 ? " "+t("and {N} more").replace("{N}",ids.length-1) : "") : none},
+    next:{text:next.length ? counted(next.length,"{N} reply","{N} replies") : none},
     keys:{text:meWords(($("#me_k")||{}).value) || none},
     layout:{text:(shape==="plain" ? t("one text") : (shape==="steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}",n))
-      +(lock ? ", "+t("always {L}").replace("{L}",meLangName(lock)) : "")}
+      +(lock ? ", "+t("always {L}").replace("{L}",edLangName(lock)) : "")}
   };
-}
-/* A language left blank beside a written one is said on its tab. */
-function meMarkTabs(){
-  const body=l=>(($("#"+meFieldId("body",l))||{}).value||"").trim();
-  const some=CONTENT_LANGS.some(body);
-  modalCard.querySelectorAll(".lang-tabs button[data-l]").forEach(b=>{
-    const want=some && !body(b.getAttribute("data-l"));
-    const em=b.querySelector(".me-lack");
-    if(want && !em){
-      const x=document.createElement("em");
-      x.className="me-lack"; x.setAttribute("data-i18n-skip","");
-      x.textContent=t("not written yet");
-      b.appendChild(x);
-    } else if(!want && em) em.remove();
-  });
 }
 /* In the Library, the one category open in Categories & cards as it shows; none or several open, null, and the editor asks. */
 function libraryOpenCat(){
@@ -422,8 +417,13 @@ function openCardEditor(id, presetCat, fromManage){
         body:meHead(t("Category"), t("Where the reply stands among the others."))
           +'<div class="cat-pick pick-one" id="meCatPick">'+cardCatPickHtml(m.c)+'</div>'},
       {key:"scn", label:"Scenarios", icon:"scenario",
-        body:meHead(t("Scenarios"), t("What the customer writes about. The reply is offered under each one ticked."))
+        body:meHead(t("Scenarios"), t("What the customer writes about. The reply is offered under each one ticked."),
+            '<button type="button" class="btn edp-small" id="meNewScn" data-i18n-skip>'+edpIcon("plus")+esc(t("New scenario"))+'</button>')
+          +(intentOrder.filter(i=>!intentIsAway(i)).length>12
+            ? '<div class="mf"><input type="text" id="meFindScn" data-ed-skip autocomplete="off" aria-label="'+esc(t("Search scenarios"))
+              +'" placeholder="'+esc(t("Search scenarios"))+'"></div>' : "")
           +'<div class="intent-pick" id="meIntents">'+intentPickHtml(linked, m.c)+'</div>'
+          +'<p class="edp-none" id="meNoScn" hidden>'+esc(t("No scenario has that name."))+'</p>'
           /* The category picked, as a field the unsaved check and the putting back of typing read. It stands after the
              scenarios, since putting it back draws their list again and the ticks have to be back first. */
           +'<input type="hidden" id="meCat" data-edp-page="cat" value="'+esc(String(m.c||""))+'">'},
@@ -455,7 +455,7 @@ function openCardEditor(id, presetCat, fromManage){
   const cardNow=()=>Object.assign({}, m, {c:readCardCatPick()||startCat, lockLang:readMeLockLang()});
   if(panel){
     edPanelWire(panel, {says:meSays, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
-      shown:()=>markCutText(panel), drawn:()=>{ meMarkTabs(); markCutText(panel); }});
+      shown:()=>markCutText(panel), drawn:()=>{ edMarkTabs(panel, l=>!!(($("#"+meFieldId("body",l))||{}).value||"").trim()); markCutText(panel); }});
     // The margin is wired again wherever the boxes it stands on are redrawn; what was answered stays answered.
     text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel),
       redrawn:()=>{ if(margin) margin.down(); margin=wireCardMargin(panel, base, silenced); }});
@@ -474,6 +474,21 @@ function openCardEditor(id, presetCat, fromManage){
     panel.addEventListener("change",()=>meLayoutMarks(panel));
   }
   if($("#meAlt")) $("#meAlt").onchange=()=>{ if(margin) margin.again(); };
+  if($("#meFindScn")) $("#meFindScn").oninput=()=>meFindScenario(modalCard);
+  if(panel){
+    /* A scenario made from here is ticked here, whichever window this editor stands in by then. */
+    const tickMade=made=>{
+      const root=panel.closest(".modal-card");
+      if(!root) return;
+      refreshMeIntentList(readMeIntentIds(root).concat(made), false, root);
+      edPanelDraw(panel);
+    };
+    panel.addEventListener("click",e=>{
+      const pen=e.target.closest("[data-open-scn]");
+      if(pen) hooks.openIntentEditor(intentIdxOfId(pen.getAttribute("data-open-scn")));
+      else if(e.target.closest("#meNewScn")) hooks.openIntentEditor(null, false, tickMade);
+    });
+  }
   if($("#meDelete")) $("#meDelete").onclick=()=>{
     // removeCard() owns the Undo and the built-in / custom split, so this cannot drift from
     // what the same action does in Manage.
@@ -552,7 +567,7 @@ function openCardEditor(id, presetCat, fromManage){
     if(!text[cardFieldKey("body",primary)]){
       const box=meBodyBox(primary);
       need.push({sec:"content", field:box, after:box && box.parentNode, message:say("A reply needs a text."),
-        land:()=>{ meLangTab(primary); if(box) box.focus(); }});
+        land:()=>{ edLangTab(modalCard,primary); if(box) box.focus(); }});
     }
     if(!c||!CATS[c]) need.push({sec:"cat", field:$("#meCatPick"), message:say("Choose a category."),
       land:()=>{ const chip=modalCard.querySelector("#meCatPick .cat-chip"); if(chip) chip.focus(); }});

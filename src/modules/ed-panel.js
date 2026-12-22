@@ -161,6 +161,7 @@ function edPanelMiss(root, list){
     if(!m.field) return;
     m.field.setAttribute("data-missing", m.sec);
     m.field.setAttribute("aria-invalid","true");
+    if(!m.message) return;
     const say=p.ownerDocument.createElement("div");
     say.className="edp-missing";
     say.setAttribute("role","alert");
