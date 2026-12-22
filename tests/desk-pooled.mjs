@@ -322,7 +322,7 @@ CASES.strandedSurface = (s, pg, main, set) => {
     const d = drawn(noProv, lang, P, ST);
     if (d.moment !== "stranded" || d.acct.indexOf("data-signin-stranded") < 0) return false;
     if (words(d.door).indexOf(B5[lang]) < 0 || words(d.acct).indexOf(B5[lang]) < 0) return false;
-    if (/only signing in waits|czeka tylko logowanie/.test(words(d.door) + words(d.acct))) return false;
+    if (/only signing in waits|czeka tylko logowanie/i.test(words(d.door) + words(d.acct))) return false;
   }
   const withProvPl = drawn(outStranded, "pl", P, ST);
   return words(withProvPl.door).indexOf("Czeka tylko logowanie.") >= 0;
