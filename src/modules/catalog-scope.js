@@ -13,7 +13,7 @@ import { settleFlags } from "./card-flag.js";
 import { catalogDocOf } from "./catalog.js";
 import { carryCardLayer } from "./card-carry.js";
 import { cardOrderTouched } from "./card-order.js";
-import { LAYER_KEYS, layerNsOf, lyDel, ssGet, ssSet, ssDel } from "./storage.js";
+import { layerNsOf, ssGet, ssSet, ssDel } from "./storage.js";
 import { TAB_KEY, tabSaveTimer, saveTabSession, tabs } from "./tabs.js";
 
 /* WHAT BELONGS TO A CATALOG, AND WHAT BECOMES OF IT WHEN THE CATALOG IN USE CHANGES. Whatever is kept by a catalog's card, scenario,
@@ -23,13 +23,13 @@ import { TAB_KEY, tabSaveTimer, saveTabSession, tabs } from "./tabs.js";
    Two things hold their own catalog's layer, because a person made them and they are there when that catalog is loaded again: the Quick
    facts draft (facts.js) and the closed conversations (tabs.js). */
 
-/* STORED, at a load, once the catalog is in (takeCatalog). `same` is another edition of the catalog in use, `loose` a load over the empty
-   desk. The layer in view is still the one before, so a key of the arriving catalog is named by its own layer. */
-function carryCatalogState(c,same,loose){
+/* STORED, at a load, once the catalog is in (activateCatalog). `same` is another edition of the catalog in use. The layer in view is
+   still the one before, so a key of the arriving catalog is named by its own layer. The empty desk's layer is left as it stands: the
+   replies made with no catalog are there again when the catalog is ejected. */
+function carryCatalogState(c,same){
   /* Ended flags leave the layer before the restart asks for the file, so the next write omits them. */
   try{ settleFlags(c, catalogDocOf(c), layerNsOf(c)); }catch(e){} /* plant:scope-flags-layer */
   if(same) carryEdition(c);
-  else if(loose) LAYER_KEYS.forEach(n=>lyDel(n));
   clearTimeout(tabSaveTimer);
   if(!same) ssDel(TAB_KEY);
 }
