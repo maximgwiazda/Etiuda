@@ -1791,6 +1791,28 @@ function renamePatiently(from, to, tries = RENAME_RETRIES) {
     }
   }
 }
+/* A FILE ANOTHER PROGRAM HOLDS IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Windows refuses its read with one of RENAME_BUSY's codes: it is
+   asked again for half a second and then thrown with `held` set, and a store that meets it writes nothing over the file and decides nothing
+   on an empty answer. Every store of the desk's own reads through here; a file missing or damaged is thrown as it came. */
+const READ_TRIES = 10;
+const HELD_AGAIN_MS = 5000;                    // what waits on a held file asks for it again after this
+let readTries = READ_TRIES;                    // one while the start waits, which asks again by itself (startWaits)
+function readOwn(file, enc) {
+  for (let i = 1; ; i++) {
+    try { return fs.readFileSync(file, enc); }
+    catch (e) {
+      if (RENAME_BUSY.indexOf(e.code) < 0) throw e; /* plant:read-held */
+      if (i >= readTries) { e.held = true; throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
+    }
+  }
+}
+/* The JSON in it, null where there is none or it does not parse; thrown while it is held. */
+function readOwnJson(file) {
+  let text = "";
+  try { text = readOwn(file, "utf8"); } catch (e) { if (e.held) throw e; return null; }
+  try { return JSON.parse(text); } catch { return null; }
+}
 async function renamePatientlyAsync(from, to) {
   for (let i = 1; ; i++) {
     try { await fs.promises.rename(from, to); return; }
@@ -6072,10 +6094,10 @@ function inviteAccepted(j) {
   if (inv.rt && inv.inv) { /* plant:invite-spent-kept */
     try {
       const stateFile = relayMirrorOf(inv.rt) + ".json";
-      const st = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+      const st = JSON.parse(readOwn(stateFile, "utf8"));
       if (st && st.tokenUsedIds && st.tokenUsedIds[inv.inv] === true) return true;
       if (st && st.tokenUsed === true && (!st.tokenUsedIds || Object.keys(st.tokenUsedIds).length === 0)) return true;
-    } catch { /* mirror absent or damaged */ }
+    } catch (e) { if (e.held) return true; /* mirror absent or damaged; one held is taken as accepted, so the request is withdrawn */ }
   }
   return false;
 }
@@ -6090,9 +6112,9 @@ function requestSent(j) {
   if (known && (channelProgram.inviteSent(inv.inv) === true || channelProgram.replyLost(inv.inv) === true)) return true;
   if (inv.rt) {
     try {
-      const st = JSON.parse(fs.readFileSync(relayMirrorOf(inv.rt) + ".json", "utf8"));
+      const st = JSON.parse(readOwn(relayMirrorOf(inv.rt) + ".json", "utf8"));
       return !!st && ((st.invitedIds && st.invitedIds[inv.inv] === true) || (st.replyLostIds && st.replyLostIds[inv.inv] === true));
-    } catch { /* mirror absent or damaged */ }
+    } catch (e) { if (e.held) return true; /* mirror absent or damaged */ }
   }
   return !known;
 }
@@ -6979,7 +7001,8 @@ function relayRun() {
   const team = want.team, mirror = relayMirrorOf(want.rt);
   try { fs.mkdirSync(mirror, { recursive: true }); }
   catch (e) { teamSay("the folder for the team's files on this computer, " + mirror + ", could not be made - " + e.message); relayAt = ""; return null; }
-  relayChannel = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
+  let made = null;
+  try { made = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
     rt: want.rt, url: want.url, mirror: mirror, stateFile: mirror + ".json", write: writeReplacing,
     pin: () => { const now = pinFor(want) || pin; return { teamId: team, rt: want.rt, lead: { keyId: now.keyId, public: now.public } }; },
     me: () => {
@@ -7113,7 +7136,19 @@ function relayRun() {
     },
     request: relayRequest, connect: relayConnect,
     say: line => teamSay("team " + team + ": " + line),
-  }));
+  })); }
+  catch (e) {
+    relayAt = "";
+    signinRelaySeatIo(null);
+    if (!e.held) throw e;
+    /* Another program holds the channel's record: no channel opens on an empty one, and the record is asked for again. */
+    teamSay("team " + team + ": " + mirror + ".json is held by another program, so the server is not reached yet - " + e.message);
+    clearTimeout(relayTimer);
+    relayTimer = setTimeout(() => { relayTimer = null; relayRun(); }, HELD_AGAIN_MS); /* plant:relay-held-again */
+    if (relayTimer.unref) relayTimer.unref();
+    return null;
+  }
+  relayChannel = made;
   relayChannel.start();
   return relayChannel;
 }
