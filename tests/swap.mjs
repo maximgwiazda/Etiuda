@@ -121,7 +121,8 @@ const STANDING = () => [...document.querySelectorAll(".modal:not([hidden]), .bub
 async function fingerprint(q) {
   return q.evaluate((vol, volMarkup) => {
     const tabIds = (typeof tabs !== "undefined" && Array.isArray(tabs)) ? tabs.map(t => t.id) : [];
-    const mask = s => { let o = String(s); tabIds.forEach((id, i) => { o = o.split(id).join("TAB" + i); }); return o; };
+    const convIds = tabIds.length ? tabs.map(t => t.conv).filter(Boolean) : [];
+    const mask = s => { let o = String(s); tabIds.forEach((id, i) => { o = o.split(id).join("TAB" + i); }); convIds.forEach((id, i) => { o = o.split(id).join("CONV" + i); }); return o; };
     const store = {};
     Object.keys(localStorage).sort().forEach(k => { store["ls:" + k] = mask(localStorage.getItem(k)); });
     Object.keys(sessionStorage).sort().forEach(k => { store["ss:" + k] = mask(sessionStorage.getItem(k)); });
@@ -467,6 +468,8 @@ try {
      person presses it, and the Undo gives both back, on screen as well as in storage. */
   try {
     const q = await page();
+    /* A Windows that asks for reduced motion keeps the desk still by itself. */
+    await q.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
     await q.evaluate(() => { lsSet("eTheme", "light"); lsSet("eMotionOff", "1"); applyPrefs(); });
     await sleep(400);
     const had = await q.evaluate(() => document.documentElement.dataset.theme || "");

@@ -21,7 +21,7 @@
  *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
  *   rename-language          the Library's category row writes the name in the language it shows
  *   facts-edition            an edited Quick facts takes the new edition's words in, keeping the desk's own
- *   facts-own, facts-none    only what the desk wrote stays of an edited Quick facts over a revision, and a clash is said
+ *   facts-own, facts-none, facts-blank  only what the desk wrote stays of an edited Quick facts over a revision, and a clash is said
  *   facts-draft              an edit not yet saved takes the revision's words in at Save
  *   facts-kept               one the desk was ended over, given back at its next start, takes in what a revision or the person's other
  *                            computer changed meanwhile as it opens, and so does one left open as the change arrives
@@ -48,7 +48,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 35;
+const EXPECTED = 36;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -355,6 +355,10 @@ async function main() {
     const r = await factsOwn(MINE, SECOND), t = r.lines.join("|");
     check(t === "Fee 12|Fee 10, ask first|Old line|Hours 9, mine|Desk open|End|New closing day|My own note" && r.said,
       "facts-own a line the desk moved follows the catalog, a line both changed keeps the catalog's first, a line it withdrew stays only where the desk changed it, and it is said", r);
+  }
+  {
+    const r = await factsOwn(["Fee 10", ""].concat(FIRST.slice(1)), ["Fee 12"].concat(FIRST.slice(1))), t = r.lines.join("|");
+    check(t === "Fee 12||Old line|Hours 9|Desk open|Call 111|End" && !r.said, "facts-blank an empty line the desk put in stays over a revision of another line, and nothing is said", r);
   }
   {
     const r = await factsOwn(MINE, null), t = r.lines.join("|");
