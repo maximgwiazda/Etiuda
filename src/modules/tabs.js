@@ -1,6 +1,6 @@
 import { CATS, CONTENT_LANGS, intentCount } from "./content-model.js";
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
-import { findCard } from "./card-model.js";
+import { findCard, rewordHand, rewordHeld } from "./card-model.js";
 import { applyCut, cutSides } from "./cut-text.js";
 import { ICON_TAB_X, ICON_TAB_ADD } from "./icons.js";
 import { mgReduceMotion, E_EASE, dismissNode } from "./motion.js";
@@ -79,6 +79,8 @@ wireScreenTabsReturn(id => {
 function blankTab(who){
   return {
     id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    /* The conversation itself: a cleared tab keeps its id and starts another, and one brought back keeps its own. */
+    conv:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),
     title:"",
     customName:"",
     /* Seeded from the language on screen, which at boot is the one restored from storage and
@@ -555,6 +557,7 @@ function applyTab(tb){
   if(!tb) return;
   if(screenOn) clearScreenOn(false);
   activeTabId=tb.id;
+  rewordHand(tb.conv);
   setPrevTabId(tb.id);
   if(pax) pax.value=tb.pax||"";
   if(roleSel) roleSel.value=tb.who||"";
@@ -823,7 +826,7 @@ function closeTab(id, ev){
   if(id===activeTabId) snapshotActiveTab();
   if(tabs.length===1){
     const keepId=tabs[0].id;
-    if(tabHasWork(tabs[0])) keepClosed({ tab:tabs[0], idx:0, cleared:true });
+    if(tabHasWork(tabs[0]) || rewordHeld(tabs[0].conv)) keepClosed({ tab:tabs[0], idx:0, cleared:true });
     tabs[0]=Object.assign(blankTab(),{id:keepId});
     applyTab(tabs[0]);
     saveTabSession();
@@ -892,7 +895,7 @@ function betweenConversations(){
    already produces, and it keeps that tab's id so the strip does not blink. */
 function closeAllTabs(){
   snapshotActiveTab();
-  if(tabs.some(tabHasWork)) keepClosed({ all:tabs, active:activeTabId });
+  if(tabs.some(tb=>tabHasWork(tb) || rewordHeld(tb.conv))) keepClosed({ all:tabs, active:activeTabId });
   const keepId=tabs[0]?tabs[0].id:null;
   tabs=[keepId?Object.assign(blankTab(),{id:keepId}):blankTab()];
   applyTab(tabs[0]);

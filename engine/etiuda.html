@@ -8066,6 +8066,9 @@ What is typed here stays in this browser.`;
     putOverride: () => putOverride,
     reorderMacroBlocks: () => reorderMacroBlocks,
     reverseBlockIndex: () => reverseBlockIndex,
+    rewordConv: () => rewordConv,
+    rewordHand: () => rewordHand,
+    rewordHeld: () => rewordHeld,
     rewordKeep: () => rewordKeep,
     rewordShown: () => rewordShown,
     rewordSig: () => rewordSig,
@@ -13352,10 +13355,22 @@ What is typed here stays in this browser.`;
     const want = ls.indexOf(p) > -1 ? p : tab === void 0 ? lang : tab;
     return cardText(m, "body", want) ? want : ls[0];
   }
-  var REWORDED = /* @__PURE__ */ new Map();
+  var rwKept = /* @__PURE__ */ new Map();
+  var rwHand = "";
+  function rewordHand(conv) {
+    rwHand = String(conv || "");
+  }
+  function rewordConv() {
+    return rwHand;
+  }
+  var rwAt = (id, conv) => (conv === void 0 ? rwHand : conv) + "\n" + id;
+  var REWORDED = { get: (id) => rwKept.get(rwAt(id)), delete: (id) => rwKept.delete(rwAt(id)) };
+  function rewordHeld(conv) {
+    return [...rwKept.keys()].some((k) => k.startsWith(conv + "\n"));
+  }
   var rewordN = 0;
-  function rewordKeep(id, r) {
-    REWORDED.set(id, Object.assign({}, r, { n: ++rewordN }));
+  function rewordKeep(id, r, conv) {
+    rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));
   }
   function rewordSig(id) {
     const r = REWORDED.get(id);
@@ -15290,6 +15305,8 @@ What is typed here stays in this browser.`;
   function blankTab(who) {
     return {
       id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      /* The conversation itself: a cleared tab keeps its id and starts another, and one brought back keeps its own. */
+      conv: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       title: "",
       customName: "",
       /* Seeded from the language on screen, which at boot is the one restored from storage and
@@ -15770,6 +15787,7 @@ What is typed here stays in this browser.`;
     if (!tb) return;
     if (screenOn) clearScreenOn(false);
     activeTabId = tb.id;
+    rewordHand(tb.conv);
     setPrevTabId(tb.id);
     if (pax) pax.value = tb.pax || "";
     if (roleSel) roleSel.value = tb.who || "";
@@ -16016,7 +16034,7 @@ What is typed here stays in this browser.`;
     if (id === activeTabId) snapshotActiveTab();
     if (tabs.length === 1) {
       const keepId = tabs[0].id;
-      if (tabHasWork(tabs[0])) keepClosed({ tab: tabs[0], idx: 0, cleared: true });
+      if (tabHasWork(tabs[0]) || rewordHeld(tabs[0].conv)) keepClosed({ tab: tabs[0], idx: 0, cleared: true });
       tabs[0] = Object.assign(blankTab(), { id: keepId });
       applyTab(tabs[0]);
       saveTabSession();
@@ -16073,7 +16091,7 @@ What is typed here stays in this browser.`;
   }
   function closeAllTabs() {
     snapshotActiveTab();
-    if (tabs.some(tabHasWork)) keepClosed({ all: tabs, active: activeTabId });
+    if (tabs.some((tb) => tabHasWork(tb) || rewordHeld(tb.conv))) keepClosed({ all: tabs, active: activeTabId });
     const keepId = tabs[0] ? tabs[0].id : null;
     tabs = [keepId ? Object.assign(blankTab(), { id: keepId }) : blankTab()];
     applyTab(tabs[0]);
@@ -30258,7 +30276,7 @@ What is typed here stays in this browser.`;
     if (!m || !menu || menu.id !== id || !h || typeof h.reword !== "function") return;
     const L = cardLang(m), from = cardText(m, "body", L);
     if (!from) return;
-    const mine = ++rwAsk;
+    const mine = ++rwAsk, conv = rewordConv();
     menu.el.querySelectorAll("button[data-rw-act]").forEach((b) => b.classList.toggle("tour-sel", b.getAttribute("data-rw-act") === act));
     say(t("Waiting for the service at {ADDRESS}…"));
     const why = (r) => r && r.why;
@@ -30278,7 +30296,7 @@ What is typed here stays in this browser.`;
       const now = findCard(id);
       closeRewordMenu();
       if (!now || cardText(now, "body", L) !== from) return;
-      rewordKeep(id, { L, from, text: r.text, act, at: eLayer() });
+      rewordKeep(id, { L, from, text: r.text, act, at: eLayer() }, conv);
       hooks.rebuildCards();
     }, () => {
       if (mine === rwAsk && rwMenu === menu) fail(null);

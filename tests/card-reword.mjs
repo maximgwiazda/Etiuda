@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 31;
+const EXPECTED = 33;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -539,12 +539,67 @@ try {
     await d.close(); await pl.close();
   }
 
+  /* cr15, cr16: a paraphrase is the conversation's it was made in, and no other's. */
+  {
+    const p = await desk({});
+    const look = async () => { await sleep(150); const f = await cardFace(p, PLAIN); return !!(f && f.on && f.text.indexOf(MARK) > -1); };
+    const copied = async () => { await p.evaluate(() => { window.__clip.length = 0; }); await p.click(cardSel(PLAIN) + " > .txt"); await sleep(120);
+      return (await p.evaluate(() => window.__clip.join())).indexOf(MARK) > -1; };
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const seen = { made: await look() };
+    const A = await p.evaluate(() => window.tabs[0].id);
+    await p.evaluate(() => window.addTab());
+    seen.other = await look();
+    seen.otherCopy = await copied();
+    seen.otherRow = await p.evaluate(MARK => window.pickRows("").some(r => r.x.indexOf(MARK) > -1), MARK);
+    const B = await p.evaluate(() => window.tabs[1].id);
+    await p.evaluate(id => window.switchTab(id), A);
+    seen.back = await look();
+    seen.backCopy = await copied();
+    await p.evaluate(id => window.closeTabById(id), A);
+    seen.closed = await look();
+    await p.evaluate(() => window.reopenClosedTab());
+    seen.reopened = await look();
+    await p.evaluate(() => window.restartDesk());
+    await sleep(600);
+    seen.restarted = await look();
+    await p.evaluate(id => window.closeTabById(id), B);
+    await p.evaluate(id => window.closeTabById(id), A);
+    seen.cleared = await look();
+    await p.evaluate(() => window.reopenClosedTab());
+    seen.broughtBack = await look();
+    check(JSON.stringify(seen) === JSON.stringify({ made: true, other: false, otherCopy: false, otherRow: false, back: true, backCopy: true, closed: false,
+      reopened: true, restarted: true, cleared: false, broughtBack: true }),
+      "cr15 a paraphrase is shown, offered and copied in its conversation alone, and closing, bringing back and starting the desk again in place take it with that conversation", seen);
+    await p.close();
+  }
+  {
+    const p = await desk({});
+    const body = await raw(p, PLAIN);
+    await openMenu(p, PLAIN);
+    await p.evaluate(text => { window.__answer = () => new Promise(r => setTimeout(() => r({ ok: true, text }), 400)); }, rewordOf(body));
+    await p.click('#eReword button[data-rw-act="shorter"]');
+    const A = await p.evaluate(() => window.tabs[0].id);
+    /* No frame is painted from here, as in a window covered by the chat, so the menu has not yet left when the answer comes. */
+    await p.evaluate(() => { window.requestAnimationFrame = () => 1; });
+    await p.evaluate(() => window.addTab());
+    await sleep(700);
+    const there = await cardFace(p, PLAIN);
+    await p.evaluate(id => window.switchTab(id), A);
+    await sleep(150);
+    const home = await cardFace(p, PLAIN);
+    check(!there.on && home.on && home.text.indexOf(MARK) > -1,
+      "cr16 an answer that arrives with another conversation in front, before the menu has left, is kept for the one that asked", { there: there.on, home: home.on });
+    await p.close();
+  }
+
   /* cr10 the plants, on copies of the built page */
   const plants = [
     ["names", "if (!String(to || \"\").trim() || rewordTokens(from) !== rewordTokens(to)) return false;", "if (!String(to || \"\").trim()) return false;"],
     ["parts", "    if (a.length !== b.length) return false;\n", "\n"],
     ["filled", "const L = cardLang(m), from = cardText(m, \"body\", L);", "const L = cardLang(m), from = fill(cardText(m, \"body\", L), m, false, L);"],
-    ["stored", "REWORDED.set(id, Object.assign({}, r, { n: ++rewordN }));", "REWORDED.set(id, Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
+    ["stored", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
     ["words", "No result came back from {ADDRESS}. The reply is as it was.", "No answer from {ADDRESS}. The card is as it was."],

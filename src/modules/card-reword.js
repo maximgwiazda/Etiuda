@@ -1,8 +1,8 @@
 /* REWORD ON A CARD: a card's words reworded by the organisation's own model at a press, shown in place of the card's own until
    Approve, which keeps them as the person's edit through the editor's rule, or Revert, which shows the card as it was.
-   Untouched, the rewording lasts until the page is next opened: it is kept in card-model.js's REWORDED, in this page's memory
-   alone, and written nowhere. The button and the menu exist only while the shell names the service it sends to (aiState). */
-import { REWORDED, rewordKeep, rewordShown, findCard, baseCard, cardText, cardLang, overrideAgainstBase, putOverride, stampChanged, splitPartsRaw } from "./card-model.js";
+   Untouched, the rewording lasts until the page is next opened, in the conversation it was asked in: it is kept by card-model.js,
+   in this page's memory alone, and written nowhere. The button and the menu exist only while the shell names the service it sends to (aiState). */
+import { REWORDED, rewordKeep, rewordShown, rewordConv, findCard, baseCard, cardText, cardLang, overrideAgainstBase, putOverride, stampChanged, splitPartsRaw } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { VAR_TOKEN_RE } from "./variables.js";
 import { pack, savePack } from "./pack.js";
@@ -145,7 +145,7 @@ function rewordPress(id,act,how,say){
   if(!m || !menu || menu.id!==id || !h || typeof h.reword!=="function") return;
   const L=cardLang(m), from=cardText(m,"body",L); /* plant:reword-card-raw */
   if(!from) return;
-  const mine=++rwAsk;
+  const mine=++rwAsk, conv=rewordConv();
   menu.el.querySelectorAll("button[data-rw-act]").forEach(b=>b.classList.toggle("tour-sel", b.getAttribute("data-rw-act")===act));
   say(t("Waiting for the service at {ADDRESS}…"));
   /* Each case where nothing was sent says so (the service paused, words over 4000 characters, the person's switch off at the press, the
@@ -173,7 +173,7 @@ function rewordPress(id,act,how,say){
     const now=findCard(id);
     closeRewordMenu();
     if(!now || cardText(now,"body",L)!==from) return;
-    rewordKeep(id, {L:L, from:from, text:r.text, act:act, at:eLayer()});
+    rewordKeep(id, {L:L, from:from, text:r.text, act:act, at:eLayer()}, conv);
     hooks.rebuildCards();
   }, ()=>{ if(mine===rwAsk && rwMenu===menu) fail(null); });
 }
