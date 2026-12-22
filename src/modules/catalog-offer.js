@@ -43,7 +43,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
-import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, heldChangedHands, signedByWriter, leadsAsked, AUTHOR_PRINT, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, heldChangedHands, handsMayDiffer, signedByWriter, leadsAsked, AUTHOR_PRINT, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
@@ -1044,7 +1044,7 @@ function leadNextMaybe(c,src,active){
   if(src.offTeam) return false; /* plant:lead-next-team */
   const doc=catalogDocOf(c), signed=!!(doc && doc.sig && doc.sig.keyId);
   if(!isCatalogUpdate(c,active) || String(c.id||"")==="" || String(c.id)!==String(active.id||"") || !signed) return false;
-  return heldChangedHands(String(c.id)) || +c.rev>(+active.rev||0) && !catalogEditionOlder(c.version,active.version);
+  return handsMayDiffer(String(c.id)) || +c.rev>(+active.rev||0) && !catalogEditionOlder(c.version,active.version);
 }
 /* Newer than the catalog in use by its number, or, where somebody else writes it now, that writer's whatever its number. */
 function leadDue(c,held){ return heldChangedHands(String(c.id||"")) ? signedByWriter(c) : +c.rev>(+held.rev||0); }

@@ -1400,8 +1400,8 @@ function createCore(deps) {
     const live = new Set(authorRows().map(r => r.by.author.keyId));
     for (const [k, s] of store.list("ses:")) if (s && s.author === true && !live.has(s.key)) store.del(k);
   }
-  /* What a row says to its author and to the lead: the permission, the blob now in its slot, the revision number last taken and when. */
-  const authorView = r => ({ by: r.by, cur: r.cur, rev: r.rev, at: r.at });
+  /* What a row says to its author and to the lead: the permission, the blob now in its slot, the author's own last taken, its number and when. */
+  const authorView = r => ({ by: r.by, cur: r.cur, last: r.last || null, rev: r.rev, at: r.at });
 
   /* THE LEAD NAMES WHO ELSE MAY WRITE A CATALOG OF THIS TEAM, replacing the last list. Signed by the lead, fresh and later than the last
      taken; each permission is also the lead's own, for this relay team, and no two name one slot. One that ended is never opened again: it is
@@ -1437,7 +1437,7 @@ function createCore(deps) {
         const had = store.get("author:" + x.by.slot);
         const held = x.over !== null ? store.get("blob:" + x.over) : undefined;
         store.put("author:" + x.by.slot, plain(had) ? Object.assign({}, had, { by: x.by })
-          : { by: x.by, cur: held && (held.root === true || held.author === x.by.slot) ? held.id : null, rev: 0, at: null });
+          : { by: x.by, cur: held && (held.root === true || held.author === x.by.slot) ? held.id : null, last: null, rev: 0, at: null });
       }
       dropAuthorSessions();
     });
@@ -2826,7 +2826,7 @@ function createCore(deps) {
       const heldOld = m.supersedes === null || keepHeld ? undefined : store.get("held:" + m.supersedes);
       if (heldOld) release(heldOld, drop); /* plant:held-supersede */
       /* The slot follows whatever replaces its blob: the author's next revision, or the lead's own sealing of it again. */
-      if (j.a.author) store.put("author:" + j.a.author.by.slot, Object.assign({}, j.a.author, { cur: m.id, rev: m.rev, at: now }));
+      if (j.a.author) store.put("author:" + j.a.author.by.slot, Object.assign({}, j.a.author, { cur: m.id, last: m.id, rev: m.rev, at: now }));
       else if (j.a.lead && m.supersedes !== null)
         for (const r of authorRows()) if (r.cur === m.supersedes) store.put("author:" + r.by.slot, Object.assign({}, r, { cur: m.del ? null : m.id }));
       if (j.a.lead && m.epoch > j.a.team.epoch) store.put("team", Object.assign({}, j.a.team, { epoch: m.epoch }));

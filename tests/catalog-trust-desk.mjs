@@ -2681,7 +2681,7 @@ async function parent() {
     };
     const START83 = ["desk", "boot", "settle", "offer", "wait:2600"], view83 = o => [o.heldRev, o.heldAtEnd];
     const mine83 = [lets83(AUTHOR83, AID83, ID)];
-    /* The leader's rev 5 is in use, the author's rev 2 is taken; then the author's rev 3; then the leader stops the author and puts rev 2 back. */
+    /* The leader's rev 5 is in use, the author's rev 2 is taken; then the author's rev 3. */
     const led5 = Object.assign(ed1(), { rev: 5 }), a83 = desk83(sign(led5));
     put83(a83.lab, byAuthor83(rev83(2)), mine83);
     const A83 = run(a83.lab, START83), A83b = run(a83.lab, ["library"]), A83k = row(A83b, "lamp.ec");
@@ -2692,11 +2692,15 @@ async function parent() {
       && B83.reloaded === true && same(view83(B83b), [3, V2.V2_SIG_VALID]) && !errs82(...a83.setup, A83, A83b, B83, B83b).length,
       "83a an author the leader lets write the catalog is taken for it: the first of theirs loads by itself over the leader's higher number, the next as any next one, its row naming the author's signature: "
       + JSON.stringify({ first: a83.setup[0].heldRev, started: A83.reloaded, asked: (A83.offers[0] || {}).title || "", held: view83(A83b), row: said(A83k), next: view83(B83b), errors: errs82(...a83.setup, A83, A83b, B83, B83b) }));
-    put83(a83.lab, sign(rev83(2)), null);
-    const C83 = run(a83.lab, START83), C83b = run(a83.lab, ["library"]), C83k = row(C83b, "lamp.ec");
-    check(C83.reloaded === true && !(C83.offers[0] || {}).shown && same(view83(C83b), [2, V2.V2_SIG_VALID]) && !!C83k && C83k.key.word === "Signed by the team leader" && !errs82(C83, C83b).length,
+    /* The leader's rev 1, the author's 2 and 3; then the leader stops the author and puts rev 2 back. */
+    const b83 = desk83(sign(Object.assign(ed1(), { rev: 1 })));
+    for (const rev of [2, 3]) { put83(b83.lab, byAuthor83(rev83(rev)), mine83); run(b83.lab, START83); }
+    const had83 = run(b83.lab, ["library"]).heldRev;
+    put83(b83.lab, sign(rev83(2)), null);
+    const C83 = run(b83.lab, START83), C83b = run(b83.lab, ["library"]), C83k = row(C83b, "lamp.ec");
+    check(had83 === 3 && C83.reloaded === true && !(C83.offers[0] || {}).shown && same(view83(C83b), [2, V2.V2_SIG_VALID]) && !!C83k && C83k.key.word === "Signed by the team leader" && !errs82(C83, C83b).length,
       "83b the author stopped, the leader's own put back loads by itself under its lower number and is the leader's from then on: "
-      + JSON.stringify({ started: C83.reloaded, asked: (C83.offers[0] || {}).title || "", held: view83(C83b), row: said(C83k), errors: errs82(C83, C83b) }));
+      + JSON.stringify({ had: had83, started: C83.reloaded, asked: (C83.offers[0] || {}).title || "", held: view83(C83b), row: said(C83k), errors: errs82(C83, C83b) }));
     /* Each of these is a higher number over the leader's rev 5: none loads, whatever it says. */
     const higher = Object.assign(plain2(), { rev: 9 }), stranger83 = lets83(AUTHOR83, AID83, ID, OTHER83);
     const WRONG83 = [["a stranger's key", byAuthor83(higher, OTHER83, OID83), mine83], ["a stranger under the author's key id", byAuthor83(higher, OTHER83, AID83), mine83],

@@ -24628,6 +24628,7 @@ What is typed here stays in this browser.`;
   __export(catalog_trust_exports, {
     AUTHOR_PRINT: () => AUTHOR_PRINT,
     catalogTrust: () => catalogTrust,
+    handsMayDiffer: () => handsMayDiffer,
     heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
@@ -24659,7 +24660,7 @@ What is typed here stays in this browser.`;
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
   var trustLeadsSeen = "";
-  var trustLeadRows = [];
+  var trustLeadRows = null;
   var heldPrintOf = { pub: "", print: "" };
   function leadsMarkOf(leads) {
     return (leads || []).map((l) => String(l && l.keyId || "") + ":" + String(l && l.public || "") + (l && l.catalog !== void 0 ? "@" + String(l.catalog) : "")).join(",");
@@ -24895,6 +24896,9 @@ What is typed here stays in this browser.`;
       return t("The catalog loaded now is signed, and this revision is not.");
     if (state === V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
     return "";
+  }
+  function handsMayDiffer(id) {
+    return trustLeadRows === null || heldChangedHands(id);
   }
 
   // src/modules/tour.js
@@ -43943,7 +43947,7 @@ What is typed here stays in this browser.`;
     if (src.offTeam) return false;
     const doc = catalogDocOf(c), signed2 = !!(doc && doc.sig && doc.sig.keyId);
     if (!isCatalogUpdate(c, active) || String(c.id || "") === "" || String(c.id) !== String(active.id || "") || !signed2) return false;
-    return heldChangedHands(String(c.id)) || +c.rev > (+active.rev || 0) && !catalogEditionOlder(c.version, active.version);
+    return handsMayDiffer(String(c.id)) || +c.rev > (+active.rev || 0) && !catalogEditionOlder(c.version, active.version);
   }
   function leadDue(c, held2) {
     return heldChangedHands(String(c.id || "")) ? signedByWriter(c) : +c.rev > (+held2.rev || 0);

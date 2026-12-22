@@ -188,7 +188,7 @@ console.log("\n1. what the permission lets the author do");
   const again = await putRoot(w, lead, "harbour-lamps.ec", "{}", { supersedes: two.id });
   check(again.status === 200, "the leader's file takes the author's place", said(again));
   const seen = await hello(w, w.author);
-  check(seen.json.authors[0].cur === again.id && seen.json.authors[0].rev === 4, "the author is told the blob now in the slot, and the number it last sent", seen.json.authors);
+  check(seen.json.authors[0].cur === again.id && seen.json.authors[0].last === two.id && seen.json.authors[0].rev === 4, "the author is told the blob now in the slot, its own last one and that number", seen.json.authors);
   const next = await put(w, w.author, seen.json.session, by, { rev: 5, supersedes: again.id });
   check(next.status === 200, "and its next revision takes that one's place", said(next));
 }

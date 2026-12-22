@@ -18,7 +18,7 @@ const AUTHORED_KEY="CatalogAuthored";
 const TRUST_WAIT_MS=2000;
 const TRUST_OF=(typeof WeakMap==="function")?new WeakMap():null;
 /* The leads the host last answered, as one string: a check made under other leads is made again (catalogTrust). */
-let trustLeadsSeen="", trustLeadRows=[];
+let trustLeadsSeen="", trustLeadRows=null;
 /* The public the catalog in use was held under and its print (heldCatalogPrint). */
 let heldPrintOf={pub:"", print:""};
 function leadsMarkOf(leads){ return (leads||[]).map(l=>String(l&&l.keyId||"")+":"+String(l&&l.public||"")+(l&&l.catalog!==undefined ? "@"+String(l.catalog) : "")).join(","); }
@@ -240,6 +240,8 @@ function trustOfferLine(state,updating,led){
   return "";
 }
 
+/* False only once the leads are known: before that a file of the held catalog may be the writer's, and is judged when it verifies. */
+function handsMayDiffer(id){ return trustLeadRows===null || heldChangedHands(id); }
 export {
   heldPrintKnown,
   catalogTrust,
@@ -256,6 +258,7 @@ export {
   signedAsHeld,
   signedByLead,
   heldChangedHands,
+  handsMayDiffer,
   signedByWriter,
   leadsAsked,
   heldFromLead,
