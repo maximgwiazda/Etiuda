@@ -24,7 +24,7 @@ import { activeHeard, tabPathStep } from "./tabs.js";
 import { useEditionMark } from "./edition-marks.js";
 import { answerChoice, hasChoice } from "./choices.js";
 import { refreshEditionBar } from "./revision.js";
-import { flagPressed, showFlagAnswer } from "./card-flag-desk.js";
+import { flagPressed, flagLineAct } from "./card-flag-desk.js";
 import { sharePressed, openInboxBubble } from "./card-share.js";
 import { eHost, eHotkey, eHotkeyLabel } from "./host.js";
 import { nsGet, nsSet } from "./storage.js";
@@ -306,7 +306,7 @@ function wireListPointer(){
         return; // single-block txt: leave for click-to-copy; no card drag
       }
       // Card drag from header chrome only - not action buttons, copy blocks, or intent chips
-      if(e.target.closest(".cacts, .txt, .swap, button, a, code, input, textarea, select")) return;
+      if(e.target.closest(".cacts, .txt, .swap, .e-line, button, a, code, input, textarea, select")) return;
       const card=e.target.closest(".card[data-id]");
       if(!card) return;
       // Relevance-ranked list while searching: never start a card drag (see moveCardOrder)
@@ -426,11 +426,11 @@ function wireListPointer(){
     }
     if(cardSuppressClick){ cardSuppressClick=false; return; }
     if(txtSuppressClick){ txtSuppressClick=false; return; }
-    const flagMark=e.target.closest('.chead [data-act="flag-answer"]');
-    if(flagMark){
+    const line=e.target.closest(".e-line [data-line]");
+    if(line){
       e.preventDefault(); e.stopPropagation();
-      const card=flagMark.closest(".card");
-      if(card && card.dataset.id) showFlagAnswer(card.dataset.id);
+      const card=line.closest(".card"), id=card && card.dataset.id;
+      if(id) flagLineAct(id, line.dataset.line);
       return;
     }
     const choice=e.target.closest("button[data-choice]");

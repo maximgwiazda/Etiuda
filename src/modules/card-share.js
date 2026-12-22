@@ -6,6 +6,7 @@ import { hangBubble } from "./bubble.js";
 import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
+import { replyText } from "./reply-line.js";
 import { t, toast, dateWords } from "./ui-lang.js";
 import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
@@ -181,7 +182,7 @@ function sharePressed(id, fallbackOrigin){
     hangBubble(el, originFn, {width:360, leave:()=>close()});
   };
 
-  const originFn=()=>shareBtnOf(id) || fallbackOrigin || document.querySelector(cardSel(id));
+  const originFn=()=>replyText(id) || shareBtnOf(id) || fallbackOrigin;
   const outside=e=>{
     const b=shareBtnOf(id);
     if(!el.contains(e.target) && !(b && b.contains(e.target))) close();

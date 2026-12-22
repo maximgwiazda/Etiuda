@@ -37,8 +37,7 @@ function patchCard(el,it){
      would file every badge between the mark and the words it marks. */
   const anchor=head.querySelector(".cstamp")||head.querySelector(".ctitle");
   if(!anchor) return;
-  // The flag's mark follows the title and its stamp, and the badges follow the mark.
-  const after=head.querySelector(":scope>.cflag")||anchor;
+  const after=anchor;
   let hitB=head.querySelector(".cbadge.hit"), catB=head.querySelector(".cbadge.cat");
   if(it.hit && !hitB){ hitB=parseCardHtml(it.body().hitBadge); after.insertAdjacentElement("afterend",hitB); }
   else if(!it.hit && hitB){ hitB.remove(); hitB=null; }

@@ -17,6 +17,7 @@ import { cssEsc } from "./css-esc.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { v2PlainMarker } from "./catalog-v2.js";
 import { marginMarkWords } from "./card-margin.js";
+import { replyText } from "./reply-line.js";
 
 /* On the 24 grid with the Edit pencil beside it, so the pair matches: the lines stroked at the set's weight, the sparkle filled in the
    accent tone as the pencil's tip is, with no stroke. */
@@ -104,7 +105,7 @@ function closeRewordMenu(){
   const b=rwButtonOf(was.id);
   if(b) b.setAttribute("aria-expanded","false");
 }
-/* The menu: the family's blue bubble from the card's button, above it so the card stays readable. It says that the reply
+/* The menu: the family's blue bubble below the reply's words, so they stay in sight. It says that the reply
    changes only on approval; a press of an act, or Enter in the field, is the one thing that sends. */
 function openRewordMenu(btn,id){
   if(rwMenu && rwMenu.id===id){ closeRewordMenu(); return; }
@@ -124,7 +125,7 @@ function openRewordMenu(btn,id){
   const line=el.querySelector(".rw-bline"), field=el.querySelector("#eRewordHow");
   const say=s=>{ line.textContent=String(s||"").split("{ADDRESS}").join(host); };
   say(t("The reply itself changes only if you approve the result."));
-  const drop=hangBubble(el, ()=>rwButtonOf(id), {prefer:"above", width:340, leave:closeRewordMenu});
+  const drop=hangBubble(el, ()=>replyText(id)||rwButtonOf(id), {width:372, leave:closeRewordMenu});
   const outside=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu(); };
   addEventListener("mousedown", outside, true);
   rwMenu={el:el, id:id, drop:drop, outside:outside};

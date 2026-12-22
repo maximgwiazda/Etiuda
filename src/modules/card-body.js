@@ -17,7 +17,7 @@ import { movedCardIds } from "./card-order.js";
 import { railActive } from "./rail-panel.js";
 import { t } from "./ui-lang.js";
 import { entrySel, lang, intentIdxs, editionView } from "./app-state.js";
-import { flagButtonHtml, flagMarkHtml } from "./card-flag-desk.js";
+import { flagButtonHtml, flagLineHtml } from "./card-flag-desk.js";
 import { shareButtonHtml, shareFromBadgeHtml, shareKeptBadgeHtml } from "./card-share.js";
 import { rewordButtonHtml, rewordChipHtml, rewordAnswersHtml } from "./card-reword.js";
 
@@ -43,8 +43,7 @@ function cardBodyHtml(m,i,ctx){
     /* data-i18n-skip: a card title is the employer's content, and so is the name on the mark's
        slot. Nothing sweeps the card list today, but the marker travels with the markup. A card
        has exactly one category, so the mark is simply its own - no counting, unlike a rail row. */
-    cardH+=catMarkHtml(m.c)+'<span class="ctitle" data-i18n-skip>'+esc(cardTitle(m))+'</span>'+(cardCommits(m)?stampHtml("cstamp"):"")
-      +flagMarkHtml(String(m.id||""));
+    cardH+=catMarkHtml(m.c)+'<span class="ctitle" data-i18n-skip>'+esc(cardTitle(m))+'</span>'+(cardCommits(m)?stampHtml("cstamp"):"");
     /* Captured rather than appended inline: a kept card has its badges added and removed by
        patchCard(), and they must be the same bytes a rebuild would have written. */
     const hitBadge='<span class="cbadge hit" title="'+esc(t("Linked to the selected scenario"))+'">'+esc(t("Linked"))+'</span>';
@@ -86,7 +85,7 @@ function cardBodyHtml(m,i,ctx){
       +'<button type="button" class="star-btn'+(fav?" on":"")+'" data-act="fav" title="'+esc(favTip)+'" aria-label="'+esc(favTip)+'" aria-pressed="'+(fav?"true":"false")+'">'+(fav?ICON_STAR_ON:ICON_STAR_OFF)+'</button>'
       +'</span></div>';
     /* A folded card is its header alone, as a folded group leaves only its heading. */
-    if(folded) return {cardH:cardH+'</div>', hitBadge:hitBadge, catBadge:catBadge};
+    if(folded) return {cardH:cardH+flagLineHtml(String(m.id||""))+'</div>', hitBadge:hitBadge, catBadge:catBadge};
     /* A pinned card shows the version it speaks, not the one the toggle names. */
     const _L=cardLang(m);
     /* Spec 2.6: the primary is untinted and every other language shares the secondary tint.
@@ -115,7 +114,7 @@ function cardBodyHtml(m,i,ctx){
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
     if(rw) cardH+=rewordAnswersHtml(rw);
-    cardH+=choiceHtml(m,_L);
+    cardH+=choiceHtml(m,_L)+flagLineHtml(String(m.id||""));
     // In-card chips only when the side rail is off - otherwise the left panel is the list.
     const sws=(lang==="pl"?(m.swpl||m.sw):(m.sw||m.swpl));
     if(sws && !railActive()) cardH+=swapStripHtml(sws);
