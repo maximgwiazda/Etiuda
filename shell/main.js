@@ -15411,8 +15411,8 @@ function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
-  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
-  return to;
+  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", sizeNow()); } catch { /* the page has gone */ }
+  return sizeNow();
 }
 ipcMain.on("etiuda:size-state", (e) => {
   e.returnValue = fromEngine(e) ? { steps: SIZE_STEPS, percent: sizeNow() } : null;
@@ -15860,10 +15860,11 @@ ipcMain.on("etiuda:pick-grow", (e) => {
 });
 /* The person's own switch, set from Settings: stored as a file of its own; a result already made for the picker's Enter is let go, and a press from a window opened before refuses at its own door. */
 ipcMain.on("etiuda:reword-set", (e, on) => {
-  if (!fromEngine(e)) return;
+  if (!fromEngine(e)) { e.returnValue = false; return; }
   const wasOff = rewordOffNow;
+  e.returnValue = true;
   rewordOffNow = !on;
-  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { if (on) rewordOffNow = wasOff; }
+  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { e.returnValue = false; if (on) rewordOffNow = wasOff; }
   if (!on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */

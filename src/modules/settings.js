@@ -1229,7 +1229,7 @@ function wirePage(box){
           applyTheme();
           if(v==="system") toast(t("Theme follows the system"));
         }
-        else if(seg==="size"){ const z=eSizeSet(+v); if(z) eSizeShow(z.percent); } /* plant:size-seg */
+        else if(seg==="size"){ const z=eSizeSet(+v); if(z){ eSizeShow(z.percent); segStored(sbox, String(z.percent), v); } } /* plant:size-seg */
         else if(seg==="cols"){
           nsSet("Cols",v);
           rebuildRailMQ(); syncRailLayout();   // single column asks the panel for less room
@@ -1252,7 +1252,8 @@ function wirePage(box){
           toast(on?aiWords(orgModel(),t("Suggestions from the built-in model"),t("Suggestions from the organisation's model")):t("Suggestions from matching words"));
         }
         else if(seg==="aireword"){
-          rewordSwitchSet(on);
+          const held=rewordSwitchSet(on);
+          segStored(sbox, rewordState().on ? "on" : "off", v, held);
           syncOrgMark();
           syncAiWords();
           try{ render(); }catch(e){}
@@ -1271,7 +1272,12 @@ function wirePage(box){
         else if(seg==="raillock"){ if(railLocked()!==on) toggleRailLock(); }
         else if(seg==="startwin"){
           const host=closeHost();
-          if(host){ try{ host.setLoginItem(on); }catch(e){} }
+          if(host){
+            try{ host.setLoginItem(on); }catch(e){}
+            let now=null;
+            try{ now=host.loginItemState(); }catch(e){}
+            if(now) segStored(sbox, now.openAtLogin ? "on" : "off", v);
+          }
         }
         else if(seg==="closehow"){
           const quit=v==="quit";
@@ -1282,7 +1288,12 @@ function wirePage(box){
         }
         else if(seg==="notesmaster"){
           const host=eHost();
-          if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(on); }catch(e){} }
+          if(host && typeof host.setTrayNotes==="function"){
+            try{ host.setTrayNotes(on); }catch(e){}
+            let now=null;
+            try{ now=host.trayNotesState(); }catch(e){}
+            if(now) segStored(sbox, now.on===false ? "off" : "on", v);
+          }
         }
         else if(seg==="notecatalog"){
           if(on) lsDel("eNotifyCatalogOff"); else lsSet("eNotifyCatalogOff","1");
@@ -1303,6 +1314,15 @@ function wirePage(box){
     toast(t("Interface language")+": "+name);
   };
   syncDeskLook();
+}
+/* A SETTING THE SHELL STORES IS READ BACK: where it was not taken the row shows what holds and says so.
+   `held` false is a write the shell reports lost though the choice holds until it closes. */
+function segStored(sbox, holds, asked, held){
+  const label=sbox.closest(".set-row").querySelector(".set-label"), was=label.querySelector(".set-unsaved");
+  if(was) was.remove();
+  if(holds===asked && held!==false) return;
+  sbox.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.getAttribute("data-val")===holds));
+  label.insertAdjacentHTML("beforeend",'<small class="set-unsaved" role="alert">'+esc(t("That setting could not be saved."))+'</small>');
 }
 function paintKeysInline(){
   const host=settingsHost(), box=host && host.querySelector("#scListInline");

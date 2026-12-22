@@ -3841,6 +3841,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
+.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -30426,12 +30427,14 @@ What is typed here stays in this browser.`;
   }
   function rewordSwitchSet(on) {
     const h = eHost();
+    let held2 = true;
     try {
-      if (h && typeof h.setReword === "function") h.setReword(!!on);
+      if (h && typeof h.setReword === "function") held2 = h.setReword(!!on) !== false;
     } catch (e) {
     }
     rwHostAt = 0;
     if (!on) closeRewordMenu();
+    return held2;
   }
   function rewordButtonHtml() {
     if (!rewordHostNow()) return "";
@@ -47347,7 +47350,10 @@ What is typed here stays in this browser.`;
             if (v === "system") toast(t("Theme follows the system"));
           } else if (seg3 === "size") {
             const z = eSizeSet(+v);
-            if (z) eSizeShow(z.percent);
+            if (z) {
+              eSizeShow(z.percent);
+              segStored(sbox, String(z.percent), v);
+            }
           } else if (seg3 === "cols") {
             nsSet("Cols", v);
             rebuildRailMQ();
@@ -47368,7 +47374,8 @@ What is typed here stays in this browser.`;
             syncAiWords();
             toast(on ? aiWords(orgModel(), t("Suggestions from the built-in model"), t("Suggestions from the organisation's model")) : t("Suggestions from matching words"));
           } else if (seg3 === "aireword") {
-            rewordSwitchSet(on);
+            const held2 = rewordSwitchSet(on);
+            segStored(sbox, rewordState().on ? "on" : "off", v, held2);
             syncOrgMark();
             syncAiWords();
             try {
@@ -47402,6 +47409,12 @@ What is typed here stays in this browser.`;
                 host.setLoginItem(on);
               } catch (e) {
               }
+              let now = null;
+              try {
+                now = host.loginItemState();
+              } catch (e) {
+              }
+              if (now) segStored(sbox, now.openAtLogin ? "on" : "off", v);
             }
           } else if (seg3 === "closehow") {
             const quit = v === "quit";
@@ -47422,6 +47435,12 @@ What is typed here stays in this browser.`;
                 host.setTrayNotes(on);
               } catch (e) {
               }
+              let now = null;
+              try {
+                now = host.trayNotesState();
+              } catch (e) {
+              }
+              if (now) segStored(sbox, now.on === false ? "off" : "on", v);
             }
           } else if (seg3 === "notecatalog") {
             if (on) lsDel("eNotifyCatalogOff");
@@ -47444,6 +47463,13 @@ What is typed here stays in this browser.`;
       toast(t("Interface language") + ": " + name);
     };
     syncDeskLook();
+  }
+  function segStored(sbox, holds, asked, held2) {
+    const label2 = sbox.closest(".set-row").querySelector(".set-label"), was = label2.querySelector(".set-unsaved");
+    if (was) was.remove();
+    if (holds === asked && held2 !== false) return;
+    sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
+    label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(t("That setting could not be saved.")) + "</small>");
   }
   function paintKeysInline() {
     const host = settingsHost(), box = host && host.querySelector("#scListInline");
