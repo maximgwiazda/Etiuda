@@ -482,6 +482,8 @@ async function launch(plan) {
     },
     /* A host whose answer about the pinned leads never comes, as a shell that hangs would leave it. */
     hangleads: () => { globalThis.E_HOST.catalogLeads = () => new Promise(() => {}); },
+    /* The team leader's key replaced while the desk runs ("key id,public"): the shell names the new one alone from here on. */
+    repin: arg => { const [keyId, pub] = String(arg).split(","); globalThis.E_HOST.catalogLeads = async () => [{ keyId: keyId, public: pub }]; },
     // The Library read once a row's own wait for its check (2 s) is over, and a little more.
     librarylate: async () => {
       if (!doc.getElementById("mgCatList")) { const l = doc.createElement("div"); l.id = "mgCatList"; doc.body.appendChild(l); }
@@ -786,7 +788,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 144 + 6 + 14 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 1); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82n, and 82p1 to 82p8 with plants on; 1150gp and 1150hp with plants on */
+  const EXPECTED = 144 + 6 + 16 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 3); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82o and 82q, and 82p1 to 82p8, 82p10 and 82p11 with plants on; 1150gp and 1150hp with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2557,6 +2559,42 @@ async function parent() {
     const notesOf = o => (o.read && o.read.notes) || [];
     const START82 = ["desk", "boot", "settle", "wait:2600"];
     const SEC2 = [TITLE82("2 (" + SE("2026-09-20") + ")"), COUNTS82, LABEL82, NOTE2];
+    /* 82o: THE LEADER'S NEW KEY. The team leader has replaced their signing key and the catalog in use is still held under the old one: the next
+       revision, signed with the new, loads by itself, found at a launch or while the desk runs. 82q: one key among several pinned is not
+       known to lead this team, and a catalog that never came from a leader is asked about as before. */
+    const newKey = crypto.generateKeyPairSync("ed25519"), NEW_ID = "trust-desk-new", OTHER = crypto.generateKeyPairSync("ed25519");
+    const signNew = (doc, sig) => { const o = JSON.parse(JSON.stringify(doc)); delete o.hash; o.sig = { alg: V2.V2_SIG_ALG, keyId: NEW_ID };
+      o.sig.value = crypto.sign(null, Buffer.from(V2.v2SignedBytes(o)), newKey.privateKey).toString("hex"); if (sig) o.sig = Object.assign({}, o.sig, sig); return o; };
+    const pinned = (lab, more) => { const at = path.join(lab, "userdata", "desk.json"), desk = JSON.parse(fs.readFileSync(at, "utf8"));
+      desk.teamPins = Object.assign({ ["t-" + "78".repeat(7) + "ab"]: { keyId: NEW_ID, public: pubHex(newKey.publicKey) } }, more || {});
+      fs.writeFileSync(at, JSON.stringify(desk)); };
+    const n82 = teamEdition(["catalogs/lamp.ec", signNew(plain2())]);
+    pinned(n82.lab);
+    const M1 = run(n82.lab, START82, false, BAND), M2 = run(n82.lab, ["desk", "readdesk"]);
+    const v82 = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
+    pinned(v82.lab);
+    const V1 = run(v82.lab, ["desk", "wire", "watch:catalogs/lamp-n.ec", "settle", "offer", "wait:2600", "wait:2600"], false, BAND);
+    /* The key replaced under a running desk, whose Library reads the catalog in use again before the revision comes. */
+    const REPIN82 = ["desk", "boot", "wire", "settle", "repin:" + NEW_ID + "," + pubHex(newKey.publicKey), "library", "watch:catalogs/lamp-n.ec", "settle", "offer", "wait:2600", "wait:2600"];
+    const r82n = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
+    const W1 = run(r82n.lab, REPIN82, false, BAND);
+    check(M1.reloaded === true && M1.askedAtRestart === 0 && TOLD82.test(M1.toast || "") && M2.heldRev === 2 && M2.heldAtEnd === V2.V2_SIG_VALID && same(rd(M2, "desk").over, AGENT)
+      && V1.reloaded === true && !(V1.offers[0] || {}).shown && W1.reloaded === true && !(W1.offers[0] || {}).shown
+      && !errs82(...n82.setup, M1, M2, ...v82.setup, V1, ...r82n.setup, W1).length,
+      "82o the first revision under the team leader's new key loads by itself, at a launch, while the desk runs, and where the key was replaced under a desk whose Library was opened since, held as the leader's from then on, the agent's edit kept: "
+      + JSON.stringify({ launch: [M1.reloaded, M1.askedAtRestart, M1.toast], held: [M2.heldRev, M2.heldAtEnd], running: [V1.reloaded, (V1.offers[0] || {}).shown || false],
+        replaced: [W1.reloaded, (W1.offers[0] || {}).shown || false], errors: errs82(...n82.setup, M1, M2, ...v82.setup, V1, ...r82n.setup, W1) }));
+    const k82 = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
+    pinned(k82.lab, { ["t-" + "79".repeat(8)]: { keyId: "trust-desk-second", public: pubHex(OTHER.publicKey) } });
+    const Q1 = run(k82.lab, ["desk", "wire", "watch:catalogs/lamp-n.ec", "settle", "offer", "wait:2600"], false, BAND);
+    const own82 = scenario([["catalogs/lamp.ec", sign(ed1())], ["catalogs/etiuda-ring.json", ring]]);
+    const Q0 = run(own82, ["boot", "settle", "offer", "yes", "settle"]);
+    pinned(own82);
+    fs.writeFileSync(path.join(own82, "catalogs", "lamp-n.ec"), JSON.stringify(signNew(plain2())), "utf8");
+    const Q2 = run(own82, ["desk", "wire", "watch:catalogs/lamp-n.ec", "settle", "offer", "wait:2600"], false, BAND);
+    check([Q1, Q2].every(o => (o.offers[0] || {}).shown === true && !o.reloaded) && !errs82(...k82.setup, Q1, Q0, Q2).length,
+      "82q a new key of one leader among several pinned, and a leader's revision of a catalog that never came from a leader, are asked about and load nothing by themselves: "
+      + JSON.stringify({ several: [(Q1.offers[0] || {}).title, Q1.reloaded], own: [(Q2.offers[0] || {}).title, Q2.reloaded], errors: errs82(...k82.setup, Q1, Q0, Q2) }));
     const l82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
     const N1 = run(l82n.lab, START82, false, BAND);
     const N2 = run(l82n.lab, START82.concat(["readnote", "closenote", "readnote", "wait:2600", "readnote"]), false, BAND);
@@ -2643,6 +2681,17 @@ async function parent() {
     }
 
     if (!PLANTS_OFF) {
+      const p10 = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
+      pinned(p10.lab, { ["t-" + "79".repeat(8)]: { keyId: "trust-desk-second", public: pubHex(OTHER.publicKey) } });
+      const p10ok = lift82(p10.lab, "lead-one", "  return !!e && e.state===V2_SIG_VALID && e.led;", "catalog-trust.js");
+      const P10 = p10ok ? run(p10.lab, ["desk", "wire", "watch:catalogs/lamp-n.ec", "settle", "offer", "wait:2600", "wait:2600"], false, Object.assign({ modRoot: p10.lab }, BAND)) : null;
+      check(!!P10 && P10.reloaded === true,
+        "82p10 lifting plant:lead-one loads another pinned leader's revision unasked (FAIL 82q): " + (P10 ? JSON.stringify({ started: P10.reloaded }) : "plant line absent"));
+      const p11 = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
+      const p11ok = lift82(p11.lab, "lead-from-kept", "", "catalog-trust.js");
+      const P11 = p11ok ? run(p11.lab, REPIN82, false, Object.assign({ modRoot: p11.lab }, BAND)) : null;
+      check(!!P11 && P11.reloaded !== true,
+        "82p11 lifting plant:lead-from-kept asks about the leader's next revision once the Library was opened under the new key (FAIL 82o): " + (P11 ? JSON.stringify({ started: P11.reloaded }) : "plant line absent"));
       const p9 = teamEdition(ed2Signed());
       fs.writeFileSync(path.join(p9.lab, "catalogs", "lamp-swap.ec"), JSON.stringify(sign(ed1())), "utf8");
       const p9ok = lift82(p9.lab, "listing-pin", "    if(name && f.name===name) return true;");

@@ -19,7 +19,7 @@ const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
    team can read counts toward it. */
 const REMOVED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 /* What the relay keeps of a desk taken off, its key, its desk id and the instant, goes GONE_KEEP_MS after the removal; while the
-   standing door holds licence refs it stays, being what keeps the door from letting the desk back in.
+   standing door holds licence refs it stays, being what keeps the door shut to the certificates the desk held then.
    A swept team's mark goes SWEPT_KEEP_MS after the sweep (relay/team.cjs). Section 13 of the licence design; decision 50. */
 const GONE_KEEP_MS = KEEP_MS;
 const SWEPT_KEEP_MS = 365 * 24 * 60 * 60 * 1000;
@@ -322,8 +322,8 @@ function migrateDeskIds(store) {
       if (!plain(s) || s.key === leadId) continue;
       if (raw(s.key) || raw(s.bound)) { store.del(k); n.ses++; }
     }
-    /* A desk the rename leaves removed. A door request bound to it is dropped with its binding, its try rows and its sessions: the
-       door lets no removed key back in, and only an invitation the lead registered after the removal does. A session held by the
+    /* A desk the rename leaves removed. A door request bound to it is dropped with its binding, its try rows and its sessions: a
+       request from before the removal lets no key back in, and only one made after it does. A session held by the
        key itself is marked removed in this same step, as devices() marks a withdrawn key's, so a session the older relay issued under
        the branch id reads nothing more; the caller closes its sockets. An invitation's session stays: a token invitation registered
        after the removal keeps its one upload. */
@@ -1964,7 +1964,7 @@ function createCore(deps) {
      answer, a withdrawal) and held against the team's caps while it holds a slot. Its
      session reads the lead's answer alone, so a stranger holding a certificate learns nothing of the team; a person with a computer on
      the team also reads the lead's root files, once the request is up (waitingReader). A key
-     the lead removed is never let back in by it. */
+     the lead removed asks again only on a certificate issued since (backSince), and its request alone lets nobody in. */
   function byDoor(team, rt, b, from) {
     if (entriesShut()) return later();
     if (plain(b.door) && b.door.member === true) return no("not-enrolled"); /* plant:door-member */
@@ -2003,7 +2003,8 @@ function createCore(deps) {
       if (!whose.ok) return whose;
       return issue(b.challenge, seated({ key: b.key, inv: null }, seat), () => { for (const n of [seat.note, whose.note]) if (n) n(); });
     }
-    if (store.get("gone:" + b.key)) return no("removed"); /* plant:door-removed */
+    const gone = store.get("gone:" + b.key);
+    if (gone && !backSince(team, b.door, gone)) return no("removed"); /* plant:door-removed */
     /* A key whose door request the lead dropped is answered as a stranger is for the rate window after the drop. */
     const dropped = store.list("dd:").filter(([, v]) => doorDropLive(v, clock()));
     let droppedKey = false;
@@ -2027,7 +2028,9 @@ function createCore(deps) {
        session keeps the certificate it knocked with, as an invitation's keeps its seat, and ends at its end. */
     const knocked = { ok: true, seat: seatOf(b.door, b.pub), end: b.door.until };
     const bound = boundInvite(b.key);
-    if (bound && bound.inv.pub === b.pub) {
+    let stale = false;
+    stale = !!bound && !!gone && !registeredAfter(bound.inv, gone); /* plant:door-back-anew */
+    if (bound && bound.inv.pub === b.pub && !stale) {
       const person = is(HEX32, bound.inv.person) ? bound.inv.person : personMark(team, b.door.person);
       return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true, person, by: personMark(team, b.door.person) }, knocked), () => {
         for (const [k, x] of store.list("ses:")) if (x.inv === bound.id) store.del(k);
@@ -2059,13 +2062,20 @@ function createCore(deps) {
       indexBinding(b.key, id);
     });
   }
+  /* Whether the certificate `cert`, as certWhy took it, lets a key taken off (`gone`, its row) knock again: issued after the removal, and its first
+     person's where the row says whose it was. The service goes on certifying whoever holds a seat, so this keeps out an old certificate alone; who
+     is let in is the lead's Studio's to say. */
+  function backSince(team, cert, gone) {
+    const who = plain(gone.who) && gone.who.licence === cert.licence ? gone.who.person : null;
+    return Number.isSafeInteger(gone.at) && cert.issued > gone.at && (who === null || who === personMark(team, cert.person));
+  }
   /* A door request the lead dropped, still held against its key and its person: inside DOOR_RATE_MS from the drop, not the 30-day
      keep, which would shut out for a month a person the lead admits by code after dropping their stranger's request.
      A repeat knocker then takes at most DOOR_PER_PERSON of the window's DOOR_RATE_MAX. */
   function doorDropLive(v, now) {
     return !!v && Number.isSafeInteger(v.at) && now - v.at <= DOOR_RATE_MS; /* plant:door-drop-window */
   }
-  /* A door request still held against the door's caps: inside its keep, its key neither enrolled nor removed, and not withdrawn by its
+  /* A door request still held against the door's caps: inside its keep, its key neither enrolled nor removed since, and not withdrawn by its
      desk, whose knock counted against the hourly rate alone; its row and the deletion's record stay for their keep, outside the caps.
      One never sent up is held against its person and its address for the door's rate window from its knock, the window the hourly rate
      counts knocks over, and against its team for DOOR_UNSENT_MS alone (doorHeld). */
@@ -2074,8 +2084,11 @@ function createCore(deps) {
     let unsentPast = false;
     unsentPast = !!v && v.uploaded !== true && Number.isSafeInteger(v.spentAt) && now - v.spentAt >= DOOR_RATE_MS; /* plant:door-unsent-live */
     if (unsentPast) return false;
+    const gone = v ? store.get("gone:" + v.key) : undefined;
+    let off = !!gone;
+    off = !!gone && !registeredAfter(v, gone); /* plant:door-back-live */
     return !!v && v.door === true && Number.isSafeInteger(v.spentAt) && now - v.spentAt <= KEEP_MS
-      && !store.get("dev:" + v.key) && !store.get("gone:" + v.key);
+      && !store.get("dev:" + v.key) && !off;
   }
   /* A door request holding a slot of its team's: live, and sent up or knocked inside DOOR_UNSENT_MS. */
   function doorHeld(v, now) {
@@ -2936,7 +2949,7 @@ function createCore(deps) {
     return gone !== null && (lapse === null || gone < lapse) ? gone : lapse;
   }
   /* A desk taken off a team is forgotten GONE_KEEP_MS after its removal (its gone: row deleted), unless the standing door holds
-     licence refs, which the row keeps from letting that desk back in. */
+     licence refs, at which the row keeps out a certificate that desk held before. */
   function doorOpen() {
     const held = store.get("door");
     return plain(held) && Array.isArray(held.refs) && held.refs.length > 0;

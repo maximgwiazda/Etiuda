@@ -2542,6 +2542,8 @@ function createChannel(opts) {
   let helloSeat = null;
   /* The certificate the relay last refused at the door (doorSession), until a knock is taken. */
   let doorRefused = null;
+  /* The one it last refused as issued before this desk was taken off: the next, renewed since, knocks. */
+  let doorOld = null;
   /* A person's press (press(), the shell's signinPressNow): owed until a cycle takes it, and that cycle's (pressNow). */
   let pressed = false, pressNow = false;
   let watchers = [], settle = null, retryTimer = null, counterTimer = null, pollTimer = null, pingTimer = null, watchMode = "";
@@ -2776,7 +2778,11 @@ function createChannel(opts) {
       }
       why = refusalOf(r);
     }
-    if (why.reason !== "not-enrolled") return why;
+    /* A key the lead took off the team knocks at its door again only while the shell says the licence service names this desk's person there. */
+    let back = false;
+    back = why.reason === "removed" && !!inv && inv.door !== undefined; /* plant:door-back */
+    if (back && inv.named !== true) back = false; /* plant:door-back-named */
+    if (why.reason !== "not-enrolled" && !back) return why;
     /* A door join with no certificate it may knock with (the shell's seatless request) waits here for the renewal it asks, then is read
        again: no hello is refused for its seat before a knock, so nothing else asks. */
     let awaits = false;
@@ -2788,7 +2794,7 @@ function createChannel(opts) {
 
   /* A session at the team's standing door, on the challenge the key's own hello did not spend: the certificate, this key and its
      box, signed under the door's own line. The relay names the request's id; a refusal is the relay's word, and "removed" ends the
-     join as it ends an invitation's. */
+     join as it ends an invitation's, but where the licence service names the person there: the certificate is then only older than the removal. */
   async function doorSession(ch, who, inv, why) {
     if (!who || !who.privateKey || !HEX64.test(String(who.public)) || !HEX64.test(String(who.box)) || !table(inv.door)) return why;
     /* A join a move began knocks with the move door beside the certificate (relay/core.cjs moveWhy). */
@@ -2817,6 +2823,7 @@ function createChannel(opts) {
       let full = t.reason === "door-full" || t.reason === "rate";
       full = t.reason === "door-full"; /* plant:door-full-own */
       if (full) { t.doorFull = true; doorFullTell(true); return t; }
+      if (t.reason === "removed" && inv.named === true) { doorOld = door; return null; } /* plant:door-old */
       if (t.reason === "removed") { inviteEnd("removed"); return t; }
       if (t.reason !== "not-enrolled") return t;
       if (refusedHere(door)) { inviteEnd("turned"); return t; } /* plant:door-turned */
@@ -2825,6 +2832,7 @@ function createChannel(opts) {
     let door = inv.door, r = null;
     let fresh = true;
     fresh = !sameSeat(door, doorRefused); /* plant:door-refused-kept */
+    if (sameSeat(door, doorOld)) fresh = false; /* plant:door-old-kept */
     if (pressNow) fresh = true; /* plant:door-press */
     if (fresh) {
       r = await knock(ch.json.challenge, door, inv.move);
@@ -2841,6 +2849,7 @@ function createChannel(opts) {
       if (!taken(r)) return judged(r) || refusalOf(r);
     }
     doorRefused = null;
+    doorOld = null;
     doorFullTell(false);
     session = { token: r.json.session, at: clock(), by: "invite", inv: String(r.json.door), seat: helloSeat };
     doorKept(r.json.door);

@@ -5928,21 +5928,33 @@ async function main() {
       + " opens it, a box swapped on the way makes another key, the relay's rows and bucket never hold its text, the desk reads the lead's"
       + " answer by the id its session named, and the lead's yes makes it a device: " + request.detail);
 
-    /* A removed desk stays removed: its key is refused at the door whatever its certificate, and its request's sessions end. */
+    /* A removed desk knocks again only on its own person's certificate issued since the removal, the instant itself too early. Its knock is then a new
+       request, never the one it was let in by, held against the door's caps as anyone's, and its session reads nothing of the team. */
     async function removedScene() {
-      const w = await doorWorld();
-      const k = keyPair(true), place = deskOf(w);
-      const hello = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
+      const w = await doorWorld(), person = hex(32), k = keyPair(true), place = deskOf(w), store = w.R.stores.get(w.rt);
+      const cert = (key, issued, who) => certFor(key.pub, w.ref, w.R.clock.now, { person: who || person, fields: { issued } });
+      const hello = await doorHello(w, k, cert(k, w.R.clock.now - K.HOUR)), first = hello.json && hello.json.door;
       await devices(w, w.devs.concat([{ id: k.keyId, pub: k.pub, desk: place }]));
-      const off = await devices(w, w.devs);
-      const back = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
+      w.R.clock.now += K.HOUR;
+      const off = await devices(w, w.devs), at = w.R.clock.now;
       const stillDoor = await since(w, hello.json && hello.json.session);
-      const ok = hello.status === 200 && off.status === 200 && refused(back, "removed") && stillDoor.status >= 400;
-      return { ok, detail: JSON.stringify({ hello: said(hello), off: said(off), back: said(back), old: said(stillDoor) }) };
+      w.R.clock.now += 10 * MIN;
+      const old = await doorHello(w, k, cert(k, at - 1)), level = await doorHello(w, k, cert(k, at));
+      const another = await doorHello(w, k, cert(k, at + MIN, hex(32)));
+      const rows = doorRows(w).length;
+      const back = await doorHello(w, k, cert(k, at + MIN)), id = back.json && back.json.door;
+      const reads = await since(w, back.json && back.json.session), devd = store.get("dev:" + k.keyId) !== undefined;
+      const others = [];
+      for (let i = 0; i < C.DOOR_PER_PERSON; i++) { const x = keyPair(true); others.push(await doorHello(w, x, cert(x, at + MIN))); }
+      const held = others.slice(0, -1).every(r => r.status === 200) && refused(others[others.length - 1], "door-full");
+      const ok = hello.status === 200 && off.status === 200 && stillDoor.status >= 400 && [old, level, another].every(r => refused(r, "removed"))
+        && back.status === 200 && back.json.invite === true && !!id && id !== first && doorRows(w).length === rows + C.DOOR_PER_PERSON && reads.status === 403 && !devd && held;
+      return { ok, detail: JSON.stringify({ hello: said(hello), off: said(off), session: said(stillDoor), old: said(old), level: said(level), another: said(another),
+        back: said(back), anew: id !== first, reads: said(reads), enrolled: devd, others: others.map(said) }) };
     }
     const removed = await safe(removedScene);
-    check(removed.ok, "a4j a desk the lead took off is refused removed at the door with a good certificate, and its old door session reads"
-      + " nothing: only an invitation registered after the removal takes that key again: " + removed.detail);
+    check(removed.ok, "a4j a desk the lead took off is refused removed at the door on a certificate issued before the removal or at it, and on another"
+      + " person's; on its own issued since it asks anew, by a request the door counts as anyone's, whose session reads nothing of the team: " + removed.detail);
 
     /* The test architect's F1 (record 3a3ac7a27): removals and devices are kept by the k- id, so a removed desk naming itself by its
        raw public half must not pass by its removal and open a request. Nor does any desk knock by that form. */
@@ -6336,7 +6348,9 @@ async function main() {
       ["door-live", async () => !(await liveScene()).ok, "a4g (the door holds requests without a cap)"],
       ["door-try-share", async () => !(await tryScene()).ok, "a4h (refused door hellos fill the team's challenges)"],
       ["door-answer-only", async () => !(await requestScene()).ok, "a4i (a door session lists the team before its upload)"],
-      ["door-removed", async () => !(await removedScene()).ok, "a4j (a removed key comes back by the door)"],
+      ["door-removed", async () => !(await removedScene()).ok, "a4j (a removed key comes back on the certificate it held)"],
+      ["door-back-anew", async () => !(await removedScene()).ok, "a4j (a removed key takes up the request it was let in by)"],
+      ["door-back-live", async () => !(await removedScene()).ok, "a4j (a removed key's new request escapes the door's caps)"],
       ["door-lapse", async () => !(await lapseScene()).ok, "a4l (a read-only team takes a door request)"],
       ["door-lapse-open", async () => !(await lapseScene()).ok, "a4l (a read-only team opens its door)"],
       ["door-handover", async () => !(await handoverScene()).ok, "a4m (the old lead's door stands after a handover)"],

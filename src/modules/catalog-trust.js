@@ -114,14 +114,17 @@ function holdTrust(c,state){
   if(pub && e.led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
   if(pub && e.print) heldPrintOf={pub:pub, print:e.print};
 }
+/* The catalog in use read again, itself unchanged: a new answer about its key does not change that it came from a lead. */
+function holdAgain(c,state){
+  const from=heldFromLead();
+  holdTrust(c,state);
+  if(from) nsSet(LED_KEY,"1"); /* plant:lead-from-kept */
+}
 /* Every activation writes the state of what it stores, or clears it, so the key never speaks for
    a catalog it was not read from. */
 function recordCatalogTrust(c){ holdTrust(c,trustSettled(c)); }
 function heldCatalogTrust(){ return nsGet(TRUST_KEY)||""; }
 function heldCatalogSigner(){ return nsGet(SIGNER_KEY)||""; }
-/* Whether this catalog verified under the very public that verified the catalog in use, a pinned lead's where one is pinned. */
-/* Whether the catalog in use is held as verified by a pinned lead, read without waiting on the host. */
-function heldLed(){ return heldCatalogTrust()===V2_SIG_VALID && nsGet(LED_KEY)==="1"; }
 /* The print of the public the catalog in use is held valid under, or "" until it is known: kept beside the stored public
    when a check holds it, and worked out from that public, for the next paint, where this load has not held one. */
 function heldCatalogPrint(){
@@ -137,7 +140,16 @@ function heldPrintKnown(){
   if(!pub || heldPrintOf.pub===pub) return Promise.resolve();
   return keyPrintOf(pub).then(print=>{ if(print && (nsGet(SIGNER_PUB_KEY)||"")===pub) heldPrintOf={pub:pub, print:print}; },()=>{});
 }
+/* Whether this catalog verified under the very public that verified the catalog in use, a pinned lead's where one is pinned. */
 function signedAsHeld(c){ const e=trustEntry(c), pub=nsGet(SIGNER_PUB_KEY)||""; return !!e && e.state===V2_SIG_VALID && !!e.pub && e.pub===pub; }
+/* Whether this catalog is the present team leader's: it verified under the one public the shell names for this folder's team, which still
+   stands. Of several pinned, none is known to lead this catalog's team, so a new key among them is nobody's in particular. */
+function signedByLead(c){
+  const e=trustEntry(c), pubs=mark=>[...new Set(String(mark||"").split(",").map(l=>l.split(":").pop()))];
+  return !!e && e.state===V2_SIG_VALID && e.led && !!e.pub && [e.leads,trustLeadsSeen].every(m=>pubs(m).join()===e.pub); /* plant:lead-one */
+}
+/* Whether the catalog in use came from a pinned lead: it was held valid under one's key, replaced since or not. */
+function heldFromLead(){ return nsGet(LED_KEY)==="1"; }
 /* THE RING MAY ARRIVE AFTER THE CATALOG. Where the file this load was handed is the catalog in
    use, it is read again once a load, and a changed answer replaces the held one. */
 let trustRechecked=false;
@@ -149,7 +161,7 @@ function recheckHeldTrust(found,held,then){
   catalogTrust(found).then(s=>{
     const e=trustEntry(found);
     if(!s || (s===heldCatalogTrust() && (e ? e.pub : "")===(nsGet(SIGNER_PUB_KEY)||""))) return;
-    holdTrust(found,s);
+    holdAgain(found,s);
     if(typeof then==="function") then();
   });
 }
@@ -164,12 +176,13 @@ function settleHeldTrust(found,held){
   return leadsAsked().then(leads=>{
     const pub=nsGet(SIGNER_PUB_KEY)||"";
     const led=heldCatalogTrust()===V2_SIG_VALID && !!pub && leads.some(l=>l.public===pub);
-    if(led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
+    /* A held key that is no pinned lead's any more keeps the mark: the catalog came from a lead (heldFromLead). */
+    if(led) nsSet(LED_KEY,"1"); else if(!leads.length) nsDel(LED_KEY);
     if(led) heldCatalogPrint();
     if(!leads.length || heldCatalogTrust()!==V2_SIG_VALID || led) return;
     const unconfirmed=()=>{ nsSet(TRUST_KEY,V2_SIG_UNKNOWN); nsDel(SIGNER_KEY); nsDel(SIGNER_PUB_KEY); lowered=true; };
     if(!found || !held || eCatalogSignature(found)!==eCatalogSignature(held)){ unconfirmed(); return; }
-    return catalogTrust(found).then(s=>{ if(!s){ unconfirmed(); return; } holdTrust(found,s); lowered=s!==V2_SIG_VALID; });
+    return catalogTrust(found).then(s=>{ if(!s){ unconfirmed(); return; } holdAgain(found,s); lowered=s!==V2_SIG_VALID; });
   }).catch(()=>{}).then(()=>lowered);
 }
 /* The same answer for a list being drawn, or false once TRUST_WAIT_MS is over, as whenTrusted caps a row's wait: a host
@@ -218,8 +231,9 @@ export {
   heldCatalogTrust,
   heldCatalogSigner,
   heldCatalogPrint,
-  heldLed,
   signedAsHeld,
+  signedByLead,
+  heldFromLead,
   recheckHeldTrust,
   settleHeldTrust,
   settleHeldTrustWithin,

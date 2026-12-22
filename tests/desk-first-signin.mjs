@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 84;
+const EXPECTED = 85;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -243,6 +243,21 @@ async function stopped(page) {
 
 /* QUESTIONS OVER THE SIGN-IN SCREEN, each on its own desk and each answering "" or what went wrong. */
 const ASKS = {
+  /* A seat taken back: Sign in again draws the choice of accounts with the keyboard in it, and its Cancel draws the first state again. */
+  async again(url) {
+    const { ctx, page } = await workingDesk(browser, url, "");
+    const st = await stopsHeard(page, ["store", "signin"], SEATED_VIEW({ works: false, seat: "", holding: null, until: 0, trials: {}, freed: Date.now(), freedWhy: "removed" }));
+    const drawn = () => page.evaluate(() => { const d = document.getElementById("firstSignin"), has = s => { const e = d.querySelector(s); return !!e && e.getBoundingClientRect().height > 0; };
+      return [has('[data-signin-act="another"]'), has("[data-e-provider]"), has('[data-signin-act="keep"]'), d.contains(document.activeElement)].map(Number).join(""); });
+    const seen = [await drawn()];
+    for (const act of ["another", "keep", "another"]) {
+      const b = await page.$('#firstSignin [data-signin-act="' + act + '"]');
+      if (b) await b.click();
+      seen.push(await drawn());
+    }
+    await ctx.close();
+    return st.up && seen.join() === "1001,0111,1001,0111" ? "" : JSON.stringify({ up: st.up, seen });
+  },
   /* The window's closing, asked before the stop: still in sight, asked again and answered by a press. */
   async closing(url) {
     const { ctx, page } = await workingDesk(browser, url, "closing");
@@ -1042,6 +1057,7 @@ try {
     ["proxyStart", "fs6c at a signed-out start each of two proxy questions takes the keyboard, letters, Tab and Enter, and the sign-in screen has it back"],
     ["proxyRunning", "fs6d a proxy question standing as the screen rises over a running desk takes the keyboard, Tab stays within it and Escape answers it"],
     ["closingKeys", "fs6e the window's closing is answered by the keyboard over the sign-in screen, by Tab, Enter and Escape"],
+    ["again", "fs6h Sign in again on the sign-in screen draws the choice of accounts, and Cancel there goes back"],
     ["joining", "fs6f an invitation's Join pressed on the sign-in screen is confirmed or left by the keyboard alone"],
     ["rescue", "fs6g the start's rescue notice over the sign-in screen is reached by Tab and put away by Enter"]]) {
     const bad = await ASKS[key](ENGINE_URL).catch(e => "threw " + e.message);
