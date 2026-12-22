@@ -24260,12 +24260,14 @@ What is typed here stays in this browser.`;
       const j = i + d;
       if (i < 0 || j < 0 || j >= list2.length) return;
       const was = edDirty() ? edTyped() : null;
+      const view = was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
       const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
       if (was && edActiveWin === prevWin) offerUndo("Changes not saved", () => edGo(() => {
         go(cur);
         edRetype(was);
+        edViewBack(view);
       }), null, from);
     };
     const p = $("#edPrev"), n = $("#edNext");
@@ -24328,6 +24330,7 @@ What is typed here stays in this browser.`;
   }
   function dismissModal(alone) {
     const was = edDirty() ? edTyped() : null;
+    const view = was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
     const ret = was ? edReturn : null;
     const from = was ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
     edBaseline = null;
@@ -24340,6 +24343,7 @@ What is typed here stays in this browser.`;
     if (was && ret) offerUndo("Changes not saved", () => edNavTo(() => {
       ret.go(ret.cur);
       edRetype(was);
+      edViewBack(view);
     }), null, from);
     return true;
   }

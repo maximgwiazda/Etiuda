@@ -351,10 +351,11 @@ function edWireNav(list,cur,go){
     if(i<0||j<0||j>=list.length) return;
     /* Leaving with changes unsaved leaves at once, and Undo goes back to them. */
     const was=edDirty() ? edTyped() : null;
+    const view=was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
     const from=originOf($(d<0 ? "#edPrev" : "#edNext"));
     const prevWin=edActiveWin;
     edGo(()=>go(list[j]));
-    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edRetype(was); }), null, from);
+    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edRetype(was); edViewBack(view); }), null, from);
   };
   const p=$("#edPrev"), n=$("#edNext");
   if(p){ p.disabled=(i<=0); p.onclick=()=>step(-1); }
@@ -449,6 +450,7 @@ function dismissModal(alone){
   /* plant:maintenance-unsaved-edit-guard */
   /* Leaving keeps the edit the way the next entry does: go back, and retype. */
   const was=edDirty()?edTyped():null;
+  const view=was?edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)):null;
   const ret=was?edReturn:null;
   /* Its Undo hangs from the control that opened the editor, the catalog's name in the bar where none stands. */
   const from=was ? originOf(modalOpener, ()=>document.getElementById("catNow")) : null;
@@ -458,7 +460,7 @@ function dismissModal(alone){
   modalBack=null;
   /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
   if(back && !alone) back(); else closeModal();
-  if(was && ret) offerUndo("Changes not saved", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
+  if(was && ret) offerUndo("Changes not saved", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); edViewBack(view); }), null, from);
   return true;
 }
 /* A flex column with a scrolling middle, so the scrollbar sits beside the content it
