@@ -143,7 +143,7 @@ function wireMeText(root, o){
     altBox.checked=to!=="plain";
     seqBox.checked=to==="steps";
     CONTENT_LANGS.forEach((l,i)=>{
-      if(from==="alts") spare[l]=by[i].map(b=>({label:b.label, head:b.head, text:meClose(b.text)}));
+      if(from==="alts") spare[l]=by[i].map(b=>({label:b.label, head:b.head, text:meClose(b.text)})).filter(w=>w.label||w.text);
       if(to==="alts" && spare[l]){ by[i]=meRenamed(by[i], spare[l]); held(l).value=meJoin(by[i], true); }
       if(to==="plain") held(l).value=by[i].map(b=>meClose(b.text)).filter(Boolean).join("\n\n");
       else if(to==="steps") held(l).value=meJoin(by[i], false);
@@ -153,14 +153,23 @@ function wireMeText(root, o){
     altBox.dispatchEvent(new Event("change",{bubbles:true}));
     seqBox.dispatchEvent(new Event("change",{bubbles:true}));
   }
-  /* The blocks as they stood before one was taken, put back in every language. */
+  /* Only the block taken goes back, at its place in each language, among the blocks as they are now. Where taking it left one
+     text, that text is the other block. */
   function back(was){
     if(o.show && !o.show()) return;
+    const now=shape(), to=now==="plain" ? was.shape : now;
+    const by=CONTENT_LANGS.map((l,i)=>{
+      const words=now==="plain" ? held(l).value : "";
+      const list=now!=="plain" ? readRows(l)
+        : meRenamed(was.lone ? [{label:"",head:"",text:words}] : meSplit(words), spare[l]);
+      list.splice(Math.min(was.at, list.length), 0, was.took[i]);
+      return list;
+    });
     altBox.checked=true;
-    seqBox.checked=was.shape==="steps";
-    CONTENT_LANGS.forEach((l,i)=>{ held(l).value=meJoin(was.by[i], was.shape==="alts"); });
-    hand=was.hand;
-    draw(was.by);
+    seqBox.checked=to==="steps";
+    CONTENT_LANGS.forEach((l,i)=>{ held(l).value=meJoin(by[i], to==="alts"); });
+    hand=Math.min(was.at, by[0].length-1);
+    draw(by);
     altBox.dispatchEvent(new Event("change",{bubbles:true}));
     seqBox.dispatchEvent(new Event("change",{bubbles:true}));
     if(o.changed) o.changed();
@@ -266,9 +275,11 @@ function wireMeText(root, o){
       if(b.classList.contains("me-bl-up")){ hand=k-1; blocks(list=>swap(list,k,k-1), at(k-1,"me-bl-up")); }
       else if(b.classList.contains("me-bl-down")){ hand=k+1; blocks(list=>swap(list,k,k+1), at(k+1,"me-bl-down")); }
       else if(b.classList.contains("me-bl-x")){
-        const was={shape:shape(), by:CONTENT_LANGS.map(readRows), hand:hand};
+        const was={shape:shape(), at:k, took:CONTENT_LANGS.map(x=>readRows(x)[k]), lone:rowsOf(l).length===2};
         blocks(list=>list.splice(k,1), at(k,"me-bl-x"));
         offerUndo(was.shape==="steps" ? "Step removed" : "Alternative removed", ()=>back(was), null, originOf(p.querySelector(".me-add-block")));
+        const offer=document.getElementById("eUndo");
+        if(offer) offer.edOwner=root;   // dialog.js drops the offer once this editor is gone
       }
     });
   });

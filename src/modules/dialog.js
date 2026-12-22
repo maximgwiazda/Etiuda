@@ -7,7 +7,7 @@ import { mgOpen } from "./app-state.js";
 import { animateModalHeightFrom, animatePinnedHeight, cutLeaves, dismissNode, mgAccordion, mgPinCard, mgReduceMotion, M_MS, E_EASE, E_FLY } from "./motion.js";
 import { formatActionChord } from "./shortcuts.js";
 import { scStopCapture } from "./shortcuts-list.js";
-import { offerUndo, t, tc, translateTree } from "./ui-lang.js";
+import { dismissStandingUndo, offerUndo, t, tc, translateTree } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
@@ -352,6 +352,14 @@ function edBringNode(node){
   if(rec!==edActiveWin) edActivate(rec, true);
   return true;
 }
+/* An Undo of something done inside an editor, its bubble marked with the node, does not outlive that editor. */
+function edDropOffer(){
+  const offer=document.getElementById("eUndo"), of=offer && offer.edOwner;
+  if(!of) return;
+  const stands=edWins.some(r=>{ const el=r===edActiveWin ? modalCard : r.shell; return !!el && el.contains(of); })
+    || (!!edHeld && edHeld.kids.some(k=>k.contains(of)));
+  if(!stands) dismissStandingUndo();
+}
 /* The field last in hand: a press on a head button or a section's row takes the focus, not the person's place in the text. */
 const ED_TEXT=/^(TEXTAREA|INPUT|SELECT)$/;
 function edFieldIn(root, at){
@@ -582,6 +590,7 @@ function closeModal(){
     edUnshelve(next);
     edFrontHist(next);
     edMulti();
+    edDropOffer();
     if(next.min && !edRest) edRestStart();
     else if(!edRest) edFocusOn((edEdFocus && modalCard.contains(edEdFocus)) ? edEdFocus : modalCard);
     return;
@@ -597,6 +606,7 @@ function closeModal(){
   modalEl.classList.remove("ed-win");
   modalCard.classList.remove("about-modal","about-page");
   modalCard.innerHTML="";
+  edDropOffer();
   let back=modalOpener;
   const kbd=modalOpenerKbd, key=modalOpenerKey;
   modalOpener=null; modalOpenerKbd=false; modalOpenerKey=null;
@@ -1109,6 +1119,7 @@ function edAfterOpen(cfg){
   placeDialog(cfg.place);
   if(edPlaceKind && edBaseline===null) edMarkClean();
   edSubjectOpen(cfg);
+  edDropOffer();   // drawn again in place, the panel the offer was made in is gone
 }
 function edReopen(fn){
   const was=edInPlace;

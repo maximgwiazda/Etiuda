@@ -4,7 +4,7 @@ import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { v2PlainMarker } from "./catalog-v2.js";
-import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edNavHtml, edReopenHere, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edBringNode, edCanSave, edFocusUnless, edKept, edNavHtml, edReopenHere, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
@@ -409,7 +409,7 @@ function openCardEditor(id, presetCat, fromManage){
     edPanelWire(panel, {says:meSays, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
       shown:()=>markCutText(panel), drawn:()=>{ edMarkTabs(panel, l=>!!meValue(panel, meFieldId("body",l))); markCutText(panel); }});
     // The margin is wired again wherever the boxes it stands on are redrawn; what was answered stays answered.
-    text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel),
+    text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel), show:()=>edBringNode(panel),
       redrawn:()=>{ if(margin) margin.down(); margin=wireCardMargin(panel, base, silenced); }});
     panel.addEventListener("click",e=>{
       const b=e.target.closest(".edp-radio");

@@ -25655,6 +25655,15 @@ What is typed here stays in this browser.`;
     if (rec !== edActiveWin) edActivate(rec, true);
     return true;
   }
+  function edDropOffer() {
+    const offer = document.getElementById("eUndo"), of = offer && offer.edOwner;
+    if (!of) return;
+    const stands = edWins.some((r) => {
+      const el = r === edActiveWin ? modalCard : r.shell;
+      return !!el && el.contains(of);
+    }) || !!edHeld && edHeld.kids.some((k) => k.contains(of));
+    if (!stands) dismissStandingUndo();
+  }
   var ED_TEXT = /^(TEXTAREA|INPUT|SELECT)$/;
   function edFieldIn(root, at) {
     if (at && ED_TEXT.test(at.tagName || "") && root.contains(at)) return at;
@@ -25863,6 +25872,7 @@ What is typed here stays in this browser.`;
       edUnshelve(next);
       edFrontHist(next);
       edMulti();
+      edDropOffer();
       if (next.min && !edRest) edRestStart();
       else if (!edRest) edFocusOn(edEdFocus && modalCard.contains(edEdFocus) ? edEdFocus : modalCard);
       return;
@@ -25885,6 +25895,7 @@ What is typed here stays in this browser.`;
     modalEl.classList.remove("ed-win");
     modalCard.classList.remove("about-modal", "about-page");
     modalCard.innerHTML = "";
+    edDropOffer();
     let back = modalOpener;
     const kbd = modalOpenerKbd, key = modalOpenerKey;
     modalOpener = null;
@@ -26496,6 +26507,7 @@ What is typed here stays in this browser.`;
     placeDialog(cfg.place);
     if (edPlaceKind && edBaseline === null) edMarkClean();
     edSubjectOpen(cfg);
+    edDropOffer();
   }
   function edReopen(fn) {
     const was = edInPlace;
@@ -42231,7 +42243,7 @@ What is typed here stays in this browser.`;
       altBox.checked = to !== "plain";
       seqBox.checked = to === "steps";
       CONTENT_LANGS.forEach((l, i) => {
-        if (from === "alts") spare[l] = by[i].map((b) => ({ label: b.label, head: b.head, text: meClose(b.text) }));
+        if (from === "alts") spare[l] = by[i].map((b) => ({ label: b.label, head: b.head, text: meClose(b.text) })).filter((w) => w.label || w.text);
         if (to === "alts" && spare[l]) {
           by[i] = meRenamed(by[i], spare[l]);
           held2(l).value = meJoin(by[i], true);
@@ -42246,13 +42258,20 @@ What is typed here stays in this browser.`;
     }
     function back(was) {
       if (o.show && !o.show()) return;
-      altBox.checked = true;
-      seqBox.checked = was.shape === "steps";
-      CONTENT_LANGS.forEach((l, i) => {
-        held2(l).value = meJoin(was.by[i], was.shape === "alts");
+      const now = shape(), to = now === "plain" ? was.shape : now;
+      const by = CONTENT_LANGS.map((l, i) => {
+        const words = now === "plain" ? held2(l).value : "";
+        const list2 = now !== "plain" ? readRows(l) : meRenamed(was.lone ? [{ label: "", head: "", text: words }] : meSplit(words), spare[l]);
+        list2.splice(Math.min(was.at, list2.length), 0, was.took[i]);
+        return list2;
       });
-      hand = was.hand;
-      draw(was.by);
+      altBox.checked = true;
+      seqBox.checked = to === "steps";
+      CONTENT_LANGS.forEach((l, i) => {
+        held2(l).value = meJoin(by[i], to === "alts");
+      });
+      hand = Math.min(was.at, by[0].length - 1);
+      draw(by);
       altBox.dispatchEvent(new Event("change", { bubbles: true }));
       seqBox.dispatchEvent(new Event("change", { bubbles: true }));
       if (o.changed) o.changed();
@@ -42399,9 +42418,11 @@ What is typed here stays in this browser.`;
           hand = k + 1;
           blocks2((list2) => swap(list2, k, k + 1), at(k + 1, "me-bl-down"));
         } else if (b.classList.contains("me-bl-x")) {
-          const was = { shape: shape(), by: CONTENT_LANGS.map(readRows), hand };
+          const was = { shape: shape(), at: k, took: CONTENT_LANGS.map((x) => readRows(x)[k]), lone: rowsOf2(l).length === 2 };
           blocks2((list2) => list2.splice(k, 1), at(k, "me-bl-x"));
           offerUndo(was.shape === "steps" ? "Step removed" : "Alternative removed", () => back(was), null, originOf(p.querySelector(".me-add-block")));
+          const offer = document.getElementById("eUndo");
+          if (offer) offer.edOwner = root;
         }
       });
     });
@@ -42757,6 +42778,7 @@ What is typed here stays in this browser.`;
       text = wireMeText(panel, {
         card: cardNow,
         changed: () => edPanelDraw(panel),
+        show: () => edBringNode(panel),
         redrawn: () => {
           if (margin) margin.down();
           margin = wireCardMargin(panel, base, silenced);

@@ -14,6 +14,7 @@
  *   es8 with a tick added for a new scenario, a title changed underneath is taken, after a kill too, and typing stays
  *   es9 an alternative named and left empty counts as unsaved and is refused at Save; a blank line shows as saved
  *   es10 a reply pinned to one language keeps its pin when no choice of language is drawn
+ *   es11 the Undo of a removed alternative puts back that one alone, keeping what was typed since
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -27,7 +28,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 10;
+const EXPECTED = 11;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -303,6 +304,29 @@ try {
   check(pinned === "en" && kept.lock === "en" && /lantern/.test(kept.keys),
     "es10 a reply pinned to one language keeps its pin when saved with one language and no choice drawn", { pinned, kept });
   await one.close();
+
+  const u = await boot({ width: 1600, height: 1000 }, true);
+  await u.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await layout(u, "alts");
+  await u.click("#modalCard .lang-pane.on .me-add-block"); await sleep(150);
+  await fill(u); await sleep(150);
+  const block = (n, what) => "#modalCard .lang-pane.on .me-bl:nth-child(" + n + ") " + what;
+  const more = (sel, words) => u.$eval(sel, (el, w) => { el.value += w; el.dispatchEvent(new Event("input", { bubbles: true })); }, words);
+  await u.click(block(1, ".me-bl-x")); await sleep(250);
+  await more(block(1, "textarea"), " typed since"); await sleep(150);
+  await clickUndo(u); await sleep(250);
+  const three = await held(u);
+  /* Down to two, and then one of those taken, which leaves one text. */
+  await u.click(block(3, ".me-bl-x")); await sleep(250);
+  await u.click(block(2, ".me-bl-x")); await sleep(250);
+  await more("#modalCard #me_body_en", " and more"); await sleep(150);
+  await clickUndo(u); await sleep(250);
+  const two = await held(u);
+  const words = (l, ks, added) => l + ":" + ks.map(k => "[alt: Name " + k + " " + l + "]\nWords " + k + " " + l + (added[k] || "")).join("\n\n");
+  check(three.join("|") === [words("en", [1, 2, 3], { 2: " typed since" }), words("pl", [1, 2, 3], {})].join("|")
+    && two.join("|") === [words("en", [1, 2], { 1: " and more", 2: " typed since" }), words("pl", [1, 2], {})].join("|"),
+    "es11 the Undo of a removal puts back that block alone, at its place in each language, and keeps what was typed since, also where one text was left", { three, two });
+  await u.close();
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
