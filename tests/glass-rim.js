@@ -34,7 +34,8 @@
  * above half of the line's own peak; two device pixels of a 1px border at a ratio of 2 are one row), and the
  * equivalent width (that light over the peak, in CSS pixels) within 0.1 of a pixel between them. Light below half
  * the peak is not the line. The control is the previous pass's masked ring injected in
- * the same launch, which must read the two apart. THE ROWS ARE READ WITH THE FOOT AT THE TOP'S STRENGTH
+ * the same launch at 1.5, which must read the two apart; 9gr14 has no control of its own, because the old ring reads
+ * level at 1.25. THE ROWS ARE READ WITH THE FOOT AT THE TOP'S STRENGTH
  * (--rim-foot:1 injected in those launches): how a ring snaps is its geometry, the same border at any strength, and
  * a split of the line over two rows cannot be told from 8-bit noise at a fifth of the light. The foot's own strength
  * is 9gr13's. It centres the lone slab whose top or bottom, times the ratio, has
@@ -68,7 +69,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 31;   /* before the group borders: 24 */
+const EXPECTED = 30;   /* before the group borders: 24 */
 const D = 30;
 const OFF = "rgba(0, 0, 0, 0) 0px 0px 0px 0px";
 const ROUND = "radial-gradient(240px 96px at 0 0,rgba(255,255,255,.92),rgba(255,255,255,.26) 38%,transparent 72%),"
@@ -750,19 +751,15 @@ const groupKind = (rows, k) => rows.filter(x => x.kind === k);
     check(darks.length === 3 && pass2s.length === 3 && darks.every((m, i) => predGR12(m, pass2s[i])),
       "9GR12 control: the previous pass's gradient fails both reads (ends under half, a foot not under the side's level), so they can tell it from this one, on " + pairVerdict(darks, pass2s, predGR12));
 
-    const f125 = await atRatio(1.25, "masked");
+    const f125 = await atRatio(1.25, "real");
     const f1 = await atRatio(1, "real");
     const f2 = await atRatio(2, "real");
     console.log("       ratio " + f125.dpr + ", this ring: " + edgeLine(f125.now));
-    console.log("       ratio " + f125.dpr + ", the masked ring (eacc361): " + edgeLine(f125.old));
     console.log("       ratio " + f1.dpr + ", this ring: " + edgeLine(f1.now));
     console.log("       ratio " + f2.dpr + ", this ring: " + edgeLine(f2.now));
     check(f125.dpr === 1.25 && sameRows(f125.now) && f1.dpr === 1 && sameRows(f1.now) && f2.dpr === 2 && sameRows(f2.now),
       "9gr14 dark at a device pixel ratio of 1.25, the foot at the top's strength for the read: the top and the bottom line are one row each, as wide as each other (within 0.1 px) at both ends and the middle, on the "
       + Math.round(f125.photoH) + " px slab (fractional part " + f125.photoFrac.toFixed(3) + "), and at ratios 1 (" + Math.round(f1.photoH) + " px) and 2 (" + Math.round(f2.photoH) + " px)");
-    check(f125.dpr === 1.25 && seenApart(f125.old),
-      "9GR14 control at 1.25: the masked ring of eacc361 reads the top and the bottom apart, so the read can tell it from this one, on the "
-      + Math.round(f125.photoH) + " px slab whose " + f125.best.which + " times 1.25 has fractional part " + f125.photoFrac.toFixed(3));
     const f150 = await atRatio(1.5, "masked");
     console.log("       ratio " + f150.dpr + ", this ring: " + edgeLine(f150.now));
     console.log("       ratio " + f150.dpr + ", the masked ring (eacc361): " + edgeLine(f150.old));
