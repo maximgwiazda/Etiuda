@@ -8925,7 +8925,7 @@ What is typed here stays in this browser.`;
     "Role": "Rola",
     "Create a reply": "Utwórz odpowiedź",
     "Create a reply in {CAT}": "Utwórz odpowiedź w kategorii {CAT}",
-    "A different word may do better.": "Inne słowo może trafić lepiej.",
+    "No reply matches this search. Esc closes this window.": "Żadna odpowiedź nie pasuje do wyszukiwania. Esc zamyka to okno.",
     "The words you selected. Type to change them.": "Zaznaczone słowa. Można je zmienić, pisząc.",
     "Your own words?": "Własne słowa?",
     "Fix spelling": "Popraw pisownię",
@@ -10283,7 +10283,7 @@ What is typed here stays in this browser.`;
     "This file is an earlier revision than the one loaded now.": "Ten plik to wcześniejsze wydanie niż wczytane teraz.",
     "The tour of Etiuda Desk's controls, one at a time": "Przewodnik po Etiudzie Desk, krok po kroku",
     "The tour waits in the Menu, under Show tour…": "Przewodnik czeka w Menu, pod Pokaż przewodnik…",
-    "To begin, the name your replies are signed with. Customers see it at the foot of each one, and it can be changed at any time in Settings, under Account.": "Na początek podpis: imię, które klienci zobaczą pod każdą odpowiedzią. Można je zmienić w każdej chwili w Ustawieniach, w części Konto.",
+    "First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account.": "Na początek imię, które widzą klienci. Używają go odpowiedzi, w których się przedstawiasz. Można je zmienić w każdej chwili w Ustawieniach, w części Konto.",
     "A catalog of replies": "Katalog odpowiedzi",
     "Replies come in a catalog. Click <b>Next</b> to open the practice catalog in {FOLDER} and try Etiuda Desk before your team's own arrives, or <b>Load catalog file</b> to choose another.": "Odpowiedzi są w katalogu. Proszę kliknąć <b>Dalej</b>, aby otworzyć przykładowy katalog z folderu {FOLDER} i wypróbować Etiudę Desk, zanim dotrze katalog zespołu, albo <b>Wczytaj plik katalogu</b>, aby wybrać inny.",
     "Replies come in a catalog. Click <b>Next</b> to open {FILE} in {FOLDER}, or <b>Load catalog file</b> to choose another.": "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Dalej</b>, aby otworzyć {FILE} z folderu {FOLDER}, albo <b>Wczytaj plik katalogu</b>, żeby wybrać inny.",
@@ -37865,12 +37865,12 @@ What is typed here stays in this browser.`;
   }
   var TOUR_STEPS = [
     /* THE NAME FIRST, in the bubble itself: it is the one thing on the desk with no control of its
-       own to point at, and every signed reply needs it. */
+       own to point at, and a reply that introduces the person needs it. */
     {
       id: "name",
       sel: ".brand",
       title: "Welcome to Etiuda Desk",
-      body: "To begin, the name your replies are signed with. Customers see it at the foot of each one, and it can be changed at any time in Settings, under Account.",
+      body: "First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account.",
       name: true,
       pad: 10
     },
@@ -51425,7 +51425,7 @@ What is typed here stays in this browser.`;
       whoHint: t("customer's name"),
       list: t("Replies"),
       again: t("The reply copied last"),
-      none: t("A different word may do better."),
+      none: t("No reply matches this search. Esc closes this window."),
       stamp: t("Commits the firm"),
       fav: t("Favourite"),
       empty: wholeThingEmpty() ? t("Etiuda Desk is ready for its first replies.") : t("Nothing here yet."),
