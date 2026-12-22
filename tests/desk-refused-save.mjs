@@ -54,10 +54,10 @@ async function launch(lang) {
   await page.evaluateOnNewDocument((seat, lang) => {
     const desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eUiLang: lang, eTheme: "light", eAgent: "Ada", eNameAsked: "1" };
     /* `fail` refuses every write, `why` is what the shell then says of it, and `said` is taken by the page's ask. */
-    const h = window.__h = { desk, fail: false, why: "full", said: "", login: false, notes: true, bubble: true, size: 100, reword: true,
+    const h = window.__h = { desk, fail: false, why: "full", said: "", lost: [], login: false, notes: true, bubble: true, size: 100, reword: true,
       sync: true, hk: "Control+Alt+Space", hkSets: [], policy: [], ai: [] };
     const refuse = () => { h.said = h.why; };
-    const patch = t => { const p = JSON.parse(t); if (h.fail) { refuse(); return false; }
+    const patch = t => { const p = JSON.parse(t); if (h.fail) { refuse(); h.lost.push(Object.keys(p)); return false; }
       Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; }); return true; };
     window.E_HOST = {
       shown: true, lang, platform: "win32",
@@ -187,14 +187,14 @@ await leg("rs5 the interface language goes back in its list and says why", async
 await leg("rs6 the name customers see goes back to the stored one and says why", async () => {
   const problems = [];
   await set(page, { fail: true, why: "full" });
-  await page.click("#setAgentName", { clickCount: 3 });
+  await page.evaluate(() => { const f = document.getElementById("setAgentName"); f.focus(); f.select(); });
   await page.keyboard.type("Z");
   await sleep(200);
   const no = await page.evaluate(() => document.getElementById("setAgentName").value);
   const r = await rowNow(page, "name");
   if (no !== "Ada" || r.says !== SAYS.full || r.warn || await deskKey(page, "eAgent") !== "Ada") problems.push([no, r]);
   await set(page, { fail: false });
-  await page.click("#setAgentName", { clickCount: 3 });
+  await page.evaluate(() => { const f = document.getElementById("setAgentName"); f.focus(); f.select(); });
   await page.keyboard.type("Zed");
   await sleep(200);
   const yes = await rowNow(page, "name");

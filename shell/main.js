@@ -1795,8 +1795,14 @@ function whyRefused(e) {
   try { fs.closeSync(fs.openSync(e.dest, "r+")); return "held"; }
   catch (x) { return x.code === "EBUSY" ? "held" : "denied"; }
 }
-function saveRefusedBy(e) { saveRefused = whyRefused(e); }
-function takeSaveRefused() { const w = saveRefused; saveRefused = ""; return w; }
+function saveRefusedBy(e) {
+  saveRefused = whyRefused(e);
+}
+function takeSaveRefused() {
+  const w = saveRefused;
+  saveRefused = "";
+  return w;
+}
 /* A temporary name no other writer can have: this process, a count of its own writes, and random bytes. The shell loads
    no module it did not have (pick 5c), so no thread id: the count and the random part already set two writers apart. */
 let tempCount = 0;
