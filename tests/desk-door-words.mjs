@@ -103,7 +103,6 @@ const W = {
     l1o: "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.",
     h2: "The request to join is waiting.",
     l2: (d) => `Trial ended on ${d}. Catalogs open again once the team leader accepts the request: ${LEAD}.`,
-    h3: "This account's trial has ended.",
     l3: (d) => `The trial ended on ${d}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs.`,
     l3b: (d) => `The trial ended on ${d}. Buying a licence opens the catalogs again.`,
     h4: (e) => `This account's seat ended on ${e}.`,
@@ -153,9 +152,8 @@ const W = {
     l1o: "Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",
     h2: "Prośba o dołączenie czeka.",
     l2: (d) => `Okres próbny zakończył się ${d}. Katalogi otworzą się ponownie po przyjęciu prośby przez lidera zespołu: ${LEAD}.`,
-    h3: "Okres próbny tego konta się skończył.",
-    l3: (d) => `Okres próbny zakończył się ${d}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może dodać to konto. Katalogi otworzy też zakup licencji.`,
-    l3b: (d) => `Okres próbny zakończył się ${d}. Katalogi otworzy ponownie zakup licencji.`,
+    l3: (d) => `Okres próbny zakończył się ${d}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może dodać to konto. Katalogi otworzą się też po zakupie licencji.`,
+    l3b: (d) => `Okres próbny zakończył się ${d}. Katalogi otworzą się ponownie po zakupie licencji.`,
     h4: (e) => `Miejsce tego konta w licencji wygasło ${e}.`,
     l4: (d) => `Etiuda Desk działa na tym komputerze do ${d}, a potem się zatrzyma. Miejsce przywróci zakup albo dodanie tego konta przez lidera zespołu.`,
     band4: (e, d) => `Miejsce wygasło ${e} · Etiuda Desk zatrzyma się ${d}`,
@@ -615,11 +613,11 @@ for (const lang of ["en", "pl"]) {
   };
   CASES["state3_" + lang] = (pg = P) => {
     const html = doorHtml(pg, VIEWS.trialOverOrg, lang), w = W[lang];
-    return textOf(html).includes(w.h3 + " " + w.l3(dayOf(T_DESK_END, lang))) && later(html, w, DZ[lang]);
+    return textOf(html).includes(w.l3(dayOf(T_DESK_END, lang))) && later(html, w, DZ[lang]);
   };
   CASES["state3b_" + lang] = (pg = P) => {
     const html = doorHtml(pg, VIEWS.trialOver, lang), w = W[lang];
-    return textOf(html).includes(w.l3b(dayOf(T_DESK_END, lang))) && !textOf(html).includes(w.h3) && later(html, w, DZ[lang]);
+    return textOf(html).includes(w.l3b(dayOf(T_DESK_END, lang))) && !textOf(html).includes(w.l3(dayOf(T_DESK_END, lang))) && later(html, w, DZ[lang]);
   };
 }
 

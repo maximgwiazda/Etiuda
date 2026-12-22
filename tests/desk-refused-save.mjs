@@ -257,7 +257,7 @@ await leg("rs13 a shortcut taken from another command says so, naming it, and it
     said: (document.querySelector("#eUndo p") || {}).textContent || "", toast: document.getElementById("toast").classList.contains("show") ? document.getElementById("toast").textContent : "" }), ids);
   const undo = async p => { await p.evaluate(() => document.getElementById("eUndoBtn").click()); await sleep(200); };
   for (const [lang, none, has] of [["en", "Saved Alt+P. Go to the customer's name has no shortcut now.", "Saved Alt+J. Role is back to Alt+R."],
-    ["pl", "Zapisano Alt+P. Polecenie \"Przejdź do imienia klienta\" nie ma teraz skrótu.", null]]) {
+    ["pl", "Zapisano Alt+P. Polecenie „Przejdź do imienia klienta” nie ma teraz skrótu.", null]]) {
     const own = await launch(lang);
     const p = own.page;
     const was = await now(p, ["tabNew", "focusPax"]);

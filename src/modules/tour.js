@@ -308,7 +308,7 @@ const TOUR_STEPS=[
     sel:"#intentComboWrap",
     tab:"chat",
     title:"Search",
-    body:"A word near what the customer means, such as 'refund', is enough: the scenarios on the left rank themselves and the replies narrow to match, in both languages. <kbd>Enter</kbd> picks the marked scenario, and <kbd>Esc</kbd> clears the box.",
+    body:"A word near what the customer means, such as 'refund', is enough: the scenarios on the left rank themselves and the replies narrow to match, in every language. <kbd>Enter</kbd> picks the marked scenario, and <kbd>Esc</kbd> clears the box.",
     pad:6
   },
   {
@@ -383,7 +383,7 @@ const TOUR_STEPS=[
     when:cardEditorOpen,
     pad:4,
     title:"The reply editor",
-    body:()=>t("<span class=\"t-sec\">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.")
+    body:()=>t("<span class=\"t-sec\">Content</span> holds the text in every language and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.")
       +" "+t("The tour carries on once this window is closed.")
   },
   /* AFTER the editor, not before it: the step above acts on a card that already exists, and this
@@ -407,7 +407,7 @@ const TOUR_STEPS=[
     when:cardEditorOpen,
     pad:4,
     title:"A new reply",
-    body:()=>t("A blank reply: the text in both languages, a title and a category. <b>Create</b> keeps it, and <b>Cancel</b> leaves nothing behind.")
+    body:()=>t("A blank reply: the text in every language, a title and a category. <b>Create</b> keeps it, and <b>Cancel</b> leaves nothing behind.")
       +" "+t("The tour carries on once this window is closed.")
   },
   {

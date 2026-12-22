@@ -970,12 +970,12 @@ try {
     const edEn = await readStep("en", "editor");
     const edPl = await readStep("pl", "editor");
     check(
-      norm(edEn.bodyHtml).startsWith('<span class="t-sec">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.'),
+      norm(edEn.bodyHtml).startsWith('<span class="t-sec">Content</span> holds the text in every language and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.'),
       "6.10a (en) editor step names exact folds including the next replies and the advanced settings",
       edEn
     );
     check(
-      norm(edPl.bodyHtml).startsWith('<span class="t-sec">Zawarto\u015b\u0107</span> to tre\u015b\u0107 w obu j\u0119zykach i notatka wewn\u0119trzna; w zwini\u0119tych sekcjach poni\u017cej s\u0105 s\u0142owa kluczowe, kategoria, powi\u0105zane sytuacje, kolejne odpowiedzi i ustawienia zaawansowane. <b>Anuluj</b> zostawia wszystko bez zmian.'),
+      norm(edPl.bodyHtml).startsWith('<span class="t-sec">Zawarto\u015b\u0107</span> to tre\u015b\u0107 w ka\u017cdym j\u0119zyku i notatka wewn\u0119trzna; w zwini\u0119tych sekcjach poni\u017cej s\u0105 s\u0142owa kluczowe, kategoria, powi\u0105zane sytuacje, kolejne odpowiedzi i ustawienia zaawansowane. <b>Anuluj</b> zostawia wszystko bez zmian.'),
       "6.10b (pl) editor step names exact folds including kolejne odpowiedzi",
       edPl
     );

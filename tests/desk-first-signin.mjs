@@ -807,8 +807,7 @@ try {
       "Sign in with Google",
       "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see the account's name, address and picture. Other team leaders and people on the same team see the name only."
     ].every(s => ui.txt.includes(s)) && ui.rawTxt.includes("What happens") && !ui.txt.includes("HELD")
-      && ["Sign in to Etiuda",
-        "Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three.",
+      && ["Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three.",
         "Etiuda for personal use, outside work, needs no sign-in.",
         "Not now",
         "The desk opens as it is, and Sign in stays in the bar at the top for later.",
@@ -857,7 +856,7 @@ try {
          "Logowanie",
          "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko, adres e-mail i zdjęcie z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko."].every(s => res.txt.includes(s))
          && res.rawTxt.includes("Co się stanie")
-         && ["Logowanie do Etiudy", "Nie teraz",
+         && ["Nie teraz",
            "Stanowisko otworzy się bez zmian, a przycisk Zaloguj się zostaje na pasku u góry na później.",
            "Etiuda do użytku prywatnego, poza pracą, nie wymaga logowania."].every(s => !res.txt.includes(s))
       : res.txt.includes("Etiuda Desk starts with a sign-in.") && !res.txt.includes("Not now")

@@ -34,7 +34,7 @@ const SC_DEFS=[
     def:{code:"KeyR",key:"r",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   {id:"toggleRail",label:"Toggle scenario panel",hint:"Show or hide the left scenario list",
     def:{code:"KeyI",key:"i",ctrl:0,alt:1,shift:0,meta:0},inField:1},
-  {id:"togglePills",label:"Show or hide the category bar",hint:"Show or hide the category bar",
+  {id:"togglePills",label:"Category bar",hint:"Show or hide the category bar",
     def:{code:"KeyC",key:"c",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   /* inField, because an editor puts the caret in a text box the moment it opens - a binding
      that stands down inside a field would never fire where these are used. Alt keeps them

@@ -609,7 +609,7 @@ function deskDoorLines(ds){
         : t("Catalogs open once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":trial})
       : fill(trial ? t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request.")
         : t("Catalogs open once the team leader accepts the request."), {"{DESK_END}":trial})];
-  if(ds.state==="trial-over-org") return [t("This account's trial has ended."),
+  if(ds.state==="trial-over-org") return ["",
     fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":trial})];
   if(ds.state==="trial-over") return ["", /* the line says it, once */
     fill(t("The trial ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
@@ -929,7 +929,7 @@ function signinDoorOf(v){
         acts:[ANOTHER_FOR.indexOf(v.said)>=0 ? {act:"choose", label:t("Use another account"), solid:true}
           : v.said==="signin-preview" ? {act:"choose", label:t("Back")} : {act:"choose", label:t("Try again"), solid:true}]};
     }
-    return {moment:"before", heading:t("Sign in to Etiuda"),
+    return {moment:"before", heading:t("Sign in to Etiuda Desk"),
       line:t("Sign in to use your licence on this computer."),
       providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name, address and picture. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see all three. Other team leaders and people on the same team see the name only."),
       foot:""};
