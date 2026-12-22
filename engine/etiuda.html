@@ -3030,6 +3030,9 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-held .modal-card.ed-shell{z-index:-1}
 .modal.ed-multi:not(.ed-rest) #modalCard{border-color:var(--accent)}
 .modal.ed-stack #modalCard{z-index:9}
+/* One editor kept above the round buttons (dialog.js, edClearCorner). */
+.modal.ed-cornered{padding-bottom:var(--ed-corner)}
+.modal.ed-cornered .modal-card{max-height:calc(100vh - var(--ed-corner) - 16px)}
 .modal .modal-card.ed-back{transform-origin:50% 0}
 .modal .modal-card.ed-back > :not(h2){visibility:hidden}
 /* UNSAVED WORK in an editor's head: the flag's amber, the colour the action button wears for it. */
@@ -15761,7 +15764,7 @@ What is typed here stays in this browser.`;
       clearTimeout(tabSaveTimer);
       tabSaveTimer = setTimeout(saveTabSession, 250);
     };
-    ["input", "change", "click"].forEach((n) => document.addEventListener(n, soon, true));
+    ["input", "change", "click", "keyup"].forEach((n) => document.addEventListener(n, soon, true));
   }
   function saveTabSession() {
     try {
@@ -23660,6 +23663,7 @@ What is typed here stays in this browser.`;
     edDirty: () => edDirty,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
+    edFocusUnless: () => edFocusUnless,
     edKeys: () => edKeys,
     edMarkClean: () => edMarkClean,
     edMinimise: () => edMinimise,
@@ -23890,6 +23894,25 @@ What is typed here stays in this browser.`;
       p.ownerDocument.removeEventListener("pointerdown", away, true);
     };
     p.ownerDocument.addEventListener("pointerdown", away, true);
+  }
+  function edShowSpots(o) {
+    const n = o.n, w = o.w, h = o.h, gap2 = o.gap, edge = o.edge, most = o.most, floor = o.top || edge;
+    const fit = (cols2) => (o.W - 2 * edge - (cols2 - 1) * gap2) / Math.max(1, cols2 * w);
+    const deep = (rows2) => (o.H - floor - edge - (rows2 - 1) * gap2) / Math.max(1, rows2 * h);
+    let cols = n, rows = 1, scale = Math.min(most, fit(n));
+    if (scale < 1 / 3 && n > 1) {
+      cols = Math.ceil(n / 2);
+      rows = 2;
+      scale = Math.min(most, fit(cols), deep(2));
+    }
+    const tall = rows * h * scale + (rows - 1) * gap2, y0 = Math.max(floor, Math.round((o.H - tall) / 2));
+    const spots = [];
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+      const row2 = inRow * w * scale + (inRow - 1) * gap2;
+      spots.push({ x: Math.round((o.W - row2) / 2 + (i - r * cols) * (w * scale + gap2)), y: Math.round(y0 + r * (h * scale + gap2)) });
+    }
+    return { scale, spots, rows };
   }
 
   // src/modules/shortcuts-list.js
@@ -24187,6 +24210,47 @@ What is typed here stays in this browser.`;
   function edDirty() {
     return edBaseline !== null && edFormState() !== edBaseline;
   }
+  var ED_TEXT = /^(TEXTAREA|INPUT|SELECT)$/;
+  function edFieldIn(root, at) {
+    if (at && ED_TEXT.test(at.tagName || "") && root.contains(at)) return at;
+    const p = root && root.querySelector ? root.querySelector(".edp") : null, last = p && p.edLastField;
+    return last && root.contains(last) && !(last.closest && last.closest(".edp-page[hidden]")) ? last : at;
+  }
+  function edViewOf(root, at) {
+    if (!root || !root.querySelector) return null;
+    const tab = root.querySelector(".lang-tabs button.on[data-l]");
+    const key = at && root.contains && root.contains(at) && at.getAttribute ? at.id || at.getAttribute("data-ed-id") : "";
+    return {
+      sec: edPanelOpen(root) || null,
+      lang: tab ? tab.getAttribute("data-l") : null,
+      at: key ? {
+        key: String(key),
+        start: typeof at.selectionStart === "number" ? at.selectionStart : null,
+        end: typeof at.selectionEnd === "number" ? at.selectionEnd : null
+      } : null
+    };
+  }
+  function edFocusUnless(focus) {
+    const at = document.activeElement;
+    if (!(at && ED_TEXT.test(at.tagName || "") && modalCard.contains(at))) focus();
+  }
+  function edViewBack(v) {
+    if (!v || !modalCard || !modalCard.querySelector) return;
+    if (v.sec) edPanelShow(modalCard, v.sec);
+    const tab = v.lang ? modalCard.querySelector('.lang-tabs button[data-l="' + cssEsc(v.lang) + '"]') : null;
+    if (tab && !tab.classList.contains("on")) tab.click();
+    const el = v.at && v.at.key ? modalCard.querySelector("#" + cssEsc(v.at.key)) : null;
+    if (!el || !el.focus) return;
+    mountModalBody();
+    el.focus({ preventScroll: true });
+    if (v.at.start != null && el.setSelectionRange) {
+      try {
+        el.setSelectionRange(v.at.start, v.at.end);
+      } catch (e) {
+      }
+    }
+    if (el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  }
   function edNavTo(run) {
     const card = modalCard;
     const before = card ? card.getBoundingClientRect().height : null;
@@ -24403,6 +24467,25 @@ What is typed here stays in this browser.`;
   var ED_SHOW_S = 0.5;
   var ED_SHOW_GAP = 28;
   var edPlaceKind = null;
+  var edShowRows = 1;
+  function edFoot(right, H) {
+    const box = document.getElementById("fabStack");
+    const r = box && box.getBoundingClientRect ? box.getBoundingClientRect() : null;
+    return r && r.width > 0 && r.height > 0 && right > r.left - ED_EDGE ? r.top - ED_EDGE : H - ED_EDGE;
+  }
+  function edClearCornerOff() {
+    modalEl.classList.remove("ed-cornered");
+    if (modalEl.style && modalEl.style.removeProperty) modalEl.style.removeProperty("--ed-corner");
+  }
+  function edClearCorner() {
+    if (!modalCard || !modalEl.style || !modalEl.style.setProperty) return;
+    edClearCornerOff();
+    if (!edPlaceKind || modalEl.hidden || edRest) return;
+    const H = modalEl.clientHeight, foot = edFoot(modalCard.offsetLeft + modalCard.offsetWidth, H);
+    if (!(modalCard.offsetTop + modalCard.offsetHeight > foot)) return;
+    modalEl.style.setProperty("--ed-corner", Math.ceil(H - foot) + "px");
+    modalEl.classList.add("ed-cornered");
+  }
   function edBand() {
     const row2 = document.querySelector("header > .row");
     const r = row2 && row2.getBoundingClientRect ? row2.getBoundingClientRect() : null;
@@ -24448,6 +24531,7 @@ What is typed here stays in this browser.`;
     edMarks();
     if (!edPlaceKind || modalEl.hidden) {
       edUnstand();
+      edClearCorner();
       return;
     }
     if (edShow) {
@@ -24457,26 +24541,30 @@ What is typed here stays in this browser.`;
     const up2 = edWins.filter((r) => !r.min).sort((a, b) => a.seq - b.seq);
     if (edRest || up2.length < 2) {
       edUnstand();
+      edClearCorner();
       return;
     }
-    const W = modalEl.clientWidth, H = modalEl.clientHeight, w = modalCard.offsetWidth, floor = edBand() + ED_EDGE, foot = H - ED_EDGE;
+    edClearCornerOff();
+    const W = modalEl.clientWidth, H = modalEl.clientHeight, w = modalCard.offsetWidth, floor = edBand() + ED_EDGE;
     const row2 = up2.length * w + (up2.length - 1) * ED_GAP;
     if (row2 <= W - 2 * ED_EDGE) {
+      const foot2 = edFoot(Math.round((W - row2) / 2) + row2, H);
       modalEl.classList.remove("ed-stack");
       modalCard.style.removeProperty("z-index");
       up2.forEach((r) => {
-        if (r.shell) r.shell.style.maxHeight = Math.max(0, foot - floor) + "px";
+        if (r.shell) r.shell.style.maxHeight = Math.max(0, foot2 - floor) + "px";
       });
       const tall = Math.max.apply(null, up2.map((r) => edElOf(r).offsetHeight));
       const top2 = Math.max(floor, Math.round((H - tall) / 2)), x0 = Math.round((W - row2) / 2);
       up2.forEach((r, i) => {
         const x = x0 + i * (w + ED_GAP);
-        if (r === edActiveWin) edPutCard(x, top2, foot - top2);
-        else edPutShell(r.shell, x, top2, w, foot - top2, null);
+        if (r === edActiveWin) edPutCard(x, top2, foot2 - top2);
+        else edPutShell(r.shell, x, top2, w, foot2 - top2, null);
       });
       return;
     }
     const behind = edHist.filter((r) => !r.min && r !== edActiveWin).reverse();
+    const foot = edFoot(Math.round((W - w) / 2) + w, H);
     const maxRise = Math.max(ED_HEAD, foot - floor - 320);
     const head = behind.length && behind.length * ED_HEAD > maxRise ? Math.max(8, Math.floor(maxRise / behind.length)) : ED_HEAD;
     const top = floor + behind.length * head, left = Math.round((W - w) / 2);
@@ -24501,6 +24589,10 @@ What is typed here stays in this browser.`;
       modalEl.addEventListener("input", edMarks);
       modalEl.addEventListener("change", edMarks);
     }
+    if (modalEl.addEventListener) modalEl.addEventListener("focusin", (e) => {
+      const el = e.target, p = el && ED_TEXT.test(el.tagName || "") && el.closest ? el.closest(".edp") : null;
+      if (p) p.edLastField = el;
+    });
   }
   var edRest = false;
   var edEdFocus = null;
@@ -24550,7 +24642,7 @@ What is typed here stays in this browser.`;
   }
   function edToDesk() {
     if (edRest || edShow || !edPlaceKind || modalEl.hidden || openCover()) return false;
-    const at = document.activeElement;
+    const at = edFieldIn(modalCard, document.activeElement);
     edEdFocus = at && modalCard.contains(at) && at !== modalCard ? at : null;
     const flying = edGhosts(edWins.filter((r) => !r.min));
     edWins.forEach((r) => {
@@ -24689,7 +24781,7 @@ What is typed here stays in this browser.`;
   function edCardWidth(W) {
     if (modalCard && modalCard.offsetWidth > 0) return modalCard.offsetWidth;
     const mw = modalCard && typeof getComputedStyle === "function" ? parseFloat(getComputedStyle(modalCard).maxWidth) : 0;
-    return Math.min(mw > 0 ? mw : 560, Math.max(0, W - 32));
+    return Math.min(mw > 0 ? mw : 760, Math.max(0, W - 32));
   }
   function edCanFitAll() {
     const n = edWins.length;
@@ -24780,6 +24872,7 @@ What is typed here stays in this browser.`;
     const at = document.activeElement;
     if (at && at !== document.body && !(modalEl.contains && modalEl.contains(at))) edDeskFocus = at;
     edShow = true;
+    edClearCornerOff();
     modalEl.classList.add("ed-show");
     if (at && at !== document.body && typeof at.blur === "function") at.blur();
     edPlaceSync();
@@ -24788,16 +24881,16 @@ What is typed here stays in this browser.`;
   function edShowLay() {
     const list2 = edMinList(), n = list2.length;
     const W = modalEl.clientWidth, H = modalEl.clientHeight, w = modalCard.offsetWidth;
-    const s = Math.min(ED_SHOW_S, (W - 2 * ED_EDGE - (n - 1) * ED_SHOW_GAP) / Math.max(1, n * w));
-    const row2 = n * w * s + (n - 1) * ED_SHOW_GAP, x0 = Math.round((W - row2) / 2);
     const tall = Math.max.apply(null, list2.map((r) => edElOf(r).offsetHeight));
-    const floor = edBand() + ED_EDGE, top = Math.max(floor, Math.round((H - tall * s) / 2)), room = (H - ED_EDGE - top) / s;
+    const at = edShowSpots({ n, W, H, w, h: tall, gap: ED_SHOW_GAP, edge: ED_EDGE, most: ED_SHOW_S, top: edBand() + ED_EDGE });
+    const s = at.scale;
+    edShowRows = at.rows;
     edWins.forEach((r) => {
       const el = edElOf(r);
       if (el) el.classList.toggle("ed-off", !r.min);
     });
     list2.forEach((r, i) => {
-      const el = edElOf(r), x = Math.round(x0 + i * (w * s + ED_SHOW_GAP));
+      const el = edElOf(r), x = at.spots[i].x, top = at.spots[i].y, room = at.rows > 1 ? tall : (H - ED_EDGE - top) / s;
       if (r === edActiveWin) edPutCard(x, top, room);
       else edPutShell(r.shell, x, top, w, room, null);
       el.style.setProperty("scale", String(s));
@@ -24903,6 +24996,15 @@ What is typed here stays in this browser.`;
       edPlaceSync();
       return true;
     }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const to = edShowRows > 1 ? edShowAt + (e.key === "ArrowDown" ? 1 : -1) * Math.ceil(list2.length / edShowRows) : -1;
+      if (to >= 0 && to < list2.length) {
+        edShowAt = to;
+        edPlaceSync();
+      }
+      return true;
+    }
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       if (list2[edShowAt]) edShowPick(list2[edShowAt]);
@@ -25000,6 +25102,7 @@ What is typed here stays in this browser.`;
       rest: edRest,
       dirty: edDirty(),
       typed: edTyped(),
+      view: edViewOf(modalCard, at),
       desk: edRest ? at : edDeskFocus
     });
     edHeld.kids.forEach((k) => modalCard.removeChild(k));
@@ -25178,7 +25281,9 @@ What is typed here stays in this browser.`;
     const same = (a, b) => !!(a && b && a.fields.length === b.fields.length && a.segs.length === b.segs.length && String(a.keys) === String(b.keys));
     if (!same(base, was)) return null;
     const tf = was.fields.map((v, i) => v !== base.fields[i]), ts = was.segs.map((v, i) => v !== base.segs[i]);
+    const view = edViewOf(modalCard, document.activeElement);
     edSelfRedraw(edAgain);
+    edViewBack(view);
     const now = edTyped();
     if (!same(now, was)) {
       edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
@@ -25242,7 +25347,7 @@ What is typed here stays in this browser.`;
     return Array.prototype.filter.call(root.querySelectorAll("*"), (x) => x.scrollTop > 0).map((x) => [x, x.scrollTop]);
   }
   function edWinState() {
-    const at = document.activeElement;
+    const at = edFieldIn(modalCard, document.activeElement);
     return {
       kind: edPlaceKind,
       again: edAgain,
@@ -25478,23 +25583,26 @@ What is typed here stays in this browser.`;
   function edTypingNow() {
     const out = [];
     edWins.forEach((r) => {
-      let st = null, typed2 = null;
+      let st = null, typed2 = null, view = null;
       if (r === edActiveWin) {
         if (edHeld) {
           if (edHeld.dirty) {
             st = edHeld;
             typed2 = edHeld.typed;
+            view = edHeld.view;
           }
         } else if (edDirty()) {
           st = { kind: edPlaceKind, entry: edEntry, baseTyped: edBaseTyped, sig: edSubjectSig };
           typed2 = edTyped();
+          view = edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
         }
       } else if (r.shell && r.state && r.state.baseline !== null && edFormState(r.shell) !== r.state.baseline) {
         st = r.state;
         typed2 = edTyped(r.shell);
+        view = edViewOf(r.shell, r.state.focus);
       }
       if (!st || !typed2 || ED_PLACE_KINDS.indexOf(st.kind) < 0) return;
-      out.push({ kind: st.kind, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null });
+      out.push({ kind: st.kind, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
     });
     return out;
   }
@@ -25515,6 +25623,7 @@ What is typed here stays in this browser.`;
         if (same(now2, was)) under = now2.fields.some((v, i) => tf[i] && v !== base.fields[i] && v !== was.fields[i]) || now2.segs.some((v, i) => ts[i] && v !== base.segs[i] && v !== was.segs[i]);
         edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
       } else edRetype(was);
+      edViewBack(h.view);
       const now = edSubjectNow();
       if (h.sig != null && now != null && now !== h.sig && under !== false) {
         edSayLine(ED_LINES[h.kind].elsewhere);
@@ -41779,7 +41888,7 @@ What is typed here stays in this browser.`;
       }
     };
     focusTitle();
-    setTimeout(focusTitle, 30);
+    setTimeout(() => edFocusUnless(focusTitle), 30);
   }
   function ensureCustomCat(name) {
     applyCatsToGlobal();
@@ -42333,7 +42442,7 @@ What is typed here stays in this browser.`;
       }
     };
     focusClause();
-    setTimeout(focusClause, 30);
+    setTimeout(() => edFocusUnless(focusClause), 30);
   }
 
   // src/modules/manage.js

@@ -1,7 +1,7 @@
 /* The window every dialog is drawn inside: the fold families, the opener and its chrome, the
    pass that fades a cut line, and the navigation an editor carries. */
 import { markCutText } from "./cut-text.js";
-import { edPanelClean } from "./ed-panel.js";
+import { edPanelClean, edPanelOpen, edPanelShow, edShowSpots } from "./ed-panel.js";
 import { ICON_CHEVRON_R, ICON_MIN, ICON_X } from "./icons.js";
 import { mgOpen } from "./app-state.js";
 import { animateModalHeightFrom, animatePinnedHeight, cutLeaves, dismissNode, mgAccordion, mgPinCard, mgReduceMotion, M_MS, E_EASE, E_FLY } from "./motion.js";
@@ -10,6 +10,7 @@ import { scStopCapture } from "./shortcuts-list.js";
 import { offerUndo, t, tc, translateTree } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 import { esc } from "./esc.js";
+import { cssEsc } from "./css-esc.js";
 import { modalEl, modalCard, $, focusKey, sameControl, originOf, wireFocusRing } from "./dom.js";
 
 function modalOpen(){ return !modalEl.hidden; }
@@ -288,6 +289,40 @@ function edRetype(was, keep){
   });
 }
 function edDirty(){ return edBaseline!==null && edFormState()!==edBaseline; }
+/* The field last in hand: a press on a head button or a section's row takes the focus, not the person's place in the text. */
+const ED_TEXT=/^(TEXTAREA|INPUT|SELECT)$/;
+function edFieldIn(root, at){
+  if(at && ED_TEXT.test(at.tagName||"") && root.contains(at)) return at;
+  const p=root && root.querySelector ? root.querySelector(".edp") : null, last=p && p.edLastField;
+  return last && root.contains(last) && !(last.closest && last.closest(".edp-page[hidden]")) ? last : at;
+}
+/* Where the person is in an editor, the open section, the language's tab and the place in a field, so that a redraw or a
+   return puts them back there; `at` is the field last in hand. */
+function edViewOf(root, at){
+  if(!root || !root.querySelector) return null;
+  const tab=root.querySelector(".lang-tabs button.on[data-l]");
+  const key=at && root.contains && root.contains(at) && at.getAttribute ? at.id || at.getAttribute("data-ed-id") : "";
+  return {sec:edPanelOpen(root)||null, lang:tab ? tab.getAttribute("data-l") : null,
+    at:key ? {key:String(key), start:typeof at.selectionStart==="number" ? at.selectionStart : null,
+      end:typeof at.selectionEnd==="number" ? at.selectionEnd : null} : null};
+}
+/* An opener's second try at its first field gives way where the card already holds the caret, one put back among them. */
+function edFocusUnless(focus){
+  const at=document.activeElement;
+  if(!(at && ED_TEXT.test(at.tagName||"") && modalCard.contains(at))) focus();
+}
+function edViewBack(v){
+  if(!v || !modalCard || !modalCard.querySelector) return;
+  if(v.sec) edPanelShow(modalCard, v.sec);
+  const tab=v.lang ? modalCard.querySelector('.lang-tabs button[data-l="'+cssEsc(v.lang)+'"]') : null;
+  if(tab && !tab.classList.contains("on")) tab.click();
+  const el=v.at && v.at.key ? modalCard.querySelector("#"+cssEsc(v.at.key)) : null;
+  if(!el || !el.focus) return;
+  mountModalBody();   // its move into the scrolling body would take the focus off again
+  el.focus({preventScroll:true});
+  if(v.at.start!=null && el.setSelectionRange){ try{ el.setSelectionRange(v.at.start, v.at.end); }catch(e){} }
+  if(el.scrollIntoView) el.scrollIntoView({block:"nearest"});
+}
 /* `list` is what is on screen, `cur` the entry being edited, `go` opens a neighbour. The
    ends disable rather than wrap, so a dead arrow is how you know you are at one. */
 /* NAVIGATION SAYS THE SUBJECT CHANGED, and the subject is the name. Only the name moves: the
@@ -517,7 +552,28 @@ function closeModal(){
    hand in front and the others' heads ED_HEAD apart above it, the most recent nearest. One alone stands centred, as every other
    dialog does. */
 const ED_PLACE_KINDS=["card","intent","category"], ED_EDGE=8, ED_GAP=24, ED_HEAD=34, ED_SHOW_S=0.5, ED_SHOW_GAP=28;
-let edPlaceKind=null;
+let edPlaceKind=null, edShowRows=1;
+/* The round buttons stand over an editor, so nothing pressable of its may lie under them: the lowest y an editor whose right
+   edge is `right` may reach, H-ED_EDGE where it stays clear of them. */
+function edFoot(right, H){
+  const box=document.getElementById("fabStack");
+  const r=box && box.getBoundingClientRect ? box.getBoundingClientRect() : null;
+  return r && r.width>0 && r.height>0 && right>r.left-ED_EDGE ? r.top-ED_EDGE : H-ED_EDGE;
+}
+/* One editor alone is centred by the sheet: where it would reach under a round button, the centring keeps to the room above. */
+function edClearCornerOff(){
+  modalEl.classList.remove("ed-cornered");
+  if(modalEl.style && modalEl.style.removeProperty) modalEl.style.removeProperty("--ed-corner");
+}
+function edClearCorner(){
+  if(!modalCard || !modalEl.style || !modalEl.style.setProperty) return;
+  edClearCornerOff();
+  if(!edPlaceKind || modalEl.hidden || edRest) return;
+  const H=modalEl.clientHeight, foot=edFoot(modalCard.offsetLeft+modalCard.offsetWidth, H);
+  if(!(modalCard.offsetTop+modalCard.offsetHeight>foot)) return;
+  modalEl.style.setProperty("--ed-corner", Math.ceil(H-foot)+"px");
+  modalEl.classList.add("ed-cornered");
+}
 /* The band's drag region swallows every click over it (the band's rule in the sheet), so nothing stands higher than ED_EDGE under it. */
 function edBand(){
   const row=document.querySelector("header > .row");
@@ -556,13 +612,15 @@ function placeDialog(kind){
 function edPlaceSync(){
   modalEl.classList.toggle("ed-win", !!(edPlaceKind && !modalEl.hidden));
   edMarks();
-  if(!edPlaceKind || modalEl.hidden){ edUnstand(); return; }
+  if(!edPlaceKind || modalEl.hidden){ edUnstand(); edClearCorner(); return; }
   if(edShow){ edShowLay(); return; }
   const up=edWins.filter(r=>!r.min).sort((a,b)=>a.seq-b.seq);
-  if(edRest || up.length<2){ edUnstand(); return; }
-  const W=modalEl.clientWidth, H=modalEl.clientHeight, w=modalCard.offsetWidth, floor=edBand()+ED_EDGE, foot=H-ED_EDGE;
+  if(edRest || up.length<2){ edUnstand(); edClearCorner(); return; }
+  edClearCornerOff();
+  const W=modalEl.clientWidth, H=modalEl.clientHeight, w=modalCard.offsetWidth, floor=edBand()+ED_EDGE;
   const row=up.length*w+(up.length-1)*ED_GAP;
   if(row<=W-2*ED_EDGE){
+    const foot=edFoot(Math.round((W-row)/2)+row, H);
     modalEl.classList.remove("ed-stack");
     modalCard.style.removeProperty("z-index");
     /* Measured uncapped: a stack's cap would otherwise set the row's top. */
@@ -576,6 +634,7 @@ function edPlaceSync(){
     return;
   }
   const behind=edHist.filter(r=>!r.min && r!==edActiveWin).reverse();
+  const foot=edFoot(Math.round((W-w)/2)+w, H);
   const maxRise=Math.max(ED_HEAD, foot-floor-320);
   const head=behind.length && behind.length*ED_HEAD>maxRise ? Math.max(8, Math.floor(maxRise/behind.length)) : ED_HEAD;
   const top=floor+behind.length*head, left=Math.round((W-w)/2);
@@ -592,6 +651,10 @@ function wireEditorPlace(){
   if(typeof ResizeObserver==="function") new ResizeObserver(edPlaceSync).observe(modalCard);
   /* Typing shows at once as the head's dot. */
   if(modalEl.addEventListener){ modalEl.addEventListener("input", edMarks); modalEl.addEventListener("change", edMarks); }
+  if(modalEl.addEventListener) modalEl.addEventListener("focusin", e=>{
+    const el=e.target, p=el && ED_TEXT.test(el.tagName||"") && el.closest ? el.closest(".edp") : null;
+    if(p) p.edLastField=el;
+  });
 }
 /* ---- MINIMISED, AND THE DESK IN FRONT. An editor's minimise button sends it to the one action button in the floating stack; a
    click on the dimmed desk, or F6 past the last editor, sends every one there, and the desk is in front (edRest). A minimised
@@ -628,7 +691,7 @@ function edRestStart(){
 }
 function edToDesk(){
   if(edRest || edShow || !edPlaceKind || modalEl.hidden || openCover()) return false;
-  const at=document.activeElement;
+  const at=edFieldIn(modalCard, document.activeElement);
   edEdFocus=(at && modalCard.contains(at) && at!==modalCard) ? at : null;
   const flying=edGhosts(edWins.filter(r=>!r.min));
   edWins.forEach(r=>{ r.min=true; });
@@ -746,7 +809,7 @@ function edBringUp(rec){
 function edCardWidth(W){
   if(modalCard && modalCard.offsetWidth>0) return modalCard.offsetWidth;
   const mw=modalCard && typeof getComputedStyle==="function" ? parseFloat(getComputedStyle(modalCard).maxWidth) : 0;
-  return Math.min(mw>0 ? mw : 560, Math.max(0, W-32));
+  return Math.min(mw>0 ? mw : 760, Math.max(0, W-32));
 }
 function edCanFitAll(){
   const n=edWins.length;
@@ -831,6 +894,7 @@ function edShowOpen(){
   const at=document.activeElement;
   if(at && at!==document.body && !(modalEl.contains && modalEl.contains(at))) edDeskFocus=at;
   edShow=true;
+  edClearCornerOff();
   modalEl.classList.add("ed-show");
   if(at && at!==document.body && typeof at.blur==="function") at.blur();
   edPlaceSync();
@@ -839,13 +903,13 @@ function edShowOpen(){
 function edShowLay(){
   const list=edMinList(), n=list.length;
   const W=modalEl.clientWidth, H=modalEl.clientHeight, w=modalCard.offsetWidth;
-  const s=Math.min(ED_SHOW_S, (W-2*ED_EDGE-(n-1)*ED_SHOW_GAP)/Math.max(1, n*w));
-  const row=n*w*s+(n-1)*ED_SHOW_GAP, x0=Math.round((W-row)/2);
   const tall=Math.max.apply(null, list.map(r=>edElOf(r).offsetHeight));
-  const floor=edBand()+ED_EDGE, top=Math.max(floor, Math.round((H-tall*s)/2)), room=(H-ED_EDGE-top)/s;
+  const at=edShowSpots({n:n, W:W, H:H, w:w, h:tall, gap:ED_SHOW_GAP, edge:ED_EDGE, most:ED_SHOW_S, top:edBand()+ED_EDGE});
+  const s=at.scale;
+  edShowRows=at.rows;
   edWins.forEach(r=>{ const el=edElOf(r); if(el) el.classList.toggle("ed-off", !r.min); });
   list.forEach((r,i)=>{
-    const el=edElOf(r), x=Math.round(x0+i*(w*s+ED_SHOW_GAP));
+    const el=edElOf(r), x=at.spots[i].x, top=at.spots[i].y, room=at.rows>1 ? tall : (H-ED_EDGE-top)/s;
     if(r===edActiveWin) edPutCard(x, top, room); else edPutShell(r.shell, x, top, w, room, null);
     el.style.setProperty("scale", String(s));
     el.style.setProperty("--ed-show-s", String(s));
@@ -933,6 +997,12 @@ function edKeys(e){
     edPlaceSync();
     return true;
   }
+  if(e.key==="ArrowDown" || e.key==="ArrowUp"){
+    e.preventDefault();
+    const to=edShowRows>1 ? edShowAt+(e.key==="ArrowDown" ? 1 : -1)*Math.ceil(list.length/edShowRows) : -1;
+    if(to>=0 && to<list.length){ edShowAt=to; edPlaceSync(); }
+    return true;
+  }
   if(e.key==="Enter" || e.key===" "){ e.preventDefault(); if(list[edShowAt]) edShowPick(list[edShowAt]); return true; }
   if(e.key==="Tab") e.preventDefault();
   return true;
@@ -1010,7 +1080,7 @@ function edHold(){
   const wrap=(at && at.closest) ? at.closest(".menu-wrap") : null;
   if(wrap) at=wrap.querySelector(":scope > button")||at;
   edHeld=Object.assign(edWinState(), {kids:Array.prototype.slice.call(modalCard.childNodes), css:modalCard.style.cssText,
-    rest:edRest, dirty:edDirty(), typed:edTyped(), desk:edRest ? at : edDeskFocus});
+    rest:edRest, dirty:edDirty(), typed:edTyped(), view:edViewOf(modalCard, at), desk:edRest ? at : edDeskFocus});
   edHeld.kids.forEach(k=>modalCard.removeChild(k));
   edPlaceKind=null;
   modalEl.classList.remove("ed-win");
@@ -1164,7 +1234,9 @@ function edMergeUnder(){
   const same=(a,b)=>!!(a && b && a.fields.length===b.fields.length && a.segs.length===b.segs.length && String(a.keys)===String(b.keys));
   if(!same(base,was)) return null;
   const tf=was.fields.map((v,i)=>v!==base.fields[i]), ts=was.segs.map((v,i)=>v!==base.segs[i]);
+  const view=edViewOf(modalCard, document.activeElement);
   edSelfRedraw(edAgain);
+  edViewBack(view);
   const now=edTyped();
   if(!same(now,was)){ edRetype(was, {f:i=>tf[i], s:i=>ts[i]}); return null; }
   const under=now.fields.some((v,i)=>tf[i] && v!==base.fields[i] && v!==was.fields[i]) || now.segs.some((v,i)=>ts[i] && v!==base.segs[i] && v!==was.segs[i]);
@@ -1213,7 +1285,7 @@ function edScrolls(root){
 }
 /* Everything dialog.js holds for the editor in hand, so a shell can carry it and give it back. */
 function edWinState(){
-  const at=document.activeElement;
+  const at=edFieldIn(modalCard, document.activeElement);
   return {kind:edPlaceKind, again:edAgain, nameFn:modalNameFn, resetFn:modalResetFn, resetOn:modalResetOn, resetOff:modalResetOff,
     baseline:edBaseline, baseTyped:edBaseTyped, ret:edReturn, back:modalBack, editionReset:edEditionReset,
     subject:edSubject, sig:edSubjectSig, gone:edGone, goneLayer:edGoneLayer, entry:edEntry, refresh:edRefresh,
@@ -1382,13 +1454,18 @@ function edUnsaved(){ return edDirtyWins().length; }
 function edTypingNow(){
   const out=[];
   edWins.forEach(r=>{
-    let st=null, typed=null;
+    let st=null, typed=null, view=null;
     if(r===edActiveWin){
-      if(edHeld){ if(edHeld.dirty){ st=edHeld; typed=edHeld.typed; } }
-      else if(edDirty()){ st={kind:edPlaceKind, entry:edEntry, baseTyped:edBaseTyped, sig:edSubjectSig}; typed=edTyped(); }
-    } else if(r.shell && r.state && r.state.baseline!==null && edFormState(r.shell)!==r.state.baseline){ st=r.state; typed=edTyped(r.shell); }
+      if(edHeld){ if(edHeld.dirty){ st=edHeld; typed=edHeld.typed; view=edHeld.view; } }
+      else if(edDirty()){
+        st={kind:edPlaceKind, entry:edEntry, baseTyped:edBaseTyped, sig:edSubjectSig}; typed=edTyped();
+        view=edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
+      }
+    } else if(r.shell && r.state && r.state.baseline!==null && edFormState(r.shell)!==r.state.baseline){
+      st=r.state; typed=edTyped(r.shell); view=edViewOf(r.shell, r.state.focus);
+    }
     if(!st || !typed || ED_PLACE_KINDS.indexOf(st.kind)<0) return;
-    out.push({kind:st.kind, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null});
+    out.push({kind:st.kind, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
   });
   return out;
 }
@@ -1409,6 +1486,7 @@ function edTypingBack(list, open){
       if(same(now,was)) under=now.fields.some((v,i)=>tf[i] && v!==base.fields[i] && v!==was.fields[i]) || now.segs.some((v,i)=>ts[i] && v!==base.segs[i] && v!==was.segs[i]);
       edRetype(was, {f:i=>tf[i], s:i=>ts[i]});
     } else edRetype(was);
+    edViewBack(h.view);
     const now=edSubjectNow();
     if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(ED_LINES[h.kind].elsewhere); refreshDialogReset(); }
   });
@@ -1472,5 +1550,5 @@ export {
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
+  edNavHtml, edWireNav, edFocusUnless, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
 };

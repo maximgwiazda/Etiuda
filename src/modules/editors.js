@@ -1,6 +1,6 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
-import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym } from "./lang-tabs.js";
@@ -498,7 +498,7 @@ function openIntentEditor(idx, fromManage, onMade){
     }
   };
   focusClause();
-  setTimeout(focusClause,30);
+  setTimeout(()=>edFocusUnless(focusClause),30);
 }
 
 export {

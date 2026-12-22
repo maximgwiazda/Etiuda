@@ -3030,6 +3030,9 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-held .modal-card.ed-shell{z-index:-1}
 .modal.ed-multi:not(.ed-rest) #modalCard{border-color:var(--accent)}
 .modal.ed-stack #modalCard{z-index:9}
+/* One editor kept above the round buttons (dialog.js, edClearCorner). */
+.modal.ed-cornered{padding-bottom:var(--ed-corner)}
+.modal.ed-cornered .modal-card{max-height:calc(100vh - var(--ed-corner) - 16px)}
 .modal .modal-card.ed-back{transform-origin:50% 0}
 .modal .modal-card.ed-back > :not(h2){visibility:hidden}
 /* UNSAVED WORK in an editor's head: the flag's amber, the colour the action button wears for it. */

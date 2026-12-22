@@ -4,7 +4,7 @@ import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { v2PlainMarker } from "./catalog-v2.js";
-import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edFocusUnless, edMarkClean, edNavHtml, edReopenHere, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
@@ -599,7 +599,7 @@ function openCardEditor(id, presetCat, fromManage){
     if(el){ el.focus(); try{ el.select(); }catch(_){} }
   };
   focusTitle();
-  setTimeout(focusTitle,30);
+  setTimeout(()=>edFocusUnless(focusTitle),30);
 }
 
 function ensureCustomCat(name){
