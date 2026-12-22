@@ -4,14 +4,14 @@
  *
  * Headless Chrome on the built engine page and the shipped sample catalog. What the eye and the hand find:
  *   ec1 the supporting-category control keeps its place in the category editor alone, beside another category editor
- *       minimised, and with two standing side by side: under the Colour field, the same distance below it each time
+ *       minimised, and with two standing side by side: under the names, the same distance below them each time
  *   ec2 it is a tick box beside the words Supporting category, its tooltip the desk's own sentence; a press on the words
  *       ticks it, Save writes the flag and Cancel leaves it
  *   ec3 the icons stand as Studio's tiles on the designer's fixed grid of 13 columns, the 46 icons in four rows: each tile
  *       34 px high, 6 px apart both ways, a 1 px edge, and no well around the grid
  *   ec4 a tile under the pointer changes its ground and edge, never to the chosen fill, and a pressed tile is chosen,
  *       filled and previewed
- *   ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name
+ *   ec5 the reply editor's category section is named Category, and in Polish by its Polish name
  *   ec6 in the showcase of minimised editors each one carries the designer's 40 px disc, its centre on the editor's own X
  *       and standing a little outside the corner, named Close this editor as every editor's own X is; the head's small
  *       controls, which do nothing there, are hidden
@@ -21,8 +21,8 @@
  *       or Maintenance (a page, a search): the title is the page's first line
  *   ec11 the icons' tooltips are the designer's names, in English and in Polish
  *   ec12 the colour swatches' tooltips are the designer's colour names, in English and in Polish
- *   ec13 two category editors side by side: each one's preview follows its own language tab and its own typing, and the
- *        other's preview stays as it was
+ *   ec13 two category editors side by side: each one's preview follows its own typing, and the other's preview stays as
+ *        it was
  *   ec14 the icon grid and the colours each open with Automatic, three columns wide in the first place; a category with no
  *        pick of its own opens on it, and pressing it after a saved pick previews the automatic look and, at Save alone,
  *        takes that pick away without Reset
@@ -96,13 +96,15 @@ async function boot(viewport, more = []) {
   return page;
 }
 
-/* Where the supporting-category control stands in the editor in hand, against the Colour field and the icon grid. */
+/* The icons and the colours stand in the category editor's Appearance section. */
+const toLook = page => page.evaluate(() => document.querySelector('#modalCard .edp-s[data-sec="look"]').click());
+/* Where the supporting-category control stands in the editor in hand, against the last name field. */
 const supPlace = page => page.evaluate(() => {
   const card = document.getElementById("modalCard");
-  const c = card.querySelector("#ceAlways"), cols = card.querySelector("#ceCols"), ics = card.querySelector("#ceIcons");
-  if (!c || !cols || !ics) return null;
-  const box = (c.closest("label") || c).getBoundingClientRect(), cr = cols.getBoundingClientRect(), ir = ics.getBoundingClientRect();
-  return { below: Math.round(box.top - cr.bottom), inGrid: box.bottom > ir.top && box.top < ir.bottom, h: Math.round(box.height) };
+  const c = card.querySelector("#ceAlways"), names = card.querySelectorAll('input[id^="ce_name_"]');
+  if (!c || !names.length) return null;
+  const box = (c.closest("label") || c).getBoundingClientRect(), nr = names[names.length - 1].getBoundingClientRect();
+  return { below: Math.round(box.top - nr.bottom), h: Math.round(box.height) };
 });
 
 try {
@@ -121,8 +123,8 @@ try {
   await p.evaluate(k => openCategoryEditor(k, true), ks[2]); await sleep(250);
   place.sideBySide = await supPlace(p);
   const ps = Object.values(place);
-  check(ps.every(x => x && x.below >= 0 && !x.inGrid && x.h > 0) && ps.every(x => Math.abs(x.below - ps[0].below) <= 1),
-    "ec1 the supporting-category control keeps its place under the Colour field: alone, beside a minimised editor, side by side", place);
+  check(ps.every(x => x && x.below >= 0 && x.h > 0) && ps.every(x => Math.abs(x.below - ps[0].below) <= 1),
+    "ec1 the supporting-category control keeps its place under the names: alone, beside a minimised editor, side by side", place);
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
 
   const was = await p.evaluate(k => isAlwaysCat(k), ks[3]);
@@ -143,12 +145,13 @@ try {
   await p.evaluate(() => { const c = document.querySelector("#modalCard #ceAlways"); if (c) c.click(); document.getElementById("ceSave").click(); });
   await sleep(250);
   const saved = await p.evaluate(k => isAlwaysCat(k), ks[3]);
-  check(!!tick && tick.type === "checkbox" && tick.checked === was && tick.words === "Supporting category"
+  check(!!tick && tick.type === "checkbox" && tick.checked === was && tick.words === "Supporting categoryIts replies suit every scenario: a greeting, a goodbye."
     && tick.tip === "Make this a supporting category, relevant regardless of the scenario" && after.tip === tick.tip
     && after.checked === !was && kept === was && saved === !was,
     "ec2 a tick box beside the words Supporting category, with the desk's tooltip: the words tick it, Cancel leaves the flag and Save writes it",
     { was, tick, after, kept, saved });
 
+  await toLook(p); await sleep(150);
   const grid = await p.evaluate(() => {
     const g = document.querySelector("#modalCard #ceIcons"), tiles = [...g.querySelectorAll(".ic-opt:not(.ic-auto)")];
     const gs = getComputedStyle(g), rs = tiles.map(t => t.getBoundingClientRect());
@@ -199,36 +202,33 @@ try {
   const en12 = await hueNames(p);
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
 
-  /* Two category editors side by side, the second in hand: its Polish tab and its typing move its preview alone; then the
-     first, taken in hand by a press, does the same. */
+  /* Two category editors side by side, the second in hand: its typing moves its preview alone; then the first, taken in
+     hand by a press, does the same. */
   const preview = () => p.evaluate(() => {
     const lab = el => { const x = el && el.querySelector(".pill-lab"); return x ? x.textContent : null; };
     return { hand: lab(document.querySelector("#modalCard #cePrev")), aside: lab(document.querySelector('.modal-card.ed-shell [data-ed-id="cePrev"]')) };
   });
-  const typePl = w => p.evaluate(w => { const n = document.querySelector("#modalCard #ce_name_pl"); n.value = w; n.dispatchEvent(new Event("input", { bubbles: true })); }, w);
+  const typeFirst = w => p.evaluate(w => { const n = document.querySelector('#modalCard input[id^="ce_name_"]'); n.value = w; n.dispatchEvent(new Event("input", { bubbles: true })); }, w);
   await p.evaluate(k => openCategoryEditor(k, true), ks[0]); await sleep(250);
   await p.evaluate(k => openCategoryEditor(k, true), ks[1]); await sleep(300);
   const t13 = {};
   t13.before = await preview();
-  await p.click('#modalCard .lang-tabs button[data-l="pl"]'); await sleep(150);
-  await typePl("Second, typed"); await sleep(100);
+  await typeFirst("Second, typed"); await sleep(100);
   t13.second = await preview();
-  const firstTab = await p.evaluate(() => { const b = document.querySelector('.modal-card.ed-shell .lang-tabs button[data-l="pl"]').getBoundingClientRect();
+  const firstHead = await p.evaluate(() => { const b = document.querySelector(".modal-card.ed-shell .modal-name").getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
-  /* The press takes the first editor in hand; its tab is then pressed in hand, as a press that moves an editor forward is not
-     carried on to the control under it. */
-  await p.mouse.click(firstTab.x, firstTab.y); await sleep(250);
-  await p.click('#modalCard .lang-tabs button[data-l="pl"]'); await sleep(150);
-  await typePl("First, typed"); await sleep(100);
+  await p.mouse.click(firstHead.x, firstHead.y); await sleep(250);
+  await typeFirst("First, typed"); await sleep(100);
   t13.first = await preview();
   check(t13.second.hand === "Second, typed" && t13.second.aside === t13.before.aside && t13.first.hand === "First, typed" && t13.first.aside === "Second, typed",
-    "ec13 two category editors side by side: each preview follows its own tab and typing, and the other's stays", t13);
+    "ec13 two category editors side by side: each preview follows its own typing, and the other's stays", t13);
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
   await p.evaluate(() => { const x = document.getElementById("eUndoX"); if (x) x.click(); }); await sleep(300);
 
   /* Automatic, on a category with no pick of its own. */
   const k14 = ks[2];
   await p.evaluate(k => openCategoryEditor(k, true), k14); await sleep(250);
+  await toLook(p); await sleep(150);
   /* One mark, read with the pointer away: every tile's computed look, and which differ from a plain tile's. */
   await p.mouse.move(5, 5); await sleep(100);
   const marks = () => p.evaluate(() => {
@@ -429,7 +429,7 @@ try {
 
   /* ---- The reply editor (item 19), in English and in Polish. */
   const foldName = pg => pg.evaluate(() => { openCardEditor(cards[0].id); return new Promise(r => setTimeout(() => {
-    const d = document.querySelector('#modalCard details[data-fold="cat"] .mf-lab'); r(d ? d.textContent.trim() : null); }, 250)); });
+    const d = document.querySelector('#modalCard .edp-s[data-sec="cat"] .edp-lab'); r(d ? d.textContent.trim() : null); }, 250)); });
   const en19 = await foldName(p);
   await p.evaluate(() => closeAllDialogs()); await sleep(200);
 
@@ -521,11 +521,11 @@ try {
     return { auto: document.querySelector("#modalCard .ic-auto").textContent.trim() + " / " + document.querySelector("#modalCard .col-auto").textContent.trim(),
       tick: l.textContent.trim(), tip: l.title }; });
   await ppl.close();
-  check(plWords.auto === "Automatycznie / Automatycznie" && plWords.tick === "Kategoria wspierająca"
+  check(plWords.auto === "Automatycznie / Automatycznie" && plWords.tick === "Kategoria wspierającaJej odpowiedzi pasują do każdej sytuacji: powitanie, pożegnanie."
     && plWords.tip === "Ustaw jako kategorię wspierającą, przydatną niezależnie od wybranej sytuacji",
     "ec5b in Polish Automatic reads Automatycznie in both grids, and the tick box carries its Polish words and tooltip", plWords);
-  check(en19 === "Parent category" && pl19 === "Kategoria nadrzędna",
-    "ec5 the reply editor's category section is named Parent category, and in Polish by its Polish name", { en19, pl19 });
+  check(en19 === "Category" && pl19 === "Kategoria",
+    "ec5 the reply editor's category section is named Category, and in Polish by its Polish name", { en19, pl19 });
   const both = o => Object.values(o).map(v => (v || "").split(" / ")[0]).join(",") + (Object.values(o).every(v => v && v.split(" / ")[0] === v.split(" / ")[1]) ? "" : " (label differs)");
   check(both(en11) === "Note,Tuning fork,Seat,Key,Sticky note,Broken" && both(pl11) === "Nuta,Kamerton,Fotel,Klucz,Karteczka,Stłuczone",
     "ec11 the icons' tooltips are the designer's names, in English and in Polish", { en11, pl11 });
