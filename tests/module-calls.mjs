@@ -5220,7 +5220,7 @@ const CARD_B = {
     const ALT = { id: "c-shade", c: "orders", t: "Shade colours", alt: 1, en: ["The shade comes in linen.", "The shade comes in paper."].join(GAP) };
     const SEQ = { id: "c-fit", c: "orders", t: "Fitting a shade", alt: 1, seq: 1,
       en: ["Loosen the ring.", "Set the shade on the holder.", "Tighten the ring."].join(GAP) };
-    const TAG = new RegExp('<div class="txt[^"]*"[^>]*data-v="([0-9]+)"[^>]*><span class="tag">([^<]*)</span>', "g");
+    const TAG = new RegExp('<div class="txt[^"]*"[^>]*data-v="([0-9]+)"[^>]*><span class="tag">([^]*?)</span>', "g");
     const SEG = new RegExp('<div class="seg set-seg" data-seg="([^"]+)"[^>]*>([^]*?)</div>', "g");
     const BTN = new RegExp('<button type="button" data-val="([^"]+)"([^>]*)>', "g");
     /* One page: the deck's frames and observers from deckRig, a clock of its own as 1008dk8's, the listeners kept by
@@ -5256,7 +5256,7 @@ const CARD_B = {
       if (stubRailSync) HK.hooks.syncRailGeometry = () => {};
       Dom.grabDom();
       const drawn = (m, top) => {
-        const tags = [...CB.cardBodyHtml(m, 0, { hit: false, catHit: false, fav: false, band: "", other: "pl", dragTip: "" }).cardH.matchAll(TAG)].map(x => x[2]);
+        const tags = [...CB.cardBodyHtml(m, 0, { hit: false, catHit: false, fav: false, band: "", other: "pl", dragTip: "" }).cardH.matchAll(TAG)].map(x => x[2].replace(/<[^>]*>/g, ""));
         const box = () => ({ v: {}, setProperty(k, x) { this.v[k] = x; }, removeProperty(k) { delete this.v[k]; if (k === "height") delete this.height; },
           getPropertyValue(k) { return this.v[k] || ""; } });
         const high = 10 + 50 * tags.length;
