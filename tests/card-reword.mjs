@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 31;
+const EXPECTED = 32;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -345,6 +345,14 @@ try {
     const washAfterApprove = await p.evaluate(() => document.querySelectorAll(".e-copy-wash").length), clipAfterApprove = await p.evaluate(() => window.__clip.length);
     const after = await cardFace(p, PLAIN), kept = await stores(p), ov = await overrideOf(p, PLAIN);
     await shotCard(p, PLAIN, "c3-approved-light");
+    /* Approve is taken back from its own bar: the card's earlier words return with the paraphrase proposed again. */
+    const bar = await p.evaluate(() => { const b = document.getElementById("eUndoBtn"); const u = document.getElementById("eUndo"), t = u ? u.textContent : ""; if (b) b.click(); return t; });
+    await sleep(250);
+    const back = { ov: await overrideOf(p, PLAIN), face: await cardFace(p, PLAIN) };
+    check(bar.indexOf("Reply saved") > -1 && !back.ov && back.face.on && back.face.buttons.join() === "Approve,Revert",
+      "cr5c Approve says \"Reply saved\" with an Undo, which gives the earlier words back and proposes the paraphrase again", { bar, back });
+    await p.click(cardSel(PLAIN) + ' .rw-ans button[data-rw="approve"]');
+    await sleep(200);
     /* The editor's own save of the same field on another card, for the shape of what it stores. */
     await p.evaluate(id => window.openCardEditor(id), PLAIN2);
     await p.waitForSelector("#me_body_en", { timeout: 5000 });

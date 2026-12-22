@@ -30276,6 +30276,9 @@ What is typed here stays in this browser.`;
       hooks.rebuildCards();
       return false;
     }
+    const card = '#list .card[data-id="' + cssEsc(id) + '"]';
+    const from = originOf(document.querySelector(card + ' [data-rw="approve"]'), () => document.querySelector(card + " > .chead"));
+    const snapshot = packSnapshot();
     const moved = { [key]: r.text };
     if (m._custom) {
       const ix = (pack.custom || []).findIndex((x) => x && x.id === id);
@@ -30293,8 +30296,15 @@ What is typed here stays in this browser.`;
       }
       putOverride(id, overrideAgainstBase(base, Object.assign({}, m, moved)));
     }
+    const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
+    offerUndo("Reply saved", () => {
+      back();
+      savePack([id]);
+      rewordKeep(id, r);
+      hooks.rebuildCards();
+    }, null, from);
     return true;
   }
   function revertReword(id) {
