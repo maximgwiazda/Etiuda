@@ -497,7 +497,57 @@ function historyLeg() {
     check(settled === false && left === undefined && carried === 1 && S.T.settle(t, RT) === true && S.X.left === TEAM, "a move does not leave a team while a copy made there is held: " + brief({ settled, left, carried })); }
 }
 
+/* ---- the desk's small stores ---- */
+async function storesLeg() {
+  const more = "\n__test.T.window = () => readWindowMeta(); __test.T.patchWindow = o => patchWindowMeta(o); __test.T.windowAt = () => windowFile();"
+    + "\n__test.T.leaveAdd = x => resetLeaveAdd(x); __test.T.leaves = () => resetLeaveRead(); __test.T.leaveAt = () => resetLeaveFile();"
+    + "\n__test.T.boxKept = s => statsBoxKept(s); __test.T.named = () => statsNamedLast(); __test.T.teamFile = n => deskTeamFile(n);"
+    + "\n__test.T.look = () => lookForNote(() => null); __test.T.note = (n, order) => { readNote = b => ({ note: JSON.parse(Buffer.from(b).toString(\"utf8\")) }); fetchNote = async () => Buffer.from(JSON.stringify(n)); keepNote = (a, b) => { __test.weighed = b; return \"taken\"; };"
+    + " engineVersion = () => \"1.0.0\"; engineBuilt = () => \"2026-01-01\"; }; __test.T.noteAt = () => path.join(app.getPath(\"userData\"), NOTE_FILE);";
+  const desk = ud => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); S.T.branchIdentity(true); return S; };
+  { const ud = scratch("stores"), S = desk(ud), at = S.T.windowAt(), T = desk(ud);
+    S.T.patchWindow({ size: 125, trayNotes: false });
+    const was = bytesOf(at);
+    hold(at);
+    T.T.patchWindow({ trayBubble: false });
+    const whole = bytesOf(at) === was;
+    S.T.patchWindow({ trayBubble: false });
+    const read = S.T.window();
+    release();
+    const now = JSON.parse(bytesOf(at));
+    check(whole && read.size === 125 && now.size === 125 && now.trayNotes === false && now.trayBubble === false, "the window's file held keeps its other settings, and one never read is not written: " + brief({ whole, now })); }
+  { const ud = scratch("stores"), S = desk(ud), T = desk(ud), at = S.T.leaveAt(), one = { desk: "a".repeat(64), priv: "p1", out: true, store: "" }, two = { desk: "b".repeat(64), priv: "p2", out: true, store: "" };
+    S.T.leaveAdd(one);
+    const was = bytesOf(at);
+    hold(at);
+    let threw = false;
+    try { T.T.leaveAdd(two); } catch { threw = true; }
+    const whole = bytesOf(at) === was;
+    S.T.leaveAdd(two);
+    release();
+    check(threw && whole && T.T.leaves().map(x => x.priv).join() === "p1,p2", "a sign out still owed is not written over while its file is held: " + brief({ threw, whole, owed: T.T.leaves().length })); }
+  { const ud = scratch("stores"), S = desk(ud), seal = S.T.teamFile("stats-seal.json"), named = S.T.teamFile("stats-named.json");
+    fs.writeFileSync(seal, JSON.stringify({ team: TEAM, keyId: "k1", box: "b1" }));
+    fs.writeFileSync(named, JSON.stringify({ id: "cat-one" }));
+    hold(seal); hold(named);
+    const held = S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" }), none = S.T.named();
+    release();
+    check(held === true && none === "" && S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" }) === false && S.T.boxKept({ team: TEAM, keyId: "k2", box: "b1" }) === true && S.T.named() === "cat-one",
+      "what statistics were sealed to and named is asked again after a hold, and nothing is sealed meanwhile: " + brief({ held, named: S.T.named() })); }
+  { const ud = scratch("stores"), S = desk(ud), note = { version: "9.0.0", released: "2026-12-01", serial: 5 };
+    S.T.note(note);
+    const at = S.T.noteAt();
+    fs.writeFileSync(at, JSON.stringify(Object.assign({}, note, { serial: 9 })));
+    const was = bytesOf(at);
+    hold(at);
+    const look = await S.T.look(), whole = bytesOf(at) === was;
+    release();
+    await S.T.look();
+    check(look === "failed" && whole && S.X.weighed && S.X.weighed.serial === 9, "a version note held is not replaced by one it was not weighed against: " + brief({ look, whole, weighed: S.X.weighed && S.X.weighed.serial })); }
+}
+
 if (wanted("channel")) channelLeg();
+if (wanted("stores")) await storesLeg();
 if (wanted("history")) historyLeg();
 if (wanted("tabs")) await tabsLeg();
 if (wanted("sync")) syncLeg();

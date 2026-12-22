@@ -2113,13 +2113,14 @@ function statsSealKey(seal) { return seal.box + "\n" + seal.keyId; }
    the last answer was sealed to, until it names a box of its own. Said once. */
 function statsLastSeal() {
   if (statsSealedTo === null) {
-    try { statsSealedTo = JSON.parse(fs.readFileSync(deskTeamFile("stats-seal.json"), "utf8")); } catch { statsSealedTo = {}; }
+    try { statsSealedTo = readOwnJson(deskTeamFile("stats-seal.json")) || {}; } catch { return null; } /* held: asked again, and nothing is sealed meanwhile */
   }
   return statsSealedTo && typeof statsSealedTo === "object" ? statsSealedTo : {};
 }
 let statsBoxKeptSaid = "";
 function statsBoxKept(seal) {
   const last = statsLastSeal();
+  if (!last) return true; /* plant:stats-seal-held */
   let kept = false;
   kept = last.team === seal.team && last.box === seal.box && typeof last.keyId === "string" && last.keyId !== seal.keyId; /* plant:stats-box-kept */
   if (kept && statsBoxKeptSaid !== statsSealKey(seal)) {
@@ -2270,7 +2271,7 @@ function statsNamedLast() {
   if (statsWroteNamed) return statsWroteNamed.id;
   if (statsNamedKept === null) {
     let v = null;
-    try { v = JSON.parse(fs.readFileSync(deskTeamFile("stats-named.json"), "utf8")); } catch { v = null; }
+    try { v = readOwnJson(deskTeamFile("stats-named.json")); } catch { return ""; } /* held: the next pass asks again */ /* plant:stats-named-held */
     statsNamedKept = v && typeof v.id === "string" ? v.id : "";
   }
   return statsNamedKept;
@@ -2313,7 +2314,7 @@ function tryLiveStats(win) {
   if (statsHeld) { writeStatsAnswer(statsHeld); return; }
   /* A team file that names another box for the lead seals the answer again at once, its figures unchanged or not. */
   const now = statsSeal(), last = statsLastSeal();
-  if (now && now.seal && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, "span"); /* plant:stats-box-reseal */
+  if (now && now.seal && last && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, "span"); /* plant:stats-box-reseal */
 }
 
 /* ---- HPKE, RFC 9180 base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM ----------
@@ -3694,7 +3695,7 @@ function reloadLoadedCatalog() {
   try {
     const st = fs.statSync(file);
     if (!st.isFile() || st.size > LOADED_CATALOG_MAX || st.size < 1) return;
-    text = fs.readFileSync(file, "utf8");
+    text = readOwn(file, "utf8");
   } catch { return; }
   const doc = catalogDocIn(text);
   if (!doc || doc.kind !== "etiuda-catalog") return;
@@ -9148,7 +9149,7 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
     const env = JSON.parse(readOwn(deskFile(), "utf8"));
     const keys = typeof env.keys === "string" ? JSON.parse(env.keys || "{}") : (env.keys || {});
     catalogSetting = String(keys[CATALOG_FOLDER_KEY] || "");
-  } catch (err) { catalogSetting = ""; }
+  } catch (err) { catalogSetting = err.held && deskKeys ? String(deskKeys[CATALOG_FOLDER_KEY] || "") : ""; }
   const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot(), who: who, apart: storeApart(), ownerOf: storeOwnerName });
   if (staged && staged.ok) {
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
@@ -13102,9 +13103,13 @@ function signinOutAgain() {
 const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8;
 function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
 /* The keys owed for, {desk, priv, out, store} each, a later reset's beside an earlier's still owed. */
+let resetLeaveText;
 function resetLeaveRead() {
+  /* This program alone writes the file: held by another, the text last read or written stands, and with none known it throws. */
+  try { resetLeaveText = readOwn(resetLeaveFile(), "utf8"); }
+  catch (e) { if (!e.held) resetLeaveText = ""; else if (resetLeaveText === undefined) throw e; } /* plant:leave-held */
   try {
-    const j = JSON.parse(fs.readFileSync(resetLeaveFile(), "utf8"));
+    const j = JSON.parse(resetLeaveText);
     if (!j || j.kind !== RESET_LEAVE_KIND || j.format !== 1 || !Array.isArray(j.owed)) return [];
     return j.owed.filter(x => x && /^[0-9a-f]{64}$/.test(String(x.desk)) && typeof x.priv === "string").slice(-RESET_LEAVE_MAX)
       .map(x => ({ desk: x.desk, priv: x.priv, out: x.out === true, store: typeof x.store === "string" ? x.store : "" }));
@@ -13112,8 +13117,10 @@ function resetLeaveRead() {
 }
 function resetLeaveWrite(list) {
   const owed = list.filter(x => x.out || x.store);
-  if (!owed.length) { try { fs.unlinkSync(resetLeaveFile()); } catch { /* gone already */ } return; }
-  writeReplacing(resetLeaveFile(), JSON.stringify({ kind: RESET_LEAVE_KIND, format: 1, owed: owed }));
+  if (!owed.length) { try { fs.unlinkSync(resetLeaveFile()); resetLeaveText = ""; } catch { /* gone already */ } return; }
+  const text = JSON.stringify({ kind: RESET_LEAVE_KIND, format: 1, owed: owed });
+  writeReplacing(resetLeaveFile(), text);
+  resetLeaveText = text;
 }
 function resetLeaveAdd(x) { resetLeaveWrite(resetLeaveRead().filter(y => y.desk !== x.desk).concat([x]).slice(-RESET_LEAVE_MAX)); }
 /* The store left before anything else of the reset, RESET_LEAVE_WAIT_MS at most, as storeLeaveJudged answers it. */
@@ -15288,10 +15295,13 @@ async function fetchNote(fetchFn, url, ms) {
    published note, so nothing newer has been published), "failed" for anything else, "" before the first look ends. */
 const NOTE_FILE = "update-note.json", NOTE_FIRST_MS = 60 * 1000, NOTE_EVERY_MS = 60 * 60 * 1000;
 let noteKept, noteLook = "", noteTimer = null;
-function keptNote() {
+/* Held by another program the note is asked for again at the next need; `weighs` throws then, since a look must not keep a note it cannot
+   weigh against the one kept. */
+function keptNote(weighs) {
   if (noteKept !== undefined) return noteKept;
   let got = null;
-  try { got = readNote(fs.readFileSync(path.join(app.getPath("userData"), NOTE_FILE))); } catch { got = null; }
+  try { got = readNote(readOwn(path.join(app.getPath("userData"), NOTE_FILE))); }
+  catch (e) { if (e.held && weighs) throw e; if (e.held) return null; got = null; } /* plant:note-held */
   noteKept = got && got.note ? got.note : null;
   return noteKept;
 }
@@ -15308,7 +15318,7 @@ async function lookForNote(fetchFn) {
     const body = await fetchNote(fetchFn, NOTE_URL), got = readNote(body);
     const running = engineVersion(), built = engineBuilt();
     if (got.note && SEMVER_RE.test(running) && noteDay(built)) { /* plant:note-known-running */
-      const kept = keptNote();
+      const kept = keptNote(true);
       /* A look reads only when its note stands at or above the running version and was not released before this build:
          a past or lower note proves nothing of newer releases and must not be kept as a serial floor. */
       const proves = !versionAbove(running, got.note.version) && noteFreshForBuild(got.note, built);
@@ -15400,15 +15410,24 @@ const OPEN_SIZE = { width: 1280, height: 880 };
 function windowFile() { return path.join(app.getPath("userData"), "window.json"); }
 /* The place file also remembers whether the first-close toast has been shown, and whether tray
    notifications are on. A place write keeps those keys. A toast writes only after one was shown. */
-function readWindowMeta() {
+/* Held by another program, what this run last read or wrote there stands; with nothing known a read answers none and a write (`writes`) is
+   refused. */
+let windowMetaKept = null;
+function readWindowMeta(writes) {
   try {
-    const o = JSON.parse(fs.readFileSync(windowFile(), "utf8"));
-    return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
-  } catch { return {}; }
+    const o = readOwnJson(windowFile());
+    windowMetaKept = (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+  } catch (e) { if (writes && !windowMetaKept) throw e; } /* plant:window-held */
+  return windowMetaKept || {};
+}
+function writeWindowMeta(extra) {
+  const o = Object.assign({}, readWindowMeta(true), extra);
+  writeReplacing(windowFile(), JSON.stringify(o));
+  windowMetaKept = o;
 }
 function patchWindowMeta(extra) {
   try {
-    writeReplacing(windowFile(), JSON.stringify(Object.assign({}, readWindowMeta(), extra)));
+    writeWindowMeta(extra);
   } catch (e) { saveRefusedBy(e); console.error("etiuda: the window file could not be written - " + e.message); }
 }
 /* Pure, for tests/test.js. The saved rectangle on the work area it overlaps most, moved and cut
@@ -15432,10 +15451,8 @@ function windowPlace(saved, areas, primary, size) {
   };
 }
 function readWindowPlace() {
-  let saved = null;
-  try { saved = JSON.parse(fs.readFileSync(windowFile(), "utf8")); } catch { /* first launch, or unreadable */ }
   try {
-    return windowPlace(saved, screen.getAllDisplays().map(d => d.workArea), screen.getPrimaryDisplay().workArea, OPEN_SIZE);
+    return windowPlace(readWindowMeta(), screen.getAllDisplays().map(d => d.workArea), screen.getPrimaryDisplay().workArea, OPEN_SIZE);
   } catch (e) {
     console.error("etiuda: the displays could not be read - " + e.message);
     return Object.assign({ maximized: false }, OPEN_SIZE);
@@ -15449,11 +15466,7 @@ function saveWindowPlace(win, maximized, normal) {
   if (!win || win.isDestroyed()) return;
   const snapped = !maximized && !win.isMinimized() && typeof win.isSnapped === "function" && win.isSnapped();
   const b = normal || (snapped ? win.getBounds() : win.getNormalBounds());
-  const file = windowFile();
-  try {
-    writeReplacing(file, JSON.stringify(Object.assign({}, readWindowMeta(), {
-      x: b.x, y: b.y, width: b.width, height: b.height, maximized: !!maximized })));
-  } catch (e) { console.error("etiuda: the window's place could not be written - " + e.message); }
+  try { writeWindowMeta({ x: b.x, y: b.y, width: b.width, height: b.height, maximized: !!maximized }); } catch (e) { console.error("etiuda: the window's place could not be written - " + e.message); }
 }
 
 /* THE SIZE OF EVERYTHING, in fixed steps as a browser's zoom is: Ctrl with the wheel (the page asks), plus, minus or nought

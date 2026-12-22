@@ -1277,7 +1277,7 @@ function mainDecl(src, start) {
   if (/^(const|let) /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));
   return src.slice(at + 1, src.indexOf("\n}", at + 1) + 2);
 }
-const LEAVE_DECLS = ["const RESET_LEAVE_KIND", "function resetLeaveFile(", "function resetLeaveRead(", "function resetLeaveWrite(", "function resetLeaveAdd(",
+const LEAVE_DECLS = ["const RESET_LEAVE_KIND", "function resetLeaveFile(", "let resetLeaveText", "function resetLeaveRead(", "function resetLeaveWrite(", "function resetLeaveAdd(",
   "function resetLeaveOwed(", "let resetLeaveFlight", "function resetLeaveAgain(", "async function resetLeaveSend(", "let SIGNOUT_SERVICE", "const SIGNOUT_DESK_LINE",
   "function signoutDeskBytes(", "function signoutDeskBody(", "async function signoutAsk(", "async function storeRelayLeave(", "function openPrivate(", "function branchIdOf("];
 async function leaveScene(main, M, swap) {
@@ -1298,7 +1298,7 @@ async function leaveScene(main, M, swap) {
     const keys = { k: "1".repeat(64), s: "2".repeat(64), rt: "3".repeat(32), url: "https://relay.test/relay/v1" };
     const w = { online: false, held: true, out: "", branch: { sign: { pub: old.pub, priv: old.priv } }, posted: [], relay: [] };
     const stand = {
-      app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, writeReplacing: (p, s) => fs.writeFileSync(p, s),
+      app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, readOwn: (p, enc) => fs.readFileSync(p, enc), writeReplacing: (p, s) => fs.writeFileSync(p, s),
       signinState: () => ({ held: w.held ? { provider: "microsoft" } : null, out: w.out }), branchIdentity: () => ({ id: "k-" + crypto.createHash("sha256").update(Buffer.from(w.branch.sign.pub, "hex")).digest("hex").slice(0, 16), key: w.branch.sign.pub }),
       signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, storeCarried: () => true, StoreLib: () => ST,
       harnessLaunch: () => false, signinLabHeld: () => false, net: { fetch() {} },
