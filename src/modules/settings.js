@@ -199,8 +199,8 @@ function teamRowHtml(l,status,bar){
   /* A team with its own name carries its lead beside it; one never renamed is named "{LEAD}'s team". */
   const named=teamNameOf(l);
   if(named && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead)); /* plant:team-name-lead */
-  return '<div class="set-row" data-team-row><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
-    +notes.filter(Boolean).map(n=>typeof n==="object"?'<small title="'+esc(n.tip)+'">'+esc(n.text)+'</small>':'<small>'+esc(n)+'</small>').join("")+'</div><div class="set-ctl">'
+  return '<div class="set-row"><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
+    +notes.filter(Boolean).map(n=>typeof n==="object"?'<small title="'+esc(n.tip)+'">'+esc(n.text)+'</small>':'<small>'+esc(n)+'</small>').join("")+'</div><div class="set-ctl" data-team-row>'
     +(l.policy||l.waiting?'':'<button type="button" class="btn danger" data-leave-team="'+esc(l.team)+'">'+esc(t("Leave this team"))+'</button>')
     +'</div></div>';
 }
@@ -1140,12 +1140,13 @@ function wirePage(box){
         else if(seg==="aiuse"){
           const held=eAiSet(on);
           segStored(sbox, eAiOn()?"on":"off", v, held);
+          if(!held) return;
           syncOrgMark();
           syncAiWords();
           if(eAiOn()) armSearch(); else clearSearchMeaning();
           try{ render(); }catch(e){}
           try{ hooks.drawIntentRail(); }catch(e){}
-          if(held) toast(aiUseLine(orgModel()));
+          toast(aiUseLine(orgModel()));
         }
         else if(seg==="aireword"){
           const held=rewordSwitchSet(on);

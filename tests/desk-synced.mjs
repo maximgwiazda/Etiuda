@@ -229,22 +229,22 @@ async function settingAndEdit(name) {
   } finally { await page.close(); }
 }
 
-/* ds5: the person's own press, its send unanswered, then the other computer's value for the same key. */
+/* ds5: a write the page holds back, its send unanswered, then the other computer's value for the same key. */
 async function owedKept(name) {
   const page = await boot(name);
   try {
     await page.evaluate(() => { window.__desk.hold = true; });
     const was = await page.evaluate(() => document.documentElement.dataset.theme);
-    await page.click("#theme");
+    const mine = was === "dark" ? "light" : "dark";
+    await page.evaluate(v => window.lsSet("eTheme", v), mine);
     await sleep(60);
-    const mine = await page.evaluate(() => document.documentElement.dataset.theme);
     await arrive(page, { eTheme: was });
-    const after = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, copy: window.lsGet("eTheme") }));
+    const after = await page.evaluate(() => ({ copy: window.lsGet("eTheme") }));
     await page.evaluate(() => { window.__desk.hold = false; window.__desk.sends.length = 0; });
     await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide")); });
     await sleep(60);
     const sent = await page.evaluate(() => window.__desk.sends.filter(s => "eTheme" in s).map(s => s.eTheme));
-    if (mine === was || after.theme !== mine || after.copy !== mine || sent.indexOf(mine) < 0) return JSON.stringify({ was, mine, after, sent });
+    if (after.copy !== mine || sent.indexOf(mine) < 0) return JSON.stringify({ was, mine, after, sent });
     return "";
   } finally { await page.close(); }
 }

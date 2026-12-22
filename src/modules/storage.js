@@ -346,7 +346,9 @@ function lsSet(k,v,own){
    False leaves the copy as it was, with nothing owed and no lasting notice: the caller says it beside its own control. */
 function lsPut(changes){
   if(eWiping) return false;
-  const keys=Object.keys(changes), was={};
+  /* Deleting what is not there is no change to send, unless an earlier write is still owed. */
+  const keys=Object.keys(changes).filter(k=>changes[k]!==null || eUnsaved || lsGet(k)!==null), was={};
+  if(!keys.length) return true;
   keys.forEach(k=>{ was[k]=lsGet(k); });
   const put=(to,set,del)=>keys.forEach(k=>{ if(to[k]===null) del(k); else set(k,String(to[k])); });
   if(E_DESK){

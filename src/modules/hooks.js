@@ -35,6 +35,7 @@ const SLOTS = [
   "tourActive",
   "openSettings",
   "nameRefused",
+  "toastUnsaved",
   "cardOrderTouched",
   "railDecorate",
   "drawIntentRail",

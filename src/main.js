@@ -262,6 +262,7 @@ function boot(){
     cardOrderTouched: cardOrder.cardOrderTouched,
     openSettings: settings.openSettings,
     nameRefused: settings.nameRefused,
+    toastUnsaved: uiLang.toastUnsaved,
     syncAiWords: settings.syncAiWords,
     endTour: tour.endTour,
     startTour: tour.startTour,

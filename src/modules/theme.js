@@ -1,6 +1,6 @@
 import { lsGet, lsSet, lsPut } from "./storage.js";
-import { toastUnsaved } from "./ui-lang.js";
 import { mgReduceMotion, M_MS } from "./motion.js";
+import { hooks } from "./hooks.js";
 
 /* Theme follows the SYSTEM until the user says otherwise; a stored choice always wins
    and is never overwritten - someone who picked light on a dark machine meant it. While
@@ -112,7 +112,7 @@ function wireThemeBtn(){
        clears eTheme with every other e* key, so a wiped Etiuda follows the system again. Under
        the shell the stored key is what turns the window's material, sent without waiting. */
     const nx=shownTheme()==="dark"?"light":"dark";
-    if(!lsPut({eTheme:nx})){ toastUnsaved(); return; } /* plant:theme-choice-saved */
+    if(!lsPut({eTheme:nx})){ hooks.toastUnsaved(); return; } /* plant:theme-choice-saved */
     paintTheme(nx);
     noteRoll();
   };

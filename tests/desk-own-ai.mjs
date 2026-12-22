@@ -438,7 +438,7 @@ try {
   {
     const problems = [];
     const LOCAL = /this computer|your computer|leaves|never kept|never sent|not sent|nothing is sent|sends nothing|sending nothing|stays|kept here|local/i;
-    const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia|zostaje|pozostaje|przechowywan|lokaln/i;
+    const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|(?<!\p{L})(?:nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia)|zostaje|pozostaje|przechowywan|lokaln/iu;
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
     /* The lede, the card's Runs line and the switch's line while the built-in model ranks. */
     const CLAIMS = ["The model that suggests scenarios and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.",
@@ -654,7 +654,7 @@ try {
     if (!/is refusing the requests/.test(failedRow.line) || failedRow.pill) problems.push("a refusal heard while open " + JSON.stringify(failedRow));
     await ranked(page, OK_OUTCOME); await sleep(100);
     const back = await rowNow();
-    if (back.line.indexOf("are sent to api.openai.com") < 0 || back.pill !== "Ready, at api.openai.com") problems.push("an answer heard while open " + JSON.stringify(back));
+    if (back.line.indexOf("send text to api.openai.com") < 0 || back.pill !== "Ready, at api.openai.com") problems.push("an answer heard while open " + JSON.stringify(back));
     check(!problems.length, "db6 an outcome heard while the page is open changes the line and the pill: " + (problems.join("; ") || "refused, answered"));
   }
 

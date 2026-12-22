@@ -125,6 +125,8 @@ const { ctx, page } = await launch("en");
 await leg("rs1 Theme: each of the four causes is said on the row in its own words, the choice and the page's theme stay, and nothing is left owed", async () => {
   const problems = [];
   for (const why of ["full", "denied", "held", "other"]) {
+    await set(page, { fail: false });
+    await sleep(500); /* a write held back for a moment lands first, not while this one is refused */
     await set(page, { fail: true, why });
     await press(page, "theme", "dark");
     const no = await rowNow(page, "theme");
