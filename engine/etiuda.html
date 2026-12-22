@@ -9872,7 +9872,7 @@ What is typed here stays in this browser.`;
     "This looks wrong": "Coś się nie zgadza",
     "Sent to the team leader": "Przekazano liderowi zespołu",
     "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.": "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-    "What looks wrong (optional), then Enter": "Co się nie zgadza (nieobowiązkowo), potem Enter",
+    "What looks wrong (optional)": "Co się nie zgadza (nieobowiązkowo)",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
     "Answered": "Jest decyzja",
@@ -19435,13 +19435,13 @@ What is typed here stays in this browser.`;
   var buttonOf = (id) => document.querySelector(cardSel(id) + ' > .chead .cacts [data-act="flag"]');
   var closeOpen = null;
   function closeFlagBubbles(back) {
-    if (closeOpen) closeOpen(back ? "back" : void 0);
+    if (closeOpen) closeOpen(back ? "back" : void 0, true);
   }
   function pressOnOwn(id, target) {
     const b = buttonOf(id), m = markOf(id);
     return !!(b && b.contains(target) || m && m.contains(target));
   }
-  function flagBubble(id, html, origin, width, after) {
+  function flagBubble(id, html, origin, width, after, keep) {
     closeFlagBubbles();
     const el = document.createElement("div");
     el.className = "bub bub-ask e-flag-bub";
@@ -19451,12 +19451,13 @@ What is typed here stays in this browser.`;
     el.innerHTML = html;
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, origin, { width, leave: () => close() });
+    hangBubble(el, origin, { width, leave: () => close(void 0, true) });
     const outside = (e) => {
       if (!el.contains(e.target) && !pressOnOwn(id, e.target)) close(true);
     };
-    const close = (how) => {
+    const close = (how, now) => {
       if (closeOpen !== close) return;
+      if (keep && !keep(now) && !now) return;
       closeOpen = null;
       const back = how === "back" || !how && el.contains(document.activeElement);
       document.removeEventListener("pointerdown", outside, true);
@@ -19475,7 +19476,7 @@ What is typed here stays in this browser.`;
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      close(void 0, true);
     });
     const done = el.querySelector('[data-flag="done"]');
     if (done) done.onclick = () => close();
@@ -19487,7 +19488,18 @@ What is typed here stays in this browser.`;
     if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
   }
   function showFlagSent(id) {
-    const hint = t("What looks wrong (optional), then Enter");
+    const hint = t("What looks wrong (optional)");
+    let note = null, why = null;
+    const send = (now) => {
+      const got = flagNote(id, note.value);
+      if (!got || !got.refused) return true;
+      const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
+      note.setAttribute("aria-invalid", "true");
+      why.textContent = line;
+      why.hidden = false;
+      if (now) toastRefusal(line);
+      return false;
+    };
     const b = flagBubble(
       id,
       '<h3 id="eFlagT">' + esc(t("Sent to the team leader")) + "</h3><p>" + esc(t("The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.")) + '</p><input type="text" class="e-flag-note" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><p class="e-flag-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
@@ -19495,20 +19507,14 @@ What is typed here stays in this browser.`;
       360,
       () => {
         if (sentOpen === id) sentOpen = "";
-      }
+      },
+      (now) => !note.value || send(now)
     );
-    const note = b.el.querySelector(".e-flag-note"), why = b.el.querySelector(".e-flag-why");
+    note = b.el.querySelector(".e-flag-note");
+    why = b.el.querySelector(".e-flag-why");
     note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
-      const got = flagNote(id, note.value);
-      if (got && got.refused) {
-        const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
-        note.setAttribute("aria-invalid", "true");
-        why.textContent = line;
-        why.hidden = false;
-        return;
-      }
       b.close();
     });
     note.addEventListener("input", () => {
@@ -19517,6 +19523,7 @@ What is typed here stays in this browser.`;
       why.textContent = "";
     });
     b.el.querySelector('[data-flag="back"]').onclick = () => {
+      note.value = "";
       takeFlagBack(id);
       b.close();
     };

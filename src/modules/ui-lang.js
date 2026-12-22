@@ -1169,7 +1169,7 @@ UI_STRINGS.pl={
   "This looks wrong":"Coś się nie zgadza",
   "Sent to the team leader":"Przekazano liderowi zespołu",
   "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.":"Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-  "What looks wrong (optional), then Enter":"Co się nie zgadza (nieobowiązkowo), potem Enter",
+  "What looks wrong (optional)":"Co się nie zgadza (nieobowiązkowo)",
   "Take it back":"Wycofaj",
   "With the team leader":"U lidera zespołu",
   "Answered":"Jest decyzja",
