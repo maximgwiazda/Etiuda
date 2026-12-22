@@ -8297,11 +8297,21 @@ What is typed here stays in this browser.`;
     return focusRingEl === el && el.isConnected !== false;
   }
   var flowWatch = /* @__PURE__ */ new WeakMap();
+  var flowWidth = /* @__PURE__ */ new WeakMap();
   var flowGrids = /* @__PURE__ */ new Set();
   var flowRo = null;
   function flowColumns(grid) {
     if (!grid || !grid.children || typeof getComputedStyle !== "function") return;
-    const kids = [...grid.children], cs = getComputedStyle(grid);
+    const kids = [...grid.children];
+    if (flowWidth.get(grid) !== grid.clientWidth) {
+      flowWidth.set(grid, grid.clientWidth);
+      kids.forEach((k) => {
+        k.style.gridRow = "";
+        k.style.gridColumn = "";
+        k.style.marginTop = "";
+      });
+    }
+    const cs = getComputedStyle(grid);
     const n = cs.display === "grid" ? String(cs.gridTemplateColumns || "").split(" ").filter(Boolean).length : 0;
     const put2 = (k, row2, col, top) => {
       if (k.style.gridRow !== row2) k.style.gridRow = row2;

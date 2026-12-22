@@ -130,11 +130,18 @@ function focusRingOn(el){
 /* ALL SETTINGS AND ALL SECTIONS: as many columns as the grid's CSS allows, each section in turn to the column standing
    shortest (the leftmost on a tie), so they read left to right with no hole under a short one. Each stands in the grid's
    first row, lowered by its margin, so the order in the document stays the order read; one column keeps the grid's rows. */
-const flowWatch=new WeakMap(), flowGrids=new Set();
+const flowWatch=new WeakMap(), flowWidth=new WeakMap(), flowGrids=new Set();
 let flowRo=null;
 function flowColumns(grid){
   if(!grid || !grid.children || typeof getComputedStyle!=="function") return;
-  const kids=[...grid.children], cs=getComputedStyle(grid);
+  const kids=[...grid.children];
+  /* A column a section is placed in stays a column of the grid while it is placed there, so after a change of width the
+     sections are unplaced before the columns are counted. */
+  if(flowWidth.get(grid)!==grid.clientWidth){ /* plant:flow-recount */
+    flowWidth.set(grid, grid.clientWidth);
+    kids.forEach(k=>{ k.style.gridRow=""; k.style.gridColumn=""; k.style.marginTop=""; });
+  }
+  const cs=getComputedStyle(grid);
   const n=cs.display==="grid" ? String(cs.gridTemplateColumns||"").split(" ").filter(Boolean).length : 0;
   const put=(k,row,col,top)=>{
     if(k.style.gridRow!==row) k.style.gridRow=row;
