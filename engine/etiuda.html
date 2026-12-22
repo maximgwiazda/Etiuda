@@ -7453,6 +7453,7 @@ What is typed here stays in this browser.`;
     eDeskNewer: () => eDeskNewer,
     eDeskRefused: () => eDeskRefused,
     eDeskRefusedSeen: () => eDeskRefusedSeen,
+    eDeskShut: () => eDeskShut,
     eDeskTake: () => eDeskTake,
     eHomeless: () => eHomeless,
     eLastSaved: () => eLastSaved,
@@ -7889,6 +7890,9 @@ What is typed here stays in this browser.`;
     } catch (e) {
       return null;
     }
+  }
+  function eDeskShut() {
+    return !!(E_DESK && E_DESK.unread) || !!eDeskNewer();
   }
   function eDeskRefusedSeen(kept) {
     try {
@@ -19164,8 +19168,10 @@ What is typed here stays in this browser.`;
   }
   var E_AI_OFF_KEY = "eAiOff";
   var aiOffHere = false;
+  var aiDeskShut = null;
   function eAiOn() {
-    return !aiOffHere && lsGet(E_AI_OFF_KEY) !== "1";
+    if (aiDeskShut === null) aiDeskShut = eDeskShut();
+    return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY) !== "1";
   }
   function eAiSet(on) {
     const held2 = lsSet(E_AI_OFF_KEY, on ? "0" : "1", true);
@@ -47546,8 +47552,9 @@ What is typed here stays in this browser.`;
     const built = aiBuiltinWorks();
     if (orgRanks(st)) {
       const why = orgWhy(), host = String(st.host || "");
-      const said2 = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
-      return said2.split("{HOST}").join(host);
+      const sent = t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
+      const failed = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : "";
+      return (failed ? sent + " " + failed : sent).split("{HOST}").join(host);
     }
     const ignored = st && st.ignored || [];
     if (st && ignored.length && (st.on || ignored.indexOf("DeskOrganisationModel") > -1))

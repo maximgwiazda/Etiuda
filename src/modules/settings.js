@@ -647,16 +647,18 @@ function teamsGroups(){
     +policySaid.map(l=>'<small>'+esc(l)+'</small>').join("")+'</div></div>'});
   return rows.length ? [{rows}] : [];
 }
-/* THE ONE LINE UNDER THE SWITCH: where the text goes, or why the organisation's model is not the one ranking. */
+/* THE ONE LINE UNDER THE SWITCH: where the text goes, with what became of the last ask where it failed, or why no
+   organisation's model ranks. A failed ask was still sent, so the sending sentence stays. */
 function aiUseLine(st){
   if(!eAiOn()) return t("Off, it matches words only.");
   const built=aiBuiltinWorks();
   if(orgRanks(st)){
     const why=orgWhy(), host=String(st.host||"");
-    const said=why==="unreached" ? (built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only."))
+    const sent=t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
+    const failed=why==="unreached" ? (built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only."))
       : why==="refused" ? (built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only."))
-      : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
-    return said.split("{HOST}").join(host);
+      : "";
+    return (failed ? sent+" "+failed : sent).split("{HOST}").join(host);
   }
   /* What the organisation's policy set and this desk cannot use. */
   const ignored=(st && st.ignored) || [];

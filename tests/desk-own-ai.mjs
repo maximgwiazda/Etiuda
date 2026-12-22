@@ -22,6 +22,7 @@
  *       both languages
  *   db5 the AI section is there wherever a model can rank, the built-in model absent and the organisation's on included
  *   db6 the AI section's lede and line follow the switch moved on the open page
+ *   db11 a desk that cannot be read, or that a later Etiuda saved, answers off everywhere
  * No leg starts the desk app, reads the registry or reaches the network. The values are invented.
  */
 process.removeAllListeners("warning");
@@ -247,10 +248,12 @@ const BUILTIN = { on: false, ready: false, provider: "", host: "", model: "", ke
 const ORG_ON = { on: true, ready: true, provider: "openai", host: "api.openai.com", model: "m-own", keyNoService: false, ignored: [] };
 let browser = null;
 
-async function boot(lang) {
+/* `desk`, where given, is a desk in a file this build cannot read ("unread") or that a later Etiuda saved ("newer"); either
+   way the stand-in takes Quick replies' asks as the shell would. */
+async function boot(lang, desk) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
-  await page.evaluateOnNewDocument((first, lang, facts) => {
+  await page.evaluateOnNewDocument((first, lang, facts, desk) => {
     try { for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"], ["eNameAsked", "1"], ["eUiLang", lang]]) localStorage.setItem(k, v); } catch (e) {}
     window.__ai = { settings: first, told: [], listeners: [], facts };
     window.E_HOST = {
@@ -263,7 +266,13 @@ async function boot(lang) {
       deskAiSettings: () => JSON.parse(JSON.stringify(window.__ai.settings)),
       onAiRanking: fn => window.__ai.listeners.push(fn),
     };
-  }, BUILTIN, lang || "en", FACTS);
+    if (desk) Object.assign(window.E_HOST, {
+      deskRead: desk === "unread" ? () => { throw new Error("cannot be read"); } : () => "",
+      deskSave: () => false,
+      deskNewer: () => (desk === "newer" ? JSON.stringify({ app: "9.0.0", schema: 999 }) : ""),
+      onPickAsk: fn => { window.__pick = fn; },
+    });
+  }, BUILTIN, lang || "en", FACTS, desk || "");
   await seatPage(page);
   await page.goto(url, { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction(() => typeof openSettings === "function" && !!document.getElementById("orgMark")
@@ -306,13 +315,14 @@ try {
   const lang2 = async l => { await page.evaluate(x => { localStorage.setItem("eUiLang", x); try { setUiLang(x); } catch (e) {} }, l); };
   const OK_OUTCOME = { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false, why: "" };
   const failedAs = why => ({ ranking: "builtin", failures: 1, pausedUntil: 0, slow: false, why });
+  const SENT = "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to api.openai.com, and nowhere else.";
   const STATES = [
     ["the built-in model, no service set", BUILTIN, OK_OUTCOME, {}, "The built-in model works on this computer only.", "Ready, on this computer"],
-    ["set by the organisation", ORG_ON, OK_OUTCOME, {}, "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to api.openai.com, and nowhere else.", "Ready, at api.openai.com"],
-    ["not reachable", ORG_ON, failedAs("unreached"), {}, "api.openai.com cannot be reached, so the built-in model ranks on this computer.", ""],
-    ["refusing", ORG_ON, failedAs("refused"), {}, "api.openai.com is refusing the requests, so the built-in model ranks on this computer.", ""],
-    ["not reachable, no built-in", ORG_ON, failedAs("unreached"), { model: false }, "api.openai.com cannot be reached, so search and suggestions match words only.", ""],
-    ["refusing, no built-in", ORG_ON, failedAs("refused"), { model: false }, "api.openai.com is refusing the requests, so search and suggestions match words only.", ""],
+    ["set by the organisation", ORG_ON, OK_OUTCOME, {}, SENT, "Ready, at api.openai.com"],
+    ["not reachable", ORG_ON, failedAs("unreached"), {}, [SENT, "api.openai.com cannot be reached, so the built-in model ranks on this computer."], ""],
+    ["refusing", ORG_ON, failedAs("refused"), {}, [SENT, "api.openai.com is refusing the requests, so the built-in model ranks on this computer."], ""],
+    ["not reachable, no built-in", ORG_ON, failedAs("unreached"), { model: false }, [SENT, "api.openai.com cannot be reached, so search and suggestions match words only."], ""],
+    ["refusing, no built-in", ORG_ON, failedAs("refused"), { model: false }, [SENT, "api.openai.com is refusing the requests, so search and suggestions match words only."], ""],
     ["set incompletely", Object.assign({}, ORG_ON, { ready: false, host: "" }), OK_OUTCOME, {}, "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.", "Ready, on this computer"],
     ["a key with no service", Object.assign({}, ORG_ON, { ready: false, host: "", keyNoService: true }), OK_OUTCOME, {}, "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.", "Ready, on this computer"],
     ["a value ignored", Object.assign({}, ORG_ON, { ready: false, host: "", ignored: ["AiEndpoint"] }), OK_OUTCOME, {}, "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: AiEndpoint", "Ready, on this computer"],
@@ -325,8 +335,12 @@ try {
         await page.evaluate(m => { window.__ai.model = m; }, state.model !== false);
         await setHost(page, st); await ranked(page, outcome); await openAi();
         const got = await rowNow();
-        const row = TABLE.find(r => r.en === en.split("api.openai.com").join("{HOST}").split("AiEndpoint").join("{NAME}"));
-        const want = lang === "en" ? en : row ? row.pl.split("{HOST}").join("api.openai.com").split("{NAME}").join("AiEndpoint") : "(no row)";
+        /* A line of two sentences is each sentence of the table, a space between. */
+        const want = [].concat(en).map(one => {
+          if (lang === "en") return one;
+          const row = TABLE.find(r => r.en === one.split("api.openai.com").join("{HOST}").split("AiEndpoint").join("{NAME}"));
+          return row ? row.pl.split("{HOST}").join("api.openai.com").split("{NAME}").join("AiEndpoint") : "(no row)";
+        }).join(" ");
         if (got.line !== want || got.on !== "on" || !got.gone) problems.push(lang + " " + name + ": " + JSON.stringify(got));
         if (lang === "en" && state.model !== false && got.pill !== pill) problems.push(name + " pill " + JSON.stringify(got.pill));
       }
@@ -874,6 +888,28 @@ try {
       check(!!planted, "db9p with the row drawn whether or not the organisation's model is in force, a row stands where none is set and db9 fails");
     }
   }
+  /* db11: a desk that cannot be read, or that a later Etiuda saved, may hold an off: Settings, the shell and Quick replies
+     are all answered off. */
+  {
+    const problems = [];
+    for (const desk of ["unread", "newer"]) {
+      const p = await boot("en", desk);
+      await setHost(p, ORG_ON); await ranked(p);
+      await p.evaluate(() => openSettings("ai")); await sleep(200);
+      const got = await p.evaluate(() => {
+        const on = document.querySelector('#setBody [data-row="aiuse"] .set-seg button.on');
+        const ask = op => { const v = JSON.parse(window.__pick(op, "{}")); return v ? v.ai : v; };
+        return { on: on ? on.getAttribute("data-val") : "", told: [...new Set(window.__ai.told.map(x => x.join(":")))].sort().join(),
+          opened: ask("open"), warmed: ask("suggest-profiles") };
+      });
+      const mark = (await markNow(p)).there;
+      if (got.on !== "off" || got.told !== "ai:false,search:false" || got.opened !== false || got.warmed !== false || mark) problems.push(desk + " " + JSON.stringify([got, mark]));
+      await p.close();
+    }
+    check(!problems.length, "db11 with the desk unreadable or saved by a later Etiuda the switch answers off: the row, what the shell is told, Quick "
+      + "replies' opening and warm-up, and no mark: " + (problems.join("; ") || "two desks"));
+  }
+
   /* ai10bp, ai10cp, ai10dp the plants: each deciding line of the AI page changed in a copy of the built page, and the check it belongs to must then fail. */
   for (const [id, needle, instead, run, what] of [
     ["ai10bp", 'data: "reset" }', 'data: "reset-gone" }', runAi10b, "the old name \"data\" no longer opens Reset defaults"],
@@ -917,7 +953,7 @@ try {
   check(!bad.length, "db10 the AI section's sentences stand in the code and the Polish table as the copywriter wrote them", bad);
 }
 
-const EXPECTED = 31;
+const EXPECTED = 32;
 const done = asserted + notRun === EXPECTED;
 if (!done) { failed++; console.log("  FAIL ran " + (asserted + notRun) + " checks (" + asserted + " ran, " + notRun + " not run), expected " + EXPECTED); }
 console.log((failed || !done ? "desk-own-ai: " + failed + " of " + asserted + " failed" : "desk-own-ai: all " + asserted + " passed" + (notRun ? ", " + notRun + " NOT RUN" : "")));
