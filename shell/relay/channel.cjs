@@ -568,12 +568,13 @@ function stateOf(x, now) {
       const key = pathKey(k);
       const rec = { writer: a.writer, epoch: a.epoch, counter: a.counter, id: String(a.id || ""), at: a.at,
         sha: typeof a.sha === "string" ? a.sha : null, del: a.del === true };
+      if (HEX32.test(String(a.over || ""))) rec.over = a.over;
       if (!s.applied[key] || later(rec, s.applied[key])) s.applied[key] = rec;
     }
   }
   if (table(x.taken)) for (const k of Object.keys(x.taken)) {
     const t = x.taken[k];
-    if (HEX32.test(k) && table(t) && typeof t.path === "string" && B.isId(t.writer)) s.taken[k] = { path: t.path, writer: t.writer };
+    if (HEX32.test(k) && table(t) && typeof t.path === "string" && B.isId(t.writer)) s.taken[k] = t.author === true ? { path: t.path, writer: t.writer, author: true } : { path: t.path, writer: t.writer };
   }
   const sentOf = m => {
     const o = {};
@@ -1028,12 +1029,14 @@ function createProgram(opts) {
         && handover.chain.some(k => k.keyId === was.writer)
         && handover.chain.some(k => k.keyId === r.writerKeyId)
         && handover.doc && handover.doc.lead && handover.doc.lead.keyId === r.writerKeyId);
+      /* The lead's own sealing, or its own edition, takes the place of an author's file. */
+      const overAuthor = r.role === "lead" && was.author === true;
       /* Once a handover has landed, the lead pinned now takes on a root file of a key earlier in its chain. */
       let handedOn = false;
       handedOn = r.role === "lead" && r.writerKeyId === pin.lead.keyId && isLeadKey(was.writer); /* plant:chain-handed */
       let samePath = was.path.toLowerCase() === r.path.toLowerCase();
       samePath = pathKey(was.path) === pathKey(r.path); /* plant:chain-path-fold */
-      if (!samePath || (was.writer !== r.writerKeyId && !genuineHandover && !handedOn)) return R("outside-place"); /* plant:chain-same */
+      if (!samePath || (was.writer !== r.writerKeyId && !genuineHandover && !handedOn && !overAuthor)) return R("outside-place"); /* plant:chain-same */
     }
     return r;
   }
@@ -1073,11 +1076,14 @@ function createProgram(opts) {
     st.counters = B.raiseCounter(st.counters, r.writerKeyId, r.epoch, r.counter); /* plant:floor-raise */
     st.applied[key] = { writer: r.writerKeyId, epoch: r.epoch, counter: r.counter, id: r.id, at: clock(),
       sha: r.kind === "delete" ? null : sha256(Buffer.from(r.body, "utf8")), del: r.kind === "delete" };
+    if (r.supersedes) st.applied[key].over = r.supersedes;
     /* Through a desk's copy: the relay's file at the root is another blob, recorded as sent once it opens (landTeam). */
     if (r.copy === true) st.applied[key].copy = true;
-    remember(r.id, { path: r.path, writer: r.writerKeyId });
+    remember(r.id, r.role === "author" ? { path: r.path, writer: r.writerKeyId, author: true } : { path: r.path, writer: r.writerKeyId });
     if (r.path === TEAM_NAME && r.kind === "file") st.leadEpoch = Math.max(st.leadEpoch, r.epoch);
     if (own === true && r.copy !== true) sentFrom(r, key);
+    /* On the lead's side an author's file is what the relay holds of that path: it goes up again only once this computer seals it anew. */
+    if (r.role === "author" && pin && r.mine === pin.lead.keyId) sentFrom(r, key);
     if (r.kind !== "delete") st.afresh = null; /* the relay has put a file back into the mirror */
     persist();
     return r.kind === "delete" ? { ok: true, deleted: true, path: r.path } : { ok: true, path: r.path };
@@ -1227,7 +1233,7 @@ function createProgram(opts) {
     st.sent[key] = rec;
     st.bytes = Math.max(0, st.bytes - (was ? was.size : 0)) + rec.size;
     delete st.refused[key];
-    noteOwn(r);
+    if (r.role !== "author") noteOwn(r); /* an author's counter never moves this key's */
   }
   /* The desk ids a team file's roster names, from its text, or none where it does not read. */
   function rosterIdsOf(text) {
@@ -1612,6 +1618,39 @@ function createProgram(opts) {
     return !!top && top.desks.some(d => d.keyId === m.writer);
   }
 
+  /* A CATALOG SOMEBODY ELSE THAN THE LEAD WRITES (blob.cjs authorsOf). The one key, file and catalog the lead's permission names in the team
+     file held now: opened with the epoch's box, then a catalog of that id signed by that key, or left out. It is written as the team's
+     own editions are, sealed by the host under the team key (sealEdition). With no permission, nothing from that key is opened. */
+  function authorRow(m) {
+    const t = heldTeam();
+    if (!t || !pin || !pin.rt || t.doc.lead.public !== pin.lead.public) return null;
+    return B.authorsOf(t.doc, pin.rt).find(r => r.keyId === m.writer && m.place === "author:" + r.slot) || null;
+  }
+  function openAuthored(it, blob, floors0, floors, ctx) {
+    const m = it.meta, row = authorRow(m), what = "a catalog from " + m.writer;
+    const key = ctx && typeof ctx.keyFor === "function" ? ctx.keyFor(m.epoch) : null;
+    if (!row && !teamBehind()) { unpend(m.id); dropSaid(what, R("author-ended")); return null; }
+    if (!row || !key) { pend(it, floors0); return null; }
+    unpend(m.id);
+    const r = B.openBlob({ blob, relayTeamId: pin.rt, epoch: m.epoch, teamKey: B.authorTeamKey(key, pin.rt, m.epoch, row),
+      trust: { author: { keyId: row.keyId, public: row.public, file: row.file } }, counters: floors });
+    if (!r.ok) { dropSaid(what, r); return null; }
+    const was = r.supersedes !== null && has(st.taken, r.supersedes) ? st.taken[r.supersedes] : null, k = pathKey(r.path);
+    if (was && (pathKey(was.path) !== k || !(was.author === true || isLeadKey(was.writer)))) { dropSaid(what, R("outside-place")); return null; }
+    /* Fetched before the lead's own file took its place, and read after it. */
+    if (has(st.applied, k) && st.applied[k].over === r.id) return null;
+    let doc = null;
+    try { doc = JSON.parse(r.body.replace(/^\uFEFF/, "")); } catch { doc = null; }
+    if (!table(doc) || doc.kind !== "etiuda-catalog" || doc.id !== row.catalog || !Number.isSafeInteger(doc.rev) || doc.rev < 1) { dropSaid(what, R("outside-place")); return null; }
+    if (!table(doc.sig) || doc.sig.keyId !== row.keyId || !B.verifySigned(row.public, "", signedBytes(doc), String(doc.sig.value || ""))) { dropSaid(what, R("bad-signature")); return null; }
+    const sealed = typeof ctx.sealEdition === "function" ? ctx.sealEdition(r.body) : r.body;
+    if (typeof sealed !== "string" || !sealed) { pend(it, floors0); return null; }
+    r.body = sealed;
+    r.mine = ctx.mine;
+    r.size = blob.ciphertext.length;
+    return { it, r };
+  }
+
   /* One fetched blob opened, or pending where this program holds no key it could open under yet, or dropped and said. */
   function openOne(it, floors0, ctx) {
     const blob = envelopeOf(it);
@@ -1619,6 +1658,7 @@ function createProgram(opts) {
     if (!blob) { dropSaid("a file from the server", R("bad-signature")); return null; }
     const floors = it.floor !== undefined ? floorsWith(floors0, m.writer, m.epoch, it.floor) : floors0;
     if (typeof m.place === "string" && m.place.startsWith("invite:")) return openInvited(it, blob, floors, ctx);
+    if (typeof m.place === "string" && m.place.startsWith("author:")) return openAuthored(it, blob, floors0, floors, ctx);
     /* An item another desk left at this desk's addressed place is no file of the folder: the mirror passes over it,
        while notifying the channel that an addressed item arrived for this desk. */
     if (typeof m.place === "string" && m.place.startsWith("to:")) {
@@ -2506,7 +2546,7 @@ function createProgram(opts) {
    under; invite() on a desk joining at the door as {door, box, inv}, box the lead's box as 64 hex; inviteKeys() on the lead's side, the live
    invitations as {id, key}; agree(box) the 32-byte X25519 agreement of this program's own box with another's, given as 64
    hex, or null: the lead's with a desk's, a desk's with the lead's, for a desk's own copy of the team file and for the
-   lead's answer; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
+   lead's answer; sealEdition(text) a catalog's text as the mirror keeps the team's editions, or null while it cannot; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
    url, headers, body) answering {status, header(name), bytes} and throwing where the relay does not answer; connect(url,
    headers, {message, close}) a socket or null; write(abs, text) the shell's atomic write; say(line); onTeam() after a team
    file lands; onRemoved() once, when the relay refuses this desk as removed and the shell is listening, after which
@@ -2573,6 +2613,7 @@ function createChannel(opts) {
       agree: typeof o.agree === "function" ? peer => o.agree(peer) : null,
       self: who && typeof who.place === "string" ? { place: who.place, box: typeof who.box === "string" ? who.box : "" } : null,
       mine: mineId(),
+      sealEdition: typeof o.sealEdition === "function" ? text => o.sealEdition(text) : null,
       keyFor: e => (typeof o.keyFor === "function" ? o.keyFor(e) : null),
       inviteSeal: inv && inv.door !== undefined ? doorSealOf(inv) : null,
       door: !!(inv && inv.door !== undefined),
@@ -3845,7 +3886,7 @@ module.exports = {
   DOOR_SEAL_INFO, DOOR_HELLO_LABEL, doorSealKey, doorHelloBytes,
   pathKey, canon, signedBytes, helloBytes, deskCopyOf, leadCopyOf, answerKey, relayOf, rosterOf, branchIdOf, inPlace, diskIO, writeWhole, stateOf,
   inviteRefusedSignedBytes: B.inviteRefusedSignedBytes, inviteRefusedGenuine: B.inviteRefusedGenuine,
-  createProgram, createChannel, newestEdition,
+  createProgram, createChannel, newestEdition, authorsOf: B.authorsOf,
   /* The two signature kinds, each under its own prefix, so neither verifies as the other (E5). */
   verifyUploadSignature: (publicKey, payload, signature) => B.verifyUpload(publicKey, Buffer.alloc(0), toBytes(payload), signature),
   verifyDeskSignature: (publicKey, body, signature) => {

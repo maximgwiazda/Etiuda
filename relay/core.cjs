@@ -102,6 +102,9 @@ const ANSWER_PLACE = /^answer:[0-9a-f]{32}$/;
    most ADDRESSED_MAX items wait for one desk, and none is larger than ADDRESSED_BYTES of ciphertext. */
 const ADDRESSED_MAX = 50;
 const ADDRESSED_BYTES = 64 * 1024;
+/* A file of a catalog somebody else than the team's leader writes, in the one slot the leader's permission names (authors). */
+const AUTHOR_PLACE = /^author:[0-9a-f]{32}$/;
+const AUTHOR_ROWS_MAX = 64, AUTHOR_ENDED_MAX = 512;
 const toOf = m => (m && typeof m.place === "string" && m.place.startsWith("to:") && isId(m.place.slice(3)) ? m.place.slice(3) : null);
 
 const is = (re, v) => typeof v === "string" && re.test(v);
@@ -165,6 +168,9 @@ const LEAD_PREFIX = "etiuda-relay-lead\n";
 const leadBytes = (rt, toKeyId, toPub, t) => Buffer.from(LEAD_PREFIX + rt + "\n" + toKeyId + "\n" + toPub + "\n" + t, "utf8");
 /* The lead's door: the licence references whose certified desks may ask, signed by the lead. An empty list closes it. */
 const doorBytes = (rt, t, refs) => Buffer.from("etiuda-relay-door\n" + rt + "\n" + t + "\n" + canon({ refs }), "utf8");
+/* The permissions the lead has given, replacing the last list: each {by, over}, `by` signed by the lead on its own (blob.cjs) and `over`
+   the blob of that catalog the team holds now, or null. */
+const authorsBytes = (rt, t, authors) => Buffer.from("etiuda-relay-authors\n" + rt + "\n" + t + "\n" + canon({ authors }), "utf8");
 /* A desk's hello at the door, under a line of its own so that an ordinary hello's signature opens no door. It binds the desk's
    box, which the lead's answer and the request's seal are made with. */
 const doorHelloBytes = (rt, nonce, keyId, box) => Buffer.from("etiuda-relay-door-hello\n" + rt + "\n" + nonce + "\n" + keyId + "\n" + box + "\n", "utf8");
@@ -233,7 +239,7 @@ const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
    A team-end ends a relay team for every key on it, its lead's included, as a store-end ends a store: its members were moved. */
 const NOTICE_KIND = "etiuda-service-notice";
 const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "mark", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"],
-  "team-end": ["kind", "format", "what", "rt", "issued", "via", "sig"] };
+  "team-end": ["kind", "format", "what", "rt", "issued", "via", "sig"], "author-end": ["kind", "format", "what", "rt", "id", "issued", "via", "sig"] };
 const NOTICE_MAX = 4096;
 /* THE MOVE DOOR the licence service hands a desk beside its seat certificate when its team's members are moved to another team leader:
    the door of the team it joins (team, rt, url, keyId, lead, box, as the doors handed beside a certificate), the relay team it leaves
@@ -585,6 +591,7 @@ function noticeWhy(n, rt, now, roots, revoked) {
   if (!fields) return "what"; /* plant:notice-what */
   if (!exactly(n, fields) || n.format !== 1 || !is(HEX32, n.rt) || !Number.isSafeInteger(n.issued) || !sigShaped(n.sig)) return "shape";
   if (n.what === "store-end" && !is(HEX64, n.mark)) return "shape";
+  if (n.what === "author-end" && !is(HEX32, n.id)) return "shape";
   if (n.what === "freed" && !freedShaped(n.keys, n.issued)) return "shape"; /* plant:notice-freed-shape */
   if (n.rt !== rt) return "rt"; /* plant:notice-rt */
   if (!isFresh(n.issued, now)) return "stale"; /* plant:notice-fresh */
@@ -794,10 +801,12 @@ function parseMeta(header) {
   }
   const placed = out.place === "root" || INVITE_PLACE.test(String(out.place)) || ANSWER_PLACE.test(String(out.place))
     || (typeof out.place === "string" && out.place.startsWith("desk:") && isId(out.place.slice(5)))
+    || (AUTHOR_PLACE.test(String(out.place)) && isCount(m.rev))
     || toOf(out) !== null;
   if (!is(HEX32, out.id) || (out.supersedes !== null && (!is(HEX32, out.supersedes) || out.supersedes === out.id))
     || !isCount(out.epoch) || !isId(out.writer) || !isCount(out.counter) || typeof out.del !== "boolean"
     || !is(HEX128, out.sig) || !is(HEX24, out.nonce) || !placed || (out.pub !== null && !is(HEX64, out.pub))) return null;
+  if (AUTHOR_PLACE.test(String(out.place))) out.rev = m.rev;
   return out;
 }
 
@@ -914,6 +923,7 @@ function createCore(deps) {
   /* The desk keys a grant newly names as freed lose the sessions they hold now, a key's and an invitation's. */
   function endFreed(newly) {
     if (!newly.length) return;
+    endAuthors(r => newly.indexOf(r.by.author.public) > -1);
     const team = store.get("team") || {}, pubOf = id => (team.lead && id === team.lead.keyId ? team.lead.pub : (store.get("dev:" + id) || {}).pub);
     for (const [k, s] of store.list("ses:")) if (s && s.key && newly.indexOf(pubOf(s.key)) > -1) store.del(k); /* plant:freed-sessions */
     /* An invitation's session holds no key of its own; the seat its hello carried names the desk. */
@@ -1301,6 +1311,8 @@ function createCore(deps) {
       store.put("team", row);
       resumeHeld(team, clock());
       for (const [k, s] of store.list("ses:")) if (s && s.key === oldLead.keyId) store.del(k); /* plant:lead-sessions-drop */
+      /* A permission is the old lead's word: the new lead is asked afresh. */
+      endAuthors(() => true);
       /* The old key named the door's licences; the new lead names them anew. */
       store.del("door"); /* plant:door-handover */
       /* The person kept is the new lead's where its own certificate carried the handover; else the old key's stays, matching no heir. */
@@ -1325,6 +1337,11 @@ function createCore(deps) {
     if (n.what === "team-end") {
       if (team.store) return no("bad-grant"); /* plant:team-end-store */
       store.atomic(() => store.put("team", Object.assign({}, team, { ended: clock() }))); /* plant:team-end-marks */
+      return { ok: true, what: n.what };
+    }
+    if (n.what === "author-end") {
+      if (team.store) return no("bad-grant");
+      store.atomic(() => { endAuthors(r => r.by.id === n.id); authorEnded(n.id); });
       return { ok: true, what: n.what };
     }
     if (n.what === "freed") {
@@ -1363,6 +1380,97 @@ function createCore(deps) {
     if (state === "working") return null; /* plant:lapse-working */
     if (state === "read-only" && !write) return null; /* plant:lapse-read */
     return no("team-lapsed");
+  }
+
+  const authorRows = () => store.list("author:").map(([, r]) => r).filter(r => plain(r) && plain(r.by));
+  /* A permission that has ended is kept by its id, so the lead's Studio posting it once more, not yet told, opens nothing again. */
+  function authorEnded(id) {
+    const was = store.get("authorsEnded"), ids = Array.isArray(was) ? was.filter(x => x !== id) : [];
+    store.put("authorsEnded", ids.concat([id]).slice(-AUTHOR_ENDED_MAX));
+  }
+  function authorIsEnded(id) { const was = store.get("authorsEnded"); return Array.isArray(was) && was.indexOf(id) > -1; }
+  /* The rows `ends` picks go for good, with every session their keys hold. The file last sent stays the team's until its lead replaces it. */
+  function endAuthors(ends) {
+    const gone = authorRows().filter(ends);
+    if (!gone.length) return;
+    for (const r of gone) { store.del("author:" + r.by.slot); authorEnded(r.by.id); }
+    dropAuthorSessions();
+  }
+  function dropAuthorSessions() {
+    const live = new Set(authorRows().map(r => r.by.author.keyId));
+    for (const [k, s] of store.list("ses:")) if (s && s.author === true && !live.has(s.key)) store.del(k);
+  }
+  /* What a row says to its author and to the lead: the permission, the blob now in its slot, the revision number last taken and when. */
+  const authorView = r => ({ by: r.by, cur: r.cur, rev: r.rev, at: r.at });
+
+  /* THE LEAD NAMES WHO ELSE MAY WRITE A CATALOG OF THIS TEAM, replacing the last list. Signed by the lead, fresh and later than the last
+     taken; each permission is also the lead's own, for this relay team, and no two name one slot. One that ended is never opened again: it is
+     answered in `ended`, for the lead's Studio to say. A row kept keeps its slot's blob and number. */
+  function authors(rt, body) {
+    const team = teamOf(rt);
+    if (!team || team.store) return no("not-enrolled");
+    const blocked = grantRefused();
+    if (blocked) return blocked;
+    const b = bodyOf(body), list = b.authors;
+    if (!Array.isArray(list) || !Number.isSafeInteger(b.t)) return no("bad-signature");
+    if (list.length > AUTHOR_ROWS_MAX) return no("team-size");
+    if (!fresh(b.t)) return no("nonce-stale");
+    if (!list.every(x => plain(x) && Object.keys(x).sort().join() === "by,over" && plain(x.by) && (x.over === null || is(HEX32, x.over)))) return no("bad-signature");
+    if (!verified(team.lead.pub, authorsBytes(rt, b.t, list), b.sig)) return no("bad-signature");
+    const lapsedLead = leadSeat(team, b.seat, list.length === 0);
+    if (lapsedLead) return lapsedLead;
+    const was = store.get("authorsT");
+    if (Number.isSafeInteger(was) && b.t <= was) return no("replay-rev");
+    const lapsed = lapseGate(true);
+    if (lapsed && list.length > 0) return lapsed;
+    const slots = new Set();
+    for (const { by } of list) {
+      if (!B.authorGenuine(by, team.lead.pub) || by.rt !== rt || slots.has(by.slot) || !leadKeyMatches(by.author.keyId, by.author.public)
+        || deskKeyMatches(by.author.keyId, by.author.public) || by.author.keyId === team.lead.keyId || store.get("dev:" + deskIdOf(by.author.public)) !== undefined) return no("bad-signature");
+      slots.add(by.slot);
+    }
+    const ended = list.filter(x => authorIsEnded(x.by.id)).map(x => x.by.id), next = list.filter(x => ended.indexOf(x.by.id) < 0);
+    store.atomic(() => {
+      store.put("authorsT", b.t);
+      for (const r of authorRows()) if (!next.some(x => x.by.id === r.by.id && x.by.slot === r.by.slot)) { store.del("author:" + r.by.slot); authorEnded(r.by.id); }
+      for (const x of next) {
+        const had = store.get("author:" + x.by.slot);
+        const held = x.over !== null ? store.get("blob:" + x.over) : undefined;
+        store.put("author:" + x.by.slot, plain(had) ? Object.assign({}, had, { by: x.by })
+          : { by: x.by, cur: held && (held.root === true || held.author === x.by.slot) ? held.id : null, rev: 0, at: null });
+      }
+      dropAuthorSessions();
+    });
+    return { ok: true, authors: authorRows().map(authorView), ended };
+  }
+
+  /* An author's hello: a key the standing permissions name, holding a current certificate of a lead seat on the team's own licence, never
+     one run out, however quiet the service. Its session writes to its slots and reads nothing (sessionOf); it is told its own rows. */
+  function authorHello(team, b, rows) {
+    if (!rows.every(r => r.by.author.public === b.pub)) return no("bad-signature");
+    const lic = teamLicence();
+    if (lic === null || lapseGate(true)) return lapseGate(true) || no("seat-lapsed");
+    if (certWhy(b.seat, b.pub, [lic], clock(), roots, revokedNow(), false) !== null || !leadMarked(b.seat) || freedBefore(b.seat, b.pub)) return no("seat-lapsed");
+    const seat = { ok: true, seat: seatOf(b.seat, b.pub), end: b.seat.until };
+    const out = issue(b.challenge, seated(Object.assign({ key: b.key, inv: null, author: true }, keyPerson(team, b.seat, seat)), seat), null);
+    if (out.ok) out.authors = rows.map(authorView);
+    return out;
+  }
+
+  /* An author's upload, judged against the permission as it stands at this instant, before the body and again at the commit: the slot's row,
+     the lead who signed it still the lead, this key, its seat on the team's licence, no deletion, the epoch the permission's box was made
+     for, the blob now in the slot replaced and no other, and a higher revision number. */
+  function admitAuthor(team, s, m) {
+    const row = AUTHOR_PLACE.test(String(m.place)) ? store.get("author:" + m.place.slice(7)) : undefined;
+    if (s.author !== true || !AUTHOR_PLACE.test(String(m.place))) return no("outside-place");
+    if (!plain(row) || row.by.lead !== team.lead.pub || row.by.author.keyId !== s.key) return no("author-ended");
+    const lic = teamLicence(), seat = s.seat, pub = row.by.author.public;
+    if (lic === null || !plain(seat) || seat.licence !== lic || seat.pub !== pub || clock() >= seat.until || freedBefore(seat, pub)) return no("seat-lapsed");
+    if (m.del === true) return no("outside-place");
+    if (m.epoch !== row.by.epoch || m.epoch !== Math.max(1, team.epoch)) return no("epoch");
+    if (m.supersedes !== row.cur) return no("superseded");
+    if (!(m.rev > row.rev)) return no("replay-rev");
+    return { ok: true, team, s, max: B.BLOB_MAX, pub, lead: false, invite: null, author: row };
   }
 
   /* The lead's enrolled set replaces the last; a key it leaves out is withdrawn, and every session it holds with it.
@@ -1807,7 +1915,8 @@ function createCore(deps) {
 
   function byKey(team, rt, b) {
     const msg = helloBytes(rt, b.challenge, b.key);
-    const matches = b.key === team.lead.keyId ? leadKeyMatches(b.key, b.pub) : keyMatches(b.key, b.pub);
+    const writes = authorRows().filter(r => r.by.author.keyId === b.key);
+    const matches = b.key === team.lead.keyId || writes.length ? leadKeyMatches(b.key, b.pub) : keyMatches(b.key, b.pub);
     /* Shape, the public half and the signature, before any question of whether the key is known. A Studio lead's id is the studio- form. */
     if (!isId(b.key) || !is(HEX128, b.sig) || !matches || !verified(b.pub, msg, b.sig)) return no("bad-signature"); /* plant:hello-shape */
     if (b.key === team.lead.keyId) {
@@ -1830,6 +1939,7 @@ function createCore(deps) {
       if (plain(store.get("seats")) || leadAsked) keepLeadPerson(b.seat, b.pub);
       return issue(b.challenge, seated(Object.assign({ key: b.key, inv: null }, keyPerson(team, b.seat, seat)), seat), seat.note);
     }
+    if (writes.length) return authorHello(team, b, writes);
     /* A key naming itself any way but its branch id is no desk: answered as one on no list (the old lead's raw id among them), with
        nothing looked up. */
     let deskNamed = true;
@@ -2217,6 +2327,7 @@ function createCore(deps) {
       const row = who.bound ? { key: who.key, inv: who.inv, bound: who.bound, until } : { key: who.key, inv: who.inv, until };
       if (plain(who.seat)) row.seat = who.seat; /* plant:session-seat-kept */
       if (who.withdraw === true) row.withdraw = true;
+      if (who.author === true) row.author = true;
       if (is(HEX32, who.by)) row.person = who.by;
       store.put("ses:" + sha256(token), row);
     });
@@ -2260,15 +2371,17 @@ function createCore(deps) {
     if (lapsed) return lapsed;
     const out = { ok: true, hash: h, key: s.key, inv: s.inv, bound: s.bound || null, until: s.until };
     if (s.withdraw === true) out.withdraw = true;
+    if (s.author === true) { out.author = true; out.seat = s.seat; }
     if (s.inv && is(HEX32, s.person) && plain(s.seat)) out.by = { licence: s.seat.licence, person: s.person };
     if (quietSession(out)) out.quiet = true; /* plant:rejoin-quiet */
     return out;
   }
   const anySessionOf = token => sessionByHash(is(HEX64, token) ? sha256(token) : null);
   /* The session every read route asks (since, a blob, the socket): a withdrawal's session (resumeBound) is refused
-     here, so it reads nothing; only admit takes it, through anySessionOf. */
+     here, so it reads nothing, and so is an author's; only admit takes either, through anySessionOf. */
   function sessionOf(token) {
     const s = anySessionOf(token);
+    if (s.ok && s.author === true) return no("outside-place");
     let reads = true;
     reads = !(s.ok && s.withdraw === true); /* plant:withdraw-reads */
     return reads ? s : no("seat-lapsed");
@@ -2512,6 +2625,7 @@ function createCore(deps) {
     if (!m || m.id !== pathId) return no("bad-signature");
     if (s.inv) return admitInvite(team, s, m);
     if (s.key !== m.writer) return no("no-hello"); /* plant:put-writer */
+    if (s.author === true || AUTHOR_PLACE.test(String(m.place))) return admitAuthor(team, s, m);
     const lead = m.writer === team.lead.keyId;
     const dev = lead ? null : store.get("dev:" + m.writer);
     if (!lead && !dev) return no("removed");
@@ -2662,7 +2776,7 @@ function createCore(deps) {
     const owner = m.supersedes === null ? null : chainOwner(m.supersedes);
     /* The addressee may take away an item addressed to it, whoever wrote it. */
     const removal = a.to !== undefined && m.del === true && m.supersedes !== null && a.to === deskOfKey(m.writer) && toOf(store.get("blob:" + m.supersedes)) === a.to;
-    if (owner !== null && owner !== m.writer && !a.lead && !removal) return no("outside-place"); /* plant:put-chain */
+    if (owner !== null && owner !== m.writer && !a.lead && !removal && !a.author) return no("outside-place"); /* plant:put-chain */
     if (m.supersedes !== null && store.get("tomb:" + m.supersedes) !== undefined) return no("superseded"); /* plant:put-tomb */
     /* A withdrawal carries no body, so it is taken at the epoch its request was sealed at, however far the team has moved since. A
        door request is sealed to the lead's box under no team key, and its desk cannot list the team, so it goes at any epoch from 1. */
@@ -2711,6 +2825,10 @@ function createCore(deps) {
       keepHeld = !!j.a.invite; /* plant:invite-held */
       const heldOld = m.supersedes === null || keepHeld ? undefined : store.get("held:" + m.supersedes);
       if (heldOld) release(heldOld, drop); /* plant:held-supersede */
+      /* The slot follows whatever replaces its blob: the author's next revision, or the lead's own sealing of it again. */
+      if (j.a.author) store.put("author:" + j.a.author.by.slot, Object.assign({}, j.a.author, { cur: m.id, rev: m.rev, at: now }));
+      else if (j.a.lead && m.supersedes !== null)
+        for (const r of authorRows()) if (r.cur === m.supersedes) store.put("author:" + r.by.slot, Object.assign({}, r, { cur: m.del ? null : m.id }));
       if (j.a.lead && m.epoch > j.a.team.epoch) store.put("team", Object.assign({}, j.a.team, { epoch: m.epoch }));
       if (j.a.lateKnock) store.put("doorAt", doorStamps(now).concat([now])); /* plant:door-late-stamp */
       if (j.a.invite) {
@@ -2740,6 +2858,7 @@ function createCore(deps) {
       if (j.a.invite) rec.pub = j.a.pub;
       /* A root file stays the lead's under whichever key leads next. */
       if (j.a.lead && m.place === "root") rec.root = true;
+      if (j.a.author) { rec.author = j.a.author.by.slot; rec.place = m.place; }
       /* The box its door hello bound, served beside the request so the lead can make the key it is sealed under. */
       if (j.a.door && is(HEX64, j.a.inv.box)) rec.box = j.a.inv.box;
       /* And the id the relay named that request by, which the lead alone is served (served), so a drop names the request and not an id the desk wrote. */
@@ -2992,7 +3111,7 @@ function createCore(deps) {
   /* Whether this object holds the team of that id: the question the object asks before it awaits a body. */
   const hasTeam = rt => teamOf(rt) !== null;
 
-  return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
+  return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, authors, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
     prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, socketEnds, socketHears, hasTeam };
 }
 
@@ -3001,7 +3120,7 @@ module.exports = {
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
+  doorBytes, doorHelloBytes, authorsBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
