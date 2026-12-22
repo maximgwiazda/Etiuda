@@ -51,7 +51,7 @@ const RECOVERY_HEIGHT = 112;
    Answers { response } as the system box did: the chosen index, 0 for Escape or a close, and -1 once
    the signal aborts it. ITS PAGE IS A FILE: a link followed in a file:// document reaches
    will-navigate, where Chromium stops one in a data: URL unheard (measured). A file that cannot be
-   written takes the first choice at once. `w` is one row of words with its `lang` and `title`. */
+   written takes the first choice at once. `parent` is null where no window stands yet. `w` is one row of words with its `lang` and `title`. */
 function askInWindow(parent, w, message, buttons, signal, o) {
   return new Promise(done => {
     const file = path.join(o.tmpdir(), (o.name || "etiuda-recovery") + "-" + process.pid + ".html");
@@ -68,12 +68,12 @@ function askInWindow(parent, w, message, buttons, signal, o) {
       at = { x: Math.round(b.x + (b.width - size.width) / 2), y: Math.round(b.y + (b.height - size.height) / 2) };
     } catch { /* Electron centres it on the screen */ }
     const box = new o.BrowserWindow(Object.assign({
-      parent, modal: true, show: false, frame: false, useContentSize: true,
+      show: false, frame: false, useContentSize: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       title: w.title, backgroundColor: o.dark() ? "#1d1f24" : "#ffffff",
       webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false,
         webviewTag: false, webSecurity: true, spellcheck: false },
-    }, size, at, o.aside ? Object.assign({ focusable: false }, o.asideAt()) : {}));
+    }, parent ? { parent, modal: true } : {}, size, at, o.aside ? Object.assign({ focusable: false }, o.asideAt()) : {}));
     let answered = false;
     const answer = r => {
       if (answered) return;

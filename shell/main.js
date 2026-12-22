@@ -32,7 +32,7 @@ try {
   const tls = require("node:tls");
   tls.setDefaultCACertificates([...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])]); /* plant:system-roots */
 } catch { /* the bundled roots stand */ }
-const { watchPage } = require(path.join(__dirname, "page-watch.cjs"));
+const { askInWindow, watchPage } = require(path.join(__dirname, "page-watch.cjs"));
 const { decideClose, showNotification: showNotificationOf, notifyFirstClose: notifyFirstCloseOf, setLoginItemSettings: setLoginItemSettingsOf, loginItemOn, setLinuxAutostart: setLinuxAutostartOf, linuxAutostartOn,
   createTray, buildTrayMenuTemplate, setJumpList: setJumpListOf, bubblePlace, APP_IDS } = require(path.join(__dirname, "tray.cjs"));
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
@@ -2960,7 +2960,7 @@ function deskSetFile(who, as) { return path.join(app.getPath("userData"), "Previ
    key is ever made in place of a key that is only held by another program. */
 function deskSetRead(file) {
   let d = null, text = "";
-  try { text = fs.readFileSync(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } /* plant:set-held */
+  try { text = readOwn(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } /* plant:set-held */
   try { d = JSON.parse(text); } catch { d = null; }
   return d && d.kind === DESK_SET_KIND && d.format === 1 && d.set && typeof d.set === "object" && !Array.isArray(d.set) ? d.set : {};
 }
@@ -3004,9 +3004,12 @@ function deskSetPut(turn, newer) {
   deskSetKeep(turn.who, turn.set); /* plant:set-home-first */
   keepUnkept();
   rotateDesk();
-  writeReplacing(deskFile(), JSON.stringify(Object.assign(next, turn.set, { owner: turn.who, keys: deskKeys })));
+  const text = JSON.stringify(Object.assign(next, turn.set, { owner: turn.who, keys: deskKeys }));
+  writeReplacing(deskFile(), text);
   deskSetForget();
-  deskKeys = readDesk();
+  /* By the text just written: a scanner opening the new file would refuse its read with the earlier set already forgotten, and the
+     next act would then make a new key over this one. */
+  deskKeys = readDesk(text); /* plant:set-read-back */
   deskWritten = true;
 }
 /* All this run holds for the set that left, so nothing of it is worked with, written or sent under the next one's key. */
@@ -7522,14 +7525,15 @@ let deskRestored = "";                         // when the backup this run opene
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
 /* The items a backup gave, by hash (sync.cjs restoredOf), until the store's sync has taken back what the store holds past them (restoredBack);
    kept in store/restored.json meanwhile, so a run that merges nothing hands them to the next start. A file that does not read as one is
-   kept aside beside it, named by its bytes, and said to the page as a refused desk file is; the start goes on with no restore. */
+   kept aside beside it, named by its bytes, and said to the page as a refused desk file is; the start goes on with no restore. One that
+   another program holds is thrown, since a merge without it would publish what the backup lacks as removed. */
 const DESK_RESTORED_KIND = "etiuda-desk-restored";
 let deskFromBackup = null;
 let restoredUnread = "";                       // the copy this run kept of a restore file it could not read: every read of the desk says it
 function deskRestoredKept() {
   const file = storeSyncDir("restored.json");
   let buf;
-  try { buf = fs.readFileSync(file); } catch { return null; }
+  try { buf = readOwn(file); } catch (e) { if (e.held) throw e; return null; } /* plant:restored-held */
   let v = null;
   try { v = JSON.parse(buf.toString("utf8")); } catch { v = null; }
   const items = v && v.kind === DESK_RESTORED_KIND && v.format === 1 && v.items && typeof v.items === "object" && !Array.isArray(v.items) ? v.items : null;
@@ -7581,7 +7585,7 @@ function seeRefused(kept) {
 function keepUnkept() {
   if (deskNewer) throw new Error("desk.json was saved by a later Etiuda, so this version leaves it as it is"); /* plant:desk-newer-write */
   if (!deskUnkept) return;
-  noteRefused(keepAside(fs.readFileSync(deskUnkept)), deskRestored);
+  noteRefused(keepAside(readOwn(deskUnkept)), deskRestored);
   deskUnkept = "";
 }
 function settleRefused(refused, unread, live, doc) {
@@ -7599,8 +7603,18 @@ function settleRefused(refused, unread, live, doc) {
   if (restoredUnread) noteRefused(restoredUnread, "", true); /* plant:restored-unread-said */
 }
 /* The live file first, then the backups oldest-last, so a desk that will not parse costs the
-   last run's state rather than all of it. A refused file is left where it is and kept aside. */
-function readDesk() {
+   last run's state rather than all of it. A refused file is left where it is and kept aside. A file another program holds is none of
+   these: readDesk throws, `held` set, with what this run knew left as it was, so no older copy opens in its place and nothing is written.
+   `written` is the text this run has just put in the live file, taken for its read. */
+function readDesk(written) {
+  const was = { newer: deskNewer, savedAt: deskSavedAt, restored: deskRestored };
+  try { return deskFilesRead(written); }
+  catch (e) {
+    if (e && e.held) { deskNewer = was.newer; deskSavedAt = was.savedAt; deskRestored = was.restored; }
+    throw e;
+  }
+}
+function deskFilesRead(written) {
   deskNewer = null;
   deskSavedAt = {};
   const tried = [deskFile()];
@@ -7609,8 +7623,12 @@ function readDesk() {
   let unread = false;
   for (const file of tried) {
     let buf;
-    try { buf = fs.readFileSync(file); }
-    catch (e) { if (file === tried[0] && e.code !== "ENOENT") unread = true; continue; }
+    try { buf = file === tried[0] && typeof written === "string" ? Buffer.from(written, "utf8") : readOwn(file); }
+    catch (e) {
+      if (e.held) throw e; /* plant:desk-held */
+      if (file === tried[0] && e.code !== "ENOENT") unread = true;
+      continue;
+    }
     let keys = null, doc = null;
     try { doc = JSON.parse(buf.toString("utf8")); keys = migrateDesk(doc, DESK_MIGRATIONS, DESK_SCHEMA); } catch { keys = null; }
     if (!keys && deskFromLater(doc)) { deskNewer = { app: releaseOf(doc.app), schema: doc.schema }; break; } /* plant:desk-newer */
@@ -7620,7 +7638,8 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
-    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */
+    if (!deskFromBackup) try { deskFromBackup = deskRestoredKept(); } /* plant:restored-kept */
+    catch (e) { if (typeof written !== "string") throw e; /* read at the next load */ }
     if (file !== tried[0] && !deskFromBackup) {
       deskFromBackup = SyncLib().restoredOf(keys); /* plant:restored-hashed */
       try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })); }
@@ -8078,7 +8097,12 @@ ipcMain.on("etiuda:desk", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
   const id = e.sender.id;
   if (!deskGiven.has(id)) e.sender.once("destroyed", () => { deskGiven.delete(id); deskBridge().forget(id); });
-  deskKeys = readDesk();
+  /* Held, the desk is what this run last read or wrote there; with nothing read yet the page is told it could not be (storage.js eHostDesk). */
+  try { deskKeys = readDesk(); }
+  catch (x) {
+    console.error("etiuda: the desk could not be read - " + x.message);
+    if (!x.held || deskKeys === undefined) { e.returnValue = "unread"; return; } /* plant:desk-load-held */
+  }
   deskGiven.set(id, deskKeys);
   deskBridge().load(id);
   e.returnValue = JSON.stringify(deskKeys);
@@ -9100,7 +9124,7 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   const userData = app.getPath("userData");
   let catalogSetting = "";
   try {
-    const env = JSON.parse(fs.readFileSync(deskFile(), "utf8"));
+    const env = JSON.parse(readOwn(deskFile(), "utf8"));
     const keys = typeof env.keys === "string" ? JSON.parse(env.keys || "{}") : (env.keys || {});
     catalogSetting = String(keys[CATALOG_FOLDER_KEY] || "");
   } catch (err) { catalogSetting = ""; }
@@ -11736,6 +11760,21 @@ function signinLabHeld() {
    shipped table, so a sign-in held is kept for the answer to judge. A sign-in, renewal or sign out in flight finishes first.
    `managed` rides beside it, unwritten, for every caller. */
 let signinTableBase, signinPinStamp = "";
+/* signin.json's text, "" where there is none or it is too large. This program alone writes the file, so while another holds it the text it
+   last read or wrote there stands; with none yet it throws, `held` set, and nobody is taken for signed out. */
+let signinTextKept;
+function signinFileNow() {
+  const at = path.join(app.getPath("userData"), SIGNIN_FILE);
+  try {
+    let within = true;
+    within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */
+    signinTextKept = within ? readOwn(at, "utf8") : "";
+  } catch (e) {
+    if (e.held && signinTextKept === undefined) throw e; /* plant:signin-held */
+    if (!e.held) signinTextKept = "";
+  }
+  return signinTextKept;
+}
 function signinState() {
   const managed = managedPolicy(), stamp = JSON.stringify(managed);
   const me = signinIdentity(false), key = me ? me.key : "";
@@ -11746,13 +11785,7 @@ function signinState() {
   if (signinTableBase === undefined) signinTableBase = SIGNIN_PROVIDERS;
   const pinned = signinPinTable(signinTableBase, managed);
   SIGNIN_PROVIDERS = managed.waiting === true ? signinTableBase : pinned; /* plant:signin-file-unpinned */
-  let text = "";
-  try {
-    const at = path.join(app.getPath("userData"), SIGNIN_FILE);
-    let within = true;
-    within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */
-    text = within ? fs.readFileSync(at, "utf8") : "";
-  } catch { text = ""; }
+  const text = signinFileNow();
   signinStore = signinFileRead(text, SIGNIN_DESK_PACKED); /* plant:door-file-packed */
   const rawHeld = signinStore.held;
   signinStore = signinFileHeld(signinStore, text, me ? me.key : ""); /* plant:file-held */
@@ -11773,7 +11806,9 @@ function signinSaved(s) {
 function signinSave() {
   const clock = signinClockNow();
   try {
-    writeReplacing(path.join(app.getPath("userData"), SIGNIN_FILE), signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign)); /* plant:file-mark-save */
+    const text = signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign); /* plant:file-mark-save */
+    writeReplacing(path.join(app.getPath("userData"), SIGNIN_FILE), text);
+    signinTextKept = text;
     signinClockKept = clock.desk;
   } catch (e) { console.error("etiuda: the sign-in could not be kept - " + e.message); }
 }
@@ -12666,12 +12701,7 @@ function signinClockNow() {
   const wasClock = signinClock !== null, wasKey = signinClockKey;
   /* Read again whenever the desk's key is not the one it was read under, so an ask before the key exists loses no kept time. */
   if (signinClock === null || signinClockKey !== key) { /* plant:clock-key */
-    let text = "";
-    try {
-      const at = path.join(app.getPath("userData"), SIGNIN_FILE);
-      text = fs.statSync(at).size <= SIGNIN_FILE_MAX ? fs.readFileSync(at, "utf8") : "";
-    } catch { text = ""; }
-    signinClock = signinClockStart(signinClockRead(text, key), held, key, wall); /* plant:clock-kept-read */
+    signinClock = signinClockStart(signinClockRead(signinFileNow(), key), held, key, wall); /* plant:clock-kept-read */
     signinClockKey = key;
   }
   const seen = signinClock && Number.isFinite(signinClock.seen) ? signinClock.seen : null;
@@ -13458,10 +13488,11 @@ function storeMine() {
   return true;
 }
 let storeKept;
+/* store.json, read once a run; held, it throws, so no account, no switch turned off and nothing owed is taken for unset and written so. */
 function storeState() {
   if (storeKept !== undefined) return storeKept;
   let text = "";
-  try { text = fs.readFileSync(path.join(app.getPath("userData"), STORE_FILE), "utf8"); } catch { text = ""; }
+  try { text = readOwn(path.join(app.getPath("userData"), STORE_FILE), "utf8"); } catch (e) { if (e.held) throw e; text = ""; } /* plant:store-held-read */
   storeKept = storeFileRead(text);
   return storeKept;
 }
@@ -15414,6 +15445,7 @@ const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
         addWord: "Add to dictionary", gone: "Etiuda Desk stopped unexpectedly.", hung: "Etiuda Desk is not responding.",
         restart: "Restart", close: "Close Etiuda Desk", wait: "Wait",
+        unread: "Etiuda Desk could not read its saved file.", again: "Try again",
         relayElsewhereNone: "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         relayElsewhere: "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         teamOfLead: "{LEAD}'s team",
@@ -15437,6 +15469,7 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda Desk niespodziewanie się zatrzymała.",
         hung: "Etiuda Desk nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę Desk", wait: "Czekaj",
+        unread: "Etiuda Desk nie mogła odczytać swojego pliku z zapisanymi danymi.", again: "Spróbuj ponownie",
         relayElsewhereNone: "Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
         relayElsewhere: "Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
         teamOfLead: "\u201E{LEAD}\u201D",
@@ -15462,6 +15495,10 @@ function shellWords() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const stored = deskKeys.eUiLang;
   if (SHELL_WORDS[stored]) return SHELL_WORDS[stored];
+  return localeWords();
+}
+/* The system's language alone: the desk's own choice is not read yet, or names none. */
+function localeWords() {
   /* The page's navigator.languages is the locale, then the system's list, measured on Electron 44. */
   for (const tag of [app.getLocale()].concat(app.getPreferredSystemLanguages())) {
     const code = String(tag || "").toLowerCase().split("-")[0];
@@ -16837,6 +16874,14 @@ function pickFromArgv(args) {
    A file argument is offered and never loaded. */
 function onSecondInstance(argv) {
   const args = Array.isArray(argv) ? argv : [];
+  /* While the start waits there is no desk to hand anything to: a file is what this start then opens, and an installer's close ends it. */
+  if (startWaiting) {
+    const asked = ecFromArgv(args);
+    if (args.indexOf("--update-close") > -1) { try { app.quit(); } catch { /* already leaving */ } } /* plant:start-update-close */
+    else if (asked) openedWith = asked;
+    if (args.indexOf("--hidden") < 0 && !PLACED_ASIDE) showDesk(deskWindow());
+    return;
+  }
   if (args.indexOf("--update-close") > -1) {
     handleUpdateClose();
     return;
@@ -16924,36 +16969,84 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   /* The window waits on the folder's first answer, FOLDER_ASK_MS at most, rather than on a synchronous read of a share
      that is not there. */
   app.whenReady().then(() => {
-    dropSessionStorage(); hardenSession(); applyThemeSource();
-    try { deskSetSettle(); } catch (e) { console.error("etiuda: the desk's key could not be settled - " + e.message); }
-    try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
-    storeTabsSweep();
-    const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */
-    if (tabsDaily && tabsDaily.unref) tabsDaily.unref();
-    const dir = catalogFolder();
-    return askFolder(dir).then(ok => {
-      settleFolder(dir, ok);
-      ensureCatalogFolder();
-      trayHostShown(true);
-      createWindow();
-      armNoteLook();
-      armSigninRenew();
-      const asideAt = setTimeout(dropSetAside, 10000);
-      if (asideAt && asideAt.unref) asideAt.unref();
-      try { ensureTray(); } catch { /* the window still opens */ }
-      try { syncJumpList(); } catch { /* the jump list still stands */ }
-      hotkeyReady = true; syncHotkey();
-      // Asked for here: powerMonitor is not to be used before the app is ready.
-      require("electron").powerMonitor.on("resume", () => { resumeFromSleep(theWindow); proxyCheckedAt = 0; proxyRecheck(); });
-    });
+    dropSessionStorage(); hardenSession();
+    const held = startReads();
+    return held ? startWaits(held).then(read => (read ? openStart() : undefined)) : openStart(); /* plant:start-held */
+  });
+}
+/* THE START WAITS FOR A FILE ANOTHER PROGRAM HOLDS. The desk, the sign-in, the store's state and the note on conversations left are read
+   before anything acts on them, and each stays in memory for the run. While one is held no page opens, no backup stands in for it and
+   nothing is written: it is asked for quietly for START_QUIET_MS, then a small window says so and offers Try again or Close, and goes by
+   itself once the file reads. Null where all have been read, else the refusal. */
+const START_AGAIN_MS = 250, START_QUIET_MS = 4000;
+let startWaiting = false;
+function startReads() {
+  try {
+    if (deskKeys === undefined) deskKeys = readDesk();
+    signinState(); storeState();
+    storeTabsNote(app.getPath("userData"));
+    deskSetSettle();
+  } catch (e) {
+    if (e && e.held) return e; /* plant:start-held-waits */
+    console.error("etiuda: the desk's key could not be settled - " + (e && e.message));
+  }
+  return null;
+}
+/* True once every file has been read; false where the person closed the desk, or it is quitting. */
+async function startWaits(first) {
+  startWaiting = true;
+  readTries = 1; /* the wait is between the tries, so the window that asks answers at once */
+  const rest = ms => new Promise(r => setTimeout(r, ms));
+  let e = first;
+  console.error("etiuda: the start waits, another program holds a file of the desk's own - " + e.message);
+  try {
+    for (const until = Date.now() + START_QUIET_MS; e && !quitting && Date.now() < until;) { await rest(START_AGAIN_MS); e = startReads(); }
+    while (e && !quitting) {
+      const w = localeWords(), ask = new AbortController();
+      let answer = null;
+      const asked = askInWindow(null, Object.assign({ title: "Etiuda Desk" }, w), w.unread, [w.again, w.close], ask.signal, pageWatchFor(null)).then(r => { answer = r.response; });
+      while (e && answer === null && !quitting) { await Promise.race([asked, rest(START_AGAIN_MS)]); if (answer === null || answer === 0) e = startReads(); }
+      ask.abort();
+      await asked;
+      if (answer === 1) { try { app.quit(); } catch { /* already leaving */ } return false; } /* plant:start-close */
+      if (e) await rest(START_AGAIN_MS);
+    }
+  } finally { readTries = READ_TRIES; }
+  return !quitting;
+}
+/* The start itself, once its files have been read. */
+function openStart() {
+  applyThemeSource();
+  try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
+  storeTabsSweep();
+  const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */
+  if (tabsDaily && tabsDaily.unref) tabsDaily.unref();
+  const dir = catalogFolder();
+  return askFolder(dir).then(ok => {
+    settleFolder(dir, ok);
+    ensureCatalogFolder();
+    trayHostShown(true);
+    createWindow();
+    startWaiting = false;
+    armNoteLook();
+    armSigninRenew();
+    const asideAt = setTimeout(dropSetAside, 10000);
+    if (asideAt && asideAt.unref) asideAt.unref();
+    try { ensureTray(); } catch { /* the window still opens */ }
+    try { syncJumpList(); } catch { /* the jump list still stands */ }
+    hotkeyReady = true; syncHotkey();
+    // Asked for here: powerMonitor is not to be used before the app is ready.
+    require("electron").powerMonitor.on("resume", () => { resumeFromSleep(theWindow); proxyCheckedAt = 0; proxyRecheck(); });
   });
 }
 
 app.on("activate", () => {
+  if (startWaiting) return;
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
 app.on("window-all-closed", () => {
+  if (startWaiting) return; /* the window that asked has gone and the desk's own is not open yet */ /* plant:start-asks-only */
   if (process.platform !== "darwin") app.quit();
 });
 

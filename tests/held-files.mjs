@@ -112,7 +112,199 @@ function channelLeg() {
     "a mirror's look says a file is held where its read says nothing: " + brief({ looked: looked && looked.code, read }));
 }
 
+/* ---- the shell, evaluated whole under a stub electron ---- */
+const MAIN = shellText(ROOT);
+const TAIL = "\ncreateWindow = () => { __test.opened++; };\n__test.T = { patchDesk, readDesk, branchIdentity, deskTurnFor, deskSetPut, signinState, signinSave, storeState, storeSave,"
+  + " keys: () => deskKeys, owner: () => deskOwner, pub: () => (deskBranch ? deskBranch.sign.pub : \"\"), refused: () => deskRefused, openedWith: () => openedWith, forgetSignin: () => { signinPinStamp = \"other\"; } };";
+function boot(ud, o) {
+  const noop = () => {}, opt = o || {}, on = {}, ipc = {}, asked = [], quits = [];
+  const inert = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : inert), set: () => true, apply: () => undefined, construct: () => inert });
+  const BrowserWindow = Object.assign(function (options) {
+    const at = {}, web = {}, w = { options, gone: false, shown: false, webContents: { on: (n, f) => { web[n] = f; }, setWindowOpenHandler: noop },
+      on: (n, f) => { at[n] = f; }, once: (n, f) => { at[n] = f; }, isDestroyed: () => w.gone, show: () => { w.shown = true; }, showInactive: noop, focus: noop, loadFile: f => { w.page = REAL.readFileSync(f, "utf8"); },
+      close: () => { if (w.gone) return; w.gone = true; if (at.closed) at.closed(); if (on["window-all-closed"]) on["window-all-closed"](); },
+      choose: i => web["will-navigate"]({ preventDefault: noop }, "file:///x.html?answer-" + i) };
+    asked.push(w);
+    return w;
+  }, { fromWebContents: () => inert, getAllWindows: () => asked.filter(w => !w.gone) });
+  const electron = {
+    app: { getPath: n => (n === "documents" ? path.join(ud, "docs") : ud), setPath: noop, requestSingleInstanceLock: () => true, quit: () => { quits.push(1); if (on["before-quit"]) on["before-quit"]({ preventDefault: noop }); },
+      on: (n, f) => { on[n] = f; }, getVersion: () => "0.0.0", getLocale: () => opt.locale || "en", getPreferredSystemLanguages: () => ["en"], isReady: () => false,
+      whenReady: () => (opt.start ? Promise.resolve() : new Promise(noop)), commandLine: { appendSwitch: noop, hasSwitch: () => false },
+      getLoginItemSettings: () => ({ openAtLogin: false, args: [], launchItems: [] }), setLoginItemSettings: noop, setAppUserModelId: noop, setJumpList: () => ({ result: "ok" }), getJumpListSettings: () => ({ minItems: 0 }) },
+    ipcMain: { on: (n, f) => { ipc[n] = f; }, handle: (n, f) => { ipc[n] = f; } }, BrowserWindow, powerMonitor: inert, globalShortcut: inert,
+    Menu: { setApplicationMenu: noop, buildFromTemplate: t => ({ items: t, popup() {} }) }, dialog: inert, protocol: inert, session: inert, screen: inert,
+    shell: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, Notification: Object.assign(function () { return inert; }, { isSupported: () => false }),
+    Tray: function () { return inert; }, nativeImage: { createFromPath: p => ({ path: p, isEmpty: () => false }) },
+    safeStorage: { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "gnome_libsecret", encryptString: s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)), decryptString: b => Buffer.from(Buffer.from(b).map(x => x ^ 0x5a)).toString("utf8") },
+    net: { fetch: () => Promise.reject(new TypeError("fetch failed")) },
+  };
+  const said = [], quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: noop, info: noop, debug: noop }, holder = { opened: 0 };
+  const main = MAIN.replace("START_QUIET_MS = 4000", "START_QUIET_MS = 300");
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(main + TAIL + (opt.tail || "")))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), main, { console: quiet }),
+    path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, holder, setTimeout, clearTimeout);
+  const ask = (n, ...a) => { const e = { sender: { id: 7, once: noop }, senderFrame: { parent: null, url: "file:///x/engine/etiuda.html" } }; const r = ipc[n](e, ...a); return e.returnValue === undefined ? r : e.returnValue; };
+  return { T: holder.T, X: holder, said, asked, quits, on, ask, opened: () => holder.opened };
+}
+const rest = ms => new Promise(r => setTimeout(r, ms));
+async function until(test, ms = 6000) { for (const end = Date.now() + ms; Date.now() < end;) { if (test()) return true; await rest(20); } return test(); }
+const TEAM = "team-" + "a".repeat(16), PUB = "c".repeat(64), WHO_A = "a".repeat(32), WHO_B = "b".repeat(32);
+/* A desk whose last work is newer than its backup: a card, and the floors a team file and a catalog are judged by. */
+function deskSeeded() {
+  const ud = scratch("desk"), S = boot(ud);
+  S.T.readDesk();
+  S.ask("etiuda:desk");
+  S.T.patchDesk(JSON.stringify({ ePack: "older" }));
+  S.T.branchIdentity(true);
+  const file = path.join(ud, "desk.json"), old = bytesOf(file);
+  fs.writeFileSync(path.join(ud, "desk.bak1.json"), old);
+  const doc = JSON.parse(old);
+  doc.keys.ePack = "newer";
+  doc.catalogRevs = { "cat-one": { [PUB]: 9 } };
+  fs.writeFileSync(file, JSON.stringify(doc));
+  return { ud, file, was: bytesOf(file), revs: f => { try { return JSON.parse(bytesOf(f)).catalogRevs["cat-one"][PUB]; } catch { return null; } } };
+}
+
+async function startLeg() {
+  /* Nothing held: the window opens in the turn it always did, and desk.json is read no more often than it was. */
+  { const d = deskSeeded(), t = Date.now(), S = boot(d.ud, { start: true });
+    await until(() => S.opened());
+    check(S.opened() === 1 && S.T.keys().ePack === "newer" && S.asked.length === 0 && Date.now() - t < 3000, "a start with nothing held opens at once: " + brief({ ms: Date.now() - t })); }
+  /* Held for a moment. */
+  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
+    const d = deskSeeded();
+    hold(d.file, code);
+    const S = boot(d.ud, { start: true });
+    await rest(700);
+    const waited = S.opened() === 0 && bytesOf(d.file) === d.was && !S.said.some(l => /desk\.bak1\.json/.test(l));
+    release();
+    await until(() => S.opened());
+    const kept = S.opened() === 1 && !!S.T.keys() && S.T.keys().ePack === "newer";
+    S.T.patchDesk(JSON.stringify({ eSize: "2" }));
+    const now = JSON.parse(bytesOf(d.file));
+    check(waited && kept && now.keys.ePack === "newer" && d.revs(d.file) === 9 && S.T.refused().length === 0,
+      "a desk held at the start (" + code + ") waits, opens on the file itself and keeps its work and its floors: " + brief({ waited, opened: S.opened(), pack: now.keys.ePack, floor: d.revs(d.file) }));
+  }
+  /* It stays held: a window says so, in the system's language, and goes by itself once the file reads. */
+  { const d = deskSeeded();
+    hold(d.file);
+    const S = boot(d.ud, { start: true, locale: "pl" });
+    await until(() => S.asked.length > 0);
+    const page = S.asked.length ? S.asked[0].page : "", o = S.asked.length ? S.asked[0].options : {};
+    await rest(600);
+    const waits = S.asked.length === 1 && !S.asked[0].gone && S.opened() === 0 && S.T.keys() === undefined && bytesOf(d.file) === d.was;
+    const given = path.join(d.ud, "given.ec");
+    fs.writeFileSync(given, "{}");
+    S.on["second-instance"]({}, ["etiuda", given]);
+    release();
+    await until(() => S.opened());
+    check(waits && /nie mogła odczytać/.test(page) && /Spróbuj ponownie/.test(page) && /Zamknij Etiudę Desk/.test(page) && !("parent" in o) && S.opened() === 1 && S.asked[0].gone && S.quits.length === 0
+      && S.T.keys().ePack === "newer" && S.T.openedWith() === given, "a desk that stays held is said in a window of its own, which goes once the file reads and quits nothing: " + brief({ waits, asked: S.asked.length, opened: S.opened(), quits: S.quits.length })); }
+  /* Try again asks at once and the window comes back while it is held; Close ends the desk with every file as it was. */
+  { const d = deskSeeded();
+    hold(d.file);
+    const S = boot(d.ud, { start: true });
+    await until(() => S.asked.length > 0);
+    if (S.asked[0]) S.asked[0].choose(0);
+    const again = await until(() => S.asked.length === 2);
+    const names = fs.readdirSync(d.ud).sort().join();
+    if (S.asked[1]) S.asked[1].choose(1);
+    await until(() => S.quits.length);
+    await rest(400);
+    release();
+    await rest(400);
+    check(again && S.quits.length >= 1 && S.opened() === 0 && bytesOf(d.file) === d.was && fs.readdirSync(d.ud).sort().join() === names, "Try again asks again, and Close leaves every file as it was: "
+      + brief({ again, quits: S.quits.length, opened: S.opened(), whole: bytesOf(d.file) === d.was })); }
+  /* A damaged desk opens on its backup as before; one whose newest backup is held waits for that backup. */
+  { const d = deskSeeded();
+    fs.writeFileSync(d.file, "{\"keys\": {\"eP");
+    const S = boot(d.ud, { start: true });
+    await until(() => S.opened());
+    check(S.opened() === 1 && S.T.keys().ePack === "older" && S.T.refused().length === 1, "a damaged desk opens on its backup and is kept aside, as before: " + brief({ pack: S.T.keys() && S.T.keys().ePack, kept: S.T.refused().length })); }
+  { const d = deskSeeded();
+    fs.writeFileSync(path.join(d.ud, "desk.bak2.json"), bytesOf(path.join(d.ud, "desk.bak1.json")).replace("older", "oldest"));
+    fs.writeFileSync(d.file, "{\"keys\": {\"eP");
+    hold(path.join(d.ud, "desk.bak1.json"));
+    const S = boot(d.ud, { start: true });
+    await rest(500);
+    const waits = S.opened() === 0;
+    release();
+    await until(() => S.opened());
+    check(waits && S.T.keys().ePack === "older", "a damaged desk whose newest backup is held waits for it and never opens an older one: " + brief({ waits, pack: S.T.keys() && S.T.keys().ePack })); }
+  /* The sign-in and the store's state are the start's too. */
+  for (const name of ["signin.json", "store.json"]) {
+    const d = deskSeeded(), at = path.join(d.ud, name);
+    if (name === "store.json") { const M = boot(d.ud); M.T.readDesk(); M.T.storeState().off = true; M.T.storeState().last = WHO_A; M.T.storeSave(); } else fs.writeFileSync(at, "{\"format\":1}");
+    const was = bytesOf(at);
+    hold(at);
+    const S = boot(d.ud, { start: true });
+    await rest(500);
+    const waits = S.opened() === 0 && bytesOf(at) === was;
+    release();
+    await until(() => S.opened());
+    check(waits && S.opened() === 1 && (name !== "store.json" || (S.T.storeState().off === true && S.T.storeState().last === WHO_A)), name + " held at the start is waited for as the desk is: " + brief({ waits, opened: S.opened() }));
+  }
+  /* The page loads again while the desk is held: it is handed the desk this run last read or wrote. */
+  { const d = deskSeeded(), S = boot(d.ud);
+    S.ask("etiuda:desk");
+    S.T.patchDesk(JSON.stringify({ ePack: "typed since" }));
+    hold(d.file);
+    const got = JSON.parse(S.ask("etiuda:desk"));
+    S.T.patchDesk(JSON.stringify({ eSize: "3" }));
+    release();
+    const now = JSON.parse(bytesOf(d.file)).keys;
+    check(got.ePack === "typed since" && now.ePack === "typed since" && now.eSize === "3" && d.revs(d.file) === 9, "a page loading while the desk is held is handed the desk as last written, and the next save keeps it: " + brief({ got: got.ePack, now: now.ePack })); }
+  { const d = deskSeeded(), S = boot(d.ud);
+    hold(d.file);
+    const got = S.ask("etiuda:desk");
+    release();
+    let parsed = true;
+    try { JSON.parse(got); } catch { parsed = false; }
+    check(!parsed && bytesOf(d.file) === d.was, "a page asking before any read of a held desk is answered as unread, never as an empty desk: " + brief({ got })); }
+  /* An account changing places while the desk just written is held: the key and set that came in stay in. */
+  { const d = deskSeeded(), S = boot(d.ud);
+    S.ask("etiuda:desk");
+    const turn = S.T.deskTurnFor(WHO_B, WHO_A);
+    hold(d.file);
+    let err = "";
+    try { S.T.deskSetPut(turn); } catch (e) { err = e.code || e.message; }
+    release();
+    const doc = JSON.parse(bytesOf(d.file));
+    S.T.branchIdentity(true);
+    const after = JSON.parse(bytesOf(d.file));
+    check(err === "" && doc.owner === WHO_B && S.T.owner() === WHO_B && S.T.pub() === turn.key && after.branch.sign.pub === turn.key && after.keys.ePack === "newer",
+      "an account's set put on the desk stays when the file just written is held, and no other key is made over it: " + brief({ err, owner: S.T.owner() === WHO_B, key: after.branch && after.branch.sign.pub === turn.key })); }
+  /* signin.json read again in the run (machine policy answered otherwise) while it is held: what the run last wrote stands. */
+  { const d = deskSeeded(), S = boot(d.ud), at = path.join(d.ud, "signin.json");
+    S.ask("etiuda:desk");
+    S.T.signinState().out = S.T.pub();
+    S.T.signinSave();
+    const was = bytesOf(at), out = JSON.parse(was).out;
+    hold(at);
+    S.T.forgetSignin();
+    const st = S.T.signinState();
+    release();
+    check(!!out && st.out === out, "a sign-in read again while it is held is the one last written: " + brief({ out: !!out, kept: st.out === out })); }
+  /* Windows' own exclusive handle, not the stand-in. */
+  if (process.platform === "win32") {
+    const d = deskSeeded(), script = "$f=[IO.File]::Open($env:HELD_FILE,'Open','ReadWrite','None');[Console]::Out.WriteLine('held');[Console]::In.ReadLine()|Out-Null;$f.Close()";
+    const p = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: Object.assign({}, process.env, { HELD_FILE: d.file }), stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+    await new Promise((ok, no) => { p.stdout.once("data", ok); p.once("exit", () => no(new Error("the file could not be held"))); });
+    let code = "";
+    try { REAL.readFileSync(d.file); } catch (e) { code = e.code; }
+    const S = boot(d.ud, { start: true });
+    await rest(900);
+    const waits = S.opened() === 0;
+    p.stdin.write("\n"); p.stdin.end();
+    await new Promise(r => p.once("close", r));
+    await until(() => S.opened());
+    check(code === "EBUSY" && waits && S.T.keys().ePack === "newer" && bytesOf(d.file) !== "", "a real exclusive handle on desk.json is waited out: " + brief({ code, waits, pack: S.T.keys() && S.T.keys().ePack }));
+  }
+}
+
 if (wanted("channel")) channelLeg();
+if (wanted("start")) await startLeg();
 
 try { fs.rmSync(WORK, { recursive: true, force: true }); } catch { /* the system clears it */ }
 console.log("\n" + asserted + " asserted, " + failed + " failed");
