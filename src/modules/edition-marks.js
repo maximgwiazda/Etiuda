@@ -54,6 +54,11 @@ function putEditionMarksBack(c,was){
   if(was==null) lsDel(key); else lsSet(key,was);
   forgetEditionMarks();
 }
+/* The marks of the catalog in view as `held` (their JSON text, or null for none), for an Undo. */
+function keepMarksHere(held){
+  if(held==null) lyDel(EDITION_MARKS); else lySet(EDITION_MARKS,held);
+  forgetEditionMarks();
+}
 /** {k, e, r} for a card the edition marked, or null: its kind, and the edition's name as the marks keep it. */
 function editionMarkOf(id){
   const all=editionMarks(), m=all && all.cards[String(id)];
@@ -153,6 +158,7 @@ export {
   editionMarks,
   forgetEditionMarks,
   keepEditionMarks,
+  keepMarksHere,
   putEditionMarksBack,
   editionMarkOf,
   editionWasText,

@@ -22,6 +22,7 @@ import { hooks } from "./hooks.js";
 import { withAgentName } from "./agent.js";
 import { activeHeard, tabPathStep } from "./tabs.js";
 import { useEditionMark } from "./edition-marks.js";
+import { answerChoice, hasChoice } from "./choices.js";
 import { flagPressed, showFlagAnswer } from "./card-flag-desk.js";
 import { sharePressed, openInboxBubble } from "./card-share.js";
 import { eHost, eHotkey, eHotkeyLabel } from "./host.js";
@@ -431,6 +432,8 @@ function wireListPointer(){
       if(card && card.dataset.id) showFlagAnswer(card.dataset.id);
       return;
     }
+    const choice=e.target.closest("button[data-choice]");
+    if(choice){ answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice==="take"); return; }
     const rwBtn=e.target.closest(".rw-ans button[data-rw]");
     if(rwBtn){
       e.preventDefault(); e.stopPropagation();
@@ -558,8 +561,8 @@ function bumpUseCount(id, lang, vi, tab){
   const prev=tabPathStep(id, {l:lang, b:vi, tab:tab});
   if(prev) bumpPair(pack, prev, id);
   saveStats();
-  // Every copy passes here, so this is where a loaded edition's mark is used up.
-  useEditionMark(id);
+  // Every copy passes here, so this is where a loaded edition's mark is used up; one over an open question waits for its answer.
+  if(!hasChoice(id)) useEditionMark(id);
 }
 
 export {

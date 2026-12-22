@@ -5021,6 +5021,15 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
 .rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
 .rw-no+.rw-ans{margin-top:0}
+/* The team's new text under the agent's own wording, until they answer. */
+.e-own{margin:0 0 12px 14px;padding:9px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--bg)}
+#list .card .txt:has(+ .e-own){margin-bottom:0}
+.e-own-h{font:600 12.5px/17px var(--sans);color:var(--dim)}
+.e-own-t{margin:3px 0 10px;font:14px/21px var(--sans);color:var(--ink);white-space:pre-line}
+.e-own .rw-ans{margin:0}
+.e-own .btn{border:1px solid var(--line-strong)}
+.e-own-t .fillmiss{color:var(--dim);text-decoration:underline dotted;text-underline-offset:3px}
+.e-own-t .fillx{text-decoration:underline dotted;text-underline-offset:3px}
 .rw-ans{display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 10px}
 .bub .e-proxy-inp+.e-proxy-inp{margin-top:8px}
 .bub .e-proxy-inp:last-of-type{margin-bottom:10px}
@@ -9347,6 +9356,11 @@ What is typed here stays in this browser.`;
     "Text": "Treść",
     "Take the team's new text": "Weź nową treść zespołu",
     "Keep mine": "Zostaw moją",
+    "Take the new text": "Weź nową treść",
+    "Changed in rev {R}. Your own wording is in use.": "Zmiana w wersji {R}. W użyciu jest własna treść.",
+    "Changed in revision {E}. Your own wording is in use.": "Zmiana w wydaniu {E}. W użyciu jest własna treść.",
+    "The team's text is in use: {TITLE}": "W użyciu jest treść zespołu: {TITLE}",
+    "Your own wording stays in use: {TITLE}": "W użyciu zostaje własna treść: {TITLE}",
     "Revision {E} is waiting to be loaded. The offer is under the catalog's name.": "Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
     "Rev {R} is waiting to be loaded. The offer is under the catalog's name.": "Wersja {R} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
     "Show revision {E}, waiting to be loaded": "Pokaż wydanie {E}, które czeka na wczytanie",
@@ -11291,6 +11305,7 @@ What is typed here stays in this browser.`;
     hangNotice: () => hangNotice,
     isFavourite: () => isFavourite,
     isIntentFavourite: () => isIntentFavourite,
+    keepBasesFrom: () => keepBasesFrom,
     loadPack: () => loadPack,
     pack: () => pack,
     packSnapshot: () => packSnapshot,
@@ -11937,7 +11952,8 @@ What is typed here stays in this browser.`;
       intentOverrides: {},
       intentCustom: [],
       baseCards: null,
-      editBases: {}
+      editBases: {},
+      unanswered: {}
     };
   }
   var pack = emptyPack();
@@ -12135,6 +12151,11 @@ What is typed here stays in this browser.`;
     }
     if (pack.baseCards != null && !Array.isArray(pack.baseCards)) pack.baseCards = null;
     if (Array.isArray(pack.baseCards) && !pack.baseCards.length) pack.baseCards = null;
+    if (!pack.unanswered || typeof pack.unanswered !== "object" || Array.isArray(pack.unanswered)) pack.unanswered = {};
+    else Object.keys(pack.unanswered).forEach((k) => {
+      const v = pack.unanswered[k];
+      if (!v || typeof v !== "object" || !v.was || typeof v.was !== "object") delete pack.unanswered[k];
+    });
     if (!pack.editBases || typeof pack.editBases !== "object" || Array.isArray(pack.editBases)) pack.editBases = {};
     else Object.keys(pack.editBases).forEach((k) => {
       if (!pack.editBases[k] || typeof pack.editBases[k] !== "object" || Array.isArray(pack.editBases[k])) delete pack.editBases[k];
@@ -12166,6 +12187,19 @@ What is typed here stays in this browser.`;
       keep[id] = b;
     });
     pack.editBases = keep;
+  }
+  function keepBasesFrom(list2) {
+    const byId = new Map(list2.map((m) => [catalogCardId(m), m]));
+    Object.keys(pack.overrides || {}).forEach((id) => {
+      const m = byId.get(id);
+      if (!m) return;
+      const b = {};
+      Object.keys(m).forEach((k) => {
+        if (k.charAt(0) !== "_") b[k] = m[k];
+      });
+      pack.editBases[id] = b;
+    });
+    writePack();
   }
   function savePack(dirtyIds) {
     const was = ePackEpoch;
@@ -13439,12 +13473,19 @@ What is typed here stays in this browser.`;
     } else entry.changedAt = (/* @__PURE__ */ new Date()).toISOString();
     return entry;
   }
+  function forgetOldChoice(id, was, now) {
+    const rec = (pack.unanswered || {})[id];
+    if (!rec) return;
+    const has = (o) => !!o && Object.keys(rec.was).some((k) => o[k] != null);
+    if (!has(was) || !has(now)) delete pack.unanswered[id];
+  }
   function putOverride(id, o) {
     if (!pack.overrides) pack.overrides = {};
     if (!o || !Object.keys(o).some((k) => k !== "changedAt")) {
       delete pack.overrides[id];
       return null;
     }
+    forgetOldChoice(id, pack.overrides[id], o);
     return pack.overrides[id] = stampChanged(o, pack.overrides[id]);
   }
   function reorderMacroBlocks(id, fromVi, toVi) {
@@ -21211,6 +21252,7 @@ What is typed here stays in this browser.`;
     editionWasText: () => editionWasText,
     forgetEditionMarks: () => forgetEditionMarks,
     keepEditionMarks: () => keepEditionMarks,
+    keepMarksHere: () => keepMarksHere,
     putEditionMarksBack: () => putEditionMarksBack,
     useEditionMark: () => useEditionMark
   });
@@ -21405,6 +21447,11 @@ What is typed here stays in this browser.`;
     const key = layerNsOf(c) + EDITION_MARKS;
     if (was == null) lsDel(key);
     else lsSet(key, was);
+    forgetEditionMarks();
+  }
+  function keepMarksHere(held2) {
+    if (held2 == null) lyDel(EDITION_MARKS);
+    else lySet(EDITION_MARKS, held2);
     forgetEditionMarks();
   }
   function editionMarkOf(id) {
@@ -29424,6 +29471,69 @@ What is typed here stays in this browser.`;
     });
   }
 
+  // src/modules/choices.js
+  var choices_exports = {};
+  __export(choices_exports, {
+    answerChoice: () => answerChoice,
+    choiceHtml: () => choiceHtml,
+    choiceOf: () => choiceOf,
+    hasChoice: () => hasChoice
+  });
+  function choiceOf(m, L) {
+    const key = cardFieldKey("body", L), rec = (pack.unanswered || {})[m && m.id], o = (pack.overrides || {})[m && m.id];
+    if (!key || !rec || !rec.was || !(key in rec.was) || !o || o[key] == null) return null;
+    const base = baseCard(m.id);
+    if (!base || String(base[key] == null ? "" : base[key]) === String(o[key])) return null;
+    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r, e: rec.e };
+  }
+  function hasChoice(id) {
+    const m = findCard(id);
+    return !!m && CONTENT_LANGS.some((l) => !!choiceOf(m, l));
+  }
+  var readable = (v, alt) => alt ? splitPartsRaw(v).map(v2PartText).join("\n\n") : v;
+  function choiceHtml(m, L) {
+    const c = choiceOf(m, L);
+    if (!c) return "";
+    const b = Object.assign({}, m, c.base);
+    const marks = [[FILL_A, '<span class="fillx">'], [FILL_B, "</span>"], [FILL_M_A, '<span class="fillmiss">'], [FILL_M_B, "</span>"]];
+    const was = fill(readable(c.was, c.base.alt), b, true), now = fill(readable(c.now, c.base.alt), b, true);
+    const html = editionDiffHtml(was, now, marks, { del: t("before:") + " ", ins: t("now:") + " " }) || escFilled(now);
+    const head = c.r != null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r)) : t("Changed in revision {E}. Your own wording is in use.").split("{E}").join(editionDay(c.e || ""));
+    return '<div class="e-own" data-id="' + esc(m.id) + '"><div class="e-own-h">' + esc(head) + '</div><div class="e-own-t" data-i18n-skip>' + html + '</div><div class="rw-ans"><button type="button" class="btn" data-choice="keep">' + esc(t("Keep mine")) + '</button><button type="button" class="btn" data-choice="take">' + esc(t("Take the new text")) + "</button></div></div>";
+  }
+  function takeWords(id, rec) {
+    const o = (pack.overrides || {})[id];
+    if (!o) return;
+    Object.keys(rec.was).forEach((k) => {
+      delete o[k];
+    });
+    if (!CONTENT_LANGS.some((l) => cardFieldKey("body", l) in o)) {
+      delete o.alt;
+      delete o.seq;
+    }
+    if (!Object.keys(o).some((k) => k !== "changedAt")) delete pack.overrides[id];
+  }
+  function answerChoice(id, take) {
+    const rec = (pack.unanswered || {})[id];
+    if (!rec) return;
+    const at = document.querySelector('#list .card[data-id="' + cssEsc(id) + '"] .e-own');
+    const from = originOf(at, () => document.querySelector('#list .card[data-id="' + cssEsc(id) + '"] > .chead'));
+    const title = cardTitle(findCard(id) || {}), marks = editionMarks(), held2 = marks ? JSON.stringify(marks) : null;
+    const before = packSnapshot();
+    if (take) takeWords(id, rec);
+    delete pack.unanswered[id];
+    const back = packUndoFor(before);
+    savePack([id]);
+    if (!take) useEditionMark(id);
+    hooks.rebuildCards();
+    offerUndo((take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), () => {
+      back();
+      savePack([id]);
+      keepMarksHere(held2);
+      hooks.rebuildCards();
+    }, null, from);
+  }
+
   // src/modules/card-reword.js
   var card_reword_exports = {};
   __export(card_reword_exports, {
@@ -30999,6 +31109,11 @@ What is typed here stays in this browser.`;
         if (card2 && card2.dataset.id) showFlagAnswer(card2.dataset.id);
         return;
       }
+      const choice = e.target.closest("button[data-choice]");
+      if (choice) {
+        answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice === "take");
+        return;
+      }
       const rwBtn = e.target.closest(".rw-ans button[data-rw]");
       if (rwBtn) {
         e.preventDefault();
@@ -31109,7 +31224,7 @@ What is typed here stays in this browser.`;
     const prev = tabPathStep(id, { l: lang2, b: vi, tab });
     if (prev) bumpPair(pack, prev, id);
     saveStats();
-    useEditionMark(id);
+    if (!hasChoice(id)) useEditionMark(id);
   }
 
   // src/modules/card-body.js
@@ -31158,6 +31273,7 @@ What is typed here stays in this browser.`;
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
     }
     if (rw) cardH += rewordAnswersHtml(rw);
+    cardH += choiceHtml(m, _L);
     const sws = lang === "pl" ? m.swpl || m.sw : m.sw || m.swpl;
     if (sws && !railActive()) cardH += swapStripHtml(sws);
     cardH += "</div>";
@@ -37482,6 +37598,11 @@ What is typed here stays in this browser.`;
       if (ov[to] == null) ov[to] = ov[from];
       delete ov[from];
     }
+    const q = pack.unanswered || {};
+    if (q[from] != null) {
+      if (q[to] == null) q[to] = q[from];
+      delete q[from];
+    }
     ID_LISTS.forEach((n) => {
       if (!Array.isArray(pack[n])) return;
       pack[n] = pack[n].map((x) => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
@@ -37694,6 +37815,7 @@ What is typed here stays in this browser.`;
       pack.custom.push(own);
       delete ov[id];
       delete bases[id];
+      delete (pack.unanswered || {})[id];
       renameCard(id, own.id);
       alive.add(own.id);
       kept++;
@@ -37709,14 +37831,18 @@ What is typed here stays in this browser.`;
     });
   }
   var takenFor = /* @__PURE__ */ new WeakMap();
-  function takeTeamText(c, id, on) {
-    let s = takenFor.get(c);
+  var keptFor = /* @__PURE__ */ new WeakMap();
+  var setOf = (map, c) => {
+    let s = map.get(c);
     if (!s) {
       s = /* @__PURE__ */ new Set();
-      takenFor.set(c, s);
+      map.set(c, s);
     }
-    if (on) s.add(String(id));
-    else s.delete(String(id));
+    return s;
+  };
+  function takeTeamText(c, id, on) {
+    setOf(takenFor, c)[on ? "add" : "delete"](String(id));
+    setOf(keptFor, c)[on ? "delete" : "add"](String(id));
   }
   function teamTextTaken(c, id) {
     const s = takenFor.get(c);
@@ -37747,6 +37873,33 @@ What is typed here stays in this browser.`;
     }
     return JSON.stringify(o) !== was;
   }
+  function noteChoice(c, id, o, b, m, bodyKeys, same, answered) {
+    const q = pack.unanswered || (pack.unanswered = {}), rec = q[id];
+    if (answered) {
+      delete q[id];
+      return false;
+    }
+    const left = bodyKeys.filter((k) => o[k] != null && !same(k, o[k], m[k]));
+    const moved = left.filter((k) => b && !same(k, b[k], m[k]));
+    if (!left.length) {
+      delete q[id];
+      return false;
+    }
+    const was = {};
+    left.forEach((k) => {
+      if (rec && k in rec.was) was[k] = rec.was[k];
+      else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
+    });
+    if (!Object.keys(was).length) {
+      delete q[id];
+      return false;
+    }
+    const name = moved.length || !rec ? editionNameOf(c || storedCatalog()) : rec;
+    const next = { was, r: name.r, e: name.e || "" };
+    if (JSON.stringify(next) === JSON.stringify(rec)) return false;
+    q[id] = next;
+    return true;
+  }
   var UNSETTLED = ["intents", "next", "nextWas", "ext", "changedAt"];
   function settleEdits(c, list2, was) {
     const ov = pack.overrides || {}, bases = pack.editBases || {}, takes = takenFor.get(c);
@@ -37770,6 +37923,7 @@ What is typed here stays in this browser.`;
         }
       });
       if (shape && keepShape(o, m, b, shape, bodies, bodies.filter((k) => k in o), took, bodyKeys)) moved++;
+      if (noteChoice(c, id, o, b, m, bodyKeys, same, took || !!keptFor.get(c) && keptFor.get(c).has(id))) moved++;
       if (!Object.keys(o).some((k) => k !== "changedAt")) {
         delete ov[id];
         moved++;
@@ -38434,6 +38588,7 @@ What is typed here stays in this browser.`;
     pack.cardOrder = (pack.cardOrder || []).filter((id) => alive.has(id));
     cardOrderTouched();
     savePack();
+    keepBasesFrom(c && c.cards || []);
     const mapIntent = (oldIdx) => {
       const id = intentIdAt(oldIdx);
       if (!id) return -1;
@@ -41985,6 +42140,7 @@ What is typed here stays in this browser.`;
   // src/modules/catalog-offer.js
   var catalog_offer_exports = {};
   __export(catalog_offer_exports, {
+    acceptOffer: () => acceptOffer,
     checkAdopted: () => checkAdopted,
     eOfferCatalog: () => eOfferCatalog,
     eOfferCatalogAtBoot: () => eOfferCatalogAtBoot,
@@ -50949,7 +51105,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/main.js
-  Object.assign(globalThis, bubble_exports, icons_exports, stock_exports, polish_exports, content_model_exports, words_exports, greeting_exports, card_fields_exports, card_flag_exports, card_flag_desk_exports, card_share_exports, cat_roles_exports, env_exports, card_model_exports, card_blocks_exports, storage_exports, columns_exports, spell_exports, scoring_exports, affinity_exports, intent_text_exports, maintenance_exports, shortcuts_exports, card_order_exports, catalog_exports, catalog_v2_exports, collapse_exports, tour_exports, editors_exports, catalog_file_exports, card_carry_exports, lang_tabs_exports, card_editor_exports, card_margin_exports, card_chain_exports, macros_json_exports, tabs_exports, motion_exports, fifth_exports, manage_exports, settings_exports, card_search_exports, list_pointer_exports, facts_exports, ui_lang_exports, rail_list_exports, pack_exports, shed_exports, favourites_exports, rail_panel_exports, paint_exports, search_marks_exports, empty_mark_exports, launch_mark_exports, dialog_exports, header_menus_exports, card_score_exports, search_box_exports, keydown_exports, catalog_offer_exports, catalog_history_exports, team_join_exports, edition_changes_exports, edition_panel_exports, desk_look_exports, catalog_trust_exports, pops_exports, recency_exports, on_open_exports, local_memory_exports, shortcuts_list_exports, pill_state_exports, cat_identity_exports, cat_relevance_exports, about_exports, pill_nav_peek_exports, card_intent_exports, page_scroll_exports, entry_walk_exports, intent_id_exports, css_esc_exports, pill_walk_exports, catalog_boot_exports, cat_set_exports, esc_exports, copy_entry_exports, card_node_exports, intent_clear_exports, escape_ladder_exports, card_body_exports, card_pool_exports, role_drum_exports, role_turn_exports, variables_exports, gender_drum_exports, gender_turn_exports, field_clear_exports, cut_text_exports, dom_exports, theme_exports, card_counts_exports, rebuild_exports, render_exports, mark_exports, intent_pick_exports, note_pane_exports, card_reword_exports, deck_exports, pills_bar_exports, lang_seg_exports, repaint_exports, pills_box_exports, agent_exports, ids_exports, browser_suggest_exports, run_shortcut_exports, app_state_exports, host_exports, hooks_exports, restart_exports, pick_exports, next_dock_exports, lanes_exports, edition_marks_exports, screen_tabs_exports, search_meaning_exports, org_model_exports, proxy_ask_exports, status_text_exports, typing_aside_exports);
+  Object.assign(globalThis, bubble_exports, icons_exports, stock_exports, polish_exports, content_model_exports, words_exports, greeting_exports, card_fields_exports, card_flag_exports, card_flag_desk_exports, card_share_exports, cat_roles_exports, env_exports, card_model_exports, card_blocks_exports, storage_exports, columns_exports, spell_exports, scoring_exports, affinity_exports, intent_text_exports, maintenance_exports, shortcuts_exports, card_order_exports, catalog_exports, catalog_v2_exports, collapse_exports, tour_exports, editors_exports, catalog_file_exports, card_carry_exports, lang_tabs_exports, card_editor_exports, card_margin_exports, card_chain_exports, macros_json_exports, tabs_exports, motion_exports, fifth_exports, manage_exports, settings_exports, card_search_exports, list_pointer_exports, facts_exports, ui_lang_exports, rail_list_exports, pack_exports, shed_exports, favourites_exports, rail_panel_exports, paint_exports, search_marks_exports, empty_mark_exports, launch_mark_exports, dialog_exports, header_menus_exports, card_score_exports, search_box_exports, keydown_exports, catalog_offer_exports, catalog_history_exports, team_join_exports, edition_changes_exports, edition_panel_exports, desk_look_exports, catalog_trust_exports, pops_exports, recency_exports, on_open_exports, local_memory_exports, shortcuts_list_exports, pill_state_exports, cat_identity_exports, cat_relevance_exports, about_exports, pill_nav_peek_exports, card_intent_exports, page_scroll_exports, entry_walk_exports, intent_id_exports, css_esc_exports, pill_walk_exports, catalog_boot_exports, cat_set_exports, esc_exports, copy_entry_exports, card_node_exports, intent_clear_exports, escape_ladder_exports, card_body_exports, card_pool_exports, role_drum_exports, role_turn_exports, variables_exports, gender_drum_exports, gender_turn_exports, field_clear_exports, cut_text_exports, dom_exports, theme_exports, card_counts_exports, rebuild_exports, render_exports, mark_exports, intent_pick_exports, note_pane_exports, card_reword_exports, deck_exports, pills_bar_exports, lang_seg_exports, repaint_exports, pills_box_exports, agent_exports, ids_exports, browser_suggest_exports, run_shortcut_exports, app_state_exports, host_exports, hooks_exports, restart_exports, pick_exports, next_dock_exports, lanes_exports, edition_marks_exports, screen_tabs_exports, search_meaning_exports, org_model_exports, proxy_ask_exports, status_text_exports, typing_aside_exports, choices_exports);
   Object.defineProperty(globalThis, "list", { get: () => list });
   Object.defineProperty(globalThis, "pax", { get: () => pax });
   Object.defineProperty(globalThis, "intentEl", { get: () => intentEl });

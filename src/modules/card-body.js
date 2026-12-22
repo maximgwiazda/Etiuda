@@ -10,6 +10,7 @@ import { escFilled, fill, FILL_A, FILL_B, FILL_M_A, FILL_M_B } from "./intent-te
 import { cardFieldKey } from "./card-fields.js";
 import { editionMarkOf, editionWasText, editionDiffHtml } from "./edition-marks.js";
 import { editionSaid } from "./catalog.js";
+import { choiceHtml } from "./choices.js";
 import { intentOrder, intentIsAway } from "./intent-id.js";
 import { movedCardIds } from "./card-order.js";
 import { railActive } from "./rail-panel.js";
@@ -112,6 +113,7 @@ function cardBodyHtml(m,i,ctx){
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
     if(rw) cardH+=rewordAnswersHtml(rw);
+    cardH+=choiceHtml(m,_L);
     // In-card chips only when the side rail is off - otherwise the left panel is the list.
     const sws=(lang==="pl"?(m.swpl||m.sw):(m.sw||m.swpl));
     if(sws && !railActive()) cardH+=swapStripHtml(sws);

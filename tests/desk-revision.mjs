@@ -1,0 +1,180 @@
+/* A new revision of the catalog arrives (the Desk).
+ *
+ *   node tests/desk-revision.mjs
+ *
+ * Headless Chrome on the built engine page. A small catalog is taken through the offer, the desk writes its own wording over some of its
+ * replies, and later revisions are loaded by the accept a gap between conversations runs.
+ *   r1  the agent's wording stays in use and the new text stands under it, after a restart too
+ *   r2  a second revision offers the newest text and keeps what the agent wrote over; one that puts the old text back stays unanswered
+ *   r3  Keep mine and Take the new text, each with its Undo
+ *   r4  a copy does not answer; a paraphrase and an own Quick facts edit stand beside the question
+ *   r5  a withdrawn reply is asked about again once it is back
+ *   r6  an answer given in the panel before the load is not asked again, after a restart too
+ *   r7  words written back to the team's, and new words after, raise no old question
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const E = require("./engine.js");
+const { seatPage } = require("./seat-page.js");
+const puppeteer = require("puppeteer-core");
+
+E.belowNormal();
+let fails = 0, checks = 0;
+const check = (ok, what, detail) => {
+  checks++;
+  console.log((ok ? "  ok   " : "  FAIL ") + what + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail)));
+  if (!ok) fails++;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const EXPECTED = 18;
+
+const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
+const BASE = {
+  "c-a": ["Your parcel arrives in two days.", "Paczka dotrze w dwa dni."],
+  "c-b": ["Returns are free for 30 days.", "Zwroty są bezpłatne przez 30 dni."],
+  "c-w": ["We deliver in the evening.", "Dostarczamy wieczorem."],
+  "c-k": ["The glass is hand blown.", "Szkło jest dmuchane ręcznie."],
+  "c-n": ["The base is solid oak.", "Podstawa jest z litego dębu."]
+};
+/* `change` maps an id to its two texts; `gone` lists the ids this revision has withdrawn. */
+const catalog = (rev, change = {}, gone = []) => ({
+  format: 2, kind: "etiuda-catalog", id: "harbour-test", rev, date: "2026-12-" + String(rev).padStart(2, "0"),
+  langs: [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }], commentLang: "en",
+  tags: [{ id: "t-a", kind: "shelf", label: { en: "Orders", pl: "Zamówienia" }, icon: "parcel", hue: 3 }],
+  cards: Object.keys(BASE).map(id => {
+    const t = change[id] || BASE[id], c = reply(id, t[0], t[1]);
+    if (gone.indexOf(id) > -1) c.retired = true;
+    return c;
+  })
+});
+
+const MINE = { "c-a": "It is on its way, two days at most.", "c-b": "You have a month to send it back, free.", "c-w": "Evenings are when we come round.",
+  "c-k": "Every glass is blown by hand.", "c-n": "Solid oak, all of it." };
+const THEIRS = "Your parcel arrives in three days.", THEIRS2 = "Your parcel arrives in four days.", B13 = "Returns are free for 45 days.";
+
+const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-revision-"));
+fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
+const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
+let browser = null;
+
+async function ready(page) {
+  await page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
+  await page.evaluate(() => { document.documentElement.classList.add("e-still"); });
+}
+async function restart(page) { await page.reload({ waitUntil: "load" }); await ready(page); }
+/* The next revision, loaded as loadLeadNow loads it. `before` runs on the parsed catalog first, as the panel behind the offer does. */
+async function load(page, doc, before) {
+  await page.evaluate(async (text, before) => {
+    const c = parseCatalogFile(text), held = storedCatalog(), sig = eCatalogSignature(c);
+    if (before) new Function("c", before)(c);
+    acceptOffer(c, sig, { accept: () => activateCatalog(c, { sig }) }, { held, changes: editionChanges(held, c, pack), name: editionNameOf(c), told: true });
+  }, JSON.stringify(doc), before || "");
+  await sleep(500);
+}
+const card = (page, id) => page.evaluate(id => {
+  const el = document.querySelector('#list .card[data-id="' + id + '"]');
+  if (!el) return null;
+  const own = el.querySelector(".e-own"), txt = el.querySelector(".txt");
+  /* The hidden words name a struck and a marked span for the ear alone. */
+  const bare = n => { const x = n.cloneNode(true); x.querySelectorAll(".e-vh, del, .tag, .troom").forEach(y => y.remove()); return x.textContent.replace(/\s+/g, " ").trim(); };
+  return { text: txt ? bare(txt) : "", offered: own ? bare(own.querySelector(".e-own-t")) : "", struck: own ? Array.from(own.querySelectorAll("del")).map(d => { const x = d.cloneNode(true); x.querySelectorAll(".e-vh").forEach(y => y.remove()); return x.textContent; }).join(" ") : "",
+    head: own ? own.querySelector(".e-own-h").textContent : "", buttons: own ? Array.from(own.querySelectorAll("button")).map(b => b.textContent) : [], badge: !!el.querySelector(".cbadge.edn") };
+}, id);
+const press = async (page, id, what) => { await page.click('#list .card[data-id="' + id + '"] button[data-choice="' + what + '"]'); await sleep(300); };
+const undo = async page => { await page.click("#eUndoBtn"); await sleep(400); };
+const stored = (page, id) => page.evaluate(id => ({ o: (pack.overrides || {})[id] || null, q: (pack.unanswered || {})[id] || null }), id);
+
+try {
+  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.evaluateOnNewDocument(() => {
+    try { for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"], ["eNameAsked", "1"], ["eStill", "1"], ["eUiLang", "en"]]) localStorage.setItem(k, v); } catch (e) {}
+  });
+  await seatPage(page);
+  await E.seedCatalog(page, JSON.stringify(catalog(12)));
+  await page.goto(url, { waitUntil: "load", timeout: 60000 });
+  await page.waitForSelector("#ecYes", { timeout: 30000 });
+  await page.click("#ecYes");
+  await ready(page);
+
+  await page.evaluate(mine => {
+    Object.keys(mine).forEach(id => { const b = baseCard(id); putOverride(id, overrideAgainstBase(b, Object.assign({}, b, { en: mine[id] }))); });
+    pack.facts = "DELIVERY\nMy own note.";
+    savePack(); rebuildCards();
+  }, MINE);
+
+  await load(page, catalog(13, { "c-a": [THEIRS, BASE["c-a"][1]], "c-b": [B13, BASE["c-b"][1]] }, ["c-w"]));
+  let a = await card(page, "c-a"), k = await card(page, "c-k");
+  check(a && a.text === MINE["c-a"] && a.offered === THEIRS && a.head === "Changed in rev 13. Your own wording is in use." && a.buttons.join("|") === "Keep mine|Take the new text",
+    "r1 the agent's wording stays in use and the new text stands under it", a);
+  check(k && k.offered === "" && (await card(page, "c-w")) === null, "r1 an unchanged reply asks nothing and a withdrawn one is not listed", k);
+  await restart(page);
+  a = await card(page, "c-a");
+  check(a && a.text === MINE["c-a"] && a.offered === THEIRS, "r1 the question stands after a restart", a);
+
+  await page.evaluate(() => { rewordKeep("c-b", { L: "en", from: findCard("c-b").en, text: "A paraphrase.", act: "shorter", at: eLayer() }); rebuildCards(); });
+  let b = await card(page, "c-b");
+  check(b && b.text === "A paraphrase." && b.offered === B13, "r4 a paraphrase stands above the question", b);
+  await page.evaluate(() => { revertReword("c-b"); });
+
+  await load(page, catalog(14, { "c-a": [THEIRS2, BASE["c-a"][1]], "c-b": [B13, BASE["c-b"][1]] }, ["c-w"]));
+  a = await card(page, "c-a"); b = await card(page, "c-b");
+  let s = await stored(page, "c-a");
+  check(a && a.text === MINE["c-a"] && a.offered === THEIRS2 && a.head.indexOf("rev 14") > -1 && s.q && s.q.was.en === BASE["c-a"][0],
+    "r2 a second revision offers the newest text and keeps what was written over", { a, q: s.q });
+  check(b && b.offered === B13 && b.head.indexOf("rev 13") > -1, "r2 one the second revision left alone still asks, under its own rev", b);
+  await load(page, catalog(15, { "c-b": [B13, BASE["c-b"][1]] }, ["c-w"]));
+  a = await card(page, "c-a");
+  check(a && a.text === MINE["c-a"] && a.offered === BASE["c-a"][0] && a.buttons.length === 2, "r2 a revision that puts the old text back stays unanswered", a);
+
+  await page.evaluate(() => { bumpUseCount("c-b", "en", 0); });
+  b = await card(page, "c-b");
+  check(b && b.offered === B13, "r4 a copy does not answer", b);
+
+  await load(page, catalog(16, { "c-a": [THEIRS, BASE["c-a"][1]], "c-b": [B13, BASE["c-b"][1]], "c-w": ["We deliver after six.", BASE["c-w"][1]] }));
+  let w = await card(page, "c-w");
+  check(w && w.text === MINE["c-w"] && w.offered === "We deliver after six.", "r5 a withdrawn reply is asked about once it is back", w);
+  const facts = await page.evaluate(() => pack.facts);
+  check(/My own note\./.test(facts || ""), "r4 the agent's own Quick facts edit is still theirs beside it", facts);
+
+  await press(page, "c-a", "take");
+  a = await card(page, "c-a"); s = await stored(page, "c-a");
+  check(a.text === THEIRS && a.offered === "" && !s.o && !s.q && a.badge, "r3 Take the new text puts it in use and the question goes", { a, s });
+  await undo(page);
+  a = await card(page, "c-a");
+  check(a.text === MINE["c-a"] && a.offered === THEIRS, "r3 its Undo gives the wording and the question back", a);
+  await press(page, "c-a", "keep");
+  a = await card(page, "c-a"); s = await stored(page, "c-a");
+  check(a.text === MINE["c-a"] && a.offered === "" && s.o && !s.q && !a.badge, "r3 Keep mine leaves the wording and the question goes", { a, s });
+  await undo(page);
+  a = await card(page, "c-a");
+  check(a.offered === THEIRS && a.badge, "r3 its Undo asks again, the mark back with it", a);
+  await press(page, "c-a", "keep");
+  await restart(page);
+  a = await card(page, "c-a");
+  check(a.text === MINE["c-a"] && a.offered === "", "r3 an answer is kept over a restart", a);
+
+  await load(page, catalog(17, { "c-a": [THEIRS, BASE["c-a"][1]], "c-b": [B13, BASE["c-b"][1]], "c-k": ["The glass is mouth blown.", BASE["c-k"][1]] }), "takeTeamText(c,'c-k',false)");
+  k = await card(page, "c-k");
+  check(k.text === MINE["c-k"] && k.offered === "", "r6 Keep mine in the panel is not asked again on the card", k);
+  await restart(page);
+  k = await card(page, "c-k");
+  check(k.offered === "", "r6 nor after a restart", k);
+
+  await load(page, catalog(18, { "c-a": [THEIRS, BASE["c-a"][1]], "c-b": [B13, BASE["c-b"][1]], "c-n": ["The base is solid ash.", BASE["c-n"][1]] }));
+  await page.evaluate(() => { putOverride("c-n", null); savePack(); putOverride("c-n", { en: "Ash now, all of it." }); savePack(); rebuildCards(); });
+  const n = await card(page, "c-n");
+  check(n.text === "Ash now, all of it." && n.offered === "", "r7 new words after the team's own raise no old question", n);
+} catch (e) {
+  check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
+} finally {
+  if (browser) await browser.close();
+}
+
+if (checks !== EXPECTED) { console.log("  FAIL " + checks + " checks ran of " + EXPECTED + " expected"); fails++; }
+console.log((fails ? "FAIL " : "PASS ") + checks + " checks, " + fails + " failed");
+process.exit(E.exitOf(fails));

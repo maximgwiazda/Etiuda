@@ -46,7 +46,7 @@ function emptyPack(){
     catRoles:{},catIcons:{},catColors:{},useCounts:{},useAt:{},intentCounts:{},searchMisses:0,langs:{en:0,pl:0},
     days:{},dayIds:[],daysSince:"",favourites:[],intentFavourites:[],cardOrder:[],facts:null,intentHidden:[],intentRemoved:[],
     intentOverrides:{},intentCustom:[],
-    baseCards:null,editBases:{}};
+    baseCards:null,editBases:{},unanswered:{}};
 }
 let pack=emptyPack();
 // Nothing of the layer put down stays in memory before the next is read.
@@ -227,6 +227,8 @@ function loadPack(){
   // The field is a list or nothing.
   if(pack.baseCards!=null && !Array.isArray(pack.baseCards)) pack.baseCards=null;
   if(Array.isArray(pack.baseCards)&&!pack.baseCards.length) pack.baseCards=null;
+  if(!pack.unanswered||typeof pack.unanswered!=="object"||Array.isArray(pack.unanswered)) pack.unanswered={};
+  else Object.keys(pack.unanswered).forEach(k=>{ const v=pack.unanswered[k]; if(!v||typeof v!=="object"||!v.was||typeof v.was!=="object") delete pack.unanswered[k]; });
   if(!pack.editBases||typeof pack.editBases!=="object"||Array.isArray(pack.editBases)) pack.editBases={};
   else Object.keys(pack.editBases).forEach(k=>{ if(!pack.editBases[k]||typeof pack.editBases[k]!=="object"||Array.isArray(pack.editBases[k])) delete pack.editBases[k]; });
 }
@@ -262,6 +264,18 @@ function keepEditBases(){
     keep[id]=b;
   });
   pack.editBases=keep;
+}
+/* The edits have been read against `list`, a catalog's cards as they arrive: a start that reads them again finds nothing moved. */
+function keepBasesFrom(list){
+  const byId=new Map(list.map(m=>[catalogCardId(m),m]));
+  Object.keys(pack.overrides||{}).forEach(id=>{
+    const m=byId.get(id);
+    if(!m) return;
+    const b={};
+    Object.keys(m).forEach(k=>{ if(k.charAt(0)!=="_") b[k]=m[k]; });
+    pack.editBases[id]=b;
+  });
+  writePack();
 }
 function savePack(dirtyIds){
   const was=ePackEpoch;
@@ -377,7 +391,8 @@ function packUndoFor(was){
 }
 export {
   ePackEpoch,
-  savePack, saveStats, flushStats, setStatsFlush,
+  savePack,
+  keepBasesFrom, saveStats, flushStats, setStatsFlush,
   packSnapshot,
   packUndoFor,
   BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,

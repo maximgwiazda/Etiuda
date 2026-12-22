@@ -5021,6 +5021,15 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
 .rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
 .rw-no+.rw-ans{margin-top:0}
+/* The team's new text under the agent's own wording, until they answer. */
+.e-own{margin:0 0 12px 14px;padding:9px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--bg)}
+#list .card .txt:has(+ .e-own){margin-bottom:0}
+.e-own-h{font:600 12.5px/17px var(--sans);color:var(--dim)}
+.e-own-t{margin:3px 0 10px;font:14px/21px var(--sans);color:var(--ink);white-space:pre-line}
+.e-own .rw-ans{margin:0}
+.e-own .btn{border:1px solid var(--line-strong)}
+.e-own-t .fillmiss{color:var(--dim);text-decoration:underline dotted;text-underline-offset:3px}
+.e-own-t .fillx{text-decoration:underline dotted;text-underline-offset:3px}
 .rw-ans{display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 10px}
 .bub .e-proxy-inp+.e-proxy-inp{margin-top:8px}
 .bub .e-proxy-inp:last-of-type{margin-bottom:10px}

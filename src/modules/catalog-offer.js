@@ -1612,6 +1612,7 @@ export {
   paintCatalogList,
   eOfferCatalog,
   eOfferCatalogAtBoot,
+  acceptOffer,
   eOfferCatalogDialog,
   toastIfSameCatalog,
   eOfferPickedCatalog,
