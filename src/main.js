@@ -229,6 +229,7 @@ Object.defineProperty(globalThis, "intentOrderLoaded", { get: () => intentId.int
 function boot(){
   // Every app-level action the lower layer calls upwards, before a line of boot can call one
   hookSlots.wireHooks({
+    accountPainted: cardShare.paintShareMark,
     shedSnap: shed.shedSnap,
     shedStage: shed.shedStage,
     shedAnimate: shed.shedAnimate,
@@ -476,7 +477,7 @@ function boot(){
   catalogOffer.eOfferCatalogAtBoot();
   // A sealed catalog in the folder this desk cannot open, and any request to join its team
   teamJoin.wireTeamJoin({ holds: signin.doorHolds, whenOpen: signin.whenDoorLowers, again: signin.signinAgain });
-  cardShare.wireCardShare();
+  cardShare.wireCardShare({atGap:catalogOffer.atGap, revisionDue:revision.revisionDue, signinOpen:signin.signinOpenNow, closeAccount:()=>signin.closeSigninPanel(false)});
   // The role wheel, which waits on the sample until a reply names somebody
   agent.syncRoleWheel();
   /* A FIRST RUN OPENS ON THE EMPTY DESK and the tour starts by itself once the logo has formed; it

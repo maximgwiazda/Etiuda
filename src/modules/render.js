@@ -7,7 +7,7 @@ import { ensureCardOrder, cmpCardDisplay, displayBandKey, favBlockOn, inIntentBa
 import { cardInActiveCats } from "./card-counts.js";
 import { editionMarkSig } from "./edition-marks.js";
 import { flagSig, flagFrame } from "./card-flag-desk.js";
-import { shareRowHtml, shareSig } from "./card-share.js";
+import { shareSig } from "./card-share.js";
 import { rewordRun, rewordSig, rewordShown } from "./card-model.js";
 import { cardMatchesSearch } from "./card-search.js";
 import { intentAffinityGroups } from "./affinity.js";
@@ -321,7 +321,7 @@ function render(){
       dragging:!!(cardDrag&&cardDrag.moved&&cardDrag.key===m.id),
       dragTip:dragTip};
   });
-  paintList(shareRowHtml()+editionBarHtml()+spellNote,items);
+  paintList(editionBarHtml()+spellNote,items);
   hooks.syncAddFab();
   hooks.syncNextDock();
   /* Last thing before anything measures the list: everything above builds one flat

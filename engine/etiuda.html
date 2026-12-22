@@ -2932,7 +2932,7 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
   background:var(--accent-soft);color:var(--accent);text-transform:none}
 .cbadge.ed{background-color:var(--bg);background-image:linear-gradient(var(--ed-soft),var(--ed-soft));color:var(--ed)}
 .cbadge.from,.cbadge.kept{background:var(--bg);color:var(--muted);border:1px solid var(--edge)}
-.e-share-bub .e-share-sub,.e-share-in-bub .e-share-in-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
+.e-share-bub .e-share-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
 .e-share-bub .e-share-find,.e-share-bub .e-share-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 8px;padding:0 10px;border:0;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-share-bub .e-share-find:focus,.e-share-bub .e-share-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
 .e-share-list{display:flex;flex-direction:column;gap:2px;max-height:min(188px,30vh);overflow:auto;margin:2px 0 10px}
@@ -2948,17 +2948,20 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
 .e-share-who small{font-size:12.5px;color:var(--bub-dim)}
 .e-share-av{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);font:600 11px var(--sans);flex:0 0 auto}
 .e-share-name{min-width:0;overflow:hidden;white-space:nowrap}
-.e-share-in-note{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-ink)}
 .bub-ask.e-share-bub .e-share-why,.bub-ask.e-share-in-bub .e-share-in-why{margin:0 0 10px;font-size:12.5px;color:var(--bub-ink)}
-.e-share-in-row{display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 10px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font:13px var(--sans);color:var(--ink)}
-.e-share-dot{width:8px;height:8px;border-radius:999px;background:var(--accent);flex:0 0 auto}
-.e-share-row-t{flex:1 1 auto;min-width:0}
-.e-share-show{flex:0 0 auto;height:26px;padding:0 10px;font-size:12.5px}
-.e-share-preview{margin:0 0 10px;padding:10px;border-radius:8px;background:rgba(0,0,0,.16);color:var(--bub-ink)}
-.e-share-phead{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:600 13.5px var(--sans)}
-.e-share-pshelf{margin-left:auto;font:500 11px var(--sans);opacity:.85}
-.e-share-pbody{font:13px/1.45 var(--sans);color:var(--bub-ink);white-space:pre-wrap}
-.e-share-pbody .tag{display:inline-block;margin-right:6px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.18);font:600 10px var(--mono)}
+.signin-wrap .sgn-btn .share-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--accent-fill);box-shadow:0 0 0 2px var(--panel)}
+.bub-ask .e-share-in-note{margin:-2px 0 10px;font-size:13.5px;line-height:1.45;color:var(--bub-dim)}
+.e-share-preview{margin:0 0 12px;padding:11px 13px 12px;border-radius:10px;background:rgba(0,0,0,.16);color:var(--bub-ink);max-height:240px;overflow-y:auto}
+.e-share-ptitle{display:flex;align-items:center;gap:7px;margin-bottom:5px;font:600 13.5px/1.35 var(--sans)}
+.e-share-ptitle *{color:inherit!important}
+.bub-ask .e-share-pbody{margin:0;font-size:14.5px;line-height:1.5;color:var(--bub-ink);white-space:pre-wrap}
+.e-share-pbody .fillx{border-bottom:1px dotted currentColor}
+.bub-ask.e-share-in-bub .e-share-in-why{display:flex;gap:7px;line-height:1.45}
+.e-share-in-why[hidden]{display:none!important}
+.e-share-in-why .ic{flex:0 0 16px;width:16px;height:16px;margin-top:1px;color:inherit}
+.e-share-in-bub .tour-actions{align-items:center;flex-wrap:nowrap;gap:7px}
+.e-share-in-bub .tour-actions .btn{padding-left:10px;padding-right:10px;white-space:nowrap}
+.e-share-in-n{margin-right:auto;font-size:13px;color:var(--bub-dim)}
 .modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
 /* A keyframe, not a transition - the element returns from display:none with no previous
    value. The way out is a copy on the dismiss tier (.e-gone), which the next surface to open
@@ -7583,7 +7586,8 @@ What is typed here stays in this browser.`;
     "unsavedEditors",
     "heldTyping",
     "typingBack",
-    "saveSession"
+    "saveSession",
+    "accountPainted"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
   function wireHooks(map) {
@@ -10013,6 +10017,13 @@ What is typed here stays in this browser.`;
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
     "Add a note": "Dodaj notatkę",
+    "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
+    "1 of {N}": "1 z {N}",
+    "Shared with you: {N}": "Udostępnione: {N}",
+    "Keep as my own": "Zachowaj jako własną",
+    "Not kept: it could not be saved on this computer.": "Nie zachowano: nie udało się zapisać na tym komputerze.",
+    "Kept as your own: {TITLE}": "Zachowano jako własną: {TITLE}",
+    "Declined: {TITLE}": "Odrzucono: {TITLE}",
     "Each person gets a copy to keep or decline.": "Każda osoba dostaje kopię, którą zachowa albo odrzuci.",
     "Nobody by this name": "Nie ma takiej osoby",
     "Add a line (optional)": "Dodaj wiadomość (nieobowiązkowo)",
@@ -10912,13 +10923,7 @@ What is typed here stays in this browser.`;
     "Share this reply": "Udostępnij tę odpowiedź",
     "Find a team member": "Znajdź osobę z zespołu",
     "Shared with {NAMES}.": "Udostępniono: {NAMES}.",
-    "Shared with you": "Udostępnione",
-    "replies: {N}, from {NAMES}": "odpowiedzi: {N}, nadawcy: {NAMES}",
-    "Show": "Pokaż",
-    "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
-    "Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original.": "Zachowaj dodaje ją do tego stanowiska jako własną odpowiedź: kopię, która zostaje bez zmian, cokolwiek stanie się z oryginałem.",
     "Decline": "Odrzuć",
-    "Keep": "Zachowaj",
     "from {NAME}": "nadawca: {NAME}",
     "kept · {NAME}": "zachowana · {NAME}",
     "kept · {N}": "zachowana · {N}",
@@ -17463,7 +17468,7 @@ What is typed here stays in this browser.`;
   function nameAnswered() {
     return lsGet(E_NAME_ASKED) === "1";
   }
-  function keepTypedName(v, answered) {
+  function keepTypedName(v, answered2) {
     const s = String(v || "").trim();
     if (s) {
       typeAgentName(s);
@@ -17471,7 +17476,7 @@ What is typed here stays in this browser.`;
       return;
     }
     typeAgentName("");
-    if (!answered) lsDel(E_NAME_ASKED);
+    if (!answered2) lsDel(E_NAME_ASKED);
   }
   function askAgentName(raw, then, anchor) {
     if (document.getElementById("eAgentAsk")) return;
@@ -18524,8 +18529,8 @@ What is typed here stays in this browser.`;
     if (notes) cat.notes = notes;
     const grew = table(data && data.grew);
     if (grew) cat.grew = grew;
-    const desk = table(data && data.desk);
-    if (desk) cat.desk = desk;
+    const desk2 = table(data && data.desk);
+    if (desk2) cat.desk = desk2;
     const ext = table(data && data.ext);
     if (ext) cat.ext = ext;
     if (data && Array.isArray(data.intentIds) && data.intentIds.length) cat.intentIds = data.intentIds.map(String);
@@ -19025,11 +19030,11 @@ What is typed here stays in this browser.`;
       return dir;
     });
   }
-  function eReadCatalogFile(name, desk, asked, offer) {
+  function eReadCatalogFile(name, desk2, asked, offer) {
     const h = eHost();
     if (!h || typeof h.readCatalogFile !== "function") return Promise.resolve(null);
     try {
-      return Promise.resolve(h.readCatalogFile(String(name || ""), desk ? String(desk) : "", !!asked, !!offer)).then((v) => {
+      return Promise.resolve(h.readCatalogFile(String(name || ""), desk2 ? String(desk2) : "", !!asked, !!offer)).then((v) => {
         if (!v || typeof v !== "object") return null;
         const got = { name: String(v.name || ""), text: String(v.text || "") };
         if (typeof v.notOnTeam === "string" && v.notOnTeam) got.notOnTeam = v.notOnTeam;
@@ -19790,7 +19795,7 @@ What is typed here stays in this browser.`;
     cards2.forEach((m) => {
       if (m && m.id != null) byId[String(m.id)] = m;
     });
-    const answered = answeredMap(doc && doc.answered);
+    const answered2 = answeredMap(doc && doc.answered);
     const ends = readEnds(ns);
     let moved = false;
     const keep = [];
@@ -19799,7 +19804,7 @@ What is typed here stays in this browser.`;
       let outcome = "";
       if (!card) outcome = "gone";
       else if (flagWordsHash(card, rec.lang) !== rec.seen) outcome = "changed";
-      else if (answered && Object.prototype.hasOwnProperty.call(answered, flagDigest(rec.r))) outcome = answered[flagDigest(rec.r)];
+      else if (answered2 && Object.prototype.hasOwnProperty.call(answered2, flagDigest(rec.r))) outcome = answered2[flagDigest(rec.r)];
       if (!outcome) {
         keep.push(rec);
         return;
@@ -20074,12 +20079,12 @@ What is typed here stays in this browser.`;
   __export(card_share_exports, {
     cardIsShareable: () => cardIsShareable,
     openInboxBubble: () => openInboxBubble,
+    paintShareMark: () => paintShareMark,
     shareButtonHtml: () => shareButtonHtml,
     shareFromBadgeHtml: () => shareFromBadgeHtml,
     shareKeptBadgeHtml: () => shareKeptBadgeHtml,
     shareOfferedNow: () => shareOfferedNow,
     sharePressed: () => sharePressed,
-    shareRowHtml: () => shareRowHtml,
     shareSig: () => shareSig,
     wireCardShare: () => wireCardShare
   });
@@ -20153,6 +20158,7 @@ What is typed here stays in this browser.`;
     refreshEditionBar: () => refreshEditionBar,
     revisionBlocked: () => revisionBlocked,
     revisionBubbleUp: () => revisionBubbleUp,
+    revisionDue: () => revisionDue,
     revisionLanded: () => revisionLanded,
     showWaiting: () => showWaiting,
     wireRevision: () => wireRevision
@@ -21030,6 +21036,10 @@ What is typed here stays in this browser.`;
       timer = setTimeout(tick, TICK_MS);
       if (timer && timer.unref) timer.unref();
     }
+  }
+  function revisionDue() {
+    const news2 = newsNow(), block = blockNow();
+    return up() || !shut && (!!news2 && news2.unread && worth(news2) || !!block && !block.read);
   }
   function fold(e) {
     if (!up() || pressed || !e.isTrusted) return;
@@ -22852,11 +22862,12 @@ What is typed here stays in this browser.`;
   var inboxItems = [];
   var inboxLoadedKey = "";
   var inboxLoading = false;
-  var inboxBubOpen = false;
   var inboxWaitTimer = 0;
-  var lastCopyAt = 0;
-  var deferredIds = /* @__PURE__ */ new Set();
+  var answeredIds = /* @__PURE__ */ new Set();
   var seenInboxIds = /* @__PURE__ */ new Set();
+  var pendingDrops = /* @__PURE__ */ new Set();
+  var desk = { atGap: () => false, revisionDue: () => false, signinOpen: () => false, closeAccount: () => {
+  } };
   function shareOfferedNow() {
     return !!teamShareState() && !teamShareState().off;
   }
@@ -23096,214 +23107,279 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function shareRowHtml() {
-    if (!teamShareState() || !inboxItems.length) return "";
-    const senders = [];
-    inboxItems.forEach((it) => {
-      if (it.fromName && senders.indexOf(it.fromName) < 0) senders.push(it.fromName);
-    });
-    const sub = t("replies: {N}, from {NAMES}").replace("{N}", String(inboxItems.length)).replace("{NAMES}", joinNames(senders));
-    return '<div class="e-share-in-row" id="eShareRow"><span class="e-share-dot" aria-hidden="true"></span><span class="e-share-row-t"><b>' + esc(t("Shared with you")) + "</b> " + esc(sub) + "</span>" + (inboxBubOpen ? "" : '<button type="button" class="btn e-share-show" id="eShareShow">' + esc(t("Show")) + "</button>") + "</div>";
+  var waitingItems = () => teamShareState() ? inboxItems.filter((x) => !answeredIds.has(x.id)) : [];
+  var replyTitle = (c) => {
+    const at = c.title || {};
+    return at[lang] || at[CONTENT_LANGS[0]] || "";
+  };
+  function paintShareMark() {
+    const btn = $("#signinBtn");
+    if (!btn || typeof btn.querySelector !== "function") return;
+    const warned = !!btn.querySelector(".door-btn-dot"), n = waitingItems().length, say = n && !warned;
+    let dot = btn.querySelector(".share-dot");
+    if (say) {
+      if (!dot) btn.insertAdjacentHTML("beforeend", '<span class="share-dot" aria-hidden="true"></span>');
+      if (btn.dataset.shareWas === void 0) btn.dataset.shareWas = btn.title;
+      btn.title = t("Shared with you: {N}").split("{N}").join(String(n));
+    } else if (dot || btn.dataset.shareWas !== void 0) {
+      if (dot) dot.remove();
+      if (!warned && btn.dataset.shareWas !== void 0) btn.title = btn.dataset.shareWas;
+      delete btn.dataset.shareWas;
+    }
   }
   function previewCardHtml(v2Card) {
     const primary = CONTENT_LANGS[0] || "en";
-    const pickLang = (L2) => v2Card.body && v2Card.body[L2] ? L2 : primary;
-    const L = pickLang(CONTENT_LANGS.find((x) => v2Card.body && v2Card.body[x]) || primary);
+    const held2 = (L2) => !!(v2Card.body && v2Card.body[L2]);
+    const L = CONTENT_LANGS.find(held2) || primary;
     const title = v2Card.title && (v2Card.title[L] || v2Card.title[primary]) || "";
     const body = v2Card.body && (v2Card.body[L] || v2Card.body[primary]) || "";
-    const shelf = v2Card.shelf && CATS[v2Card.shelf] ? CATS[v2Card.shelf] : "";
-    return '<div class="e-share-preview"><div class="e-share-phead"><span class="e-share-ptitle" data-i18n-skip>' + esc(title) + "</span>" + (shelf ? '<span class="e-share-pshelf">' + esc(shelf) + "</span>" : "") + '</div><div class="e-share-pbody" data-i18n-skip><span class="tag">' + esc(L.toUpperCase()) + "</span> " + esc(body) + "</div></div>";
+    const mark = v2Card.shelf && CATS[v2Card.shelf] ? catMarkHtml(v2Card.shelf) : "";
+    return '<div class="e-share-preview" data-i18n-skip><b class="e-share-ptitle">' + mark + "<span>" + esc(title) + '</span></b><p class="e-share-pbody">' + escFilled(fill(body, { id: "" }, true)) + "</p></div>";
+  }
+  async function keepShared(cur, say) {
+    const refused = sharedReplyRefusal(cur.card, cur.fromName);
+    if (refused) {
+      say(refused);
+      return null;
+    }
+    const sc = hooks.storedCatalog();
+    const catalogId = sc && sc.id || "";
+    const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
+    const res = await shareKeepCard(opened, catalogId);
+    if (!res || res.ok !== true || !res.card) {
+      say(res && res.reason ? String(res.reason) : t("This reply could not be kept just now."));
+      return null;
+    }
+    const catalogNow = hooks.currentCatalog({ asIs: true });
+    const v2Cur = catalogToV2(catalogNow);
+    const here = new Set((v2Cur.cards || []).map((x) => x.id));
+    const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
+    const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
+    const plain = Object.assign({}, res.card);
+    delete plain.next;
+    const parsed = catalogFromV2({
+      format: V2_FORMAT,
+      kind: V2_KIND,
+      id: catalogId || v2Cur.id || "etiuda-catalog",
+      rev: 1,
+      langs: v2Cur.langs,
+      tags: v2Cur.tags,
+      cards: [plain]
+    });
+    const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
+    if (!kept) {
+      say(t("This reply could not be kept just now."));
+      return null;
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const entry = Object.assign({}, kept, {
+      from: res.card.from || { desk: cur.from, card: cur.card && cur.card.id },
+      fromName: cur.fromName || cur.from,
+      fromAt: nowIso,
+      changedAt: nowIso
+    });
+    delete entry._base;
+    delete entry._overridden;
+    if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
+    else delete entry.next;
+    if (!Array.isArray(pack.custom)) pack.custom = [];
+    const before = packSnapshot();
+    pack.custom.push(entry);
+    const back = packUndoFor(before);
+    const saved = savePack([entry.id]);
+    eDeskFlush();
+    if (saved === false || eSaveTrouble()) {
+      back();
+      savePack([entry.id]);
+      hooks.rebuildCards();
+      say(t("Not kept: it could not be saved on this computer."));
+      return null;
+    }
+    try {
+      hooks.rebuildCards();
+      await hooks.writeDeskBranch();
+    } catch (_) {
+    }
+    return () => {
+      back();
+      savePack([entry.id]);
+      hooks.rebuildCards();
+      try {
+        hooks.writeDeskBranch();
+      } catch (_) {
+      }
+    };
+  }
+  function answered(cur, said2, takeBack, gone) {
+    answeredIds.add(cur.id);
+    let done = false;
+    const lapse = async () => {
+      if (done) return;
+      done = true;
+      pendingDrops.delete(lapse);
+      try {
+        await gone();
+      } catch (_) {
+      }
+    };
+    pendingDrops.add(lapse);
+    paintShareMark();
+    offerUndo(t(said2).split("{TITLE}").join(replyTitle(cur.card || {})), () => {
+      done = true;
+      pendingDrops.delete(lapse);
+      takeBack();
+      answeredIds.delete(cur.id);
+      inboxItems = [cur].concat(inboxItems.filter((x) => x.id !== cur.id));
+      paintShareMark();
+      if (!closeShareIn && !desk.signinOpen()) openInboxBubble();
+    }, lapse);
   }
   function openInboxBubble() {
     if (closeShareIn) closeShareIn();
     if (closeShareOut) closeShareOut();
-    if (!inboxItems.length) return;
-    const item = inboxItems[0];
-    inboxBubOpen = true;
-    hooks.render();
+    if (!waitingItems().length) return;
     const el = document.createElement("div");
     el.className = "bub bub-ask e-share-in-bub";
     el.setAttribute("role", "dialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareInT");
+    let why = "", busy = false;
+    const originFn = () => $("#signinBtn");
     const renderItem = () => {
-      const cur = inboxItems[0];
+      const list2 = waitingItems(), cur = list2[0];
       if (!cur) {
         close();
         return;
       }
       seenInboxIds.add(cur.id);
-      const noteHtml2 = cur.note ? '<p class="e-share-in-note" data-i18n-skip>' + esc(cur.note) + "</p>" : "";
-      el.innerHTML = '<h3 id="eShareInT">' + esc(t("{NAME} shared a reply with you").replace("{NAME}", cur.fromName || cur.from)) + "</h3>" + noteHtml2 + previewCardHtml(cur.card || {}) + '<p class="e-share-in-sub">' + esc(t("Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original.")) + '</p><p class="e-share-in-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-share-in="later">' + esc(t("Later")) + '</button><button type="button" class="btn" data-share-in="decline">' + esc(t("Decline")) + '</button><button type="button" class="btn primary" data-share-in="keep">' + esc(t("Keep")) + "</button></div>";
+      const note = cur.note ? '<p class="e-share-in-note" data-i18n-skip>' + esc(cur.note) + "</p>" : "";
+      el.innerHTML = '<h3 id="eShareInT">' + esc(t("{NAME} shared a reply with you").split("{NAME}").join(cur.fromName || cur.from)) + "</h3>" + note + previewCardHtml(cur.card || {}) + '<p class="e-share-in-why" role="alert"' + (why ? "" : " hidden") + ">" + (why ? ICON_LINT_WARNING + esc(why) : "") + '</p><div class="tour-actions">' + (list2.length > 1 ? '<span class="e-share-in-n">' + esc(t("1 of {N}").split("{N}").join(String(list2.length))) + "</span>" : "") + '<button type="button" class="btn" data-share-in="later">' + esc(t("Later")) + '</button><button type="button" class="btn" data-share-in="decline">' + esc(t("Decline")) + '</button><button type="button" class="btn primary" data-share-in="keep">' + esc(t("Keep as my own")) + "</button></div>";
       wireItemEvents(cur);
       hangBubble(el, originFn, { width: 380, leave: () => close() });
     };
-    const originFn = () => document.getElementById("eShareShow") || document.getElementById("eShareRow");
     const outside = (e) => {
-      const row2 = document.getElementById("eShareRow");
-      if (!el.contains(e.target) && !(row2 && row2.contains(e.target))) deferClose();
+      if (!el.contains(e.target) && !(e.target.closest && e.target.closest("#signinBtn, #eUndo"))) close();
     };
-    const deferClose = () => {
-      if (inboxItems[0]) deferredIds.add(inboxItems[0].id);
+    const typed2 = (e) => {
+      if (e.isTrusted && !el.contains(e.target)) close();
+    };
+    const escape = (e) => {
+      if (e.key !== "Escape") return;
+      const inside = el.contains(document.activeElement);
+      e.preventDefault();
+      e.stopImmediatePropagation();
       close();
+      if (inside) {
+        const b = originFn();
+        if (b) try {
+          b.focus({ preventScroll: true });
+        } catch (_) {
+        }
+      }
     };
     const close = () => {
       if (closeShareIn !== close) return;
       closeShareIn = null;
-      inboxBubOpen = false;
       document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("input", typed2, true);
+      document.removeEventListener("keydown", escape, true);
       dismissNode(el);
-      hooks.render();
+      paintShareMark();
     };
     const wireItemEvents = (cur) => {
-      const laterBtn = el.querySelector('[data-share-in="later"]');
-      const decBtn = el.querySelector('[data-share-in="decline"]');
-      const keepBtn = el.querySelector('[data-share-in="keep"]');
-      const whyEl = el.querySelector(".e-share-in-why");
-      const busy = (on) => [laterBtn, decBtn, keepBtn].forEach((b) => {
-        if (b) b.disabled = on;
-      });
-      if (laterBtn) laterBtn.onclick = () => deferClose();
-      if (decBtn) decBtn.onclick = async () => {
-        busy(true);
-        await shareDropItem(cur.id);
-        inboxItems = inboxItems.filter((x) => x.id !== cur.id);
-        deferredIds.delete(cur.id);
-        if (!inboxItems.length) close();
-        else renderItem();
+      const buttons = [...el.querySelectorAll("[data-share-in]")];
+      const [later, decline, keep] = ["later", "decline", "keep"].map((k) => el.querySelector('[data-share-in="' + k + '"]'));
+      const hold = (on) => {
+        busy = on;
+        buttons.forEach((b) => {
+          b.disabled = on;
+        });
       };
-      const keepIt = async () => {
-        busy(true);
-        if (whyEl) {
-          whyEl.hidden = true;
-          whyEl.textContent = "";
-        }
-        const refused = sharedReplyRefusal(cur.card, cur.fromName);
-        if (refused) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = refused;
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        const sc = hooks.storedCatalog();
-        const catalogId = sc && sc.id || "";
-        const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
-        const res = await shareKeepCard(opened, catalogId);
-        if (!res || res.ok !== true || !res.card) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = res && res.reason ? String(res.reason) : t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        const catalogNow = hooks.currentCatalog({ asIs: true });
-        const v2Cur = catalogToV2(catalogNow);
-        const here = new Set((v2Cur.cards || []).map((x) => x.id));
-        const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
-        const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
-        const plain = Object.assign({}, res.card);
-        delete plain.next;
-        const parsed = catalogFromV2({
-          format: V2_FORMAT,
-          kind: V2_KIND,
-          id: catalogId || v2Cur.id || "etiuda-catalog",
-          rev: 1,
-          langs: v2Cur.langs,
-          tags: v2Cur.tags,
-          cards: [plain]
-        });
-        const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
-        if (!kept) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-        const entry = Object.assign({}, kept, {
-          from: res.card.from || { desk: cur.from, card: cur.card && cur.card.id },
-          fromName: cur.fromName || cur.from,
-          fromAt: nowIso,
-          changedAt: nowIso
-        });
-        delete entry._base;
-        delete entry._overridden;
-        if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
-        else delete entry.next;
-        if (!Array.isArray(pack.custom)) pack.custom = [];
-        pack.custom.push(entry);
-        const saved = savePack([entry.id]);
-        eDeskFlush();
-        if (saved === false || eSaveTrouble()) {
-          pack.custom = pack.custom.filter((x) => x !== entry);
-          savePack([entry.id]);
-          hooks.rebuildCards();
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        try {
-          hooks.rebuildCards();
-          await hooks.writeDeskBranch();
-          await shareKeptNote(cur.from, cur.card && cur.card.id);
-        } catch (_) {
-        }
-        try {
+      const say = (line) => {
+        why = line;
+        hold(false);
+        if (closeShareIn === close) renderItem();
+      };
+      later.onclick = () => close();
+      decline.onclick = () => {
+        why = "";
+        answered(cur, "Declined: {TITLE}", () => {
+        }, async () => {
+          inboxItems = inboxItems.filter((x) => x.id !== cur.id);
           await shareDropItem(cur.id);
-        } catch (_) {
-        }
-        inboxItems = inboxItems.filter((x) => x.id !== cur.id);
-        deferredIds.delete(cur.id);
-        if (!inboxItems.length) close();
-        else renderItem();
+        });
+        renderItem();
       };
-      if (keepBtn) keepBtn.onclick = async () => {
+      keep.onclick = async () => {
+        if (busy) return;
+        why = "";
+        el.querySelector(".e-share-in-why").hidden = true;
+        hold(true);
+        let back = null;
         try {
-          await keepIt();
+          back = await keepShared(cur, say);
         } catch (_) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
+          say(t("This reply could not be kept just now."));
         }
+        if (!back) return;
+        busy = false;
+        answered(cur, "Kept as your own: {TITLE}", back, async () => {
+          inboxItems = inboxItems.filter((x) => x.id !== cur.id);
+          try {
+            await shareKeptNote(cur.from, cur.card && cur.card.id);
+          } catch (_) {
+          }
+          await shareDropItem(cur.id);
+        });
+        if (closeShareIn === close) renderItem();
       };
     };
     closeShareIn = close;
     cutLeaves();
     document.body.appendChild(el);
     document.addEventListener("pointerdown", outside, true);
-    el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      deferClose();
-    });
+    document.addEventListener("input", typed2, true);
+    document.addEventListener("keydown", escape, true);
     renderItem();
+    paintShareMark();
   }
-  function isBusyTypingOrCopied() {
-    const a = typeof document !== "undefined" ? document.activeElement : null;
-    if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return true;
-    if (typeof document !== "undefined" && document.querySelector("#ecYes, .e-offer, .e-launch-veil")) return true;
-    return Date.now() - lastCopyAt < 2e3;
+  function clearForInbox() {
+    const btn = $("#signinBtn");
+    return desk.atGap() && !desk.revisionDue() && !desk.signinOpen() && !!btn && btn.getClientRects().length > 0 && ![...document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil")].some((x) => x.getClientRects().length);
   }
   function scheduleInboxOpen() {
     clearTimeout(inboxWaitTimer);
-    const first = inboxItems[0];
-    if (!first || inboxBubOpen || closeShareOut || deferredIds.has(first.id) || seenInboxIds.has(first.id)) return;
-    if (isBusyTypingOrCopied()) {
-      inboxWaitTimer = setTimeout(scheduleInboxOpen, 300);
+    inboxWaitTimer = 0;
+    const first = waitingItems()[0];
+    if (!first || closeShareIn || closeShareOut || seenInboxIds.has(first.id)) return;
+    if (clearForInbox()) {
+      openInboxBubble();
       return;
     }
+    inboxWaitTimer = setTimeout(scheduleInboxOpen, 400);
+  }
+  var pastWarning = false;
+  function accountPressed(e) {
+    const btn = e.target && e.target.closest ? e.target.closest("#signinBtn") : null;
+    if (!btn) return;
+    if (closeShareIn) {
+      closeShareIn();
+      return;
+    }
+    if (!waitingItems().length) return;
+    const warned = !!btn.querySelector(".door-btn-dot");
+    if (warned && !pastWarning) {
+      pastWarning = true;
+      return;
+    }
+    if (!warned && desk.signinOpen()) return;
+    pastWarning = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    desk.closeAccount();
     openInboxBubble();
+    const keep = e.detail === 0 && document.querySelector('.e-share-in-bub [data-share-in="keep"]');
+    if (keep) keep.focus({ preventScroll: true });
   }
   function refreshShareInbox() {
     if (inboxLoading || !teamShareState()) return;
@@ -23312,6 +23388,7 @@ What is typed here stays in this browser.`;
       inboxLoading = false;
       if (!r || !r.ok || !Array.isArray(r.items)) return;
       inboxItems = r.items.slice();
+      paintShareMark();
       hooks.render();
       scheduleInboxOpen();
     }, () => {
@@ -23324,6 +23401,8 @@ What is typed here stays in this browser.`;
       const had = inboxItems.length > 0;
       inboxItems = [];
       inboxLoadedKey = "";
+      if (closeShareIn) closeShareIn();
+      paintShareMark();
       if (had) hooks.render();
       return;
     }
@@ -23335,13 +23414,13 @@ What is typed here stays in this browser.`;
       hooks.render();
     }
   }
-  function wireCardShare() {
+  function wireCardShare(with_) {
+    desk = Object.assign(desk, with_);
     onJoinPainted(syncShareState);
-    if (typeof addEventListener === "function") {
-      addEventListener("copy", () => {
-        lastCopyAt = Date.now();
-      });
-    }
+    if (typeof document !== "undefined") document.addEventListener("click", accountPressed, true);
+    if (typeof addEventListener === "function") addEventListener("pagehide", () => {
+      [...pendingDrops].forEach((f) => f());
+    });
     syncShareState();
   }
 
@@ -31954,13 +32033,6 @@ What is typed here stays in this browser.`;
         answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice === "take");
         return;
       }
-      const shareShow = e.target.closest("#eShareShow");
-      if (shareShow) {
-        e.preventDefault();
-        e.stopPropagation();
-        openInboxBubble();
-        return;
-      }
       const actBtn = e.target.closest(".cacts button");
       if (actBtn) {
         e.preventDefault();
@@ -34072,7 +34144,7 @@ What is typed here stays in this browser.`;
         dragTip
       };
     });
-    paintList(shareRowHtml() + editionBarHtml() + spellNote, items);
+    paintList(editionBarHtml() + spellNote, items);
     hooks.syncAddFab();
     hooks.syncNextDock();
     applyCardColumns();
@@ -35548,6 +35620,7 @@ What is typed here stays in this browser.`;
       if (!dot) btn.insertAdjacentHTML("beforeend", '<span class="door-btn-dot" aria-hidden="true"></span>');
       btn.title = band.tip;
     } else if (dot) dot.remove();
+    hooks.accountPainted();
   }
   function signinDoor(v) {
     const d = signinDoorOf(v);
@@ -35916,6 +35989,9 @@ What is typed here stays in this browser.`;
     b.wrap.setAttribute("aria-label", t("Account"));
     signinClicks(b.wrap);
   }
+  function signinOpenNow() {
+    return signinOpen;
+  }
   function openSigninPanel() {
     signinOpen = true;
     if (signinV.invited.length || signinOwnHere(signinV).length) {
@@ -35967,7 +36043,7 @@ What is typed here stays in this browser.`;
     if (!was) return false;
     return deskOwnerOther(was, now, left);
   }
-  function signinChanged(v, answered) {
+  function signinChanged(v, answered2) {
     if (deskLeaving) return;
     signinV = signinRead(v);
     signinHasView = true;
@@ -35993,7 +36069,7 @@ What is typed here stays in this browser.`;
       return;
     }
     if (deskWorks() && firstSigninWaits.length) tellFirstSigninClosed();
-    if (answered && signinShown(signinV) && !signinV.busy) signinOpen = true;
+    if (answered2 && signinShown(signinV) && !signinV.busy) signinOpen = true;
     if (signinOpen) paintSigninPanel();
     syncInviteAsk();
     signinTell();
@@ -38724,9 +38800,9 @@ What is typed here stays in this browser.`;
     }
     return JSON.stringify(o) !== was;
   }
-  function noteChoice(c, id, o, b, m, bodyKeys, same, answered) {
+  function noteChoice(c, id, o, b, m, bodyKeys, same, answered2) {
     const q = pack.unanswered || (pack.unanswered = {}), rec = q[id];
-    if (answered) {
+    if (answered2) {
       delete q[id];
       return false;
     }
@@ -38928,7 +39004,7 @@ What is typed here stays in this browser.`;
   function editionStampWord(on) {
     return t(on ? "Commits the firm" : "Does not commit the firm");
   }
-  function editionPaneHtml(it, held2, c, desk) {
+  function editionPaneHtml(it, held2, c, desk2) {
     const was = (held2 && held2.cards || []).find((m) => String(m.id) === it.id) || null;
     const now = (c && c.cards || []).find((m) => String(m.id) === it.id) || null;
     const mine = (pack.overrides || {})[it.id] || null, many = CONTENT_LANGS.length > 1;
@@ -38950,59 +39026,59 @@ What is typed here stays in this browser.`;
       }
       const own = blocks2.map(ownOf);
       cols = own.some((v) => v != null) ? 3 : 2;
-      rows = head(desk ? desk.was : t("Was")) + head(desk ? desk.now : t("Becomes")) + (cols > 2 ? head(t("Your version")) : "");
+      rows = head(desk2 ? desk2.was : t("Was")) + head(desk2 ? desk2.now : t("Becomes")) + (cols > 2 ? head(t("Your version")) : "");
       if (it.stamp) {
         const ops = [{ op: "del", text: editionStampWord(it.stamp !== "on") }, { op: "ins", text: editionStampWord(it.stamp === "on") }];
         rows += '<div class="ed-field">' + esc(t("Commitment")) + "</div>" + cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own"></div>' : "");
       }
       const last = own.map((v, i) => v != null && !blocks2[i].kept ? i : -1).reduce((a, b) => Math.max(a, b), -1), took = teamTextTaken(c, it.id);
-      const older = !desk && +c.rev < +(held2 && held2.rev);
+      const older = !desk2 && +c.rev < +(held2 && held2.rev);
       const acts = '<div class="ed-acts"><button type="button" class="btn" data-ed-take="1" aria-pressed="' + took + '">' + esc(older ? t("Take the text of rev {R}").split("{R}").join(String(c.rev)) : t("Take the new text")) + '</button><button type="button" class="btn" data-ed-take="0" aria-pressed="' + !took + '">' + esc(t("Keep mine")) + "</button></div>";
       blocks2.forEach((f, i) => {
         if (blocks2.length > 1 || f.field !== "body" || it.stamp) rows += '<div class="ed-field">' + esc(editionFieldWord(f.field) + (many ? " · " + f.code.toUpperCase() : "")) + "</div>";
         const ops = wordDiff(cardText(was, f.field, f.code), cardText(now, f.field, f.code));
-        rows += cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own">' + (own[i] != null ? cell(esc(own[i])) : "") + (i === last && !desk ? acts : "") + "</div>" : "");
+        rows += cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own">' + (own[i] != null ? cell(esc(own[i])) : "") + (i === last && !desk2 ? acts : "") + "</div>" : "");
       });
-      if (desk && desk.take) rows += '<div class="ed-acts ed-acts-desk"><button type="button" class="btn" data-ed-mine="1" aria-pressed="' + !!desk.taken(it) + '">' + esc(desk.take) + "</button></div>";
+      if (desk2 && desk2.take) rows += '<div class="ed-acts ed-acts-desk"><button type="button" class="btn" data-ed-mine="1" aria-pressed="' + !!desk2.taken(it) + '">' + esc(desk2.take) + "</button></div>";
     } else {
       const gone = it.kind === "retired" || it.kind === "removed", m = gone ? was : now, code = cardText(m, "body", lang) ? lang : CONTENT_LANGS[0];
-      rows = head(desk ? gone ? desk.was : desk.now : t(gone ? "Was" : "Becomes")) + cell(esc(cardText(m, "body", code)));
+      rows = head(desk2 ? gone ? desk2.was : desk2.now : t(gone ? "Was" : "Becomes")) + cell(esc(cardText(m, "body", code)));
       if (it.stamp) rows += '<div class="ed-field">' + esc(t("Commitment")) + "</div>" + cell(esc(editionStampWord(it.stamp !== "off")));
-      const sub = desk ? "" : editionSubline(it, c);
+      const sub = desk2 ? "" : editionSubline(it, c);
       if (sub) rows += '<p class="ed-sub">' + esc(sub) + "</p>";
-      if (desk && desk.place && it.kind === "new") rows += desk.place(it);
+      if (desk2 && desk2.place && it.kind === "new") rows += desk2.place(it);
     }
     return "<h3>" + esc(cardTitle(now || was || {}) || it.id) + '</h3><div class="ed-grid ed-c' + cols + '">' + rows + "</div>";
   }
   function openEditionPanel(o) {
-    const c = o.c, desk = o.desk || null, sub = desk ? desk.sub : null, older = !desk && +c.rev < +(o.held && o.held.rev);
-    const used = desk ? null : new Set(newsFrom(o.held, c, o.changes, {}).items.filter((x) => x.used).map((x) => x.id));
+    const c = o.c, desk2 = o.desk || null, sub = desk2 ? desk2.sub : null, older = !desk2 && +c.rev < +(o.held && o.held.rev);
+    const used = desk2 ? null : new Set(newsFrom(o.held, c, o.changes, {}).items.filter((x) => x.used).map((x) => x.id));
     const group = (it) => it.kind === "retired" || it.kind === "removed" ? 4 : it.own ? 0 : used.has(it.id) ? 1 : it.kind === "changed" ? 2 : 3;
-    const items = desk ? o.changes.items : o.changes.items.slice().sort((a, z) => group(a) - group(z));
+    const items = desk2 ? o.changes.items : o.changes.items.slice().sort((a, z) => group(a) - group(z));
     let at = Math.max(0, items.findIndex((it) => it.own));
-    const note = desk ? "" : editionNoteText(c, uiLang());
+    const note = desk2 ? "" : editionNoteText(c, uiLang());
     const notIn = older ? t("Not in rev {R}").split("{R}").join(String(c.rev)) : t("Withdrawn");
-    const heads = desk ? [] : [t("You have reworded"), t("You use"), t("Others"), t("New"), notIn];
-    const rowKind = (it) => desk ? void 0 : group(it) === 4 ? older ? "" : t("withdrawn") : it.kind === "restored" ? t("restored") : "";
-    const rowSub = (it) => desk ? sub : it.kind === "changed" && it.own && !teamTextTaken(c, it.id) ? () => "" : void 0;
+    const heads = desk2 ? [] : [t("You have reworded"), t("You use"), t("Others"), t("New"), notIn];
+    const rowKind = (it) => desk2 ? void 0 : group(it) === 4 ? older ? "" : t("withdrawn") : it.kind === "restored" ? t("restored") : "";
+    const rowSub = (it) => desk2 ? sub : it.kind === "changed" && it.own && !teamTextTaken(c, it.id) ? () => "" : void 0;
     const inner = (it) => editionRowInner(it, o.held, c, rowSub(it), rowKind(it));
     const head = (it, i) => {
-      if (desk || i && group(items[i - 1]) === group(it)) return "";
+      if (desk2 || i && group(items[i - 1]) === group(it)) return "";
       return '<div class="ed-group"><span>' + esc(heads[group(it)]) + "</span><span>" + items.filter((x) => group(x) === group(it)).length + "</span></div>";
     };
     const row2 = (it, i) => head(it, i) + '<button type="button" class="ed-row" data-ed-at="' + i + '"' + (i === at ? ' aria-current="true"' : "") + ">" + inner(it) + "</button>";
     openDialog({
       cls: "ed-modal",
-      title: desk ? desk.title : o.ed.r != null && o.ed.e ? t("Rev {R}, {DATE}").split("{R}").join(String(o.ed.r)).split("{DATE}").join(editionDay(o.ed.e)) : editionSaid(o.ed, t("What is new in rev {R}"), t("What is new in revision {E}")),
+      title: desk2 ? desk2.title : o.ed.r != null && o.ed.e ? t("Rev {R}, {DATE}").split("{R}").join(String(o.ed.r)).split("{DATE}").join(editionDay(o.ed.e)) : editionSaid(o.ed, t("What is new in rev {R}"), t("What is new in revision {E}")),
       name: o.name,
       back: o.back,
-      body: '<div class="ed-panel" data-i18n-skip><div class="ed-left">' + (note ? editionNoteHtml(note, "ed-note") : "") + (desk ? editionCountsHtml(o.changes.counts) : "") + '<div class="ed-list">' + items.map(row2).join("") + '</div></div><div class="ed-pane" id="edPane" aria-live="polite"></div></div>',
-      actions: desk ? '<button type="button" class="btn" id="edKeep">' + esc(desk.keep) + "</button>" : older ? '<button type="button" class="btn" id="edLoad">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="edKeep">' + esc(t("Keep rev {R}").split("{R}").join(String(o.held.rev))) + "</button>" : '<button type="button" class="btn" id="edKeep">' + esc(t("Not now")) + '</button><button type="button" class="btn primary" id="edLoad">' + esc(c.rev != null ? t("Load rev {R}").split("{R}").join(String(c.rev)) : t("Load the new revision")) + "</button>",
+      body: '<div class="ed-panel" data-i18n-skip><div class="ed-left">' + (note ? editionNoteHtml(note, "ed-note") : "") + (desk2 ? editionCountsHtml(o.changes.counts) : "") + '<div class="ed-list">' + items.map(row2).join("") + '</div></div><div class="ed-pane" id="edPane" aria-live="polite"></div></div>',
+      actions: desk2 ? '<button type="button" class="btn" id="edKeep">' + esc(desk2.keep) + "</button>" : older ? '<button type="button" class="btn" id="edLoad">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="edKeep">' + esc(t("Keep rev {R}").split("{R}").join(String(o.held.rev))) + "</button>" : '<button type="button" class="btn" id="edKeep">' + esc(t("Not now")) + '</button><button type="button" class="btn primary" id="edLoad">' + esc(c.rev != null ? t("Load rev {R}").split("{R}").join(String(c.rev)) : t("Load the new revision")) + "</button>",
       wire: () => {
         const pane = document.getElementById("edPane"), list2 = document.querySelector(".ed-list");
         const draw = () => {
-          pane.innerHTML = editionPaneHtml(items[at], o.held, c, desk);
-          if (desk && desk.wirePlace) desk.wirePlace(pane, items[at], (sel) => {
+          pane.innerHTML = editionPaneHtml(items[at], o.held, c, desk2);
+          if (desk2 && desk2.wirePlace) desk2.wirePlace(pane, items[at], (sel) => {
             const r = list2.querySelector('[data-ed-at="' + at + '"]');
             if (r) r.innerHTML = inner(items[at]);
             draw();
@@ -39014,7 +39090,7 @@ What is typed here stays in this browser.`;
           });
           pane.querySelectorAll("[data-ed-mine]").forEach((b) => {
             b.onclick = () => {
-              desk.toggle(items[at]);
+              desk2.toggle(items[at]);
               const r = list2.querySelector('[data-ed-at="' + at + '"]');
               if (r) r.innerHTML = inner(items[at]);
               draw();
@@ -39074,9 +39150,9 @@ What is typed here stays in this browser.`;
   }
   var deskReads = /* @__PURE__ */ new Map();
   var deskFail = /* @__PURE__ */ new Map();
-  function readParsed(name, desk, mtime) {
-    const at = (desk || "") + "/" + name + "|" + mtime;
-    if (!deskReads.has(at)) deskReads.set(at, eReadCatalogFile(name, desk).then((got) => {
+  function readParsed(name, desk2, mtime) {
+    const at = (desk2 || "") + "/" + name + "|" + mtime;
+    if (!deskReads.has(at)) deskReads.set(at, eReadCatalogFile(name, desk2).then((got) => {
       if (!got || !got.text) {
         deskFail.set(at, fileReadCode(got || { why: "read" }));
         return null;
@@ -40999,8 +41075,8 @@ What is typed here stays in this browser.`;
     sec("Storage");
     {
       const lsBad = S(() => E_LS_OK) === "false", ssBad = S(() => E_SS_OK) === "false";
-      const desk = S(() => eDeskFileShown()), trouble = eSaveTrouble();
-      if (desk !== "-") row2("desk file", desk);
+      const desk2 = S(() => eDeskFileShown()), trouble = eSaveTrouble();
+      if (desk2 !== "-") row2("desk file", desk2);
       else row2("localStorage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
       row2("last saved", S(() => eLastSaved() ? dateWords(eLastSaved(), { time: true }) : ""));
       if (trouble) row2("not saved since", S(() => dateWords(trouble.since, { time: true })), true);
@@ -43005,6 +43081,7 @@ What is typed here stays in this browser.`;
   var catalog_offer_exports = {};
   __export(catalog_offer_exports, {
     acceptOffer: () => acceptOffer,
+    atGap: () => atGap,
     checkAdopted: () => checkAdopted,
     eOfferCatalog: () => eOfferCatalog,
     eOfferCatalogAtBoot: () => eOfferCatalogAtBoot,
@@ -48846,15 +48923,15 @@ What is typed here stays in this browser.`;
     return out;
   }
   function editorRows(target) {
-    const desk = !screenOn;
+    const desk2 = !screenOn;
     const chip = target.closest(".cat-chip[data-k]");
     if (chip) {
       const k = chip.getAttribute("data-k");
-      return besideRows(pillRows(k, { desk }), "Edit this category", () => hooks.openCategoryEditor(k, true));
+      return besideRows(pillRows(k, { desk: desk2 }), "Edit this category", () => hooks.openCategoryEditor(k, true));
     }
     const ir = target.closest("#meIntents label"), inp = ir && ir.querySelector("input");
     const at = inp ? intentIdxOfId(inp.value) : -1;
-    if (at > -1) return besideRows(intentRows2(at, { desk }), "Edit this scenario", () => hooks.openIntentEditor(at));
+    if (at > -1) return besideRows(intentRows2(at, { desk: desk2 }), "Edit this scenario", () => hooks.openIntentEditor(at));
     const nx = target.closest(".nx-row[data-to]");
     if (nx) {
       const id = nx.getAttribute("data-to");
@@ -51868,6 +51945,7 @@ What is typed here stays in this browser.`;
   Object.defineProperty(globalThis, "intentOrderLoaded", { get: () => intentOrderLoaded });
   function boot() {
     wireHooks({
+      accountPainted: paintShareMark,
       shedSnap,
       shedStage,
       shedAnimate,
@@ -52036,7 +52114,7 @@ What is typed here stays in this browser.`;
     paintCatPrivate();
     eOfferCatalogAtBoot();
     wireTeamJoin({ holds: doorHolds, whenOpen: whenDoorLowers, again: signinAgain });
-    wireCardShare();
+    wireCardShare({ atGap, revisionDue, signinOpen: signinOpenNow, closeAccount: () => closeSigninPanel(false) });
     syncRoleWheel();
     maybeStartTour();
     wireHostCatalogWatch();

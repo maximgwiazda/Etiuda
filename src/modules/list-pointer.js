@@ -25,7 +25,7 @@ import { useEditionMark } from "./edition-marks.js";
 import { answerChoice, hasChoice } from "./choices.js";
 import { refreshEditionBar } from "./revision.js";
 import { flagPressed, flagLineAct } from "./card-flag-desk.js";
-import { sharePressed, openInboxBubble } from "./card-share.js";
+import { sharePressed } from "./card-share.js";
 import { eHost, eHotkey, eHotkeyLabel } from "./host.js";
 import { nsGet, nsSet } from "./storage.js";
 import { openRewordMenu, rewordLineAct } from "./card-reword.js";
@@ -435,8 +435,6 @@ function wireListPointer(){
     }
     const choice=e.target.closest("button[data-choice]");
     if(choice){ answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice==="take"); return; }
-    const shareShow=e.target.closest("#eShareShow");
-    if(shareShow){ e.preventDefault(); e.stopPropagation(); openInboxBubble(); return; }
     const actBtn=e.target.closest(".cacts button");
     if(actBtn){
       e.preventDefault(); e.stopPropagation();

@@ -1,5 +1,5 @@
-/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's button, the blue picker bubble,
-   refusals, the arriving row at the top of the list, Keep / Later / Decline, and the "from" mark. */
+/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's button, the blue picker bubble and its refusals, a reply a colleague
+   shared as a bubble from the account button with its mark, Keep as my own / Later / Decline each with an Undo, and the "from" mark. */
 import { teamShareState, onJoinPainted, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem, teamContentNow } from "./team-join.js";
 import { ICON_SHARE } from "./icons.js";
 import { hangBubble } from "./bubble.js";
@@ -7,11 +7,16 @@ import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { replyText } from "./reply-line.js";
-import { t, toast, toastRefusal, dateWords } from "./ui-lang.js";
+import { t, toast, toastRefusal, dateWords, offerUndo } from "./ui-lang.js";
 import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
-import { pack, savePack } from "./pack.js";
+import { pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { CONTENT_LANGS, CATS } from "./content-model.js";
+import { catMarkHtml } from "./cat-identity.js";
+import { escFilled, fill } from "./intent-text.js";
+import { ICON_LINT_WARNING } from "./icons.js";
+import { lang } from "./app-state.js";
+import { $ } from "./dom.js";
 import { cardLang, cardTitle, findCard, parts } from "./card-model.js";
 import { movedCardIds } from "./card-order.js";
 import { catalogFromV2, catalogToV2, V2_FORMAT, V2_KIND } from "./catalog-v2.js";
@@ -23,11 +28,13 @@ let closeShareIn=null;
 let inboxItems=[];
 let inboxLoadedKey="";
 let inboxLoading=false;
-let inboxBubOpen=false;
 let inboxWaitTimer=0;
-let lastCopyAt=0;
-const deferredIds=new Set();
+/* Answered and not yet dropped: left out until the Undo has passed, so it comes back only by that Undo. */
+const answeredIds=new Set();
 const seenInboxIds=new Set();
+const pendingDrops=new Set();
+/* What the account and the page say of the moment, wired at boot. */
+let desk={atGap:()=>false, revisionDue:()=>false, signinOpen:()=>false, closeAccount:()=>{}};
 
 function shareOfferedNow(){
   return !!teamShareState() && !teamShareState().off; /* plant:share-off-page */
@@ -260,176 +267,191 @@ function sharePressed(id, fallbackOrigin){
   if(first) try{ first.focus({preventScroll:true}); }catch(e){}
 }
 
-function shareRowHtml(){
-  if(!teamShareState() || !inboxItems.length) return "";
-  const senders=[];
-  inboxItems.forEach(it=>{ if(it.fromName && senders.indexOf(it.fromName)<0) senders.push(it.fromName); });
-  const sub=t("replies: {N}, from {NAMES}")
-    .replace("{N}", String(inboxItems.length))
-    .replace("{NAMES}", joinNames(senders));
-  return '<div class="e-share-in-row" id="eShareRow">'
-    +'<span class="e-share-dot" aria-hidden="true"></span>'
-    +'<span class="e-share-row-t"><b>'+esc(t("Shared with you"))+'</b> '+esc(sub)+'</span>'
-    +(inboxBubOpen ? '' : '<button type="button" class="btn e-share-show" id="eShareShow">'+esc(t("Show"))+'</button>')
-    +'</div>';
+const waitingItems=()=>teamShareState() ? inboxItems.filter(x=>!answeredIds.has(x.id)) : [];
+const replyTitle=c=>{
+  const at=c.title||{};
+  return at[lang] || at[CONTENT_LANGS[0]] || "";
+};
+/* The mark on the account button while anything waits; the sign-in's own warning, at the same corner, goes first. */
+function paintShareMark(){
+  const btn=$("#signinBtn");
+  if(!btn || typeof btn.querySelector!=="function") return;
+  const warned=!!btn.querySelector(".door-btn-dot"), n=waitingItems().length, say=n && !warned;
+  let dot=btn.querySelector(".share-dot");
+  if(say){
+    if(!dot) btn.insertAdjacentHTML("beforeend", '<span class="share-dot" aria-hidden="true"></span>');
+    if(btn.dataset.shareWas===undefined) btn.dataset.shareWas=btn.title;
+    btn.title=t("Shared with you: {N}").split("{N}").join(String(n));
+  }else if(dot || btn.dataset.shareWas!==undefined){
+    if(dot) dot.remove();
+    if(!warned && btn.dataset.shareWas!==undefined) btn.title=btn.dataset.shareWas;
+    delete btn.dataset.shareWas;
+  }
 }
 
 function previewCardHtml(v2Card){
   const primary=CONTENT_LANGS[0]||"en";
-  const pickLang=L=>(v2Card.body && v2Card.body[L]) ? L : primary;
-  const L=pickLang(CONTENT_LANGS.find(x=>v2Card.body&&v2Card.body[x])||primary);
+  const held=L=>!!(v2Card.body && v2Card.body[L]);
+  const L=CONTENT_LANGS.find(held) || primary;
   const title=(v2Card.title && (v2Card.title[L]||v2Card.title[primary])) || "";
   const body=(v2Card.body && (v2Card.body[L]||v2Card.body[primary])) || "";
-  const shelf=(v2Card.shelf && CATS[v2Card.shelf]) ? CATS[v2Card.shelf] : "";
-  return '<div class="e-share-preview">'
-    +'<div class="e-share-phead"><span class="e-share-ptitle" data-i18n-skip>'+esc(title)+'</span>'
-    +(shelf ? '<span class="e-share-pshelf">'+esc(shelf)+'</span>' : '')+'</div>'
-    +'<div class="e-share-pbody" data-i18n-skip><span class="tag">'+esc(L.toUpperCase())+'</span> '+esc(body)+'</div>'
-    +'</div>';
+  const mark=(v2Card.shelf && CATS[v2Card.shelf]) ? catMarkHtml(v2Card.shelf) : "";
+  return '<div class="e-share-preview" data-i18n-skip><b class="e-share-ptitle">'+mark+'<span>'+esc(title)+'</span></b>'
+    +'<p class="e-share-pbody">'+escFilled(fill(body,{id:""},true))+'</p></div>';
+}
+
+/* Keep as my own: null where it was not kept, else what takes it back. */
+async function keepShared(cur, say){
+  /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
+  const refused=sharedReplyRefusal(cur.card, cur.fromName); /* plant:share-keep-refusal */
+  if(refused){ say(refused); return null; }
+  const sc=hooks.storedCatalog();
+  const catalogId=(sc && sc.id) || "";
+  const opened=JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
+  const res=await shareKeepCard(opened, catalogId);
+  if (!res || res.ok !== true || !res.card) { /* plant:share-verdict-first */
+    say((res && res.reason) ? String(res.reason) : t("This reply could not be kept just now.")); return null;
+  }
+  const catalogNow=hooks.currentCatalog({asIs:true});
+  const v2Cur=catalogToV2(catalogNow);
+  /* A link is read against the file it is in, which here holds this card alone: it is checked after, against the recipient's own cards. */
+  const here=new Set((v2Cur.cards||[]).map(x=>x.id));
+  const sentNext=Array.isArray(res.card.next) ? res.card.next : [];
+  const carried=sentNext.filter(e=>e && typeof e.to==="string" && here.has(e.to) && e.to!==res.card.id);
+  const plain=Object.assign({}, res.card); delete plain.next;
+  const parsed=catalogFromV2({
+    format: V2_FORMAT, kind: V2_KIND,
+    id: catalogId || v2Cur.id || "etiuda-catalog", rev: 1,
+    langs: v2Cur.langs, tags: v2Cur.tags, cards: [plain]
+  });
+  const kept=parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
+  if(!kept){ say(t("This reply could not be kept just now.")); return null; }
+  const nowIso=new Date().toISOString();
+  const entry=Object.assign({}, kept, {
+    from: res.card.from || { desk: cur.from, card: cur.card && cur.card.id },
+    fromName: cur.fromName || cur.from,
+    fromAt: nowIso,
+    changedAt: nowIso,
+  });
+  delete entry._base;
+  delete entry._overridden;
+  if(carried.length) entry.next=JSON.parse(JSON.stringify(carried)); else delete entry.next;
+  if(!Array.isArray(pack.custom)) pack.custom=[];
+  const before=packSnapshot();
+  pack.custom.push(entry);
+  const back=packUndoFor(before);
+  /* On the disk before anybody is told: a refused write keeps nothing, and the reply stays in the inbox, which is its only copy. */
+  const saved=savePack([entry.id]);
+  eDeskFlush();
+  if(saved===false || eSaveTrouble()){
+    back();
+    savePack([entry.id]);
+    hooks.rebuildCards();
+    say(t("Not kept: it could not be saved on this computer."));
+    return null;
+  }
+  /* From here it is kept: a fault in what follows is not the person's to be told. */
+  try{ hooks.rebuildCards(); await hooks.writeDeskBranch(); }catch(_){}
+  return ()=>{ back(); savePack([entry.id]); hooks.rebuildCards(); try{ hooks.writeDeskBranch(); }catch(_){} };
+}
+
+/* An answer's Undo takes it back and shows the reply again; once the Undo has passed, `gone` tells the service. */
+function answered(cur, said, takeBack, gone){
+  answeredIds.add(cur.id);
+  let done=false;
+  const lapse=async ()=>{
+    if(done) return;
+    done=true; pendingDrops.delete(lapse);
+    try{ await gone(); }catch(_){}
+  };
+  pendingDrops.add(lapse);
+  paintShareMark();
+  offerUndo(t(said).split("{TITLE}").join(replyTitle(cur.card||{})), ()=>{
+    done=true; pendingDrops.delete(lapse);
+    takeBack();
+    answeredIds.delete(cur.id);
+    inboxItems=[cur].concat(inboxItems.filter(x=>x.id!==cur.id));
+    paintShareMark();
+    if(!closeShareIn && !desk.signinOpen()) openInboxBubble();
+  }, lapse);
 }
 
 function openInboxBubble(){
   if(closeShareIn) closeShareIn();
   if(closeShareOut) closeShareOut();
-  if(!inboxItems.length) return;
-  const item=inboxItems[0];
-  inboxBubOpen=true;
-  hooks.render();
+  if(!waitingItems().length) return;
 
   const el=document.createElement("div");
   el.className="bub bub-ask e-share-in-bub";
   el.setAttribute("role","dialog");
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eShareInT");
+  let why="", busy=false;
 
+  const originFn=()=>$("#signinBtn");
   const renderItem=()=>{
-    const cur=inboxItems[0];
+    const list=waitingItems(), cur=list[0];
     if(!cur){ close(); return; }
     seenInboxIds.add(cur.id);
-    const noteHtml=cur.note ? '<p class="e-share-in-note" data-i18n-skip>'+esc(cur.note)+'</p>' : '';
-    el.innerHTML='<h3 id="eShareInT">'+esc(t("{NAME} shared a reply with you").replace("{NAME}", cur.fromName||cur.from))+'</h3>'
-      +noteHtml
-      +previewCardHtml(cur.card||{})
-      +'<p class="e-share-in-sub">'+esc(t("Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original."))+'</p>'
-      +'<p class="e-share-in-why" role="alert" hidden></p>'
+    const note=cur.note ? '<p class="e-share-in-note" data-i18n-skip>'+esc(cur.note)+'</p>' : '';
+    el.innerHTML='<h3 id="eShareInT">'+esc(t("{NAME} shared a reply with you").split("{NAME}").join(cur.fromName||cur.from))+'</h3>'
+      +note+previewCardHtml(cur.card||{})
+      +'<p class="e-share-in-why" role="alert"'+(why ? "" : " hidden")+'>'+(why ? ICON_LINT_WARNING+esc(why) : "")+'</p>'
       +'<div class="tour-actions">'
+      +(list.length>1 ? '<span class="e-share-in-n">'+esc(t("1 of {N}").split("{N}").join(String(list.length)))+'</span>' : '')
       +'<button type="button" class="btn" data-share-in="later">'+esc(t("Later"))+'</button>'
       +'<button type="button" class="btn" data-share-in="decline">'+esc(t("Decline"))+'</button>'
-      +'<button type="button" class="btn primary" data-share-in="keep">'+esc(t("Keep"))+'</button>'
+      +'<button type="button" class="btn primary" data-share-in="keep">'+esc(t("Keep as my own"))+'</button>'
       +'</div>';
     wireItemEvents(cur);
     hangBubble(el, originFn, {width:380, leave:()=>close()});
   };
-
-  const originFn=()=>document.getElementById("eShareShow") || document.getElementById("eShareRow");
   const outside=e=>{
-    const row=document.getElementById("eShareRow");
-    if(!el.contains(e.target) && !(row && row.contains(e.target))) deferClose();
+    if(!el.contains(e.target) && !(e.target.closest && e.target.closest("#signinBtn, #eUndo"))) close();
   };
-  const deferClose=()=>{
-    if(inboxItems[0]) deferredIds.add(inboxItems[0].id);
-    close();
+  const typed=e=>{ if(e.isTrusted && !el.contains(e.target)) close(); };
+  const escape=e=>{
+    if(e.key!=="Escape") return;
+    const inside=el.contains(document.activeElement);
+    e.preventDefault(); e.stopImmediatePropagation(); close();
+    if(inside){ const b=originFn(); if(b) try{ b.focus({preventScroll:true}); }catch(_){} }
   };
   const close=()=>{
     if(closeShareIn!==close) return;
     closeShareIn=null;
-    inboxBubOpen=false;
     document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("input", typed, true);
+    document.removeEventListener("keydown", escape, true);
     dismissNode(el);
-    hooks.render();
+    paintShareMark();
   };
 
   const wireItemEvents=(cur)=>{
-    const laterBtn=el.querySelector('[data-share-in="later"]');
-    const decBtn=el.querySelector('[data-share-in="decline"]');
-    const keepBtn=el.querySelector('[data-share-in="keep"]');
-    const whyEl=el.querySelector(".e-share-in-why");
-    const busy=on=>[laterBtn, decBtn, keepBtn].forEach(b=>{ if(b) b.disabled=on; });
-    if(laterBtn) laterBtn.onclick=()=>deferClose();
-    if(decBtn) decBtn.onclick=async ()=>{
-      busy(true);
-      await shareDropItem(cur.id);
-      inboxItems=inboxItems.filter(x=>x.id!==cur.id);
-      deferredIds.delete(cur.id);
-      if(!inboxItems.length) close(); else renderItem();
+    const buttons=[...el.querySelectorAll("[data-share-in]")];
+    const [later, decline, keep]=["later","decline","keep"].map(k=>el.querySelector('[data-share-in="'+k+'"]'));
+    const hold=on=>{ busy=on; buttons.forEach(b=>{ b.disabled=on; }); };
+    const say=line=>{ why=line; hold(false); if(closeShareIn===close) renderItem(); };
+    later.onclick=()=>close();
+    decline.onclick=()=>{
+      why="";
+      answered(cur, "Declined: {TITLE}", ()=>{}, async ()=>{ inboxItems=inboxItems.filter(x=>x.id!==cur.id); await shareDropItem(cur.id); });
+      renderItem();
     };
-    const keepIt=async ()=>{
-      busy(true);
-      if(whyEl){ whyEl.hidden=true; whyEl.textContent=""; }
-      /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
-      const refused=sharedReplyRefusal(cur.card, cur.fromName); /* plant:share-keep-refusal */
-      if(refused){
-        busy(false);
-        if(whyEl){ whyEl.textContent=refused; whyEl.hidden=false; }
-        return;
-      }
-      const sc=hooks.storedCatalog();
-      const catalogId=(sc && sc.id) || "";
-      const opened=JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
-      const res=await shareKeepCard(opened, catalogId);
-      if (!res || res.ok !== true || !res.card) { /* plant:share-verdict-first */
-        busy(false);
-        if(whyEl){ whyEl.textContent=(res && res.reason) ? String(res.reason) : t("This reply could not be kept just now."); whyEl.hidden=false; }
-        return;
-      }
-      const catalogNow=hooks.currentCatalog({asIs:true});
-      const v2Cur=catalogToV2(catalogNow);
-      /* A link is read against the file it is in, which here holds this card alone: it is checked after, against the recipient's own cards. */
-      const here=new Set((v2Cur.cards||[]).map(x=>x.id));
-      const sentNext=Array.isArray(res.card.next) ? res.card.next : [];
-      const carried=sentNext.filter(e=>e && typeof e.to==="string" && here.has(e.to) && e.to!==res.card.id);
-      const plain=Object.assign({}, res.card); delete plain.next;
-      const parsed=catalogFromV2({
-        format: V2_FORMAT, kind: V2_KIND,
-        id: catalogId || v2Cur.id || "etiuda-catalog", rev: 1,
-        langs: v2Cur.langs, tags: v2Cur.tags, cards: [plain]
+    keep.onclick=async ()=>{
+      if(busy) return;
+      why=""; el.querySelector(".e-share-in-why").hidden=true;
+      hold(true);
+      let back=null;
+      try{ back=await keepShared(cur, say); }
+      catch(_){ say(t("This reply could not be kept just now.")); }
+      if(!back) return;
+      busy=false;
+      answered(cur, "Kept as your own: {TITLE}", back, async ()=>{
+        inboxItems=inboxItems.filter(x=>x.id!==cur.id);
+        try{ await shareKeptNote(cur.from, cur.card && cur.card.id); }catch(_){}
+        await shareDropItem(cur.id);
       });
-      const kept=parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
-      if(!kept){
-        busy(false);
-        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
-        return;
-      }
-      const nowIso=new Date().toISOString();
-      const entry=Object.assign({}, kept, {
-        from: res.card.from || { desk: cur.from, card: cur.card && cur.card.id },
-        fromName: cur.fromName || cur.from,
-        fromAt: nowIso,
-        changedAt: nowIso,
-      });
-      delete entry._base;
-      delete entry._overridden;
-      if(carried.length) entry.next=JSON.parse(JSON.stringify(carried)); else delete entry.next;
-      if(!Array.isArray(pack.custom)) pack.custom=[];
-      pack.custom.push(entry);
-      /* On the disk before anybody is told: a refused write keeps nothing, and the reply stays in the inbox, which is its only copy. */
-      const saved=savePack([entry.id]);
-      eDeskFlush();
-      if(saved===false || eSaveTrouble()){
-        pack.custom=pack.custom.filter(x=>x!==entry);
-        savePack([entry.id]);
-        hooks.rebuildCards();
-        busy(false);
-        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
-        return;
-      }
-      /* From here it is kept: a fault in what follows is not the person's to be told, and the reply leaves the list. */
-      try{
-        hooks.rebuildCards();
-        await hooks.writeDeskBranch();
-        await shareKeptNote(cur.from, cur.card && cur.card.id);
-      }catch(_){}
-      try{ await shareDropItem(cur.id); }catch(_){}
-      inboxItems=inboxItems.filter(x=>x.id!==cur.id);
-      deferredIds.delete(cur.id);
-      if(!inboxItems.length) close(); else renderItem();
-    };
-    if(keepBtn) keepBtn.onclick=async ()=>{
-      try{ await keepIt(); }
-      catch(_){
-        busy(false);
-        if(whyEl){ whyEl.textContent=t("This reply could not be kept just now."); whyEl.hidden=false; }
-      }
+      if(closeShareIn===close) renderItem();
     };
   };
 
@@ -437,29 +459,43 @@ function openInboxBubble(){
   cutLeaves();
   document.body.appendChild(el);
   document.addEventListener("pointerdown", outside, true);
-  el.addEventListener("keydown", e=>{
-    if(e.key!=="Escape") return;
-    e.preventDefault(); e.stopPropagation(); deferClose();
-  });
+  document.addEventListener("input", typed, true);
+  document.addEventListener("keydown", escape, true);
   renderItem();
+  paintShareMark();
 }
 
-function isBusyTypingOrCopied(){
-  const a=typeof document!=="undefined" ? document.activeElement : null;
-  if(a && (a.tagName==="INPUT" || a.tagName==="TEXTAREA" || a.tagName==="SELECT" || a.isContentEditable)) return true;
-  if(typeof document!=="undefined" && document.querySelector("#ecYes, .e-offer, .e-launch-veil")) return true;
-  return Date.now()-lastCopyAt < 2000;
+/* It opens by itself once for each reply, between conversations, and never where another bubble, an offer or an Undo can be seen. */
+function clearForInbox(){
+  const btn=$("#signinBtn");
+  return desk.atGap() && !desk.revisionDue() && !desk.signinOpen() && !!btn && btn.getClientRects().length>0 /* plant:share-in-gap */
+    && ![...document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil")].some(x=>x.getClientRects().length); /* plant:share-in-alone */
 }
-
 function scheduleInboxOpen(){
-  clearTimeout(inboxWaitTimer);
-  const first=inboxItems[0];
-  if(!first || inboxBubOpen || closeShareOut || deferredIds.has(first.id) || seenInboxIds.has(first.id)) return;
-  if(isBusyTypingOrCopied()){
-    inboxWaitTimer=setTimeout(scheduleInboxOpen, 300);
-    return;
-  }
+  clearTimeout(inboxWaitTimer); inboxWaitTimer=0;
+  const first=waitingItems()[0];
+  if(!first || closeShareIn || closeShareOut || seenInboxIds.has(first.id)) return;
+  if(clearForInbox()){ openInboxBubble(); return; }
+  inboxWaitTimer=setTimeout(scheduleInboxOpen, 400);
+}
+
+/* The button's press shows the reply, and a press while it is up opens the account. With the sign-in's own warning on the button the
+   first press is the account's, and the press after it shows the reply. */
+let pastWarning=false;
+function accountPressed(e){
+  const btn=e.target && e.target.closest ? e.target.closest("#signinBtn") : null;
+  if(!btn) return;
+  if(closeShareIn){ closeShareIn(); return; }
+  if(!waitingItems().length) return;
+  const warned=!!btn.querySelector(".door-btn-dot");
+  if(warned && !pastWarning){ pastWarning=true; return; }
+  if(!warned && desk.signinOpen()) return;
+  pastWarning=false;
+  e.preventDefault(); e.stopImmediatePropagation();
+  desk.closeAccount();
   openInboxBubble();
+  const keep=e.detail===0 && document.querySelector('.e-share-in-bub [data-share-in="keep"]');
+  if(keep) keep.focus({preventScroll:true});
 }
 
 function refreshShareInbox(){
@@ -469,6 +505,7 @@ function refreshShareInbox(){
     inboxLoading=false;
     if(!r || !r.ok || !Array.isArray(r.items)) return;
     inboxItems=r.items.slice();
+    paintShareMark();
     hooks.render();
     scheduleInboxOpen();
   }, ()=>{ inboxLoading=false; });
@@ -480,6 +517,8 @@ function syncShareState(){
     const had=inboxItems.length>0;
     inboxItems=[];
     inboxLoadedKey="";
+    if(closeShareIn) closeShareIn();
+    paintShareMark();
     if(had) hooks.render();
     return;
   }
@@ -492,11 +531,12 @@ function syncShareState(){
   }
 }
 
-function wireCardShare(){
+function wireCardShare(with_){
+  desk=Object.assign(desk, with_);
   onJoinPainted(syncShareState);
-  if(typeof addEventListener==="function"){
-    addEventListener("copy", ()=>{ lastCopyAt=Date.now(); });
-  }
+  if(typeof document!=="undefined") document.addEventListener("click", accountPressed, true);
+  /* A desk closed while an Undo stands has answered. */
+  if(typeof addEventListener==="function") addEventListener("pagehide", ()=>{ [...pendingDrops].forEach(f=>f()); });
   syncShareState();
 }
 
@@ -508,7 +548,7 @@ export {
   shareFromBadgeHtml,
   shareKeptBadgeHtml,
   sharePressed,
-  shareRowHtml,
+  paintShareMark,
   openInboxBubble,
   wireCardShare
 };
