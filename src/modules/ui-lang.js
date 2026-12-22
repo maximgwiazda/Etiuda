@@ -833,7 +833,6 @@ UI_STRINGS.pl={
   "{TITLE} is off the list; its file is untouched.":"Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
   "Removed from the list; the file is untouched.":"Usunięto z listy; plik pozostaje bez zmian.",
   "Local changes cleared":"Wyczyszczono zmiany lokalne",
-  "Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?":"Wczytanie pliku katalogu usunie odpowiedzi utworzone bez wczytanego katalogu. Najpierw wyeksportować je jako osobny plik katalogu?",
   "Load anyway":"Wczytaj mimo to",
   "Previous":"Poprzedni",
   /* Qualified because the tour already owns a plain "Next" and calls it Dalej; Previous has
