@@ -27,6 +27,25 @@ function editionMarksFrom(held,changes,name){
   });
   return Object.keys(out.cards).length ? out : null;
 }
+/* A reply not copied since an earlier revision keeps its mark, named for that one (`old`), until it is; one changed again keeps the
+   words it had when the agent last saw it. Only the arriving revision's own marks count for its pill and view. */
+function carriedMarks(c,was,marks){
+  if(!was) return marks;
+  const here=new Set(((c&&c.cards)||[]).map(m=>String(m.id))), out=marks || {r:was.r, e:was.e, cards:{}};
+  Object.keys(was.cards).forEach(id=>{
+    const b=was.cards[id], m=out.cards[id];
+    if(!here.has(id)) return;
+    if(m){ if(b.was) m.was=Object.assign({},m.was,b.was); if(b.k==="new") m.k="new"; return; }
+    out.cards[id]=Object.assign({},b,{old:true, r:b.old ? b.r : was.r, e:b.old ? b.e : was.e});
+  });
+  return Object.keys(out.cards).length ? out : null;
+}
+function read(raw){
+  try{
+    const v=JSON.parse(raw||"null");
+    return v && typeof v==="object" && v.cards && typeof v.cards==="object" ? v : null;
+  }catch(e){ return null; }
+}
 /* Read once per layer and kept: a render asks per card. */
 let marksAt=null, marksNow=null;
 function forgetEditionMarks(){ marksAt=null; marksNow=null; }
@@ -45,7 +64,8 @@ function editionMarks(){
  *  load has them. Returns what stood there, for putting back should the load not land. */
 function keepEditionMarks(c,marks){
   const key=layerNsOf(c)+EDITION_MARKS, was=lsGet(key);
-  if(marks) lsSet(key,JSON.stringify(marks)); else lsDel(key);
+  const all=carriedMarks(c,read(was),marks);
+  if(all) lsSet(key,JSON.stringify(all)); else lsDel(key);
   forgetEditionMarks();
   return was;
 }
@@ -62,7 +82,14 @@ function keepMarksHere(held){
 /** {k, e, r} for a card the edition marked, or null: its kind, and the edition's name as the marks keep it. */
 function editionMarkOf(id){
   const all=editionMarks(), m=all && all.cards[String(id)];
-  return m ? {k:m.k==="new"?"new":"changed", e:String(all.e||""), r:all.r!=null ? all.r : null} : null;
+  if(!m) return null;
+  const r=m.old ? m.r : all.r, e=m.old ? m.e : all.e;
+  return {k:m.k==="new"?"new":"changed", e:String(e||""), r:r!=null ? r : null};
+}
+/** The kind of a mark the revision in use made, "" for none or one carried from an earlier revision. */
+function editionCurrent(id){
+  const all=editionMarks(), m=all && all.cards[String(id)];
+  return m && !m.old ? (m.k==="new"?"new":"changed") : "";
 }
 function editionWasText(id,key){
   const all=editionMarks(), m=all && all.cards[String(id)];
@@ -73,13 +100,13 @@ function editionWasText(id,key){
 function editionMarkSig(id){
   const m=editionMarkOf(id);
   if(!m) return "";
-  return m.k+(editionView && m.k==="changed" ? "+" : "");
+  return m.k+(m.r!=null ? m.r : "")+(editionView && m.k==="changed" ? "+" : "");
 }
 /** The marked cards on the desk now, put-away ones left out as All leaves them out. */
 function editionMarkedCount(){
   const all=editionMarks();
   if(!all) return 0;
-  return (cards||[]).filter(m=>m && !m._hidden && all.cards[String(m.id)]).length;
+  return (cards||[]).filter(m=>m && !m._hidden && editionCurrent(m.id)).length;
 }
 /** A copy is a use: the card's mark goes, and with the last mark the record. Returns whether one went. */
 function useEditionMark(id){
@@ -97,6 +124,12 @@ function editionMarkGone(id){
   const card=Array.prototype.find.call(document.querySelectorAll("#list .card[data-id]"),c=>c.getAttribute("data-id")===id);
   const badge=card && card.querySelector(".chead .cbadge.edn");
   if(badge) badge.remove();
+  // The new words are no longer marked once the reply has been copied.
+  if(card) card.querySelectorAll(".txt .e-ins, .txt .e-del").forEach(x=>{
+    if(x.classList.contains("e-del")){ x.remove(); return; }
+    x.querySelectorAll(".e-vh").forEach(h=>h.remove());
+    x.replaceWith(...x.childNodes);
+  });
   const pill=document.querySelector("#pills .pill-ed");
   if(!pill) return;
   const n=editionMarkedCount();
@@ -161,6 +194,7 @@ export {
   keepMarksHere,
   putEditionMarksBack,
   editionMarkOf,
+  editionCurrent,
   editionWasText,
   editionMarkSig,
   editionMarkedCount,

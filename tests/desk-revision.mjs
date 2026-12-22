@@ -11,6 +11,12 @@
  *   r5  a withdrawn reply is asked about again once it is back
  *   r6  an answer given in the panel before the load is not asked again, after a restart too
  *   r7  words written back to the team's, and new words after, raise no old question
+ *   b1  one bubble at the catalog's name speaks of a load, by itself between conversations, the leader's note in it
+ *   b2  a key typed elsewhere folds it into the dot, and the name brings it back
+ *   b3  it comes back after a restart until it has been read
+ *   b4  while a conversation is open it does not open; it does once that ends
+ *   b5  a desk that needs updating says so beside the name, once in the bubble
+ *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -29,7 +35,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 18;
+const EXPECTED = 30;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -87,9 +93,9 @@ const press = async (page, id, what) => { await page.click('#list .card[data-id=
 const undo = async page => { await page.click("#eUndoBtn"); await sleep(400); };
 const stored = (page, id) => page.evaluate(id => ({ o: (pack.overrides || {})[id] || null, q: (pack.unanswered || {})[id] || null }), id);
 
-try {
-  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
-  const page = await browser.newPage();
+/* A desk of its own, its own storage, with revision 12 taken through the offer. */
+async function desk() {
+  const context = await browser.createBrowserContext(), page = await context.newPage();
   await page.setViewport({ width: 1280, height: 900 });
   await page.evaluateOnNewDocument(() => {
     try { for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"], ["eNameAsked", "1"], ["eStill", "1"], ["eUiLang", "en"]]) localStorage.setItem(k, v); } catch (e) {}
@@ -100,6 +106,77 @@ try {
   await page.waitForSelector("#ecYes", { timeout: 30000 });
   await page.click("#ecYes");
   await ready(page);
+  return page;
+}
+const bubbles = page => page.evaluate(() => Array.from(document.querySelectorAll(".bub-ask")).filter(n => !n.classList.contains("e-gone")).map(n => ({ id: n.id, text: n.innerText.replace(/\s+/g, " ").trim() })));
+const nameAt = page => page.evaluate(() => { const n = document.getElementById("catNow"); return { dot: !!n.querySelector(".cn-dot"), chip: (n.querySelector(".cn-chip") || {}).textContent || "", role: n.getAttribute("role"), title: n.getAttribute("title") || "" }; });
+const marked = (page, id) => page.evaluate(id => Array.from(document.querySelectorAll('#list .card[data-id="' + id + '"] .txt .e-ins')).map(x => { const y = x.cloneNode(true); y.querySelectorAll(".e-vh").forEach(z => z.remove()); return y.textContent; }).join(" "), id);
+const settle = () => sleep(1500);
+/* Every conversation closed, and the Undo that closing offers put away. */
+async function endTalk(page) {
+  await page.evaluate(() => { tabs.slice().forEach(x => closeTabById(x.id)); });
+  await sleep(400);
+  await page.evaluate(() => { const u = document.getElementById("eUndoX"); if (u) u.click(); });
+}
+
+async function bubbleRuns() {
+  const page = await desk();
+  await page.evaluate(() => { bumpUseCount("c-a", "en", 0); });
+  await endTalk(page);
+  const note = doc => Object.assign(doc, { notes: { en: "Slower from today." } });
+  await load(page, note(catalog(13, { "c-a": [THEIRS, BASE["c-a"][1]], "c-b": [B13, BASE["c-b"][1]] })));
+  await settle();
+  let up = await bubbles(page);
+  check(up.length === 1 && up[0].id === "eRevNews" && up[0].text.indexOf("Rev 13 loaded: 1 reply you use has changed") === 0 && up[0].text.indexOf("Slower from today.") > -1 && up[0].text.indexOf("three days") > -1,
+    "b1 one bubble opens by itself, with the count, the note and the words that moved", up);
+  check(await marked(page, "c-a") === "three", "m1 the new words are marked on the reply", await marked(page, "c-a"));
+  await page.click("#pax");
+  await page.keyboard.type("x");
+  await settle();
+  let at = await nameAt(page);
+  check((await bubbles(page)).length === 0 && at.dot && at.role === "button", "b2 a key typed elsewhere folds it into the dot, and it stays folded", { at, up: await bubbles(page) });
+  await page.click("#catNow");
+  await sleep(300);
+  up = await bubbles(page);
+  check(up.length === 1 && up[0].id === "eRevNews", "b2 the name brings it back", up);
+  await restart(page);
+  await endTalk(page);
+  await settle();
+  up = await bubbles(page);
+  check(up.length === 1 && up[0].text.indexOf("Rev 13 loaded") === 0, "b3 unread, it opens again after a restart", up);
+  await page.click('#eRevNews [data-rv-act="0"]');
+  await restart(page);
+  await settle();
+  at = await nameAt(page);
+  check((await bubbles(page)).length === 0 && !at.dot && at.title === "Show what changed in rev 13", "b3 read, it stays away and the name still opens it", { at });
+  await load(page, catalog(14, { "c-a": [THEIRS, BASE["c-a"][1]], "c-b": ["Returns are free for 60 days.", BASE["c-b"][1]] }));
+  check(await marked(page, "c-a") === "three", "m1 a later revision that left the reply alone keeps its mark", await marked(page, "c-a"));
+  await page.evaluate(() => { bumpUseCount("c-a", "en", 0); });
+  check(await marked(page, "c-a") === "", "m1 a copy takes the mark away", await marked(page, "c-a"));
+  await page.evaluate(() => { pax.value = "Adam"; pax.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.evaluate(() => { if (document.getElementById("eRevNews")) document.querySelector('#eRevNews [data-rv-act="0"]').click(); });
+  await sleep(300);
+  await load(page, catalog(15, { "c-a": [THEIRS2, BASE["c-a"][1]] }));
+  await settle();
+  up = await bubbles(page); at = await nameAt(page);
+  const open = await page.evaluate(() => { snapshotActiveTab(); return tabs.filter(tabHasWork).length; });
+  check(open > 0 && up.every(b => b.id !== "eRevNews") && at.dot, "b4 with a conversation open it waits in the dot", { open, up, at });
+  await endTalk(page);
+  await settle();
+  up = await bubbles(page);
+  check(up.some(b => b.id === "eRevNews" && b.text.indexOf("Rev 15") === 0), "b4 it opens once the conversation ends", up);
+  await page.evaluate(() => { document.querySelector('#eRevNews [data-rv-act="0"]').click(); revisionBlocked("newer", { key: "9.0.0", version: "9.0.0" }); });
+  await settle();
+  up = await bubbles(page); at = await nameAt(page);
+  check(at.chip === "update needed" && up.length === 1 && up[0].text.indexOf("needs Etiuda Desk 9.0.0") > -1, "b5 a needed update is a word beside the name and one bubble", { at, up });
+  await page.click('#eRevNews [data-rv-act="0"]');
+  await settle();
+  check((await nameAt(page)).chip === "update needed" && (await bubbles(page)).length === 0, "b5 closed, the word stays", await nameAt(page));
+}
+
+try {
+  browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
+  const page = await desk();
 
   await page.evaluate(mine => {
     Object.keys(mine).forEach(id => { const b = baseCard(id); putOverride(id, overrideAgainstBase(b, Object.assign({}, b, { en: mine[id] }))); });
@@ -169,6 +246,7 @@ try {
   await page.evaluate(() => { putOverride("c-n", null); savePack(); putOverride("c-n", { en: "Ash now, all of it." }); savePack(); rebuildCards(); });
   const n = await card(page, "c-n");
   check(n.text === "Ash now, all of it." && n.offered === "", "r7 new words after the team's own raise no old question", n);
+  await bubbleRuns();
 } catch (e) {
   check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
 } finally {

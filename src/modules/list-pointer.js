@@ -23,6 +23,7 @@ import { withAgentName } from "./agent.js";
 import { activeHeard, tabPathStep } from "./tabs.js";
 import { useEditionMark } from "./edition-marks.js";
 import { answerChoice, hasChoice } from "./choices.js";
+import { refreshEditionBar } from "./revision.js";
 import { flagPressed, showFlagAnswer } from "./card-flag-desk.js";
 import { sharePressed, openInboxBubble } from "./card-share.js";
 import { eHost, eHotkey, eHotkeyLabel } from "./host.js";
@@ -562,7 +563,7 @@ function bumpUseCount(id, lang, vi, tab){
   if(prev) bumpPair(pack, prev, id);
   saveStats();
   // Every copy passes here, so this is where a loaded edition's mark is used up; one over an open question waits for its answer.
-  if(!hasChoice(id)) useEditionMark(id);
+  if(!hasChoice(id) && useEditionMark(id)) refreshEditionBar();
 }
 
 export {
