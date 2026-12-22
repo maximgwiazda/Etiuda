@@ -9529,7 +9529,7 @@ What is typed here stays in this browser.`;
     "many␟{N} withdrawn": "wycofane: {N}",
     "Your own wording of it is now a reply of your own.": "Własna treść jest teraz własną odpowiedzią.",
     "Changed in rev {R}. Your own wording is in use.": "Zmiana w wersji {R}. W użyciu jest własna treść.",
-    "Changed in revision {E}. Your own wording is in use.": "Zmiana w wydaniu {E}. W użyciu jest własna treść.",
+    "Changed by the team. Your own wording is in use.": "Zmienione przez zespół. W użyciu jest własna treść.",
     "The team's text is in use: {TITLE}": "W użyciu jest treść zespołu: {TITLE}",
     "Your own wording stays in use: {TITLE}": "W użyciu zostaje własna treść: {TITLE}",
     "Revision {E} is waiting to be loaded. The offer is under the catalog's name.": "Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
@@ -20169,6 +20169,7 @@ What is typed here stays in this browser.`;
   var revision_news_exports = {};
   __export(revision_news_exports, {
     clean: () => clean,
+    dropNews: () => dropNews,
     goneTitle: () => goneTitle,
     joinNews: () => joinNews,
     keepNews: () => keepNews,
@@ -20185,7 +20186,6 @@ What is typed here stays in this browser.`;
   var edition_changes_exports = {};
   __export(edition_changes_exports, {
     EDITION_KINDS: () => EDITION_KINDS,
-    byPhrase: () => byPhrase,
     editionChanges: () => editionChanges,
     editionFieldKeys: () => editionFieldKeys,
     editionNoteText: () => editionNoteText,
@@ -20278,9 +20278,42 @@ What is typed here stays in this browser.`;
     }
     return "";
   }
+  var SPACES = /^[^\S\n]+$/;
+  var SHORT_WORD = /^[^\S\n]+[^\s.,;:!?]{1,3}[^\S\n]+$/;
+  function phraseRuns(ops) {
+    const out = [];
+    let d = "", x = "";
+    const flush = () => {
+      if (d) out.push({ op: "del", text: d });
+      if (x) out.push({ op: "ins", text: x });
+      d = x = "";
+    };
+    ops.forEach((o, k) => {
+      if (o.op !== "same") {
+        if (o.op === "del") d += o.text;
+        else x += o.text;
+        return;
+      }
+      let struck = !!d, added = !!x, n = k + 1;
+      for (; n < ops.length && ops[n].op !== "same"; n++) {
+        if (ops[n].op === "del") struck = true;
+        else added = true;
+      }
+      if ((d || x) && n > k + 1 && (SPACES.test(o.text) || struck && added && SHORT_WORD.test(o.text))) {
+        d += o.text;
+        x += o.text;
+        return;
+      }
+      flush();
+      out.push(o);
+    });
+    flush();
+    return out;
+  }
   var EDITION_DIFF_CAP = 25e4;
   function wordDiff(a, b) {
-    const A = String(a == null ? "" : a).match(/\s+|\S+/g) || [], B = String(b == null ? "" : b).match(/\s+|\S+/g) || [];
+    const words = (s2) => String(s2 == null ? "" : s2).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g) || [];
+    const A = words(a), B = words(b);
     let s = 0, ea = A.length, eb = B.length;
     while (s < ea && s < eb && A[s] === B[s]) s++;
     while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) {
@@ -20321,34 +20354,7 @@ What is typed here stays in this browser.`;
       while (j < m) put2("ins", b2[j++]);
     }
     put2("same", A.slice(ea).join(""));
-    return out;
-  }
-  function byPhrase(ops) {
-    const out = [];
-    let d = "", x = "";
-    const flush = () => {
-      if (d) out.push({ op: "del", text: d });
-      if (x) out.push({ op: "ins", text: x });
-      d = x = "";
-    };
-    ops.forEach((o, k) => {
-      if (!o.text) return;
-      if (o.op !== "same") {
-        if (o.op === "del") d += o.text;
-        else x += o.text;
-        return;
-      }
-      const nx = ops[k + 1];
-      if ((d || x) && nx && /^\s+$/.test(o.text)) {
-        d += o.text;
-        x += o.text;
-        return;
-      }
-      flush();
-      out.push(o);
-    });
-    flush();
-    return out;
+    return phraseRuns(out);
   }
 
   // src/modules/revision-news.js
@@ -20434,6 +20440,16 @@ What is typed here stays in this browser.`;
     else lsSet(key, was);
   }
   var newsFor = (c) => read(lsGet(layerNsOf(c) + NEWS));
+  function dropNews(id) {
+    const n = newsNow();
+    if (!n || !n.items.some((x) => x.id === id)) return;
+    n.items = n.items.filter((x) => x.id !== id);
+    if (!n.items.length && !n.notes) {
+      n.unread = false;
+      n.owed = false;
+    }
+    keepNewsNow(n);
+  }
   function newsSeen() {
     const n = newsNow();
     if (n && n.unread) {
@@ -20442,13 +20458,8 @@ What is typed here stays in this browser.`;
     }
   }
   var clean = (s) => String(s || "").replace(/,? ?\{[A-Z_]+\}/g, "").replace(/^[\s.,]+/, "").replace(/\s*\n+\s*/g, " ");
-  function movedWords(a, b) {
-    const cut = (s) => String(s).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g) || [];
-    const ops = wordDiff(cut(a).join(" "), cut(b).join(" ")).map((o) => ({ op: o.op, text: o.text.replace(/ \u0001|\u0001/g, "") }));
-    return byPhrase(ops);
-  }
   function excerpt(a, b) {
-    const ops = movedWords(clean(a), clean(b)), at = ops.findIndex((o) => o.op !== "same");
+    const ops = wordDiff(clean(a), clean(b)), at = ops.findIndex((o) => o.op !== "same");
     if (at < 0) return null;
     const out = { ops: [], before: false, after: false };
     if (at) {
@@ -20537,6 +20548,7 @@ What is typed here stays in this browser.`;
   var edition_marks_exports = {};
   __export(edition_marks_exports, {
     EDITION_MARKS: () => EDITION_MARKS,
+    dropRestoredMark: () => dropRestoredMark,
     editionCurrent: () => editionCurrent,
     editionDiffHtml: () => editionDiffHtml,
     editionMarkOf: () => editionMarkOf,
@@ -20625,6 +20637,14 @@ What is typed here stays in this browser.`;
     else lsSet(key, was);
     forgetEditionMarks();
   }
+  function dropRestoredMark(id, m) {
+    const all = read2(lyGet(EDITION_MARKS)), mark = all && all.cards[id];
+    if (!mark) return true;
+    if (mark.k === "new" || !mark.was || Object.keys(mark.was).some((k) => String(m[k] == null ? "" : m[k]) !== mark.was[k])) return false;
+    delete all.cards[id];
+    keepMarksHere(Object.keys(all.cards).length ? JSON.stringify(all) : null);
+    return true;
+  }
   function keepMarksHere(held2) {
     if (held2 == null) lyDel(EDITION_MARKS);
     else lySet(EDITION_MARKS, held2);
@@ -20694,7 +20714,7 @@ What is typed here stays in this browser.`;
       all.setAttribute("aria-pressed", "true");
     }
   }
-  function editionDiffHtml(was, now, pairs, words, group) {
+  function editionDiffHtml(was, now, pairs, words) {
     const marker = new Map(pairs || []);
     const split = (s) => {
       let text = "";
@@ -20725,8 +20745,7 @@ What is typed here stays in this browser.`;
         pos = next;
       }
     };
-    const ops = wordDiff(a.text, b.text);
-    (group ? group(ops) : ops).forEach((o) => {
+    wordDiff(a.text, b.text).forEach((o) => {
       if (o.op === "del") {
         marked2 = true;
         html += '<del class="e-del"><span class="e-vh">' + esc(words.del) + "</span>" + esc(o.text) + "</del>";
@@ -20763,7 +20782,7 @@ What is typed here stays in this browser.`;
     if (!key || !rec || !rec.was || !(key in rec.was) || !o || o[key] == null) return null;
     const base = baseCard(m.id);
     if (!base || String(base[key] == null ? "" : base[key]) === String(o[key])) return null;
-    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r, e: rec.e };
+    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r };
   }
   function hasChoice(id) {
     const m = findCard(id);
@@ -20777,7 +20796,7 @@ What is typed here stays in this browser.`;
     const marks = [[FILL_A, '<span class="fillx">'], [FILL_B, "</span>"], [FILL_M_A, '<span class="fillmiss">'], [FILL_M_B, "</span>"]];
     const was = fill(readable(c.was, c.base.alt), b, true), now = fill(readable(c.now, c.base.alt), b, true);
     const html = editionDiffHtml(was, now, marks, { del: t("before:") + " ", ins: t("now:") + " " }) || escFilled(now);
-    const head = c.r != null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r)) : t("Changed in revision {E}. Your own wording is in use.").split("{E}").join(editionDay(c.e || ""));
+    const head = c.r != null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r)) : t("Changed by the team. Your own wording is in use.");
     return '<div class="e-own" data-id="' + esc(m.id) + '"><div class="e-own-h">' + esc(head) + '</div><div class="e-own-t" data-i18n-skip>' + html + '</div><div class="rw-ans"><button type="button" class="btn" data-choice="keep">' + esc(t("Keep mine")) + '</button><button type="button" class="btn" data-choice="take">' + esc(t("Take the new text")) + "</button></div></div>";
   }
   function takeWords(id, rec) {
@@ -31441,7 +31460,7 @@ What is typed here stays in this browser.`;
     const old = m.alt ? splitPartsRaw(rw.from).map(v2PartText) : [rw.from];
     if (old.length !== ps.length) return null;
     return ps.map((p, i) => {
-      const h = editionDiffHtml(fill(old[i], m, true), fill(p, m, true), FILL_SPANS, { del: "", ins: "" }, byPhrase);
+      const h = editionDiffHtml(fill(old[i], m, true), fill(p, m, true), FILL_SPANS, { del: "", ins: "" });
       return h && h.replace(/<del class="e-del">[\s\S]*?<\/del>/g, "");
     });
   }
@@ -38822,11 +38841,13 @@ What is typed here stays in this browser.`;
     }
     const was = {};
     left.forEach((k) => {
-      if (rec && k in rec.was) was[k] = rec.was[k];
-      else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
+      if (rec && k in rec.was) {
+        if (!same(k, rec.was[k], m[k])) was[k] = rec.was[k];
+      } else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
     });
     if (!Object.keys(was).length) {
       delete q[id];
+      if (rec && Object.keys(rec.was).every((k) => same(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
       return false;
     }
     const name = moved.length || !rec ? editionNameOf(c || storedCatalog()) : rec;

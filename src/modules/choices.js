@@ -9,7 +9,7 @@ import { v2PartText } from "./catalog-v2.js";
 import { editionDiffHtml, editionMarks, keepMarksHere, useEditionMark } from "./edition-marks.js";
 import { escFilled, fill, FILL_A, FILL_B, FILL_M_A, FILL_M_B } from "./intent-text.js";
 import { esc } from "./esc.js";
-import { t, offerUndo, editionDay } from "./ui-lang.js";
+import { t, offerUndo } from "./ui-lang.js";
 import { originOf } from "./dom.js";
 import { cssEsc } from "./css-esc.js";
 import { hooks } from "./hooks.js";
@@ -20,7 +20,7 @@ function choiceOf(m,L){
   if(!key || !rec || !rec.was || !(key in rec.was) || !o || o[key]==null) return null;
   const base=baseCard(m.id);
   if(!base || String(base[key]==null?"":base[key])===String(o[key])) return null;
-  return {key:key, was:String(rec.was[key]), now:String(base[key]==null?"":base[key]), base:base, r:rec.r, e:rec.e};
+  return {key:key, was:String(rec.was[key]), now:String(base[key]==null?"":base[key]), base:base, r:rec.r};
 }
 function hasChoice(id){
   const m=findCard(id);
@@ -37,7 +37,7 @@ function choiceHtml(m,L){
   const was=fill(readable(c.was,c.base.alt),b,true), now=fill(readable(c.now,c.base.alt),b,true);
   const html=editionDiffHtml(was,now,marks,{del:t("before:")+" ", ins:t("now:")+" "}) || escFilled(now);
   const head=c.r!=null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r))
-    : t("Changed in revision {E}. Your own wording is in use.").split("{E}").join(editionDay(c.e||""));
+    : t("Changed by the team. Your own wording is in use.");
   return '<div class="e-own" data-id="'+esc(m.id)+'"><div class="e-own-h">'
     +esc(head)
     +'</div><div class="e-own-t" data-i18n-skip>'+html+'</div><div class="rw-ans">'

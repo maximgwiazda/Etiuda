@@ -5,7 +5,7 @@
  * Headless Chrome on the built engine page. A small catalog is taken through the offer, the desk writes its own wording over some of its
  * replies, and later revisions are loaded by the accept a gap between conversations runs.
  *   r1  the agent's wording stays in use and the new text stands under it, after a restart too
- *   r2  a second revision offers the newest text and keeps what the agent wrote over; one that puts the old text back stays unanswered
+ *   r2  a second revision offers the newest text and keeps what the agent wrote over; one that puts the old text back ends the question
  *   r3  Keep mine and Take the new text, each with its Undo
  *   r4  a copy does not answer; a paraphrase and an own Quick facts edit stand beside the question
  *   r5  a withdrawn reply is asked about again once it is back
@@ -205,8 +205,10 @@ try {
     "r2 a second revision offers the newest text and keeps what was written over", { a, q: s.q });
   check(b && b.offered === B13 && b.head.indexOf("rev 13") > -1, "r2 one the second revision left alone still asks, under its own rev", b);
   await load(page, catalog(15, { "c-b": [B13, BASE["c-b"][1]] }, ["c-w"]));
-  a = await card(page, "c-a");
-  check(a && a.text === MINE["c-a"] && a.offered === BASE["c-a"][0] && a.buttons.length === 2, "r2 a revision that puts the old text back stays unanswered", a);
+  a = await card(page, "c-a"); s = await stored(page, "c-a");
+  const told = await page.evaluate(() => ((newsNow() || {}).items || []).some(x => x.id === "c-a"));
+  check(a && a.text === MINE["c-a"] && a.offered === "" && !a.badge && !told && !s.q && s.o && s.o.en === MINE["c-a"],
+    "r2 a revision that puts the old text back takes the question, the mark and the news of it away, and the words stay", { a, told, s });
 
   await page.evaluate(() => { bumpUseCount("c-b", "en", 0); });
   b = await card(page, "c-b");

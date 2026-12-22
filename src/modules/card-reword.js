@@ -21,7 +21,6 @@ import { v2PlainMarker, v2PartText } from "./catalog-v2.js";
 import { marginMarkWords } from "./card-margin.js";
 import { replyText, replyLine, lineAct, lineShut } from "./reply-line.js";
 import { editionDiffHtml } from "./edition-marks.js";
-import { byPhrase } from "./edition-changes.js";
 import { fill, FILL_A, FILL_B, FILL_M_A, FILL_M_B } from "./intent-text.js";
 import { ICON_LINT_WARNING } from "./icons.js";
 
@@ -91,7 +90,7 @@ function rewordDiffParts(m,L,ps,rw){
   const old=m.alt ? splitPartsRaw(rw.from).map(v2PartText) : [rw.from];
   if(old.length!==ps.length) return null;
   return ps.map((p,i)=>{
-    const h=editionDiffHtml(fill(old[i],m,true),fill(p,m,true),FILL_SPANS,{del:"",ins:""},byPhrase);
+    const h=editionDiffHtml(fill(old[i],m,true),fill(p,m,true),FILL_SPANS,{del:"",ins:""});
     return h && h.replace(/<del class="e-del">[\s\S]*?<\/del>/g,"");
   });
 }

@@ -74,6 +74,16 @@ function putEditionMarksBack(c,was){
   if(was==null) lsDel(key); else lsSet(key,was);
   forgetEditionMarks();
 }
+/* Takes the mark off a changed reply that reads again as the agent last saw it in every field marked, and says whether it did or
+   there was none. */
+function dropRestoredMark(id,m){
+  const all=read(lyGet(EDITION_MARKS)), mark=all && all.cards[id];
+  if(!mark) return true;
+  if(mark.k==="new" || !mark.was || Object.keys(mark.was).some(k=>String(m[k]==null?"":m[k])!==mark.was[k])) return false;
+  delete all.cards[id];
+  keepMarksHere(Object.keys(all.cards).length ? JSON.stringify(all) : null);
+  return true;
+}
 /* The marks of the catalog in view as `held` (their JSON text, or null for none), for an Undo. */
 function keepMarksHere(held){
   if(held==null) lyDel(EDITION_MARKS); else lySet(EDITION_MARKS,held);
@@ -143,8 +153,8 @@ function editionMarkGone(id){
  *  and, through the hidden words, for the ear. `was` and `now` are the block filled as the card shows
  *  it; `pairs` maps each fill marker to the markup it stands for, as escFilled() does; `words` are the
  *  hidden words before a struck and a marked span. A marked span is closed round every fill marker
- *  inside it, so the two kinds of span never cross. `group` gathers the moved words, as byPhrase does. */
-function editionDiffHtml(was,now,pairs,words,group){
+ *  inside it, so the two kinds of span never cross. */
+function editionDiffHtml(was,now,pairs,words){
   const marker=new Map(pairs||[]);
   const split=s=>{
     let text=""; const at=[];
@@ -165,8 +175,7 @@ function editionDiffHtml(was,now,pairs,words,group){
       html+=esc(b.text.slice(pos,next)); pos=next;
     }
   };
-  const ops=wordDiff(a.text,b.text);
-  (group ? group(ops) : ops).forEach(o=>{
+  wordDiff(a.text,b.text).forEach(o=>{
     if(o.op==="del"){
       marked=true;
       html+='<del class="e-del"><span class="e-vh">'+esc(words.del)+'</span>'+esc(o.text)+'</del>';
@@ -193,6 +202,7 @@ export {
   forgetEditionMarks,
   keepEditionMarks,
   keepMarksHere,
+  dropRestoredMark,
   putEditionMarksBack,
   editionMarkOf,
   editionCurrent,
