@@ -500,8 +500,10 @@ function mtGridHtml(){
       /* The readings stay plain data; the PANEL translates them. The value goes through t()
          too - a plain word like "on" has a Polish form, a measurement like "1280 x 800" has
          no entry and falls through unchanged, which is exactly the fallback rule. */
+      const said=x.said!=null ? x.said : tc("maintenance",x.v);
+      /* A path or an address is read in the fixed face, everything else as text. */
       html+='<div class="mt-row"><span class="k">'+esc(tc("maintenance",x.k))+'</span>'
-        +'<span class="v'+(x.warn?" mt-warn":"")+'">'+esc(x.said!=null ? x.said : tc("maintenance",x.v))+'</span></div>';
+        +'<span class="v'+(x.warn?" mt-warn":"")+(/\\|:\/\//.test(String(said))?" rf-path":"")+'">'+esc(said)+'</span></div>';
     }
   });
   if(open) html+='</div>';

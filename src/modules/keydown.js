@@ -5,7 +5,7 @@ import { dismissModal, edF6, edKeys, edOpenNow, modalFront, modalTabTarget, open
 import { ctxEditorAct } from "./context-menu.js";
 import { closeFactsPanel, factsPanelOpen } from "./facts.js";
 import { openMaintenance } from "./maintenance.js";
-import { openSettings } from "./settings.js";
+import { openSettings, shortcutSaved } from "./settings.js";
 import { SC_DEFS, chordFromEvent, chordsEqual, cloneChord, eventMatchesAction,
   fieldKeyRefusal, formatChord, isRefusedChord, saveShortcuts, scTake } from "./shortcuts.js";
 import { scCaptureId, scRepaint, scStopCapture, scListShown } from "./shortcuts-list.js";
@@ -101,8 +101,9 @@ function wireCaptureKeydown(){
       e.preventDefault(); e.stopPropagation();
       const d=SC_DEFS.find(x=>x.id===id);
       scTake(id,cloneChord(d.def));
-      scStopCapture(); saveShortcuts(); if(scRepaint) scRepaint();
-      toast("Back to the default");
+      scStopCapture();
+      const back=saveShortcuts(); if(scRepaint) scRepaint();
+      if(shortcutSaved(id,back)) toast("Back to the default");
       return;
     }
     /* THE FIXED KEYS ARE NOT ON OFFER: the list says they keep their own meanings, and the sweep
@@ -115,9 +116,9 @@ function wireCaptureKeydown(){
     }
     scTake(id,chord);
     scStopCapture();
-    saveShortcuts();
+    const held=saveShortcuts();
     if(scRepaint) scRepaint();
-    toast(t("Saved {KEY}").replace("{KEY}",formatChord(chord)));
+    if(shortcutSaved(id,held)) toast(t("Saved {KEY}").replace("{KEY}",formatChord(chord)));
   }, true);
 }
 

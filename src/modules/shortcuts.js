@@ -1,4 +1,4 @@
-import { lsGet, lsSet, lsDel } from "./storage.js";
+import { lsGet, lsPut } from "./storage.js";
 import { t, toastRefusal } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { $, intentEl } from "./dom.js";
@@ -277,11 +277,10 @@ function saveShortcuts(){
     const c=scMap[d.id];
     if(!chordsEqual(c,d.def)) out[d.id]=cloneChord(c);
   });
-  try{
-    if(Object.keys(out).length) lsSet("eShortcuts",JSON.stringify(out));
-    else lsDel("eShortcuts");
-  }catch(err){ toastRefusal(t("Could not save shortcuts")); }
-  syncShortcutTitles();
+  /* False where it could not be saved: the keys read back are the stored ones. */
+  const held=lsPut({eShortcuts: Object.keys(out).length ? JSON.stringify(out) : null});
+  if(held) syncShortcutTitles(); else loadShortcuts();
+  return held;
 }
 function scChord(id){
   if(scMap&&scMap[id]) return scMap[id];

@@ -261,6 +261,7 @@ function boot(){
     drawIntentRail: railList.drawIntentRail,
     cardOrderTouched: cardOrder.cardOrderTouched,
     openSettings: settings.openSettings,
+    nameRefused: settings.nameRefused,
     syncAiWords: settings.syncAiWords,
     endTour: tour.endTour,
     startTour: tour.startTour,

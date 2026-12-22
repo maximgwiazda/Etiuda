@@ -1780,6 +1780,23 @@ async function renamePatientlyAsync(from, to) {
     }
   }
 }
+/* WHY THE LAST REFUSED WRITE OF A SETTING WAS REFUSED, for the page to say beside its control: "full", "denied", "held" or "other",
+   and "" where none was refused since it last asked. Windows refuses a rename over a file another program holds with the code it gives
+   for no permission, so the file itself is asked: it opens for a holder that only forbids the rename, and answers EBUSY for one that
+   forbids everything. */
+let saveRefused = "";
+function whyRefused(e) {
+  const code = e && e.code;
+  if (code === "ENOSPC" || code === "EDQUOT") return "full";
+  if (code === "EBUSY") return "held";
+  if (code === "EROFS") return "denied";
+  if (code !== "EACCES" && code !== "EPERM") return "other";
+  if (e.syscall !== "rename" || !e.dest) return "denied";
+  try { fs.closeSync(fs.openSync(e.dest, "r+")); return "held"; }
+  catch (x) { return x.code === "EBUSY" ? "held" : "denied"; }
+}
+function saveRefusedBy(e) { saveRefused = whyRefused(e); }
+function takeSaveRefused() { const w = saveRefused; saveRefused = ""; return w; }
 /* A temporary name no other writer can have: this process, a count of its own writes, and random bytes. The shell loads
    no module it did not have (pick 5c), so no thread id: the count and the random part already set two writers apart. */
 let tempCount = 0;
@@ -7904,6 +7921,7 @@ function writeDesk(text, from) {
     }
     return true;
   } catch (e) {
+    saveRefusedBy(e);
     console.error("etiuda: the desk could not be written - " + e.message);
     return false;
   }
@@ -7970,6 +7988,7 @@ function patchDesk(text, page) {
     }
     return true;
   } catch (e) {
+    saveRefusedBy(e);
     console.error("etiuda: the desk could not be written - " + e.message);
     return false;
   }
@@ -8163,6 +8182,7 @@ function dropSessionStorage() {
   try { fs.rmSync(path.join(app.getPath("userData"), "Session Storage"), { recursive: true, force: true }); }
   catch (e) { console.error("etiuda: Session Storage could not be cleared - " + e.message); }
 }
+ipcMain.on("etiuda:save-why", (e) => { e.returnValue = fromEngine(e) ? takeSaveRefused() : ""; });
 ipcMain.on("etiuda:desk-refused", (e) => {
   e.returnValue = fromEngine(e) ? JSON.stringify(deskRefused) : "[]";
 });
@@ -8411,14 +8431,15 @@ ipcMain.on("etiuda:close-answer", (e, a) => {
 /* Start with Windows is Windows' own login item, and on Linux an autostart file, each read back from there, never a desk key. */
 ipcMain.on("etiuda:login-item-set", (e, on) => {
   if (!fromEngine(e)) return;
+  takeSaveRefused(); /* Windows can leave the item as it was without saying why: an earlier cause must not stand for it. */
   if (process.platform === "linux") {
     try { setStartOnLinux(!!on); }
-    catch (err) { console.error("etiuda: start on signing in could not be changed - " + err.message); }
+    catch (err) { saveRefusedBy(err); console.error("etiuda: start on signing in could not be changed - " + err.message); }
     return;
   }
   if (process.platform !== "win32") return;
   try { setStartWithWindows(!!on); }
-  catch (err) { console.error("etiuda: start with Windows could not be changed - " + err.message); }
+  catch (err) { saveRefusedBy(err); console.error("etiuda: start with Windows could not be changed - " + err.message); }
 });
 ipcMain.on("etiuda:login-item-state", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
@@ -13367,7 +13388,7 @@ function storeState() {
 }
 function storeSave() {
   try { writeReplacing(path.join(app.getPath("userData"), STORE_FILE), storeFileText(storeState())); return true; }
-  catch (e) { console.error("etiuda: the store's state could not be kept - " + e.message); return false; }
+  catch (e) { saveRefusedBy(e); console.error("etiuda: the store's state could not be kept - " + e.message); return false; }
 }
 /* PersonalStore, REG_SZ, read beside the managed six and apart from them, so nothing managedPolicyFrom answers changes; undefined
    where unset. */
@@ -13808,6 +13829,10 @@ async function storeSetNow(what) {
   if (storePolicyNow().held) return storeView(); /* plant:store-set-held */
   if (!storeOffered()) return storeView(); /* plant:set-offer */
   if (what !== "on" && what !== "here" && what !== "everywhere") return storeView();
+  /* The switch is recorded before anything follows it: a state that cannot be kept leaves sync as it was. */
+  const switched = storeState(), wasOff = switched.off;
+  if (what === "on") delete switched.off; else switched.off = true;
+  if (!storeSave()) { if (wasOff === undefined) delete switched.off; else switched.off = wasOff; return storeView(); } /* plant:store-switch-kept */
   /* A look still out when the switch moves is no longer this desk's (storeLookNow ours), and on starts a look of its own. */
   const out = storeFlight, at = storeSwitchNo;
   storeSwitchNo++;
@@ -15188,7 +15213,7 @@ function readWindowMeta() {
 function patchWindowMeta(extra) {
   try {
     writeReplacing(windowFile(), JSON.stringify(Object.assign({}, readWindowMeta(), extra)));
-  } catch (e) { console.error("etiuda: the window file could not be written - " + e.message); }
+  } catch (e) { saveRefusedBy(e); console.error("etiuda: the window file could not be written - " + e.message); }
 }
 /* Pure, for tests/test.js. The saved rectangle on the work area it overlaps most, moved and cut
    to lie wholly inside it; where it overlaps none, the opening size centred on the primary. */
@@ -15632,14 +15657,14 @@ const deskReorder = deskAi.createReorder({ config: deskAiSendConfig, fetch: desk
 /* THE PERSON'S OWN SWITCH FOR REWORDING, fail closed: on only where the desk has never been told otherwise (no file: ENOENT) or the file
    says on in its own kind and format. Once a person has turned it off, nothing short of their turning it on can make the desk send their
    words: a file that cannot be read for any other reason (busy, no access, a torn write), is not this desk's own, or says nothing about
-   the choice reads as off, and so does a switch whose write did not land (rewordOffNow). Kept in desk-reword.json beside the desk's other
+   the choice reads as off. A choice that could not be written changes nothing, so Settings shows what holds. Kept in desk-reword.json beside the desk's other
    settings, written as they are (a temporary file and a rename, writeReplacing), on this computer alone and never shared with the
    organisation; read at each use so a press, an opening and the page's question all see the one answer. It reads nothing of deskAiConfig
    and is read by nothing that orders results. Off, Reword and "Your own words?" are absent and no reword request is made. */
 const DESK_REWORD_FILE = "desk-reword.json";
 const DESK_REWORD_KIND = "etiuda-desk-reword";
 let rewordOffNow = false;
-/* "on", "off" (the person turned it off: a file of the desk's own kind that says so, or a write that did not land) or "unreadable"
+/* "on", "off" (the person turned it off: a file of the desk's own kind that says so, or a turn off written in this run) or "unreadable"
    (everything else but a file never written), which behaves as off and is said as "not available", never as the person's choice. */
 function rewordSwitch() {
   if (rewordOffNow) return "off";
@@ -15731,8 +15756,9 @@ ipcMain.on("etiuda:reword-set", (e, on) => {
   const wasOff = rewordOffNow;
   e.returnValue = true;
   rewordOffNow = !on;
-  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { e.returnValue = false; if (on) rewordOffNow = wasOff; }
-  if (!on) { pickReworded = ""; pickRewordN++; }
+  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); }
+  catch (x) { saveRefusedBy(x); e.returnValue = false; rewordOffNow = wasOff; }
+  if (e.returnValue && !on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */
 let deskTouches = 0, pickTouches = 0;

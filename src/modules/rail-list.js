@@ -5,7 +5,7 @@ import { ICON_EYE_OPEN, ICON_EYE_SHUT, ICON_EDIT, ICON_STAR_ON, ICON_STAR_OFF } 
 import { intentPickedLine, intentRows, fill } from "./intent-text.js";
 import { mgReduceMotion, E_EASE, M_MS } from "./motion.js";
 import { scheduleTabSave, activeHeard } from "./tabs.js";
-import { t, toast } from "./ui-lang.js";
+import { t, toast, toastUnsaved } from "./ui-lang.js";
 import { foldDiacritics, splitWords, wordMatchesTerm } from "./words.js";
 import { isIntentFavourite, ePackEpoch, pack, saveStats } from "./pack.js";
 import { bumpMiss } from "./desk-stats.js";
@@ -679,7 +679,7 @@ function wireRailPointer(){
       const b=e.target.closest("#railPinBtn");
       if(b){
         e.preventDefault(); e.stopPropagation();
-        toggleRailLock();
+        if(!toggleRailLock()){ toastUnsaved(); return; }
         // The click that changes the state is the one that plays it - boot's sync stays still.
         b.classList.remove("e-lock-shut","e-lock-open");
         void b.offsetWidth;

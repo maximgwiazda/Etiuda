@@ -1,4 +1,5 @@
-import { lsGet, lsSet } from "./storage.js";
+import { lsGet, lsSet, lsPut } from "./storage.js";
+import { toastUnsaved } from "./ui-lang.js";
 import { mgReduceMotion, M_MS } from "./motion.js";
 
 /* Theme follows the SYSTEM until the user says otherwise; a stored choice always wins
@@ -111,8 +112,8 @@ function wireThemeBtn(){
        clears eTheme with every other e* key, so a wiped Etiuda follows the system again. Under
        the shell the stored key is what turns the window's material, sent without waiting. */
     const nx=shownTheme()==="dark"?"light":"dark";
+    if(!lsPut({eTheme:nx})){ toastUnsaved(); return; } /* plant:theme-choice-saved */
     paintTheme(nx);
-    lsSet("eTheme",nx); /* plant:theme-choice-saved */
     noteRoll();
   };
 }

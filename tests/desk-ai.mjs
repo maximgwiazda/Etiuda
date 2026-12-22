@@ -1616,8 +1616,8 @@ await block(async () => {
 });
 
 /* dw10: THE SWITCH READS FAIL CLOSED. Once a person has turned rewording off, nothing short of their turning it on can make the desk send
-   their words: a file the desk cannot read for any reason but its never having been written, one that is not its own kind or format, or a
-   write that did not land when they turned it off, all behave as off: the offer absent, both doors refusing, the stand-in service recording
+   their words: a file the desk cannot read for any reason but its never having been written, or one that is not its own kind or format,
+   behaves as off: the offer absent, both doors refusing, the stand-in service recording
    nothing. Only a file never written (ENOENT) is on, as the desk is for a person who never touched the switch. */
 const BROKEN = name => err => new Proxy(fs, { get: (t, k) => k === "readFileSync" ? (f, ...a) => { if (/desk-reword\.json$/.test(String(f))) { const e = new Error(err); e.code = err; throw e; } return t.readFileSync(f, ...a); } : t[k] });
 const shut = d => d.rewords.length === 0 && !("reword" in d.open) && d.fromPick && d.fromPick.ok === false && d.fromDesk.ok === false
@@ -1638,8 +1638,9 @@ await block(async () => {
   const enoent = await rewordSwitchDrive({ fs: BROKEN()("ENOENT") }), never = await rewordSwitchDrive({});
   const FAILING_WRITE = new Proxy(fs, { get: (t, k) => k === "writeFileSync" ? (f, ...a) => { if (/desk-reword\.json/.test(String(f))) { const e = new Error("EACCES"); e.code = "EACCES"; throw e; } return t.writeFileSync(f, ...a); } : t[k] });
   const unwritten = await rewordSwitchDrive({ fs: FAILING_WRITE, offFirst: true });
-  check(enoent.rewords.length === 2 && enoent.open.reword && enoent.state.rewordOn === true && never.rewords.length === 2 && never.state.rewordOn === true && shut(unwritten),
-    "dw10c ENOENT alone reads as on (a file never written, or the stand-in's ENOENT), and a switch turned off whose write did not land is off all the same: "
+  check(enoent.rewords.length === 2 && enoent.open.reword && enoent.state.rewordOn === true && never.rewords.length === 2 && never.state.rewordOn === true
+    && unwritten.rewords.length === 2 && unwritten.state.rewordOn === true,
+    "dw10c ENOENT alone reads as on (a file never written, or the stand-in's ENOENT), and a switch turned off whose write did not land stays on, as Settings shows it: "
     + JSON.stringify({ enoent: enoent.rewords.length, never: never.rewords.length, unwritten: { rewords: unwritten.rewords.length, offered: "reword" in unwritten.open, state: unwritten.state } }));
   if (PLANTS_OFF) skipPlant("dw10p the old fail-open read put back (ETIUDA_PLANTS=off)");
   else {

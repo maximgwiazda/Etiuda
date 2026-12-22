@@ -3955,7 +3955,6 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
-.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -5587,6 +5586,64 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
    a percentage resolves against the containing block. The max() is the whole guard: below
    the width where 105ch fits it returns the 44px floor, so narrow windows are untouched. */
 .txt{padding-right:max(44px,calc(100% - 105ch - 41px))}
+/* ---------- Settings and Maintenance: what the set pages' block does not say ---------- */
+:is(.sx:not(.lm),.sx.lm-mt) .sx-page :is(.lede,.mt-sub){margin:0 0 14px}
+.sx:not(.lm) .sx-page>.lede:has(+.sx-all){margin-bottom:26px}
+.sx.lm-mt[data-page="health"] #mtLede{display:none}
+.sx:not(.lm) .sx-page>h2.sx-found{margin-bottom:26px}
+.sx:not(.lm) .sx-block>h3{margin:0 0 10px}
+.sx:not(.lm) .sx-all{gap:26px 14px}
+.sx:not(.lm) .sx-group>h3,.sx:not(.lm) .sx-lookside>h3,.sx:not(.lm) .sc-group>h3{margin:0 0 8px}
+.sx:not(.lm) .sc-sep small{font:400 13px/19px var(--sans);letter-spacing:0;text-transform:none;display:block;margin-top:4px}
+.sx:not(.lm) .sx-tiles .sx-card>.set-row,.sx:not(.lm) .sx-tiles .sx-card>.set-row:first-child{border-radius:var(--radius);min-height:0}
+.sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)){border-radius:var(--radius)}
+.sx:not(.lm) .sc-groups .sc-card{border-radius:var(--radius)}
+.sx:not(.lm) .sx-tiles .sx-card{gap:14px}
+.sx:not(.lm) .sx-group,.sx:not(.lm) .sx-block .sx-group{margin:0 0 14px}
+.sx:not(.lm) .sx-group>.sx-card.sx-more{margin-top:14px}
+.sx:not(.lm) .sx-look{column-gap:14px}
+.sx:not(.lm) .sc-group{margin:0 0 14px}
+.sx:not(.lm) .sx-page .sgn-top{padding:14px 18px;margin:0 0 14px}
+.sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0}
+.sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{padding-top:4px;padding-bottom:4px}
+.sx:not(.lm) .sx-page .sc-note,.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .sgn-id b,.sx:not(.lm) .sx-page .set-row[data-team-row]>.set-label{font:400 17px/22px var(--sans-display)}
+.sx:not(.lm) .sx-page .sgn-id small{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .set-ctl :is(select,input[type=text]){height:30px;box-sizing:border-box;border-radius:8px}
+.sx:not(.lm) .sx-page .set-ctl select{padding-top:0;padding-bottom:0}
+.sx:not(.lm) .sx-tiles .sx-card:has(.about-in){grid-template-columns:minmax(0,1fr)}
+/* A long combination keeps inside its key, and every key is one size: the button is as wide as its keys need. */
+.sx:not(.lm) .sx-page .set-seg{min-height:30px;border-radius:8px}
+.sx:not(.lm) .sx-page .sc-row .sc-binds{width:auto;max-width:none;min-width:max-content}
+.sx:not(.lm) .sx-page .sc-row .sc-bind,.sx:not(.lm) .sx-page .sc-row .sc-bind.sc-long{flex:0 0 auto;min-width:75px;min-height:30px;box-sizing:border-box;border-radius:8px;font-size:12px;padding:6px 9px}
+.sx:not(.lm) .sx-page .ai-state{height:22px;padding:0 9px;font:600 12.5px/16px var(--sans)}
+:is(.sx:not(.lm),.sx.lm-mt) .sx-page :is(.sgn-val,.set-ctl,.mt-row,.mt-tab,.mt-h small){font-variant-numeric:tabular-nums}
+.sx:not(.lm) .sx-page .sgn-val{font:13px/19px var(--sans);color:var(--dim)}
+.sx:not(.lm) .sx-page .ai-model{padding:14px 18px}
+.sx:not(.lm) .sx-page .ai-name{font:400 17px/22px var(--sans-display)}
+.sx:not(.lm) .sx-page .ai-facts>div{padding:10px 18px}
+.sx:not(.lm) .sx-page .ai-facts dd{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-health{gap:14px;margin:0 0 14px}
+.sx.lm-mt .mt-h{padding:10px 18px}
+.sx.lm-mt .mt-h b{font:600 14px/20px var(--sans)}
+.sx.lm-mt .mt-h small{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-grid{column-gap:14px}
+.sx.lm-mt .mt-sec{margin:0 0 14px}
+.sx.lm-mt[data-page="find"] .mt-grid{row-gap:14px}
+.sx.lm-mt[data-page="find"] .mt-sec.mt-hit{margin:0}
+.sx.lm-mt .mt-sec h3{margin:0;padding:12px 18px 6px}
+.sx.lm-mt .mt-row{min-height:43px;box-sizing:border-box;align-items:center;padding:10px 18px;font:13px/19px var(--sans)}
+.sx.lm-mt .mt-row .v{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-row .v.rf-path{font:12px/19px var(--mono)}
+.sx.lm-mt .mt-tab{padding:10px 18px;font:13px/19px var(--sans)}
+.sx.lm-mt .mt-tab .h{font:600 11.5px/19px var(--sans)}
+.sx.lm-mt .mt-reset{padding:14px 0 10px;margin-top:0}
+/* A setting that could not be saved says so in its own row. */
+.sx:not(.lm) .sx-page :is(.set-label,.sc-label) small.set-unsaved{display:block;color:#c22b2b;font:13px/19px var(--sans)}
+:root:not([data-theme=light]) .sx:not(.lm) .sx-page :is(.set-label,.sc-label) small.set-unsaved{color:#ff8a80}
+@container sxpage (max-width:480px){.sx:not(.lm) .set-row{padding-left:12px;padding-right:12px}}
+.sx:not(.lm) .sx-block .sx-group:last-child{margin-bottom:0}
+.sx:not(.lm) .sx-page .sgn-say+.sgn-provs{margin-top:10px}
 }
 </style>
 <!-- THE FLIP'S HOLD: enabled by theme.js for a theme press's own two frames and disabled otherwise.
@@ -7598,12 +7655,15 @@ What is typed here stays in this browser.`;
     eResetClear: () => eResetClear,
     eResetKey: () => eResetKey,
     eSaveTrouble: () => eSaveTrouble,
+    eSaveWhy: () => eSaveWhy,
     eWhenStored: () => eWhenStored,
     layerNsOf: () => layerNsOf,
     lsDel: () => lsDel,
     lsGet: () => lsGet,
     lsKeys: () => lsKeys,
+    lsPut: () => lsPut,
     lsSet: () => lsSet,
+    lsTry: () => lsTry,
     lyDel: () => lyDel,
     lyGet: () => lyGet,
     lySet: () => lySet,
@@ -7654,6 +7714,7 @@ What is typed here stays in this browser.`;
     "startTour",
     "tourActive",
     "openSettings",
+    "nameRefused",
     "cardOrderTouched",
     "railDecorate",
     "drawIntentRail",
@@ -7780,7 +7841,8 @@ What is typed here stays in this browser.`;
   var eDeskCarried = /* @__PURE__ */ new Map();
   var eDeskSeen = 0;
   var eDeskBehind = /* @__PURE__ */ new Map();
-  function deskPatchSend(all) {
+  var eDeskTrying = /* @__PURE__ */ new Map();
+  function deskPatchSend(all, mine) {
     const n = ++eDeskSent, keys = new Set(eDeskOwed), out = {}, took = {};
     if (all) eDeskCarried.forEach((m, k) => keys.add(k));
     eDeskOwed.clear();
@@ -7796,8 +7858,21 @@ What is typed here stays in this browser.`;
       p = false;
     }
     const heard = (ok) => keys.forEach((k) => {
+      const tried = eDeskTrying.get(k);
+      if (tried && ok) tried.held = out[k];
       if (eDeskCarried.get(k) !== n) return;
       eDeskCarried.delete(k);
+      if (!ok && mine && mine.has(k)) return;
+      if (tried && !ok) {
+        if (eDeskOwed.has(k)) return;
+        eDeskTrying.delete(k);
+        if (tried.held === null) delete E_DESK.map[k];
+        else E_DESK.map[k] = tried.held;
+        storedHeard(n, k, false);
+        tried.refused();
+        return;
+      }
+      if (tried && !eDeskOwed.has(k)) eDeskTrying.delete(k);
       if (!ok) eDeskOwed.add(k);
       noteSave(ok, k);
       storedHeard(n, k, ok);
@@ -7809,10 +7884,10 @@ What is typed here stays in this browser.`;
     Promise.resolve(p).then((ok) => heard(ok !== false), () => heard(false));
     return true;
   }
-  function deskSave() {
+  function deskSave(mine) {
     eDeskDue = false;
     if (E_DESK.unread) return false;
-    if (E_DESK.patch) return deskPatchSend(true);
+    if (E_DESK.patch) return deskPatchSend(true, mine);
     const n = ++eDeskSent;
     let ok;
     try {
@@ -7820,7 +7895,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
       ok = false;
     }
-    deskHeard(n, ok);
+    if (ok || !mine) deskHeard(n, ok);
     return ok;
   }
   function deskHeard(n, ok) {
@@ -8091,6 +8166,70 @@ What is typed here stays in this browser.`;
     if (ok || !own) noteSave(ok, k);
     return ok;
   }
+  function lsPut(changes) {
+    if (eWiping) return false;
+    const keys = Object.keys(changes), was = {};
+    keys.forEach((k) => {
+      was[k] = lsGet(k);
+    });
+    const put2 = (to, set2, del2) => keys.forEach((k) => {
+      if (to[k] === null) del2(k);
+      else set2(k, String(to[k]));
+    });
+    if (E_DESK) {
+      if (E_DESK.unread) return false;
+      const mine = new Set(keys.filter((k) => !eDeskOwed.has(k) && !eDeskCarried.has(k) && !(eUnsaved && eUnsaved.has(k))));
+      const set2 = (k, v) => {
+        E_DESK.map[k] = v;
+      }, del2 = (k) => {
+        delete E_DESK.map[k];
+      };
+      put2(changes, set2, del2);
+      keys.forEach((k) => eDeskOwed.add(k));
+      if (deskSave(mine)) return true;
+      put2(was, set2, del2);
+      return false;
+    }
+    if (!E_LS_OK) {
+      put2(changes, (k, v) => {
+        E_MEM[k] = v;
+      }, (k) => {
+        delete E_MEM[k];
+      });
+      return true;
+    }
+    const set = (k, v) => localStorage.setItem(k, v), del = (k) => localStorage.removeItem(k);
+    try {
+      put2(changes, set, del);
+      return true;
+    } catch (e) {
+      try {
+        put2(was, set, del);
+      } catch (x) {
+      }
+      return false;
+    }
+  }
+  function lsTry(k, v, refused) {
+    if (eWiping) return;
+    if (E_DESK && !E_DESK.unread && E_DESK.patch) {
+      const t2 = eDeskTrying.get(k) || { held: k in E_DESK.map ? E_DESK.map[k] : null };
+      t2.refused = refused;
+      eDeskTrying.set(k, t2);
+      E_DESK.map[k] = String(v);
+      eDeskOwed.add(k);
+      deskSoon();
+      return;
+    }
+    if (!lsPut({ [k]: v })) refused();
+  }
+  function eSaveWhy() {
+    try {
+      return E_DESK && typeof E_DESK.host.saveWhy === "function" ? String(E_DESK.host.saveWhy() || "") : "";
+    } catch (e) {
+      return "";
+    }
+  }
   function lsDel(k) {
     if (eHandedOver) return;
     if (E_DESK && E_DESK.unread) {
@@ -8288,10 +8427,12 @@ What is typed here stays in this browser.`;
     toastHtml: () => toastHtml,
     toastRefusal: () => toastRefusal,
     toastSerial: () => toastSerial,
+    toastUnsaved: () => toastUnsaved,
     translateChrome: () => translateChrome,
     translateTree: () => translateTree,
     uiLang: () => uiLang,
-    uiLangKnown: () => uiLangKnown
+    uiLangKnown: () => uiLangKnown,
+    unsavedWords: () => unsavedWords
   });
 
   // src/modules/cut-text.js
@@ -9165,6 +9306,9 @@ What is typed here stays in this browser.`;
     "Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.": "Usuwa ten katalog z listy na tym stanowisku. Plik, z którego pochodzi, zostaje na swoim miejscu, a zmiany wprowadzone tutaj są zachowane.",
     "Choose the folder Etiuda Desk reads catalog files from": "Wybierz folder, z którego Etiuda Desk czyta pliki katalogów",
     "That setting could not be saved.": "Nie udało się zapisać tego ustawienia.",
+    "Not saved. The disk is full.": "Nie zapisano. Dysk jest pełny.",
+    "Not saved. There is no permission to write the file.": "Nie zapisano. Brak uprawnień do zapisu pliku.",
+    "Not saved. Another program is holding the file.": "Nie zapisano. Plik jest używany przez inny program.",
     "{FILE} is not a catalog file Etiuda can read.": "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
     "It holds no list of replies.": "Nie zawiera listy odpowiedzi.",
     "It holds no replies.": "Nie zawiera żadnej odpowiedzi.",
@@ -10100,7 +10244,6 @@ What is typed here stays in this browser.`;
     "Installing Etiuda Desk {VERSION} or newer opens them as they were.": "Po zainstalowaniu Etiudy Desk w wersji {VERSION} lub nowszej otworzą się bez zmian.",
     "This desk's settings were saved by a newer Etiuda Desk, so this version leaves them untouched and does not start over.": "Ustawienia tego stanowiska zapisała nowsza wersja Etiudy Desk, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
     "Installing the newest Etiuda Desk opens them as they were.": "Po zainstalowaniu najnowszej wersji Etiudy Desk otworzą się bez zmian.",
-    "Could not save shortcuts": "Nie udało się zapisać skrótów",
     "Could not save the catalog, perhaps because the browser's storage is full.": "Nie udało się zapisać katalogu; możliwe, że pamięć przeglądarki jest pełna.",
     "Could not save the catalog file, because Etiuda Desk cannot write {FILE}.": "Nie udało się zapisać pliku katalogu: Etiuda Desk nie może zapisywać do {FILE}.",
     "This browser is not storing anything, so a catalog cannot be kept here": "Ta przeglądarka niczego nie zapisuje, więc nie można tu zachować katalogu",
@@ -10301,8 +10444,9 @@ What is typed here stays in this browser.`;
     "Off, it matches words only.": "Wyłączone dopasowuje tylko słowa.",
     /* The organisation's model (board 992): the copywriter's words, but for the lines marked as placeholders. */
     "The model that ranks search and suggestions": "Model, który ustala kolejność wyszukiwania i propozycji",
-    "The built-in model works on this computer only.": "Wbudowany model działa wyłącznie na tym komputerze.",
-    "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do {HOST} i nigdzie indziej.",
+    "Suggestions and search by meaning are off.": "Propozycje i wyszukiwanie według znaczenia są wyłączone.",
+    "Suggestions and search send text to {HOST}, as the organisation has set.": "Propozycje i wyszukiwanie wysyłają tekst do {HOST}, zgodnie z ustawieniem organizacji.",
+    "Suggestions and search work on this computer.": "Propozycje i wyszukiwanie działają na tym komputerze.",
     "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}": "Zasady grupy ustawiają dla usługi AI wartość, której Etiuda Desk nie może użyć, więc zostaje pominięta: {NAME}",
     "Another OpenAI-compatible service": "Usługa zgodna z OpenAI",
     "Model": "Model",
@@ -10318,7 +10462,6 @@ What is typed here stays in this browser.`;
     "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
     "organisation's model not answering, word matches only": "model organizacji nie odpowiada, tylko dopasowanie słów",
     "{HOST} has not answered three times in a row, so the search matches words alone, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc wyszukiwanie dopasowuje tylko słowa, a stanowisko zapyta {HOST} ponownie za minutę.",
-    "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.": "Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany na tym komputerze.",
     // placeholder: the copywriter's, this line, which her words do not cover
     "General": "Ogólne",
     "Notifications": "Powiadomienia",
@@ -11259,6 +11402,12 @@ What is typed here stays in this browser.`;
   }
   function toastRefusal(m) {
     toast(m, TOAST_REFUSAL_MS, true);
+  }
+  function unsavedWords(why) {
+    return why === "full" ? t("Not saved. The disk is full.") : why === "denied" ? t("Not saved. There is no permission to write the file.") : why === "held" ? t("Not saved. Another program is holding the file.") : t("That setting could not be saved.");
+  }
+  function toastUnsaved() {
+    toastRefusal(unsavedWords(eSaveWhy()));
   }
   var T_CTX = "␟";
   function tc(ctx, en) {
@@ -15171,13 +15320,10 @@ What is typed here stays in this browser.`;
       const c = scMap[d.id];
       if (!chordsEqual(c, d.def)) out[d.id] = cloneChord(c);
     });
-    try {
-      if (Object.keys(out).length) lsSet("eShortcuts", JSON.stringify(out));
-      else lsDel("eShortcuts");
-    } catch (err) {
-      toastRefusal(t("Could not save shortcuts"));
-    }
-    syncShortcutTitles();
+    const held2 = lsPut({ eShortcuts: Object.keys(out).length ? JSON.stringify(out) : null });
+    if (held2) syncShortcutTitles();
+    else loadShortcuts();
+    return held2;
   }
   function scChord(id) {
     if (scMap && scMap[id]) return scMap[id];
@@ -17499,7 +17645,10 @@ What is typed here stays in this browser.`;
     return v != null ? String(v).trim() : "";
   }
   function setAgentName(v) {
-    lsSet(E_AGENT_KEY, String(v || ""));
+    lsTry(E_AGENT_KEY, String(v || ""), () => {
+      renderFillsSoon();
+      hooks.nameRefused();
+    });
     renderFillsSoon();
   }
   function readAgentAuto() {
@@ -17513,7 +17662,8 @@ What is typed here stays in this browser.`;
     }
   }
   function typeAgentName(v) {
-    lsSet(E_AGENT_AUTO_KEY, "typed");
+    lsTry(E_AGENT_AUTO_KEY, "typed", () => {
+    });
     setAgentName(v);
   }
   function agentNameNote() {
@@ -19411,17 +19561,15 @@ What is typed here stays in this browser.`;
     return String(accel || "").split("+").map((k) => k === "Control" ? "Ctrl" : k).join("+");
   }
   var E_AI_OFF_KEY = "eAiOff";
-  var aiOffHere = false;
   var aiDeskShut = null;
   function eAiOn() {
     if (aiDeskShut === null) aiDeskShut = eDeskShut();
-    return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY) !== "1";
+    return !aiDeskShut && lsGet(E_AI_OFF_KEY) !== "1";
   }
   function eAiSet(on) {
-    const held2 = lsSet(E_AI_OFF_KEY, on ? "0" : "1", true);
-    aiOffHere = !on && !held2;
+    if (!lsPut({ [E_AI_OFF_KEY]: on ? "0" : "1" })) return false;
     eTellAi();
-    return held2;
+    return true;
   }
   function eAiModel() {
     const st = eAsk("aiState");
@@ -29137,14 +29285,15 @@ What is typed here stays in this browser.`;
     toast(railWanted() ? "Scenario panel shown" : "Scenario panel hidden");
   }
   function toggleRailLock() {
-    lsSet("eRailLock", railLocked() ? "0" : "1");
-    if (railLocked() && !railWanted()) lsSet("eRail", "1");
+    const lock = !railLocked();
+    if (!lsPut(lock && !railWanted() ? { eRailLock: "1", eRail: "1" } : { eRailLock: lock ? "1" : "0" })) return false;
     syncRailLayout();
     hooks.drawIntentRail();
     hooks.render();
     syncLayoutPrefs();
     schedulePillsCollapse();
     toast(railLocked() ? railWanted() ? "Scenario panel locked - open, and fixed width" : "Scenario panel locked off - hold Ctrl to show it" : railWanted() ? "Scenario panel unlocked - may auto-hide, width draggable" : "Scenario panel unlocked - hover the left edge to show it");
+    return true;
   }
   function syncRailPinBtn() {
     const btn = $("#railPinBtn");
@@ -30579,7 +30728,10 @@ What is typed here stays in this browser.`;
         if (b) {
           e.preventDefault();
           e.stopPropagation();
-          toggleRailLock();
+          if (!toggleRailLock()) {
+            toastUnsaved();
+            return;
+          }
           b.classList.remove("e-lock-shut", "e-lock-open");
           void b.offsetWidth;
           b.classList.add(railLocked() ? "e-lock-shut" : "e-lock-open");
@@ -41483,8 +41635,11 @@ What is typed here stays in this browser.`;
     if (!btn) return;
     btn.onclick = () => {
       const nx = shownTheme() === "dark" ? "light" : "dark";
+      if (!lsPut({ eTheme: nx })) {
+        toastUnsaved();
+        return;
+      }
       paintTheme(nx);
-      lsSet("eTheme", nx);
       noteRoll();
     };
   }
@@ -41954,7 +42109,8 @@ What is typed here stays in this browser.`;
         const th = (w) => '<span class="h">' + esc(tc("maintenance", w)) + "</span>";
         html += '<div class="mt-tab">' + th("") + x.tab.head.map(th).join("") + x.tab.rows.map((rw) => "<span>" + esc(tc("maintenance", rw[0])) + "</span>" + rw[1].map((v) => "<span>" + esc(String(v)) + "</span>").join("")).join("") + "</div>";
       } else {
-        html += '<div class="mt-row"><span class="k">' + esc(tc("maintenance", x.k)) + '</span><span class="v' + (x.warn ? " mt-warn" : "") + '">' + esc(x.said != null ? x.said : tc("maintenance", x.v)) + "</span></div>";
+        const said2 = x.said != null ? x.said : tc("maintenance", x.v);
+        html += '<div class="mt-row"><span class="k">' + esc(tc("maintenance", x.k)) + '</span><span class="v' + (x.warn ? " mt-warn" : "") + (/\\|:\/\//.test(String(said2)) ? " rf-path" : "") + '">' + esc(said2) + "</span></div>";
       }
     });
     if (open2) html += "</div>";
@@ -47999,6 +48155,7 @@ What is typed here stays in this browser.`;
     applyPrefs: () => applyPrefs,
     hotkeyFromEvent: () => hotkeyFromEvent,
     hotkeyNoteSay: () => hotkeyNoteSay,
+    nameRefused: () => nameRefused,
     openSettings: () => openSettings,
     repaintScreen: () => repaintScreen,
     resetAllSettings: () => resetAllSettings,
@@ -48007,6 +48164,7 @@ What is typed here stays in this browser.`;
     settingsNavHtml: () => settingsNavHtml,
     settingsPageHtml: () => settingsPageHtml,
     settingsSections: () => settingsSections,
+    shortcutSaved: () => shortcutSaved,
     syncAiWords: () => syncAiWords,
     wireHotkeyRow: () => wireHotkeyRow,
     wireTeamRows: () => wireTeamRows
@@ -48049,7 +48207,7 @@ What is typed here stays in this browser.`;
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(st.door) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow" data-row="hotkey"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(st.door) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
@@ -48080,13 +48238,13 @@ What is typed here stays in this browser.`;
       hotkeyListen(box, false);
       return;
     }
+    const was = hotkeyState().accel;
     Promise.resolve(h.setHotkey(want)).then((r) => {
       if (!(r && r.ok)) {
         if (!(r && r.why === "desktop")) toast(hotkeyWhy(r && r.why, want));
         return void 0;
       }
-      if (accel == null) lsDel(E_HOTKEY_KEY);
-      else lsSet(E_HOTKEY_KEY, accel, true);
+      if (!rowSaved("hotkey", lsPut({ [E_HOTKEY_KEY]: accel == null ? null : accel }))) return Promise.resolve(h.setHotkey(was)).then(() => void 0);
       toast(said2);
       return want;
     }).catch(() => void 0).then((now) => hotkeyListen(box, false, now));
@@ -48158,7 +48316,7 @@ What is typed here stays in this browser.`;
     if (l.relayElsewhere) notes.push(relayElsewhereNote(l));
     const named2 = teamNameOf(l);
     if (named2 && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead));
-    return '<div class="set-row"><div class="set-label">' + (named2 ? "<span data-i18n-skip>" + esc(named2) + "</span>" : esc(teamTitle(l))) + notes.filter(Boolean).map((n) => typeof n === "object" ? '<small title="' + esc(n.tip) + '">' + esc(n.text) + "</small>" : "<small>" + esc(n) + "</small>").join("") + '</div><div class="set-ctl">' + (l.policy || l.waiting ? "" : '<button type="button" class="btn danger" data-leave-team="' + esc(l.team) + '">' + esc(t("Leave this team")) + "</button>") + "</div></div>";
+    return '<div class="set-row" data-team-row><div class="set-label">' + (named2 ? "<span data-i18n-skip>" + esc(named2) + "</span>" : esc(teamTitle(l))) + notes.filter(Boolean).map((n) => typeof n === "object" ? '<small title="' + esc(n.tip) + '">' + esc(n.text) + "</small>" : "<small>" + esc(n) + "</small>").join("") + '</div><div class="set-ctl">' + (l.policy || l.waiting ? "" : '<button type="button" class="btn danger" data-leave-team="' + esc(l.team) + '">' + esc(t("Leave this team")) + "</button>") + "</div></div>";
   }
   var leaveHold = "";
   function leaveThisTeam(team, from) {
@@ -48667,20 +48825,22 @@ What is typed here stays in this browser.`;
     return rows.length ? [{ rows }] : [];
   }
   function aiUseLine(st) {
-    if (!eAiOn()) return t("Off, it matches words only.");
-    const built = aiBuiltinWorks();
-    if (orgRanks(st)) {
-      const why = orgWhy(), host = String(st.host || "");
-      const sent = t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
-      const failed = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : "";
-      return (failed ? sent + " " + failed : sent).split("{HOST}").join(host);
-    }
-    const ignored = st && st.ignored || [];
-    if (st && ignored.length && (st.on || ignored.indexOf("DeskOrganisationModel") > -1))
-      return t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(ignored.join(", "));
-    if (st && st.on && st.keyNoService) return t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.");
-    if (st && st.on) return t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.");
-    return t("The built-in model works on this computer only.");
+    if (!eAiOn()) return t("Suggestions and search by meaning are off.");
+    if (!orgRanks(st)) return t("Suggestions and search work on this computer.");
+    const why = orgWhy(), built = aiBuiltinWorks();
+    const sent = t("Suggestions and search send text to {HOST}, as the organisation has set.");
+    const failed = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : "";
+    return (failed ? sent + " " + failed : sent).split("{HOST}").join(String(st.host || ""));
+  }
+  function aiUsePolicy(st) {
+    const more = [];
+    if (!st) return more;
+    if (st.keyNoService) more.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
+    (st.ignored || []).forEach((n) => more.push(t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
+    return more;
+  }
+  function aiUseHtml(st) {
+    return [aiUseLine(st)].concat(aiUsePolicy(st)).map(esc).join("<br>");
   }
   function aiLede() {
     return eAiModel() && !orgRanks(orgModel()) ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
@@ -48691,7 +48851,7 @@ What is typed here stays in this browser.`;
     const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null;
     if (lede) lede.textContent = aiLede();
     const st = orgModel(), line = box.querySelector('[data-row="aiuse"] .set-label small:not(.set-unsaved)');
-    if (line) line.textContent = aiUseLine(st);
+    if (line) line.innerHTML = aiUseHtml(st);
     const pill = box.querySelector(".ai-state");
     if (pill) {
       pill.textContent = aiStateText(st);
@@ -48744,9 +48904,15 @@ What is typed here stays in this browser.`;
     const card = aiCardHtml(st);
     if (card) groups.push({ head: t("Model"), cls: "ai-card", rows: [{ key: "aimodel", html: card }] });
     if (!eAiModel() && !orgRanks(st)) return groups;
-    return groups.concat([{ head: t("Uses"), rows: [
-      row("aiuse", "ai", t("Suggestions and search by meaning"), aiUseLine(st), onoff("aiuse", eAiOn(), "", ""))
-    ].concat(rw.at ? [
+    const use = row(
+      "aiuse",
+      "ai",
+      t("Suggestions and search by meaning"),
+      [aiUseLine(st)].concat(aiUsePolicy(st)).join(" "),
+      onoff("aiuse", eAiOn(), aiUseLine(st), t("Off, it matches words only."))
+    );
+    use.hintHtml = aiUseHtml(st);
+    return groups.concat([{ head: t("Uses"), rows: [use].concat(rw.at ? [
       /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
          elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
       row(
@@ -48981,6 +49147,7 @@ What is typed here stays in this browser.`;
     const was = sxOn, had = !!sxQuery;
     sxOn = "";
     sxQuery = "";
+    sxUnsaved.clear();
     const host = settingsHost();
     if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
@@ -48997,6 +49164,7 @@ What is typed here stays in this browser.`;
     const had = !!sxQuery;
     sxOn = id;
     sxQuery = "";
+    sxUnsaved.clear();
     const host = settingsHost();
     if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
@@ -49104,6 +49272,7 @@ What is typed here stays in this browser.`;
     wirePage(box);
     translateTree(box);
     syncAgentNameBubble(box);
+    sayUnsaved();
     if (whyWas) syncWhyOpen(box.querySelector('[data-sync-act="why"]'));
     flowColumns(box.querySelector(".sx-all"));
   }
@@ -49128,7 +49297,10 @@ What is typed here stays in this browser.`;
     wireTeamRows(box);
     wireAccountRows(box);
     const nameBox = box.querySelector("#setAgentName");
-    if (nameBox) nameBox.oninput = () => typeAgentName(nameBox.value);
+    if (nameBox) nameBox.oninput = () => {
+      rowSaved("name", true);
+      typeAgentName(nameBox.value);
+    };
     const act = (id, fn) => {
       const b = box.querySelector(id);
       if (b) b.onclick = fn;
@@ -49146,17 +49318,24 @@ What is typed here stays in this browser.`;
           const seg3 = sbox.getAttribute("data-seg"), v = b.getAttribute("data-val"), on = v === "on";
           if (seg3 === "sync") {
             if (b.classList.contains("on")) return;
-            syncSet(on ? "on" : "here").then(() => {
+            syncSet(on ? "on" : "here").then((s) => {
+              const why = s && s.on === on ? "" : eSaveWhy();
+              rowSaved("sync", !why, why);
               if (document.getElementById("setBody")) paintSettings();
             });
             return;
           }
           if (b.classList.contains("on")) return;
+          const now = sbox.querySelector("button.on"), was = now ? now.getAttribute("data-val") : "";
           sbox.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
           b.classList.add("on");
+          const keep = (changes) => {
+            const held2 = lsPut(changes);
+            segStored(sbox, held2 ? v : was, v);
+            return held2;
+          };
           if (seg3 === "theme") {
-            if (v === "system") lsDel("eTheme");
-            else lsSet("eTheme", v);
+            if (!keep({ eTheme: v === "system" ? null : v })) return;
             applyTheme();
             if (v === "system") toast(t("Theme follows the system"));
           } else if (seg3 === "size") {
@@ -49166,15 +49345,14 @@ What is typed here stays in this browser.`;
               segStored(sbox, String(z.percent), v);
             }
           } else if (seg3 === "cols") {
-            nsSet("Cols", v);
+            if (!keep({ [nsKey("Cols")]: v })) return;
             rebuildRailMQ();
             syncRailLayout();
             render();
             syncDeskLook();
             toast(v === "auto" ? t("Columns fit the window") : v === "1" ? t("Single column") : t("Two columns"));
           } else if (seg3 === "motion") {
-            if (on) lsDel("eMotionOff");
-            else lsSet("eMotionOff", "1");
+            if (!keep({ eMotionOff: on ? null : "1" })) return;
             syncStill();
             toast(on ? t("Animations on") : t("Animations reduced"));
           } else if (seg3 === "aiuse") {
@@ -49203,7 +49381,7 @@ What is typed here stays in this browser.`;
             } catch (e) {
             }
           } else if (seg3 === "raillock") {
-            if (railLocked() !== on) toggleRailLock();
+            if (railLocked() !== on) segStored(sbox, toggleRailLock() ? v : was, v);
           } else if (seg3 === "startwin") {
             const host = closeHost();
             if (host) {
@@ -49211,17 +49389,16 @@ What is typed here stays in this browser.`;
                 host.setLoginItem(on);
               } catch (e) {
               }
-              let now = null;
+              let now2 = null;
               try {
-                now = host.loginItemState();
+                now2 = host.loginItemState();
               } catch (e) {
               }
-              if (now) segStored(sbox, now.openAtLogin ? "on" : "off", v);
+              if (now2) segStored(sbox, now2.openAtLogin ? "on" : "off", v);
             }
           } else if (seg3 === "closehow") {
             const quit = v === "quit";
-            if (quit) lsSet("eQuitOnClose", "1");
-            else lsDel("eQuitOnClose");
+            if (!keep({ eQuitOnClose: quit ? "1" : null })) return;
             const host = closeHost();
             if (host) {
               try {
@@ -49237,22 +49414,25 @@ What is typed here stays in this browser.`;
                 host.setTrayNotes(on);
               } catch (e) {
               }
-              let now = null;
+              let now2 = null;
               try {
-                now = host.trayNotesState();
+                now2 = host.trayNotesState();
               } catch (e) {
               }
-              if (now) segStored(sbox, now.on === false ? "off" : "on", v);
+              if (now2) segStored(sbox, now2.on === false ? "off" : "on", v);
             }
           } else if (seg3 === "notecatalog") {
-            if (on) lsDel("eNotifyCatalogOff");
-            else lsSet("eNotifyCatalogOff", "1");
+            keep({ eNotifyCatalogOff: on ? null : "1" });
           }
         };
       });
     });
     const ls = box.querySelector("#setUiLang");
     if (ls) ls.onchange = () => {
+      if (!rowSaved("uilang", lsPut({ eUiLang: ls.value }))) {
+        ls.value = uiLang();
+        return;
+      }
       setUiLang(ls.value);
       const name = (UI_LANGS.filter((l) => l.code === uiLang())[0] || {}).label || ls.value;
       const host = settingsHost();
@@ -49267,20 +49447,49 @@ What is typed here stays in this browser.`;
     syncDeskLook();
   }
   function segStored(sbox, holds, asked, held2) {
-    const label2 = sbox.closest(".set-row").querySelector(".set-label"), was = label2.querySelector(".set-unsaved");
-    if (was) was.remove();
-    if (holds === asked && held2 !== false) return;
-    sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
-    label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(t("That setting could not be saved.")) + "</small>");
+    const ok = holds === asked && held2 !== false;
+    if (!ok) sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
+    rowSaved(sbox.getAttribute("data-seg"), ok);
+  }
+  var sxUnsaved = /* @__PURE__ */ new Map();
+  function sayUnsaved() {
+    const host = settingsHost(), box = host && host.querySelector("#setBody");
+    if (!box) return;
+    box.querySelectorAll(".set-unsaved").forEach((x) => x.remove());
+    sxUnsaved.forEach((why, row2) => {
+      const label2 = box.querySelector('[data-row="' + row2 + '"] .set-label, [data-row="' + row2 + '"] .sc-label, [data-sc="' + row2 + '"] .sc-label');
+      if (label2) label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(unsavedWords(why)) + "</small>");
+    });
+  }
+  function rowSaved(row2, held2, why) {
+    if (held2) {
+      if (sxUnsaved.delete(row2)) sayUnsaved();
+      return true;
+    }
+    const cause = why === void 0 ? eSaveWhy() : why;
+    sxUnsaved.set(row2, cause);
+    sayUnsaved();
+    const host = settingsHost();
+    if (!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause));
+    return false;
+  }
+  function shortcutSaved(id, held2) {
+    return rowSaved(id, held2);
+  }
+  function nameRefused() {
+    const field = typeof document !== "undefined" ? document.getElementById("setAgentName") : null;
+    if (field) field.value = agentName();
+    rowSaved("name", false);
   }
   function paintKeysInline() {
     const host = settingsHost(), box = host && host.querySelector("#scListInline");
     const q = scFold(sxQuery).trim();
     if (box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q) >= 0 ? "" : q);
+    sayUnsaved();
   }
   function resetAllSettings() {
     const from = originOf(document.getElementById("setReset"));
-    const was = {};
+    const was = {}, gone = {};
     [
       "eTheme",
       "eMotionOff",
@@ -49301,13 +49510,11 @@ What is typed here stays in this browser.`;
       E_AI_OFF_KEY
     ].forEach((k) => {
       was[k] = lsGet(k);
-      try {
-        lsDel(k);
-      } catch (e) {
-      }
+      gone[k] = null;
     });
     was[nsKey("Cols")] = nsGet("Cols");
-    nsDel("Cols");
+    gone[nsKey("Cols")] = null;
+    if (!rowSaved("reset", lsPut(gone))) return;
     const host = eHost();
     let loginWas = false, notesWere = true, bubbleWas = true;
     if (host && typeof host.loginItemState === "function") {
@@ -49350,17 +49557,15 @@ What is typed here stays in this browser.`;
       }
     }
     const rewordWas = rewordState().on;
-    if (!rewordWas) rewordSwitchSet(true);
+    let rewordHeld2 = true;
+    if (!rewordWas) rewordHeld2 = rewordSwitchSet(true);
     const sizeWas = eSizeState();
     eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
     repaintScreen();
+    shellKept({ login: false, notes: true, bubble: true, size: 100 }, { loginWas, notesWere, bubbleWas, sizeWas }, rewordHeld2);
     offerUndo("Settings reset", () => {
-      Object.keys(was).forEach((k) => {
-        const v = was[k];
-        if (v == null) lsDel(k);
-        else lsSet(k, v);
-      });
+      if (!rowSaved("reset", lsPut(was))) return;
       if (host && typeof host.setLoginItem === "function") {
         try {
           host.setLoginItem(loginWas);
@@ -49383,10 +49588,34 @@ What is typed here stays in this browser.`;
         const z = eSizeSet(sizeWas.percent);
         if (z) eSizeShow(z.percent);
       }
-      if (!rewordWas) rewordSwitchSet(false);
+      let held2 = true;
+      if (!rewordWas) held2 = rewordSwitchSet(false);
       applyPrefs();
       repaintScreen();
+      shellKept({ login: loginWas, notes: notesWere, bubble: bubbleWas, size: sizeWas ? sizeWas.percent : null }, null, held2);
     }, null, from);
+  }
+  function shellKept(want, before, rewordHeld2) {
+    const host = eHost(), missed = [];
+    const read4 = (fn, pick) => {
+      try {
+        return host && typeof host[fn] === "function" ? pick(host[fn]()) : void 0;
+      } catch (e) {
+        return void 0;
+      }
+    };
+    const is = (held2, asked) => {
+      if (held2 !== void 0 && asked !== null && held2 !== asked) missed.push(true);
+    };
+    if (!before || before.loginWas !== want.login) is(read4("loginItemState", (s) => !!(s && s.openAtLogin)), want.login);
+    if (!before || before.notesWere !== want.notes) is(read4("trayNotesState", (s) => !(s && s.on === false)), want.notes);
+    if (!before || before.bubbleWas !== want.bubble) is(read4("trayBubbleState", (s) => !(s && s.on === false)), want.bubble);
+    if (!before || before.sizeWas && before.sizeWas.percent !== want.size) {
+      const z = eSizeState();
+      is(z ? z.percent : void 0, want.size);
+    }
+    if (!rewordHeld2) missed.push(true);
+    if (missed.length) rowSaved("reset", false);
   }
   function repaintScreen() {
     const host = settingsHost();
@@ -49473,7 +49702,9 @@ What is typed here stays in this browser.`;
     } else if (!screens.includes("settings")) {
       sxOn = "";
       sxQuery = "";
-    } else if (id === "all") {
+    }
+    if (!screens.includes("settings")) sxUnsaved.clear();
+    else if (id === "all") {
       sxOn = "";
       sxQuery = "";
     }
@@ -50870,9 +51101,9 @@ What is typed here stays in this browser.`;
         const d = SC_DEFS.find((x) => x.id === id);
         scTake(id, cloneChord(d.def));
         scStopCapture();
-        saveShortcuts();
+        const back = saveShortcuts();
         if (scRepaint) scRepaint();
-        toast("Back to the default");
+        if (shortcutSaved(id, back)) toast("Back to the default");
         return;
       }
       const fixedOwner = SC_DEFS.find((d) => d.fixed && chordsEqual(d.def, chord));
@@ -50882,9 +51113,9 @@ What is typed here stays in this browser.`;
       }
       scTake(id, chord);
       scStopCapture();
-      saveShortcuts();
+      const held2 = saveShortcuts();
       if (scRepaint) scRepaint();
-      toast(t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
+      if (shortcutSaved(id, held2)) toast(t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
     }, true);
   }
   function wireGlobalKeydown() {
@@ -52900,6 +53131,7 @@ What is typed here stays in this browser.`;
       drawIntentRail,
       cardOrderTouched,
       openSettings,
+      nameRefused,
       syncAiWords,
       endTour,
       startTour,

@@ -1,6 +1,6 @@
 import { $, focusRingOn } from "./dom.js";
 import { t, toastRefusal } from "./ui-lang.js";
-import { lsGet, lsSet, nsGet, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
+import { lsGet, lsSet, lsPut, nsGet, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
 import { eCatalog, eCatalogAccepted, eCatalogHanded, storedCatalog } from "./catalog.js";
 import { pack, setStatsFlush } from "./pack.js";
 import { statsDoc } from "./desk-stats.js";
@@ -511,20 +511,18 @@ function eHotkey(){
 // A combination in the host's spelling as the desk names keys: Control reads Ctrl.
 function eHotkeyLabel(accel){ return String(accel||"").split("+").map(k=>k==="Control"?"Ctrl":k).join("+"); }
 /* THE ONE SWITCH for suggestions and search by meaning, on unless the person turned it off; the shell loads the model and sends
-   to the organisation's only while it is on. An off whose write did not land still holds until the program closes, and a desk
-   this build cannot read may hold one, so it answers off. */
+   to the organisation's only while it is on. A desk this build cannot read may hold an off, so it answers off. */
 const E_AI_OFF_KEY="eAiOff";
-let aiOffHere=false, aiDeskShut=null;
+let aiDeskShut=null;
 function eAiOn(){
   if(aiDeskShut===null) aiDeskShut=eDeskShut(); /* asked once: the shell answers it synchronously */
-  return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY)!=="1"; /* plant:ai-desk-shut */
+  return !aiDeskShut && lsGet(E_AI_OFF_KEY)!=="1"; /* plant:ai-desk-shut */
 }
-// False where the choice was not written.
+// False where the choice was not written; the switch then stands as it was.
 function eAiSet(on){
-  const held=lsSet(E_AI_OFF_KEY, on?"0":"1", true);
-  aiOffHere=!on && !held; /* plant:ai-off-holds */
+  if(!lsPut({[E_AI_OFF_KEY]: on?"0":"1"})) return false; /* plant:ai-stored */
   eTellAi();
-  return held;
+  return true;
 }
 // Whether this desk carries the model at all: false in a browser, and where the package holds none.
 function eAiModel(){

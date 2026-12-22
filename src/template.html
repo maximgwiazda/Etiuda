@@ -3955,7 +3955,6 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
-.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -5587,6 +5586,64 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
    a percentage resolves against the containing block. The max() is the whole guard: below
    the width where 105ch fits it returns the 44px floor, so narrow windows are untouched. */
 .txt{padding-right:max(44px,calc(100% - 105ch - 41px))}
+/* ---------- Settings and Maintenance: what the set pages' block does not say ---------- */
+:is(.sx:not(.lm),.sx.lm-mt) .sx-page :is(.lede,.mt-sub){margin:0 0 14px}
+.sx:not(.lm) .sx-page>.lede:has(+.sx-all){margin-bottom:26px}
+.sx.lm-mt[data-page="health"] #mtLede{display:none}
+.sx:not(.lm) .sx-page>h2.sx-found{margin-bottom:26px}
+.sx:not(.lm) .sx-block>h3{margin:0 0 10px}
+.sx:not(.lm) .sx-all{gap:26px 14px}
+.sx:not(.lm) .sx-group>h3,.sx:not(.lm) .sx-lookside>h3,.sx:not(.lm) .sc-group>h3{margin:0 0 8px}
+.sx:not(.lm) .sc-sep small{font:400 13px/19px var(--sans);letter-spacing:0;text-transform:none;display:block;margin-top:4px}
+.sx:not(.lm) .sx-tiles .sx-card>.set-row,.sx:not(.lm) .sx-tiles .sx-card>.set-row:first-child{border-radius:var(--radius);min-height:0}
+.sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)){border-radius:var(--radius)}
+.sx:not(.lm) .sc-groups .sc-card{border-radius:var(--radius)}
+.sx:not(.lm) .sx-tiles .sx-card{gap:14px}
+.sx:not(.lm) .sx-group,.sx:not(.lm) .sx-block .sx-group{margin:0 0 14px}
+.sx:not(.lm) .sx-group>.sx-card.sx-more{margin-top:14px}
+.sx:not(.lm) .sx-look{column-gap:14px}
+.sx:not(.lm) .sc-group{margin:0 0 14px}
+.sx:not(.lm) .sx-page .sgn-top{padding:14px 18px;margin:0 0 14px}
+.sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0}
+.sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{padding-top:4px;padding-bottom:4px}
+.sx:not(.lm) .sx-page .sc-note,.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .sgn-id b,.sx:not(.lm) .sx-page .set-row[data-team-row]>.set-label{font:400 17px/22px var(--sans-display)}
+.sx:not(.lm) .sx-page .sgn-id small{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .set-ctl :is(select,input[type=text]){height:30px;box-sizing:border-box;border-radius:8px}
+.sx:not(.lm) .sx-page .set-ctl select{padding-top:0;padding-bottom:0}
+.sx:not(.lm) .sx-tiles .sx-card:has(.about-in){grid-template-columns:minmax(0,1fr)}
+/* A long combination keeps inside its key, and every key is one size: the button is as wide as its keys need. */
+.sx:not(.lm) .sx-page .set-seg{min-height:30px;border-radius:8px}
+.sx:not(.lm) .sx-page .sc-row .sc-binds{width:auto;max-width:none;min-width:max-content}
+.sx:not(.lm) .sx-page .sc-row .sc-bind,.sx:not(.lm) .sx-page .sc-row .sc-bind.sc-long{flex:0 0 auto;min-width:75px;min-height:30px;box-sizing:border-box;border-radius:8px;font-size:12px;padding:6px 9px}
+.sx:not(.lm) .sx-page .ai-state{height:22px;padding:0 9px;font:600 12.5px/16px var(--sans)}
+:is(.sx:not(.lm),.sx.lm-mt) .sx-page :is(.sgn-val,.set-ctl,.mt-row,.mt-tab,.mt-h small){font-variant-numeric:tabular-nums}
+.sx:not(.lm) .sx-page .sgn-val{font:13px/19px var(--sans);color:var(--dim)}
+.sx:not(.lm) .sx-page .ai-model{padding:14px 18px}
+.sx:not(.lm) .sx-page .ai-name{font:400 17px/22px var(--sans-display)}
+.sx:not(.lm) .sx-page .ai-facts>div{padding:10px 18px}
+.sx:not(.lm) .sx-page .ai-facts dd{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-health{gap:14px;margin:0 0 14px}
+.sx.lm-mt .mt-h{padding:10px 18px}
+.sx.lm-mt .mt-h b{font:600 14px/20px var(--sans)}
+.sx.lm-mt .mt-h small{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-grid{column-gap:14px}
+.sx.lm-mt .mt-sec{margin:0 0 14px}
+.sx.lm-mt[data-page="find"] .mt-grid{row-gap:14px}
+.sx.lm-mt[data-page="find"] .mt-sec.mt-hit{margin:0}
+.sx.lm-mt .mt-sec h3{margin:0;padding:12px 18px 6px}
+.sx.lm-mt .mt-row{min-height:43px;box-sizing:border-box;align-items:center;padding:10px 18px;font:13px/19px var(--sans)}
+.sx.lm-mt .mt-row .v{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-row .v.rf-path{font:12px/19px var(--mono)}
+.sx.lm-mt .mt-tab{padding:10px 18px;font:13px/19px var(--sans)}
+.sx.lm-mt .mt-tab .h{font:600 11.5px/19px var(--sans)}
+.sx.lm-mt .mt-reset{padding:14px 0 10px;margin-top:0}
+/* A setting that could not be saved says so in its own row. */
+.sx:not(.lm) .sx-page :is(.set-label,.sc-label) small.set-unsaved{display:block;color:#c22b2b;font:13px/19px var(--sans)}
+:root:not([data-theme=light]) .sx:not(.lm) .sx-page :is(.set-label,.sc-label) small.set-unsaved{color:#ff8a80}
+@container sxpage (max-width:480px){.sx:not(.lm) .set-row{padding-left:12px;padding-right:12px}}
+.sx:not(.lm) .sx-block .sx-group:last-child{margin-bottom:0}
+.sx:not(.lm) .sx-page .sgn-say+.sgn-provs{margin-top:10px}
 }
 </style>
 <!-- THE FLIP'S HOLD: enabled by theme.js for a theme press's own two frames and disabled otherwise.

@@ -1,4 +1,4 @@
-import { lsGet, lsSet, lsDel } from "./storage.js";
+import { lsGet, lsSet, lsDel, eSaveWhy } from "./storage.js";
 import { markCut } from "./cut-text.js";
 import { $ } from "./dom.js";
 import { esc } from "./esc.js";
@@ -267,6 +267,9 @@ UI_STRINGS.pl={
   "Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.":"Usuwa ten katalog z listy na tym stanowisku. Plik, z którego pochodzi, zostaje na swoim miejscu, a zmiany wprowadzone tutaj są zachowane.",
   "Choose the folder Etiuda Desk reads catalog files from":"Wybierz folder, z którego Etiuda Desk czyta pliki katalogów",
   "That setting could not be saved.":"Nie udało się zapisać tego ustawienia.",
+  "Not saved. The disk is full.":"Nie zapisano. Dysk jest pełny.",
+  "Not saved. There is no permission to write the file.":"Nie zapisano. Brak uprawnień do zapisu pliku.",
+  "Not saved. Another program is holding the file.":"Nie zapisano. Plik jest używany przez inny program.",
   "{FILE} is not a catalog file Etiuda can read.":"{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
   "It holds no list of replies.":"Nie zawiera listy odpowiedzi.",
   "It holds no replies.":"Nie zawiera żadnej odpowiedzi.",
@@ -1195,7 +1198,6 @@ UI_STRINGS.pl={
   "Installing Etiuda Desk {VERSION} or newer opens them as they were.":"Po zainstalowaniu Etiudy Desk w wersji {VERSION} lub nowszej otworzą się bez zmian.",
   "This desk's settings were saved by a newer Etiuda Desk, so this version leaves them untouched and does not start over.":"Ustawienia tego stanowiska zapisała nowsza wersja Etiudy Desk, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
   "Installing the newest Etiuda Desk opens them as they were.":"Po zainstalowaniu najnowszej wersji Etiudy Desk otworzą się bez zmian.",
-  "Could not save shortcuts":"Nie udało się zapisać skrótów",
   "Could not save the catalog, perhaps because the browser's storage is full.":"Nie udało się zapisać katalogu; możliwe, że pamięć przeglądarki jest pełna.",
   "Could not save the catalog file, because Etiuda Desk cannot write {FILE}.":"Nie udało się zapisać pliku katalogu: Etiuda Desk nie może zapisywać do {FILE}.",
   "This browser is not storing anything, so a catalog cannot be kept here":"Ta przeglądarka niczego nie zapisuje, więc nie można tu zachować katalogu",
@@ -1398,8 +1400,9 @@ UI_STRINGS.pl={
   "Off, it matches words only.":"Wyłączone dopasowuje tylko słowa.",
   /* The organisation's model (board 992): the copywriter's words, but for the lines marked as placeholders. */
   "The model that ranks search and suggestions":"Model, który ustala kolejność wyszukiwania i propozycji",
-  "The built-in model works on this computer only.":"Wbudowany model działa wyłącznie na tym komputerze.",
-  "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do {HOST} i nigdzie indziej.",
+  "Suggestions and search by meaning are off.":"Propozycje i wyszukiwanie według znaczenia są wyłączone.",
+  "Suggestions and search send text to {HOST}, as the organisation has set.":"Propozycje i wyszukiwanie wysyłają tekst do {HOST}, zgodnie z ustawieniem organizacji.",
+  "Suggestions and search work on this computer.":"Propozycje i wyszukiwanie działają na tym komputerze.",
   "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}":"Zasady grupy ustawiają dla usługi AI wartość, której Etiuda Desk nie może użyć, więc zostaje pominięta: {NAME}",
   "Another OpenAI-compatible service":"Usługa zgodna z OpenAI",
   "Model":"Model",
@@ -1415,7 +1418,6 @@ UI_STRINGS.pl={
   "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.":"{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
   "organisation's model not answering, word matches only":"model organizacji nie odpowiada, tylko dopasowanie słów",
   "{HOST} has not answered three times in a row, so the search matches words alone, and the desk asks {HOST} again in a minute.":"{HOST} nie odpowiedział trzy razy z rzędu, więc wyszukiwanie dopasowuje tylko słowa, a stanowisko zapyta {HOST} ponownie za minutę.",
-  "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.":"Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany na tym komputerze.",
   // placeholder: the copywriter's, this line, which her words do not cover
   "General":"Ogólne",
   "Notifications":"Powiadomienia",
@@ -2356,6 +2358,14 @@ function sayAfterLoad(words){
 }
 /* A REFUSAL IS NOT A CONFIRMATION: its own ground and the warning glyph, and a longer life. */
 function toastRefusal(m){ toast(m, TOAST_REFUSAL_MS, true); }
+/* What a setting that could not be saved says, from the shell's cause (storage.js eSaveWhy). */
+function unsavedWords(why){
+  return why==="full" ? t("Not saved. The disk is full.")
+    : why==="denied" ? t("Not saved. There is no permission to write the file.")
+    : why==="held" ? t("Not saved. Another program is holding the file.")
+    : t("That setting could not be saved.");
+}
+function toastUnsaved(){ toastRefusal(unsavedWords(eSaveWhy())); }
 /* TRANSLATE AT THE SINKS, not at 200 call sites: an attribute in markup, a chrome
    element's text, or a toast. SCOPED TO CHROME - the card list, the panel's rows and the
    facts panel hold CATALOG content, the customer's, never touched by a UI language; that
@@ -2746,6 +2756,8 @@ export {
   toast,
   toastHtml,
   toastRefusal,
+  unsavedWords,
+  toastUnsaved,
   sayAfterLoad,
   TOAST_MS,
   TOAST_HAND_MS,
