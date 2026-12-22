@@ -444,6 +444,24 @@ try {
     check(out.saved === 1 && /^[a-z0-9][a-z0-9-]{2,63}$/.test(out.id || "") && out.id !== "swap-alpha" && out.rev === 1 && out.own,
       "4c Export saves them as a new catalog, a random id of the format's shape and its first edition (" + JSON.stringify(out) + ")");
     await q.close();
+    /* CLEAR, pressed with the catalog loaded, takes them as it takes every change, and its Undo gives them back. */
+    const c = await page();
+    await c.evaluate(() => {
+      pack.custom.push({ id: "u:loose3", c: "gen", t: "Qown cleared", en: "Qown cleared body", pl: "" });
+      savePack(); rebuildCards();
+    });
+    await inPlace(c, load, fileArg(A));
+    const held = () => c.evaluate(() => /Qown cleared/.test(localStorage.getItem("ePack") || ""));
+    await c.evaluate(() => clearLocalMemory()); await settle(c);
+    const cleared = !(await held());
+    await c.evaluate(() => document.getElementById("eUndoBtn").click()); await settle(c);
+    const undone = await held();
+    await c.evaluate(() => clearLocalMemory()); await settle(c);
+    await c.evaluate(() => ejectCatalog()); await settle(c);
+    const gone = await c.evaluate(() => !storedCatalog() && !cards.some(m => m.id === "u:loose3"));
+    check(cleared && undone && gone, "4d Clear with a catalog loaded removes the replies made without one too, and its Undo gives them back ("
+      + JSON.stringify({ cleared, undone, gone }) + ")");
+    await c.close();
   } catch (x) { check(false, "the scenario stopped: " + String(x && x.message || x).split(String.fromCharCode(10))[0]); }
   /* 5. SETTINGS RESET happens at once with its Undo: two preferences set, the reset pressed as a
      person presses it, and the Undo gives both back, on screen as well as in storage. */
