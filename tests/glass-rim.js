@@ -487,11 +487,13 @@ async function surfaceLift(pg, r) {
   }, png, r, D);
 }
 
-/* Open one surface, read it, put it away. The peek needs a window too narrow to dock the panel. */
+/* Open one surface, read it, put it away. The peek needs a window too narrow to dock the panel, and the pill bar one too narrow
+   to hold the categories in two rows: a bar that does not overflow has no opened state to ring. */
 async function openAndRead(pg, name, sel, lift, host, pseudo) {
   if (name === "menu") { await pg.click("#settingsBtn"); await sleep(900); }
   else if (name === "facts") { await pg.click("#factsBtn"); await sleep(900); }
   else if (name === "pills") {
+    await pg.setViewport({ width: 1100, height: 950, deviceScaleFactor: 1 }); await sleep(1200);
     const b = await pg.evaluate(() => { const q = document.getElementById("pills").getBoundingClientRect(); return { x: q.left + 40, y: q.top + 10 }; });
     await pg.mouse.move(b.x, b.y); await sleep(1400);
   } else if (name === "peek") {
@@ -502,7 +504,7 @@ async function openAndRead(pg, name, sel, lift, host, pseudo) {
   if (r && lift) { r.hit = await hitThrough(pg, sel); r.lift = await surfaceLift(pg, r); }
   if (name === "menu") await pg.keyboard.press("Escape");
   else if (name === "facts") await pg.evaluate(() => { const b = document.getElementById("factsBtn"); if (b.getAttribute("aria-expanded") === "true") b.click(); });
-  else if (name === "pills") await pg.mouse.move(700, 700);
+  else if (name === "pills") { await pg.mouse.move(700, 700); await pg.setViewport({ width: 1500, height: 950, deviceScaleFactor: 1 }); }
   else if (name === "peek") { await pg.mouse.move(700, 700); await pg.setViewport({ width: 1500, height: 950, deviceScaleFactor: 1 }); }
   await sleep(900);
   return r;
