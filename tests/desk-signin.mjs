@@ -86,6 +86,8 @@ function decl(src, start) {
   const end = src.indexOf("\n}", at + 1);
   return src.slice(at + 1, end + 2);
 }
+/* signin.json's one reader, which signinState and the clock both go through, with the read of a held file under it. */
+const FILE_NOW = ["const RENAME_BUSY =", "const RENAME_WAIT_MS =", "function readOwn(", "function signinFileNow("].map(d => decl(MAIN, d)).join("\n") + "\nlet readTries = 1, signinTextKept;\n";
 /* THE ROOT A CERTIFICATE TRACES TO (ds22): the slice is given a root of this run's own in NOTE_ROOT's place, so a certificate signed
    here under its delegation is a genuine one; ds22d holds the shipped NOTE_ROOT to the relay's ROOT_PUB. */
 const ROOT_KEY = crypto.generateKeyPairSync("ed25519"), SERVICE_KEY = crypto.generateKeyPairSync("ed25519");
@@ -2977,7 +2979,7 @@ CASES.noKeyringKept = (s, swap) => {
 /* The run's seat, in no file, survives the state read again under the same key (machine policy answering otherwise); with no run key
    the read is the file's, as before. */
 CASES.noKeyringHeld = (s, swap) => {
-  let text = decl(MAIN, "function signinState(");
+  let text = FILE_NOW + decl(MAIN, "function signinState(");
   if (Array.isArray(swap)) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the state once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -4044,7 +4046,7 @@ CASES.fileOtherPerson = s => {
 /* Review 15b, finding 7 (a question, answered with a bound): a signin.json past SIGNIN_FILE_MAX is not read at all and is no sign-in;
    one of the size the desk writes is read once and seats the desk. */
 CASES.fileMax = (s, swap) => {
-  let text = decl(MAIN, "function signinState(");
+  let text = FILE_NOW + decl(MAIN, "function signinState(");
   if (swap && text.split(swap[0]).length === 2) text = text.replace(swap[0], swap[1]);
   const kept = s.signinFileMarkText(s.signinFileText({ held: heldOf({ doors: [] }) }), signWith(signKey));
   const run = size => {
@@ -4690,7 +4692,7 @@ CASES.clockApart = s => {
    st.mono, the network st.online; writes, ticks and tells counted. A second clockWire over the same st is the next run. */
 const CLOCK_DECLS = ["const SIGNIN_TICK_MS =", "function signinMono(", "function signinOnlineNow(", "function signinClockNow(", "function signinTick(", "function signinSaved(", "function signinSave("];
 function clockWire(s, st, swap) {
-  let text = CLOCK_DECLS.map(d => decl(MAIN, d)).join("\n");
+  let text = FILE_NOW + CLOCK_DECLS.map(d => decl(MAIN, d)).join("\n");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -5029,7 +5031,7 @@ CASES.saidMeaning = (s, swap) => {
    certificate, never a second, and one more for the next certificate past its end; while it works it asks none. */
 const STOP_DECLS = ["const SIGNIN_STOP_MAX_MS =", "function signinStopArm(", "function signinResumeHear(", "function signinWorksNow("];
 function stopWire(s, st, swap) {
-  let text = CLOCK_DECLS.concat(STOP_DECLS).map(d => decl(MAIN, d)).join("\n");
+  let text = FILE_NOW + CLOCK_DECLS.concat(STOP_DECLS).map(d => decl(MAIN, d)).join("\n");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the stop's wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -5274,7 +5276,7 @@ CASES.noProvider = (s, swap) => {
   const timers = [], nst = stopStand({ held, offered: [], clock: { now: () => NOW }, mono: { now: () => 1 }, setTimeout: (fn, ms) => { timers.push(ms); return { unref() {} }; }, clearTimeout: () => {} });
   const nw = stopWire(s, nst);
   nw.signinStopArm();
-  let text = decl(MAIN, "function signinState(");
+  let text = FILE_NOW + decl(MAIN, "function signinState(");
   if (swap && text.split(swap[0]).length === 2) text = text.replace(swap[0], swap[1]);
   /* signinState over a build's table `base`, machine policy pinning it to `pinned`; signinOffered the section's own over the table given. */
   const registered = (base, pinned) => new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld",
@@ -5386,7 +5388,7 @@ CASES.settleIssued = async (s, swap) => {
    Drives the real signinState + signinClockNow + signinTick + signinSave + signinView without clockWire's stub. */
 CASES.stateKeyLate = (s, swap) => {
   const decls = ["function signinState(", "function signinView("].concat(CLOCK_DECLS);
-  let text = decls.map(d => decl(MAIN, d)).join("\n");
+  let text = FILE_NOW + decls.map(d => decl(MAIN, d)).join("\n");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in finding-2 wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -5482,7 +5484,7 @@ CASES.settleClockIssued = async (s, swap) => {
   const directFile = s.signinFileHeld(s.signinFileRead(splicedFile), splicedFile, DESK_KEY).held;
   const equalFileText = s.signinClockText(markedOld, { desk: deskNow, wall: deskNow, last: c1.until, issued: c1.issued }, signWith(signKey));
   const equalFile = s.signinFileHeld(s.signinFileRead(equalFileText), equalFileText, DESK_KEY).held;
-  let wireText = ["function signinState(", "function signinView("].concat(CLOCK_DECLS).map(d => decl(MAIN, d)).join("\n");
+  let wireText = FILE_NOW + ["function signinState(", "function signinView("].concat(CLOCK_DECLS).map(d => decl(MAIN, d)).join("\n");
   if (swap && wireText.split(swap[0]).length === 2) wireText = wireText.replace(swap[0], swap[1]);
   const runSpliced = fileText => {
     const st = { file: fileText, writes: 0, tells: 0 };
@@ -5519,7 +5521,7 @@ CASES.settleClockIssued = async (s, swap) => {
    Side-steps: tick immediately after restore without calling signinView first; and signinClockNow directly on key arrival. */
 CASES.stateKeyRestoreAndTell = (s, swap) => {
   const decls = ["function signinState(", "function signinView("].concat(CLOCK_DECLS);
-  let text = decls.map(d => decl(MAIN, d)).join("\n");
+  let text = FILE_NOW + decls.map(d => decl(MAIN, d)).join("\n");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in M2 wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
@@ -7218,11 +7220,13 @@ const outside = outsideNames(MAIN);
    signed in, never whether the desk works (tests/desk-store-shell.mjs ak to ak4).
    And the quick replies stay shut while another account's work is still on the desk (signinApart, at the key and at what the picker asks), as they
    do on a desk that does not work; a quit keeps what was typed in an editor only once the sign-in has ended (writeSavedTabs); and a request
-   at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay). */
+   at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay).
+   And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
+   channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun). */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
-  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState",
-  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo"];
+  "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
+  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));

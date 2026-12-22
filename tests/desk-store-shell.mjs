@@ -260,7 +260,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "tellSignin", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
+  "signinOutNow", "tellSignin", "startReads", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
   "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
@@ -2513,11 +2513,12 @@ async function roomRestartScene(src) {
   const afterMine = r3.T.storeView().line;
   const mineCleared = (storeJson(UD) || {}).full !== true;
 
-  /* Unreadable store.json at start and corrupt store.json at start: neither crashes and neither claims full. */
+  /* store.json refused at the start makes the start wait, never read as empty, and once it reads the store works; a corrupt one is none. Neither claims full. */
+  let denied = true;
   const fsWrap = real => new Proxy(real, {
     get(target, prop) {
       if (prop === "readFileSync") return (f, ...a) => {
-        if (/[\\/]store\.json$/.test(String(f))) throw Object.assign(new Error("denied"), { code: "EACCES" });
+        if (denied && /[\\/]store\.json$/.test(String(f))) throw Object.assign(new Error("denied"), { code: "EACCES" });
         return target.readFileSync(f, ...a);
       };
       const v = target[prop];
@@ -2525,6 +2526,9 @@ async function roomRestartScene(src) {
     }
   });
   const unreadable = boot(src, { world: worldOf(), held: true, lab: labOf(), fsWrap });
+  const waited = unreadable.T.startReads(), waits = !!waited && waited.held === true;
+  denied = false;
+  const goesOn = unreadable.T.startReads() === null;
   unreadable.T.branchIdentity(true);
   await unreadable.T.signinRenewNow();
   if (unreadable.T.get().storeFlight) await unreadable.T.get().storeFlight;
@@ -2556,9 +2560,9 @@ async function roomRestartScene(src) {
   const ok = firstFull === "full" && afterRestart === "full" && afterTaken === "on" && afterTakenRestart === "on"
     && fullAgain === "full" && outCleared && afterSignout === "on"
     && fullForOther === "full" && otherStarted && afterMine === "on" && mineCleared
-    && unreadableLine === "on" && corruptLine === "on"
+    && waits && goesOn && unreadableLine === "on" && corruptLine === "on"
     && startHeld === "start" && afterStart === "on" && mismatchedLine === "on";
-  return { ok, detail: brief({ firstFull, afterRestart, afterTaken, afterTakenRestart, fullAgain, outCleared, afterSignout, fullForOther, otherStarted, afterMine, mineCleared, unreadableLine, corruptLine, startHeld, afterStart, mismatchedLine }) };
+  return { ok, detail: brief({ firstFull, afterRestart, afterTaken, afterTakenRestart, fullAgain, outCleared, afterSignout, fullForOther, otherStarted, afterMine, mineCleared, waits, goesOn, unreadableLine, corruptLine, startHeld, afterStart, mismatchedLine }) };
 }
 async function openSetAsideScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
@@ -3978,7 +3982,7 @@ async function typingLateSeatScene(src) {
 async function tabsCopyFailScene(src) {
   let fail = false;
   const fsWrap = real => new Proxy(real, { get(t, k) {
-    if (k === "copyFileSync") return (a, b) => { if (fail && /Previous account.*tabs\.json$/.test(String(b))) throw new Error("disk full"); return t.copyFileSync(a, b); };
+    if (k === "renameSync") return (a, b) => { if (fail && /Previous account.*tabs\.json$/.test(String(b))) throw new Error("disk full"); return t.renameSync(a, b); };
     const v = t[k];
     return typeof v === "function" ? v.bind(t) : v;
   } });
@@ -4670,7 +4674,7 @@ const LEGS = [
   ["gk", conflictOpenedScene, "a conflict's notice ends once the page tells the shell it showed the line, on the engine's own channel alone: the kept version and its copy stay, the mark is kept in sync.json, and a version kept after it is a new notice"],
   ["gs", switchStopScene, "This computer and Everywhere stop the store's sync at once, the relay unreached, not at the next look"],
   ["gr", roomWireScene, "a write the store's relay refuses for its room turns the row full, and the next write it takes turns it on"],
-  ["grr", roomRestartScene, "a full store survives a restart, is cleared by a write taken, a sign out or an account change, is never shown to another account, and an unreadable or corrupt store.json does not claim full or crash"],
+  ["grr", roomRestartScene, "a full store survives a restart, is cleared by a write taken, a sign out or an account change, is never shown to another account, and a store.json another program holds makes the start wait, a corrupt one is none, and neither claims full"],
   ["jp", pristineScene, "the store's sync names the shipped sample untouched in the person's folder by its bytes, this edition and the one before it, and a copy with one byte changed as the person's own"],
   ["rv", removalVolumeScene, "a catalog another computer removed, the catalog folder on another volume than the profile: copied aside and unlinked; an unlink that fails leaves it where it was, the copy gone, the removal not taken as applied"],
   ["k7", keepFirstScene, "a merge's copy is kept before what it copies is replaced: a copy that cannot be kept leaves the catalog and the layer as they were, answered not applied, a key with no copy put in place; a catalog write failing after its copy is kept leaves the file as it was; both succeeding, the later is in place and the earlier kept"],
