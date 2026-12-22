@@ -9039,7 +9039,7 @@ What is typed here stays in this browser.`;
     "maintenance␟columns": "kolumny",
     "maintenance␟reply / text width": "szerokość odpowiedzi / tekstu",
     "maintenance␟right padding": "prawy margines wewnętrzny",
-    "INIT": "INICJAŁY",
+    "your initials": "Twoje inicjały",
     "GREET": "POWITANIE",
     "ACTION": "CZYNNOŚĆ",
     "DAYPART": "PORA DNIA",
@@ -9436,7 +9436,7 @@ What is typed here stays in this browser.`;
     "Gender, read from the name. A click or the wheel changes it.": "Płeć odczytana z imienia. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, nonbinary while the name leaves it open. A click or the wheel changes it.": "Płeć niebinarna, dopóki imię tego nie rozstrzyga. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, set by hand. A new name is read afresh.": "Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
-    "GENDER": "PŁEĆ",
+    "gender": "płeć",
     "Previous reply": "Poprzednia odpowiedź",
     "Next reply": "Następna odpowiedź",
     "Previous category": "Poprzednia kategoria",
@@ -17830,7 +17830,9 @@ What is typed here stays in this browser.`;
       case "NAME":
         return t("customer's name");
       case "GENDER":
-        return t("GENDER");
+        return t("gender");
+      case "INIT":
+        return t("your initials");
       case "GREET":
         return t("GREET");
       case "PAX":
@@ -18033,7 +18035,7 @@ What is typed here stays in this browser.`;
       s = s.replace(/\{AGENT\}/g, mark ? MISS(t("your name")) : "");
     }
     if (s.includes("{INIT}") && !a.init) noteBlank("INIT", false, X);
-    s = s.replace(/\{INIT\}/g, () => M2(a.init, t("INIT")));
+    s = s.replace(/\{INIT\}/g, () => M2(a.init, varMark("INIT")));
     const w = String(X.role || "").trim();
     if (w) s = s.replace(/\{ROLE\}/g, () => M2(w, t("role")));
     else {
