@@ -16054,15 +16054,16 @@ What is typed here stays in this browser.`;
     clearTimeout(tabSaveTimer);
     saveTabSession();
   }
-  var askQuitting = false;
+  var askSealed = false;
   function askClose(answer, how) {
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
-    const n = how === "quit-sealed" || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
+    const sealed = how === "quit-sealed" || how === "close-saved";
+    const n = sealed || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
     const m = how === "close-sealed" ? 0 : typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
-    askQuitting = quit;
+    askSealed = sealed;
     if (!n && !m) {
-      if (quit) saveTabSession();
+      if (sealed) saveTabSession();
       answer("none");
       return;
     }
@@ -16087,7 +16088,7 @@ What is typed here stays in this browser.`;
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("winClose"));
     const done = (a) => {
-      if (a === "close" && askQuitting) saveTabSession();
+      if (a === "close" && askSealed) saveTabSession();
       dismissNode(el);
       if (undo && a === "stay") undo.hidden = false;
       answer(a);

@@ -8460,7 +8460,15 @@ function closeHeld(win, e) {
   if (win.etiudaCloseAsking && win.etiudaCloseWait) return true;
   win.etiudaCloseAsking = true;
   win.etiudaCloseWait = setTimeout(() => closeNow(win), CLOSE_WAIT_MS);
-  win.webContents.send("etiuda:ask-close", win.etiudaQuitAsked ? (win.etiudaQuitSealed ? "quit-sealed" : "quit") : storeTabsWait() ? "close-sealed" : "close");
+  let how;
+  if (win.etiudaQuitAsked) how = win.etiudaQuitSealed ? "quit-sealed" : "quit";
+  else if (storeTabsWait()) how = "close-sealed";
+  else {
+    /* A close that ends the program keeps the conversations as Quit does: sealed first, so the question names the editors alone. */
+    win.etiudaCloseSealed = writeSavedTabs(win) !== false;
+    how = win.etiudaCloseSealed ? "close-saved" : "close";
+  }
+  win.webContents.send("etiuda:ask-close", how);
   return true;
 }
 /* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
@@ -8486,14 +8494,12 @@ function closeNow(win) {
   win.etiudaCloseWait = null;
   try { flushHeldStats(); } catch { /* the last sealed answer stays */ }
   win.etiudaCloseOk = true;
-  /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. The seal is written again first,
-     for the screen may have moved since the question; where that write fails the first seal stands. */
-  if (win.etiudaQuitAsked) {
-    if (win.etiudaQuitSealed) {
-      try { if (writeSavedTabs(win) === "empty") fs.unlinkSync(tabsFile()); } catch { /* the first seal stands */ }
-    }
-    quitting = true; try { app.quit(); } catch { /* already leaving */ } return;
+  /* The seal is written again first, for the screen may have moved since the question; where that write fails the first seal stands. */
+  if ((win.etiudaQuitAsked && win.etiudaQuitSealed) || win.etiudaCloseSealed) {
+    try { if (writeSavedTabs(win) === "empty") fs.unlinkSync(tabsFile()); } catch { /* the first seal stands */ }
   }
+  /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. */
+  if (win.etiudaQuitAsked) { quitting = true; try { app.quit(); } catch { /* already leaving */ } return; }
   if (!win.isDestroyed()) win.close();
 }
 function closeAnswered(win, a) {
@@ -8505,9 +8511,9 @@ function closeAnswered(win, a) {
   }
   if (a === "stay") {
     clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false;
-    /* Cancel keeps the program, so the seal the quit wrote must not outlive it to bring conversations back at a later close. */
-    if (win.etiudaQuitSealed && !storeTabsLeft()) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
-    win.etiudaQuitAsked = false; win.etiudaQuitSealed = false;
+    /* Cancel keeps the program, so a seal written for the end of it must not outlive it to bring conversations back later. */
+    if ((win.etiudaQuitSealed || win.etiudaCloseSealed) && !storeTabsLeft()) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
+    win.etiudaQuitAsked = false; win.etiudaQuitSealed = false; win.etiudaCloseSealed = false;
     return;
   }
   if (a === "none" || a === "close") closeNow(win);

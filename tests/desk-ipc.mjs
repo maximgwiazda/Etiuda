@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 177;
+const EXPECTED = 178;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -1475,6 +1475,24 @@ try {
   check(a1 === "held!" && sentA === "etiuda:ask-close" && quietA === 0 && a2 === "held!" && a3 === "1/free",
     "1012d1 a close is held and the page asked; once it has asked, nothing closes the window but the person's answer: Cancel leaves the next close held again, Close Etiuda Desk closes it, and that close is let go ("
     + [a1, sentA, quietA, a2, a3].join(" ") + ")");
+  /* X-keeps: the X of a desk set to quit seals the conversations as Quit does, before it asks; Cancel takes the seal back. */
+  {
+    const w = winFor(), sm = new Map(), tf = mainTest.tabsFile();
+    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-x", pax: "Kept Person", intentBox: "Kept draft" }], activeTabId: "t-x" }));
+    mainTest.sessionHeld.set(w.webContents.id, sm);
+    H(w);
+    const word = String(w.sentArgs[w.sentArgs.length - 1]);
+    mainTest.closeAnswered(w, "asked");
+    mainTest.closeAnswered(w, "stay");
+    const afterStay = fs.existsSync(tf);
+    H(w);
+    mainTest.closeAnswered(w, "none");
+    const kept = mainTest.readSavedTabs();
+    mainTest.sessionHeld.delete(w.webContents.id);
+    check(word === "etiuda:ask-close:close-saved" && !afterStay && w.closes === 1 && kept.indexOf("Kept Person") >= 0,
+      "X-keeps the X of a desk set to quit seals the open conversations as Quit does, asking about editors alone; Cancel takes the seal back ("
+      + [word, afterStay, w.closes, kept.indexOf("Kept Person") >= 0].join(" ") + ")");
+  }
   /* 1012d4, before d2's quit, which leaves the shell quitting for the rest of this file: a window
      already let go is let go again with nothing asked; the hold's own wiring, driven on a window that keeps its listeners
      (hole 3); a page loaded again after it was lost holds again (note a); and createWindow wires the hold, read from its
@@ -1573,12 +1591,14 @@ try {
     const held = mainTest.closeHeld(wAlt, fakeEv);
     const sentAsk = wAlt.sent.some(s => (typeof s === "string" ? s : s.ch) === "etiuda:ask-close");
     const tf = mainTest.tabsFile();
-    const noFile = !fs.existsSync(tf);
-    altF4Asked = held && fakeEv.prevented && sentAsk && wAlt.closes === 0 && noFile;
+    const sealedFirst = fs.existsSync(tf) && !fs.readFileSync(tf).includes("Customer A");
+    altF4Asked = held && fakeEv.prevented && sentAsk && wAlt.closes === 0 && sealedFirst;
+    mainTest.closeAnswered(wAlt, "asked");
+    mainTest.closeAnswered(wAlt, "stay");
     mainTest.sessionHeld.delete(wAlt.webContents.id);
   } catch (e) { altF4Asked = false; }
   check(altF4Asked,
-    "1152f an Alt+F4-shaped close with no installer signal still asks");
+    "1152f an Alt+F4-shaped close with no installer signal still asks, the conversations sealed first");
 
   let signalSealed = false;
   try {
@@ -1959,7 +1979,7 @@ try {
       const on = await quitTrace(via, false), off = await quitTrace(via, true);
       const same = k => on[k] === off[k];
       ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true/seal gone|1|later seal" && on.s4 === "first seal stands" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
-        && same("s1") && same("s2") && same("s3") && same("s4") && on.x === "1/0" && off.x === "0/close";
+        && same("s1") && same("s2") && same("s3") && same("s4") && on.x === "1/0" && off.x === "0/close-saved";
       if (!ok) why = JSON.stringify({ on, off });
     } catch (e) { why = String(e && e.message || e).split("\n")[0]; }
     check(ok, (via === "tray" ? "D6-quit-tabs the tray's Quit" : "D6-menu-quit the Menu's Quit") + " seals the open conversations and asks only about editors holding changes (none: ends with the window never shown; asked: shown, Cancel leaves all as it was, Confirm ends it); unsealed it shows the window and asks, naming the conversations too; the tray setting on or off changes none of it and the X is as the setting says (" + why + ")");
