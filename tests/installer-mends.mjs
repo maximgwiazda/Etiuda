@@ -548,7 +548,7 @@ const dropsAtStart = async main => {
   const notOurs = said3 === "none" && f3.has("C:\\E.setup-previous\\mine.txt");
   const f4 = new Map([["C:\\E.setup-previous\\Etiuda.exe", ""], ["C:\\E.setup-previous\\etiuda-files.ini", OLD_LIST]]);
   const said4 = await drop(memFs(f4, new Set(["C:\\E.setup-previous", "C:\\E"]), new Map()), W.join, "C:\\E.setup-previous", "C:\\E", "Etiuda.exe");
-  const called = /\n\s*createWindow\(\);\n(?:\s*\w+\(\);\n)*\s*const asideAt = setTimeout\(dropSetAside, \d+\);\n/.test(main)
+  const called = /\n\s*createWindow\(\);\n(?:\s*(?:\w+\(\)|startWaiting = false);\n)*\s*const asideAt = setTimeout\(dropSetAside, \d+\);\n/.test(main)
     && /function dropSetAside\(\) \{\n\s*if \(process\.platform !== "win32" \|\| !app\.isPackaged\) return;/.test(main)
     /* The copy aside is walked with original-fs: Electron's node:fs reads resources\app.asar as a folder, so it would be walked, never
        unlinked, and the folder kept (hosted old-copy-kept, three runs). The memory folder here cannot show that, so the call is read. */

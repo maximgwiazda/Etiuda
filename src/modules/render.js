@@ -194,9 +194,9 @@ function render(){
            there is none to write for it. */
         : (oneCat
           ? (cardCounts[oneCat] ? "" : '<div class="empty empty-cat">'+catIconSvg(oneCat,"cat-ic empty-ic")
-              +esc(t("This category is empty."))+'<br><br>'
-              +esc(t("Press"))+' '+chordChips("newCard")+' '
-              +esc(t("to create a reply here."))+'</div>')
+              +esc(t("This category is empty."))
+              /* With nowhere to keep a reply its key opens nothing (card-editor.js syncAddFab). */
+              +(hooks.catalogHeld() ? '<br><br>'+esc(t("Press"))+' '+chordChips("newCard")+' '+esc(t("to create a reply here.")) : '')+'</div>')
           : '<div class="empty">'+esc(t("Nothing here yet."))+'</div>'));
     wireTeamJoinEmpty(list.querySelector(".e-join"));
     const ei=$("#emptyLoad");

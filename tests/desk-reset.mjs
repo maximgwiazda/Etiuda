@@ -59,11 +59,15 @@ const LINE_EN = "Catalogs in a folder you chose are not removed.";
 const BOX_PL = "Usuń także dane z tego komputera";
 const LINE_PL = "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte.";
 const UNFINISHED = "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
+const UNREAD = "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.";
+const UNREAD_NEXT = "Trying again finishes it once the file is no longer in use; stopping it keeps this desk as it is now.";
 const UNFINISHED_NEXT = "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
 const TRY_AGAIN = "Try again";
 const STOP_RESET = "Stop the reset";
 const UNFINISHED_PL = {
   [UNFINISHED]: "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
+  [UNREAD]: "Reset Etiudy Desk nie został dokończony. Być może pliku używa inny program: {PATH}.",
+  [UNREAD_NEXT]: "Ponowna próba dokończy reset, gdy plik nie będzie już używany; przerwanie zostawi stanowisko w obecnym stanie.",
   [UNFINISHED_NEXT]: "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
   [TRY_AGAIN]: "Spróbuj ponownie",
   [STOP_RESET]: "Przerwij reset"
@@ -318,15 +322,15 @@ async function syncedLeg(doc, row) {
     }
     check(Object.values(offs).every(Boolean), "4s4 with sync off and a synced copy kept the line says what it does not hold is lost; with no copy it says only that this cannot be undone; nothing is sent: " + JSON.stringify(offs));
     const refused = {};
-    for (const reason of ["others", "list-moved", "refused", "signed-out"]) {
+    for (const reason of ["others", "list-moved", "held", "refused", "signed-out"]) {
       q = open(view({ line: "off", on: false }), false);
-      H.resetDesk = () => Promise.resolve({ ok: false, reason });
+      H.resetDesk = () => Promise.resolve({ ok: false, reason, paths: reason === "held" ? ["store.json"] : undefined });
       press(q); await settle(); await settle();
       const at = doc.getElementById("mtResetWarn"), el = doc.getElementById("eResetAsk");
-      const say = reason === "list-moved" ? MOVED : STAYS;
+      const say = reason === "list-moved" ? MOVED : reason === "held" ? UNREAD.replace("{PATH}", "store.json") : STAYS;
       refused[reason] = !!el && el.textContent.indexOf(say) >= 0 && at.textContent === say && doc.getElementById("mtResetGo").disabled === true;
     }
-    check(refused.others && refused["list-moved"] && !refused.refused && !refused["signed-out"], "4s5 a Reset refused for another account's work still in place, or for a list of computers that keeps moving, says so where the warning stands, the word to be typed again; no other refusal says it: " + JSON.stringify(refused));
+    check(refused.others && refused["list-moved"] && refused.held && !refused.refused && !refused["signed-out"], "4s5 a Reset refused for another account's work still in place, for a list of computers that keeps moving, or for a file held by another program, says so where the warning stands, the word to be typed again; no other refusal says it: " + JSON.stringify(refused));
   } finally { delete H.signinState; delete H.storeState; delete H.resetSend; delete H.resetKeeps; H.resetDesk = was.resetDesk; }
 }
 
@@ -943,6 +947,9 @@ async function noticePage(mod) {
   check(plOk, "4d10 the notice is the copywriter's, both languages");
   check(wired, "4d10 the shell tells the page on its channel");
   check(releases, "4d10 a relaunch lets go of the single-instance lock before it asks again");
+  mod.deliverResetNotice(win, { paths: ["store.json"], unread: true });
+  const unread = globalThis.document.getElementById("eResetAskT");
+  check(!!unread && unread.textContent === UNREAD.replace("{PATH}", "store.json") && globalThis.document.getElementById("eResetAsk").textContent.indexOf(UNREAD_NEXT) >= 0, "4d10 a pass that met a file it could not read says so, and nothing of a removal: " + (unread && unread.textContent));
   if (globalThis.localStorage) globalThis.localStorage.setItem("eUiLang", "pl");
   mod.deliverResetNotice(win, { paths: ["stuck.txt"] });
   const plCard = globalThis.document.getElementById("eResetAsk");
@@ -1298,7 +1305,7 @@ async function leaveScene(main, M, swap) {
     const keys = { k: "1".repeat(64), s: "2".repeat(64), rt: "3".repeat(32), url: "https://relay.test/relay/v1" };
     const w = { online: false, held: true, out: "", branch: { sign: { pub: old.pub, priv: old.priv } }, posted: [], relay: [] };
     const stand = {
-      app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, writeReplacing: (p, s) => fs.writeFileSync(p, s),
+      app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, readOwn: (p, enc) => fs.readFileSync(p, enc), writeReplacing: (p, s) => fs.writeFileSync(p, s),
       signinState: () => ({ held: w.held ? { provider: "microsoft" } : null, out: w.out }), branchIdentity: () => ({ id: "k-" + crypto.createHash("sha256").update(Buffer.from(w.branch.sign.pub, "hex")).digest("hex").slice(0, 16), key: w.branch.sign.pub }),
       signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, storeCarried: () => true, StoreLib: () => ST,
       harnessLaunch: () => false, signinLabHeld: () => false, net: { fetch() {} },

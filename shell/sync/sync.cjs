@@ -562,20 +562,24 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
 /* ---- THE SYNC ON A COMPUTER: one store channel at a time, run while the store is on and stopped while it is not ------------
    `o`: me {id, pub, privateKey}; mirrorRoot, where each store's mirror sits by its relay team id; channel(options) the relay channel
    made from storeChannelOptions with the caller's own request, write, say and clock; io(mirror) the channel's diskIO over a mirror;
-   load() and save(state) this computer's sync state {rt, ledger, kept}; local() its items now (localItems), or null where they could
+   load() and save(state) this computer's sync state {rt, ledger, kept}, a load that throws making no sync; local() its items now (localItems), or null where they could
    not be read, held() those it left out (localItems' `held`), and pristine() its catalog files that are the shipped sample untouched;
    moved() the catalog files found in a catalog folder changed to, and merged(list) told once a merge's state holds them (mergeOnce);
    apply(patch, copies) puts the merge's patch in place and keeps each
    copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; fold, whether the catalog folder's names fold case; pubOf and
-   canonBytes; now().
+   canonBytes; now(); waits(error), where given, told of each merge a file held by another program stopped, so the caller asks again.
    WHILE PAUSED nothing is lost: edits go on into the last store's mirror, which is this computer's outbox, and the channel, started
    again at the next look that is on, sends what waited and takes what came. A store the folder now names in place of the one this
    computer had (another computer's replace ended it) is adopted at that look, and this computer's whole place written into it, so
    every edit it holds reaches the new store. */
+const HELD_CODES = ["EPERM", "EACCES", "EBUSY"];
 function createStoreSync(o) {
   let ch = null, at = "", revNow = -1, keysNow = null, certNow = null, busy = false, reached = "";
   let state = (() => { const s = o.load(); return plain(s) && plain(s.ledger) && Array.isArray(s.kept) ? s : { rt: "", ledger: {}, kept: [] }; })();
   const mirrorOf = rt => path.join(o.mirrorRoot, rt);
+  /* A mirror's file where its absence would be acted on: null only for one missing or damaged, thrown with `held` while another program
+     holds it (channel.cjs diskIO's look). Nothing merges then, and the next merge reads it again. */
+  const look = (io, rel) => (typeof io.look === "function" ? io.look(rel) : io.read(rel));
   const listed = rt => (keysNow && keysNow.rt === rt ? keysNow.devices : []);
   function theirs(io, rt, devices) {
     const out = [], fileOf = {};
@@ -583,14 +587,14 @@ function createStoreSync(o) {
     for (const rel of io.list()) {
       const m = /^desks\/(k-[0-9a-f]{16})\/sync\.json$/.exec(rel);
       if (!m || m[1] === o.me.id || !ids.has(m[1])) continue;
-      const doc = syncRead(String(io.read(rel) || ""), m[1]);
+      const doc = syncRead(String(look(io, rel) || ""), m[1]);
       if (doc) out.push(doc);
     }
     /* A catalog's bytes under that hash from the place of whichever computer holds them: the one that wrote it, any on the list, or this
        one, since the writer may have left the list or never placed them in this store. */
     fileOf.f = (by, item, h) => {
       for (const id of new Set([by, ...ids, o.me.id])) {
-        const b = io.read(fileRel(id, item)), text = b ? b.toString("utf8") : null;
+        const b = look(io, fileRel(id, item)), text = b ? b.toString("utf8") : null;
         if (text !== null && (h === undefined || sha(text) === h)) return text;
       }
       return null;
@@ -625,7 +629,7 @@ function createStoreSync(o) {
       /* A desk read from its backup takes back what the store holds before any merge reads it; until that is in place nothing merges. */
       const backup = typeof o.restored === "function" ? o.restored() : null;
       if (backup) { /* plant:restored-back */
-        const back = restoredBack(state.ledger, local, backup, held, [syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id)].concat(t.list));
+        const back = restoredBack(state.ledger, local, backup, held, [syncRead(String(look(io, syncRel(o.me.id)) || ""), o.me.id)].concat(t.list));
         if (Object.keys(back).length) {
           const failed = o.apply(back, []);
           if (Array.isArray(failed) && failed.length) return null;
@@ -636,7 +640,7 @@ function createStoreSync(o) {
       }
       const moved = typeof o.moved === "function" ? o.moved() : [];
       /* A fresh state (state.ownTake, set where it adopted a store with nothing synced) reads its own place, written under an earlier state. */
-      const ownDoc = state.ownTake === true ? syncRead(String(io.read(syncRel(o.me.id)) || ""), o.me.id) : null;
+      const ownDoc = state.ownTake === true ? syncRead(String(look(io, syncRel(o.me.id)) || ""), o.me.id) : null;
       let r = mergeOnce({ me: o.me.id, now: o.now(), state, local, held, pristine, moved, theirs: t.list, fileOf: t.fileOf, own: ownDoc, saved: o.saved, fold: o.fold === true });
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
@@ -655,13 +659,17 @@ function createStoreSync(o) {
         for (const i of pending) {
           const e = ownDoc.items[i];
           doc.items[i] = Object.assign({ h: e.h, by: e.by, t: e.t, seen: e.seen }, typeof e.v === "string" ? { v: e.v } : {});
-          const b = i.startsWith("f:") ? io.read(fileRel(o.me.id, i)) : null;
+          const b = i.startsWith("f:") ? look(io, fileRel(o.me.id, i)) : null;
           if (b) place[fileRel(o.me.id, i)] = b.toString("utf8");
         }
         place[syncRel(o.me.id)] = JSON.stringify(doc); /* plant:own-kept */
       }
       write(io, place);
       return r;
+    } catch (e) {
+      /* Held, or its place refused as it was put there: what the desk decided is in the state, and the place follows at the next merge. */
+      if (e && (e.held || HELD_CODES.indexOf(e.code) >= 0)) { if (typeof o.waits === "function") o.waits(e); return null; } /* plant:sync-held */
+      throw e;
     } finally { busy = false; }
   }
   /* An item left out (held) keeps what this computer last placed for it, while its entry still names those bytes: a catalog's file in
@@ -672,8 +680,8 @@ function createStoreSync(o) {
     for (const item of Object.keys(state.ledger)) {
       const e = state.ledger[item];
       if (!heldBy(held, item) || e.h === null) continue;
-      if (item.startsWith("f:")) { const b = io.read(fileRel(o.me.id, item)), text = b ? b.toString("utf8") : null; if (text !== null && sha(text) === e.h) out[item] = text; continue; }
-      if (prev === null) { const b = io.read(syncRel(o.me.id)); prev = (b && syncRead(b.toString("utf8"), o.me.id)) || { items: {} }; }
+      if (item.startsWith("f:")) { const b = look(io, fileRel(o.me.id, item)), text = b ? b.toString("utf8") : null; if (text !== null && sha(text) === e.h) out[item] = text; continue; }
+      if (prev === null) { const b = look(io, syncRel(o.me.id)); prev = (b && syncRead(b.toString("utf8"), o.me.id)) || { items: {} }; }
       const was = prev.items[item];
       if (was && typeof was.v === "string" && was.h === e.h) out[item] = was.v;
     }
@@ -681,7 +689,7 @@ function createStoreSync(o) {
   }
   function write(io, own) {
     for (const rel of Object.keys(own)) {
-      const was = io.read(rel);
+      const was = look(io, rel);
       if (!was || was.toString("utf8") !== own[rel]) io.write(rel, own[rel]);
     }
     const mine = "desks/" + o.me.id + "/c/";
@@ -803,7 +811,7 @@ function createStoreSync(o) {
     /* A computer enrolled since is taken into the channel it has, by the list's new roster, not a new channel over the same mirror. */
     if (ch && at === look.keys.rt) {
       if (look.keys.rev !== revNow) { ch.program.loadTeamFile(storeTeamDoc(look.keys, o.pubOf, o.canonBytes)); revNow = look.keys.rev; }
-      ch.kick();
+      ch.start(); /* one already started takes it as a kick; one whose first turn stopped short of it starts */
       return;
     }
     stop();
@@ -856,7 +864,10 @@ function createStoreSync(o) {
   function carried(rt, devices) {
     const io = o.io(mirrorOf(rt)), b = io.read(syncRel(o.me.id));
     if (!b) return state.rt !== rt && !fs.existsSync(mirrorOf(rt));
-    const own = syncRead(b.toString("utf8"), o.me.id), list = theirs(io, rt, (devices || listed(rt)).filter(d => d.back !== true)).list; /* plant:carried-back */
+    const own = syncRead(b.toString("utf8"), o.me.id);
+    let list = [];
+    try { list = theirs(io, rt, (devices || listed(rt)).filter(d => d.back !== true)).list; } /* plant:carried-back */
+    catch (e) { if (e && e.held) return false; throw e; }
     /* Its content there to be read: a setting's value, a catalog's bytes in some listed computer's place; a removal has none. */
     const whole = (i, e) => e.h === null || (i.startsWith("f:") ? list.some(q => { const f = io.read(fileRel(q.by, i)); return !!f && sha(f.toString("utf8")) === e.h; }) : typeof e.v === "string");
     return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i])) && whole(i, t.items[i])));

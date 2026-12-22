@@ -407,10 +407,15 @@ try {
   // <<shortcuts
   /* Studio's keyboard list is one card: the rows share it, a later row is ruled by a top line in the card's line colour,
      and nothing sits between them. The section and All settings are read apart, because each draws the list into its own card. */
-  EXPECTED += 2;
+  EXPECTED += 4;
   for (const theme of ["light", "dark"]) {
     const p = await boot(browser, theme);
     const got = await p.evaluate(() => {
+      /* The card round the whole list only frames it: no ring, border or rim of its own. */
+      const frame = (root) => {
+        const f = root.querySelector(".sc-groups").closest(".sx-card"), cs = getComputedStyle(f);
+        return { shadow: cs.boxShadow, border: cs.borderTopWidth, rim: getComputedStyle(f, "::after").content };
+      };
       const alpha = (bg) => { if (!bg || bg === "transparent") return 0; const m = /\/\s*([\d.]+)\)$/.exec(bg) || /rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(bg); return m ? parseFloat(m[1]) : 1; };
       const read = (root) => {
         const first = [...root.querySelectorAll(".sc-card")].find((c) => c.offsetParent !== null);
@@ -439,8 +444,10 @@ try {
       };
       openSettings("keys");
       const keys = read(document.getElementById("setBody"));
+      keys.frame = frame(document.getElementById("setBody"));
       openSettings("all");
       const all = read(document.querySelector('#setBody [data-sec="keys"]'));
+      all.frame = frame(document.querySelector('#setBody [data-sec="keys"]'));
       return { keys, all };
     });
     const ruled = (x) => x && x.n >= 8 && x.gap === "0px" && x.radius === "0px" && x.top === "1px" && x.side === "0px"
@@ -448,6 +455,10 @@ try {
     check(ruled(got.keys) && ruled(got.all),
       "ilk" + (theme === "light" ? "1" : "2") + " " + theme + ": a shortcuts group stands in one card, a later row ruled by a top line, no gap and no radius of its own, in the section and in All settings",
       got);
+    const bare = (f) => f.shadow === "none" && f.border === "0px" && f.rim === "none";
+    check(bare(got.keys.frame) && bare(got.all.frame),
+      "ilk" + (theme === "light" ? "5" : "6") + " " + theme + ": no outline runs round the shortcuts list itself, in the section or in All settings",
+      { keys: got.keys.frame, all: got.all.frame });
     await closePage(p);
   }
   // shortcuts>>

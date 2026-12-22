@@ -9,9 +9,9 @@ const path = require("node:path");
 /* THE RECOVERY WINDOW'S PAGE, drawn by the shell because the page that would draw it has stopped.
    No script: each choice is a link to a query of its own, which the window hears at will-navigate.
    The leading choice is filled and last, as in the page's own dialogs, and colour-scheme follows
-   nativeTheme, which the program's theme sets. `accent` is { over, fill, darkFill }. */
+   nativeTheme, which the program's theme sets. `accent` is { over, fill, darkFill }; `detail` a file the question is about, named under it. */
 const ACCENT = { over: "#dde9fc", fill: "#0e67d8", darkFill: "#136adc" };
-function recoveryDoc(lang, title, message, buttons, accent) {
+function recoveryDoc(lang, title, message, buttons, accent, detail) {
   const a = accent || ACCENT;
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const order = buttons.map((b, i) => i).filter(i => i > 0).concat([0]);
@@ -31,6 +31,7 @@ function recoveryDoc(lang, title, message, buttons, accent) {
     + '-webkit-app-region:drag;font:15px/1.5 ' + sans + '}\n'
     + 'h1{margin:0;font:600 16px/1.35 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;'
     + 'letter-spacing:-.2px;text-wrap:balance}\n'
+    + 'p{margin:4px 0 6px;font:12px/18px ' + sans + ';color:color-mix(in srgb,var(--ink) 72%,transparent);overflow-wrap:anywhere}\n'
     + 'nav{display:flex;justify-content:flex-end;gap:8px}\n'
     + 'a{-webkit-app-region:no-drag;padding:7px 11px;border:1px solid transparent;border-radius:8px;'
     + 'background:var(--soft);color:var(--ink);font:13px ' + sans + ';'
@@ -39,41 +40,45 @@ function recoveryDoc(lang, title, message, buttons, accent) {
     + 'a.go,a.go:hover,a.go:focus-visible{background:var(--fill);border-color:var(--fill);color:#fff;font-weight:600}\n'
     + 'a.go:hover,a.go:focus-visible{filter:var(--lift)}\n'
     + '@media (forced-colors:active){a{border-color:ButtonText}a:focus-visible{outline:2px solid Highlight}}\n'
-    + '</style>\n<h1>' + esc(message) + '</h1>\n<nav>'
+    + '</style>\n<h1>' + esc(message) + '</h1>\n' + (detail ? '<p>' + esc(detail) + '</p>\n' : '') + '<nav>'
     + order.map(i => '<a href="?answer-' + i + '"' + (i === 0 ? ' class="go" autofocus' : '') + '>'
       + esc(buttons[i]) + '</a>').join("")
     + '</nav>\n';
 }
 
-const RECOVERY_HEIGHT = 112;
+/* The window's height, and what each line of a path under the question adds to it, by the fewest characters a line takes. */
+const RECOVERY_HEIGHT = 112, DETAIL_LINE = 18, DETAIL_CHARS = 40;
 
 /* A SMALL WINDOW OF ITS OWN, in its own renderer, so it can ask while the page is gone or hung.
    Answers { response } as the system box did: the chosen index, 0 for Escape or a close, and -1 once
    the signal aborts it. ITS PAGE IS A FILE: a link followed in a file:// document reaches
-   will-navigate, where Chromium stops one in a data: URL unheard (measured). A file that cannot be
-   written takes the first choice at once. `w` is one row of words with its `lang` and `title`. */
+   will-navigate, where Chromium stops one in a data: URL unheard (measured). Where that file
+   or the window cannot be made, the first choice is taken at once and `undrawn` says nobody was asked. `parent` is null where no window stands
+   yet. `w` is one row of words with its `lang` and `title`, and a `detail` where a file is named. */
 function askInWindow(parent, w, message, buttons, signal, o) {
   return new Promise(done => {
     const file = path.join(o.tmpdir(), (o.name || "etiuda-recovery") + "-" + process.pid + ".html");
-    try { fs.writeFileSync(file, recoveryDoc(w.lang, w.title, message, buttons, o.accent)); }
-    catch (e) {
+    const undrawn = e => {
       o.log("the recovery window could not be drawn, so its first choice is taken - " + e.message);
-      done({ response: 0 });
-      return;
-    }
-    const size = { width: o.width || 400, height: RECOVERY_HEIGHT };
+      done({ response: 0, undrawn: true });
+    };
+    try { fs.writeFileSync(file, recoveryDoc(w.lang, w.title, message, buttons, o.accent, w.detail)); }
+    catch (e) { undrawn(e); return; }
+    const size = { width: o.width || 400, height: RECOVERY_HEIGHT + (w.detail ? 10 + Math.ceil(String(w.detail).length / DETAIL_CHARS) * DETAIL_LINE : 0) };
     let at = {};
     try {
       const b = parent.getBounds();
       at = { x: Math.round(b.x + (b.width - size.width) / 2), y: Math.round(b.y + (b.height - size.height) / 2) };
     } catch { /* Electron centres it on the screen */ }
-    const box = new o.BrowserWindow(Object.assign({
-      parent, modal: true, show: false, frame: false, useContentSize: true,
+    let box = null;
+    try { box = new o.BrowserWindow(Object.assign({
+      show: false, frame: false, useContentSize: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       title: w.title, backgroundColor: o.dark() ? "#1d1f24" : "#ffffff",
       webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false,
         webviewTag: false, webSecurity: true, spellcheck: false },
-    }, size, at, o.aside ? Object.assign({ focusable: false }, o.asideAt()) : {}));
+    }, parent ? { parent, modal: true } : {}, size, at, o.aside ? Object.assign({ focusable: false }, o.asideAt()) : {})); }
+    catch (e) { try { fs.unlinkSync(file); } catch { /* already gone */ } undrawn(e); return; }
     let answered = false;
     const answer = r => {
       if (answered) return;
@@ -98,7 +103,14 @@ function askInWindow(parent, w, message, buttons, signal, o) {
       if (o.aside) box.showInactive(); else box.show();
     });
     o.log("the recovery window asks: " + message);
-    box.loadFile(file);
+    const load = box.loadFile(file);
+    if (load && typeof load.catch === "function") load.catch(e => {
+      if (answered) return;
+      answered = true;
+      if (!box.isDestroyed()) box.close();
+      try { fs.unlinkSync(file); } catch { /* already gone */ }
+      undrawn(e);
+    });
   });
 }
 

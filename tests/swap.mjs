@@ -156,6 +156,9 @@ async function fingerprint(q) {
     /* The markup written canonically: attributes in name order and an empty style or class
        attribute as none, since neither the order a script sets them in nor an emptied attribute is
        a difference anybody sees. */
+    /* A round button's order is a count of arrivals since the start: what anybody sees is its place among the ones showing. */
+    const fabPlace = n => n.hidden ? "hidden" : [...document.querySelectorAll(".fab")].filter(f => !f.hidden)
+      .sort((a, b) => Number(a.style.order) - Number(b.style.order)).indexOf(n);
     const canon = n => {
       if (n.nodeType === 3) return n.data;
       if (n.nodeType !== 1) return "";
@@ -169,7 +172,7 @@ async function fingerprint(q) {
       const masked = volMarkup.filter(v => n.matches(v.sel)
         && Object.keys(v.while).every(k => n.getAttribute(k) === v.while[k])).map(v => v.attr);
       const at = [...n.attributes].filter(a => !((a.name === "style" || a.name === "class") && !a.value.trim()))
-        .map(a => a.name + "=" + (masked.indexOf(a.name) > -1 ? "[volatile]" : JSON.stringify(a.value))).sort().join(" ");
+        .map(a => a.name + "=" + (masked.indexOf(a.name) > -1 ? "[volatile]" : JSON.stringify(a.name === "class" ? a.value.trim().split(/\s+/).sort().join(" ") : a.name === "style" && n.classList.contains("fab") ? "place " + fabPlace(n) : a.value))).sort().join(" ");
       return "<" + tag + (at ? " " + at : "") + ">" + [...n.childNodes].map(canon).join("") + "</" + tag + ">";
     };
     return { store, state, dom: mask(canon(document.body)) };

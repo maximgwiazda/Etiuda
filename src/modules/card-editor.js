@@ -32,6 +32,7 @@ import { render } from "./render.js";
 import { uid, slugCat } from "./ids.js";
 import { cats, shown, catOrder, cards, cardCounts } from "./app-state.js";
 import { hooks } from "./hooks.js";
+import { catalogHeld } from "./catalog-file.js";
 import { wireCardMargin, marginMarkWords } from "./card-margin.js";
 
 /** The card editor's variant. Two differences from the intent picker, both because a card is
@@ -283,14 +284,14 @@ function libraryOpenCat(){
   return k && CATS[k] ? k : null;
 }
 /* The floating door's two states: it names the category it would file into when exactly one is
-   filtered, and asks for one when not. Hidden only when there is no category to file into at
-   all, which is an empty Etiuda, and on a screen other than the Library. */
+   filtered, and asks for one when not. Hidden when there is nowhere to keep a reply or no category
+   to file it into, and on a screen other than the Library; its key follows it (run-shortcut.js). */
 function syncAddFab(){
   const b=document.getElementById("addCardFab");
   if(!b) return;
   const inLib=screenOn==="library";
   const one=inLib ? libraryOpenCat() : (cats.length===1 && CATS[cats[0]]) ? cats[0] : null;
-  b.hidden=!Object.keys(CATS).length || (!!screenOn && !inLib);
+  b.hidden=!catalogHeld() || !Object.keys(CATS).length || (!!screenOn && !inLib);
   syncCornerClass();
   /* The one place a new card is asked for outright: the chosen category holds none. The ring
      asks three times and rests; only a category newly asking starts it again. */

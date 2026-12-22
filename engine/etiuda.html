@@ -3299,8 +3299,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
     background-origin:border-box,border-box,padding-box;
     background-clip:border-area,border-area,padding-box}
   /* the Settings group that draws its hairline as an inset ring: the ring pseudo, laid over it */
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card{position:relative}
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card::after{content:"";position:absolute;inset:0;
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){position:relative}
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups))::after{content:"";position:absolute;inset:0;
     border:1px solid transparent;border-radius:inherit;background:var(--rim) border-box;background-clip:border-area;pointer-events:none}
 }
 /* THE SAME SURFACES IN LIGHT carry the reply's own soft shadow (--card-shadow, 0 1px 2px at .05), so a group's edge reads as a
@@ -3308,7 +3308,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
    line again, and the shadow goes only where an edge is drawn today (an invisible wrapper gets none). The corners stay as they
    are. The Settings group that draws its hairline as an inset ring keeps that ring, the shadow beside it as a second layer;
    its rule matches the ring's own selector, so it beats it. */
-:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card{box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
+:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
 :root[data-theme=light] .sgn-top,
 :root[data-theme=light] .sx.lm-mt .mt-sec,
 :root[data-theme=light] .mt-h,
@@ -3977,7 +3977,7 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
 .sx-sec.team-off:hover,.sx-sec.team-off:focus-visible{background:transparent;outline:0}
-.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3,.sx.lm-lib details.manage-sec.team-off>summary h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
+.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
 .sx-page .lede.team-off{color:color-mix(in srgb,var(--dim) 45%,var(--bg))}
 /* A Settings row with a switch: icon, label and control fade together, not the tile, which would let the dots through it. The stored value
    stays, but the thumb loses the accent, as a disabled danger button loses its red: a blue On that cannot act would read as live. */
@@ -4409,7 +4409,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .sx-block>h3 button:hover,.sx:not(.lm) .sx-block>h3 button:focus-visible{color:var(--accent)}
 .sx:not(.lm) .sx-block .sx-group{margin:0 0 10px}
 .sx:not(.lm) .sx-block .set-row{min-height:54px;min-width:0}
-.sx:not(.lm) .sx-block .sx-card{border:0;box-shadow:inset 0 0 0 1px var(--line)}
+.sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){border:0;box-shadow:inset 0 0 0 1px var(--line)}
 .sx:not(.lm) .sc-row{min-width:0}
 /* A section alone. Appearance: rows on the left, the desk on the rest. The others: rows as tiles. */
 .sx:not(.lm) .sx-look{display:grid;grid-template-columns:minmax(min(440px,100%),2fr) minmax(0,3fr);gap:28px;align-items:start}
@@ -4616,14 +4616,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   }
   .lw-c.dt{display:none!important}
 }
-@container lwtree (max-width: 860px){
+@container lwtree (max-width: 960px){
   .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
     grid-template-columns:minmax(200px,290px) minmax(100px,1fr) 170px 124px!important
   }
   .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us{display:none!important}
 }
-/* Under 700px (All sections, a narrow window) the lesser columns fold under the title. */
-@container lwtree (max-width: 700px){
+/* Under 860px (All sections, a narrower window) the lesser columns fold under the title: above it a title keeps its column
+   and Opens with some 200px in Polish, which the step above holds by dropping Sent under 960px. */
+@container lwtree (max-width: 860px){
   .sx.lm-lib .sx-card .lw-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important}
   .sx.lm-lib .sx-card .lw-head>:not(.lw-h-nm):not(.lw-h-ac){display:none!important}
   .sx.lm-lib .sx-card .mg-cat-row{display:flex!important;gap:8px!important}
@@ -7811,6 +7812,7 @@ What is typed here stays in this browser.`;
     "writeDeskBranch",
     "currentCatalog",
     "storedCatalog",
+    "catalogHeld",
     "saveOwnWork",
     "betweenConversations",
     "unsavedEditors",
@@ -8473,6 +8475,7 @@ What is typed here stays in this browser.`;
     dateWords: () => dateWords,
     dismissStandingUndo: () => dismissStandingUndo,
     editionDay: () => editionDay,
+    hideToast: () => hideToast,
     hugDottedGround: () => hugDottedGround,
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
@@ -9381,6 +9384,7 @@ What is typed here stays in this browser.`;
     "{FILE} is not a catalog file Etiuda can read.": "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
     "It holds no list of replies.": "Nie zawiera listy odpowiedzi.",
     "It holds no replies.": "Nie zawiera żadnej odpowiedzi.",
+    "No replies in it": "Nie zawiera odpowiedzi",
     "Reply {N} cannot be read.": "Nie da się odczytać odpowiedzi {N}.",
     "Reply {N} has no title.": "Odpowiedź {N} nie ma tytułu.",
     'Reply {N} ("{TITLE}") has no text in {LANG}, the primary language.': 'Odpowiedź {N} ("{TITLE}") nie ma treści w języku głównym ({LANG}).',
@@ -10072,7 +10076,9 @@ What is typed here stays in this browser.`;
     "Sending the latest changes…": "Wysyłanie najnowszych zmian…",
     "Type RESET to confirm.": "Do potwierdzenia trzeba wpisać RESET.",
     "Etiuda Desk is starting again as freshly installed.": "Etiuda Desk uruchamia się ponownie jak po świeżej instalacji.",
+    "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.": "Reset Etiudy Desk nie został dokończony. Być może pliku używa inny program: {PATH}.",
     "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.": "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
+    "Trying again finishes it once the file is no longer in use; stopping it keeps this desk as it is now.": "Ponowna próba dokończy reset, gdy plik nie będzie już używany; przerwanie zostawi stanowisko w obecnym stanie.",
     "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.": "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
     "Try again": "Spróbuj ponownie",
     "Stop the reset": "Przerwij reset",
@@ -10197,7 +10203,7 @@ What is typed here stays in this browser.`;
     "What was done, for an internal comment. It fills {ACTION}.": "Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
     "Offered when this scenario is chosen. A press opens the reply's editor.": "Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
     "No reply is linked yet. A reply is linked in its own editor, under Scenarios.": "Jeszcze żadna. Odpowiedź łączy się w jej edytorze, w części Sytuacje.",
-    "A scenario needs a name.": "Sytuacja musi mieć nazwę.",
+    "Fill in the nominative or the instrumental.": "Należy wypełnić mianownik albo narzędnik.",
     "Search scenarios": "Szukaj sytuacji",
     "No scenario has that name.": "Żadna sytuacja nie ma takiej nazwy.",
     "Add a reply: search by its title": "Dodaj odpowiedź: szukaj po tytule",
@@ -10220,6 +10226,8 @@ What is typed here stays in this browser.`;
     "Restore built-in quick facts": "Przywróć wbudowane szybkie fakty",
     "{KEY} is fixed and keeps its own meaning": "{KEY} to klawisz stały i zachowuje swoje znaczenie",
     "Saved {KEY}": "Zapisano {KEY}",
+    "Saved {KEYS}. {COMMAND} has no shortcut now.": 'Zapisano {KEYS}. Polecenie "{COMMAND}" nie ma teraz skrótu.',
+    "Saved {KEYS}. {COMMAND} is back to {KEY}.": 'Zapisano {KEYS}. Polecenie "{COMMAND}" ma znów skrót {KEY}.',
     "{KEY} is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.": "{KEY} jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
     "This key is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.": "Ten klawisz jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
     "{N} reply": "{N} odpowiedź",
@@ -11464,6 +11472,12 @@ What is typed here stays in this browser.`;
     } else put2();
     tt = setTimeout(() => el.classList.remove("show"), toastDurationMs(m, ms, stamped) + (dip ? M_MS.dismiss : 0));
   }
+  function hideToast() {
+    clearTimeout(tt);
+    clearTimeout(toastSwap);
+    const el = $("#toast");
+    if (el) el.classList.remove("show", "swap");
+  }
   function sayAfterLoad(words) {
     const speak = () => {
       const el = document.getElementById("toast");
@@ -11867,6 +11881,7 @@ What is typed here stays in this browser.`;
   var status_text_exports = {};
   __export(status_text_exports, {
     statusEvent: () => statusEvent,
+    statusPlace: () => place,
     statusProblem: () => statusProblem,
     statusSignature: () => statusSignature
   });
@@ -14881,6 +14896,7 @@ What is typed here stays in this browser.`;
     loadShortcuts: () => loadShortcuts,
     saveShortcuts: () => saveShortcuts,
     scChord: () => scChord,
+    scGive: () => scGive,
     scMap: () => scMap,
     scReady: () => scReady,
     scTake: () => scTake,
@@ -15347,10 +15363,11 @@ What is typed here stays in this browser.`;
     syncShortcutTitles();
   }
   function scTake(id, chord) {
-    const back = [];
+    const back = [], was = { [id]: cloneChord(scMap[id]) };
     SC_DEFS.forEach((d) => {
       if (d.fixed || d.id === id) return;
       if (chordsEqual(scMap[d.id], chord)) {
+        was[d.id] = cloneChord(scMap[d.id]);
         scMap[d.id] = cloneChord(d.def);
         back.push(d.id);
       }
@@ -15360,6 +15377,12 @@ What is typed here stays in this browser.`;
       const c = scMap[b];
       if (SC_DEFS.some((d) => !d.fixed && d.id !== b && chordsEqual(scMap[d.id], c)))
         scMap[b] = emptyChord();
+    });
+    return back.length ? { from: back[0], was } : null;
+  }
+  function scGive(was) {
+    Object.keys(was).forEach((id) => {
+      scMap[id] = cloneChord(was[id]);
     });
   }
   function saveShortcuts() {
@@ -26727,6 +26750,7 @@ What is typed here stays in this browser.`;
     if (document.body) document.body.classList.toggle("ed-up", showing);
     syncCornerClass();
   }
+  var cornerN = -1;
   function syncCornerClass() {
     const body = typeof document !== "undefined" ? document.body : null;
     if (!body || !body.classList) return;
@@ -26736,6 +26760,10 @@ What is typed here stays in this browser.`;
     }).length;
     body.classList.toggle("corner-1", n === 1);
     body.classList.toggle("corner-2", n === 2);
+    if (cornerN !== n) {
+      cornerN = n;
+      place();
+    }
   }
   function edShowOpen() {
     const list2 = edMinList();
@@ -35405,7 +35433,7 @@ What is typed here stays in this browser.`;
     sayFound(terms, mixed ? wordN : shown.length);
     if (!shown.length) {
       const oneCat = cats.length === 1 ? cats[0] : null;
-      list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
+      list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + (hooks.catalogHeld() ? "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) : "") + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
       wireTeamJoinEmpty(list.querySelector(".e-join"));
       const ei = $("#emptyLoad");
       if (ei) ei.onclick = hooks.importCatalogHere;
@@ -39794,6 +39822,7 @@ What is typed here stays in this browser.`;
     catalogEdited: () => catalogEdited,
     catalogEditionOlder: () => catalogEditionOlder,
     catalogFileName: () => catalogFileName,
+    catalogHeld: () => catalogHeld,
     catalogIntentCount: () => catalogIntentCount,
     catalogMacroCount: () => catalogMacroCount,
     catalogNameOfFile: () => catalogNameOfFile,
@@ -41146,6 +41175,9 @@ What is typed here stays in this browser.`;
   function catalogEdited() {
     return deskPackHolds();
   }
+  function catalogHeld() {
+    return catalogLoaded() || !!storedCatalog() || catalogEdited();
+  }
   function deskPackHolds() {
     const p = pack || {};
     const bare = (bag, k, read4) => {
@@ -42399,7 +42431,9 @@ What is typed here stays in this browser.`;
   };
   var RESET_OTHERS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
   var RESET_MOVED = "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
-  var RESET_STOPS = { others: RESET_OTHERS, "list-moved": RESET_MOVED };
+  var RESET_UNREAD = "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.";
+  var RESET_STOPS = { others: RESET_OTHERS, "list-moved": RESET_MOVED, held: RESET_UNREAD };
+  var namesIn = (info) => info && Array.isArray(info.paths) ? info.paths.filter((p) => typeof p === "string" && p) : [];
   function resetDetails() {
     const h = eHost(), signed2 = signinNow().signedIn;
     let others = false;
@@ -42413,7 +42447,7 @@ What is typed here stays in this browser.`;
       syncClearKind() ? [t("The synced copy is kept while this account has a seat and for 90 days after it, or for 30 days after a trial. It comes back when the account signs in with a seat and sync on.")] : []
     ));
   }
-  function openResetConfirm(waits) {
+  function openResetConfirm(waits, info) {
     const el = resetAsk(
       "mt-reset-confirm",
       '<h3 id="eResetAskT">' + esc(t("Reset Etiuda Desk?")) + "</h3><p>" + esc(t("This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer.")) + '</p><p class="mt-reset-warn" id="mtResetWarn">' + esc(t(RESET_WARNS[syncClearKind()])) + "</p>" + resetDetails() + "<label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
@@ -42424,7 +42458,7 @@ What is typed here stays in this browser.`;
     let sending2 = false, read4 = false;
     const hold = (why) => {
       if (RESET_STOPS[why]) {
-        warn.textContent = t(RESET_STOPS[why]);
+        warn.textContent = t(RESET_STOPS[why]).replace("{PATH}", namesIn(info).join(", "));
         return;
       }
       read4 = true;
@@ -42461,7 +42495,7 @@ What is typed here stays in this browser.`;
       const take = (r) => {
         if (r && r.ok) say();
         else if (r && r.reason === "unsent") openResetConfirm(r.waits || "unknown");
-        else if (r && RESET_STOPS[r.reason]) openResetConfirm(r.reason);
+        else if (r && RESET_STOPS[r.reason]) openResetConfirm(r.reason, r);
       };
       if (answer && typeof answer.then === "function") answer.then(take, () => {
       });
@@ -42503,9 +42537,9 @@ What is typed here stays in this browser.`;
   }
   var RESET_LEFT = "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
   var RESET_NEXT = "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
+  var RESET_NEXT_FILE = "Trying again finishes it once the file is no longer in use; stopping it keeps this desk as it is now.";
   function unfinishedLine(info) {
-    const names = info && Array.isArray(info.paths) ? info.paths.filter((p) => typeof p === "string" && p) : [];
-    return t(RESET_LEFT).replace("{PATH}", names.join(", "));
+    return t(info && info.unread === true ? RESET_UNREAD : RESET_LEFT).replace("{PATH}", namesIn(info).join(", "));
   }
   function openUnfinishedReset(info) {
     const line = unfinishedLine(info);
@@ -42515,7 +42549,7 @@ What is typed here stays in this browser.`;
     if (page && !page.classList.contains("on")) page.click();
     const el = resetAsk(
       "mt-reset-unfinished",
-      '<h3 id="eResetAskT" data-i18n-skip></h3><p>' + esc(t(RESET_NEXT)) + '</p><div class="tour-actions"><button type="button" class="btn danger" id="mtResetAgain">' + esc(t("Try again")) + '</button><button type="button" class="btn primary" id="mtResetStop">' + esc(t("Stop the reset")) + "</button></div>",
+      '<h3 id="eResetAskT" data-i18n-skip></h3><p>' + esc(t(info && info.unread === true ? RESET_NEXT_FILE : RESET_NEXT)) + '</p><div class="tour-actions"><button type="button" class="btn danger" id="mtResetAgain">' + esc(t("Try again")) + '</button><button type="button" class="btn primary" id="mtResetStop">' + esc(t("Stop the reset")) + "</button></div>",
       "mtResetStop",
       true
     );
@@ -42551,7 +42585,7 @@ What is typed here stays in this browser.`;
           done();
           return;
         }
-        if (r && r.notice && Array.isArray(r.paths)) openUnfinishedReset({ paths: r.paths });
+        if (r && r.notice && Array.isArray(r.paths)) openUnfinishedReset({ paths: r.paths, unread: r.unread === true });
       };
       if (answer && typeof answer.then === "function") answer.then(take, () => {
       });
@@ -43172,7 +43206,7 @@ What is typed here stays in this browser.`;
     if (!b) return;
     const inLib = screenOn === "library";
     const one = inLib ? libraryOpenCat() : cats.length === 1 && CATS[cats[0]] ? cats[0] : null;
-    b.hidden = !Object.keys(CATS).length || !!screenOn && !inLib;
+    b.hidden = !catalogHeld() || !Object.keys(CATS).length || !!screenOn && !inLib;
     syncCornerClass();
     const ask2 = !inLib && !!one && !cardCounts[one];
     if (ask2 && b.dataset.nudged !== one) {
@@ -44095,7 +44129,7 @@ What is typed here stays in this browser.`;
         };
         edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
           const el = $("#" + langFieldId("ie", f, primary));
-          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("A scenario needs a name."), land };
+          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("Fill in the nominative or the instrumental."), land };
         }));
         return;
       }
@@ -44628,7 +44662,7 @@ What is typed here stays in this browser.`;
     return '<div class="ec-row ec-joining"><span class="ec-name"><span class="ec-title"><b>' + esc(orderRowName(o)) + '</b><span class="ec-tag">' + esc(t("joining")) + "</span></span>" + ecNoteHtml(orderJoinNote(o)) + '</span><span class="ec-whose"></span><span class="ec-acts"></span></div>';
   }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.builtIn ? ' data-ec-builtin="1"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + (o.stale ? ecStaleHtml() : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '"' + (o.stale ? "" : ' title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"')) : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + (o.builtIn ? ' data-ec-builtin="1"' : "") + (o.kept ? ' data-ec-kept="' + esc(o.kept) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!(o.file || o.kept)) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + (o.stale ? ecStaleHtml() : "") + ecSigHtml(o.trust, !!o.team, o.print) + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : o.kept ? ecActHtml("Load", ICON_LOAD, ' data-ec-kept-load="' + esc(o.kept) + '"') + ecActHtml("Remove from list", ICON_X, ' data-ec-kept-remove="' + esc(o.kept) + '"' + (o.stale ? "" : ' title="' + esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.")) + '"')) : o.empty ? "" : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + (o.file && o.own ? ecActHtml("Delete", ICON_TRASH, ' data-ec-delete="' + esc(o.file) + '"' + (o.changes ? ' data-ec-changes="1"' : "")) : "") + "</span></div>";
   }
   function ecExportHtml() {
     return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
@@ -44885,6 +44919,7 @@ What is typed here stays in this browser.`;
         const on = i === onAt, team = f.leadSigned === true, stale = team && !!leaving || on && !!off;
         const note = on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
         const stamp = catalogStamp(f.edition, f.mtime, f.rev);
+        const none = !on && f.cards === 0;
         const copy2 = ecCopyHtml(f), meta = on ? loadedMeta(stamp, true) : ecMeta(stamp, f, true), edn = ecEdnHtml(editionNameOf({ version: f.edition, rev: f.rev }), f.mtime);
         const share = rowShareParts(String(f.id || ""), f.sha, content);
         return { id: f.id, sha: f.sha, on, team: team || on && !!off, html: ecRowHtml({
@@ -44896,10 +44931,11 @@ What is typed here stays in this browser.`;
           changes: on ? !!(ownEntry || holdsEdits || catalogEdited()) : !!(f.id && ownOf(f.id)),
           mtime: f.mtime,
           loaded: on,
-          newer: at > 0 && f.mtime > at,
+          newer: !none && at > 0 && f.mtime > at,
+          empty: none,
           sample: !!f.sample,
           ed: on ? loadedEdnHtml(edn) : edn,
-          cnt: meta[1],
+          cnt: none ? esc(t("No replies in it")) : meta[1],
           copy: copy2 ? '<small class="ec-copyline">' + copy2 + "</small>" : "",
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
@@ -46552,9 +46588,6 @@ What is typed here stays in this browser.`;
   function mgSec(key, title, body, count) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
   }
-  function mgOffSec(key, title) {
-    return '<details class="manage-sec team-off" data-mg="' + esc(key) + '"><summary aria-disabled="true" tabindex="-1"' + libOffTitle() + "><h3>" + esc(title) + "</h3></summary></details>";
-  }
   function mgCardBand(m) {
     return String(m && m.c || "") + "|" + (isFavourite(m && m.id) ? "1" : "0") + "|" + (m && m._hidden ? "1" : "0");
   }
@@ -47316,7 +47349,7 @@ What is typed here stays in this browser.`;
   var libOn = "all";
   var libQuery = "";
   var libFind = () => t("Search the library");
-  var libHasCatalog = () => catalogLoaded() || !!storedCatalog() || catalogEdited();
+  var libHasCatalog = () => catalogHeld();
   function libOffTitle() {
     return ' title="' + esc(t("Needs a catalog")) + '"';
   }
@@ -47365,19 +47398,18 @@ What is typed here stays in this browser.`;
     });
     page.querySelectorAll("details.manage-sec").forEach((d) => {
       const key = d.getAttribute("data-mg");
-      const whole = !!q && !(d.classList && d.classList.contains("team-off")) && libFold(names[key]).indexOf(q) >= 0;
+      const whole = !!q && libFold(names[key]).indexOf(q) >= 0;
       if (whole) totalHits++;
       if (!q || whole) {
         const show2 = whole || isAll || key === libOn;
-        const off = d.classList && d.classList.contains("team-off");
         if (show2) d.removeAttribute("hidden");
         else d.setAttribute("hidden", "");
-        d.open = show2 && !off;
+        d.open = show2;
         if (!q && key === libOn) {
           const c = d.querySelector(".mg-count");
           if (c) countEl = c;
         }
-        if (show2 && !off && key === "catmac") {
+        if (show2 && key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const k = cat.getAttribute("data-cat");
             const op = mgOpen.has("cat:" + k);
@@ -47390,17 +47422,15 @@ What is typed here stays in this browser.`;
             }
             cat.querySelectorAll(".mg-card-row").forEach((r) => r.removeAttribute("hidden"));
           });
-        } else if (show2 && !off && key === "intents") {
+        } else if (show2 && key === "intents") {
           d.querySelectorAll(".manage-row[data-introw]").forEach((r) => r.removeAttribute("hidden"));
-        } else if (show2 && !off && key === "who") {
+        } else if (show2 && key === "who") {
           d.querySelectorAll(".lw-name[data-wrow]").forEach((r) => r.removeAttribute("hidden"));
         }
         if (key === "data") ecFind(d, null);
       } else {
         let hit = false;
-        if (d.classList && d.classList.contains("team-off")) {
-          hit = false;
-        } else if (key === "catmac") {
+        if (key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const lab = cat.querySelector(".mg-cat-lab2");
             const fixed = cat.querySelector(".mg-cat-fixed");
@@ -47829,7 +47859,7 @@ What is typed here stays in this browser.`;
       "ROLE suggestions",
       mgWhoSectionHtml(),
       whoOptions().length
-    ) : mgOffSec("catmac", "Categories & replies") + mgOffSec("intents", "Scenarios") + mgOffSec("who", "ROLE suggestions");
+    ) : "";
     const mgBody = (
       /* Everything here acts on the whole library rather than on one entry - what is loaded,
          taking a copy out, bringing one in - which is exactly the line that separates it from
@@ -48149,7 +48179,7 @@ What is typed here stays in this browser.`;
         if (libOn !== "all") return;
         e.preventDefault();
         const d = sum.parentElement;
-        if (!d || d.classList && d.classList.contains("team-off")) return;
+        if (!d) return;
         const k = d.getAttribute("data-mg");
         const btn = k && page.querySelector('.sx-sec[data-lm="' + k + '"]');
         if (btn) btn.click();
@@ -51315,6 +51345,25 @@ What is typed here stays in this browser.`;
     const tag = (a.tagName || "").toLowerCase();
     return tag === "input" || tag === "textarea" || tag === "select";
   }
+  var scOffer = null;
+  function sayShortcutSaved(id, chord, taken, said2) {
+    if (scOffer && document.getElementById("eUndo") === scOffer) dismissStandingUndo();
+    scOffer = null;
+    if (!taken) {
+      toast(said2);
+      return;
+    }
+    const left = scChord(taken.from), command = t(SC_DEFS.find((d) => d.id === taken.from).label);
+    const words = left.code || left.key ? "Saved {KEYS}. {COMMAND} is back to {KEY}." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
+    hideToast();
+    offerUndo(t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command), () => {
+      scGive(taken.was);
+      const held2 = saveShortcuts();
+      if (scRepaint) scRepaint();
+      shortcutSaved(id, held2);
+    });
+    scOffer = document.getElementById("eUndo");
+  }
   function wireCaptureKeydown() {
     addEventListener("keydown", (e) => {
       if (scCaptureId && !modalFront() && !scListShown()) scStopCapture();
@@ -51362,11 +51411,11 @@ What is typed here stays in this browser.`;
         e.preventDefault();
         e.stopPropagation();
         const d = SC_DEFS.find((x) => x.id === id);
-        scTake(id, cloneChord(d.def));
+        const taken2 = scTake(id, cloneChord(d.def));
         scStopCapture();
         const back = saveShortcuts();
         if (scRepaint) scRepaint();
-        if (shortcutSaved(id, back)) toast("Back to the default");
+        if (shortcutSaved(id, back)) sayShortcutSaved(id, d.def, taken2, "Back to the default");
         return;
       }
       const fixedOwner = SC_DEFS.find((d) => d.fixed && chordsEqual(d.def, chord));
@@ -51374,11 +51423,11 @@ What is typed here stays in this browser.`;
         toast(t("{KEY} is fixed and keeps its own meaning").replace("{KEY}", formatChord(chord)));
         return;
       }
-      scTake(id, chord);
+      const taken = scTake(id, chord);
       scStopCapture();
       const held2 = saveShortcuts();
       if (scRepaint) scRepaint();
-      if (shortcutSaved(id, held2)) toast(t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
+      if (shortcutSaved(id, held2)) sayShortcutSaved(id, chord, taken, t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
     }, true);
   }
   function wireGlobalKeydown() {
@@ -53425,6 +53474,7 @@ What is typed here stays in this browser.`;
       writeDeskBranch,
       currentCatalog,
       storedCatalog,
+      catalogHeld,
       syncSaveNotice,
       importCatalogHere,
       loadCatalogFromFolder,
