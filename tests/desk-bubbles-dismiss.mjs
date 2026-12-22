@@ -367,8 +367,8 @@ try {
   check(lines("card-share.js", true) === 3 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1 && lines("catalog-file.js", true) === 1
     && lines("local-memory.js", true) === 1 && lines("catalog-offer.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
   "h4b the callers that hang from a card, the Library, Maintenance or Settings' sync rows each pass leave", calls.map(c => c.file + ":" + c.line + (c.leaves ? "+" : "-")));
-  check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape"].join(),
-    "h4c openTeamBubble's three users: the sign-in panel and the Private notice take its default, the invitation's confirm passes leave as its own Cancel (escape)", teamCalls);
+  check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape", "team-join.js-"].join(),
+    "h4c openTeamBubble's four users: the sign-in panel, the Private notice and the order notice take its default, the invitation's confirm passes leave as its own Cancel (escape)", teamCalls);
   check(typeof mr.shown.said === "string" && hr.rwOpen === true, "h5 the legs drove the real margin and the real Reword menu: both were standing before anything was done to them");
 
   /* the plants */
