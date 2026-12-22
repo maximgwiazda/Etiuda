@@ -8473,6 +8473,7 @@ What is typed here stays in this browser.`;
     dateWords: () => dateWords,
     dismissStandingUndo: () => dismissStandingUndo,
     editionDay: () => editionDay,
+    hideToast: () => hideToast,
     hugDottedGround: () => hugDottedGround,
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
@@ -10220,6 +10221,9 @@ What is typed here stays in this browser.`;
     "Restore built-in quick facts": "Przywróć wbudowane szybkie fakty",
     "{KEY} is fixed and keeps its own meaning": "{KEY} to klawisz stały i zachowuje swoje znaczenie",
     "Saved {KEY}": "Zapisano {KEY}",
+    "Saved {KEYS}. {COMMAND} has no shortcut now.": "Zapisano {KEYS}. Polecenie „{COMMAND}” nie ma teraz skrótu.",
+    "Saved {KEYS}. {COMMAND} has {KEY} now.": "Zapisano {KEYS}. Polecenie „{COMMAND}” ma teraz skrót {KEY}.",
+    /* words: placeholder */
     "{KEY} is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.": "{KEY} jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
     "This key is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.": "Ten klawisz jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
     "{N} reply": "{N} odpowiedź",
@@ -11463,6 +11467,12 @@ What is typed here stays in this browser.`;
       toastSwap = setTimeout(put2, M_MS.dismiss);
     } else put2();
     tt = setTimeout(() => el.classList.remove("show"), toastDurationMs(m, ms, stamped) + (dip ? M_MS.dismiss : 0));
+  }
+  function hideToast() {
+    clearTimeout(tt);
+    clearTimeout(toastSwap);
+    const el = $("#toast");
+    if (el) el.classList.remove("show", "swap");
   }
   function sayAfterLoad(words) {
     const speak = () => {
@@ -14881,6 +14891,7 @@ What is typed here stays in this browser.`;
     loadShortcuts: () => loadShortcuts,
     saveShortcuts: () => saveShortcuts,
     scChord: () => scChord,
+    scGive: () => scGive,
     scMap: () => scMap,
     scReady: () => scReady,
     scTake: () => scTake,
@@ -15347,10 +15358,11 @@ What is typed here stays in this browser.`;
     syncShortcutTitles();
   }
   function scTake(id, chord) {
-    const back = [];
+    const back = [], was = { [id]: cloneChord(scMap[id]) };
     SC_DEFS.forEach((d) => {
       if (d.fixed || d.id === id) return;
       if (chordsEqual(scMap[d.id], chord)) {
+        was[d.id] = cloneChord(scMap[d.id]);
         scMap[d.id] = cloneChord(d.def);
         back.push(d.id);
       }
@@ -15360,6 +15372,12 @@ What is typed here stays in this browser.`;
       const c = scMap[b];
       if (SC_DEFS.some((d) => !d.fixed && d.id !== b && chordsEqual(scMap[d.id], c)))
         scMap[b] = emptyChord();
+    });
+    return back.length ? { from: back[0], was } : null;
+  }
+  function scGive(was) {
+    Object.keys(was).forEach((id) => {
+      scMap[id] = cloneChord(was[id]);
     });
   }
   function saveShortcuts() {
@@ -51315,6 +51333,25 @@ What is typed here stays in this browser.`;
     const tag = (a.tagName || "").toLowerCase();
     return tag === "input" || tag === "textarea" || tag === "select";
   }
+  var scOffer = null;
+  function sayShortcutSaved(id, chord, taken, said2) {
+    if (scOffer && document.getElementById("eUndo") === scOffer) dismissStandingUndo();
+    scOffer = null;
+    if (!taken) {
+      toast(said2);
+      return;
+    }
+    const left = scChord(taken.from), command = t(SC_DEFS.find((d) => d.id === taken.from).label);
+    const words = left.code || left.key ? "Saved {KEYS}. {COMMAND} has {KEY} now." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
+    hideToast();
+    offerUndo(t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command), () => {
+      scGive(taken.was);
+      const held2 = saveShortcuts();
+      if (scRepaint) scRepaint();
+      shortcutSaved(id, held2);
+    });
+    scOffer = document.getElementById("eUndo");
+  }
   function wireCaptureKeydown() {
     addEventListener("keydown", (e) => {
       if (scCaptureId && !modalFront() && !scListShown()) scStopCapture();
@@ -51362,11 +51399,11 @@ What is typed here stays in this browser.`;
         e.preventDefault();
         e.stopPropagation();
         const d = SC_DEFS.find((x) => x.id === id);
-        scTake(id, cloneChord(d.def));
+        const taken2 = scTake(id, cloneChord(d.def));
         scStopCapture();
         const back = saveShortcuts();
         if (scRepaint) scRepaint();
-        if (shortcutSaved(id, back)) toast("Back to the default");
+        if (shortcutSaved(id, back)) sayShortcutSaved(id, d.def, taken2, "Back to the default");
         return;
       }
       const fixedOwner = SC_DEFS.find((d) => d.fixed && chordsEqual(d.def, chord));
@@ -51374,11 +51411,11 @@ What is typed here stays in this browser.`;
         toast(t("{KEY} is fixed and keeps its own meaning").replace("{KEY}", formatChord(chord)));
         return;
       }
-      scTake(id, chord);
+      const taken = scTake(id, chord);
       scStopCapture();
       const held2 = saveShortcuts();
       if (scRepaint) scRepaint();
-      if (shortcutSaved(id, held2)) toast(t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
+      if (shortcutSaved(id, held2)) sayShortcutSaved(id, chord, taken, t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
     }, true);
   }
   function wireGlobalKeydown() {

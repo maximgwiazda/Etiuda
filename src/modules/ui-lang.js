@@ -1114,6 +1114,8 @@ UI_STRINGS.pl={
   "Restore built-in quick facts":"Przywróć wbudowane szybkie fakty",
   "{KEY} is fixed and keeps its own meaning":"{KEY} to klawisz stały i zachowuje swoje znaczenie",
   "Saved {KEY}":"Zapisano {KEY}",
+  "Saved {KEYS}. {COMMAND} has no shortcut now.":"Zapisano {KEYS}. Polecenie „{COMMAND}” nie ma teraz skrótu.",
+  "Saved {KEYS}. {COMMAND} has {KEY} now.":"Zapisano {KEYS}. Polecenie „{COMMAND}” ma teraz skrót {KEY}.", /* words: placeholder */
   "{KEY} is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.":"{KEY} jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
   "This key is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.":"Ten klawisz jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
   "{N} reply":"{N} odpowiedź",
@@ -2359,6 +2361,12 @@ function toast(m, ms, refusal, stamped){
   else put();
   tt=setTimeout(()=>el.classList.remove("show"),toastDurationMs(m,ms,stamped)+(dip?M_MS.dismiss:0));
 }
+/* A message another surface is about to replace: an Undo offer does not take the toast's place by itself. */
+function hideToast(){
+  clearTimeout(tt); clearTimeout(toastSwap);
+  const el=$("#toast");
+  if(el) el.classList.remove("show","swap");
+}
 /* Said once the desk has started again, after any toast already up: the load's and the boot's speak at the same moment. */
 function sayAfterLoad(words){
   const speak=()=>{
@@ -2767,6 +2775,7 @@ export {
   hugDottedGround,
   setGroundText,
   toast,
+  hideToast,
   toastHtml,
   toastRefusal,
   unsavedWords,
