@@ -13,7 +13,7 @@ import { esc } from "./esc.js";
 import { t, uiLang, counted, editionDay } from "./ui-lang.js";
 import { statusEvent } from "./status-text.js";
 import { hangBubble } from "./bubble.js";
-import { dismissNode, mgReduceMotion } from "./motion.js";
+import { dismissNode, mgReduceMotion, M_MS } from "./motion.js";
 import { focusRingOn } from "./dom.js";
 import { ICON_SUCCESS } from "./icons.js";
 import { cssEsc } from "./css-esc.js";
@@ -331,7 +331,7 @@ function goTo(id){
   if(!c) return;
   c.scrollIntoView({block:"center"});
   const x=c.querySelector(".txt")||c;
-  if(!mgReduceMotion()) x.animate([{boxShadow:"0 0 0 3px var(--accent)"},{boxShadow:"0 0 0 3px transparent"}],{duration:1600, easing:"ease-in"});
+  if(!mgReduceMotion()) x.animate([{boxShadow:"0 0 0 3px var(--accent)"},{boxShadow:"0 0 0 3px transparent"}],{duration:M_MS.nudge, easing:"ease-in"});
 }
 function wireRevision(with_){
   shell=Object.assign(shell,with_);

@@ -5820,7 +5820,7 @@ CASES.offersWait = async (s, swapSpec) => {
     globalThis.document = {
       body, activeElement: null,
       getElementById: byId, querySelector: sel => (sel === "#firstSignin" ? fsEl : sel === "#eCatalogOffer" ? byId("eCatalogOffer") : null),
-      querySelectorAll: () => [], createElement: mkNode,
+      querySelectorAll: () => [], createElement: mkNode, addEventListener() {}, removeEventListener() {},
     };
     globalThis.innerWidth = 1280; globalThis.innerHeight = 800;
     globalThis.addEventListener = (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); };
