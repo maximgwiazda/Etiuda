@@ -1482,9 +1482,10 @@ function createCore(deps) {
     }
     return out;
   }
-  /* What the lead is told of each, and its author of those that wait. */
+  /* What the lead is told of each, and its author of those that wait. `by` proves `sha` as the lead's own, and `sha` the answer, so a computer of the
+     lead's that never made the item can check both once the text is gone. */
   const passedEnds = m => (m.said ? m.saidAt : m.at) + KEEP_MS;
-  const passedView = m => ({ id: m.id, offer: m.offer, at: m.at, until: passedEnds(m), said: m.said || null, sig: m.sig || null });
+  const passedView = m => ({ id: m.id, offer: m.offer, at: m.at, until: passedEnds(m), sha: m.sha, by: m.by, said: m.said || null, sig: m.sig || null });
   const passedFor = rows => { const mine = new Set(rows.map(r => r.by.id)); return passedRows().filter(m => mine.has(m.offer) && !m.said).map(m => ({ id: m.id, offer: m.offer, at: m.at, size: m.size })); };
 
   /* THE LEAD PASSES SOMETHING ON TO THE AUTHOR OF A CATALOG, or takes it back. Signed by the lead over each item's id, permission and hash, fresh and

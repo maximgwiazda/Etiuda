@@ -473,8 +473,9 @@ console.log("\n11. what the leader passes on to the author");
   check(said(old) === "bad-signature", "an answer to another text under that number does not fit this one", said(old));
   check(said(forged) === "bad-signature" && said(word) === "bad-signature" && yes.status === 200 && twice.status === 200 && said(turned) === "superseded" && said(long) === "bad-signature", "an answer is the author's own signed word, sealed and short, once", [forged, word, yes, twice, turned, long].map(said));
   const heard = (await pass(w, [])).json.passed.find(p => p.id === one), kept = JSON.stringify([...w.R.stores.values()].map(s => s.list("")));
-  check(heard.said === YES && crypto.verify(null, C.passedAnswerBytes(w.rt, by.id, one, sha(ct()), YES), crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(w.author.pub, "hex")]), format: "der", type: "spki" }), Buffer.from(heard.sig, "hex")),
-    "the leader hears it, under the author's signature", heard);
+  check(heard.said === YES && signedBy(w.author, C.passedAnswerBytes(w.rt, by.id, one, sha(ct()), YES), heard.sig), "the leader hears it, under the author's signature", heard);
+  check(!!heard.sha && signedBy(w.lead, C.passedItemBytes(w.rt, heard.offer, heard.id, heard.sha), heard.by || "00") && signedBy(w.author, C.passedAnswerBytes(w.rt, heard.offer, heard.id, heard.sha, heard.said), heard.sig),
+    "and another of the leader's computers proves it from the row alone: their own signature the hash, the hash the answer", heard);
   check((kept.match(new RegExp(ct(), "g")) || []).length === 1 && said(await item(w, token, { id: one })) === "missing", "the answered text is erased at once, and the one still waiting is not", (kept.match(new RegExp(ct(), "g")) || []).length);
   await pass(w, [], [two]);
   check(!JSON.stringify([...w.R.stores.values()].map(s => s.list(""))).includes(ct()) && (await hello(w, w.author)).json.passed.length === 0, "one taken back is gone, text and all");
@@ -489,6 +490,17 @@ console.log("\n11. what the leader passes on to the author");
     for (const b of authorsOf.slice(0, -1)) { const put = Array.from({ length: C.ADDRESSED_MAX }, () => ({ id: idOf(), offer: b.id, ct: ct("s") })); ids.push(put[0].id); const r = await pass(x, put); if (r.status !== 200) throw new Error("the rows were not taken: " + said(r)); }
     const last = authorsOf[authorsOf.length - 1], past = await pass(x, [{ id: idOf(), offer: last.id }]), swapped = await pass(x, [{ id: idOf(), offer: last.id }], [ids[0]]);
     check(said(past) === "recipient-full" && swapped.status === 200, "a team at its " + C.PASSED_ROWS + " passes one more on where the same call takes one back", [past, swapped].map(said));
+  }
+  {
+    /* The team goes on under a new licence: the author's session, open since before, holds a seat on the old one, which counts for nothing here. */
+    const x = await live(), id = idOf(); await pass(x.w, [{ id, offer: x.by.id }]);
+    const open = (await hello(x.w, x.w.author)).json.session, before = await item(x.w, open, { id }), licence = hex(16), t = x.w.R.clock.now += 1000;
+    const moved = await call(x.w, "POST", "/t/" + x.w.rt + "/grant", { json: { grant: K.grantFor(x.w.lead.pub, t, { fields: { issued: t, licence } }) } });
+    const reads = await item(x.w, open, { id }), answers = await item(x.w, open, says(x.w, x.by, id, YES));
+    x.w.licence = licence;
+    const anew = (await hello(x.w, x.w.author)).json;
+    check(before.status === 200 && moved.status === 200 && said(reads) === "seat-lapsed" && said(answers) === "seat-lapsed", "an author whose seat on the team's licence ended neither reads one nor answers it", [before, moved, reads, answers].map(said));
+    check(anew.passed.length === 1 && (await item(x.w, anew.session, { id })).json.ct === ct(), "and with a seat on the new one finds it as it was", anew);
   }
   const texts = x => (JSON.stringify([...x.R.stores.values()].map(s => s.list("passct:"))).match(new RegExp(ct(), "g")) || []).length;
   const ends = {
