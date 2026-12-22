@@ -9411,7 +9411,7 @@ const CARD_B = {
             .every(([n, b, q]) => rd(n).indexOf(q + '("#' + b + '").onclick=()=>{\n    if(!edCanSave()) return;') >= 0),
           ed.indexOf("name: ()=>{ const at=isNew ? -1 : intentIdxOfId(id); return at>-1 ? intentNavName(at) : \"\"; },") >= 0 && ce.indexOf("if(!c || (pack.removed||[]).indexOf(savedId)>=0) return null;") >= 0,
           lines.length, "missing Polish " + pl.length];
-        return eq(got.join("|"), "1|2|true|true|true|true|true|true|9|missing Polish 0");
+        return eq(got.join("|"), "1|2|true|true|true|true|true|true|12|missing Polish 0");
       });
     modalCard.querySelector = qs0; modalCard.querySelectorAll = qsa0; globalThis.document.createElement = ce0;
 
