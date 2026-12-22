@@ -359,11 +359,14 @@ function tellCarried(){
   const say=[];
   if(kept) say.push(catalogCountsLine("Edited replies this catalog does not have are kept as your own: {CARDS}.",kept,0,0,0));
   if(stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.",stars,0,0,0));
-  // After any toast already up: the boot's other carries speak at the same moment.
+  sayAfterLoad(say.join(" "));
+}
+/* Said once the desk has started again, after any toast already up: the load's and the boot's speak at the same moment. */
+function sayAfterLoad(words){
   const speak=()=>{
     const el=document.getElementById("toast");
     if(el && el.classList.contains("show")) return setTimeout(speak,400);
-    toast(say.join(" "));
+    toast(words);
   };
   setTimeout(speak,1400);
 }
@@ -371,6 +374,7 @@ function tellCarried(){
 export {
   carryCardLayer,
   carryAtBoot,
+  sayAfterLoad,
   takeTeamText,
   teamTextTaken
 };

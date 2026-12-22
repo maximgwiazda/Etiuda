@@ -9705,6 +9705,7 @@ What is typed here stays in this browser.`;
     "Undo": "Cofnij",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
     "Moved on without saving the changes": "Opuszczono wpis bez zapisania zmian",
+    "The replies made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
@@ -37153,6 +37154,16 @@ What is typed here stays in this browser.`;
     writeDeskBranch: () => writeDeskBranch
   });
 
+  // src/modules/card-carry.js
+  var card_carry_exports = {};
+  __export(card_carry_exports, {
+    carryAtBoot: () => carryAtBoot,
+    carryCardLayer: () => carryCardLayer,
+    sayAfterLoad: () => sayAfterLoad,
+    takeTeamText: () => takeTeamText,
+    teamTextTaken: () => teamTextTaken
+  });
+
   // src/modules/ids.js
   var ids_exports = {};
   __export(ids_exports, {
@@ -37180,37 +37191,7 @@ What is typed here stays in this browser.`;
     return "uc_" + (s || "custom");
   }
 
-  // src/modules/desk-look.js
-  var desk_look_exports = {};
-  __export(desk_look_exports, {
-    deskBase: () => deskBase,
-    deskChangeWords: () => deskChangeWords,
-    deskGiveNew: () => deskGiveNew,
-    deskKey: () => deskKey,
-    deskName: () => deskName,
-    deskTakeNew: () => deskTakeNew,
-    forgetLookEdits: () => forgetLookEdits,
-    openDeskLook: () => openDeskLook
-  });
-
-  // src/modules/edition-panel.js
-  var edition_panel_exports = {};
-  __export(edition_panel_exports, {
-    editionCountWords: () => editionCountWords,
-    editionOfferHtml: () => editionOfferHtml,
-    editionPaneHtml: () => editionPaneHtml,
-    openEditionPanel: () => openEditionPanel,
-    repaintEditionRows: () => repaintEditionRows
-  });
-
   // src/modules/card-carry.js
-  var card_carry_exports = {};
-  __export(card_carry_exports, {
-    carryAtBoot: () => carryAtBoot,
-    carryCardLayer: () => carryCardLayer,
-    takeTeamText: () => takeTeamText,
-    teamTextTaken: () => teamTextTaken
-  });
   var ID_LISTS = ["favourites", "hidden", "cardOrder", "removed"];
   var CARRIED = "eCarriedNow";
   var bootStars = 0;
@@ -37599,15 +37580,39 @@ What is typed here stays in this browser.`;
     const say = [];
     if (kept) say.push(catalogCountsLine("Edited replies this catalog does not have are kept as your own: {CARDS}.", kept, 0, 0, 0));
     if (stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.", stars, 0, 0, 0));
+    sayAfterLoad(say.join(" "));
+  }
+  function sayAfterLoad(words) {
     const speak = () => {
       const el = document.getElementById("toast");
       if (el && el.classList.contains("show")) return setTimeout(speak, 400);
-      toast(say.join(" "));
+      toast(words);
     };
     setTimeout(speak, 1400);
   }
 
+  // src/modules/desk-look.js
+  var desk_look_exports = {};
+  __export(desk_look_exports, {
+    deskBase: () => deskBase,
+    deskChangeWords: () => deskChangeWords,
+    deskGiveNew: () => deskGiveNew,
+    deskKey: () => deskKey,
+    deskName: () => deskName,
+    deskTakeNew: () => deskTakeNew,
+    forgetLookEdits: () => forgetLookEdits,
+    openDeskLook: () => openDeskLook
+  });
+
   // src/modules/edition-panel.js
+  var edition_panel_exports = {};
+  __export(edition_panel_exports, {
+    editionCountWords: () => editionCountWords,
+    editionOfferHtml: () => editionOfferHtml,
+    editionPaneHtml: () => editionPaneHtml,
+    openEditionPanel: () => openEditionPanel,
+    repaintEditionRows: () => repaintEditionRows
+  });
   var EDITION_SHOWN = 8;
   function editionShown(items) {
     return Math.max(EDITION_SHOWN, items.filter((it) => it.commitment).length);
@@ -38770,6 +38775,7 @@ What is typed here stays in this browser.`;
   }
   function activateCatalog(c, opts) {
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
+    const loose = eLayer() === E_NS && (pack.custom || []).length > 0;
     flushLayer();
     if (!same && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -38797,6 +38803,7 @@ What is typed here stays in this browser.`;
     }
     edCatalogTaken(same);
     hooks.restartDesk();
+    if (loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
     try {
       const sentence = deskMarkSentence(deskMarkOf(c));
       if (sentence) showDeskMark(sentence);

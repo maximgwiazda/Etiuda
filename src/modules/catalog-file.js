@@ -12,6 +12,7 @@ import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
 import { FACTS, normWhoList } from "./stock.js";
+import { sayAfterLoad } from "./card-carry.js";
 import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, nsGet, nsSet, nsDel, layerNsOf, eLayer, eLayers, lyGet, lySet, eDeskHome, eHomeless, eDeskHolds } from "./storage.js";
 import { esc } from "./esc.js";
 import { newCatalogId } from "./ids.js";
@@ -513,6 +514,7 @@ function deskMarkOf(c){
  *  in view goes with the catalog it orbits; a new edition of the same catalog carries it forward. */
 function activateCatalog(c,opts){
   const same=catalogLoaded() && layerNsOf(c)===eLayer();
+  const loose=eLayer()===E_NS && (pack.custom||[]).length>0;
   flushLayer();
   /* A CATALOG NO FOLDER FILE HOLDS stays loadable once another takes its place; one that cannot be kept stops the take, nothing changed. */
   if(!same && !keepOutgoing(!!(opts&&opts.keep))){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
@@ -551,6 +553,7 @@ function activateCatalog(c,opts){
   }catch(e){}
   edCatalogTaken(same);
   hooks.restartDesk();
+  if(loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
   /* A marked file just opened shows the bubble. Boot reads the stored copy and never comes through here. */
   try{
     const sentence=deskMarkSentence(deskMarkOf(c));
