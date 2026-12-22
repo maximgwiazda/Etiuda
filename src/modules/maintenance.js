@@ -199,10 +199,10 @@ function mtReadings(){
        answers "everything reset itself"; the renderer's own localStorage is not in use there. */
     const desk=S(()=>eDeskFileShown()), trouble=eSaveTrouble();
     if(desk!=="-") row("desk file",desk);
-    else row("localStorage",lsBad?"IN-MEMORY ONLY - edits last only until this tab closes":"OK",lsBad);
+    else row("browser storage",lsBad?"IN-MEMORY ONLY - edits last only until this tab closes":"OK",lsBad);
     row("last saved",S(()=>eLastSaved()?dateWords(eLastSaved(),{time:true}):""));
     if(trouble) row("not saved since",S(()=>dateWords(trouble.since,{time:true})),true);
-    row("sessionStorage",ssBad?"IN-MEMORY ONLY":"OK",ssBad);
+    row("session storage",ssBad?"IN-MEMORY ONLY":"OK",ssBad);
   }
   /* EVERY key on this origin, not only ours: the quota belongs to the origin, and from
      file:// that origin is shared with every other local page. Counted as browsers charge
@@ -213,7 +213,7 @@ function mtReadings(){
     ks.forEach(k=>{ n+=(k.length+String(lsGet(k)||"").length)*2; });
     return say("{N} KB in {K} keys",{N:Math.max(1,Math.round(n/1024)),K:ks.length});
   });
-  row("namespace",S(()=>E_NS));
+  row("saved under",S(()=>E_NS));
   sec("Desk");
   row("catalog folder",S(()=>eHost()?eHomeless(eCatalogFolder(),eDeskHome()):""));
   row("tour",S(()=>tourActive()?"under way":tourDueAtBoot()?"offered at the next start":"seen or declined"));
@@ -233,8 +233,8 @@ function mtReadings(){
     return pack.daysSince ? say("{N} copies, {D} days since {DATE}",{N:n,D:days,DATE:pack.daysSince}) : say("{N} copies, {D} days",{N:n,D:days});
   });
   sec("Display");
-  row("device pixel ratio",S(()=>window.devicePixelRatio));
-  row("backdrop-filter",say=>say((CSS.supports("backdrop-filter","blur(1px)")
+  row("screen scaling",S(()=>window.devicePixelRatio));
+  row("background blur",say=>say((CSS.supports("backdrop-filter","blur(1px)")
     ||CSS.supports("-webkit-backdrop-filter","blur(1px)"))?"supported":"NOT SUPPORTED"));
   /* BOTH SOURCES, because either one silences the app and the panel is where "nothing moves"
      gets answered: the Animations switch can only ADD quiet, never remove it - see
@@ -247,7 +247,7 @@ function mtReadings(){
     if(off) return say("on (Animations off)");
     return say("off");
   });
-  row("forced colors",S(()=>matchMedia("(forced-colors:active)").matches?"ACTIVE":"off"));
+  row("high contrast colours",S(()=>matchMedia("(forced-colors:active)").matches?"ACTIVE":"off"));
   sec("Scenario panel");
   row("state",S(()=>document.body.classList.contains("rail-on")?"docked":"hidden / overlay"));
   row("panel width cap",S(()=>railMaxWidth()+"px"));

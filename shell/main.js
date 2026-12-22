@@ -6473,10 +6473,11 @@ function contentView(read) {
   const team = pin && pin.keyId === doc.lead.keyId && pin.public === doc.lead.public ? String(doc.id) : "";
   /* `listed`: the team's catalogs, by id. `teamCatalogPins`: the signed pins of the catalogs this desk holds that are the team's, by the
      shell's own teamListedDoc (heldJudged), which is all the page reads to say a row is the team's. `private`: the marks that hold,
-     so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept. */
+     so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept.
+     `away`: the catalog folder cannot be reached, so its files and its team file are not being read. */
   const use = team ? teamUse() : null;
   const judged = use && use.member && use.seal && use.seal.team === team ? heldJudged(use) : [];
-  return { team: team,
+  return { team: team, away: !branchRootReady(catalogFolder()),
     private: Array.from(catalogPrivate).filter(id => !team || !idTeamHere(id, judged)).sort(), listed: team && Array.isArray(doc.catalogs) ? doc.catalogs.map(String) : [], /* plant:pcm-view-sent */
     teamCatalogPins: judged.filter(h => h.team).map(h => h.pin).sort() };
 }

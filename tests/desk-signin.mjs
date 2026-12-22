@@ -4385,8 +4385,8 @@ CASES.landAddress = async () => {
    run-out certificate before a session at most hourly, and Account says what it means to the person in the copywriter's words. ---- */
 const SEAT_REMOVED_EN = ["Your organisation no longer gives this account access to Etiuda.", "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again."];
 const SEAT_RENEW_EN = ["This account's sign-in needs renewing.", "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back."];
-const SEAT_REMOVED_PL = ["Organizacja nie przyznaje już temu kontu dostępu do Etiudy.", "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji."];
-const SEAT_RENEW_PL = ["Logowanie tego konta wymaga odnowienia.", "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać."];
+const SEAT_REMOVED_PL = ["Organizacja nie przyznaje już temu kontu dostępu do Etiudy.", "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wersje od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji."];
+const SEAT_RENEW_PL = ["Logowanie tego konta wymaga odnowienia.", "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wersje od zespołu znów zaczną docierać."];
 const NO_ROLE_EN = ["This account has no Etiuda role in its organisation, so it holds no seat.", "Its IT department can assign one."];
 /* The service's "no-role" (a token of a licence that follows Entra without an Etiuda role) is read as itself, at a renewal and at a first
    sign-in; the seat is freed (the certificate set aside, the refresh token dropped, a sign-in asked). Handed as stray until this tree's copy of the service's

@@ -2073,7 +2073,7 @@ if (deskOn()) try {
       const oldLeads = await leadsOf();
       const oldPage = await pageHtml(oldLeads);
       const oldSentence = "Newest revision Quay two, published " + pubDay("1 March 2026", "en") + ". Team message: " + dayStamp(oldT, "en");
-      const oldPl = "Najnowsze wydanie Quay two, opublikowane " + pubDay("1 March 2026", "pl") + ". Wiadomość zespołu: " + dayStamp(oldT, "pl");
+      const oldPl = "Najnowsza wersja Quay two, opublikowana " + pubDay("1 March 2026", "pl") + ". Wiadomość zespołu: " + dayStamp(oldT, "pl");
       const noteRel = "desks/" + me.id + "/note.ec";
       const note = "Desk Nine still writes while the team's news is old.\n";
       put(mirror, noteRel, note);
@@ -2098,7 +2098,7 @@ if (deskOn()) try {
       const freshLead = teamLead(freshLeads);
       const enFresh = freshPage.en.indexOf("Newest revision Quay three, published " + pubDay("2 March 2026", "en") + ". Team message: " + dayStamp(freshT, "en")) >= 0
         && !/Team message: (just now|\d+ min ago)/.test(freshPage.en);
-      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane " + pubDay("2 March 2026", "pl") + ". Wiadomość zespołu: " + dayStamp(freshT, "pl")) >= 0
+      const plFresh = freshPage.pl.indexOf("Najnowsza wersja Quay three, opublikowana " + pubDay("2 March 2026", "pl") + ". Wiadomość zespołu: " + dayStamp(freshT, "pl")) >= 0
         && !/Wiadomość zespołu: (przed chwilą|\d+ min temu)/.test(freshPage.pl);
       check(freshLanded && freshNews && freshNews.shown === true && freshNews.blocked === false
         && freshNews.edition === "Quay three" && freshNews.published === "2 March 2026"
@@ -2266,8 +2266,8 @@ if (deskOn()) try {
       {
         const cfuFile = "guide (conflicted copy 2026-11-22).ec";
         const KEPT_EN = cfuFile + " was not sent to the team: the team's revision had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the revision wanted.";
-        const KEPT_PL = "Pliku " + cfuFile + " nie wysłano zespołowi: wydanie zespołu zmieniło się w międzyczasie, z innego komputera albo po wcześniejszym wysłaniu z tego. Plik zostaje obok katalogu w folderze zespołu na tym komputerze; można go otworzyć i opublikować ponownie, jeśli to właściwe wydanie.";
-        const KEPT_ANY_EN = "was not sent to the team: the team's revision had changed", KEPT_ANY_PL = "nie wysłano zespołowi: wydanie zespołu";
+        const KEPT_PL = "Pliku " + cfuFile + " nie wysłano zespołowi: wersja zespołu zmieniła się w międzyczasie, z innego komputera albo po wcześniejszym wysłaniu z tego. Plik zostaje obok katalogu w folderze zespołu na tym komputerze; można go otworzyć i opublikować ponownie, jeśli to właściwa wersja.";
+        const KEPT_ANY_EN = "was not sent to the team: the team's revision had changed", KEPT_ANY_PL = "nie wysłano zespołowi: wersja zespołu";
         const withKept = leads => (leads || []).map(l => l && l.team === TEAM2 ? Object.assign({}, l, { keptApart: [cfuFile] }) : l);
         const withPage = await pageHtml(withKept(freshLeads));
         const noPage = await pageHtml(freshLeads);
@@ -2368,7 +2368,7 @@ if (deskOn()) try {
           "962t4b the note names the catalog in use's edition and counts only the team's other catalogs with a newer edition: another newer "
           + counted(two) + ", only the one in use newer " + counted(ownNewer) + ", two others newer of three " + counted(three));
         const both = await pageOf([quayAt(false), pebbleAt(false)], quayAt(false));
-        const bothPl = both.pl.indexOf("Najnowsze wydanie Quay three, opublikowane " + pubDay("2 March 2026", "pl") + ". Wiadomość zespołu: ") >= 0;
+        const bothPl = both.pl.indexOf("Najnowsza wersja Quay three, opublikowana " + pubDay("2 March 2026", "pl") + ". Wiadomość zespołu: ") >= 0;
         check(headSaid(both) && counted(both) === "none" && bothPl && both.en.indexOf(" newer edition") < 0,
           "962t4c once both catalogs are loaded the note says nothing of the other, and still names the edition: count " + counted(both)
           + ", sentence " + headSaid(both) + ", polish " + bothPl);

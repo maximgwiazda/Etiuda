@@ -1,7 +1,8 @@
 /* THE OLD NOUNS STAY OUT OF WHAT A PERSON READS. A card is a reply and an intent is a scenario
  * ("odpowiedz" and "sytuacja" in Polish), and the relay is Etiuda's servers ("serwery"), so no shown
  * string of the built engine or of the shell says card, kart-/karc-, intent, intencj-, relay or
- * przekaźnik- unless ALLOW or SHELL_ALLOW names it with the reason it stays.
+ * przekaźnik- unless ALLOW or SHELL_ALLOW names it with the reason it stays. Polish "wydanie" is a release of
+ * the program only, never a revision of a catalog.
  *
  *     node tests/words-renamed.mjs [engine.html]
  *
@@ -38,10 +39,11 @@ import { createRequire } from "node:module";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, "engine", "etiuda.html");
 const SEP = "␟";
-const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|intencj[a-ząćęłńóśźż]*|relays?|przeka[zź]ni[a-ząćęłńóśźż]*)\b/i;
+const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|intencj[a-ząćęłńóśźż]*|relays?|przeka[zź]ni[a-ząćęłńóśźż]*|wydani[a-ząćęłńóśźż]*)\b/i;
 
 /* Each entry is a whole shown string (English key or Polish value) and why it keeps the word. */
 const ALLOW = [
+  ["Otwiera stronę tego wydania", "a release of the program itself; a revision of a catalog is a 'wersja'"],
   ["TYLKO W PAMIĘCI: zmiany zostają do zamknięcia tej karty przeglądarki", "karta is a browser tab here, not a reply"],
   ["Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.", "karta is a browser tab here, not a reply"],
   ["Identity card", "an icon's name in the category editor: the object, not a reply"],
@@ -127,7 +129,7 @@ if (tab) for (const [k, v] of tab) { shown.add(k.slice(k.lastIndexOf(SEP) + 1));
 const bare = s => s.replace(/\{(?!INTENT\})[A-Z_0-9]+(?::[^}]*)?\}/g, " ");
 const allowed = new Map(ALLOW);
 const hits = [...shown].filter(s => OLD.test(bare(s)) && !allowed.has(s));
-check(hits.length === 0, "wr2 no shown string of the page says card, kart-, karc-, intent, intencj-, relay or przekaźnik- outside its allowlist: "
+check(hits.length === 0, "wr2 no shown string of the page says card, kart-, karc-, intent, intencj-, relay, przekaźnik- or wydanie outside its allowlist: "
   + (hits.length ? hits.length + " do:\n      " + hits.map(s => JSON.stringify(s.slice(0, 140))).join("\n      ") : "none of " + shown.size));
 const stale = ALLOW.filter(([s]) => !shown.has(s) || !OLD.test(bare(s)));
 check(stale.length === 0, "wr3 every allowlist entry still names a shown string that carries an old noun: "
@@ -241,7 +243,7 @@ const rel = f => path.relative(ROOT, f).replace(/\\/g, "/");
 const shellAllowed = new Map(SHELL_ALLOW);
 const prefixed = x => SHELL_ALLOW_PREFIX.some(([pre, file]) => x.s.startsWith(pre) && x.at.startsWith(file + ":"));
 const shellHits = shellShown.filter(x => OLD.test(unjoined(x.s)) && !shellAllowed.has(x.s) && !prefixed(x));
-check(shellShown.length > 1000 && shellHits.length === 0, "wr5 no shown string of the shell says card, kart-, karc-, intent, intencj-, relay or przekaźnik- outside its allowlist: "
+check(shellShown.length > 1000 && shellHits.length === 0, "wr5 no shown string of the shell says card, kart-, karc-, intent, intencj-, relay, przekaźnik- or wydanie outside its allowlist: "
   + (shellHits.length ? shellHits.length + " do:\n      " + shellHits.map(x => x.at + " " + JSON.stringify(x.s.slice(0, 120))).join("\n      ")
     : "none of " + shellShown.length));
 const shellStale = SHELL_ALLOW.filter(([s]) => !shellShown.some(x => x.s === s && OLD.test(unjoined(s))))
