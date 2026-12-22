@@ -9009,6 +9009,12 @@ What is typed here stays in this browser.`;
     "maintenance␟this start": "to uruchomienie",
     "maintenance␟after a crash": "po awarii",
     "maintenance␟last crash": "ostatnia awaria",
+    "maintenance␟browser storage": "pamięć przeglądarki",
+    "maintenance␟session storage": "pamięć sesji",
+    "maintenance␟saved under": "zapisywane pod",
+    "maintenance␟screen scaling": "skalowanie ekranu",
+    "maintenance␟background blur": "rozmycie tła",
+    "maintenance␟high contrast colours": "kolory o wysokim kontraście",
     "maintenance␟{LIST} (primary {LANG})": "{LIST} (główny: {LANG})",
     "maintenance␟≤640 tight fills": "≤640 ciaśniejsze wypełnienia",
     "maintenance␟≤560 strip clipped": "≤560 przycięty pasek",
@@ -41730,10 +41736,10 @@ What is typed here stays in this browser.`;
       const lsBad = S(() => E_LS_OK) === "false", ssBad = S(() => E_SS_OK) === "false";
       const desk2 = S(() => eDeskFileShown()), trouble = eSaveTrouble();
       if (desk2 !== "-") row2("desk file", desk2);
-      else row2("localStorage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
+      else row2("browser storage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
       row2("last saved", S(() => eLastSaved() ? dateWords(eLastSaved(), { time: true }) : ""));
       if (trouble) row2("not saved since", S(() => dateWords(trouble.since, { time: true })), true);
-      row2("sessionStorage", ssBad ? "IN-MEMORY ONLY" : "OK", ssBad);
+      row2("session storage", ssBad ? "IN-MEMORY ONLY" : "OK", ssBad);
     }
     row2("local memory used", (say) => {
       const ks = lsKeys();
@@ -41743,7 +41749,7 @@ What is typed here stays in this browser.`;
       });
       return say("{N} KB in {K} keys", { N: Math.max(1, Math.round(n / 1024)), K: ks.length });
     });
-    row2("namespace", S(() => E_NS));
+    row2("saved under", S(() => E_NS));
     sec("Desk");
     row2("catalog folder", S(() => eHost() ? eHomeless(eCatalogFolder(), eDeskHome()) : ""));
     row2("tour", S(() => tourActive() ? "under way" : tourDueAtBoot() ? "offered at the next start" : "seen or declined"));
@@ -41766,8 +41772,8 @@ What is typed here stays in this browser.`;
       return pack.daysSince ? say("{N} copies, {D} days since {DATE}", { N: n, D: days, DATE: pack.daysSince }) : say("{N} copies, {D} days", { N: n, D: days });
     });
     sec("Display");
-    row2("device pixel ratio", S(() => window.devicePixelRatio));
-    row2("backdrop-filter", (say) => say(CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)") ? "supported" : "NOT SUPPORTED"));
+    row2("screen scaling", S(() => window.devicePixelRatio));
+    row2("background blur", (say) => say(CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)") ? "supported" : "NOT SUPPORTED"));
     row2("reduced motion", (say) => {
       const os = mgSystemStill();
       const off = lsGet("eMotionOff") === "1";
@@ -41776,7 +41782,7 @@ What is typed here stays in this browser.`;
       if (off) return say("on (Animations off)");
       return say("off");
     });
-    row2("forced colors", S(() => matchMedia("(forced-colors:active)").matches ? "ACTIVE" : "off"));
+    row2("high contrast colours", S(() => matchMedia("(forced-colors:active)").matches ? "ACTIVE" : "off"));
     sec("Scenario panel");
     row2("state", S(() => document.body.classList.contains("rail-on") ? "docked" : "hidden / overlay"));
     row2("panel width cap", S(() => railMaxWidth() + "px"));
