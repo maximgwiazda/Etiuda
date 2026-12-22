@@ -39,20 +39,18 @@ function skip(line) {
   console.log("  SKIP " + line);
 }
 
-/* What goes, the copywriter's: with no account held; and with one, which the reset signs out first (4e). Was, for both: "...Catalog files
-   in any other folder stay, and so does the licence." */
-const GOES = "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.";
-const GOES_SIGNED = "Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.";
-const WARN = "This cannot be undone. Joining the team again needs a new invitation from its team leader.";
+/* What goes, the question's first sentence, and what it says of coming back; what stays is folded under Details, each line where it holds. */
+const GOES = "This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer.";
+const FOLDERS = "Catalog files in other folders are kept.", SIGNED = "This computer is signed out, and the account keeps its seat.", SYNCED = "The synced copy is kept while this account has a seat and for 90 days after it, or for 30 days after a trial. It comes back when the account signs in with a seat and sync on.";
+const WARN = "This cannot be undone.", ON = "Your synced changes, catalogs and settings come back when this account signs in again with sync on. Conversations do not.";
 const ASK = "Type RESET to confirm.";
 /* The question with sync: the sentence on other accounts' work, what a Confirm that found something not synced says, and the line with sync off. */
-const OTHERS = "Work kept on this computer for other accounts stays.", SENDING = "Sending the latest changes\u2026";
-const SOME = "Some changes could not be synced and will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
-const UNKNOWN = "Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.";
+const OTHERS = "Other accounts' work on this computer is kept.", SENDING = "Sending the latest changes\u2026";
+const SOME = "Some changes or catalogs could not be synced and will be lost. Confirm resets anyway.";
+const UNKNOWN = "Etiuda Desk could not check whether everything is synced, and anything that is not will be lost. Confirm resets anyway.";
 const MOVED = "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
 const STAYS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
-const OFF = "This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.";
-const GOES_OTHERS = () => GOES_SIGNED.replace(" This computer is", " " + OTHERS + " This computer is");
+const OFF = "Anything not in the synced copy, such as changes made since sync was turned off, will be lost.";
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
 const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
 const AGAIN = "Etiuda Desk is starting again as freshly installed.";
@@ -76,13 +74,16 @@ const PL = {
   [MOVED]: "Lista synchronizowanych komputerów tego konta właśnie się zmieniła, więc ten komputer nadal na niej jest i niczego nie usunięto. Wystarczy spróbować ponownie.",
   [STAYS]: "Niczego nie zresetowano: na tym komputerze nadal jest praca innego konta, a reset by ją teraz usunął. Etiuda Desk próbuje ją odłożyć przy każdym uruchomieniu, więc może pomóc ponowne uruchomienie programu i ponowny reset.",
   [SENDING]: "Wysyłanie najnowszych zmian…",
-  [SOME]: "Niektórych zmian nie udało się zsynchronizować i zostaną one utracone. To, co już zsynchronizowano, zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-  [UNKNOWN]: "Etiuda Desk nie może sprawdzić, czy wszystkie zmiany są zsynchronizowane. Niezsynchronizowane zostaną utracone. To, co już zsynchronizowano, zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne potwierdzenie wykona reset mimo to. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-  [OFF]: "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji, i synchronizacja zostanie włączona. Wszystko, czego nie ma w tej kopii, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-  [GOES_OTHERS()]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Praca przechowywana na tym komputerze dla innych kont zostaje. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
-  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
-  [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy Desk, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
-  [WARN]: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [SOME]: "Niektórych zmian lub katalogów nie udało się zsynchronizować i zostaną utracone. Potwierdź wykona reset mimo to.",
+  [UNKNOWN]: "Etiuda Desk nie mogła sprawdzić, czy wszystko jest zsynchronizowane, a to, co nie jest, zostanie utracone. Potwierdź wykona reset mimo to.",
+  [OFF]: "Wszystko, czego nie ma w zsynchronizowanej kopii, na przykład zmiany wprowadzone po wyłączeniu synchronizacji, zostanie utracone.",
+  [GOES]: "Z tego komputera znikną katalogi z własnego folderu Etiudy Desk, zespół, ustawienia, rozmowy i zmiany.",
+  [FOLDERS]: "Pliki katalogów w innych folderach zostają.",
+  [SIGNED]: "Ten komputer zostanie wylogowany, a konto zachowa miejsce w licencji.",
+  [SYNCED]: "Zsynchronizowana kopia jest przechowywana, dopóki konto ma miejsce w licencji, i przez 90 dni potem, a po okresie próbnym przez 30 dni. Wraca, gdy konto zaloguje się z miejscem w licencji i włączoną synchronizacją.",
+  [OTHERS]: "Praca innych kont na tym komputerze zostaje.",
+  [ON]: "Zsynchronizowane zmiany, katalogi i ustawienia wrócą, gdy to konto zaloguje się ponownie z włączoną synchronizacją. Rozmowy nie wrócą.",
+  [WARN]: "Tego nie można cofnąć.",
   [ASK]: "Do potwierdzenia trzeba wpisać RESET.",
   [AGAIN]: "Etiuda Desk uruchamia się ponownie jak po świeżej instalacji."
 };
@@ -282,7 +283,7 @@ async function syncedLeg(doc, row) {
   const up = q => !!q.el && q.el.isConnected !== false && q.el.parentNode !== null;
   try {
     let q = open(view({}), true);
-    const lines = { others: q.el.textContent.indexOf(GOES_OTHERS()) >= 0, on: /synced across computers are kept/.test(q.warn.textContent) };
+    const lines = { others: q.el.textContent.indexOf(OTHERS) >= 0, on: q.warn.textContent === ON && q.el.textContent.indexOf(SYNCED) >= 0 };
     q = open(view({}), false);
     lines.none = q.el.textContent.indexOf(OTHERS) < 0;
     press(q); await settle();
@@ -384,7 +385,9 @@ async function uiLeg() {
     const said = card ? card.textContent : "";
     let go = doc.getElementById("mtResetGo");
     let word = doc.getElementById("mtResetWord");
+    const folded = card && card.querySelector("details");
     check(said.indexOf("Reset Etiuda Desk?") >= 0 && said.indexOf(GOES) >= 0 && said.indexOf(WARN) >= 0 && said.indexOf(ASK) >= 0
+      && !!folded && !folded.hasAttribute("open") && folded.textContent.indexOf(FOLDERS) >= 0
       && !(card && card.querySelector("#eUndoBtn")),
       "4d2 the confirm names what goes and what stays, says there is no Undo, and offers no way back");
     /* An account held: the confirm says the computer is signed out first and signs in again afterwards. */
@@ -394,7 +397,7 @@ async function uiLeg() {
     if (row) row.click();
     const signedCard = doc.getElementById("eResetAsk"), signedSaid = signedCard ? signedCard.textContent : "";
     delete globalThis.E_HOST.signinState;
-    check(signedSaid.indexOf(GOES_SIGNED) >= 0 && said.indexOf(GOES_SIGNED) < 0, "4d2 with an account held, the confirm says the computer is signed out first and its place freed, and without one it does not");
+    check(signedSaid.indexOf(SIGNED) >= 0 && said.indexOf(SIGNED) < 0, "4d2 with an account held, the confirm's Details say the computer is signed out and the account keeps its seat, and without one they do not");
     const again = doc.getElementById("mtResetCancel");
     if (again) again.click();
     if (row) row.click();

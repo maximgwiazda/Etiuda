@@ -12,7 +12,7 @@ import { TAB_KEY, saveTabSession, tabSaveTimer } from "./tabs.js";
 import { offerUndo, t, toastRefusal } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 import { syncClearKind } from "./signin.js";
-import { edCatalogTaken } from "./dialog.js";
+import { edCatalogTaken, askDetails } from "./dialog.js";
 
 /* Clearing opens from the Library, the eject from Maintenance. FORGETTING WHAT YOU MADE AND
    PUTTING THE CATALOG DOWN ARE TWO ACTS: one button doing both charged the common one the
@@ -175,13 +175,13 @@ function askClearLocal(){
   el.setAttribute("aria-labelledby","eClearAskT");
   const kind=syncClearKind();
   el.innerHTML='<h3 id="eClearAskT">'+esc(t(kind ? "Clear content changes?" : "Clear local changes?"))+'</h3>'
-    +'<p>'+esc(t(kind==="on" ? "Every change made to the content is removed from all your computers that sync: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state."
-    : kind==="off" ? "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state."
-    : "Every change made to the content on this computer is removed: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. The catalog returns to its delivered state."))+'</p>'
-    +(eHasBranch() ? '<p>'+esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed."))+'</p>' : '')
-    +'<p>'+esc(t(kind==="on" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda Desk closes here; after that, they cannot be restored."
-    : kind==="off" ? "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda Desk closes here; after that, they cannot be restored."
-    : "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored."))+'</p>'
+    +'<p>'+esc(t(kind==="on" ? "Your edits, own replies and scenarios, stars and order in every catalog are removed from all your synced computers. Undo works until Etiuda Desk closes here."
+    : kind==="off" ? "Your edits, own replies and scenarios, stars and order in every catalog are removed here now, and from your other computers when sync is turned on again. Undo works until Etiuda Desk closes here."
+    : "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes."))+'</p>'
+    +askDetails([t("Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well."),
+      kind ? t("Flags are cleared on this computer only.") : t("Flags are cleared too.")].concat(
+      kind==="on" ? [t("A computer now offline clears them when it next connects.")] : [],
+      eHasBranch() ? [t("The changes shared with the team leader are removed too, including any not yet reviewed.")] : []))
     +'<div class="tour-actions"><button type="button" class="btn" id="eClearGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eClearStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
