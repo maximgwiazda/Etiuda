@@ -3435,6 +3435,14 @@ details.mf-fold>summary:focus-visible .acc-tw{color:var(--accent)}
 details.acc>summary:focus-visible .acc-title,details.manage-sec>summary:focus-visible h3,
 details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(--accent);
   text-underline-offset:4px}
+/* In a question's bubble, whose surface is the accent, the fold wears the bubble's ink in every state. */
+.bub-ask details.mf-fold>summary .mf-lab,.bub-ask details.mf-fold[open]>summary .mf-lab,
+.bub-ask details.mf-fold>summary:hover .mf-lab,.bub-ask details.mf-fold>summary:hover .acc-tw,
+.bub-ask details.mf-fold>summary:focus-visible .mf-lab,.bub-ask details.mf-fold>summary:focus-visible .acc-tw{color:var(--bub-ink);text-decoration-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary:focus-visible{outline-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary{margin:0 0 8px}
+.bub-ask details.mf-fold>summary .mf-lab{font:600 13.5px var(--sans);letter-spacing:0;text-transform:none}
+.bub-ask details.mf-fold>summary .acc-tw{color:var(--bub-ink)}
 .manage-sec h3{margin:0 0 8px}
 .manage-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 /* Hidden intent: grey label + inactive star; edit / show stay full strength */
