@@ -264,7 +264,7 @@ try {
 
   /* A copy through the picker is a copy by the desk's own rule: the rail's offer is taken. */
   AS.setRailMarkUsed(false);
-  pickAnswer("copy", { id: "c-sign", vi: 0 });
+  pickAnswer("copy", { id: "c-shade", vi: 0 });
   check(AS.railMarkUsed === true, "1q a copy through the picker takes the rail's offer: " + AS.railMarkUsed);
 
   /* A reply that commits the firm is offered with its stamp, as the desk's own lists draw it: the row says so and the
@@ -1210,7 +1210,7 @@ try {
       s0 = since();
       const firstGot = await copyOf("c-lamp");
       await over("5252");
-      const second = copyOf("c-sign");
+      const second = copyOf("c-shade");
       await tick(60);
       const before = did(s0), up = pw.visible;
       const release = caret.hold.splice(0);
@@ -1218,7 +1218,7 @@ try {
       release.forEach(fn => fn());
       const secondGot = await second, after = did(s0);
       check(firstGot === true && before.written === 1 && J(before.pasted) === J(["4242"]) && up && secondGot === true && after.written === 2
-        && J(after.pasted) === J(["4242", "5252"]) && /^Brass/.test(clip[clip.length - 1]),
+        && J(after.pasted) === J(["4242", "5252"]) && /^The shade/.test(clip[clip.length - 1]),
         "cr12 a copy from a second opening leaves the clipboard alone until the first paste has answered, then writes its own and pastes it there: "
         + J({ before, up, after }));
     } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
